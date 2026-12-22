@@ -100,7 +100,9 @@ function fakePages(space: {
           ? "chat_room"
           : n.type === NodeType.NodeCanvas
             ? "canvas"
-            : "page",
+            : n.type === NodeType.NodeFile
+              ? "file"
+              : "page",
       properties: n.properties ?? {},
       // As the stores answer it, a sheet nobody wrote included.
       sheet: sheets.get(n.id) ?? {

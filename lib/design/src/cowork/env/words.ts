@@ -35,6 +35,12 @@ export type Word =
   | "ownerNamed"
   | "empty"
   | "fromTemplate"
+  | "templateFailed"
+  | "templateUnsaved"
+  | `template.${"meeting" | "todo" | "project" | "weekly" | "decisions"}`
+  | `template.meeting.${"who" | "agenda" | "todos"}`
+  | `template.project.${"goals" | "scope" | "schedule"}`
+  | `template.weekly.${"done" | "next" | "blocked"}`
   | "fault.said"
   | "fault.again"
   | "scroll.back"

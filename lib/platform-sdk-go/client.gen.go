@@ -2483,6 +2483,21 @@ func (e RegisteredBotState) Valid() bool {
 	}
 }
 
+// Defines values for RegistrationGoneRegistrationState.
+const (
+	RegistrationGoneRegistrationStateEnded RegistrationGoneRegistrationState = "ended"
+)
+
+// Valid indicates whether the value is a known member of the RegistrationGoneRegistrationState enum.
+func (e RegistrationGoneRegistrationState) Valid() bool {
+	switch e {
+	case RegistrationGoneRegistrationStateEnded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReportConnectorMode.
 const (
 	Apply      ReportConnectorMode = "apply"
@@ -7328,6 +7343,54 @@ type RegisteredBotList struct {
 	Bots []RegisteredBot `json:"bots"`
 }
 
+// RegistrationGone defines model for RegistrationGone.
+type RegistrationGone struct {
+	// Detail What went wrong, in English, for a person to read. A client shows it and never branches on it: it may be reworded at any release. A 5xx reads `internal error`.
+	Detail *string `json:"detail,omitempty"`
+
+	// Instance The path of the request this answers.
+	Instance *string `json:"instance,omitempty"`
+
+	// Kind errorx kind, e.g. `not_found`, `permission_denied`.
+	Kind string `json:"kind"`
+
+	// Left The bytes the organization's files still have room for. Present with `cowork.files_full`.
+	Left *int64 `json:"left,omitempty"`
+
+	// Limit The most bytes one file holds. Present with `cowork.file_size`.
+	Limit *int64 `json:"limit,omitempty"`
+
+	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
+	Path *string `json:"path,omitempty"`
+
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	Reason *string `json:"reason,omitempty"`
+
+	// RegistrationState The registration ended. Absent where the caller is not told there is one.
+	RegistrationState *RegistrationGoneRegistrationState `json:"registration_state,omitempty"`
+
+	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
+	Resource *string `json:"resource,omitempty"`
+
+	// Returning The bytes of deleted files that are still counted. Present with `cowork.files_full`.
+	Returning *int64 `json:"returning,omitempty"`
+
+	// ReturnsAt When the first of `returning` comes back. Present with `cowork.files_full` where `returning` is not 0.
+	ReturnsAt *time.Time `json:"returnsAt,omitempty"`
+
+	// Status The HTTP status code of this answer.
+	Status int `json:"status"`
+
+	// Title The status's reason phrase, e.g. `Not Found`.
+	Title string `json:"title"`
+
+	// Type `about:blank`: the problem is the status itself, and `kind` and `reason` say which refusal it was.
+	Type string `json:"type"`
+}
+
+// RegistrationGoneRegistrationState The registration ended. Absent where the caller is not told there is one.
+type RegistrationGoneRegistrationState string
+
 // Registry defines model for Registry.
 type Registry struct {
 	Services []RegistryService `json:"services"`
@@ -10571,7 +10634,7 @@ type ClientInterface interface {
 
 	// GetCoworkFile Download a file node's file. Requires `iam:document.read`.
 	//
-	// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
+	// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable`. A person or a bot takes 4 files at once, and an organization half of the 16 one process sends; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A download garam cannot complete ends short of its `Content-Length` (ADR-0387).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
 	GetCoworkFile(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkFileParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10958,7 +11021,7 @@ type ClientInterface interface {
 
 	// PutCoworkPageFileWithBody Keep a file in a page of kind file. Requires `iam:document.write`.
 	//
-	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363).
+	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363). It takes a place as a part of `putCoworkUploadPart` does, and past a share is 429 `cowork.pieces_held` with `Retry-After`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11325,7 +11388,7 @@ type ClientInterface interface {
 	//
 	// Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
 	//
-	// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+	// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest. A draft that names both a page and a parent, or a version without its page, is 400 `cowork.upload_target`, and a size below 0 is 400 `cowork.upload_size`. A person or a bot has at most 20 uploads open in an organization, past which it is 429 `cowork.uploads`; their unfinished uploads reserve at most a quarter of the room of its files, one file larger than that excepted, past which it is 429 `cowork.uploads_room`.
 	//
 	// A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
 	//
@@ -11338,7 +11401,7 @@ type ClientInterface interface {
 	//
 	// Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
 	//
-	// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+	// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest. A draft that names both a page and a parent, or a version without its page, is 400 `cowork.upload_target`, and a size below 0 is 400 `cowork.upload_size`. A person or a bot has at most 20 uploads open in an organization, past which it is 429 `cowork.uploads`; their unfinished uploads reserve at most a quarter of the room of its files, one file larger than that excepted, past which it is 429 `cowork.uploads_room`.
 	//
 	// A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
 	//
@@ -11347,9 +11410,9 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/cowork/uploads (the `StartCoworkUpload` operationId).
 	StartCoworkUpload(ctx context.Context, org Org, body StartCoworkUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CancelCoworkUpload Give an upload up. Requires `iam:document.write` on the page the file goes to.
+	// CancelCoworkUpload Give an upload up.
 	//
-	// Deletes what was sent and gives the room back. An upload that is unknown, or was started by someone else, is 404 `cowork.upload_unknown` (ADR-0387).
+	// Deletes what was sent and gives the room back. Whoever started the upload may, even where the page it goes to is closed to them or gone, and so may an owner or an admin of the organization. An upload that is unknown, or is another's to someone who is neither, is 404 `cowork.upload_unknown` (ADR-0387).
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/cowork/uploads/{upload} (the `CancelCoworkUpload` operationId).
 	CancelCoworkUpload(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11363,14 +11426,14 @@ type ClientInterface interface {
 
 	// FinishCoworkUpload Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
 	//
-	// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable` (ADR-0387).
+	// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a page whose file is no longer the one of the version named 409, and a parent in the trash or gone is refused, with what was sent kept until the upload lapses. An unknown upload is 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/uploads/{upload}/finish (the `FinishCoworkUpload` operationId).
 	FinishCoworkUpload(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PutCoworkUploadPartWithBody Send one part of a file. Requires `iam:document.write` on the page the file goes to.
 	//
-	// The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A store that is not answering is 503 `cowork.files_unavailable`, and past the number of parts it holds at once garam answers 503 with `Retry-After` (ADR-0387).
+	// The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A part that is already being sent is 409 `cowork.upload_part_busy`. A person or a bot has 4 parts or files under way at once, and an organization half of the 16 one process takes; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A store that is not answering is 503 `cowork.files_unavailable` (ADR-0387).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12667,7 +12730,7 @@ type ClientInterface interface {
 
 	// GetBotRegistration Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 	//
-	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
 	GetBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -16368,7 +16431,7 @@ func (c *Client) ExportCoworkNode(ctx context.Context, org Org, coworkNodeID Cow
 
 // GetCoworkFile Download a file node's file. Requires `iam:document.read`.
 //
-// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
+// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable`. A person or a bot takes 4 files at once, and an organization half of the 16 one process sends; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A download garam cannot complete ends short of its `Content-Length` (ADR-0387).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/file (the `GetCoworkFile` operationId).
 func (c *Client) GetCoworkFile(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkFileParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17193,7 +17256,7 @@ func (c *Client) EditCoworkPage(ctx context.Context, org Org, coworkPageID Cowor
 
 // PutCoworkPageFileWithBody Keep a file in a page of kind file. Requires `iam:document.write`.
 //
-// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363).
+// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363). It takes a place as a part of `putCoworkUploadPart` does, and past a share is 429 `cowork.pieces_held` with `Retry-After`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17987,7 +18050,7 @@ func (c *Client) GetCoworkTree(ctx context.Context, org Org, reqEditors ...Reque
 //
 // Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
 //
-// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest. A draft that names both a page and a parent, or a version without its page, is 400 `cowork.upload_target`, and a size below 0 is 400 `cowork.upload_size`. A person or a bot has at most 20 uploads open in an organization, past which it is 429 `cowork.uploads`; their unfinished uploads reserve at most a quarter of the room of its files, one file larger than that excepted, past which it is 429 `cowork.uploads_room`.
 //
 // A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
 //
@@ -18010,7 +18073,7 @@ func (c *Client) StartCoworkUploadWithBody(ctx context.Context, org Org, content
 //
 // Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
 //
-// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest. A draft that names both a page and a parent, or a version without its page, is 400 `cowork.upload_target`, and a size below 0 is 400 `cowork.upload_size`. A person or a bot has at most 20 uploads open in an organization, past which it is 429 `cowork.uploads`; their unfinished uploads reserve at most a quarter of the room of its files, one file larger than that excepted, past which it is 429 `cowork.uploads_room`.
 //
 // A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
 //
@@ -18029,9 +18092,9 @@ func (c *Client) StartCoworkUpload(ctx context.Context, org Org, body StartCowor
 	return c.Client.Do(req)
 }
 
-// CancelCoworkUpload Give an upload up. Requires `iam:document.write` on the page the file goes to.
+// CancelCoworkUpload Give an upload up.
 //
-// Deletes what was sent and gives the room back. An upload that is unknown, or was started by someone else, is 404 `cowork.upload_unknown` (ADR-0387).
+// Deletes what was sent and gives the room back. Whoever started the upload may, even where the page it goes to is closed to them or gone, and so may an owner or an admin of the organization. An upload that is unknown, or is another's to someone who is neither, is 404 `cowork.upload_unknown` (ADR-0387).
 //
 // Corresponds with DELETE /v1/orgs/{org}/cowork/uploads/{upload} (the `CancelCoworkUpload` operationId).
 func (c *Client) CancelCoworkUpload(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -18065,7 +18128,7 @@ func (c *Client) GetCoworkUpload(ctx context.Context, org Org, coworkUploadID Co
 
 // FinishCoworkUpload Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
 //
-// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable` (ADR-0387).
+// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a page whose file is no longer the one of the version named 409, and a parent in the trash or gone is refused, with what was sent kept until the upload lapses. An unknown upload is 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/uploads/{upload}/finish (the `FinishCoworkUpload` operationId).
 func (c *Client) FinishCoworkUpload(ctx context.Context, org Org, coworkUploadID CoworkUploadID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -18082,7 +18145,7 @@ func (c *Client) FinishCoworkUpload(ctx context.Context, org Org, coworkUploadID
 
 // PutCoworkUploadPartWithBody Send one part of a file. Requires `iam:document.write` on the page the file goes to.
 //
-// The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A store that is not answering is 503 `cowork.files_unavailable`, and past the number of parts it holds at once garam answers 503 with `Retry-After` (ADR-0387).
+// The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A part that is already being sent is 409 `cowork.upload_part_busy`. A person or a bot has 4 parts or files under way at once, and an organization half of the 16 one process takes; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A store that is not answering is 503 `cowork.files_unavailable` (ADR-0387).
 //
 // Takes any type of body and a specified content type.
 //
@@ -20979,7 +21042,7 @@ func (c *Client) EndBotRegistration(ctx context.Context, org Org, registeredBotS
 
 // GetBotRegistration Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 //
-// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
 func (c *Client) GetBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -42488,7 +42551,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
 	//
-	// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
+	// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable`. A person or a bot takes 4 files at once, and an organization half of the 16 one process sends; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A download garam cannot complete ends short of its `Content-Length` (ADR-0387).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -42919,7 +42982,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutCoworkPageFileWithBodyWithResponse Keep a file in a page of kind file. Requires `iam:document.write`.
 	//
-	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363).
+	// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363). It takes a place as a part of `putCoworkUploadPart` does, and past a share is 429 `cowork.pieces_held` with `Retry-After`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43314,7 +43377,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
 	//
-	// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+	// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest. A draft that names both a page and a parent, or a version without its page, is 400 `cowork.upload_target`, and a size below 0 is 400 `cowork.upload_size`. A person or a bot has at most 20 uploads open in an organization, past which it is 429 `cowork.uploads`; their unfinished uploads reserve at most a quarter of the room of its files, one file larger than that excepted, past which it is 429 `cowork.uploads_room`.
 	//
 	// A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
 	//
@@ -43327,7 +43390,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
 	//
-	// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+	// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest. A draft that names both a page and a parent, or a version without its page, is 400 `cowork.upload_target`, and a size below 0 is 400 `cowork.upload_size`. A person or a bot has at most 20 uploads open in an organization, past which it is 429 `cowork.uploads`; their unfinished uploads reserve at most a quarter of the room of its files, one file larger than that excepted, past which it is 429 `cowork.uploads_room`.
 	//
 	// A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
 	//
@@ -43336,9 +43399,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/cowork/uploads (the `StartCoworkUpload` operationId).
 	StartCoworkUploadWithResponse(ctx context.Context, org Org, body StartCoworkUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*StartCoworkUploadResponse, error)
 
-	// CancelCoworkUploadWithResponse Give an upload up. Requires `iam:document.write` on the page the file goes to.
+	// CancelCoworkUploadWithResponse Give an upload up.
 	//
-	// Deletes what was sent and gives the room back. An upload that is unknown, or was started by someone else, is 404 `cowork.upload_unknown` (ADR-0387).
+	// Deletes what was sent and gives the room back. Whoever started the upload may, even where the page it goes to is closed to them or gone, and so may an owner or an admin of the organization. An upload that is unknown, or is another's to someone who is neither, is 404 `cowork.upload_unknown` (ADR-0387).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -43356,7 +43419,7 @@ type ClientWithResponsesInterface interface {
 
 	// FinishCoworkUploadWithResponse Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
 	//
-	// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable` (ADR-0387).
+	// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a page whose file is no longer the one of the version named 409, and a parent in the trash or gone is refused, with what was sent kept until the upload lapses. An unknown upload is 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -43365,7 +43428,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutCoworkUploadPartWithBodyWithResponse Send one part of a file. Requires `iam:document.write` on the page the file goes to.
 	//
-	// The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A store that is not answering is 503 `cowork.files_unavailable`, and past the number of parts it holds at once garam answers 503 with `Retry-After` (ADR-0387).
+	// The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A part that is already being sent is 409 `cowork.upload_part_busy`. A person or a bot has 4 parts or files under way at once, and an organization half of the 16 one process takes; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A store that is not answering is 503 `cowork.files_unavailable` (ADR-0387).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44806,7 +44869,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBotRegistrationWithResponse Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 	//
-	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -54071,6 +54134,8 @@ type GetCoworkFileResponse struct {
 	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON416 the response for an HTTP 416 `application/problem+json` response
 	ApplicationproblemJSON416 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 	// Headers200 the parsed response headers for an HTTP 200 response
@@ -54102,6 +54167,11 @@ func (r GetCoworkFileResponse) GetApplicationproblemJSON404() *Error {
 // GetApplicationproblemJSON416 returns the response for an HTTP 416 `application/problem+json` response
 func (r GetCoworkFileResponse) GetApplicationproblemJSON416() *Error {
 	return r.ApplicationproblemJSON416
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GetCoworkFileResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -59196,6 +59266,8 @@ type FinishCoworkUploadResponse struct {
 	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
 	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -59223,6 +59295,11 @@ func (r FinishCoworkUploadResponse) GetApplicationproblemJSON404() *Error {
 // GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
 func (r FinishCoworkUploadResponse) GetApplicationproblemJSON409() *Error {
 	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r FinishCoworkUploadResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -59270,6 +59347,10 @@ type PutCoworkUploadPartResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -59292,6 +59373,16 @@ func (r PutCoworkUploadPartResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r PutCoworkUploadPartResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PutCoworkUploadPartResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r PutCoworkUploadPartResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -67768,8 +67859,8 @@ type GetBotRegistrationResponse struct {
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
 	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *RegistrationGone
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -67789,9 +67880,9 @@ func (r GetBotRegistrationResponse) GetApplicationproblemJSON403() *Error {
 	return r.ApplicationproblemJSON403
 }
 
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r GetBotRegistrationResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r GetBotRegistrationResponse) GetApplicationproblemJSON410() *RegistrationGone {
+	return r.ApplicationproblemJSON410
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -74174,7 +74265,7 @@ func (c *ClientWithResponses) ExportCoworkNodeWithResponse(ctx context.Context, 
 
 // GetCoworkFileWithResponse Download a file node's file. Requires `iam:document.read`.
 //
-// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
+// The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable`. A person or a bot takes 4 files at once, and an organization half of the 16 one process sends; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A download garam cannot complete ends short of its `Content-Length` (ADR-0387).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -74871,7 +74962,7 @@ func (c *ClientWithResponses) EditCoworkPageWithResponse(ctx context.Context, or
 
 // PutCoworkPageFileWithBodyWithResponse Keep a file in a page of kind file. Requires `iam:document.write`.
 //
-// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363).
+// The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363). It takes a place as a part of `putCoworkUploadPart` does, and past a share is 429 `cowork.pieces_held` with `Retry-After`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -75524,7 +75615,7 @@ func (c *ClientWithResponses) GetCoworkTreeWithResponse(ctx context.Context, org
 //
 // Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
 //
-// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest. A draft that names both a page and a parent, or a version without its page, is 400 `cowork.upload_target`, and a size below 0 is 400 `cowork.upload_size`. A person or a bot has at most 20 uploads open in an organization, past which it is 429 `cowork.uploads`; their unfinished uploads reserve at most a quarter of the room of its files, one file larger than that excepted, past which it is 429 `cowork.uploads_room`.
 //
 // A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
 //
@@ -75543,7 +75634,7 @@ func (c *ClientWithResponses) StartCoworkUploadWithBodyWithResponse(ctx context.
 //
 // Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
 //
-// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+// Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest. A draft that names both a page and a parent, or a version without its page, is 400 `cowork.upload_target`, and a size below 0 is 400 `cowork.upload_size`. A person or a bot has at most 20 uploads open in an organization, past which it is 429 `cowork.uploads`; their unfinished uploads reserve at most a quarter of the room of its files, one file larger than that excepted, past which it is 429 `cowork.uploads_room`.
 //
 // A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
 //
@@ -75558,9 +75649,9 @@ func (c *ClientWithResponses) StartCoworkUploadWithResponse(ctx context.Context,
 	return ParseStartCoworkUploadResponse(rsp)
 }
 
-// CancelCoworkUploadWithResponse Give an upload up. Requires `iam:document.write` on the page the file goes to.
+// CancelCoworkUploadWithResponse Give an upload up.
 //
-// Deletes what was sent and gives the room back. An upload that is unknown, or was started by someone else, is 404 `cowork.upload_unknown` (ADR-0387).
+// Deletes what was sent and gives the room back. Whoever started the upload may, even where the page it goes to is closed to them or gone, and so may an owner or an admin of the organization. An upload that is unknown, or is another's to someone who is neither, is 404 `cowork.upload_unknown` (ADR-0387).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -75590,7 +75681,7 @@ func (c *ClientWithResponses) GetCoworkUploadWithResponse(ctx context.Context, o
 
 // FinishCoworkUploadWithResponse Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
 //
-// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable` (ADR-0387).
+// Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a page whose file is no longer the one of the version named 409, and a parent in the trash or gone is refused, with what was sent kept until the upload lapses. An unknown upload is 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -75605,7 +75696,7 @@ func (c *ClientWithResponses) FinishCoworkUploadWithResponse(ctx context.Context
 
 // PutCoworkUploadPartWithBodyWithResponse Send one part of a file. Requires `iam:document.write` on the page the file goes to.
 //
-// The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A store that is not answering is 503 `cowork.files_unavailable`, and past the number of parts it holds at once garam answers 503 with `Retry-After` (ADR-0387).
+// The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A part that is already being sent is 409 `cowork.upload_part_busy`. A person or a bot has 4 parts or files under way at once, and an organization half of the 16 one process takes; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A store that is not answering is 503 `cowork.files_unavailable` (ADR-0387).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -78006,7 +78097,7 @@ func (c *ClientWithResponses) EndBotRegistrationWithResponse(ctx context.Context
 
 // GetBotRegistrationWithResponse Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 //
-// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -86002,6 +86093,13 @@ func ParseGetCoworkFileResponse(rsp *http.Response) (*GetCoworkFileResponse, err
 		}
 		response.ApplicationproblemJSON416 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -90195,6 +90293,13 @@ func ParseFinishCoworkUploadResponse(rsp *http.Response) (*FinishCoworkUploadRes
 		}
 		response.ApplicationproblemJSON409 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -90251,6 +90356,20 @@ func ParsePutCoworkUploadPartResponse(rsp *http.Response) (*PutCoworkUploadPartR
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -97206,12 +97325,12 @@ func ParseGetBotRegistrationResponse(rsp *http.Response) (*GetBotRegistrationRes
 		}
 		response.ApplicationproblemJSON403 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest RegistrationGone
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.ApplicationproblemJSON404 = &dest
+		response.ApplicationproblemJSON410 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

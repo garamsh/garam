@@ -79,6 +79,16 @@ export const propDefs = (sheet: Sheet | undefined): PropDef[] =>
     }),
   }));
 
+// The built-in properties the pages of a collection are listed by
+// (ADR-0363): no sheet defines them, and their names are the app's.
+export const BUILTINS = [
+  { id: "status", kind: "status", name: "cowork.prop.status" },
+  { id: "assignee", kind: "person", name: "cowork.prop.assignee" },
+  { id: "due", kind: "date", name: "cowork.prop.due" },
+] as const;
+
+export const isBuiltin = (id: string) => BUILTINS.some((b) => b.id === id);
+
 // The view a sheet says the page opens with. Every page is answered with
 // a sheet, a table first where nobody wrote one, so that one says
 // nothing.

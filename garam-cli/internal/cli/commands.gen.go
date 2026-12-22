@@ -2422,7 +2422,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "cancelCoworkUpload", Method: "DELETE", Path: "/v1/orgs/{org}/cowork/uploads/{upload}",
-		Words: []string{"cowork", "uploads"}, Verb: "cancel", Short: "Give an upload up. Requires `iam:document.write` on the page the file goes to.",
+		Words: []string{"cowork", "uploads"}, Verb: "cancel", Short: "Give an upload up.",
 		Args: []string{"upload"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCancelCoworkUploadRequest(server, path[0], path[1])

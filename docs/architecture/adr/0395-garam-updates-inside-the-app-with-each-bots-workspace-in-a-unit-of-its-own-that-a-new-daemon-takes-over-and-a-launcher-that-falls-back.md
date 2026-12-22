@@ -76,12 +76,13 @@ each 300 lines over 30 seconds. No garam program was changed or run, and
 the window's own change was not tried.
 
 - **The work goes on.** On Ubuntu 24.04.5 (kernel 6.8.0-155, systemd
-  255, bubblewrap 0.9.0) and Fedora 45 (kernel 7.2.11, systemd 262,
+  255, bubblewrap 0.9.0), Ubuntu 26.04.1 (kernel 7.0.0-48, systemd 259,
+  bubblewrap 0.11.1) and Fedora 45 (kernel 7.2.11, systemd 262,
   bubblewrap 0.13.1, SELinux enforcing) the daemon was restarted from
-  version 1 to 2 in 24 and 31 ms, then to the broken 3, which systemd
-  timed out twice before the launcher went back to 2. Both runners kept
-  their process through all of it, and both guests' 300 lines arrived
-  once each and in order.
+  version 1 to 2 in 24, 30 and 31 ms, then to the broken 3, which
+  systemd timed out twice before the launcher went back to 2. Both
+  runners kept their process through all of it, and both guests' 300
+  lines arrived once each and in order.
 - **The lease must be longer than the way back.** An earlier run gave
   the runner a lease of 8 seconds against 12 for the way back, and both
   runners ended in between. Two starts of 30 seconds and the pauses
@@ -92,10 +93,10 @@ the window's own change was not tried.
 - **The runner works under the daemon's hardening.** bubblewrap started
   in a unit with `NoNewPrivileges`, `RestrictNamespaces`, the
   system-call filter and the rest.
-- **AppArmor.** With Ubuntu's restriction on, a program in the person's
-  folder could not mount in a user namespace, from a shell or a unit.
-  Started by a launcher at a path in `/usr` that a profile names, it
-  could, and carried the launcher's label.
+- **AppArmor.** With the restriction on, in both releases of Ubuntu, a
+  program in the person's folder could not mount in a user namespace,
+  from a shell or a unit. Started by a launcher at a path in `/usr` that
+  a profile names, it could, and carried the launcher's label.
 - **SELinux.** On that Fedora the program in the person's folder, typed
   `data_home_t`, started from a shell and from a unit, and mounted in a
   user namespace.
@@ -109,9 +110,9 @@ the window's own change was not tried.
 - **Sizes.** The app, daemon, adapters and `sluice` of 0.1.0-pre.3 are
   131 MB unpacked and 49.5 MB under `zstd -19`. Hashing them all took
   0.07 seconds with the files already in memory.
-- **Not tried:** Ubuntu 26.04, Debian 13 and Arch Linux as running
-  systems, two windows of the app at once, `sluice` under its keeper,
-  and a system that is suspended in the middle. The checks in
+- **Not tried:** Debian 13 and Arch Linux as running systems, two
+  windows of the app at once, `sluice` under its keeper, and a system
+  that is suspended in the middle. The checks in
   [desktop-update.md](../desktop-update.md) §How it is verified cover
   the distributions and the parts once they are built.
 

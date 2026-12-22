@@ -36,6 +36,8 @@ type CoworkPage struct {
 	// Role is what the person may do here: view, comment, edit or
 	// manage.
 	Role string `json:"role"`
+	// CommentsState is nil where nothing tells of the page's comments.
+	CommentsState *CommentsState `json:"commentsState,omitempty"`
 }
 
 // CoworkPageEdit is a change of a page's title, its body or both, over

@@ -223,6 +223,30 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "이 방에서 이미 회의 중입니다. 그 회의를 끝낸 뒤 시작하세요.",
   "error.cowork.meeting_ended": "이미 끝난 회의입니다.",
   "error.cowork.unknown_meeting": "이 방에 그런 회의가 없습니다.",
+  "error.cowork.comment":
+    "댓글에는 내용이 있어야 하며 8 KiB를 넘을 수 없습니다.",
+  "error.cowork.unknown_comment": "이 페이지에 그런 댓글이 없습니다.",
+  "error.cowork.comment_author": "댓글은 쓴 사람만 고칠 수 있습니다.",
+  "error.cowork.thread_resolved": "해결된 대화입니다. 먼저 다시 여세요.",
+  "error.cowork.thread": "대화는 첫 댓글에서만 해결할 수 있습니다.",
+  "error.cowork.threads": "이 페이지에는 댓글을 더 달 수 없습니다.",
+  "error.cowork.place": "댓글의 위치는 페이지의 글 일부여야 합니다.",
+  "error.cowork.place_gone":
+    "그 위치에 해당 글이 없습니다. 페이지를 다시 읽으세요.",
+  "error.cowork.place_repeated":
+    "같은 글이 여러 곳에 있습니다. 어느 곳인지 지정하세요.",
+  "error.cowork.copy_comments":
+    "공유된 페이지에 새 댓글이 달렸습니다. 다시 시도하세요.",
+  "error.cowork.comments_not_home":
+    "다른 사람은 이제 이 페이지를 볼 수 없지만, 댓글을 이 PC에 모두 저장하지 못했습니다. 다시 시도하세요.",
+  "error.cowork.comments_damaged": "이 페이지의 댓글 파일이 열리지 않습니다.",
+  "error.cowork.comments_readable": "댓글 파일이 정상이라 그대로 둡니다.",
+  "error.cowork.share_kept":
+    "공유한 페이지가 서버에 있습니다. 공유를 끝내세요.",
+  "error.cowork.copy_missing":
+    "이 계정에는 공유한 페이지가 없습니다. 공유한 계정으로 로그인하세요.",
+  "error.cowork.other_account":
+    "다른 계정이 공유한 페이지입니다. {account} 계정으로 로그인하세요.",
   "error.document.author":
     "이 PC의 참여자만 문서를 쓸 수 있습니다. 참여자로 로그인한 뒤 다시 시도하세요.",
   "error.document.unknown": "그런 문서가 없습니다.",

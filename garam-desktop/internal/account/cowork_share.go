@@ -59,6 +59,8 @@ func (c *Client) orgSharing(ctx context.Context, api *platformsdk.ClientWithResp
 // OrgCoworkSharing reads who a page of the organization is shared with,
 // its public link and its comments.
 func (c *Client) OrgCoworkSharing(ctx context.Context, org, id string) (document.PageSharing, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.PageSharing{}, err
@@ -75,6 +77,8 @@ func (c *Client) OrgCoworkSharing(ctx context.Context, org, id string) (document
 
 // SetOrgCoworkShares sets who an organization's page is shared with.
 func (c *Client) SetOrgCoworkShares(ctx context.Context, org, id string, shares []document.ShareDraft) (document.PageSharing, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.PageSharing{}, err
@@ -92,6 +96,8 @@ func (c *Client) SetOrgCoworkShares(ctx context.Context, org, id string, shares 
 // PublishOrgCoworkNode publishes a page of the organization at a public
 // link, and answers its sharing.
 func (c *Client) PublishOrgCoworkNode(ctx context.Context, org, id string) (document.PageSharing, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.PageSharing{}, err
@@ -109,6 +115,8 @@ func (c *Client) PublishOrgCoworkNode(ctx context.Context, org, id string) (docu
 // UnpublishOrgCoworkNode takes a page of the organization off its
 // public link, and answers its sharing.
 func (c *Client) UnpublishOrgCoworkNode(ctx context.Context, org, id string) (document.PageSharing, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.PageSharing{}, err
@@ -126,6 +134,8 @@ func (c *Client) UnpublishOrgCoworkNode(ctx context.Context, org, id string) (do
 // CommentOrgCoworkNode comments on a page of the organization as the
 // person, and answers its sharing.
 func (c *Client) CommentOrgCoworkNode(ctx context.Context, org, id, body string) (document.PageSharing, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.PageSharing{}, err
@@ -142,6 +152,8 @@ func (c *Client) CommentOrgCoworkNode(ctx context.Context, org, id, body string)
 
 // ExportOrgCoworkNode reads a page of the organization as a file.
 func (c *Client) ExportOrgCoworkNode(ctx context.Context, org, id string, format document.ExportFormat) (document.ExportFile, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.ExportFile{}, err
@@ -175,6 +187,8 @@ func exportExtension(format document.ExportFormat) string {
 // SharedCopies reads the person's shared personal pages, without their
 // bodies.
 func (c *Client) SharedCopies(ctx context.Context) (document.SharedCopies, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.SharedCopies{}, err
@@ -190,6 +204,8 @@ func (c *Client) SharedCopies(ctx context.Context) (document.SharedCopies, error
 // SharedCopy reads the copy of the personal page source with its body,
 // who it is shared with and its comments.
 func (c *Client) SharedCopy(ctx context.Context, source string) (document.SharedCopy, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.SharedCopy{}, err
@@ -206,6 +222,8 @@ func (c *Client) SharedCopy(ctx context.Context, source string) (document.Shared
 // version 0, or brings it in step over the version this PC last read.
 // A write over any other version answers document.ErrCopyVersion.
 func (c *Client) PutSharedCopy(ctx context.Context, source, name, body string, version int) (document.SharedCopy, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.SharedCopy{}, err
@@ -222,25 +240,36 @@ func (c *Client) PutSharedCopy(ctx context.Context, source, name, body string, v
 }
 
 // DeleteSharedCopy deletes the copy of the personal page source, which
-// stops sharing it.
-func (c *Client) DeleteSharedCopy(ctx context.Context, source string) error {
+// stops sharing it. With the revision of its comments that this PC has
+// kept, a copy something was said on since is left, and answers
+// document.ErrCopyComments; nil deletes it whatever was said.
+func (c *Client) DeleteSharedCopy(ctx context.Context, source string, commentsRevision *int64) error {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return err
 	}
-	resp, err := api.DeleteCoworkCopyWithResponse(ctx, source, nil)
+	resp, err := api.DeleteCoworkCopyWithResponse(ctx, source,
+		&platformsdk.DeleteCoworkCopyParams{CommentsRevision: commentsRevision})
 	if err != nil {
 		return errorx.Wrap(err, "stop sharing the page", errorx.KindUnavailable)
 	}
-	if resp.StatusCode() != http.StatusNoContent && resp.StatusCode() != http.StatusNotFound {
-		return refusal(resp.HTTPResponse, resp.Body)
+	if resp.StatusCode() == http.StatusNoContent || resp.StatusCode() == http.StatusNotFound {
+		return nil
 	}
-	return nil
+	err = commentRefusal(resp.HTTPResponse, resp.Body)
+	if document.Coded(err, document.CodeCopyComments) {
+		return document.ErrCopyComments
+	}
+	return err
 }
 
 // SetSharedCopyShares sets who the copy of the personal page source is
 // shared with.
 func (c *Client) SetSharedCopyShares(ctx context.Context, source string, shares []document.ShareDraft) (document.SharedCopy, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.SharedCopy{}, err
@@ -256,6 +285,8 @@ func (c *Client) SetSharedCopyShares(ctx context.Context, source string, shares 
 // CommentSharedCopy comments on the copy of the personal page source as
 // its owner.
 func (c *Client) CommentSharedCopy(ctx context.Context, source, body string) error {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return err
@@ -273,6 +304,8 @@ func (c *Client) CommentSharedCopy(ctx context.Context, source, body string) err
 // CoworkRecipients reads who the person may share a personal page with:
 // the people and active bots of the organizations they are in.
 func (c *Client) CoworkRecipients(ctx context.Context) ([]document.Recipient, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err

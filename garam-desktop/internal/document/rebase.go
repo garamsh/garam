@@ -6,6 +6,8 @@ import (
 	"unicode/utf16"
 
 	"github.com/sergi/go-diff/diffmatchpatch"
+
+	"github.com/garamsh/garam/lib/cowork"
 )
 
 // differ diffs text by characters, and by lines for a reader.
@@ -144,6 +146,26 @@ func hunks(from, to string) []Hunk {
 
 func diffs(from, to string) []diffmatchpatch.Diff {
 	return differ.DiffCleanupSemantic(differ.DiffMain(from, to, false))
+}
+
+// Runs are the stretches of from that to keeps, in order and in UTF-16
+// code units, as cowork.Carry takes them.
+func Runs(from, to string) []cowork.Run {
+	var all []cowork.Run
+	a, b := 0, 0
+	for _, d := range diffs(from, to) {
+		n := units(d.Text)
+		switch d.Type {
+		case diffmatchpatch.DiffEqual:
+			all = append(all, cowork.Run{From: a, To: b, Len: n})
+			a, b = a+n, b+n
+		case diffmatchpatch.DiffDelete:
+			a += n
+		case diffmatchpatch.DiffInsert:
+			b += n
+		}
+	}
+	return all
 }
 
 // units is how many UTF-16 code units s takes, as Yjs counts.

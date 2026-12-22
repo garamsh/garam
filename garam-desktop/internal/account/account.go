@@ -7,6 +7,7 @@
 package account
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -68,6 +69,19 @@ type Bot struct {
 type Client struct {
 	session *session.Session
 	flow    Flow
+	// limit is how long one call about a page's sharing or comments may
+	// take; zero is callLimit.
+	limit time.Duration
+}
+
+// callLimit bounds a call about a page's sharing or comments, which
+// other work on the page waits for.
+const callLimit = 30 * time.Second
+
+// bounded is ctx for one such call. A server that does not answer in
+// time is one that was not reached.
+func (c *Client) bounded(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, cmp.Or(c.limit, callLimit))
 }
 
 // New is a client calling with s.
@@ -81,6 +95,24 @@ type Person struct {
 	Name string `json:"name"`
 	// Orgs are the organizations they belong to.
 	Orgs []Org `json:"orgs"`
+}
+
+// Who reads who is signed in, without their organizations.
+func (c *Client) Who(ctx context.Context) (Person, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return Person{}, err
+	}
+	resp, err := api.MeWithResponse(ctx)
+	if err != nil {
+		return Person{}, errorx.Wrap(err, "read who is signed in", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return Person{}, refusal(resp.HTTPResponse, resp.Body)
+	}
+	return Person{ID: resp.JSON200.Grn, Name: resp.JSON200.Nickname}, nil
 }
 
 // Me reads who is signed in and the organizations they belong to.

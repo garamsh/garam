@@ -778,11 +778,39 @@ keyring, and calls the connectors' servers itself.
   `cowork-shares.json` beside the Cowork; the last share stopped
   deletes the copy
   ([ADR-0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)).
-- Comments on a page are a flat list, and the last share stopped
-  deletes a copy's with it. Conversations held to the page's words, kept
-  sealed beside a personal page and brought home before its copy is
-  deleted, are decided and not built
-  ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
+- **A page's comments are conversations held to its words**
+  (`CoworkCommentService`,
+  [ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
+  An organization's page and one shared with the person keep them on
+  the platform. A personal page keeps them beside it, sealed under its
+  key in a file named by the page alone, in memory where no keychain
+  answers, deleted for good with the page; every write of the body
+  carries their places. Comments made before a page is shared stay on
+  the PC. While it is shared, new conversations begin on the copy and
+  the page answers both, this PC's own marked as not shared. A caller
+  reading, answering or changing a conversation of a personal page
+  states which of the two holds it, and one that does not, or states
+  what is not so, is refused: what this PC lacks is never taken to be
+  the copy's. The last share stopped takes the page from its recipients
+  first, then merges the copy's last body into the page, reads every
+  conversation on it, keeps them on the PC with their places carried to
+  its body, and only then deletes the copy, naming the comments'
+  revision; where a later step fails the copy and the sharing stay, for
+  the person to end again. What was read is set beside this PC's own
+  until the copy is gone, and then joins them comment by comment. The
+  app keeps which account shares each page and does nothing with its
+  copy as another. Each call about sharing or comments gives up after
+  30 seconds, and only work on the same page waits for it. A server
+  that answers no conversations keeps the copy. No comment wakes a bot.
+  A comment deleted on the PC leaves its ID, so that late words for it
+  are refused. Where the copy or the PC's own comments cannot be read,
+  the list answers the other and says which is missing; an account
+  without the copy adds its new comments on the PC. The app forgets a
+  share, or moves a damaged comments file aside without deleting it,
+  only when the person confirms. A copy no one reads takes no more of
+  the body.
+- **The screens of those conversations are decided and not built**: the
+  page still shows the flat list.
 - A page has Ask a bot in its header: the person picks a bot of this PC
   and writes a question, and the page goes to the bot as a Markdown file
   of their chat with it, which the rule table records as every send of

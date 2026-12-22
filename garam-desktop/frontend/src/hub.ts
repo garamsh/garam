@@ -122,6 +122,11 @@ export const hubCore = {
   send: async (bot: string, body: string) => {
     await MessageService.SendMessage(bot, body);
   },
+  // Sends the owner's message id to bot once more, as a reply to it
+  // that keeps what the message was sent as.
+  sendAgain: async (bot: string, id: string) => {
+    await MessageService.SendAgain(bot, id);
+  },
   // Has bot, named as send names it, look at its tasks now, by the
   // screen's fixed instruction, which is none of the owner's own words.
   checkTasks: async (bot: string, instruction: string) => {

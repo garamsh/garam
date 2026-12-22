@@ -159,6 +159,10 @@ type Draft struct {
 	// Own says the owner wrote the message themselves. Only the app's own
 	// screen sets it, and it holds for the owner's messages alone.
 	Own bool
+	// Again is the owner's chat to Recipient this one sends again: the
+	// new one takes that one's Body, Automation and Own and replies to
+	// it, whatever else the draft says of them.
+	Again string
 }
 
 // Mail is one mail of an inbox.

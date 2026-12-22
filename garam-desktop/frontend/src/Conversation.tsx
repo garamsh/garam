@@ -30,6 +30,7 @@ import { MessagesLoading } from "./Loading";
 import { message } from "./message";
 import { StarButton } from "./StarButton";
 import { Transcript } from "./Transcript";
+import { unanswered } from "./unanswered";
 import { usePolled } from "./usePolled";
 
 // What a file attached to a message holds, as the core takes it: the
@@ -68,6 +69,7 @@ export function Conversation({
   sent,
   notice,
   files: attaches = true,
+  cluster = false,
   tasks,
 }: {
   core: HubCore;
@@ -92,6 +94,8 @@ export function Conversation({
   // Whether a message to the other may carry files; a bot on a cluster
   // takes none (ADR-0303).
   files?: boolean;
+  // The other is a bot on a cluster, whose tasks the hub does not hold.
+  cluster?: boolean;
   // How tasks are made from and drawn in the chat, where the app keeps
   // them.
   tasks?: ChatTasksProps;
@@ -108,6 +112,11 @@ export function Conversation({
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
   const [sending, setSending] = useState(false);
   const [sendFailure, setSendFailure] = useState<string>();
+  // The messages sent again. Each stays here until its send fails: what
+  // takes its mark off is the chat read anew. The ref holds off a second
+  // press before the first is drawn.
+  const [resent, setResent] = useState<ReadonlySet<string>>(new Set());
+  const resending = useRef(new Set<string>());
   // The files chosen to go with the next message.
   const [files, setFiles] = useState<File[]>([]);
   const picker = useRef<HTMLInputElement>(null);
@@ -128,9 +137,25 @@ export function Conversation({
     end.current?.scrollIntoView?.({ block: "end" });
   }, [count, found, shown]);
 
-  const waiting = entries?.some(
-    (entry) => entry.task === "pending" || entry.task === "given",
-  );
+  const [now, setNow] = useState(Date.now);
+  const {
+    marks,
+    waiting: awaited,
+    next,
+  } = unanswered(entries ?? [], cluster, now);
+  useEffect(() => {
+    if (next === undefined) return;
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, next - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [next]);
+  const waiting = cluster
+    ? awaited
+    : entries?.some(
+        (entry) => entry.task === "pending" || entry.task === "given",
+      );
   // A chat takes words, files or both.
   const sendable = Boolean(draft.trim() || files.length);
   const send = () => {
@@ -161,6 +186,26 @@ export function Conversation({
     );
   };
 
+  const sendAgain = (entry: Entry) => {
+    if (resending.current.has(entry.id)) return;
+    resending.current.add(entry.id);
+    setResent(new Set(resending.current));
+    setSendFailure(undefined);
+    core.sendAgain(other.id, entry.id).then(
+      () => {
+        refresh();
+        sent();
+      },
+      (error) => {
+        resending.current.delete(entry.id);
+        setResent(new Set(resending.current));
+        setSendFailure(
+          t("conversation.sendFailed", { reason: message(error) }),
+        );
+      },
+    );
+  };
+
   const transcript = (
     shownEntries: Entry[],
     of?: (entry: Entry) => MessageTasks,
@@ -172,6 +217,9 @@ export function Conversation({
       marked={shown?.message}
       markedRef={marked}
       tasks={of}
+      marks={marks}
+      again={sendAgain}
+      resent={resent}
     />
   );
 

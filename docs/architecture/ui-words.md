@@ -38,6 +38,8 @@ it showed before.
 | Bot hosting | Can run bots |
 | Mail, a message that wakes nobody | Message; the desktop's screens never say "mail" ([ADR-0289](./adr/0289-the-desktop-inbox-holds-messages-in-a-thread-for-each-counterpart-and-notifications-and-chat-lists-only-the-bots-i-run.md)) |
 | Mailbox | Inbox |
+| Grant, permission of a bot | "What this bot can do", a section of its profile ([ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md), not built) |
+| Management switches | "Make bots", "Change other bots", "Start and stop", "Give connectors and secrets", "Change permissions", "Delete bots", "Manage bots with more rights than this one", and "Turn all on" above them (not built) |
 | Registration of a personal bot | Seat; "Add" for making or filling one, "Remove" for its end; never "register" ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md), not built) |
 | `member_pc`, a declared bot's instance | "Personal PC", "Organization cluster" (ADR-0394, not built) |
 

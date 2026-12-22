@@ -32,6 +32,18 @@ How garam-server stores, wakes and judges these is garam-server's
   [ADR-0325](./adr/0325-garam-sh-offers-no-bot-cluster-in-the-first-release-and-an-organization-runs-its-bots-on-a-cluster-it-registers-and-operates.md)).
   No route places a declaration for a person, and every declaration is
   on an organization's instance.
+- **Decided, not built: a bot manages other bots by switches on its
+  profile**
+  ([ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)):
+  make, change, start and stop, give connectors and secrets, change
+  permissions, delete, and manage bots with more rights. All are off at
+  first, and one that is on is done without asking. A bot never acts on
+  itself, gives nothing it does not hold, and changes no bot that holds
+  more unless the last is on. Only a person who could do the same chats
+  with it or gives it a task, and a task whose page anybody else changes
+  is held for it until such a person confirms it. For a bot on a cluster
+  garam keeps the switches, asks of the owner and the bot, and records
+  each change (garam-server ADR-0392); the tools are its connector's.
 - **Decided, not built: every bot shows which AI runs it and where**
   ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md) decision 12):
   the company and the model, and a personal PC or an organization's

@@ -2853,6 +2853,17 @@ ADRs:
   gives no key, says so with a button that asks again, and holds nothing
   in memory as if kept; supersedes 0371 decision 4, and what 0377 and
   0379 say of holding it in memory, in part; accepted
+- [0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
+  — a bot makes, changes, starts and stops, gives to, permits and
+  deletes other bots by switches on its profile, off at first and done
+  without asking where on, with one more for bots that hold more; never
+  itself, never past what it and its owner hold, recorded each time,
+  thirty an hour for a line of bots; only who could do the same chats
+  with one, gives it a task or changes that task's page; a deleted bot
+  is kept seven days; a PC keeps its bots' switches and garam an
+  organization's; the desktop's allows of connectors and secrets move
+  beside them, and messages between a PC's bots need none; amends 0227,
+  0321 and 0365 in part; accepted, not built
 - [0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
   — an organization keeps a seat with a name, a role and instructions
   that it asks a member to fill or a member applies for; both agree to

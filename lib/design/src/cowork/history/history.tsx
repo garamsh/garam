@@ -235,8 +235,8 @@ export function History({
                       <Face id={row.who} size={18} />
                       <span className="min-w-0 flex-1">
                         <span className="flex min-w-0 gap-2">
-                          <span className="shrink-0">{name(row.who)}</span>
-                          <span className="truncate text-muted-foreground">
+                          <span className="min-w-0 truncate">{name(row.who)}</span>
+                          <span className="min-w-0 truncate text-muted-foreground">
                             {row.cause}
                           </span>
                           {working && (

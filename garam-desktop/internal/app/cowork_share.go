@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -309,7 +310,7 @@ func (s *CoworkShareService) change(ctx context.Context, n document.Node, shares
 		if err := s.makeCopy(ctx, n); err != nil {
 			return false, err
 		}
-	} else if err := s.refresh(ctx, n.ID, state); err != nil {
+	} else if err := s.admit(ctx, n.ID, state, shares); err != nil {
 		return false, err
 	}
 	if _, err := s.copies.SetSharedCopyShares(ctx, n.ID, shares); err != nil {
@@ -322,15 +323,23 @@ func (s *CoworkShareService) change(ctx context.Context, n document.Node, shares
 	return earlier, nil
 }
 
-// refresh puts the page as it stands on its copy, taking in first what
-// was written there, so that who is then given the copy reads nothing
-// since deleted here. The page is held.
-func (s *CoworkShareService) refresh(ctx context.Context, id string, state document.ShareState) error {
-	n, err := s.pages.PageNode(ctx, id)
+// admit readies the copy for shares. Where they give it to someone who
+// does not read it now, the page as it stands is put there first,
+// taking in what was written there, so that the new reader gets nothing
+// since deleted here. Taking someone off or changing a role waits for no
+// body. The page is held.
+func (s *CoworkShareService) admit(ctx context.Context, id string, state document.ShareState, shares []document.ShareDraft) error {
+	c, err := s.copies.SharedCopy(ctx, id)
 	if err != nil {
 		return err
 	}
-	c, err := s.copies.SharedCopy(ctx, id)
+	added := slices.ContainsFunc(shares, func(d document.ShareDraft) bool {
+		return !slices.ContainsFunc(c.Shares, func(have document.Share) bool { return have.Recipient == d.Recipient })
+	})
+	if !added {
+		return nil
+	}
+	n, err := s.pages.PageNode(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -338,6 +347,14 @@ func (s *CoworkShareService) refresh(ctx context.Context, id string, state docum
 		return err
 	}
 	state, err = s.push(ctx, id, n, state)
+	// A recipient wrote since the read: take that in and try once more.
+	if errors.Is(err, document.ErrCopyVersion) {
+		if c, err = s.copies.SharedCopy(ctx, id); err == nil {
+			if n, state, err = s.takeIn(ctx, n, state, c); err == nil {
+				state, err = s.push(ctx, id, n, state)
+			}
+		}
+	}
 	// What was taken in stays taken in where the copy takes nothing.
 	return errors.Join(err, s.states.Keep(ctx, id, state))
 }

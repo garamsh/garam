@@ -683,6 +683,68 @@ func TestSharingAgainPutsTheBodyBeforeAnyoneIsGivenIt(t *testing.T) {
 	}
 }
 
+func TestABodyThatDoesNotGoUpHoldsBackNewReadersAlone(t *testing.T) {
+	const carol, dan = "grn:acme:iam:user/carol", "grn:acme:iam:user/dan"
+	d := newDesk(t, "body")
+	to := func(who ...string) error {
+		drafts := []document.ShareDraft{}
+		for _, r := range who {
+			drafts = append(drafts, document.ShareDraft{Recipient: r})
+		}
+		_, err := d.shares.SetCoworkShares(t.Context(), d.page.ID, drafts)
+		return err
+	}
+	readers := func() []string {
+		var out []string
+		for _, s := range d.platform.shares[d.page.ID] {
+			out = append(out, s.Recipient+" "+string(s.Role))
+		}
+		return out
+	}
+	require.NoError(t, to(bob, carol))
+	body := "written since"
+	p, err := d.home.Page(t.Context(), d.page.ID)
+	require.NoError(t, err)
+	_, err = d.home.ChangePage(t.Context(), participant.OwnerID, d.page.ID,
+		document.CoworkPageEdit{Body: &body, Version: p.Version})
+	require.NoError(t, err)
+	d.platform.before = failsOn("put", errors.New("too large"))
+
+	require.NoError(t, to(bob))
+	assert.Equal(t, []string{bob + " "}, readers(), "a reader is taken off")
+	_, err = d.shares.SetCoworkShares(t.Context(), d.page.ID, []document.ShareDraft{{Recipient: bob, Role: "viewer"}})
+	require.NoError(t, err)
+	assert.Equal(t, []string{bob + " viewer"}, readers(), "and a role changed")
+
+	require.Error(t, to(bob, dan))
+	require.Error(t, to(dan))
+	assert.Equal(t, []string{bob + " viewer"}, readers(), "no one new is given an old body")
+}
+
+func TestARecipientsWriteDuringASharingIsTakenInAndTheBodyPutAgain(t *testing.T) {
+	d := newDesk(t, "one\n\ntwo\n")
+	d.share(t)
+	body := "one, mine\n\ntwo\n"
+	_, err := d.home.ChangePage(t.Context(), participant.OwnerID, d.page.ID,
+		document.CoworkPageEdit{Body: &body, Version: d.page.Version})
+	require.NoError(t, err)
+	wrote := false
+	d.platform.before = func(call string) error {
+		if call == "put" && !wrote {
+			wrote = true
+			d.platform.write(d.page.ID, "one\n\ntwo, theirs\n")
+		}
+		return nil
+	}
+
+	_, err = d.shares.SetCoworkShares(t.Context(), d.page.ID,
+		[]document.ShareDraft{{Recipient: bob}, {Recipient: "grn:acme:iam:user/carol"}})
+
+	require.NoError(t, err)
+	assert.Equal(t, "one, mine\n\ntwo, theirs\n", d.platform.copies[d.page.ID].Body)
+	assert.Len(t, d.platform.shares[d.page.ID], 2)
+}
+
 func TestAPlaceFollowsARecipientsMergedEdit(t *testing.T) {
 	d := newDesk(t, "The pelican lands at dawn.")
 	d.add(t, document.CommentDraft{Body: "mine", Place: &document.CommentPlaceDraft{Quote: "pelican"}})

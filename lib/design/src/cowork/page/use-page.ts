@@ -49,6 +49,8 @@ interface Session {
   leaving: { go: () => void } | null;
   // A later opening has taken over what this one could not keep.
   taken: boolean;
+  // Writes what this opening holds, or tries again to.
+  keep?: () => Promise<void>;
 }
 
 const opened = (id: string): Session => ({
@@ -122,7 +124,37 @@ const takeOver = (port: CoworkPort, id: string): Unkept | null => {
   return unkept(s);
 };
 
-// How long leaving a page waits for its last write.
+// The openings on the screen now.
+const onScreen = new WeakMap<CoworkPort, Set<Session>>();
+const screensOf = (port: CoworkPort) => {
+  let sessions = onScreen.get(port);
+  if (!sessions) onScreen.set(port, (sessions = new Set()));
+  return sessions;
+};
+
+// Whether the port still holds something of a page that is not kept: a
+// host opens that page again where it would otherwise forget the place.
+export const holdsUnkept = (port: CoworkPort, id: string): boolean =>
+  [...screensOf(port), ...leftOn(port).values()].some(
+    (s) => s.id === id && !!unkept(s),
+  );
+
+// Writes every edit not yet kept through `port`, of a page on the screen
+// or one left behind, and says whether all of them are now: an app asks
+// before it closes. It waits no longer than leaving a page does.
+export async function keepAll(port: CoworkPort): Promise<boolean> {
+  const held = () =>
+    [...screensOf(port), ...leftOn(port).values()].filter((s) => unkept(s));
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.all(held().map((s) => s.keep?.())),
+    new Promise((done) => (wait = setTimeout(done, LEAVE_WAIT))),
+  ]);
+  clearTimeout(wait);
+  return held().length === 0;
+}
+
+// How long leaving a page, or closing the app, waits for its last write.
 const LEAVE_WAIT = 3000;
 
 // A page as the person has it open, read and written through the port:
@@ -141,7 +173,8 @@ const LEAVE_WAIT = 3000;
 // An edit the port would not keep is never dropped: `leave` tries to
 // save it before the person goes elsewhere and asks where it cannot,
 // and one left behind all the same is written when its page is opened
-// again.
+// again. It is left with the port, so an app that keeps one port for as
+// long as it runs loses nothing by taking a screen down.
 export function usePage(port: CoworkPort, id: string) {
   const [page, setPage] = useState<Page | null>(null);
   const [pack, setPack] = useState<{
@@ -193,7 +226,7 @@ export function usePage(port: CoworkPort, id: string) {
 
   const send = useCallback(
     async (s: Session) => {
-      while (s.pending && s.latest && !s.failed && !s.found) {
+      while (s.pending && s.latest && !s.failed && !s.found && !s.taken) {
         const change = s.pending;
         const sent = s.latest;
         s.pending = null;
@@ -240,7 +273,7 @@ export function usePage(port: CoworkPort, id: string) {
       s.running ??= send(s).then(() => {
         s.running = null;
         // Written after the last answer and before this.
-        if (s.pending && !s.failed && !s.found) return flush(s);
+        if (s.pending && !s.failed && !s.found && !s.taken) return flush(s);
         if (ses.current !== s) park(port, s);
         else if (!unkept(s)) depart(s);
         return undefined;
@@ -283,11 +316,28 @@ export function usePage(port: CoworkPort, id: string) {
   useEffect(() => {
     const s = opened(id);
     ses.current = s;
+    s.keep = () => (s.failed ? again(s) : flush(s));
+    screensOf(port).add(s);
     const watch = { close: () => {} };
     // Sharing may be out of reach where the page is not: the page opens,
     // and its grants stay unread.
     const granted = port.listShares(id).catch(() => undefined);
-    Promise.all([port.getPage(id), port.roleOn(id), granted])
+    // What an earlier opening is still writing is waited for, so the
+    // page is read as that write left it.
+    const prior = leftOn(port).get(id);
+    const written = prior?.trying ?? prior?.running;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const read = () => {
+      clearTimeout(wait);
+      return Promise.all([port.getPage(id), port.roleOn(id), granted]);
+    };
+    (written
+      ? Promise.race([
+          written,
+          new Promise((done) => (wait = setTimeout(done, LEAVE_WAIT))),
+        ]).then(read)
+      : read()
+    )
       .then(([p, r, sh]) => {
         if (ses.current !== s) return;
         setPack({ id, role: r, shares: sh });
@@ -295,13 +345,28 @@ export function usePage(port: CoworkPort, id: string) {
         setSave("saved");
         settle(s, takeOver(port, id), p);
         void flush(s);
-        const live = port.openLive(id, (next) => {
-          // The person's own writing is ahead of what the server says
-          // until it has been kept.
-          if (ses.current !== s || unkept(s)) return;
-          if (s.latest && next.version < s.latest.version) return;
-          settle(s, null, next);
-        });
+        const live = port.openLive(
+          id,
+          (next) => {
+            // The person's own writing is ahead of what the server says
+            // until it has been kept.
+            if (ses.current !== s || unkept(s)) return;
+            if (s.latest && next.version < s.latest.version) return;
+            settle(s, null, next);
+          },
+          // Nothing of a page the person may no longer read stays, on the
+          // screen or waiting to be written.
+          (error) => {
+            if (ses.current !== s) return;
+            s.base = s.latest = null;
+            s.pending = s.out = s.found = null;
+            leftOn(port).delete(id);
+            setPage(null);
+            setPack(null);
+            setConflict(null);
+            setFault({ id, error });
+          },
+        );
         watch.close = live.close;
       })
       .catch((e: unknown) => {
@@ -315,10 +380,10 @@ export function usePage(port: CoworkPort, id: string) {
       ses.current = null;
       watch.close();
       setLeaving(null);
-      // A write still out goes on. One that was not kept waits, and is
-      // tried once more behind the next page.
-      if (!s.failed && !s.found) return;
+      // A write still out goes on. What is not kept waits with the port,
+      // and one that was refused is tried once more behind the next page.
       park(port, s);
+      screensOf(port).delete(s);
       if (s.failed) void again(s);
     };
   }, [port, id, settle, flush, again]);

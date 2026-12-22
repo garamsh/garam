@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { makePage } from "../../../testing/cowork";
 import type { Page } from "../../port/model";
 import type { CoworkPort } from "../../port/port";
-import { usePage } from "../use-page";
+import { keepAll, usePage } from "../use-page";
 
 const first = makePage("p", { title: "First", version: 3 });
 
@@ -351,6 +351,74 @@ describe("moving to another page while a write is out", () => {
     await waitFor(() => expect(server.get("p")?.title).toBe("Typed on p"));
     expect(changePage.mock.calls.map((c) => c[0])).toEqual(["p", "p"]);
     expect(server.get("q")?.title).toBe("q");
+  });
+});
+
+describe("a screen taken down and brought back over the same port", () => {
+  it("opens the page once the write still out has landed, with what was typed", async () => {
+    const { port, changePage, hold, release } = portFor();
+    const before = await open(port);
+    hold();
+    act(() => before.result.current.setTitle("Typed"));
+    await waitFor(() => expect(before.result.current.save).toBe("saving"));
+    before.unmount();
+
+    const after = renderHook(() => usePage(port, "p"));
+    await act(async () => {});
+    expect(after.result.current.page).toBeNull();
+    act(() => release());
+    await waitFor(() =>
+      expect(after.result.current.page).toMatchObject({
+        title: "Typed",
+        version: 4,
+      }),
+    );
+    expect(changePage).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes on closing what a page left behind holds, and says where it cannot", async () => {
+    const { port, changePage, server } = portFor();
+    const hook = await open(port);
+    changePage.mockRejectedValue(new TypeError("offline"));
+    act(() => hook.result.current.setTitle("Offline"));
+    await waitFor(() => expect(hook.result.current.save).toBe("offline"));
+    hook.unmount();
+    await act(async () => {
+      expect(await keepAll(port)).toBe(false);
+    });
+
+    changePage.mockImplementation(async (id, change) => {
+      const next = { ...server.get(id)!, ...change, version: 4 } as Page;
+      server.set(id, next);
+      return next;
+    });
+    await act(async () => {
+      expect(await keepAll(port)).toBe(true);
+    });
+    expect(server.get("p")?.title).toBe("Offline");
+  });
+});
+
+describe("a page the person may no longer read", () => {
+  it("is taken off the screen with what waited to be written", async () => {
+    const { port, changePage } = portFor();
+    let lose = (_: Error) => {};
+    vi.mocked(port.openLive).mockImplementation((_id, _on, onLost) => {
+      lose = onLost!;
+      return { close: vi.fn() };
+    });
+    const { result } = await open(port);
+    changePage.mockRejectedValue(new TypeError("offline"));
+    act(() => result.current.setTitle("Unsent"));
+    await waitFor(() => expect(result.current.save).toBe("offline"));
+
+    act(() => lose(new Error("denied")));
+
+    expect(result.current.page).toBeNull();
+    expect(result.current.fault?.message).toBe("denied");
+    await act(async () => {
+      expect(await keepAll(port)).toBe(true);
+    });
   });
 });
 

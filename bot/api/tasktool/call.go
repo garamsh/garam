@@ -85,8 +85,8 @@ func Refused(err error) error {
 	return err
 }
 
-// decode reads arguments into into, refusing a member it does not name.
-func decode(arguments json.RawMessage, into any) error {
+// Decode reads arguments into into, refusing a member it does not name.
+func Decode(arguments json.RawMessage, into any) error {
 	raw := bytes.TrimSpace(arguments)
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
 		raw = []byte("{}")
@@ -101,7 +101,7 @@ func decode(arguments json.RawMessage, into any) error {
 
 func list(ctx context.Context, tasks Tasks, arguments json.RawMessage) (string, error) {
 	var a listArguments
-	if err := decode(arguments, &a); err != nil {
+	if err := Decode(arguments, &a); err != nil {
 		return "", err
 	}
 	l, err := tasks.List(ctx, a.Done)
@@ -113,7 +113,7 @@ func list(ctx context.Context, tasks Tasks, arguments json.RawMessage) (string, 
 
 func read(ctx context.Context, tasks Tasks, arguments json.RawMessage) (string, error) {
 	var a readArguments
-	if err := decode(arguments, &a); err != nil {
+	if err := Decode(arguments, &a); err != nil {
 		return "", err
 	}
 	if a.ID == "" {
@@ -132,7 +132,7 @@ func write(ctx context.Context, tasks Tasks, name string, arguments json.RawMess
 		return give(ctx, tasks, arguments)
 	case TakeTask, FinishTask:
 		var a overArguments
-		if err := decode(arguments, &a); err != nil {
+		if err := Decode(arguments, &a); err != nil {
 			return Task{}, err
 		}
 		move := MoveTake
@@ -142,7 +142,7 @@ func write(ctx context.Context, tasks Tasks, name string, arguments json.RawMess
 		return a.move(ctx, tasks, MoveDraft{Move: move})
 	case UpdateTask:
 		var a updateArguments
-		if err := decode(arguments, &a); err != nil {
+		if err := Decode(arguments, &a); err != nil {
 			return Task{}, err
 		}
 		if a.State != MoveProgress && a.State != MoveWait {
@@ -151,7 +151,7 @@ func write(ctx context.Context, tasks Tasks, name string, arguments json.RawMess
 		return a.move(ctx, tasks, MoveDraft{Move: a.State, Note: a.Note})
 	case AskAboutTask:
 		var a askArguments
-		if err := decode(arguments, &a); err != nil {
+		if err := Decode(arguments, &a); err != nil {
 			return Task{}, err
 		}
 		ask, err := NewAsk(a.Question, a.Buttons)
@@ -164,7 +164,7 @@ func write(ctx context.Context, tasks Tasks, name string, arguments json.RawMess
 		return a.move(ctx, tasks, MoveDraft{Move: MoveAsk, To: a.To, Ask: ask})
 	case AnswerTask:
 		var a answerArguments
-		if err := decode(arguments, &a); err != nil {
+		if err := Decode(arguments, &a); err != nil {
 			return Task{}, err
 		}
 		over, err := a.over()
@@ -177,7 +177,7 @@ func write(ctx context.Context, tasks Tasks, name string, arguments json.RawMess
 		return tasks.Answer(ctx, a.ID, a.Question, AnswerDraft{Over: over, Button: a.Button, Words: a.Words})
 	case ReturnTask:
 		var a returnArguments
-		if err := decode(arguments, &a); err != nil {
+		if err := Decode(arguments, &a); err != nil {
 			return Task{}, err
 		}
 		return a.move(ctx, tasks, MoveDraft{Move: MoveReturn, Note: a.Reason})
@@ -205,7 +205,7 @@ func (a overArguments) move(ctx context.Context, tasks Tasks, d MoveDraft) (Task
 
 func give(ctx context.Context, tasks Tasks, arguments json.RawMessage) (Task, error) {
 	var a giveArguments
-	if err := decode(arguments, &a); err != nil {
+	if err := Decode(arguments, &a); err != nil {
 		return Task{}, err
 	}
 	ask, err := NewAsk(a.Question, a.Buttons)

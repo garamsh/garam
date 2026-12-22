@@ -27,6 +27,8 @@ const bot: Bot = {
   origin: Origin.OriginAPI,
   revision: "1",
   role: "Reviews pull requests",
+  harness: "claude-code",
+  model: "",
   stopped: false,
   stopping: false,
   available: { status: "True", reason: "Available", since: AT },

@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -17,6 +19,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/bot/api/hubtool/hubtooltest"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/bot/api/tasktool/tasktooltest"
 	"github.com/garamsh/garam/bot/operator/internal/bottasks"
@@ -33,6 +37,9 @@ var (
 	keeper = toolproxy.Bot{Namespace: botsNamespace, Name: "keeper", UID: "u-1"}
 	other  = toolproxy.Bot{Namespace: botsNamespace, Name: "other", UID: "u-2"}
 )
+
+// secret marks every token, so that one that leaks is found.
+const secret = "s3cret"
 
 type exchange struct {
 	bot, audience, jkt string
@@ -53,7 +60,7 @@ func (d *delegation) Exchange(_ context.Context, bot string, _ any, jkt, audienc
 		return machinetoken.Delegated{}, d.err
 	}
 	d.took = append(d.took, exchange{bot: bot, audience: audience, jkt: jkt, scope: scope})
-	return machinetoken.Delegated{AccessToken: "token." + base64.RawURLEncoding.EncodeToString([]byte(bot))}, nil
+	return machinetoken.Delegated{AccessToken: secret + "." + base64.RawURLEncoding.EncodeToString([]byte(bot+" "+strings.Join(scope, " ")))}, nil
 }
 
 func (d *delegation) exchanges() []exchange {
@@ -101,21 +108,58 @@ func said(t *testing.T, s *bottasks.Service, bot toolproxy.Bot, name, arguments 
 	return block.Text, answer.IsError
 }
 
+// scoped is garam with the scope of each request's token kept, in the requests' order.
+func scoped(garam http.Handler) (http.Handler, func() [][]string) {
+	var (
+		mu   sync.Mutex
+		took [][]string
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, token, _ := strings.Cut(r.Header.Get("Authorization"), ".")
+			read, _ := base64.RawURLEncoding.DecodeString(token)
+			mu.Lock()
+			took = append(took, strings.Fields(string(read))[1:])
+			mu.Unlock()
+			garam.ServeHTTP(w, r)
+		}), func() [][]string {
+			mu.Lock()
+			defer mu.Unlock()
+			return slices.Clone(took)
+		}
+}
+
 func TestService_ActsAsTheDesktopDoes(t *testing.T) {
 	tasktooltest.Run(t, func(t *testing.T, garam http.Handler) tasktooltest.Subject {
-		d := &delegation{}
-		s := serve(t, garam, both(), d, &clock{now: time.Now()})
+		handler, scopes := scoped(garam)
+		s := serve(t, handler, both(), &delegation{}, &clock{now: time.Now()})
 		tasks, err := s.TasksOf(tasktooltest.Bot)
 		require.NoError(t, err)
-		return tasktooltest.Subject{Tasks: tasks, Scopes: func() [][]string {
-			exchanges := d.exchanges()
-			out := make([][]string, 0, len(exchanges))
-			for _, e := range exchanges {
-				out = append(out, e.scope)
+		return tasktooltest.Subject{Tasks: tasks, Scopes: scopes}
+	})
+}
+
+func TestService_WorksInTheCoworkAsTheDesktopDoes(t *testing.T) {
+	hubtooltest.Run(t, func(t *testing.T, garam http.Handler) hubtooltest.Subject {
+		handler, scopes := scoped(garam)
+		d := &delegation{}
+		s := serve(t, handler, both(), d, &clock{now: time.Now()})
+		return hubtooltest.Subject{Scopes: scopes, Call: func(tool, arguments string) (string, error) {
+			text, failed := said(t, s, keeper, tool, arguments)
+			assert.Len(t, d.exchanges(), len(distinct(scopes())), "a tool call asks for one token of each scope")
+			if failed {
+				return "", errors.New(text)
 			}
-			return out
+			return text, nil
 		}}
 	})
+}
+
+func distinct(scopes [][]string) map[string]bool {
+	out := map[string]bool{}
+	for _, one := range scopes {
+		out[strings.Join(one, " ")] = true
+	}
+	return out
 }
 
 func TestService_CountsToTheHoursLimitWhatTheDesktopChecks(t *testing.T) {
@@ -130,7 +174,7 @@ func TestService_CountsToTheHoursLimitWhatTheDesktopChecks(t *testing.T) {
 	})
 }
 
-func TestService_OffersTheTaskToolsToADeclaredBotAlone(t *testing.T) {
+func TestService_OffersTheToolsToADeclaredBotAlone(t *testing.T) {
 	s := serve(t, http.NotFoundHandler(), both(), &delegation{}, &clock{now: time.Now()})
 
 	offered, err := s.ControllerTools(t.Context(), keeper, bottasks.Tool)
@@ -139,19 +183,26 @@ func TestService_OffersTheTaskToolsToADeclaredBotAlone(t *testing.T) {
 	names := make([]string, 0, len(offered))
 	for _, tool := range offered {
 		names = append(names, tool.Name)
-		assert.True(t, tasktool.Is(tool.Name))
 	}
-	assert.Len(t, names, len(tasktool.Tools()))
+	tools := slices.Concat(tasktool.Tools(), hubtool.Tools())
+	want := make([]string, 0, len(tools))
+	for _, tool := range tools {
+		want = append(want, tool.Name)
+	}
+	assert.Equal(t, want, names)
+	assert.NotContains(t, names, "create_bot")
 	// A Bot that is gone, one of the name made again, and another entry hold nothing.
 	for _, gone := range []toolproxy.Bot{{Namespace: botsNamespace, Name: "gone", UID: "u-1"}, {Namespace: botsNamespace, Name: "keeper", UID: "u-3"}} {
 		_, err = s.ControllerTools(t.Context(), gone, bottasks.Tool)
 		assert.ErrorIs(t, err, toolproxy.ErrUnknown)
-		_, err = s.CallControllerTool(t.Context(), gone, bottasks.Tool, tasktool.ListTasks, json.RawMessage(`{}`))
-		assert.ErrorIs(t, err, toolproxy.ErrUnknown)
+		for _, name := range []string{tasktool.ListTasks, hubtool.SendMail, hubtool.ListInbox, hubtool.EditNode} {
+			_, err = s.CallControllerTool(t.Context(), gone, bottasks.Tool, name, json.RawMessage(`{}`))
+			assert.ErrorIs(t, err, toolproxy.ErrUnknown, name)
+		}
 	}
 	_, err = s.ControllerTools(t.Context(), keeper, "other")
 	assert.ErrorIs(t, err, toolproxy.ErrUnknown)
-	_, err = s.CallControllerTool(t.Context(), keeper, bottasks.Tool, "send_mail", json.RawMessage(`{}`))
+	_, err = s.CallControllerTool(t.Context(), keeper, bottasks.Tool, "list_participants", json.RawMessage(`{}`))
 	assert.ErrorIs(t, err, toolproxy.ErrUnknownTool)
 }
 

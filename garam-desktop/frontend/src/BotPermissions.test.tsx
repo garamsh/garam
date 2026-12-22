@@ -29,6 +29,8 @@ const bot: Bot = {
   origin: Origin.OriginAPI,
   revision: "1",
   role: "",
+  harness: "claude-code",
+  model: "",
   stopped: false,
   stopping: false,
   activity: { finished: [] },

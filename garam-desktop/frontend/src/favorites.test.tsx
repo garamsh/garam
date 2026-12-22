@@ -56,6 +56,7 @@ test("puts the starred bots in a group of their own above the others", () => {
     avatar: name,
     word: "Ready",
     dot: null,
+    ai: "",
   });
   render(
     stars(

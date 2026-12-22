@@ -23,6 +23,7 @@ const row = (name: string, stopped = false): BotRow => ({
   avatar: name,
   word: stopped ? "Paused" : "Ready",
   dot: null,
+  ai: "Anthropic · Opus 5.5",
   bot: bot(name, stopped),
 });
 

@@ -16,6 +16,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT INT TERM
 
 repo=$scratch/repo
+export AFFECTED_OWN_JOB=web
 mkdir -p "$repo/tooling/ci" "$repo/lib" "$repo/app" "$repo/web" "$repo/docs" "$repo/bot/api"
 cp tooling/ci/affected.sh "$repo/tooling/ci/"
 cat >"$repo/tooling/ci/modules" <<'TABLE'
@@ -32,9 +33,9 @@ printf 'module example.com/lib\n\ngo 1.27\n' >"$repo/lib/go.mod"
 printf 'module example.com/app\n\ngo 1.27\n\nrequire example.com/lib v0.0.0\nrequire github.com/garamsh/garam/bot/api v0.0.0\n' >"$repo/app/go.mod"
 printf 'module example.com/bot\n\ngo 1.27\n' >"$repo/bot/go.mod"
 printf '{\n  "name": "web",\n  "private": true\n}\n' >"$repo/web/package.json"
-printf 'ci:\nsuites:\n' >"$repo/lib/Makefile"
+printf 'ci:\n' >"$repo/lib/Makefile"
 printf 'ci:\n' >"$repo/app/Makefile"
-printf 'ci:\nsuites:\n' >"$repo/web/Makefile"
+printf 'ci:\n' >"$repo/web/Makefile"
 printf 'ci:\n' >"$repo/tooling/Makefile"
 printf 'package lib\n' >"$repo/lib/lib.go"
 printf 'package main\n' >"$repo/app/main.go"
@@ -77,10 +78,10 @@ rm -f "$scratch/github-output"
 change app/main.go
 has '  app: changed (app/main.go)'
 has 'affected: 1 of 4 modules'
-has 'affected: ci=["app"] suites=[] written to '"$scratch/github-output"
+has 'affected: ci=["app"] written to '"$scratch/github-output"
 has 'affected: package — changed (app/main.go)'
-printf 'ci=["app"]\nsuites=[]\npackage=true\n' | cmp -s - "$scratch/github-output" \
-	|| fail "the output file holds other lines than ci=[\"app\"], suites=[] and package=true: $(cat "$scratch/github-output")"
+printf 'ci=["app"]\npackage=true\n' | cmp -s - "$scratch/github-output" \
+	|| fail "the output file holds other lines than ci=[\"app\"] and package=true: $(cat "$scratch/github-output")"
 
 cases=$((cases + 1))
 change lib/lib.go
@@ -88,6 +89,7 @@ has '  lib: changed (lib/lib.go)'
 has '  app: depends on lib'
 has '  web: depends on lib'
 has 'affected: 3 of 4 modules'
+has 'affected: ci=["web","lib app"] written to '"$scratch/github-output"
 grep -q '^  tooling:' "$out" && fail "tooling was selected by a change to lib: $(cat "$out")"
 
 cases=$((cases + 1))
@@ -163,6 +165,15 @@ git mv bot/packaging/unit.service docs/unit.service
 git commit -qm move
 (cd "$repo" && tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 || fail "the script failed on a move: $(cat "$out")"
 has 'affected: package — changed (bot/packaging/unit.service)'
+
+# A module given a job of its own that the table does not list is
+# refused, so one renamed there does not join the others unseen.
+cases=$((cases + 1))
+if (cd "$repo" && AFFECTED_OWN_JOB=gone tooling/ci/affected.sh HEAD) >"$out" 2>&1; then
+	fail "an unlisted module was given a job of its own: $(cat "$out")"
+else
+	has 'affected: AFFECTED_OWN_JOB names gone, and tooling/ci/modules lists no such module'
+fi
 
 # A workspace module the table leaves out fails rather than going
 # unselected; the control above is the same tree with it listed.

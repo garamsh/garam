@@ -21,7 +21,6 @@ name: ci
 # goal branches a goal's pull requests merge into, so each of those is
 # verified the same way. A pull request into any other branch starts
 # nothing.
-
 on:
   pull_request:
     branches: [main, dev, "goal/**"]
@@ -29,12 +28,12 @@ on:
 permissions: read-all
 
 # A push that supersedes a head cancels the run reading the old one.
-# `pull_request` is the only trigger, so `github.ref` is the pull
-# request's merge ref: one value per pull request, unchanged by a push
-# to it. `github.workflow` keeps this group apart from another
-# workflow's, a group being scoped to the repository.
+# The group is keyed on the pull request's number, by which ci-closed.yml
+# joins it.
+# `github.workflow` keeps this group apart from another workflow's, a
+# group being scoped to the repository.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -64,19 +63,22 @@ jobs:
           AFFECTED_EVERY: ${{ github.base_ref == 'main' && 'a promotion into main runs every module' || '' }}
         run: AFFECTED_OUTPUT="$GITHUB_OUTPUT" make affected BASE="$BASE"
 
-  # Each selected module's fast gate, `make -C <module> ci`. Both
-  # toolchains are set up for every module: a Go module's gate can
+  # The selected modules' fast gates, `make -C <module> ci` for each: a
+  # job for garam-desktop's and one for the others, whose gates are
+  # shorter than a job's setup (tooling/ci/affected.sh). `make ci` runs
+  # every one of them and names those that failed. Both toolchains are
+  # set up for every module: a Go module's gate can
   # build a web package (garam-desktop's gen bundles garam-desktop/engine), and the
   # setup costs less than a second list of which needs which.
   ci:
     needs: changes
     if: needs.changes.outputs.ci != '[]'
-    name: ci (${{ matrix.module }})
+    name: ci (${{ matrix.modules }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        module: ${{ fromJSON(needs.changes.outputs.ci) }}
+        modules: ${{ fromJSON(needs.changes.outputs.ci) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: tooling/record-runner-image.sh
@@ -96,25 +98,27 @@ jobs:
       - uses: ./.github/actions/restore-cache
         with:
           name: go-root
-      # Only a web package installs into the pnpm store.
-      - if: hashFiles(format('{0}/package.json', matrix.module)) != ''
-        uses: ./.github/actions/restore-cache
+      - uses: ./.github/actions/restore-cache
         with:
           name: pnpm
       - env:
-          MODULE: ${{ matrix.module }}
-        run: make -C "$MODULE" ci
+          MODULES: ${{ matrix.modules }}
+        run: make ci MODULES="$MODULES"
 
-  # The two package jobs are skipped when `changes` found only
-  # documents, tests and test data, and never on a promotion (ADR-0392).
-  # dev-packages.yml holds the same jobs for a push to dev.
+  # Builds the packages and installs them, as a check, unless `changes`
+  # found only documents, tests and test data, and always on a promotion
+  # (ADR-0392). dev-packages.yml runs the same target on a push to dev.
+  # It uploads nothing: this repository is public, so an artifact of a
+  # run is a distribution.
   #
-  # Builds the desktop app's packages and installs them, as a check. It
-  # uploads nothing: this repository is public, so an artifact of a run
-  # is a distribution. The Arch package is installed in an unprivileged
-  # Arch container by test-package-arch, in the same invocation so the
-  # build runs once.
-  desktop-package:
+  # `packages-check` (Makefile) builds the desktop app and garam-bot's
+  # daemon once and packages them two ways: the desktop app's own
+  # packages and AppImage, and the one-install `garam` package (ADR-0217,
+  # ADR-0331). It then installs each in unprivileged Arch, Debian and
+  # Fedora containers, and publishes stand-ins through the apt, dnf and
+  # pacman repositories and upgrades from them (ADR-0376), side by side.
+  # No container is privileged and none runs systemd.
+  packages:
     needs: changes
     if: needs.changes.outputs.package == 'true'
     runs-on: ubuntu-24.04
@@ -142,60 +146,23 @@ jobs:
           name: pnpm
       - env:
           VERSION: 0.0.0-pr.${{ github.event.pull_request.number }}
-        run: make -C garam-desktop package test-package-arch VERSION="$VERSION"
-
-  # Builds the one-install `garam` package and installs it, as a check
-  # (ADR-0217, ADR-0331). It carries the desktop app and garam-bot's
-  # daemon, built from the module under bot/. It uploads
-  # nothing. The Arch package is installed in an unprivileged Arch
-  # container by test-package-arch, and the .deb and .rpm in
-  # unprivileged Debian and Fedora containers by test-packages — over
-  # the three separate packages and then fresh — in the same invocation
-  # so the build runs once. test-repositories publishes stand-ins of the
-  # package through the apt, dnf and pacman repositories and installs
-  # and upgrades from them (ADR-0376). No container is privileged and
-  # none runs systemd.
-  bundle-package:
-    needs: changes
-    if: needs.changes.outputs.package == 'true'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: tooling/record-runner-image.sh
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: tooling/go.mod
-          cache: false
-      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          package-json-file: package.json
-          install: false
-          node-version-file: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-      - uses: ./.github/actions/restore-cache
-        with:
-          name: go-root
-      - uses: ./.github/actions/restore-cache
-        with:
-          name: pnpm
-      - env:
-          VERSION: 0.0.0-pr.${{ github.event.pull_request.number }}
-        run: make package test-package-arch test-packages test-repositories VERSION="$VERSION"
+        run: make -j4 -O packages-check VERSION="$VERSION"
 
   # The one check branch protection needs (#1661). It fails when a job
   # above failed or was cancelled, and when one was skipped although
   # `changes` selected it; a job is skipped rightly only when its list
   # is empty, or `package` answered false. alls-green reads every job's
   # result from `needs`.
+  #
+  # A cancelled run ends it as cancelled, which is not a pass. always()
+  # would have it wait for a runner first, and the run that replaces
+  # this one waits for that.
   ci-ok:
-    if: always()
-    needs: [changes, ci, desktop-package, bundle-package]
+    if: ${{ !cancelled() }}
+    needs: [changes, ci, packages]
     runs-on: ubuntu-24.04
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ needs.changes.outputs.ci == '[]' && 'ci,' || '' }}${{ needs.changes.outputs.package == 'false' && 'desktop-package,bundle-package' || '' }}
+          allowed-skips: ${{ needs.changes.outputs.ci == '[]' && 'ci,' || '' }}${{ needs.changes.outputs.package == 'false' && 'packages' || '' }}
           jobs: ${{ toJSON(needs) }}

@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -40,7 +40,7 @@ type Tasks interface {
 
 // ErrUnsure is a write that was sent and may have been done or not: no
 // answer said which.
-var ErrUnsure = errors.New("it is not known whether it was done")
+var ErrUnsure = hubtool.ErrUnsure
 
 // Found is where a page stands before a move on it: what it says, its
 // last move, empty for none, and whom its task names.
@@ -103,15 +103,19 @@ var (
 // holding is what the hub adds to the description of a tool that may
 // reach someone new, which it holds as it holds mail.
 var holding = map[string]string{
+	hubtool.SendChat: " It may be held until the owner approves it.",
+	hubtool.SendMail: " It may be held until the owner approves it.",
+	hubtool.CommentOnPage: " Outside your owner's own chat, a comment that mentions someone who has not written there " +
+		"may be held until the owner approves it.",
 	tasktool.GiveTask: " Outside your owner's own chat, one for someone else may be held until the owner approves it.",
 	tasktool.AskAboutTask: " A question to whom the task already names goes at once, as an answer, a note and a return do; " +
 		"outside your owner's own chat, one to anyone else may be held until the owner approves it.",
 }
 
-// taskToolList are tasktool's tools as the hub serves them.
-func taskToolList() []Tool {
-	var out []Tool
-	for _, t := range tasktool.Tools() {
+// served are tools of tasktool and hubtool as the hub serves them.
+func served(tools []tasktool.Tool) []Tool {
+	out := make([]Tool, 0, len(tools))
+	for _, t := range tools {
 		t.Description += holding[t.Name]
 		out = append(out, Tool(t))
 	}
@@ -272,29 +276,6 @@ func (t checkedTasks) reaches(ctx context.Context, to string) (held bool, reache
 	// What the owner asked for in their own chat needs no approval of
 	// theirs. It counts to the hour's limit all the same.
 	return held && !t.owners, reached, err
-}
-
-// questioned is n's body as a bot reads it: quoted, with each question
-// asked on the page after the line that draws it (ADR-0377 decision 5).
-func (a coworkCall) questioned(ctx context.Context, n document.Node) string {
-	tasks := a.service.coworks.tasks(a.limited)
-	if n.Body == "" || tasks == nil || !tasktool.HasQuestions(n.Body) {
-		return quotedBody(n.Body, nil)
-	}
-	questions, err := tasks.Questions(ctx, a.call.Bot, n.ID)
-	if err != nil {
-		slog.WarnContext(ctx, "the questions of a page were not read", "bot", a.call.Bot, "error", err)
-		return quotedBody(n.Body, nil) + "\n\n(The questions of this page could not be read now.)"
-	}
-	return quotedBody(n.Body, questions)
-}
-
-// quotedBody is a page's body as a bot reads it, empty for none.
-func quotedBody(body string, questions []tasktool.Question) string {
-	if body == "" {
-		return ""
-	}
-	return tasktool.QuoteBody(body, questions)
 }
 
 type askOwnerArguments struct {

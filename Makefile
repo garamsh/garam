@@ -91,7 +91,7 @@ BUNDLE_PACKAGES := rpm file libarchive-tools
 bundle-deps:
 	@$(MAKE) --no-print-directory -C garam-desktop system-deps
 	@if test -n "$$CI"; then \
-		sudo apt-get install -y -qq $(BUNDLE_PACKAGES) && echo 'bundle-deps: installed $(BUNDLE_PACKAGES)'; \
+		tooling/ci/apt-install.sh $(BUNDLE_PACKAGES) && echo 'bundle-deps: installed $(BUNDLE_PACKAGES)'; \
 	else \
 		echo 'bundle-deps: needs $(BUNDLE_PACKAGES), not checked outside CI'; \
 	fi
@@ -185,7 +185,7 @@ test-packages: separate-packages
 		-v '$(CURDIR)/packaging/test:/test:ro' \
 		$(DEBIAN_TEST_IMAGE) /test/install-deb.sh "/packages/$$deb"
 	@rpm=$$(cd $(BUNDLE_DIST) && ls *.rpm); \
-	docker run --rm \
+	docker run --rm -e DNF_NET='$(DNF_NET)' \
 		-v '$(CURDIR)/$(BUNDLE_DIST):/packages:ro' \
 		-v '$(CURDIR)/$(SEPARATE_DIR):/separate:ro' \
 		-v '$(CURDIR)/packaging/test:/test:ro' \

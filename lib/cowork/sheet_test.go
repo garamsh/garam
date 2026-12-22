@@ -158,3 +158,16 @@ func TestNewID_IsNoBuiltInAndFitsASheet(t *testing.T) {
 	assert.NotEqual(t, id, cowork.PropertyID(cowork.NewID()))
 	assert.NoError(t, sheetWith(cowork.Definition{ID: id, Name: "New", Kind: cowork.KindText}).Check(nil))
 }
+
+func TestFitKeepsATasksOwnValuesUnderAnySheet(t *testing.T) {
+	held, err := cowork.Definitions(nil).Patch(nil, map[cowork.PropertyID]json.RawMessage{
+		cowork.PropertyNext:        json.RawMessage(`"grn:acme:iam::user/kim"`),
+		cowork.PropertyRequestedBy: json.RawMessage(`"grn:acme:iam::user/lee"`),
+		cowork.PropertyOrigin:      json.RawMessage(`"page/abc"`),
+	})
+	require.NoError(t, err)
+
+	for _, sheet := range []*cowork.Sheet{nil, {Properties: []cowork.Definition{{ID: "other", Name: "other", Kind: cowork.KindText}}}} {
+		assert.Equal(t, held, cowork.Definitions(sheet).Fit(held))
+	}
+}

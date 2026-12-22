@@ -4624,7 +4624,7 @@ type CoworkPlaceDraft struct {
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CoworkProperties map[string]any
 
-// CoworkPropertyDefinition One property a page's children have beside the built-in ones. The built-in ones are `title`, `status` (status), `assignee` and `accountable` (person), `due` (date, a day), `when` (date), `attendees` (people) and `room` (relation), and no sheet defines them (ADR-0356).
+// CoworkPropertyDefinition One property a page's children have beside the built-in ones. The built-in ones are `title`, `status` (status), `assignee` and `accountable` (person), `due` (date, a day), `when` (date), `attendees` (people), `room` (relation), `next` and `requested_by` (person) and `origin` (text), and no sheet defines them (ADR-0356, ADR-0377).
 type CoworkPropertyDefinition struct {
 	// Day Makes a date a day or a range of days, never a time; only a date has it.
 	Day *bool `json:"day,omitempty"`

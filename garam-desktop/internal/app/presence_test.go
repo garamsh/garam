@@ -35,7 +35,7 @@ func (h inHand) Requests(context.Context) ([]message.Request, error) { return h.
 
 func TestPresenceWork_InHand(t *testing.T) {
 	sent := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
-	mail := message.Message{Sender: "acme", SentAt: sent}
+	mail := message.Message{Sender: "acme", SentAt: sent, ForOrganization: true}
 	asked := func(at time.Time) []message.Request {
 		return []message.Request{{Principal: "seat", State: message.RequestOpen, AskedAt: at}}
 	}
@@ -47,7 +47,9 @@ func TestPresenceWork_InHand(t *testing.T) {
 		{"mail from the organization", inHand{task: mail}, presence.Task{}},
 		{"the owner's chat", inHand{task: message.Message{Sender: participant.OwnerID, Own: true}}, presence.Task{Owners: true}},
 		{"the owner's automation", inHand{task: message.Message{Sender: participant.OwnerID, Automation: "a1"}}, presence.Task{Owners: true}},
-		{"what the app sends for the organization's tasks", inHand{task: message.Message{Sender: participant.OwnerID}}, presence.Task{}},
+		{"the wake of a meeting of the owner's", inHand{task: message.Message{Sender: participant.OwnerID}}, presence.Task{Owners: true}},
+		{"another bot's message", inHand{task: message.Message{Sender: "mira"}}, presence.Task{Owners: true}},
+		{"the owner's Check tasks now", inHand{task: message.Message{Sender: participant.OwnerID, ForOrganization: true}}, presence.Task{}},
 		{"no task the hub keeps", inHand{none: true}, presence.Task{Owners: true}},
 		{"a permission asked in the task", inHand{task: mail, requests: asked(sent.Add(time.Minute))}, presence.Task{Waiting: true}},
 		{"a permission left open from before it", inHand{task: mail, requests: asked(sent.Add(-time.Minute))}, presence.Task{}},
@@ -60,6 +62,33 @@ func TestPresenceWork_InHand(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+// drafts keeps what the app sends through the hub.
+type drafts struct {
+	message.Service
+	sent []message.Draft
+}
+
+func (d *drafts) Send(_ context.Context, draft message.Draft) (message.Message, error) {
+	d.sent = append(d.sent, draft)
+	return message.Message{}, nil
+}
+
+// Of what the app sends as the owner, Check tasks now alone asks for an
+// organization's work.
+func TestMessageService_CheckTasksAsksForTheOrganizationsWorkAndAChatDoesNot(t *testing.T) {
+	hub := &drafts{}
+	s := app.NewMessageService(hub)
+
+	_, err := s.CheckTasks(t.Context(), "seat", "look at your tasks")
+	require.NoError(t, err)
+	_, err = s.SendMessage(t.Context(), "seat", "summarize the release")
+	require.NoError(t, err)
+
+	require.Len(t, hub.sent, 2)
+	assert.True(t, hub.sent[0].ForOrganization)
+	assert.False(t, hub.sent[1].ForOrganization)
 }
 
 // presenceSources is this PC's registrations and garam's personal bots.

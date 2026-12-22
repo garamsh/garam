@@ -9,7 +9,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
-	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/presence"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
@@ -89,8 +88,9 @@ func NewPresenceWork(messages message.Service, held *bottool.HeldTasks) presence
 	return presenceWork{messages: messages, held: held}
 }
 
-// InHand implements presence.Work. A task the hub keeps none of is
-// taken for the owner's, so no organization is told of it. It waits
+// InHand implements presence.Work. A task is the owner's, which no
+// organization is told of, unless its message is recorded as an
+// organization's work: one the hub keeps none of is too. It waits
 // where the hub holds something of the bot's, asked since the task was
 // sent, for the owner to decide.
 func (w presenceWork) InHand(ctx context.Context, bot string) (presence.Task, error) {
@@ -99,9 +99,7 @@ func (w presenceWork) InHand(ctx context.Context, bot string) (presence.Task, er
 		return presence.Task{Owners: true}, err
 	}
 	waiting, err := w.waiting(ctx, bot, m.SentAt.Truncate(time.Millisecond))
-	// An automation is the owner's own, as what they wrote is.
-	owners := m.Sender == participant.OwnerID && (m.Own || m.Automation != "")
-	return presence.Task{Owners: owners, Waiting: waiting}, err
+	return presence.Task{Owners: !m.ForOrganization, Waiting: waiting}, err
 }
 
 // waiting says whether something of bot's from since on waits for the

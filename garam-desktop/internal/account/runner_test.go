@@ -115,7 +115,7 @@ func TestPresence_TheDaemonsSummaryIsSentNowhere(t *testing.T) {
 	bot := oneBusyBot{summary: "a private first line"}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	service := presence.NewService(bot, bot, bot, account.RegisteredBots{Client: client},
+	service := presence.NewService(bot, bot, bot, account.RegisteredBots{Client: client}, nil,
 		func(context.Context, time.Duration) error { cancel(); return context.Canceled }, time.Now)
 
 	service.Run(ctx, func(err error) { t.Error(err) })

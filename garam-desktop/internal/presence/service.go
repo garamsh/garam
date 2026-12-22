@@ -25,6 +25,10 @@ const (
 	readWait = 5 * time.Second
 	// retryAfter is how long a report that failed waits.
 	retryAfter = 10 * time.Second
+	// garamWait is how long one call to garam is waited for: a connection
+	// that stalled, as after a sleep, ends here and does not stop the
+	// reports.
+	garamWait = 10 * time.Second
 	// quitWait is how long quitting the app waits for garam.
 	quitWait = 3 * time.Second
 	// limit is the most bots one report holds.
@@ -39,9 +43,6 @@ type Service interface {
 	Quit(ctx context.Context) error
 	// Again asks garam anew, which a sign-in calls for.
 	Again()
-	// Unserved says garam answered that it takes no PC's report, so
-	// each registered bot is reported by itself.
-	Unserved() bool
 }
 
 type service struct {
@@ -49,15 +50,19 @@ type service struct {
 	roster Roster
 	work   Work
 	runner Runner
+	each   Each
 	sleep  place.Sleep
 	now    func() time.Time
 
-	again    atomic.Bool
-	unserved atomic.Bool
+	again atomic.Bool
 
 	// mu holds one report at a time, and what follows it.
 	mu   sync.Mutex
 	quit bool
+	// unserved says garam answered that it takes no PC's report, so
+	// each registered bot is reported by itself, last at presented.
+	unserved  bool
+	presented time.Time
 	// bots is the daemon's last answer, given at answered. heard says
 	// it answered at all.
 	bots     []place.Bot
@@ -67,7 +72,10 @@ type service struct {
 	listed   time.Time
 	// told is what garam holds, at revision. all says the next report
 	// replaces it.
-	told     map[string]State
+	told map[string]State
+	// denied names the bots garam refused since the roster was listed,
+	// which are sent again after it is listed next.
+	denied   map[string]bool
 	revision int64
 	all      bool
 	sent     time.Time
@@ -80,18 +88,16 @@ type service struct {
 // NewService returns the Service over its parts, which waits by sleep
 // and tells the time by now.
 func NewService(
-	daemon Daemon, roster Roster, work Work, runner Runner,
+	daemon Daemon, roster Roster, work Work, runner Runner, each Each,
 	sleep place.Sleep, now func() time.Time,
 ) Service {
 	return &service{
-		daemon: daemon, roster: roster, work: work, runner: runner,
+		daemon: daemon, roster: roster, work: work, runner: runner, each: each,
 		sleep: sleep, now: now, answered: now(), all: true,
 	}
 }
 
 func (s *service) Again() { s.again.Store(true) }
-
-func (s *service) Unserved() bool { return s.unserved.Load() }
 
 func (s *service) Run(ctx context.Context, failed func(error)) {
 	last := ""
@@ -118,12 +124,15 @@ func (s *service) round(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.again.Swap(false) {
-		s.unserved.Store(false)
+		s.unserved = false
 		s.all, s.listed, s.retry = true, time.Time{}, time.Time{}
 	}
 	now := s.now()
-	if s.quit || s.unserved.Load() {
+	if s.quit {
 		return nil
+	}
+	if s.unserved {
+		return s.present(ctx, now)
 	}
 	if now.Before(s.retry) {
 		return s.failure
@@ -143,9 +152,11 @@ func (s *service) round(ctx context.Context) error {
 
 	var failed []error
 	if s.listed.IsZero() || now.Sub(s.listed) >= rosterEvery {
-		members, err := s.roster.Members(ctx)
+		listCtx, cancel := context.WithTimeout(ctx, garamWait)
+		defer cancel()
+		members, err := s.roster.Members(listCtx)
 		if err == nil || members != nil {
-			s.members, s.listed = members, now
+			s.members, s.listed, s.denied = members, now, nil
 		}
 		failed = append(failed, err)
 	}
@@ -192,7 +203,7 @@ func (s *service) states(ctx context.Context, silent bool) (map[string]State, er
 func (s *service) send(ctx context.Context, states map[string]State, now time.Time) error {
 	var changes []Entry
 	for grn, state := range states {
-		if told, ok := s.told[grn]; s.all || !ok || told != state {
+		if told, ok := s.told[grn]; s.all || !s.denied[grn] && (!ok || told != state) {
 			changes = append(changes, Entry{GRN: grn, State: state})
 		}
 	}
@@ -216,10 +227,10 @@ func (s *service) send(ctx context.Context, states map[string]State, now time.Ti
 			report.Revision++
 		}
 		changes = changes[n:]
-		answer, err := s.runner.ReportRunner(ctx, report)
+		answer, err := s.report(ctx, report)
 		if errors.Is(err, ErrUnserved) {
-			s.unserved.Store(true)
-			return nil
+			s.unserved = true
+			return s.present(ctx, now)
 		}
 		if err != nil {
 			// garam may have kept it, and keeps no second report of one
@@ -236,7 +247,34 @@ func (s *service) send(ctx context.Context, states map[string]State, now time.Ti
 		s.revision = report.Revision
 	}
 	s.told, s.all = states, false
+	// What garam refused it holds nothing of.
+	for _, grn := range refused {
+		delete(s.told, grn)
+		if s.denied == nil {
+			s.denied = map[string]bool{}
+		}
+		s.denied[grn] = true
+	}
 	return s.refusal(refused)
+}
+
+// report gives garam one report.
+func (s *service) report(ctx context.Context, r Report) (Answer, error) {
+	ctx, cancel := context.WithTimeout(ctx, garamWait)
+	defer cancel()
+	return s.runner.ReportRunner(ctx, r)
+}
+
+// present reports each registered bot by itself, to a garam that takes
+// no PC's report: at once, and then as often as the PC's report is sent.
+func (s *service) present(ctx context.Context, now time.Time) error {
+	if !s.presented.IsZero() && now.Sub(s.presented) < kept {
+		return nil
+	}
+	s.presented = now
+	ctx, cancel := context.WithTimeout(ctx, garamWait)
+	defer cancel()
+	return s.each.Present(ctx)
 }
 
 // refusal is an error the first time garam refuses these bots.
@@ -261,7 +299,7 @@ func (s *service) Quit(ctx context.Context) error {
 		return nil
 	}
 	s.quit = true
-	if s.unserved.Load() || s.sent.IsZero() {
+	if s.unserved || s.sent.IsZero() {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, quitWait)

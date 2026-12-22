@@ -698,13 +698,17 @@ once the registered bot's record carries the value (#2779;
   most once in 2 seconds, or every 30 seconds that the PC is still
   there. Quitting says it runs no bot. A daemon that has not answered
   for 15 seconds makes its bots offline. An organization is told what
-  is done in its own workspace alone: the owner's chat and automations
-  in a registered bot are `online` to it. A bot waits for its owner
+  is done in its own workspace alone: a registered bot is `working` to
+  it for what the hub recorded as its work
+  (`messages.for_organization`: mail it carried, and the owner's Check
+  tasks now) and `online` for the rest. A bot waits for its owner
   where the hub holds a mail, a task, a comment, a permission or an
   application of its own, asked since the task in hand was sent. No
-  word of the work is sent, and no page: the daemon names none. A garam
-  without the route (404) is told each registered bot by itself, every
-  30 seconds as `online`, until the app starts or signs in again.
+  word of the work is sent, and no page: the daemon names none. A call
+  to garam is waited for 10 seconds, and a bot garam refused is sent
+  again after the bots are next listed. A garam without the route (404)
+  is told each registered bot by itself as `online`, at once and every
+  30 seconds, until the app starts or signs in again.
 - Mail garam carries here keeps the mark the message server put on it
   (`messages.standing`: `in_org`, `out_of_org` or `unknown`), which the
   hub stores and never works out. The Inbox shows it on each message

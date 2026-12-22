@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -27,6 +28,16 @@ type pc struct {
 	answer   error
 	service  presence.Service
 	failures []string
+	// presented is the time of each report of the registered bots one by
+	// one, and refused the bots garam refuses of each report.
+	presented []time.Duration
+	refused   []string
+	bounded   []bool
+}
+
+func (p *pc) Present(context.Context) error {
+	p.presented = append(p.presented, p.at.Sub(time.Unix(1000, 0)))
+	return nil
 }
 
 func (p *pc) Bots(context.Context) ([]place.Bot, error) {
@@ -36,11 +47,21 @@ func (p *pc) Bots(context.Context) ([]place.Bot, error) {
 	return p.bots, nil
 }
 
-func (p *pc) Members(context.Context) ([]presence.Member, error) { return p.members, nil }
+func (p *pc) Members(ctx context.Context) ([]presence.Member, error) {
+	p.bound(ctx)
+	return p.members, nil
+}
+
+// bound notes whether a call to garam has a time limit.
+func (p *pc) bound(ctx context.Context) {
+	_, ok := ctx.Deadline()
+	p.bounded = append(p.bounded, ok)
+}
 
 func (p *pc) InHand(_ context.Context, bot string) (presence.Task, error) { return p.tasks[bot], nil }
 
-func (p *pc) ReportRunner(_ context.Context, r presence.Report) (presence.Answer, error) {
+func (p *pc) ReportRunner(ctx context.Context, r presence.Report) (presence.Answer, error) {
+	p.bound(ctx)
 	p.sent = append(p.sent, r)
 	if p.answer != nil {
 		return presence.Answer{}, p.answer
@@ -48,7 +69,13 @@ func (p *pc) ReportRunner(_ context.Context, r presence.Report) (presence.Answer
 	if r.All || (len(r.Changes) > 0 && r.Revision == p.held+1) {
 		p.held = r.Revision
 	}
-	return presence.Answer{Revision: p.held}, nil
+	var refused []string
+	for _, c := range r.Changes {
+		if slices.Contains(p.refused, c.GRN) {
+			refused = append(refused, c.GRN)
+		}
+	}
+	return presence.Answer{Revision: p.held, Refused: refused}, nil
 }
 
 // run runs the Service for d of the clock, calling each of changes
@@ -71,7 +98,7 @@ func (p *pc) run(t *testing.T, d time.Duration, changes map[time.Duration]func()
 		return nil
 	}
 	if p.service == nil {
-		p.service = presence.NewService(p, p, p, p, func(ctx context.Context, wait time.Duration) error {
+		p.service = presence.NewService(p, p, p, p, p, func(ctx context.Context, wait time.Duration) error {
 			return sleep(ctx, wait)
 		}, func() time.Time { return p.at })
 	}
@@ -173,21 +200,47 @@ func TestService_SendsMoreThanAThousandBotsInFollowingRevisions(t *testing.T) {
 	assert.Len(t, p.sent[1].Changes, 500)
 }
 
-func TestService_AnUnservedGaramIsAskedAgainOnlyAfterASignIn(t *testing.T) {
+func TestService_AnUnservedGaramHearsOfEachRegisteredBotAtOnceAndEveryThirtySeconds(t *testing.T) {
 	p := twoBots()
 	p.answer = presence.ErrUnserved
 
-	p.run(t, time.Minute, nil)
+	p.run(t, 61*time.Second, nil)
+
 	require.Len(t, p.sent, 1)
-	assert.True(t, p.service.Unserved())
+	assert.Equal(t, []time.Duration{0, 30 * time.Second, time.Minute}, p.presented)
 	assert.Empty(t, p.failures)
 
 	p.answer = nil
 	p.service.Again()
+	p.run(t, time.Minute, nil)
+
+	assert.Greater(t, len(p.sent), 1)
+	assert.Len(t, p.presented, 3, "a garam that takes the PC's report hears no bot by itself")
+}
+
+func TestService_ARefusedBotIsSentAgainAfterEachListOfTheBots(t *testing.T) {
+	p := twoBots()
+	p.refused = []string{org}
+
+	p.run(t, 61*time.Second, map[time.Duration]func(){40 * time.Second: func() { p.refused = nil }})
+
+	var with []int64
+	for _, r := range p.sent[1:] {
+		if slices.Contains(r.Changes, entry(org, presence.Online)) {
+			with = append(with, r.Revision)
+		}
+	}
+	// At 30 seconds, refused, and at 60, taken; a heartbeat carries none.
+	assert.Len(t, with, 2)
+	assert.Len(t, p.failures, 1, "a refusal is told once")
+}
+
+func TestService_WaitsForGaramNoLongerThanALimit(t *testing.T) {
+	p := twoBots()
+
 	p.run(t, time.Second, nil)
 
-	require.Len(t, p.sent, 2)
-	assert.False(t, p.service.Unserved())
+	assert.Equal(t, []bool{true, true}, p.bounded, "the list of bots and the report")
 }
 
 func TestService_AFailedReportIsSentWholeAndToldOnce(t *testing.T) {

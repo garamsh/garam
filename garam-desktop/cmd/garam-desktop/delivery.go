@@ -60,15 +60,6 @@ func (d *delivery) ServiceShutdown() error {
 	return nil
 }
 
-// present reports each registered bot by itself, to a garam that takes
-// no PC's report.
-func (d *delivery) present(ctx context.Context) error {
-	if !d.presence.Unserved() {
-		return nil
-	}
-	return d.registered.Present(ctx)
-}
-
 // carry reads where each registration stands, binds each registered
 // bot's app connections, carries each registered bot's mail with the
 // bot's delegated token and tells the organizations of the opens they
@@ -90,7 +81,7 @@ func (d *delivery) carry(ctx context.Context) {
 	if d.apps != nil {
 		steps = append(steps, step{d.apps.Bind, true})
 	}
-	steps = append(steps, step{d.registered.Deliver, true}, step{d.present, true}, step{d.access.Flush, false})
+	steps = append(steps, step{d.registered.Deliver, true}, step{d.access.Flush, false})
 	for {
 		for _, step := range steps {
 			err := step.run(ctx)

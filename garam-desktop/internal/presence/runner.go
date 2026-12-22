@@ -39,3 +39,9 @@ var ErrUnserved = errorx.NewWithCode(errorx.KindUnknown, "presence.unserved",
 type Runner interface {
 	ReportRunner(ctx context.Context, r Report) (Answer, error)
 }
+
+// Each reports every registered bot by itself, for a garam that takes
+// no PC's report. registeredbot.Service is it.
+type Each interface {
+	Present(ctx context.Context) error
+}

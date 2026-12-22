@@ -217,6 +217,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	m := s.message(d.Kind, sender.ID, recipient.ID, d.Body, d.RepliedTo)
 	m.Uploads, m.Automation = uploads, d.Automation
 	m.Own = d.Own && sender.ID == participant.OwnerID
+	m.ForOrganization = d.ForOrganization && sender.ID == participant.OwnerID
 	for _, u := range uploads {
 		m.Files = append(m.Files, FileInfo{Name: u.Name, Type: u.Type, Size: int64(len(u.Data))})
 	}
@@ -269,6 +270,7 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 	return Draft{
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Again: d.Again,
+		ForOrganization: first.ForOrganization,
 	}, nil
 }
 

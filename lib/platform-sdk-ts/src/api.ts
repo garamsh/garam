@@ -367,6 +367,26 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the signed-in user's password.
+         * @description Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+         */
+        put: operations["changeMyPassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/preferences": {
         parameters: {
             query?: never;
@@ -4865,6 +4885,8 @@ export interface components {
             /** @example grn:garam/iam/user/117421510527410544321 */
             grn: string;
             nickname: string;
+            /** @description Whether the account signs in with a password garam verifies. Answered by `GET /v1/me` alone. */
+            hasPassword?: boolean;
         };
         UserPatch: {
             /** @description The new nickname, 1 to 100 characters once trimmed. */
@@ -4974,6 +4996,18 @@ export interface components {
              * @description Sent on this request only. It is never returned by any endpoint, never logged, and never placed in an error message (ADR-0041).
              */
             password: string;
+        };
+        PasswordChange: {
+            /**
+             * Format: password
+             * @description Sent on this request only. It is never returned by any endpoint, never logged, and never placed in an error message (ADR-0041).
+             */
+            currentPassword: string;
+            /**
+             * Format: password
+             * @description At least 15 characters and at most 128 bytes, as at registration.
+             */
+            newPassword: string;
         };
         PasswordRegistration: {
             /** @description The invitation being accepted, where the person registers from one. It names the organization and the role the new account joins with. Absent, the account joins nothing. */
@@ -8268,6 +8302,33 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+        };
+    };
+    changeMyPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     getMyPreferences: {

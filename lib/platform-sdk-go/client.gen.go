@@ -5048,6 +5048,15 @@ type OwnershipTransfer struct {
 	To string `json:"to"`
 }
 
+// PasswordChange defines model for PasswordChange.
+type PasswordChange struct {
+	// CurrentPassword Sent on this request only. It is never returned by any endpoint, never logged, and never placed in an error message (ADR-0041).
+	CurrentPassword string `json:"currentPassword"`
+
+	// NewPassword At least 15 characters and at most 128 bytes, as at registration.
+	NewPassword string `json:"newPassword"`
+}
+
 // PasswordLogin defines model for PasswordLogin.
 type PasswordLogin struct {
 	// Password Sent on this request only. It is never returned by any endpoint, never logged, and never placed in an error message (ADR-0041).
@@ -5942,8 +5951,11 @@ type TrustPolicyView struct {
 // User defines model for User.
 type User struct {
 	// Grn Example: grn:garam/iam/user/117421510527410544321
-	Grn      string `json:"grn"`
-	Nickname string `json:"nickname"`
+	Grn string `json:"grn"`
+
+	// HasPassword Whether the account signs in with a password garam verifies. Answered by `GET /v1/me` alone.
+	HasPassword *bool  `json:"hasPassword,omitempty"`
+	Nickname    string `json:"nickname"`
 }
 
 // UserInfo OpenID Connect's UserInfo response (ADR-0340).
@@ -6608,6 +6620,9 @@ type ChangeCoworkSharedPageJSONRequestBody = CoworkSharedChange
 
 // CommentCoworkSharedPageJSONRequestBody defines body for CommentCoworkSharedPage for application/json ContentType.
 type CommentCoworkSharedPageJSONRequestBody = CoworkCommentDraft
+
+// ChangeMyPasswordJSONRequestBody defines body for ChangeMyPassword for application/json ContentType.
+type ChangeMyPasswordJSONRequestBody = PasswordChange
 
 // UpdateMyPreferencesJSONRequestBody defines body for UpdateMyPreferences for application/json ContentType.
 type UpdateMyPreferencesJSONRequestBody = PreferencesPatch
@@ -7564,6 +7579,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 	ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeMyPasswordWithBody Change the signed-in user's password.
+	//
+	// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+	ChangeMyPasswordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeMyPassword Change the signed-in user's password.
+	//
+	// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+	ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMyPreferences Read the signed-in user's preferences.
 	//
@@ -11369,6 +11402,44 @@ func (c *Client) ExportCoworkSharedPage(ctx context.Context, coworkShareID Cowor
 // Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 func (c *Client) ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListMyOrgMailRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeMyPasswordWithBody Change the signed-in user's password.
+//
+// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+func (c *Client) ChangeMyPasswordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeMyPasswordRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeMyPassword Change the signed-in user's password.
+//
+// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+func (c *Client) ChangeMyPassword(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeMyPasswordRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -19383,6 +19454,46 @@ func NewListMyOrgMailRequest(server string, params *ListMyOrgMailParams) (*http.
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewChangeMyPasswordRequest calls the generic ChangeMyPassword builder with application/json body
+func NewChangeMyPasswordRequest(server string, body ChangeMyPasswordJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeMyPasswordRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewChangeMyPasswordRequestWithBody constructs an http.Request for the ChangeMyPassword method, with any body, and a specified content type
+func NewChangeMyPasswordRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/password"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -32711,6 +32822,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 	ListMyOrgMailWithResponse(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*ListMyOrgMailResponse, error)
 
+	// ChangeMyPasswordWithBodyWithResponse Change the signed-in user's password.
+	//
+	// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+	ChangeMyPasswordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeMyPasswordResponse, error)
+
+	// ChangeMyPasswordWithResponse Change the signed-in user's password.
+	//
+	// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+	ChangeMyPasswordWithResponse(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeMyPasswordResponse, error)
+
 	// GetMyPreferencesWithResponse Read the signed-in user's preferences.
 	//
 	// The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -38243,6 +38372,75 @@ func (r ListMyOrgMailResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListMyOrgMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeMyPasswordResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeMyPasswordResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeMyPasswordResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeMyPasswordResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ChangeMyPasswordResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ChangeMyPasswordResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeMyPasswordResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeMyPasswordResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeMyPasswordResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeMyPasswordResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -57608,6 +57806,36 @@ func (c *ClientWithResponses) ListMyOrgMailWithResponse(ctx context.Context, par
 	return ParseListMyOrgMailResponse(rsp)
 }
 
+// ChangeMyPasswordWithBodyWithResponse Change the signed-in user's password.
+//
+// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+func (c *ClientWithResponses) ChangeMyPasswordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeMyPasswordResponse, error) {
+	rsp, err := c.ChangeMyPasswordWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeMyPasswordResponse(rsp)
+}
+
+// ChangeMyPasswordWithResponse Change the signed-in user's password.
+//
+// Replaces the password of the account the session names, given the current one, and ends every other sign-in of that account: browser, desktop and CLI sessions with their refresh tokens. The sign-in the request is made on stays. A wrong current password is refused as a wrong sign-in is (ADR-0041) and counts against the same bound, so this answers 429 under load; the new password is bounded as at registration. An account that has no password answers 409. Only a browser session may call it: a CLI's or a desktop's session answers 403, and a bot's, a delegated or a connection token names no session and answers 401.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/password (the `ChangeMyPassword` operationId).
+func (c *ClientWithResponses) ChangeMyPasswordWithResponse(ctx context.Context, body ChangeMyPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeMyPasswordResponse, error) {
+	rsp, err := c.ChangeMyPassword(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeMyPasswordResponse(rsp)
+}
+
 // GetMyPreferencesWithResponse Read the signed-in user's preferences.
 //
 // The preferences of the user the session names, which follow the person to any computer. A person who chose nothing reads every notification as on.
@@ -64735,6 +64963,63 @@ func ParseListMyOrgMailResponse(rsp *http.Response) (*ListMyOrgMailResponse, err
 			return nil, err
 		}
 		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeMyPasswordResponse parses an HTTP response from a ChangeMyPasswordWithResponse call
+func ParseChangeMyPasswordResponse(rsp *http.Response) (*ChangeMyPasswordResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeMyPasswordResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	}
 

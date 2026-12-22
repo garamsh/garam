@@ -493,14 +493,13 @@ test("a schedule's attendees and room are changed on its screen", async () => {
   );
 });
 
-test("a personal page is shared, commented on and exported (screen 09)", async () => {
+test("a personal page is shared and exported (screen 09)", async () => {
   const space = sample();
   show(space);
 
   fireEvent.click(await row("Readme"));
   await screen.findByRole("textbox", { name: "Title" });
   expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
-  expect(screen.queryByRole("region", { name: "Comments" })).toBeNull();
 
   // Nobody else reaches a page of one's own until it is shared, and a
   // page with nothing inside draws no collection.
@@ -526,15 +525,6 @@ test("a personal page is shared, commented on and exported (screen 09)", async (
   );
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-
-  const comments = within(
-    await screen.findByRole("region", { name: "Comments" }),
-  );
-  fireEvent.change(comments.getByLabelText("Comment on Readme"), {
-    target: { value: "Looks good" },
-  });
-  fireEvent.click(comments.getByRole("button", { name: "Comment" }));
-  expect(await comments.findByText("Looks good")).toBeTruthy();
 
   let saved = "";
   const was = URL.createObjectURL;
@@ -584,8 +574,6 @@ test("an organization's page is published at a public link and unpublished", asy
     expect(space.sharings.get("n-Plan")?.publicLink).toBeUndefined(),
   );
   fireEvent.click(dialog.getByRole("button", { name: "Done" }));
-  // An organization's page is commented on whoever it is shared with.
-  expect(await screen.findByRole("region", { name: "Comments" })).toBeTruthy();
 });
 
 test("a personal page is asked of a bot, and a schedule has no ask", async () => {

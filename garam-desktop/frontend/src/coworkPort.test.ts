@@ -1,9 +1,9 @@
 import { toMarkdown } from "@garam/design/cowork/editor/markdown";
 import { refusalOf } from "@garam/design/cowork/port/port";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { NodeType } from "./cowork";
-import { coworkPort } from "./coworkPort";
+import { COMMENTS_POLL, coworkPort } from "./coworkPort";
 import { coworkNode, fakeCowork } from "./stubCowork";
 
 const port = (space: ReturnType<typeof fakeCowork>) =>
@@ -167,4 +167,37 @@ test("a page that is a task is left out of the pages offered to # and listed wit
   expect(await p.findPages("plan")).toEqual([{ id: "n-Plan", name: "Plan" }]);
   const listed = await p.listPages(null, { withoutTasks: true });
   expect(listed.map((one) => one.id)).toEqual(["n-Plan"]);
+});
+
+test.each([
+  ["an organization's page", "server", 1],
+  ["a page of this PC, which its own watch tells of", "pc", 0],
+] as const)("a comment said elsewhere reaches %s", async (_, storage, told) => {
+  vi.useFakeTimers();
+  try {
+    const space = fakeCowork([coworkNode("Plan", NodeType.NodePage)], storage);
+    let revision = 1;
+    const get = space.pages.get;
+    space.pages.get = async (id) => ({
+      ...(await get(id)),
+      commentsState: { open: 1, revision },
+    });
+    const p = port(space);
+    await p.getPage("n-Plan");
+    const changed = vi.fn();
+    const live = p.openLive!("n-Plan", changed, () => {});
+
+    await vi.advanceTimersByTimeAsync(COMMENTS_POLL);
+    expect(changed).not.toHaveBeenCalled();
+    revision = 2;
+    await vi.advanceTimersByTimeAsync(COMMENTS_POLL);
+    expect(changed).toHaveBeenCalledTimes(told);
+
+    live.close();
+    revision = 3;
+    await vi.advanceTimersByTimeAsync(COMMENTS_POLL);
+    expect(changed).toHaveBeenCalledTimes(told);
+  } finally {
+    vi.useRealTimers();
+  }
 });

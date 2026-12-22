@@ -9,10 +9,10 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
-import type { CoworkCore } from "./cowork";
+import { type CoworkCore, NodeType } from "./cowork";
 import { Inbox } from "./Inbox";
 import { stubCore } from "./stubCore";
-import { fakeCowork } from "./stubCowork";
+import { coworkNode, fakeCowork } from "./stubCowork";
 import { type TaskCalls, taskCalls } from "./tasks";
 
 afterEach(cleanup);
@@ -64,7 +64,7 @@ const show = (
   openCowork: (space: string, page: string) => void = () => {},
 ) => {
   const cowork: CoworkCore = {
-    coworkSpace: () => fakeCowork([]),
+    coworkSpace: () => fakeCowork([coworkNode("Plan", NodeType.NodePage)]),
     tasks: calls(over),
   };
   render(<Inbox core={stubCore({})} cowork={cowork} openCowork={openCowork} />);
@@ -223,4 +223,63 @@ test("a notice of a page is marked read as it opens", async () => {
 
   expect(readNotice).toHaveBeenCalledWith("acme", "n1");
   expect(openCowork).toHaveBeenCalledWith("acme", "p");
+});
+
+const commentNotice = (over: object) => ({
+  id: "c1",
+  page: "n-Plan",
+  title: "Launch plan",
+  comment: "m2",
+  thread: "m1",
+  kind: "mentioned",
+  by: bot,
+  at: "2026-12-22T09:00:00Z",
+  read: false,
+  ...over,
+});
+
+const pressNotice = async (
+  notice: object,
+  openCowork: (space: string, page: string, comment?: string) => void,
+) => {
+  show(
+    {
+      notices: async () => ({
+        notices: [notice as never],
+        orgsUnread: false,
+      }),
+      readNotice: async () => {},
+    },
+    openCowork,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+  fireEvent.click(await rowOf(/Launch plan/));
+};
+
+test.each([
+  ["mentioned", "Mentioned"],
+  ["replied", "Replied"],
+])("a comment notice says %s in its own word", async (kind, word) => {
+  await pressNotice(commentNotice({ org: "acme", kind }), () => {});
+
+  expect((await rowOf(/Launch plan/)).textContent?.includes(word)).toBeTruthy();
+});
+
+test("pressing a notice of a personal page's comment opens its conversation", async () => {
+  const openCowork = vi.fn();
+
+  await pressNotice(commentNotice({ kind: "replied" }), openCowork);
+
+  await waitFor(() =>
+    expect(openCowork).toHaveBeenCalledWith("", "n-Plan", "m1"),
+  );
+});
+
+test("a notice of a page that cannot be read says so and opens nothing", async () => {
+  const openCowork = vi.fn();
+
+  await pressNotice(commentNotice({ page: "n-gone" }), openCowork);
+
+  expect(await screen.findByText(/could not be opened/i)).toBeTruthy();
+  expect(openCowork).not.toHaveBeenCalled();
 });

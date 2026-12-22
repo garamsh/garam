@@ -10,9 +10,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import { ChatTasks } from "./ChatTasks";
-import type { CoworkCore } from "./cowork";
+import { type CoworkCore, NodeType } from "./cowork";
 import type { Entry } from "./hub";
-import { fakeCowork } from "./stubCowork";
+import { coworkNode, fakeCowork } from "./stubCowork";
 import { type TaskCalls, taskCalls } from "./tasks";
 import { Transcript } from "./Transcript";
 
@@ -66,7 +66,12 @@ const made = (over: object = {}) =>
     ...over,
   }) as unknown as document.Task;
 
-const show = (space: string, over: Partial<TaskCalls>) => {
+const show = (
+  space: string,
+  over: Partial<TaskCalls>,
+  comments?: CoworkCore["comments"],
+  nodes: Parameters<typeof fakeCowork>[0] = [],
+) => {
   const calls: TaskCalls = {
     ...taskCalls,
     fromChat: async () => [],
@@ -77,10 +82,11 @@ const show = (space: string, over: Partial<TaskCalls>) => {
   };
   const cowork: CoworkCore = {
     coworkSpace: () => ({
-      ...fakeCowork([]),
+      ...fakeCowork(nodes),
       people: async () => [{ id: "u1", name: "Sam", bot: false, you: true }],
     }),
     tasks: calls,
+    comments,
   };
   render(
     <ChatTasks
@@ -167,4 +173,36 @@ test("keeps what was written when the task is refused", async () => {
 
   await waitFor(() => expect(create).toHaveBeenCalled());
   expect(screen.getByDisplayValue("Ship the notes")).toBeDefined();
+});
+
+test("a task's window takes a reply where the core keeps comments", async () => {
+  show(
+    "",
+    {
+      fromChat: async () => [made({ page: "n-Notes" })],
+      task: async () => made({ page: "n-Notes" }),
+      pageTasks: async () => [],
+      questions: async () => [],
+      reply: async () => "",
+      keepReply: async () => {},
+      dropReply: async () => {},
+    },
+    {
+      list: async () =>
+        ({ threads: [], comments: [], version: 1, revision: 0 }) as never,
+      add: vi.fn(),
+      change: vi.fn(),
+      remove: vi.fn(),
+      setAside: vi.fn(),
+    },
+    [coworkNode("Notes", NodeType.NodePage)],
+  );
+
+  await userEvent.click(
+    await screen.findByRole("button", { name: /Ship the notes.*Your turn/ }),
+  );
+
+  expect(
+    await screen.findByRole("textbox", { name: /comment|reply/i }),
+  ).toBeDefined();
 });

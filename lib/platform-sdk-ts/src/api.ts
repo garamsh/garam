@@ -1551,6 +1551,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's conversations in every organization.
+         * @description What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
+         *
+         *     Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. garam does not serve this yet, and a garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
+         */
+        get: operations["listMyChats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/bot-replies": {
         parameters: {
             query?: never;
@@ -2002,6 +2024,7 @@ export interface paths {
          * Read the mail organizations sent to every member that reached the caller.
          * @description Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
          *     What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
+         *     Once garam reads each organization by itself, organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; until then this is one read of them all, `org` is not read, and `orgs` is absent. `orgs` is to have those the caller is a member of now; the mail of one they left is answered without `org` alone.
          */
         get: operations["listMyOrgMail"];
         put?: never;
@@ -4767,7 +4790,11 @@ export interface paths {
         };
         /**
          * List the caller's open tasks in every organization.
-         * @description The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+         * @description The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+         *
+         *     garam reads every organization as one: one that cannot be read fails the whole answer, `org` is not read, and `orgs` is absent.
+         *
+         *     Once it serves garam-server ADR-0395 decision 7, each organization is read by itself and `orgs` says how each went. One that could not be read then keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
          */
         get: operations["listMyCoworkTasks"];
         put?: never;
@@ -4787,7 +4814,7 @@ export interface paths {
         };
         /**
          * List the caller's tasks that are done, in every organization.
-         * @description The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377).
+         * @description The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says.
          */
         get: operations["listMyDoneCoworkTasks"];
         put?: never;
@@ -4807,7 +4834,7 @@ export interface paths {
         };
         /**
          * List what others' changes in Cowork tell the caller, in every organization.
-         * @description One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379).
+         * @description One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
          */
         get: operations["listMyCoworkNotices"];
         put?: never;
@@ -7457,6 +7484,7 @@ export interface components {
         };
         OrgMailList: {
             mail: components["schemas"]["OrgMail"][];
+            orgs?: components["schemas"]["OrgReads"];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -8274,6 +8302,48 @@ export interface components {
             group: boolean;
             last?: components["schemas"]["ChatMessage"];
             unread: number;
+        };
+        /** @description How reading one of the caller's own organizations went. */
+        OrgRead: {
+            /** @description The organization's identifier. */
+            org: string;
+            name: string;
+            /**
+             * @description `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list, and asking with `org` tries it again.
+             * @enum {string}
+             */
+            state: "read" | "slow" | "unavailable";
+        };
+        /** @description One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one. */
+        OrgReads: components["schemas"]["OrgRead"][];
+        /** @description A conversation of the caller's, with the organization it is in. */
+        MyChat: {
+            /** @description The organization's identifier. */
+            org: string;
+            orgName: string;
+            /** @description The GRN of the other member or bot, or of the group. */
+            with: string;
+            /** @description Their name in that organization; absent where they have none to show. */
+            withName?: string;
+            group: boolean;
+            last?: components["schemas"]["ChatMessage"];
+            unread: number;
+            /** @description The teams the other one is in, in that organization, by name, of those on which the caller holds `iam:group.read`. The rest are left out and not told of. Empty for a group. */
+            teams: components["schemas"]["MyChatTeam"][];
+            /** @description How many more there are of those on which the caller holds `iam:group.read`. */
+            moreTeams: number;
+        };
+        MyChatTeam: {
+            grn: string;
+            name: string;
+        };
+        MyChatList: {
+            conversations: components["schemas"]["MyChat"][];
+            /** @description How many messages in the conversations of every organization that was read the caller has not read. */
+            unread: number;
+            orgs?: components["schemas"]["OrgReads"];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         ChatList: {
             conversations: components["schemas"]["Conversation"][];
@@ -9378,6 +9448,7 @@ export interface components {
         CoworkTaskList: {
             tasks: components["schemas"]["CoworkTask"][];
             counts: components["schemas"]["CoworkTaskCounts"];
+            orgs?: components["schemas"]["OrgReads"];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -9434,6 +9505,7 @@ export interface components {
         CoworkNoticeList: {
             notices: components["schemas"]["CoworkNotice"][];
             unread: number;
+            orgs?: components["schemas"]["OrgReads"];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -9891,6 +9963,8 @@ export interface components {
         personalBot: string;
         /** @description A registered bot's identifier (the last GRN segment). */
         registeredBotSlug: string;
+        /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+        onlyOrg: string;
         /** @description Organization identifier (the last GRN segment). */
         org: string;
         /** @description Group identifier (the last GRN segment). */
@@ -12959,6 +13033,37 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listMyChats: {
+        parameters: {
+            query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyChatList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listMyBotReplies: {
         parameters: {
             query?: {
@@ -13808,6 +13913,8 @@ export interface operations {
     listMyOrgMail: {
         parameters: {
             query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
@@ -13830,6 +13937,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -19312,6 +19420,8 @@ export interface operations {
     listMyCoworkTasks: {
         parameters: {
             query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
@@ -19334,12 +19444,15 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
     listMyDoneCoworkTasks: {
         parameters: {
             query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
                 /** @description Done at or after this time. */
                 from?: string;
                 /** @description Done before this time, which is not before `from`. */
@@ -19366,12 +19479,15 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
     listMyCoworkNotices: {
         parameters: {
             query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
@@ -19394,6 +19510,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

@@ -801,6 +801,21 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listMyChats", Method: "GET", Path: "/v1/me/chats",
+		Words: []string{"me", "chats"}, Verb: "list", Short: "List the caller's conversations in every organization.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"org", "orgName", "with", "withName", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread", "moreTeams"},
+		Rows:    "conversations",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyChatsRequest(server, nil)
+		},
+	},
+	{
 		ID: "listMyBotReplies", Method: "GET", Path: "/v1/me/bot-replies",
 		Words: []string{"me", "bot-replies"}, Verb: "list", Short: "List the replies registered bots sent the signed-in person.",
 		Args: []string(nil), FromOrg: false,
@@ -1130,6 +1145,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"me", "org-mail"}, Verb: "list", Short: "Read the mail organizations sent to every member that reached the caller.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
@@ -3104,6 +3120,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"me", "cowork", "tasks"}, Verb: "list", Short: "List the caller's open tasks in every organization.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
@@ -3118,6 +3135,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"me", "cowork", "tasks", "done"}, Verb: "list", Short: "List the caller's tasks that are done, in every organization.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
 			{Name: "from", In: "query", Kind: "string", Required: false, Help: "Done at or after this time."},
 			{Name: "to", In: "query", Kind: "string", Required: false, Help: "Done before this time, which is not before `from`."},
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
@@ -3134,6 +3152,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"me", "cowork", "notices"}, Verb: "list", Short: "List what others' changes in Cowork tell the caller, in every organization.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},

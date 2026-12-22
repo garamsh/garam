@@ -174,9 +174,16 @@ type TaskList struct {
 type TaskNotice struct {
 	ID string `json:"id"`
 	// Org and OrgName are empty for a notice of the personal Cowork.
-	Org     string     `json:"org,omitempty"`
-	OrgName string     `json:"orgName,omitempty"`
-	Page    string     `json:"page,omitempty"`
+	Org     string `json:"org,omitempty"`
+	OrgName string `json:"orgName,omitempty"`
+	Page    string `json:"page,omitempty"`
+	// Share is set in Page's place on one of a page shared with the
+	// person.
+	Share string `json:"share,omitempty"`
+	// Comment and Thread are set on one a comment tells (ADR-0379
+	// decision 8): the comment and its conversation.
+	Comment string     `json:"comment,omitempty"`
+	Thread  string     `json:"thread,omitempty"`
 	Title   string     `json:"title"`
 	Kind    string     `json:"kind"`
 	By      TaskPerson `json:"by"`
@@ -538,7 +545,8 @@ func (s *TaskService) Questions(ctx context.Context, who, page string) ([]TaskQu
 }
 
 // Notices answers who's notices, the latest first, but those of a page
-// whose turn is theirs, which their tasks list.
+// whose turn is theirs, which their tasks list. What a comment tells is
+// listed there too, since the task does not say what it does.
 func (s *TaskService) Notices(ctx context.Context, who string) ([]TaskNotice, error) {
 	pages, err := s.pages.TaskPages(ctx)
 	if err != nil {
@@ -554,6 +562,14 @@ func (s *TaskService) Notices(ctx context.Context, who string) ([]TaskNotice, er
 			ID: n.ID, Page: p.ID, Title: p.Title, Kind: n.Kind, By: s.person(ctx, n.By), At: n.At, Read: n.ReadAt != nil,
 		})
 	}
+	comments, err := s.pages.CommentNotices(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range comments {
+		n.By = s.person(ctx, n.By.ID)
+		out = append(out, n)
+	}
 	slices.SortFunc(out, func(a, b TaskNotice) int {
 		return cmp.Or(b.At.Compare(a.At), strings.Compare(a.ID, b.ID))
 	})
@@ -568,8 +584,13 @@ func (s *TaskService) ReadNotices(ctx context.Context, who string, ids []string,
 		return err
 	}
 	i := slices.IndexFunc(notices, func(n TaskNotice) bool { return n.ID == upTo })
+	comments := []string{}
 	for at, n := range notices {
 		if n.Read || !(slices.Contains(ids, n.ID) || i >= 0 && at >= i) {
+			continue
+		}
+		if n.Comment != "" {
+			comments = append(comments, n.ID)
 			continue
 		}
 		_, err := s.pages.ChangeTaskPage(ctx, who, n.Page, func(p *TaskPage) error {
@@ -585,7 +606,7 @@ func (s *TaskService) ReadNotices(ctx context.Context, who string, ids []string,
 			return err
 		}
 	}
-	return nil
+	return s.pages.ReadCommentNotices(ctx, who, comments)
 }
 
 // change changes a page outside the trash and answers its task.

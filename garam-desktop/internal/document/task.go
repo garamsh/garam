@@ -77,6 +77,7 @@ const (
 	NoticeAssigned  = "assigned"
 	NoticeReview    = "review"
 	NoticeDone      = "done"
+	NoticeReplied   = "replied"
 )
 
 // TaskRecord is what is kept beside a page, sealed with it: what
@@ -170,6 +171,11 @@ type TaskPages interface {
 	// TaskPages answers every page outside the trash and the bots' memory
 	// that is a task or has a record.
 	TaskPages(ctx context.Context) ([]TaskPage, error)
+	// CommentNotices answers what comments on the pages tell who, outside
+	// the trash and the bots' memory, with By holding an ID alone.
+	CommentNotices(ctx context.Context, who string) ([]TaskNotice, error)
+	// ReadCommentNotices marks those of who's named in ids read.
+	ReadCommentNotices(ctx context.Context, who string, ids []string) error
 	// TaskPage answers one page. One in the bots' memory, or none, is
 	// ErrUnknownNode.
 	TaskPage(ctx context.Context, id string) (TaskPage, error)

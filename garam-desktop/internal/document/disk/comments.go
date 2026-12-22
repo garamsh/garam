@@ -41,6 +41,9 @@ type conversations struct {
 	// Gone names the comments deleted here, so that words for one are
 	// never taken for words for the copy.
 	Gone []string `json:"gone,omitempty"`
+	// Notices is what the comments made here told whom. It holds no word
+	// of them.
+	Notices []commentNotice `json:"notices,omitempty"`
 }
 
 // conversation is one, its first comment first.
@@ -60,6 +63,7 @@ func (c *conversations) clone() *conversations {
 	out := *c
 	out.Threads, out.Coming = cloned(c.Threads), cloned(c.Coming)
 	out.Gone = slices.Clone(c.Gone)
+	out.Notices = slices.Clone(c.Notices)
 	return &out
 }
 
@@ -327,6 +331,7 @@ func (s *Store) AddComment(_ context.Context, author, id string, d document.Comm
 		}
 		c.Threads[i].Comments = append(c.Threads[i].Comments, m)
 		c.Threads[i].LastAt = m.At
+		c.tell(i, len(c.Threads[i].Comments)-1)
 	} else {
 		if c.open() >= cowork.MaxThreads {
 			return document.Comment{}, document.ErrThreads
@@ -340,6 +345,7 @@ func (s *Store) AddComment(_ context.Context, author, id string, d document.Comm
 			t.Span, t.Quote = &span, &quote
 		}
 		c.Threads = append(c.Threads, t)
+		c.tell(len(c.Threads)-1, 0)
 		d.Thread = m.ID
 	}
 	c.Revision++
@@ -375,7 +381,9 @@ func (s *Store) ChangeComment(_ context.Context, who, pageID, id string, change 
 		if err := cowork.CheckComment(*change.Body); err != nil {
 			return document.Comment{}, err
 		}
+		was := m.Body
 		m.Body, m.EditedAt = *change.Body, ptr(s.now().UTC())
+		c.retell(i, j, was)
 	case change.Resolved != nil && change.Body == nil:
 		if j != 0 {
 			return document.Comment{}, document.ErrThread
@@ -415,6 +423,7 @@ func (s *Store) DeleteComment(_ context.Context, who, pageID, id string) error {
 	if who != participant.OwnerID && t.Comments[j].Author != who {
 		return document.ErrCommentAuthor
 	}
+	c.Notices = slices.DeleteFunc(c.Notices, func(n commentNotice) bool { return n.Comment == id })
 	if j == 0 {
 		t.Comments[0].Body, t.Comments[0].Deleted = "", true
 	} else {

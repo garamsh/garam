@@ -284,10 +284,19 @@ func (s *CoworkTaskService) Notices(ctx context.Context) (TaskNoticeInbox, error
 	return out, nil
 }
 
-// ReadNotice marks a notice read; org is empty for one of the personal
-// Cowork.
+// ReadNotice marks a notice read where it is kept. org is empty for one
+// of the personal Cowork, and for one garam tells of a page of no
+// organization: one shared with the person, or the copy of their own.
 func (s *CoworkTaskService) ReadNotice(ctx context.Context, org, id string) error {
-	if org != "" {
+	here := org == "" && s.own != nil
+	if here {
+		notices, err := s.own.Notices(ctx, participant.OwnerID)
+		if err != nil {
+			return refusedOwn(err)
+		}
+		here = slices.ContainsFunc(notices, func(n document.TaskNotice) bool { return n.ID == id })
+	}
+	if !here {
 		return s.orgs.ReadOrgNotice(ctx, id)
 	}
 	_, err := mine(s, func(own *document.TaskService) (struct{}, error) {

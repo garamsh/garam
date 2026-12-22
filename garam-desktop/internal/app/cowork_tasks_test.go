@@ -156,6 +156,17 @@ func TestCoworkTaskService_ANoticeIsReadWhereItIsKept(t *testing.T) {
 	assert.Equal(t, []string{"n1"}, orgs.read)
 }
 
+// A platform notice of a page of no organization, the copy of the
+// person's own page, is read on the platform and not here.
+func TestCoworkTaskService_ANoticeOfNoOrganizationThatThisPCDoesNotHoldIsReadOnThePlatform(t *testing.T) {
+	orgs := &orgTasks{notices: []document.TaskNotice{{ID: "n2", Page: "p", Kind: document.NoticeReplied}}}
+	s := app.NewCoworkTaskService(ownTasks(t), orgs)
+
+	require.NoError(t, s.ReadNotice(t.Context(), "", "n2"))
+
+	assert.Equal(t, []string{"n2"}, orgs.read)
+}
+
 func TestCoworkTaskService_APCThatKeepsNoCoworkRefusesAPersonalTask(t *testing.T) {
 	s := app.NewCoworkTaskService(nil, &orgTasks{})
 

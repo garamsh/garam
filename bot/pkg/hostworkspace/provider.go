@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/hostnet"
 )
 
 // maxSocketPath is the longest Unix socket path the kernel takes, less its terminating zero.
@@ -71,6 +72,12 @@ type Config struct {
 	// label names in LoginDir's place; a switch changes
 	// the label the next start reads.
 	ClaudeAccounts string
+	// Logins, where set, is the folder of the engine accounts' login folders, one for each account at
+	// <harness>/<account>, and turns the place to them (bot ADR 0109): a workspace sees its engine
+	// folder and HOME, its own alone, and the login folder of the account its LabelAccount label
+	// names. A workspace whose label names none has no login, and LoginDir and ClaudeAccounts are
+	// not bound. Empty, a workspace's engine folder is the person's own.
+	Logins string
 	// Engines are the other harnesses' adapters, by the harness a spec's HarnessLabel names, each
 	// with the person's login folder for that engine where there is one (bot ADR 0099). A spec with no label is
 	// claude-code's, which Entrypoint and LoginDir serve.
@@ -91,6 +98,8 @@ type Provider struct {
 	// commandPath is where a workspace's commands are looked for on the host, workspacePath where
 	// it is empty: a test names folders of its own.
 	commandPath string
+	// network is how the egress proxies reach the outside, the system's where zero.
+	network hostnet.Net
 
 	// mu guards live and every record's file: a call reads and writes a workspace's record and its
 	// processes while it holds mu, and waits for a process with mu released.
@@ -122,6 +131,9 @@ func New(cfg Config) (*Provider, error) {
 	}
 	if cfg.ClaudeAccounts != "" && (!filepath.IsAbs(cfg.ClaudeAccounts) || filepath.Clean(cfg.ClaudeAccounts) != cfg.ClaudeAccounts || cfg.ClaudeAccounts == "/" || cfg.LoginDir != "" && (cfg.ClaudeAccounts == cfg.LoginDir || strings.HasPrefix(cfg.ClaudeAccounts, cfg.LoginDir+"/"))) {
 		return nil, fmt.Errorf("hostworkspace: the Claude accounts folder %q is not a clean absolute path outside the login folder", cfg.ClaudeAccounts)
+	}
+	if cfg.Logins != "" && (!filepath.IsAbs(cfg.Logins) || filepath.Clean(cfg.Logins) != cfg.Logins || cfg.Logins == "/") {
+		return nil, fmt.Errorf("hostworkspace: the logins folder %q is not a clean absolute path below the root", cfg.Logins)
 	}
 	if err := cfg.checkEgressGateway(); err != nil {
 		return nil, err
@@ -199,14 +211,14 @@ func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) 
 
 // otherPrincipalsPath answers the folder of the host that holds what belongs to more than one bot, or
 // to a bot other than the one that asks: the state folder with every workspace's data, the runtime
-// folder with their sockets, the Claude accounts' folder and the egress gateway's folder with every
+// folder with their sockets, the engine accounts' folders and the egress gateway's folder with every
 // Bot's proxy and LLM sockets, its control socket and the desktop's token broker. It answers it
 // where path is that folder, holds it or lies in it, since a bind of such a path shows a workspace
 // what another bot keeps. Both are compared as written and as the host resolves them, since a bind
 // follows a link at its source.
 func (c Config) otherPrincipalsPath(path string) (string, bool) {
 	paths := []string{path, resolve(path)}
-	for _, dir := range []string{c.StateDir, c.RuntimeDir, c.ClaudeAccounts, c.EgressGateway} {
+	for _, dir := range []string{c.StateDir, c.RuntimeDir, c.ClaudeAccounts, c.Logins, c.EgressGateway} {
 		if dir == "" {
 			continue
 		}
@@ -241,7 +253,7 @@ func (c Config) checkEgressGateway() error {
 		return nil
 	}
 	bound := slices.Clone(systemPaths)
-	bound = append(bound, c.LoginDir, c.ClaudeAccounts)
+	bound = append(bound, c.LoginDir, c.ClaudeAccounts, c.Logins)
 	for _, e := range c.Engines {
 		bound = append(bound, e.LoginDir)
 	}

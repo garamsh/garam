@@ -38,6 +38,11 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 	if err := emptyEntries(l.empty); err != nil {
 		return nil, err
 	}
+	if p.cfg.Logins != "" {
+		if err := p.readyFolders(spec, l); err != nil {
+			return nil, err
+		}
+	}
 	sb := p.sandbox(name, spec, l)
 	if sb.err != nil {
 		return nil, sb.err
@@ -99,7 +104,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 			rules.gateway = &gatewayRoute{dir: p.cfg.EgressGateway, bot: bot, trust: trust}
 			sb.trust = trust != nil
 		}
-		if egress, err = startEgress(filepath.Join(l.egress, egressSocketName), rules, p.log.With("workspace", name)); err != nil {
+		if egress, err = startEgress(filepath.Join(l.egress, egressSocketName), rules, p.log.With("workspace", name), p.network); err != nil {
 			cleanup()
 			return nil, fmt.Errorf("the egress proxy: %w", err)
 		}

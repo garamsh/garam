@@ -224,7 +224,9 @@ func TestRemove_ClaudeDeletesAFolderItMadeAndSetsAsideOneThePersonMade(t *testin
 // TestNoDaemonPackageNamesACredentialFile fails if the code of the daemon, the providers or the
 // Claude adapter names a file Claude Code keeps a login in, so none can open one (bot ADR 0077). It
 // is a name check, so it cannot see a path built at run time: TestClaudeStore_ReadsNoFileOfTheAccountFolder is its
-// behavioural twin, which runs the store over a folder that cannot be read.
+// behavioural twin, which runs the store over a folder that cannot be read. The host sandbox's
+// profiles name the file, to keep it when they clear its folder and to see that it changed (bot ADR
+// 0109), and that package's TestLogins_OpensNoLoginFile is their twin.
 func TestNoDaemonPackageNamesACredentialFile(t *testing.T) {
 	roots := []string{"../../../internal/daemon", "../../../internal/claudeadapter", "../../../pkg/hostworkspace", "../../../pkg/containerworkspace", "../../../cmd/garam-bot"}
 	banned := []string{"oauth-token", ".credentials.json", "CLAUDE_CODE_OAUTH_TOKEN", ".claude.json"}
@@ -240,6 +242,9 @@ func TestNoDaemonPackageNamesACredentialFile(t *testing.T) {
 			}
 			checked++
 			for _, name := range banned {
+				if name == ".credentials.json" && filepath.Base(path) == "profile.go" && filepath.Base(root) == "hostworkspace" {
+					continue
+				}
 				assert.NotContains(t, string(raw), name, path)
 			}
 

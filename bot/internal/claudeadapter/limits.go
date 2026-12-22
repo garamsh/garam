@@ -26,6 +26,10 @@ var disallowedTools = []string{"WebFetch"}
 // the two never cross.
 const settingsFolder = ".claude-adapter"
 
+// loginDirVariable names the folder the harness keeps its login in to it, where that is apart from its
+// configuration folder. The place sets it (bot ADR 0109).
+const loginDirVariable = "CLAUDE_SECURESTORAGE_CONFIG_DIR"
+
 // limitArgs are the arguments that carry the limits of one run (garam#3004): --restricted takes the
 // built-in tools down to the named list, dontAsk denies whatever the rules do not allow
 // (bypassPermissions is refused under --restricted), and the settings and the MCP servers are the
@@ -115,6 +119,13 @@ func (s *session) writeSettings(base map[string]json.RawMessage) error {
 		"Read(~/.claude/**)",
 		"Edit(~/.claude/**)",
 		"Write(~/.claude/**)",
+	}
+	// The place's login folder, where it is apart from the configuration (bot ADR 0109). A rule names
+	// an absolute path with a slash before it.
+	if login := os.Getenv(loginDirVariable); login != "" {
+		for _, tool := range []string{"Read", "Edit", "Write"} {
+			settings.Permissions.Deny = append(settings.Permissions.Deny, tool+"(/"+login+"/**)")
+		}
 	}
 	rules, err := json.Marshal(settings.Permissions)
 	if err != nil {

@@ -51,7 +51,7 @@ func setAside(req SetAsideRequest) (struct{}, error) {
 }
 
 // records answers the runs' records of an engine's folder whose working folder is the request's Root
-// or below it. It opens no link, and of a file reads its first line alone.
+// or below it. It opens no link, and reads a file no further than where it says its working folder.
 func records(req RecordsRequest) (RecordsAnswer, error) {
 	answer := RecordsAnswer{Records: []Record{}}
 	err := readFolder(req.Path, func(root folder) error {
@@ -109,10 +109,16 @@ func folderRecords(root folder, workRoot string, unread *int) ([]Record, error) 
 		if !info.IsDir() || name != of && !strings.HasPrefix(name, of+"-") {
 			continue
 		}
-		if _, err := root.entries(path); err != nil {
+		files, err := root.entries(path)
+		if err != nil {
 			if err := skipped(err, unread); err != nil {
 				return nil, err
 			}
+			continue
+		}
+		if elsewhere, err := ranElsewhere(root, path, files, workRoot); err != nil {
+			return nil, err
+		} else if elsewhere {
 			continue
 		}
 		notes, err := holdsFiles(root, filepath.Join(path, notesFolder))
@@ -123,6 +129,60 @@ func folderRecords(root folder, workRoot string, unread *int) ([]Record, error) 
 	}
 
 	return found, nil
+}
+
+// ranElsewhere reports whether one of the runs recorded in the folder path, whose entries are names,
+// says a working folder that is not workRoot nor below it: /workspace-notes has the name of
+// /workspace/notes. A folder where no run says one is told by its name alone.
+func ranElsewhere(root folder, path string, names []string, workRoot string) (bool, error) {
+	for _, name := range names {
+		file := filepath.Join(path, name)
+		info, err := root.Lstat(file)
+		if err != nil || !info.Mode().IsRegular() || filepath.Ext(name) != ".jsonl" {
+			continue
+		}
+		workdir, err := runWorkdir(root, file)
+		// One that cannot be read is counted where it is copied.
+		if err != nil && !errors.Is(err, fs.ErrPermission) {
+			return false, err
+		}
+		if workdir != "" && !within(workdir, workRoot) {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
+// runWorkdir is the working folder a run recorded by folder began in: the first its lines say, empty
+// where none does.
+func runWorkdir(root folder, path string) (string, error) {
+	file, err := root.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	lines := bufio.NewReader(io.LimitReader(file, maxFirstLine))
+	for {
+		line, err := lines.ReadBytes('\n')
+		var said struct {
+			Cwd string `json:"cwd"`
+		}
+		if json.Unmarshal(line, &said) == nil && said.Cwd != "" {
+			return filepath.Clean(said.Cwd), nil
+		}
+		if errors.Is(err, io.EOF) {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+}
+
+// within reports whether the clean path dir is root or below it.
+func within(dir, root string) bool {
+	return dir == root || strings.HasPrefix(dir, root+"/")
 }
 
 // holdsFiles reports whether the folder at path is one and holds a file at any depth, or something
@@ -147,7 +207,7 @@ func fileRecords(root folder, workRoot string, unread *int) ([]Record, error) {
 		if err != nil {
 			return skipped(err, unread)
 		}
-		if workdir == workRoot || strings.HasPrefix(workdir, workRoot+"/") {
+		if within(workdir, workRoot) {
 			found = append(found, Record{Path: path, Workdir: workdir})
 		}
 		return nil
@@ -156,7 +216,8 @@ func fileRecords(root folder, workRoot string, unread *int) ([]Record, error) {
 	return found, err
 }
 
-// maxFirstLine bounds the first line of a record that is read: it holds the run's instructions too.
+// maxFirstLine bounds what is read of a record for its working folder: its first line, which holds
+// the run's instructions too, or the lines up to the first that says one.
 const maxFirstLine = 16 << 20
 
 // workdirOf is the working folder the first line of a run's record says, empty where it says none.

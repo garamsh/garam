@@ -158,6 +158,10 @@ func recordsOf(t *testing.T, harness string, o owners) (folder string, want []Re
 			"projects/-workspace-tasks-m1/memory/MEMORY.md": "notes",
 			"projects/-workspace/c.jsonl":                   "before tasks had folders",
 			"projects/-workspaces-mine/d.jsonl":             "the person's",
+			"projects/-workspace-tasks-m1/f.jsonl":          `{"type":"summary"}` + "\n" + `{"cwd":"/workspace/tasks/m1"}` + "\n" + `{"cwd":"/tmp"}` + "\n",
+			"projects/-workspace-notes/g.jsonl":             `{"type":"summary"}` + "\n" + `{"cwd":"/workspace-notes"}` + "\n",
+			"projects/-workspace-both/h.jsonl":              `{"cwd":"/workspace/both"}`,
+			"projects/-workspace-both/i.jsonl":              `{"cwd":"/workspace-both"}`,
 			"projects/-home-person-workspace-tasks/e.jsonl": "the person's",
 			"history.jsonl": "all",
 		})
@@ -191,7 +195,7 @@ func recordsOf(t *testing.T, harness string, o owners) (folder string, want []Re
 func TestRecords_AnswersAWorkspacesRunsAloneAndCopiesThemToItsEngineFolder(t *testing.T) {
 	requireSandbox(t)
 	for harness, want := range map[string][]string{
-		ClaudeHarness: {"projects/-workspace-tasks-m1/a.jsonl", "projects/-workspace-tasks-m1/a/subagents/b"},
+		ClaudeHarness: {"projects/-workspace-tasks-m1/a.jsonl", "projects/-workspace-tasks-m1/a/subagents/b", "projects/-workspace-tasks-m1/f.jsonl"},
 		"codex":       {"sessions/2026/12/01/rollout-1.jsonl"},
 	} {
 		t.Run(harness, func(t *testing.T) {

@@ -79,3 +79,34 @@ test("a property of a kind this build has no screen for is kept as unknown", asy
 
   expect(page.sheet).toEqual([{ id: "x", name: "Later", kind: "unknown" }]);
 });
+
+test("saving the grants sends each one left alone with the role it came with", async () => {
+  const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
+  const p = port(space);
+  const roles = ["view", "comment", "edit", "manage"] as const;
+  await p.setShares(
+    "n-Readme",
+    roles.map((role) => ({ who: role, role })),
+  );
+
+  await p.setShares("n-Readme", [
+    ...(await p.listShares("n-Readme")),
+    { who: "new", role: "edit" },
+  ]);
+
+  expect(space.sharings.get("n-Readme")?.shares?.map((s) => s.role)).toEqual([
+    ...roles,
+    "edit",
+  ]);
+});
+
+test("grants that cannot be read are an error, not an empty list", async () => {
+  const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
+  space.sharing = async () => {
+    throw new Error("unreachable");
+  };
+
+  await expect(port(space).listShares("n-Readme")).rejects.toThrow(
+    "unreachable",
+  );
+});

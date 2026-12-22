@@ -16,14 +16,18 @@ import (
 // this PC brings in step while it is on. These are the shapes the page
 // reads for both spaces alike, whose JSON is the platform's.
 
-// ShareRole is what a recipient may do with a shared page: comment
-// reads and comments, edit also changes the body.
+// ShareRole is what a recipient may do with a shared page, each holding
+// what the one before it does: view reads, comment also comments, edit
+// also changes the body and manage also shares it. A copy of a personal
+// page is shared to comment or edit alone.
 type ShareRole string
 
 // The roles of a recipient.
 const (
+	RoleView    ShareRole = "view"
 	RoleComment ShareRole = "comment"
 	RoleEdit    ShareRole = "edit"
+	RoleManage  ShareRole = "manage"
 )
 
 // Share is a page shared with one person or bot.

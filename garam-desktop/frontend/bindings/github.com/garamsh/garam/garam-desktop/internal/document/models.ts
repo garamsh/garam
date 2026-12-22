@@ -544,8 +544,10 @@ export interface ShareDraft {
 }
 
 /**
- * ShareRole is what a recipient may do with a shared page: comment
- * reads and comments, edit also changes the body.
+ * ShareRole is what a recipient may do with a shared page, each holding
+ * what the one before it does: view reads, comment also comments, edit
+ * also changes the body and manage also shares it. A copy of a personal
+ * page is shared to comment or edit alone.
  */
 export enum ShareRole {
     /**
@@ -556,8 +558,10 @@ export enum ShareRole {
     /**
      * The roles of a recipient.
      */
+    RoleView = "view",
     RoleComment = "comment",
     RoleEdit = "edit",
+    RoleManage = "manage",
 };
 
 /**

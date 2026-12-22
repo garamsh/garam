@@ -159,7 +159,7 @@ export function coworkPort(
   const model = (stored: StoredPage): Page => {
     // A listed page comes without its body.
     const blocks =
-      stored.kind === "page" && stored.body !== undefined
+      stored.kind === "page" && stored.body != null
         ? read(stored.id, stored.body, stored.editor)
         : bodies.get(stored.id)?.blocks;
     const choice = chosen(stored.id);
@@ -284,7 +284,7 @@ export function coworkPort(
         }),
       );
       const stored = { ...answered, body: answered.body ?? body };
-      if (written && stored.body !== undefined)
+      if (written && stored.body != null)
         read(id, stored.body, stored.editor, written);
       return keep(stored);
     },
@@ -320,25 +320,19 @@ export function coworkPort(
         : (await call(cowork.pages.queryView(id, view))).map(keep),
     roleOn: async (id) =>
       ((held.get(id) ?? (await cowork.pages.get(id))).role as Role) || null,
-    listShares: async (id) => {
-      // Sharing is read from the platform, which may be out of reach:
-      // the page still opens.
-      const sharing = await cowork.sharing(id).catch(() => undefined);
-      return (sharing?.shares ?? []).map((s) => ({
+    listShares: async (id) =>
+      ((await call(cowork.sharing(id))).shares ?? []).map((s) => ({
         who: s.recipient,
         role: s.role as Role,
-      }));
-    },
+      })),
     setShares: async (id, shares) => {
       await call(
         cowork.setShares(
           id,
+          // Each role goes as it came: one left alone stays what it was.
           shares.map((g) => ({
             recipient: g.who,
-            role:
-              g.role === "edit" || g.role === "manage"
-                ? ShareRole.RoleEdit
-                : ShareRole.RoleComment,
+            role: g.role as ShareRole,
           })),
         ),
       );

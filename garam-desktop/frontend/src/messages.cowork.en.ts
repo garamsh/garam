@@ -119,7 +119,7 @@ export const coworkEn = {
   "cowork.shareCopy":
     "A copy of this page is kept on garam.sh while it is shared, and this PC keeps it in step while garam is open. Stop sharing it with everyone and the copy is deleted.",
   "cowork.shareOrg":
-    "People and bots you share this page with can read it and comment; give one edit to let them change it.",
+    "What people and bots you share this page with may do follows the role you give them.",
   "cowork.shareUsage": "Your shared pages hold {used} of {limit}.",
   "cowork.shareSynced": "Last in step {at}.",
   "cowork.publish": "Publish",

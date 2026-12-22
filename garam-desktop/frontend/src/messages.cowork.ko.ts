@@ -122,7 +122,7 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.shareCopy":
     "공유하는 동안 이 페이지의 사본이 garam.sh에 보관되고, garam이 켜져 있는 동안 이 PC가 사본을 맞춰 둡니다. 모두와 공유를 멈추면 사본은 삭제됩니다.",
   "cowork.shareOrg":
-    "공유받은 사람과 봇은 이 페이지를 읽고 댓글을 달 수 있습니다. 바꾸게 하려면 편집을 주세요.",
+    "공유받은 사람과 봇이 할 수 있는 일은 준 권한을 따릅니다.",
   "cowork.shareUsage": "공유한 페이지가 {limit} 중 {used}를 씁니다.",
   "cowork.shareSynced": "마지막으로 맞춘 때 {at}.",
   "cowork.publish": "게시",

@@ -101,16 +101,17 @@ stores is garam-server ADR-0394.
 8. **Later, a team may let all its members receive.** Then every member
    and bot of the team sees what waits, one takes it, and the others see
    who holds it and since when. Reading takes nothing; `take_mail` and
-   answering do. A holder may give it back, and one who leaves the team,
-   is suspended or ends gives it back by that. It is the same mail, the
+   answering do. A holder may give it back with `give_back_mail`, and one
+   who leaves the team, is suspended or ends gives it back by that. It is the same mail, the
    same address and the same table; only who may take widens.
-9. **A bot may keep an entry with a note of its own**, up to 200
-   entries and 500 characters a note. The note is the bot's and its
+9. **A bot may keep an entry with a note of its own**, by `keep_contact`
+   and `drop_contact`, up to 200 entries and 500 characters a note. The note is the bot's and its
    owner's to read and no one else's, it goes with the bot, and it is
    shown only while the entry may be seen. A bot writes notes from what
    others told it, so a note comes back quoted as material, as a mail
    does.
-10. **Two tools of `bot/api/hubtool`, the same at every place.**
+10. **Two tools of `bot/api/hubtool` find whom to write to, the same at
+    every place.**
 
     | Tool | Input | Answers |
     |---|---|---|

@@ -103,3 +103,18 @@ test("does not call a started task worked once its bot holds none", () => {
 
   expect(found.below.get("1")).toMatchObject({ state: "waiting" });
 });
+
+test("draws no line for a started task where the bot's work is not known", () => {
+  const found = activity(
+    [
+      entry("1", { task: TaskState.TaskGiven }),
+      entry("2", { task: TaskState.TaskPending }),
+    ],
+    [start("1")],
+    "ada",
+    undefined,
+  );
+
+  expect(found.below.has("1")).toBe(false);
+  expect(found.below.get("2")).toMatchObject({ state: "queued" });
+});

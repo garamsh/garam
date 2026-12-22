@@ -91,11 +91,15 @@ subjects:
 ---
 # The agent-sandbox provider's one namespace (bot ADR 0095 decision 2), apart from the Pod provider's,
 # so a Sandbox's Pod never meets a Pod workspace of the same name. Its Pods run as PodSecurity
-# restricted admits, the file helper's image volume included (bot ADR 0104).
+# restricted admits, the file helper's image volume included (bot ADR 0104). It is kept on uninstall and
+# where the value changes: deleting it deletes every Sandbox in it, and each one's claim with the bot's
+# files (operator ADR 0129).
 apiVersion: v1
 kind: Namespace
 metadata:
   name: {{ . }}
+  annotations:
+    helm.sh/resource-policy: keep
   labels:
     {{- include "garam-connector.labels" $ | nindent 4 }}
     bot.garam.sh/workspace-release: {{ printf "%s.%s" $.Release.Namespace $.Release.Name }}

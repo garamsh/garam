@@ -31,13 +31,15 @@ func (p *platformChat) ChatBots(_ context.Context, org string) ([]account.ChatBo
 	return []account.ChatBot{{GRN: clusterHelper, Org: "acme", Name: "helper", InstanceName: "default"}}, nil
 }
 
-func (p *platformChat) PostChat(_ context.Context, org, to, body string) (account.ChatMessage, error) {
+func (p *platformChat) PostChat(
+	_ context.Context, org, to, body, repliedTo string,
+) (account.ChatMessage, error) {
 	if org != "acme" || to != clusterHelper {
 		return account.ChatMessage{}, errors.New("refused")
 	}
 	m := account.ChatMessage{
 		ID: "m-1", Sender: "grn:root/iam/user/u-1", Recipient: to, Body: body,
-		SentAt: time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC),
+		SentAt: time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC), RepliedTo: repliedTo,
 	}
 	p.said = append(p.said, m, account.ChatMessage{
 		ID: "m-2", Sender: to, Recipient: m.Sender, Body: "on it", SentAt: m.SentAt.Add(time.Minute),
@@ -104,4 +106,17 @@ func TestMessageService_ChatsWithNoClusterBotWhileSignedOut(t *testing.T) {
 	assert.ErrorIs(t, err, organization.ErrSignedOut)
 	_, err = s.SendMessage(t.Context(), clusterHelper, "hi")
 	assert.ErrorIs(t, err, organization.ErrSignedOut)
+}
+
+func TestMessageService_SendsAClusterBotsMessageAgainAsAReplyToIt(t *testing.T) {
+	chats := &platformChat{}
+	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chats)
+	first, err := s.SendMessage(t.Context(), clusterHelper, "report")
+	require.NoError(t, err)
+
+	again, err := s.SendAgain(t.Context(), clusterHelper, first.ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, "report", again.Body)
+	assert.Equal(t, first.ID, again.RepliedTo)
 }

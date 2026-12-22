@@ -180,3 +180,25 @@ export const jpxPdf = () => {
     `<< /Type /XObject /Subtype /Image /Width 64 /Height 64 /Filter /JPXDecode /Length ${data.length} >>\nstream\n${data}\nendstream`,
   ]);
 };
+
+// Helvetica by its own name, and Arial as a writer that leaves it out
+// names it, with wide and narrow letters to show a fit gone wrong.
+export const arialPdf = () => {
+  const names = [
+    "Helvetica",
+    "Helvetica-Bold",
+    "Helvetica-Oblique",
+    "ArialMT",
+    "Arial-BoldItalicMT",
+  ];
+  return join([
+    catalog,
+    tree[0],
+    page(fonts(names.map((_, i) => 5 + i))),
+    lines(names.map((name) => `(${name} WWMM illicit 0123456789)`)),
+    ...names.map(
+      (name) =>
+        `<< /Type /Font /Subtype /${name.startsWith("Arial") ? "TrueType" : "Type1"} /BaseFont /${name} >>`,
+    ),
+  ]);
+};

@@ -41,8 +41,9 @@ type Service interface {
 	// Else it answers ErrNoTask.
 	InHand(ctx context.Context, who, task string) error
 	// OwnersChat says whether the task bot acts from, which it has in
-	// hand, is the owner's own chat to it: one an automation's firing
-	// gave is not. Any other task is ErrNoTask.
+	// hand, is a chat the owner wrote it themselves (Draft.Own): one the
+	// hub sent as the owner, an automation's firing or a meeting's start,
+	// is not. Any other task is ErrNoTask.
 	OwnersChat(ctx context.Context, bot, task string) (bool, error)
 	// Conversation answers the default chat between the two
 	// participants, a task's result to a bot, which is mail, included.
@@ -90,10 +91,12 @@ type Service interface {
 	// secret's own sites decide for the PC, and an organization the bot
 	// is shown to may refuse a host.
 	ReachSite(ctx context.Context, bot, host string) error
-	// Reach says whether bot may reach the participant to as its mail
-	// would, and asks the owner for the grant as UseTool does where the
-	// mail would be held.
-	Reach(ctx context.Context, bot, to string) error
+	// ReachInTask says whether what bot gives or asks the participant to
+	// in a task may go now, as its mail to them would: held is one that
+	// waits for the owner first, and ErrDenied one that never goes. Each
+	// call answered counts to the bot's limit of mail in an hour, held or
+	// not, as a mail does.
+	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
 	// Requests answers the grant requests waiting for the owner.
 	Requests(ctx context.Context) ([]Request, error)
 	// Grant adds the grant the request id asks for.
@@ -202,6 +205,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 
 	m := s.message(d.Kind, sender.ID, recipient.ID, d.Body, d.RepliedTo)
 	m.Uploads, m.Automation = uploads, d.Automation
+	m.Own = d.Own && sender.ID == participant.OwnerID
 	for _, u := range uploads {
 		m.Files = append(m.Files, FileInfo{Name: u.Name, Type: u.Type, Size: int64(len(u.Data))})
 	}
@@ -284,7 +288,7 @@ func (s *service) OwnersChat(ctx context.Context, bot, task string) (bool, error
 		return false, err
 	}
 	m := running.Message
-	return m.Kind == KindChat && m.Sender == participant.OwnerID && m.Automation == "", nil
+	return m.Kind == KindChat && m.Sender == participant.OwnerID && m.Own && m.Automation == "", nil
 }
 
 // inHand answers bot's task in hand where task names it, and else

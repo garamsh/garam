@@ -78,7 +78,8 @@ type TaskQuestionDraft struct {
 	Buttons []TaskButton `json:"buttons,omitempty"`
 }
 
-func (d *TaskQuestionDraft) question() *cowork.Question {
+// Question is d as lib/cowork checks it, nil for none.
+func (d *TaskQuestionDraft) Question() *cowork.Question {
 	if d == nil {
 		return nil
 	}
@@ -202,7 +203,7 @@ type TaskMoveDraft struct {
 // Give makes a page that is a task and gives it to someone.
 func (s *TaskService) Give(ctx context.Context, who string, d TaskDraft) (Task, error) {
 	to := cmp.Or(d.Assignee, who)
-	ask := d.Ask.question()
+	ask := d.Ask.Question()
 	if err := cowork.MoveAssign.CheckSaid("", ask); err != nil {
 		return Task{}, err
 	}
@@ -249,7 +250,7 @@ func (s *TaskService) Give(ctx context.Context, who string, d TaskDraft) (Task, 
 // Move makes one move on the task at page. The first move on a page
 // that is no task is an assign.
 func (s *TaskService) Move(ctx context.Context, who, page string, d TaskMoveDraft) (Task, error) {
-	ask := d.Ask.question()
+	ask := d.Ask.Question()
 	if err := d.Move.CheckSaid(d.Note, ask); err != nil {
 		return Task{}, err
 	}

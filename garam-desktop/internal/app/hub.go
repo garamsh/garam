@@ -56,7 +56,10 @@ type Hub struct {
 	Documents    document.Service
 	// Tasks are the personal Cowork's (ADR-0377 decision 18), nil on a
 	// PC that keeps no Cowork.
-	Tasks      *document.TaskService
+	Tasks *document.TaskService
+	// HeldTasks are what bots send others in tasks that waits for the
+	// owner, nil where the hub is given nowhere to keep them.
+	HeldTasks  *bottool.HeldTasks
 	Connectors connectors.Service
 	// Board is the platform as each registered bot itself reads and
 	// moves the organization's products and orders (ADR-0275).
@@ -145,6 +148,9 @@ type HubParts struct {
 	// Tasks are the pages of that Cowork as its tasks are kept, nil
 	// where Cowork is.
 	Tasks document.TaskPages
+	// HeldTasks keeps what a bot sends another in a task until the owner
+	// approves it, sealed. Nil keeps none, and refuses what would wait.
+	HeldTasks bottool.HeldStore
 	// DecisionMaxAge is how long an organization's decision fetched
 	// stands while garam.sh cannot be reached; zero is
 	// orgpolicy.DefaultMaxAge.
@@ -272,6 +278,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if apps != nil {
 		toolOptions = append(toolOptions, bottool.WithAppConnections(appConnections{binder: apps}))
 	}
+	restricted := registeredBots{registered}.Registered
 	board := boardOf(platform2, registered)
 	coworks := bottool.Coworks{
 		Organization: coworkOf(platform2, registered), OrganizationTasks: botTasksOf(platform2, registered),
@@ -284,8 +291,15 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			coworks.PersonalTasks = bottool.PersonalTasks{Service: tasks, Cowork: personal}
 		}
 	}
+	var held *bottool.HeldTasks
+	if parts.HeldTasks != nil {
+		held = bottool.NewHeldTasks(parts.HeldTasks, coworks, restricted, func(ctx context.Context, bot, to string) error {
+			return permissions.Grant(ctx, permission.Grant{Principal: bot, Action: permission.ActionMailSend, Resource: to})
+		}, parts.Now)
+		toolOptions = append(toolOptions, bottool.WithHeldTasks(held))
+	}
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
-		registeredBots{registered}.Registered, toolOptions...)},
+		restricted, toolOptions...)},
 		participants, parts.Daemon, parts.Sleep)
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
@@ -302,6 +316,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Automations:      automations,
 		Documents:        documents,
 		Tasks:            tasks,
+		HeldTasks:        held,
 		Connectors:       connected,
 		Secrets:          secrets,
 		LLMUsage:         llmUsageOf(gateway, ledger),

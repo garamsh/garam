@@ -12,6 +12,7 @@ package bottool
 import (
 	"context"
 	"encoding/json"
+	"sync"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -71,7 +72,7 @@ type Messages interface {
 	MarkRead(ctx context.Context, participant, id string) error
 	UseTool(ctx context.Context, bot, tool string) error
 	OwnersChat(ctx context.Context, bot, task string) (bool, error)
-	Reach(ctx context.Context, bot, to string) error
+	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
 	RecordToolUse(ctx context.Context, bot, task, tool string) error
 }
 
@@ -124,6 +125,12 @@ type service struct {
 	// channels answers whom a registered bot's mail goes to; nil answers
 	// nobody.
 	channels Channels
+	// held keeps what a bot sends another in a task until the owner
+	// approves it; nil has the hub refuse it.
+	held *HeldTasks
+	// asking holds ask_owner from its look for the same question to the
+	// one it asks.
+	asking sync.Mutex
 }
 
 // Automations says what the task of an automation's firing may call.

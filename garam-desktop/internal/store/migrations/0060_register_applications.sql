@@ -21,17 +21,17 @@ CREATE INDEX register_applications_open ON register_applications (state, seq);
 -- Every other ask goes with the table: the bot asks again in a task.
 DROP TABLE owner_asks;
 
--- A bot that gives another a task outside the owner's own chat asks for
--- the grant its mail to them needs.
-CREATE TABLE grant_requests_new (
-    id        TEXT PRIMARY KEY,
-    principal TEXT NOT NULL REFERENCES participants (id),
-    action    TEXT NOT NULL CHECK (action IN ('tool.call', 'secret.use', 'mail.send')),
-    resource  TEXT NOT NULL,
-    state     TEXT NOT NULL CHECK (state IN ('open', 'granted', 'refused')),
-    asked_at  INTEGER NOT NULL
-);
-INSERT INTO grant_requests_new SELECT id, principal, action, resource, state, asked_at FROM grant_requests ORDER BY rowid;
-DROP TABLE grant_requests;
-ALTER TABLE grant_requests_new RENAME TO grant_requests;
-CREATE UNIQUE INDEX one_open_request ON grant_requests (principal, action, resource) WHERE state = 'open';
+-- Whether the owner wrote a message themselves, which alone makes the
+-- task it gives a bot the owner's own chat (ADR-0377 decision 6). The
+-- messages of before are not marked: which the hub sent as the owner is
+-- not recorded.
+ALTER TABLE messages ADD COLUMN own INTEGER NOT NULL DEFAULT 0 CHECK (own IN (0, 1));
+
+-- What a bot sent others in tasks, by when: it counts to the sender's
+-- limit of mail in an hour. The words are the Cowork's and not here.
+CREATE TABLE task_sends (
+    seq     INTEGER PRIMARY KEY,
+    sender  TEXT NOT NULL REFERENCES participants (id),
+    sent_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX task_sends_of_sender ON task_sends (sender, sent_at);

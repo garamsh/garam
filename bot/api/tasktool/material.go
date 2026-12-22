@@ -262,6 +262,10 @@ func shown(all []Question) ([]Question, int) {
 func renderPage(p Page) (string, error) {
 	t := titled(p.Task)
 	moves, earlier := recent(p.Moves, shownMoves)
+	if p.More {
+		// The moves read are not all there are, so their count is no count.
+		earlier = 0
+	}
 	questions, older := shown(p.Questions)
 	if p.Body != "" {
 		// By names who last wrote the page: others may have written before.
@@ -294,8 +298,10 @@ func renderPage(p Page) (string, error) {
 		EarlierQuestions int            `json:"earlierQuestions,omitempty"`
 		History          []moveFact     `json:"history"`
 		EarlierHistory   int            `json:"earlierHistory,omitempty"`
-		Note             string         `json:"note"`
-	}{t, asked, older, history, earlier, Note})
+		// MoreHistory says there is earlier history, where how much is not known.
+		MoreHistory bool   `json:"moreHistory,omitempty"`
+		Note        string `json:"note"`
+	}{t, asked, older, history, earlier, p.More, Note})
 }
 
 // questionLine is where a body draws a question: a line of its own.
@@ -304,24 +310,27 @@ var questionLine = regexp.MustCompile(`(?m)^[ \t]*\[\]\(question:([A-Za-z0-9_-]+
 // HasQuestions says whether body has a line that draws a question.
 func HasQuestions(body string) bool { return questionLine.MatchString(body) }
 
-// WithQuestions is a page's markdown body with each of questions, its buttons and its answer after
-// the first line that draws it, as material, and Note at its end where there is one. A line that
-// draws none of them is left as it is.
-func WithQuestions(body string, questions []Question) string {
+// QuoteBody is a page's markdown body as material, each of its lines quoted, with each of questions,
+// its buttons and its answer after the first line that draws it, and Note at its end. Only a line that
+// is not quoted says who asked and who answered, so nothing written in the body reads as an answer.
+func QuoteBody(body string, questions []Question) string {
 	put := map[string]bool{}
-	out := questionLine.ReplaceAllStringFunc(body, func(line string) string {
-		id := questionLine.FindStringSubmatch(line)[1]
+	parts, from := []string{}, 0
+	for _, at := range questionLine.FindAllStringSubmatchIndex(body, -1) {
+		id := body[at[2]:at[3]]
 		i := slices.IndexFunc(questions, func(q Question) bool { return q.ID == id })
 		if i < 0 || put[id] || len(put) == shownQuestions {
-			return line
+			continue
 		}
 		put[id] = true
-		return line + "\n\n" + questionText(questions[i])
-	})
-	if len(put) > 0 {
-		out += "\n\n" + Note
+		parts = append(parts, "material: body\n"+Quote(body[from:at[1]]), questionText(questions[i]))
+		// The newline that ends the line is not a line of the rest.
+		from = min(at[1]+1, len(body))
 	}
-	return out
+	if from < len(body) || len(parts) == 0 {
+		parts = append(parts, "material: body\n"+Quote(body[from:]))
+	}
+	return strings.Join(append(parts, Note), "\n\n")
 }
 
 func questionText(q Question) string {

@@ -179,7 +179,7 @@ How garam-server stores, wakes and judges these is garam-server's
   | Kind | Tool | What it does |
   |------|------|--------------|
   | Find | `find_in_cowork` | searches under a drawer, or lists what it holds, as markdown links |
-  | Find | `read_node` | reads a node as markdown with its properties, links, backlinks and a drawer's nodes; `follow` adds the first linked and linking bodies |
+  | Find | `read_node` | reads a node as markdown with its body quoted, its properties, links, backlinks and a drawer's nodes; `follow` adds the first linked and linking bodies |
   | Act | `create_page` | makes a page |
   | Act | `edit_node` | changes any node's body, merged over the version read, and properties |
   | Act | `schedule_meeting` | makes a schedule node with its start, end and attendees; without a start, a date field with a time of day is its start |
@@ -195,7 +195,7 @@ How garam-server stores, wakes and judges these is garam-server's
   | Task | `give_task` | gives a new task, one that is there or a page to someone, `me` for the bot, with a question where one is asked |
   | Task | `take_task` | takes one up |
   | Task | `update_task` | says how it goes, or that it waits on something outside |
-  | Task | `ask_about_task` | asks a question the task waits on |
+  | Task | `ask_about_task` | asks a question the task waits on, of who asked for it or of someone named |
   | Task | `answer_task` | answers a question that is the bot's to answer, by a button or in words |
   | Task | `return_task` | gives one back with the reason |
   | Task | `finish_task` | marks one done |
@@ -204,7 +204,9 @@ How garam-server stores, wakes and judges these is garam-server's
   serves them. Each write names the task's last move as the bot read
   it, and what others wrote is quoted under `material`
   ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
-  decisions 5 and 13).
+  decisions 5 and 13). A question to whom a task already names, a note,
+  a return and an answer are replies and reach nobody new; how a place
+  holds what does is its own, and it says so in the tools' descriptions.
 
   In an organization's Cowork the tools call the `cowork` routes of
   `api/openapi.yaml` with the registered bot's delegated token: the list,

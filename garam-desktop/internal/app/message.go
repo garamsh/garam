@@ -6,6 +6,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -21,6 +22,7 @@ type MessageService struct {
 	messages message.Service
 	opens    Opens
 	cluster  ClusterChat
+	held     *bottool.HeldTasks
 }
 
 // ClusterChat is the signed-in person's chat with the bots their
@@ -48,6 +50,14 @@ var ErrClusterBotFiles = errorx.New(errorx.KindInvalidArgument, "a chat to a bot
 // a method so the page's bindings do not carry it.
 func WithClusterChat(s *MessageService, chat ClusterChat) *MessageService {
 	s.cluster = chat
+	return s
+}
+
+// WithHeldTasks has s answer and decide the tasks held waits for the
+// owner with. It is a function rather than a method so the page's
+// bindings do not carry it.
+func WithHeldTasks(s *MessageService, held *bottool.HeldTasks) *MessageService {
+	s.held = held
 	return s
 }
 
@@ -165,7 +175,9 @@ func (s *MessageService) SendMail(
 }
 
 func (s *MessageService) send(ctx context.Context, draft message.Draft) (message.Message, error) {
-	draft.Sender = participant.OwnerID
+	// This is the one sender of what the owner wrote themselves: whatever
+	// else sends as the owner leaves Own unset.
+	draft.Sender, draft.Own = participant.OwnerID, true
 	return s.messages.Send(ctx, draft)
 }
 
@@ -271,6 +283,34 @@ func (s *MessageService) ApproveMessage(ctx context.Context, id string, forGood 
 // RefuseMessage refuses the held message.
 func (s *MessageService) RefuseMessage(ctx context.Context, id string) error {
 	return s.messages.Refuse(ctx, id)
+}
+
+// HeldTasks answers what bots give or ask others in tasks that waits
+// for the owner, the oldest first.
+func (s *MessageService) HeldTasks(ctx context.Context) ([]bottool.HeldTask, error) {
+	if s.held == nil {
+		return []bottool.HeldTask{}, nil
+	}
+	return s.held.List(ctx)
+}
+
+// ApproveTask does the held task as its bot wrote it, once, and where
+// forGood lets the bot's tasks and mail to the one it is for go from
+// now on. One that can no longer be done is dropped, and the error says
+// why.
+func (s *MessageService) ApproveTask(ctx context.Context, id string, forGood bool) error {
+	if s.held == nil {
+		return bottool.ErrNotHeld
+	}
+	return s.held.Approve(ctx, id, forGood)
+}
+
+// RefuseTask drops the held task, which nobody is given.
+func (s *MessageService) RefuseTask(ctx context.Context, id string) error {
+	if s.held == nil {
+		return bottool.ErrNotHeld
+	}
+	return s.held.Refuse(ctx, id)
 }
 
 // GrantRequests answers the grant requests waiting for the owner.

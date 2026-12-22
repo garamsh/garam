@@ -85,7 +85,7 @@ func main() {
 	})
 	shareSync := app.NewCoworkShareSync(shares)
 	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
-	chats := app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn)
+	chats := app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks)
 	// The page's offers, and the ones the owner sends from the Inbox at a
 	// bot's ask, go through one service (ADR-0335).
 	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))
@@ -238,7 +238,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
-		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Tasks: cowork, Automations: automations,
+		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Automations: automations,
 		EgressDir: egresssocket.DefaultDir(), TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 	})

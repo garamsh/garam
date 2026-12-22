@@ -107,7 +107,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   was given or else its oldest pending one: what it sends, a reply
   included, is in that task's wake chain one step deeper, and a send
   naming no such task is refused, so no chain starts again at depth 0. A refused message is kept; a held or refused mail counts
-  against the sender's hourly limit. Approving a held chat to a bot
+  against the sender's hourly limit, and so does what the bot sends
+  others in tasks (`task_sends`). Approving a held chat to a bot
   asks `Check` for the wake again.
 - A task's result is not a send: no `Check` decides it, and it counts as
   neither a mail nor the one reply to the message that woke the bot. To
@@ -546,7 +547,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `needs-grant` until the owner gives it. `ask_owner` puts a question
   with buttons of the bot's words to the owner in a task of the personal
   Cowork, the one the bot names or a new one it asked for (ADR 0377
-  decision 15).
+  decision 15), named by its title or the question's start. The same
+  question and buttons, while they wait for the owner, are answered with
+  the task they wait in and not asked again.
 - The hub keeps no products, processes, items or orders. They live on the
   platform and a registered bot works them through `internal/bottool/`'s
   `Board`, which `internal/account/` implements with the platform SDK
@@ -562,7 +565,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   process flow and item page are removed.
 - `internal/participant/` lists the groups, by identifier, and
   `internal/app/` binds listing and creating them to the page.
-- `internal/boundary/` holds the import rules of decision 2.
+- `internal/boundary/` holds the import rules of decision 2, with one
+  package of `bot/api` let through, `tasktool`, and the test that it
+  imports the standard library alone
+  ([ADR 0381](./adr/0381-the-two-paths-of-the-desktop-and-its-hub-may-import-one-package-of-bot-api-the-task-tools-which-uses-the-standard-library-alone.md)).
 
 ## Participants
 
@@ -742,7 +748,8 @@ hub decides is how a bot reaches them:
   platform), which only it writes and the owner reads. No write wakes a
   bot it mentions or names (ADR 0377 decision 12). `MeetingWakes` sweeps
   the tree every 30 seconds and wakes the bots a meeting names when it
-  starts, by the owner's chat as an automation fires, only those
+  starts, by a chat sent as the owner and not marked as the owner's
+  own, only those
   `place.Client.RunsUnattended` answers run on an API key then (ADR
   0377); the platform wakes its own.
 - **The personal Cowork keeps tasks** (`document.TaskService`, ADR
@@ -768,19 +775,40 @@ hub decides is how a bot reaches them:
   a delegated token for `iam:document.read` to list, read and answer,
   `iam:document.write` for the rest, and `iam:message.send` beside it
   where a task goes to anyone but the bot. What others wrote is in an
-  answer only under `material`, quoted, with its writer's standing, and
-  `read_node` puts a page's questions after their lines the same way.
+  answer only under `material`, quoted, with its writer's standing.
+  `read_node` quotes every line of a body, those of the nodes it follows
+  too, and puts a page's questions and answers after their lines outside
+  the quote, so nothing written in a body reads as an answer. A refusal
+  of the platform's is told in the app's words where its code is known,
+  and otherwise by its status with the platform's words on one quoted
+  line.
   - A write names the task's last move as the bot read it, `over`, and
     one that is stale is refused with the word to read it again. The
     platform's answer route takes no move, so `account.BotTasks` reads
     the task before it answers.
   - The hub, never an argument, says a task is for the owner: where the
-    call's task is the owner's own chat, which an automation's firing is
-    not (`message.Service.OwnersChat`). From any other task, giving a
-    task to another or asking them passes the check of a mail to them
-    (`Reach`), a registered bot's as mail to its organization, and is
-    refused with `needs-grant` until the owner gives it. The owner is
-    always reached.
+    call's task is a chat the owner wrote themselves
+    (`message.Service.OwnersChat`). Only `MessageService`, which the
+    page calls, marks a message so (`Message.Own`): an automation's
+    firing, a meeting's start and whatever else sends as the owner is
+    not, and neither is a message of a release before the mark.
+  - From any other task, giving a task to another, or asking someone the
+    task does not name, passes the check of a mail to them
+    (`ReachInTask`), a registered bot's as mail to its organization. A
+    question to whom the task names, a note, a return and an answer
+    reply to who is in the task already and are not checked. Each one
+    checked, and in the owner's chat each one sent, counts to the hourly
+    limit of mail, the owner's among them, and one over it is refused.
+  - What the check would hold as mail waits for the owner as the bot
+    wrote it (`bottool.HeldTasks`): to whom, the task's title and the
+    question. `MessageService` lists what waits (`HeldTasks`), does one
+    once, or with the grant of the bot's mail to them for good, as a
+    held mail has (`ApproveTask`), and drops it (`RefuseTask`). An
+    approved one is asked for by the bot. One whose task moved, whose
+    page or recipient is gone, or that the Cowork refuses is dropped
+    with the reason, and one that failed for now still waits. They are
+    kept sealed with the personal Cowork's files (ADR 0371), and in
+    memory where the Cowork is. The Inbox does not show them yet.
   - A bot registered with an organization is given no task of the
     personal Cowork, which it could not see.
 - **Tasks in the Inbox are decided and not built**

@@ -89,11 +89,11 @@ func (g Gated) Send(ctx context.Context, d message.Draft) (message.Message, erro
 	return g.Service.Send(ctx, d)
 }
 
-// Reach implements message.Service. What a bot sends another in a task
-// is an open of its mailbox as mail is.
-func (g Gated) Reach(ctx context.Context, bot, to string) error {
+// ReachInTask implements message.Service. What a bot sends another in a
+// task is an open of its mailbox as mail is.
+func (g Gated) ReachInTask(ctx context.Context, bot, to string) (bool, error) {
 	if err := g.Opens.open(ctx, bot, to, botaccess.TargetMailbox); err != nil {
-		return err
+		return false, err
 	}
-	return g.Service.Reach(ctx, bot, to)
+	return g.Service.ReachInTask(ctx, bot, to)
 }

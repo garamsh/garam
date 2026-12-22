@@ -153,6 +153,13 @@ export const shellEn = {
   "error.cowork.server_property":
     "Who a task waits on, who asked for it and what it came from change by the task's own steps only.",
   "error.cowork.task_moved": "The task has moved since you read it.",
+  "error.held_task.unknown": "This task is no longer held.",
+  "error.held_task.moved":
+    "The task has moved since the bot wrote this, so it wasn’t sent.",
+  "error.held_task.nobody":
+    "The bot, or who it was for, is no longer there, so it wasn’t sent.",
+  "error.held_task.no_page": "The task’s page is gone, so it wasn’t sent.",
+  "error.held_task.refused": "Cowork doesn’t take this, so it wasn’t sent.",
   "error.cowork.answered": "This question already has an answer.",
   "error.cowork.question_withdrawn": "This question was taken back.",
   "error.cowork.not_assignee":

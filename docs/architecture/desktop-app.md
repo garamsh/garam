@@ -673,7 +673,8 @@ keyring, and calls the connectors' servers itself.
   per-page key derived from a 32-byte space key that the Secret Service
   keychain holds as `cowork-space-key/1`, the page ID, column and number
   bound in) in a file named by its ID alone: a page, each of its
-  versions, a file node's bytes, a chat room's log and the share state.
+  versions, a file node's bytes, a chat room's log, the share state
+  and the tasks held for the owner.
   No title, body, property or link is in a file or a file name. At the
   first start the markdown tree of ADR-0290 is read, sealed, read back
   and only then removed; a value with no slot is kept verbatim. With no

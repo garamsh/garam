@@ -79,6 +79,7 @@ func TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts(t *testing.T) {
 	assert.Equal(t, participant.OwnerID, sent.sent[0].Sender)
 	assert.Equal(t, "mira", sent.sent[0].Recipient)
 	assert.Contains(t, sent.sent[0].Body, `The meeting "Standup"`)
+	assert.False(t, sent.sent[0].Own, "the hub sent it, and the owner did not write it")
 
 	now = at.Add(3 * time.Minute)
 	require.NoError(t, wakes.Sweep(t.Context()))

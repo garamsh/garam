@@ -113,8 +113,9 @@ type Page struct {
 	Body string
 	// Editor is who last wrote the page.
 	Editor Person
-	// Moves are the latest moves, the first first.
+	// Moves are the latest moves, the first first. More says there are earlier ones that were not read.
 	Moves []Move
+	More  bool
 	// Questions are the page's, the first first.
 	Questions []Question
 }

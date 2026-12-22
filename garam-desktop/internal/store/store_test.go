@@ -679,6 +679,9 @@ func TestOpen_CarriesTheApplicationsOverAndLeavesNoOwnerAsks(t *testing.T) {
 		(5, 'answered', 'mira', 'Register Painter?', 'register,leave', 'answered', 'register', 5, 50, ?),
 		(9, 'open', 'mira', 'Register Painter?', 'register,leave', 'open', '', 9, NULL, ?)`, offer, offer, offer)
 	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state) VALUES
+		('m1', 'chat', 'owner', 'mira', 'start', 1, 'sent')`)
+	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO grant_requests VALUES
 		('r1', 'mira', 'tool.call', 'linear', 'open', 1), ('r2', 'mira', 'secret.use', 'key', 'refused', 2)`)
 	require.NoError(t, err)
@@ -718,10 +721,7 @@ func TestOpen_CarriesTheApplicationsOverAndLeavesNoOwnerAsks(t *testing.T) {
 	require.NoError(t, db.QueryRow(`SELECT group_concat(id || ' ' || principal || ' ' || action || ' ' || resource || ' ' || state || ' ' || asked_at, ', ')
 		FROM (SELECT * FROM grant_requests ORDER BY id)`).Scan(&requests))
 	assert.Equal(t, "r1 mira tool.call linear open 1, r2 mira secret.use key refused 2", requests)
-	_, err = db.Exec(`INSERT INTO grant_requests VALUES ('r3', 'mira', 'mail.send', 'noor', 'open', 3)`)
-	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO grant_requests VALUES ('r4', 'mira', 'tool.call', 'linear', 'open', 4)`)
-	require.Error(t, err, "one open request for a principal, an action and a resource")
-	_, err = db.Exec(`INSERT INTO grant_requests VALUES ('r5', 'mira', 'wake', 'noor', 'open', 5)`)
-	require.Error(t, err, "an action no request is for")
+	var own int
+	require.NoError(t, db.QueryRow("SELECT own FROM messages WHERE id = 'm1'").Scan(&own))
+	assert.Zero(t, own, "a message of before is not marked as the owner's own")
 }

@@ -147,6 +147,10 @@ var (
 	_ tasktool.Tasks = signedOutTasks{}
 )
 
+func (signedOutTasks) Found(context.Context, string, string) (bottool.Found, error) {
+	return bottool.Found{}, errSignedOut
+}
+
 func (s signedOutTasks) As(string, string) tasktool.Tasks { return s }
 
 func (signedOutTasks) Questions(context.Context, string, string) ([]tasktool.Question, error) {

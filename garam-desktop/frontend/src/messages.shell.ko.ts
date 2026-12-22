@@ -149,6 +149,11 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.cowork.server_property":
     "태스크가 누구를 기다리는지, 누가 맡겼는지, 무엇에서 만들었는지는 태스크의 단계로만 바뀝니다.",
   "error.cowork.task_moved": "읽은 뒤에 태스크가 바뀌었습니다.",
+  "error.held_task.unknown": "이 태스크는 더 이상 보류되어 있지 않습니다.",
+  "error.held_task.moved": "봇이 쓴 뒤에 태스크가 바뀌어 보내지 않았습니다.",
+  "error.held_task.nobody": "봇이나 받을 상대가 없어져 보내지 않았습니다.",
+  "error.held_task.no_page": "태스크의 페이지가 없어져 보내지 않았습니다.",
+  "error.held_task.refused": "Cowork가 받지 않는 내용이라 보내지 않았습니다.",
   "error.cowork.answered": "이 질문에는 이미 답이 있습니다.",
   "error.cowork.question_withdrawn": "거둬들인 질문입니다.",
   "error.cowork.not_assignee": "할 일을 맡은 봇만 그 실행 기록을 남깁니다.",

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -38,15 +39,29 @@ type messages struct {
 	owners string
 	// reached holds each reach checked, as bot and whom.
 	reached [][2]string
+	// pause is how long each reach takes, so that calls at once overlap.
+	pause time.Duration
+	// hold has what reaches anyone but the owner wait for them.
+	hold bool
+	// held is what waits, and allowed whom approving it for good let each
+	// bot reach, as bot and whom.
+	held    *bottool.HeldTasks
+	allowed [][2]string
+}
+
+func (m *messages) allow(_ context.Context, bot, to string) error {
+	m.allowed = append(m.allowed, [2]string{bot, to})
+	return nil
 }
 
 func (m *messages) OwnersChat(_ context.Context, _, task string) (bool, error) {
 	return m.owners != "" && m.owners == task, nil
 }
 
-func (m *messages) Reach(_ context.Context, bot, to string) error {
+func (m *messages) ReachInTask(_ context.Context, bot, to string) (bool, error) {
+	time.Sleep(m.pause)
 	m.reached = append(m.reached, [2]string{bot, to})
-	return m.refuse
+	return m.hold && to != participant.OwnerID, m.refuse
 }
 
 func (m *messages) RecordToolUse(_ context.Context, bot, task, tool string) error {

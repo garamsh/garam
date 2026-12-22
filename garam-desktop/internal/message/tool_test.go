@@ -94,25 +94,46 @@ func TestUseTool_ADenialSaysWhyWhereTheOrganizationDenies(t *testing.T) {
 	}
 }
 
-func TestReach_AsksTheOwnerForTheGrantOfABotsMail(t *testing.T) {
+// TestReachInTask_WaitsAndCountsAsTheBotsMailWould holds that what a
+// bot sends another in a task waits as its mail to them does, asks for
+// no grant of its own, and is counted with the mail to one hourly
+// limit.
+func TestReachInTask_WaitsAndCountsAsTheBotsMailWould(t *testing.T) {
 	h := team(t)
-	noor, err := h.participants.Resolve(t.Context(), "noor")
+	start, err := h.ask(t, "mira", "start")
 	require.NoError(t, err)
+	require.NoError(t, h.permissions.SetSettings(t.Context(), permission.Settings{MailsPerHour: 4, WakeDepth: 8, Wakes: 32}))
 
-	require.ErrorIs(t, h.Reach(t.Context(), "mira", "noor"), message.ErrNeedsGrant)
-	require.ErrorIs(t, h.Reach(t.Context(), "mira", "noor"), message.ErrNeedsGrant)
-
+	held, err := h.ReachInTask(t.Context(), "mira", "noor")
+	require.NoError(t, err)
+	assert.True(t, held)
 	requests, err := h.Requests(t.Context())
 	require.NoError(t, err)
-	require.Len(t, requests, 1, "asked once")
-	assert.Equal(t, permission.ActionMailSend, requests[0].Action)
-	assert.Equal(t, noor.ID, requests[0].Resource)
-	require.NoError(t, h.Grant(t.Context(), requests[0].ID))
-	assert.NoError(t, h.Reach(t.Context(), "mira", "noor"))
-	assert.Error(t, h.Reach(t.Context(), "mira", "nobody"))
+	assert.Empty(t, requests, "the draft waits, and no lasting grant is asked for")
+	h.grant(t, "mira", permission.ActionMailSend, "noor")
+	held, err = h.ReachInTask(t.Context(), "mira", "noor")
+	require.NoError(t, err)
+	assert.False(t, held)
+	held, err = h.ReachInTask(t.Context(), "mira", participant.OwnerID)
+	require.NoError(t, err)
+	assert.False(t, held, "nothing holds a bot's word to its owner")
+	_, err = h.ReachInTask(t.Context(), "mira", "nobody")
+	require.Error(t, err)
+
+	_, err = h.act(t, start, message.KindMail, "noor", "the fourth", "")
+	require.NoError(t, err)
+	_, err = h.act(t, start, message.KindMail, "noor", "one too many", "")
+	require.ErrorIs(t, err, message.ErrDenied, "tasks count to the mail's limit")
+	_, err = h.ReachInTask(t.Context(), "mira", "noor")
+	require.ErrorIs(t, err, message.ErrDenied, "and the mail to the tasks'")
+	_, err = h.ReachInTask(t.Context(), "noor", participant.OwnerID)
+	assert.NoError(t, err, "each bot has its own")
 }
 
-func TestOwnersChat_IsTheOwnersOwnWordsInHandAndNoFiringOrMailOrOtherTask(t *testing.T) {
+// TestOwnersChat_IsOnlyWhatTheOwnerWroteThemselves holds that a chat
+// the hub sent as the owner is not the owner asking, whatever sent it:
+// a sender says so or it is not.
+func TestOwnersChat_IsOnlyWhatTheOwnerWroteThemselves(t *testing.T) {
 	h := team(t)
 	chat := h.send(t, "give noor the report")
 	h.deliver(t)
@@ -125,12 +146,17 @@ func TestOwnersChat_IsTheOwnersOwnWordsInHandAndNoFiringOrMailOrOtherTask(t *tes
 	_, err = h.OwnersChat(t.Context(), "mira", "")
 	assert.ErrorIs(t, err, message.ErrNoTask)
 
-	fired, err := h.Send(t.Context(), message.Draft{
-		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "noor", Body: "each morning", Automation: "daily",
-	})
-	require.NoError(t, err)
-	h.deliver(t)
-	owners, err = h.OwnersChat(t.Context(), "noor", fired.ID)
-	require.NoError(t, err)
-	assert.False(t, owners, "an automation's firing is not the owner asking in their chat")
+	for why, d := range map[string]message.Draft{
+		"a sender that does not say": {},
+		"an automation's firing":     {Automation: "daily", Own: true},
+	} {
+		h := team(t)
+		d.Kind, d.Sender, d.Recipient, d.Body = message.KindChat, participant.OwnerID, "noor", "each morning"
+		sent, err := h.Send(t.Context(), d)
+		require.NoError(t, err)
+		h.deliver(t)
+		owners, err = h.OwnersChat(t.Context(), "noor", sent.ID)
+		require.NoError(t, err)
+		assert.False(t, owners, why)
+	}
 }

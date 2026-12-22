@@ -70,7 +70,7 @@ func TestCowork_ABotFindsAndActsInThePersonalCoworkAndWakesNobody(t *testing.T) 
 	assert.Contains(t, read.Text, "# Plan")
 	assert.Contains(t, read.Text, "Ship it.")
 	assert.Contains(t, read.Text, "## Backlinks\n\n- [Notes](node:"+notes.ID+")")
-	assert.Contains(t, read.Text, "### Notes\n\nSee [Plan]", "a followed backlink is read whole")
+	assert.Contains(t, read.Text, "### Notes\n\nmaterial: body\n> See [Plan]", "a followed backlink is read whole")
 
 	edited := written(t, s.Call(ctx, call(bottool.EditNode, `{"id":"`+notes.ID+`","body":"Again [@Noor](person:noor)."}`)))
 	assert.Equal(t, 2, edited.Version)

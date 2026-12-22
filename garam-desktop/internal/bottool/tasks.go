@@ -3,11 +3,17 @@ package bottool
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -20,6 +26,37 @@ type Tasks interface {
 	As(bot, chat string) tasktool.Tasks
 	// Questions answers the questions of the page id as bot reads them.
 	Questions(ctx context.Context, bot, id string) ([]tasktool.Question, error)
+	// Found answers where the page id stands before a move on it, a page
+	// that is no task yet included.
+	Found(ctx context.Context, bot, id string) (Found, error)
+}
+
+// Found is where a page stands before a move on it: its title, its last
+// move, empty for none, and whom its task names.
+type Found struct {
+	Title   string
+	Over    string
+	Parties []string
+}
+
+// Parties are whom t names, who are in it already.
+func Parties(t tasktool.Task) []string {
+	out := []string{t.Assignee.ID, t.RequestedBy.ID}
+	for _, p := range []*tasktool.Person{t.Accountable, t.Next} {
+		if p != nil {
+			out = append(out, p.ID)
+		}
+	}
+	return out
+}
+
+// OwnersTasks is the tasks of the owner's own Cowork, where a bot asks
+// its owner.
+type OwnersTasks interface {
+	Tasks
+	// Asked answers the task in which ask of bot still waits for the
+	// owner: the one at the page id, or any where id is empty.
+	Asked(ctx context.Context, bot, id string, ask tasktool.Ask) (tasktool.Task, bool, error)
 }
 
 // Channels answers the participant that stands on this PC for the
@@ -33,6 +70,12 @@ func WithChannels(c Channels) Option {
 	return func(s *service) { s.channels = c }
 }
 
+// WithHeldTasks has h keep what a bot sends another in a task that
+// waits for the owner.
+func WithHeldTasks(h *HeldTasks) Option {
+	return func(s *service) { s.held = h }
+}
+
 var (
 	// errNoChannel is a registered bot whose organization no participant
 	// stands for.
@@ -43,10 +86,19 @@ var (
 		"that bot is registered with an organization and has no part in the owner's Cowork")
 )
 
+// holding is what the hub adds to the description of a tool that may
+// reach someone new, which it holds as it holds mail.
+var holding = map[string]string{
+	tasktool.GiveTask: " Outside your owner's own chat, one for someone else may be held until the owner approves it.",
+	tasktool.AskAboutTask: " A question to whom the task already names goes at once, as an answer, a note and a return do; " +
+		"outside your owner's own chat, one to anyone else may be held until the owner approves it.",
+}
+
 // taskToolList are tasktool's tools as the hub serves them.
 func taskToolList() []Tool {
 	var out []Tool
 	for _, t := range tasktool.Tools() {
+		t.Description += holding[t.Name]
 		out = append(out, Tool(t))
 	}
 	return out
@@ -59,6 +111,9 @@ func (s *service) callTask(ctx context.Context, c Call, limited bool) (any, erro
 		return nil, err
 	}
 	text, err := tasktool.Call(ctx, tasks, c.Name, c.Arguments)
+	if errors.Is(err, errHeld) {
+		return heldAnswer, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -68,10 +123,7 @@ func (s *service) callTask(ctx context.Context, c Call, limited bool) (any, erro
 // tasksFor answers the tasks c's bot works: its organization's where it
 // is registered with one, else the owner's own.
 func (s *service) tasksFor(ctx context.Context, c Call, limited bool) (checkedTasks, error) {
-	all := s.coworks.PersonalTasks
-	if limited {
-		all = s.coworks.OrganizationTasks
-	}
+	all := s.coworks.tasks(limited)
 	if all == nil {
 		return checkedTasks{}, errNoCowork
 	}
@@ -83,13 +135,24 @@ func (s *service) tasksFor(ctx context.Context, c Call, limited bool) (checkedTa
 	if owners {
 		chat = c.Task
 	}
-	return checkedTasks{Tasks: all.As(c.Bot, chat), service: s, bot: c.Bot, limited: limited, owners: owners}, nil
+	return checkedTasks{Tasks: all.As(c.Bot, chat), all: all, service: s, bot: c.Bot, limited: limited, owners: owners}, nil
+}
+
+// errHeld is a write that waits for the owner in place of being done.
+var errHeld = errors.New("held for the owner's approval")
+
+// heldAnswer is what a bot is told of one.
+var heldAnswer = map[string]string{
+	"state": string(message.StateHeld),
+	"note": "held for the owner's approval: it is done as you wrote it when the owner approves it, " +
+		"and not if they refuse it, so do not send it again",
 }
 
 // checkedTasks holds what a bot sends another in a task to the check of
 // its mail, but in the owner's own chat, where the owner asked for it.
 type checkedTasks struct {
 	tasktool.Tasks
+	all     Tasks
 	service *service
 	bot     string
 	limited bool
@@ -98,75 +161,122 @@ type checkedTasks struct {
 
 // Give implements tasktool.Tasks.
 func (t checkedTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error) {
-	if err := t.reaches(ctx, d.Assignee); err != nil {
+	question := personalAsk(d.Ask)
+	held, reached, err := t.reaches(ctx, d.Assignee)
+	if err != nil {
 		return tasktool.Task{}, err
 	}
-	return t.Tasks.Give(ctx, d)
+	if !held {
+		return t.Tasks.Give(ctx, d)
+	}
+	if _, err := document.NodeName(d.Title); err != nil {
+		return tasktool.Task{}, err
+	}
+	return t.hold(ctx, keptTask{Reached: reached, HeldTask: HeldTask{
+		To: d.Assignee, Move: cowork.MoveAssign, Title: d.Title, Body: d.Body, Due: d.Due, Parent: d.Parent, Question: question,
+	}})
 }
 
-// Move implements tasktool.Tasks.
+// Move implements tasktool.Tasks. Only a task given to someone else and
+// a question to someone the task does not name reach anyone new: every
+// other move answers whom the task names already, as a reply to a mail
+// does.
 func (t checkedTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (tasktool.Task, error) {
-	if err := t.reaches(ctx, d.To); err != nil {
+	if d.To == "" {
+		return t.Tasks.Move(ctx, id, d)
+	}
+	found, err := t.all.Found(ctx, t.bot, id)
+	if err != nil {
 		return tasktool.Task{}, err
 	}
-	return t.Tasks.Move(ctx, id, d)
+	if found.Over != d.Over {
+		return tasktool.Task{}, tasktool.ErrMoved
+	}
+	if d.Move == tasktool.MoveAsk && slices.Contains(found.Parties, d.To) {
+		return t.Tasks.Move(ctx, id, d)
+	}
+	held, reached, err := t.reaches(ctx, d.To)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	if !held {
+		return t.Tasks.Move(ctx, id, d)
+	}
+	return t.hold(ctx, keptTask{Over: d.Over, Reached: reached, HeldTask: HeldTask{
+		To: d.To, Move: cowork.Move(d.Move), Page: id, Title: found.Title, Question: personalAsk(d.Ask),
+	}})
 }
 
-// reaches refuses to, whom a call names to give a task to or to ask,
-// where the bot's mail to them would be refused or held.
-func (t checkedTasks) reaches(ctx context.Context, to string) error {
-	if to == "" {
-		return nil
+// hold keeps k for the owner, where the Cowork would take what it says.
+func (t checkedTasks) hold(ctx context.Context, k keptTask) (tasktool.Task, error) {
+	if t.service.held == nil {
+		return tasktool.Task{}, errNoHeld
 	}
+	if err := k.Move.CheckSaid("", k.Question.Question()); err != nil {
+		return tasktool.Task{}, err
+	}
+	k.Bot, k.Organization = t.bot, t.limited
+	if err := t.service.held.hold(ctx, k); err != nil {
+		return tasktool.Task{}, err
+	}
+	return tasktool.Task{}, errHeld
+}
+
+// reaches says whether what a call sends to waits for the owner first,
+// as the bot's mail to them would, and which participant that mail goes
+// to. It refuses one that never goes.
+func (t checkedTasks) reaches(ctx context.Context, to string) (held bool, reached string, err error) {
 	self, err := t.Self(ctx)
 	if err != nil || to == self {
-		return err
+		return false, "", err
 	}
-	if !t.limited {
-		// The owner is always reached: no rule holds a bot's word to them.
-		if to == participant.OwnerID {
-			return nil
-		}
+	if !t.limited && to != participant.OwnerID {
 		registered, err := t.service.isRestricted(ctx, to)
 		if err != nil {
-			return err
+			return false, "", err
 		}
 		if registered {
-			return errNotHere
+			return false, "", errNotHere
 		}
 	}
-	if t.owners {
-		return nil
-	}
-	if t.limited {
+	switch {
+	case t.limited:
 		if t.service.channels == nil {
-			return errNoChannel
+			return false, "", errNoChannel
 		}
-		if to, err = t.service.channels(ctx, t.bot); err != nil {
-			return err
+		if reached, err = t.service.channels(ctx, t.bot); err != nil {
+			return false, "", err
 		}
+	default:
+		reached = to
 	}
-	return t.service.messages.Reach(ctx, t.bot, to)
+	held, err = t.service.messages.ReachInTask(ctx, t.bot, reached)
+	// What the owner asked for in their own chat needs no approval of
+	// theirs. It counts to the hour's limit all the same.
+	return held && !t.owners, reached, err
 }
 
-// questioned is n's body as a bot reads it: each question asked on the
-// page after the line that draws it (ADR-0377 decision 5).
+// questioned is n's body as a bot reads it: quoted, with each question
+// asked on the page after the line that draws it (ADR-0377 decision 5).
 func (a coworkCall) questioned(ctx context.Context, n document.Node) string {
-	if !tasktool.HasQuestions(n.Body) {
-		return n.Body
-	}
-	tasks := a.service.coworks.PersonalTasks
-	if a.limited {
-		tasks = a.service.coworks.OrganizationTasks
-	}
-	if tasks == nil {
-		return n.Body
+	tasks := a.service.coworks.tasks(a.limited)
+	if n.Body == "" || tasks == nil || !tasktool.HasQuestions(n.Body) {
+		return quotedBody(n.Body, nil)
 	}
 	questions, err := tasks.Questions(ctx, a.call.Bot, n.ID)
 	if err != nil {
-		return n.Body + "\n\n(The questions of this page could not be read: " + err.Error() + ")"
+		slog.WarnContext(ctx, "the questions of a page were not read", "bot", a.call.Bot, "error", err)
+		return quotedBody(n.Body, nil) + "\n\n(The questions of this page could not be read now.)"
 	}
-	return tasktool.WithQuestions(n.Body, questions)
+	return quotedBody(n.Body, questions)
+}
+
+// quotedBody is a page's body as a bot reads it, empty for none.
+func quotedBody(body string, questions []tasktool.Question) string {
+	if body == "" {
+		return ""
+	}
+	return tasktool.QuoteBody(body, questions)
 }
 
 type askOwnerArguments struct {
@@ -194,11 +304,25 @@ var askOwnerTool = Tool{
 		`"required":["question"],"additionalProperties":false}`),
 }
 
-// askedTitle names the task of a question that came with no title.
-const askedTitle = "A question"
+// askedTitleRunes is how much of a question names the task made for it.
+const askedTitleRunes = 60
+
+// askedTitle names the task of a question that came with no title: the
+// question's start, without what a page's name may not have.
+func askedTitle(question string) string {
+	name := []rune(strings.TrimLeft(strings.Join(strings.Fields(strings.ReplaceAll(question, "/", " ")), " "), ". "))
+	if len(name) > askedTitleRunes {
+		return strings.TrimSpace(string(name[:askedTitleRunes])) + "…"
+	}
+	if len(name) == 0 {
+		return "?"
+	}
+	return string(name)
+}
 
 // askOwner puts the calling bot's question to the owner, in the task it
-// names or in one made for it (ADR-0377 decision 15).
+// names or in one made for it (ADR-0377 decision 15). The question it
+// already waits on is answered with its task, and not asked twice.
 func (s *service) askOwner(ctx context.Context, c Call) (any, error) {
 	var a askOwnerArguments
 	if err := arguments(c, &a); err != nil {
@@ -215,14 +339,20 @@ func (s *service) askOwner(ctx context.Context, c Call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var t tasktool.Task
-	if a.ID != "" {
+
+	// Two calls at once would each find the question not asked yet.
+	s.asking.Lock()
+	defer s.asking.Unlock()
+	t, asked, err := s.coworks.PersonalTasks.Asked(ctx, c.Bot, a.ID, *ask)
+	switch {
+	case err != nil || asked:
+	case a.ID != "":
 		t, err = tasks.Move(ctx, a.ID, tasktool.MoveDraft{
 			Move: tasktool.MoveAsk, Over: *a.Over, To: participant.OwnerID, Ask: ask,
 		})
-	} else {
+	default:
 		if a.Title == "" {
-			a.Title = askedTitle
+			a.Title = askedTitle(a.Question)
 		}
 		// The question is the bot's own, so the bot is who asked for the
 		// task, in the owner's chat too: it finishes it once answered.

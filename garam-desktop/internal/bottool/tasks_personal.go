@@ -3,6 +3,7 @@ package bottool
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -19,7 +20,7 @@ type PersonalTasks struct {
 	Cowork PersonalCowork
 }
 
-var _ Tasks = PersonalTasks{}
+var _ OwnersTasks = PersonalTasks{}
 
 // As implements Tasks.
 func (p PersonalTasks) As(bot, chat string) tasktool.Tasks {
@@ -37,6 +38,65 @@ func (p PersonalTasks) Questions(ctx context.Context, bot, id string) ([]tasktoo
 		out = append(out, personalQuestion(q))
 	}
 	return out, nil
+}
+
+// Found implements Tasks.
+func (p PersonalTasks) Found(ctx context.Context, bot, id string) (Found, error) {
+	n, err := p.Cowork.Node(ctx, bot, id)
+	if err != nil {
+		return Found{}, err
+	}
+	history, err := p.Service.History(ctx, id)
+	if err != nil {
+		return Found{}, err
+	}
+	out := Found{Title: n.Name}
+	if len(history) > 0 {
+		out.Over = history[len(history)-1].ID
+	}
+	t, err := p.Service.Task(ctx, bot, id)
+	if errors.Is(err, cowork.ErrTask) {
+		return out, nil
+	}
+	if err != nil {
+		return Found{}, err
+	}
+	out.Parties = Parties(personalTask(t))
+	return out, nil
+}
+
+// Asked implements OwnersTasks.
+func (p PersonalTasks) Asked(ctx context.Context, bot, id string, ask tasktool.Ask) (tasktool.Task, bool, error) {
+	var tasks []document.Task
+	if id != "" {
+		t, err := p.Service.Task(ctx, bot, id)
+		if err != nil {
+			return tasktool.Task{}, false, err
+		}
+		tasks = []document.Task{t}
+	} else {
+		open, err := p.Service.Tasks(ctx, bot)
+		if err != nil {
+			return tasktool.Task{}, false, err
+		}
+		tasks = open.Tasks
+	}
+	for _, t := range tasks {
+		if t.Questions == 0 {
+			continue
+		}
+		questions, err := p.Questions(ctx, participant.OwnerID, t.Page)
+		if err != nil {
+			return tasktool.Task{}, false, err
+		}
+		for _, q := range questions {
+			// Yours is the owner's here: it is open, and theirs to answer.
+			if q.Yours && q.By.ID == bot && q.Text == ask.Text && slices.Equal(q.Buttons, ask.Buttons) {
+				return personalTask(t), true, nil
+			}
+		}
+	}
+	return tasktool.Task{}, false, nil
 }
 
 // personalTasks is PersonalTasks as one bot, in the owner's chat of the
@@ -172,7 +232,9 @@ func (p personalTasks) Read(ctx context.Context, id string) (tasktool.Page, erro
 		return tasktool.Page{}, err
 	}
 	out := tasktool.Page{
-		Task: personalTask(t), Body: n.Body,
+		// A page that keeps as many moves as it may has dropped earlier
+		// ones.
+		Task: personalTask(t), Body: n.Body, More: len(history) >= document.MaxTaskMoves,
 		Editor: personalPerson(document.TaskPerson{ID: n.Editor, Bot: !document.IsPerson(n.Editor)}),
 	}
 	for _, m := range history {

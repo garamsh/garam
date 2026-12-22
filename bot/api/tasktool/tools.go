@@ -74,8 +74,7 @@ var tools = []Tool{
 		Name: GiveTask,
 		Description: "Give someone a task: a new one with a title, or, with id and over, one that is there, or a page to make " +
 			"a task of. It waits in their inbox and wakes nobody. A question goes with it for them to answer. " +
-			"Giving a task to someone else takes back every question still open on it. It may be refused, or need the " +
-			"owner's grant first." + overRule,
+			"Giving a task to someone else takes back every question still open on it." + overRule,
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"to":{"type":"string","description":"Whom to give it to, by the id a task or a mention names them by; me for you"},` +
 			`"title":{"type":"string","maxLength":100,"description":"A new task's title"},` +

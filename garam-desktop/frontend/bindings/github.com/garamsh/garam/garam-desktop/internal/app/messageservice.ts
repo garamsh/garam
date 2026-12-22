@@ -17,6 +17,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as account$0 from "../account/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as bottool$0 from "../bottool/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as message$0 from "../message/models.js";
 
 /**
@@ -38,6 +41,16 @@ export function ApproveGrantRequest(id: string): $CancellablePromise<void> {
  */
 export function ApproveMessage(id: string, forGood: boolean): $CancellablePromise<void> {
     return $Call.ByID(2746050130, id, forGood);
+}
+
+/**
+ * ApproveTask does the held task as its bot wrote it, once, and where
+ * forGood lets the bot's tasks and mail to the one it is for go from
+ * now on. One that can no longer be done is dropped, and the error says
+ * why.
+ */
+export function ApproveTask(id: string, forGood: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1644068378, id, forGood);
 }
 
 /**
@@ -106,6 +119,14 @@ export function HeldMessages(): $CancellablePromise<message$0.Message[] | null> 
 }
 
 /**
+ * HeldTasks answers what bots give or ask others in tasks that waits
+ * for the owner, the oldest first.
+ */
+export function HeldTasks(): $CancellablePromise<bottool$0.HeldTask[] | null> {
+    return $Call.ByID(3817611617);
+}
+
+/**
  * MarkRead marks one of the owner's mails read.
  */
 export function MarkRead(id: string): $CancellablePromise<void> {
@@ -140,6 +161,13 @@ export function RefuseGrantRequest(id: string): $CancellablePromise<void> {
  */
 export function RefuseMessage(id: string): $CancellablePromise<void> {
     return $Call.ByID(1277506161, id);
+}
+
+/**
+ * RefuseTask drops the held task, which nobody is given.
+ */
+export function RefuseTask(id: string): $CancellablePromise<void> {
+    return $Call.ByID(560609703, id);
 }
 
 /**

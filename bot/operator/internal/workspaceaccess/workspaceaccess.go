@@ -22,6 +22,8 @@ func (b Bot) String() string { return b.Namespace + "/" + b.Name }
 type Declared struct {
 	UID     string
 	Harness string
+	// Role is the Bot's role, in a few words (interface 1 DEF-1).
+	Role string
 	// Accounts are the place's accounts its harness may use, in order (interface 1 ACCT-1): at a
 	// cluster, the names of its model routes.
 	Accounts []string
@@ -32,9 +34,6 @@ type Declared struct {
 	Attachments map[string]Attachment
 	// Tools are the names of the tools it may call.
 	Tools []string
-	// ControllerTools are the names of those of Tools that are controller-mode entries (interface 1's
-	// TOOL-1).
-	ControllerTools []string
 	// Services are the names of the services its workspace reaches with their own clients
 	// (interface 1 SVC-1).
 	Services []string

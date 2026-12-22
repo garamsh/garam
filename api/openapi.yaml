@@ -17082,6 +17082,13 @@ components:
                 definitions of the declared kinds carry. garam writes a
                 Bot's `spec.plugins` and `spec.workspaceRestart` to the
                 instance only where it is 0.15.0 or later.
+        hub:
+          type: boolean
+          description: >-
+            True where the connector gives every bot the garam tools,
+            named in its declaration or not (cluster-connection REP-17).
+            Absent from an earlier connector, whose bots have them only
+            where their declaration names the tool `hub`.
         trustPolicyAccess:
           type: string
           enum: [none, read, write]

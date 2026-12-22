@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.26.0"
+const SpecRelease = "0.27.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -126,7 +126,9 @@ const (
 
 // The bounds of the tools a client serves a Bot (TOOLS-1, CALL-3, CALL-5 to CALL-9).
 const (
-	MaxTools         = 128
+	MaxTools = 128
+	// MaxInstructions is the most bytes of a list's instructions (TOOLS-6).
+	MaxInstructions  = 8 << 10
 	MaxToolPayload   = 1 << 20
 	MaxOpenToolCalls = 16
 	ToolClaimWindow  = 5 * time.Second

@@ -246,13 +246,14 @@ func TestRun_ReportsItsMode(t *testing.T) {
 	h := newHarness(t)
 	h.declare(poolA, pool(watched, "a", 1))
 	cfg := h.config()
-	cfg.ReportOnly = true
+	cfg.ReportOnly, cfg.ServesHub = true, true
 
 	h.run(cfg)
 
 	report := h.lastReport(func(r map[string]any) bool { return r["connector"] != nil })
 	connector, _ := report["connector"].(map[string]any)
 	assert.Equal(t, "reportOnly", connector["mode"])
+	assert.Equal(t, true, connector["hub"], "REP-17: a connector that serves hub to every Bot says so")
 }
 
 // shiftedClock is the wall clock moved on by what the test shifts it by.

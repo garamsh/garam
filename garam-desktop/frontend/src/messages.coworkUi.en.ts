@@ -46,6 +46,8 @@ export const coworkWordsEn: Record<Word, string> = {
   ownerNamed: "Owner",
   empty: "Empty",
   fromTemplate: "Start from a template",
+  templateFailed: "The template was not applied: {why}",
+  templateUnsaved: "what you wrote is not saved yet",
   "template.meeting": "Meeting notes",
   "template.todo": "To-do",
   "template.project": "Project",

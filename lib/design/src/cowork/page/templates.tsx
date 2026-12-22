@@ -13,9 +13,12 @@ const ROW =
 export function Templates({
   templates,
   apply,
+  failed,
 }: {
   templates: { id: string; name: string }[];
   apply: (id: string) => void;
+  // Why the last one picked was not applied.
+  failed?: string;
 }) {
   const { t } = useT();
   const [all, setAll] = useState(false);
@@ -23,6 +26,11 @@ export function Templates({
   return (
     <div className="mt-6 animate-in duration-150 fade-in-0">
       <p className="mb-1 text-sm text-muted-foreground">{t("fromTemplate")}</p>
+      {failed && (
+        <p role="alert" className="mb-1 text-xs text-danger">
+          {t("templateFailed", { why: failed })}
+        </p>
+      )}
       <ul className="-ml-1.5 flex flex-col">
         {(all ? templates : templates.slice(0, SHOWN)).map((tpl) => (
           <li key={tpl.id}>

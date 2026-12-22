@@ -154,6 +154,10 @@ const screensOf = (port: CoworkPort) => {
   return sessions;
 };
 
+// A write of the app's own was not made, since what the person wrote on
+// the page is not kept yet.
+export class NotSaved extends Error {}
+
 // Writing that can no longer be kept, of a page the person may no longer
 // reach or that is gone, for the app to show so it can be copied.
 export interface Stranded {
@@ -612,6 +616,28 @@ export function usePage(port: CoworkPort, id: string) {
     return ses.current === s && !unkept(s) ? s.latest : null;
   }, [again, flush]);
 
+  // Runs a write of the app's own to this page (its views, say) once all
+  // that was written is kept. What is typed meanwhile is sent after it,
+  // so the two are never made over one version. Rejects with NotSaved
+  // where what was written cannot be kept.
+  const afterSaves = useCallback(
+    async <T>(work: () => Promise<T>): Promise<T> => {
+      const s = ses.current;
+      if (!s) throw new NotSaved();
+      if (s.failed) await again(s);
+      while (s.running) await s.running;
+      if (unkept(s)) throw new NotSaved();
+      const done = work();
+      const next = () => {
+        s.running = null;
+        return flush(s);
+      };
+      s.running = done.then(next, next);
+      return done;
+    },
+    [again, flush],
+  );
+
   // Reads the page again, keeping what is written on it.
   const reread = useCallback(async () => {
     const fresh = await port.getPage(id);
@@ -688,6 +714,7 @@ export function usePage(port: CoworkPort, id: string) {
     resolve,
     adopt,
     saved,
+    afterSaves,
     reread,
     setTitle: (title: string) => write({ title }),
     setBlocks: (blocks: Block[]) => write({ blocks }),

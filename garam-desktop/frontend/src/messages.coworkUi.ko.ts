@@ -46,6 +46,8 @@ export const coworkWordsKo: Record<Word, string> = {
   ownerNamed: "소유자",
   empty: "비어 있음",
   fromTemplate: "템플릿에서 시작",
+  templateFailed: "템플릿을 적용하지 못했습니다: {why}",
+  templateUnsaved: "쓴 글이 아직 저장되지 않았습니다",
   "template.meeting": "회의록",
   "template.todo": "할 일",
   "template.project": "프로젝트",

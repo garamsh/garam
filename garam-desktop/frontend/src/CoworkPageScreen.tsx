@@ -11,7 +11,7 @@ import {
   PageView,
   type PageActions,
 } from "@garam/design/cowork/page/page-view";
-import { usePage } from "@garam/design/cowork/page/use-page";
+import { NotSaved, usePage } from "@garam/design/cowork/page/use-page";
 import type {
   Kind,
   Page,
@@ -379,31 +379,54 @@ export function PageScreen({
     return false;
   };
   // The page opens showing the pages inside it as a table. Answers what
-  // puts its views back.
+  // puts its views back, which leaves views changed again since alone.
+  // Both wait for what was typed to be kept, since a view is written
+  // over the page's version too.
+  const setSheet = async (change: (sheet: Sheet) => Sheet) => {
+    const stored = await cowork.pages.get(id);
+    const next = change(stored.sheet);
+    if (next === stored.sheet) return stored.sheet;
+    const answered = await cowork.pages.setSheet(id, next, stored.version);
+    p.adopt(port.page(answered));
+    changed();
+    return answered.sheet;
+  };
   const gather = async () => {
-    if (!(await p.saved())) return undefined;
     let before: Sheet["views"] = null;
+    let wrote: Sheet;
     try {
-      await changeSheet(id, (sheet) => {
-        before = sheet.views;
-        const views = sheet.views ?? [];
-        const table = views.find((v) => String(v.layout) === "table");
-        return {
-          ...sheet,
-          views: [
-            // An untouched table first says nothing, so it takes
-            // another ID.
-            { ...(table ?? { name: "table", layout: "table" }), id: "shown" },
-            ...views.filter((v) => v !== table),
-          ] as Sheet["views"],
-        };
-      });
-    } catch {
-      // The screen has said why.
-      return undefined;
+      wrote = await p.afterSaves(() =>
+        setSheet((sheet) => {
+          before = sheet.views;
+          const views = sheet.views ?? [];
+          const table = views.find((v) => String(v.layout) === "table");
+          return {
+            ...sheet,
+            views: [
+              // An untouched table first says nothing, so it takes
+              // another ID.
+              { ...(table ?? { name: "table", layout: "table" }), id: "shown" },
+              ...views.filter((v) => v !== table),
+            ] as Sheet["views"],
+          };
+        }),
+      );
+    } catch (error) {
+      if (error instanceof NotSaved) throw error;
+      throw new Error(message(error, t));
     }
     return () =>
-      quietly(changeSheet(id, (sheet) => ({ ...sheet, views: before })));
+      quietly(
+        write(
+          p.afterSaves(() =>
+            setSheet((sheet) =>
+              JSON.stringify(sheet) === JSON.stringify(wrote)
+                ? { ...sheet, views: before }
+                : sheet,
+            ),
+          ),
+        ),
+      );
   };
   const actions: PageActions = {
     go: open,
@@ -505,14 +528,21 @@ export function PageScreen({
       quietly(
         inTurn(() => port.movePage(child, id, follows(all, id, child, before))),
       ),
-    moveProp: (prop, before) =>
+    moveProp: (prop, before) => {
+      if (!own(prop)) return;
       properties(id, (defs) => {
         const next = defs.filter((d) => d.id !== prop);
         const moved = defs.find((d) => d.id === prop);
-        const at = next.findIndex((d) => d.id === before);
+        // The built-in columns stand first: before one of them is first
+        // of the page's own.
+        const at =
+          before && isBuiltin(before)
+            ? 0
+            : next.findIndex((d) => d.id === before);
         if (moved) next.splice(at < 0 ? next.length : at, 0, moved);
         return next;
-      }),
+      });
+    },
     addProp: (title, kind) => addProp(id, title, kind),
     renameProp: (prop, title) => {
       if (own(prop))

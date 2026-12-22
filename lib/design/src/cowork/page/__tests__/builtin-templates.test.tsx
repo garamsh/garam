@@ -1,9 +1,16 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { byId, makePage, mount } from "../../../testing/cowork";
+import { Blocks } from "../../blocks/blocks";
 import type { Block, Page, Role } from "../../port/model";
 import type { CoworkPort } from "../../port/port";
 import { PageView, type PageActions } from "../page-view";
@@ -21,6 +28,17 @@ function server(at: Partial<Page> = {}, role: Role = "edit") {
       return kept;
     },
   );
+  // Writes the views, as another operation of the port does: over the
+  // page's version too.
+  const writeView = (view: Page["view"]) => {
+    kept = {
+      ...kept,
+      view,
+      collection: view !== "list",
+      version: kept.version + 1,
+    };
+    return kept;
+  };
   const port = {
     getPage: async () => kept,
     roleOn: async () => role,
@@ -28,7 +46,7 @@ function server(at: Partial<Page> = {}, role: Role = "edit") {
     openLive: () => ({ close: () => {} }),
     changePage,
   } as unknown as CoworkPort;
-  return { port, changePage, kept: () => kept };
+  return { port, changePage, writeView, kept: () => kept };
 }
 
 const own = [
@@ -44,11 +62,16 @@ function Screen({
   templates,
   apply,
   takesLines = true,
+  gathering = gather,
+  editor = false,
 }: {
   port: CoworkPort;
   templates?: typeof own;
   apply?: (id: string) => void;
   takesLines?: boolean;
+  gathering?: (p: ReturnType<typeof usePage>) => Promise<() => void>;
+  // The lines are drawn by the editor, to be typed in.
+  editor?: boolean;
 }) {
   const p = usePage(port, "p");
   if (!p.page) return null;
@@ -66,7 +89,9 @@ function Screen({
     trash: none,
     duplicate: none,
     applyTemplate: apply ?? none,
-    ...(takesLines && { starts: { write: p.write, gather } }),
+    ...(takesLines && {
+      starts: { write: p.write, gather: () => gathering(p) },
+    }),
     setShare: none,
     retrySave: none,
     resolveSave: none,
@@ -88,11 +113,33 @@ function Screen({
       templates={templates}
       titleRef={createRef<HTMLDivElement>()}
       actions={actions}
-      body={(blocks) => (
-        <p data-testid="body">
-          {blocks.map((b) => `${b.type}:${b.text}`).join("|")}
-        </p>
-      )}
+      body={(blocks, readOnly) =>
+        editor ? (
+          <Blocks
+            page={{ ...(p.page as Page), blocks }}
+            readOnly={readOnly}
+            titleOf={() => undefined}
+            actions={{
+              go: none,
+              setBlocks: p.setBlocks,
+              setView: none,
+              createPage: async () => "",
+              pickPage: none,
+              focusTitle: none,
+            }}
+            botActions={{
+              bots: [],
+              ask: none,
+              takeBack: none,
+              taskStart: () => undefined,
+            }}
+          />
+        ) : (
+          <p data-testid="body">
+            {blocks.map((b) => `${b.type}:${b.text}`).join("|")}
+          </p>
+        )
+      }
       inside={() => null}
     />
   );
@@ -116,15 +163,14 @@ const FOUR = [
 
 describe("the built-in templates", () => {
   it("offers the four on an empty page until something is written", async () => {
-    mount(<Screen port={server().port} />);
+    mount(<Screen port={server().port} editor />);
     await waitFor(() => expect(offered()).not.toBeNull());
     for (const name of FOUR)
       expect(screen.getByRole("button", { name })).toBeVisible();
-    const field = screen.getByRole("textbox", { name: "title" });
-    field.textContent = "x";
-    fireEvent.input(field);
-    // A title leaves them; a line written takes them away.
-    expect(offered()).not.toBeNull();
+    const line = screen.getByRole("textbox", { name: "block.p" });
+    line.textContent = "x";
+    fireEvent.input(line);
+    await waitFor(() => expect(offered()).toBeNull());
   });
 
   it("offers none once the page has words", async () => {
@@ -208,6 +254,102 @@ describe("the built-in templates", () => {
     await waitFor(() => expect(s.kept().title).toBe("Mine, again"));
     expect(takeBack()).toBe(true);
     expect(s.kept().blocks).toHaveLength(6);
+  });
+
+  // A view write that waits to be let through, over the page's version.
+  const slowly = (s: ReturnType<typeof server>) => {
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    const started = vi.fn();
+    const gathering = (p: ReturnType<typeof usePage>) =>
+      p.afterSaves(async () => {
+        const over = s.kept().version;
+        started();
+        await held;
+        if (s.kept().version !== over) throw new Error("stale view");
+        p.adopt(s.writeView("table"));
+        return putBack;
+      });
+    return { gathering, started, release: () => release() };
+  };
+
+  it("keeps the templates and says why where the views cannot be written", async () => {
+    const s = server();
+    const gathering = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("The server said no."))
+      .mockResolvedValue(putBack);
+    mount(<Screen port={s.port} gathering={gathering} />);
+    await waitFor(() => expect(offered()).not.toBeNull());
+    await press("template.project");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "templateFailed",
+    );
+    expect(offered()).not.toBeNull();
+    expect(s.changePage).not.toHaveBeenCalled();
+    expect(body()).toBe("p:");
+
+    await press("template.project");
+    await waitFor(() => expect(s.kept().version).toBe(2));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(offered()).toBeNull();
+  });
+
+  it("writes no view while what was typed cannot be kept", async () => {
+    const s = server();
+    s.changePage.mockRejectedValue(new Error("offline"));
+    const wrote = vi.fn(async () => putBack);
+    mount(<Screen port={s.port} gathering={(p) => p.afterSaves(wrote)} />);
+    await waitFor(() => expect(offered()).not.toBeNull());
+    const field = screen.getByRole("textbox", { name: "title" });
+    field.textContent = "Mine";
+    fireEvent.input(field);
+    await press("template.todo");
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(wrote).not.toHaveBeenCalled();
+    expect(offered()).not.toBeNull();
+  });
+
+  it("sends what is typed while the views are written after them", async () => {
+    const s = server();
+    const view = slowly(s);
+    mount(<Screen port={s.port} gathering={view.gathering} />);
+    await waitFor(() => expect(offered()).not.toBeNull());
+    await press("template.project");
+    await waitFor(() => expect(view.started).toHaveBeenCalled());
+    const field = screen.getByRole("textbox", { name: "title" });
+    field.textContent = "Mine";
+    fireEvent.input(field);
+    expect(s.changePage).not.toHaveBeenCalled();
+    view.release();
+    await waitFor(() => expect(s.kept().blocks).toHaveLength(8));
+    expect(s.kept().title).toBe("Mine");
+    expect(s.kept().view).toBe("table");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("lets go of Ctrl+Z once a view was changed since", async () => {
+    putBack.mockClear();
+    const s = server({ title: "Mine" });
+    let adopt: (page: Page) => void = () => {};
+    mount(
+      <Screen
+        port={s.port}
+        gathering={async (p) => {
+          adopt = p.adopt;
+          p.adopt(s.writeView("table"));
+          return putBack;
+        }}
+      />,
+    );
+    await waitFor(() => expect(offered()).not.toBeNull());
+    await press("template.todo");
+    await waitFor(() => expect(offered()).toBeNull());
+    act(() => adopt(s.writeView("board")));
+    // Changed back, it stays let go of.
+    act(() => adopt(s.writeView("table")));
+    expect(takeBack()).toBe(true);
+    expect(putBack).not.toHaveBeenCalled();
   });
 
   it("puts the app's own after the four, behind one line", async () => {

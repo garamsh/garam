@@ -50,6 +50,7 @@ import { MarkdownView } from "./markdown-view";
 import { type MoreItem, moreItems } from "./more";
 import { sameLines } from "./rebase";
 import { Templates } from "./templates";
+import { NotSaved } from "./use-page";
 
 // What a page's screen does to the data around it: each call is one
 // change the app keeps through its port.
@@ -79,9 +80,11 @@ export interface PageActions {
     // The title and the lines, as one change.
     write: (change: { title?: string; blocks?: Block[] }) => void;
     // Makes the page show the pages inside it, opening as a table, once
-    // what was written is kept. Answers what puts its views back, and
-    // nothing where they could not be changed.
-    gather: () => Promise<(() => void) | undefined>;
+    // what was written is kept. Answers what puts its views back, unless
+    // they were changed again since. Rejects where they could not be
+    // changed: with NotSaved where what was written is not kept, else
+    // with why, in the person's words.
+    gather: () => Promise<() => void>;
   };
   setShare: (grants: Grant[] | undefined, restricted?: boolean) => void;
   // Absent where the app has no role for the organization at large, or
@@ -98,7 +101,9 @@ interface Started {
   page: string;
   before: { title: string; blocks: Block[] };
   after: { title: string; blocks: Block[] };
-  gathered?: Promise<(() => void) | undefined>;
+  putBack?: () => void;
+  // How the page showed the pages inside once the template was applied.
+  shown?: string;
 }
 
 // One page, written where it is read. Its header keeps the few things
@@ -262,41 +267,94 @@ export function PageView({
     moreExtra,
   );
   // Held while the page still says what the template wrote: a line
-  // written since is the browser's to undo first.
+  // written since is the browser's to undo first. A view or a property
+  // changed since lets go of it for good, so it is never put back over.
   const [started, setStarted] = useState<Started>();
+  const shown = JSON.stringify([page.view, page.sheet]);
+  if (started && started.page === page.id && started.shown !== shown)
+    setStarted(started.shown === undefined ? { ...started, shown } : undefined);
   const unstarted =
     started &&
     started.page === page.id &&
+    started.shown === shown &&
     !readOnly &&
     children.length === 0 &&
     page.title === started.after.title &&
     sameLines(page.blocks, started.after.blocks)
       ? started
       : undefined;
-  const start = (template: BuiltinTemplate) => {
+  // The page as it is once a write that was waited for is done; none
+  // once this screen is gone.
+  const latest = useRef<Page | null>(page);
+  useLayoutEffect(() => {
+    latest.current = page;
+  });
+  useLayoutEffect(
+    () => () => {
+      latest.current = null;
+    },
+    [],
+  );
+  const applying = useRef(false);
+  const [refused, setRefused] = useState<{ page: string; why: string }>();
+  const start = async (template: BuiltinTemplate) => {
     const starts = actions.starts;
-    if (!starts) return;
+    if (!starts || applying.current) return;
+    setRefused(undefined);
+    let putBack: (() => void) | undefined;
+    // The view goes first: where it cannot be written nothing is, and
+    // the templates stay to be picked again.
+    if (template.gathers) {
+      applying.current = true;
+      try {
+        putBack = await starts.gather();
+      } catch (error) {
+        const why =
+          error instanceof NotSaved
+            ? t("templateUnsaved")
+            : error instanceof Error
+              ? error.message
+              : String(error);
+        setRefused({ page: page.id, why });
+        return;
+      } finally {
+        applying.current = false;
+      }
+    }
+    const now = latest.current;
+    // The person went elsewhere: the lines would be another page's.
+    if (now?.id !== page.id) return putBack?.();
+    const untouched = now.blocks.every(
+      (b) => b.type === "hidden" || (b.type === "p" && b.text === ""),
+    );
+    const lines = templateLines(template, t, viewer);
     const change = {
-      ...(!page.title.trim() && { title: t(template.name) }),
-      ...(template.lines.length > 0 && {
-        blocks: templateLines(template, t, viewer),
+      ...(!now.title.trim() && { title: t(template.name) }),
+      // What was typed while the view was written stays, below.
+      ...(lines.length > 0 && {
+        blocks: untouched ? lines : [...lines, ...now.blocks],
       }),
     };
-    const before = { title: page.title, blocks: page.blocks };
+    const before = { title: now.title, blocks: now.blocks };
     if (Object.keys(change).length > 0) starts.write(change);
     setStarted({
       page: page.id,
       before,
       after: { ...before, ...change },
-      gathered: template.gathers ? starts.gather() : undefined,
+      putBack,
     });
   };
   const takeBack =
     unstarted &&
     (() => {
+      const { before, after, putBack } = unstarted;
       setStarted(undefined);
-      actions.starts?.write(unstarted.before);
-      void unstarted.gathered?.then((putBack) => putBack?.());
+      if (
+        after.title !== before.title ||
+        !sameLines(after.blocks, before.blocks)
+      )
+        actions.starts?.write(before);
+      putBack?.();
     });
   const offered = [
     ...(actions.starts
@@ -535,9 +593,10 @@ export function PageView({
           <Templates
             key={page.id}
             templates={offered}
+            failed={refused?.page === page.id ? refused.why : undefined}
             apply={(id) => {
               const builtin = BUILTIN_TEMPLATES.find((b) => b.id === id);
-              if (builtin) start(builtin);
+              if (builtin) void start(builtin);
               else actions.applyTemplate(id);
             }}
           />

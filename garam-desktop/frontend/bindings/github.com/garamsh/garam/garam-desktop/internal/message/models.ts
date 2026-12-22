@@ -71,11 +71,13 @@ export enum Choice {
 
 /**
  * Conversation is the chat a participant has with another: who that
- * is, and the last message either sent.
+ * is, the last message either sent, and how many of the other's the
+ * participant has not read.
  */
 export interface Conversation {
     "with": string;
     "last": Message;
+    "unread": number;
 }
 
 /**

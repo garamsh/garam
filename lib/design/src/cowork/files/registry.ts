@@ -42,6 +42,19 @@ export const RENDERERS: readonly Renderer[] = [
     load: () => import("./renderers/picture").then((m) => m.Picture),
   },
   {
+    types: ["application/pdf"],
+    // Read by range as its pages come into sight.
+    reads: Infinity,
+    runs: "inPage",
+    load: () => import("./renderers/pdf").then((m) => m.Pdf),
+  },
+  {
+    types: ["text/html", "image/svg+xml"],
+    reads: Infinity,
+    runs: "isolated",
+    load: () => import("./renderers/html").then((m) => m.Html),
+  },
+  {
     types: ["text/markdown"],
     reads: MiB,
     startOnly: true,

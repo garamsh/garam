@@ -20,14 +20,15 @@ describe("the renderer of a file", () => {
     ["a.txt", "text/plain", "Text"],
     ["a.mp4", "video/mp4", "Video"],
     ["a.mp3", "audio/mpeg", "Sound"],
+    ["a.pdf", "application/pdf", "Pdf"],
+    ["a.html", "text/html", "Html"],
+    ["a.svg", "image/svg+xml", "Html"],
   ])("draws %s of %s with %s", async (name, type, want) => {
     expect(await drawnBy(name, type)).toBe(want);
   });
 
   it.each([
-    ["a.html", "text/html"],
-    ["a.svg", "image/svg+xml"],
-    ["a.pdf", "application/pdf"],
+    ["a.docx", "application/zip"],
     ["a.png", "application/octet-stream"],
   ])("draws nothing of %s of %s", async (name, type) => {
     expect(await drawnBy(name, type)).toBeUndefined();

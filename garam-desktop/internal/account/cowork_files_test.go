@@ -16,10 +16,10 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
-	"github.com/garamsh/garam/lib/session"
-	"github.com/garamsh/garam/lib/session/issuertest"
 	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/session"
+	"github.com/garamsh/garam/lib/session/issuertest"
 )
 
 // filesAPI is an organization's files: one file page, and one upload.

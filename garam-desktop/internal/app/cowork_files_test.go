@@ -17,6 +17,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"github.com/garamsh/garam/garam-desktop/internal/fileserve"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
 const appOrigin = "wails://localhost"
@@ -101,4 +102,33 @@ func TestCoworkFiles_APageWithoutAFileIsNone(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Nil(t, about)
+}
+
+func TestCoworkShares_ASharedPagesCopyNamesItsFilesAndHoldsNone(t *testing.T) {
+	ctx := t.Context()
+	s, store := filesService(t, "")
+	platform := newPlatformCopies()
+	shares := app.NewCoworkShareService(store, platform, store.Shares(), store, func(string, any) {})
+	up, err := s.Start(ctx, "", document.CoworkUploadStart{Name: "a.pdf", Size: 0})
+	require.NoError(t, err)
+	file, err := s.Finish(ctx, "", up.ID)
+	require.NoError(t, err)
+	body := "[a.pdf](node:" + file.Page + ")\nsee [a](node:" + file.Page + ")\n"
+	page, err := store.CreateNode(ctx, participant.OwnerID, document.NodeDraft{Name: "Diary", Body: &body})
+	require.NoError(t, err)
+
+	_, err = shares.SetCoworkShares(ctx, page.ID, []document.ShareDraft{{Recipient: "grn:acme/iam/user/bob", Role: document.RoleEdit}})
+	require.NoError(t, err)
+
+	copied := "[a.pdf](file:pc:" + file.Page + ")\nsee [a](node:" + file.Page + ")\n"
+	assert.Equal(t, copied, platform.copies[page.ID].Body)
+
+	// What a recipient writes beside it comes home with the link as the
+	// owner's page holds it.
+	platform.write(page.ID, copied+"more\n")
+	require.NoError(t, shares.SyncCoworkShares(ctx))
+	got, err := store.PageNode(ctx, page.ID)
+	require.NoError(t, err)
+	assert.Equal(t, body+"more\n", got.Body)
+	assert.Equal(t, copied+"more\n", platform.copies[page.ID].Body)
 }

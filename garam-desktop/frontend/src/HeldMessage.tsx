@@ -2,11 +2,18 @@ import { Button } from "@garam/design/ui/button";
 import { ArrowRightIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 
+import {
+  type HeldTask,
+  TaskScope,
+  TaskState,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/bottool";
+import { Move } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import type { HubCore, Sent } from "./hub";
 import { useT } from "./i18n";
-import { message } from "./message";
+import { codeOf, message } from "./message";
 import type { Word } from "./messages.en";
 import type { Names } from "./names";
+import { answeredInTime, TASK_CHANGED } from "./tasks";
 import { Transcript } from "./Transcript";
 import { usePolled } from "./usePolled";
 
@@ -45,29 +52,18 @@ export function HeldMessage({
   };
 
   return (
-    <div className="flex flex-col items-start gap-4">
-      <h1 className="screen-title break-words">
-        {t("held.wants", {
-          sender: names(held.sender),
-          recipient: names(held.recipient),
-        })}
-      </h1>
-      <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap">
-        {held.body}
-      </p>
-      <div className="flex w-full max-w-2xl flex-col items-start gap-3 rounded-xl border bg-card p-4">
-        <p className="flex flex-wrap items-center gap-2 text-sm">
-          <Chip>{names(held.sender)}</Chip>
-          <ArrowRightIcon aria-hidden className="size-4" />
-          <Chip>{names(held.recipient)}</Chip>
-        </p>
-        <p className="text-sm text-muted-foreground">{t("held.noRule")}</p>
-        {failure && (
-          <p role="alert" className="text-xs text-danger">
-            {failure}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
+    <Held
+      title={t("held.wants", {
+        sender: names(held.sender),
+        recipient: names(held.recipient),
+      })}
+      body={held.body}
+      from={names(held.sender)}
+      to={names(held.recipient)}
+      note={t("held.noRule")}
+      failure={failure}
+      actions={
+        <>
           <Button
             disabled={busy}
             onClick={() =>
@@ -102,9 +98,192 @@ export function HeldMessage({
           <Button variant="ghost" disabled={busy} onClick={leave}>
             {t("held.leave")}
           </Button>
-        </div>
-      </div>
+        </>
+      }
+    >
       <Context core={core} held={held} names={names} />
+    </Held>
+  );
+}
+
+// The held tasks being decided, by ID: opened again meanwhile, one takes
+// no second press.
+const deciding = new Set<string>();
+
+// A task a bot gives or asks another, which waits for the owner as a
+// held mail does. Its words are the bot's and the page's writers', drawn
+// as text alone. said is told what came of a decision, which outlives
+// this where the task is dropped; done, that the list is to be read
+// again.
+export function HeldTaskRequest({
+  core,
+  held,
+  bot,
+  to,
+  said,
+  done,
+  leave,
+}: {
+  core: HubCore;
+  held: HeldTask;
+  // The names of the bot and of whom it is for.
+  bot: string;
+  to: string;
+  said: (words?: string) => void;
+  done: () => void;
+  leave: () => void;
+}) {
+  const t = useT();
+  const [, decided] = useState(0);
+  const busy = deciding.has(held.id);
+
+  const decide = (failed: Word, call: () => Promise<void>) => {
+    if (deciding.has(held.id)) return;
+    deciding.add(held.id);
+    decided((n) => n + 1);
+    said(undefined);
+    answeredInTime(call())
+      .catch((error: unknown) => {
+        if (error instanceof Error && "status" in error && error.status === 0)
+          said(t("heldTask.noAnswer"));
+        else if (codeOf(error)?.code.startsWith("held_task."))
+          said(message(error, t));
+        else said(t(failed, { reason: message(error, t) }));
+      })
+      .finally(() => {
+        deciding.delete(held.id);
+        decided((n) => n + 1);
+        done();
+        // A task may have been made.
+        dispatchEvent(new Event(TASK_CHANGED));
+      });
+  };
+
+  const drop = (words: Word) => (
+    <Button
+      variant="outline"
+      className="text-danger"
+      disabled={busy}
+      onClick={() =>
+        decide("heldTask.refuseFailed", () => core.refuseTask(held.id))
+      }
+    >
+      {t(words)}
+    </Button>
+  );
+  const approve = (forGood: boolean) => () =>
+    decide("heldTask.approveFailed", () => core.approveTask(held.id, forGood));
+
+  return (
+    <Held
+      title={t(
+        held.move === Move.MoveAsk ? "heldTask.ask" : "heldTask.assign",
+        { bot, to },
+      )}
+      subject={held.title || t("inbox.untitled")}
+      body={held.body}
+      from={bot}
+      to={to}
+      note={
+        held.state === TaskState.TaskRunning
+          ? t("heldTask.running")
+          : held.state === TaskState.TaskUnknown
+            ? t("heldTask.unknown")
+            : t("heldTask.noRule")
+      }
+      actions={
+        held.state === TaskState.TaskUnknown ? (
+          drop("heldTask.delete")
+        ) : held.state === TaskState.TaskHeld ? (
+          <>
+            <Button disabled={busy} onClick={approve(false)}>
+              {t("heldTask.approve")}
+            </Button>
+            <Button variant="outline" disabled={busy} onClick={approve(true)}>
+              {held.scope === TaskScope.ScopeOrganization
+                ? t("heldTask.alwaysOrganization")
+                : t("heldTask.alwaysRecipient", { to })}
+            </Button>
+            {drop("heldTask.refuse")}
+            <Button variant="ghost" disabled={busy} onClick={leave}>
+              {t("held.leave")}
+            </Button>
+          </>
+        ) : undefined
+      }
+    >
+      {held.due && (
+        <p className="text-sm text-muted-foreground">
+          {t("heldTask.due", { due: held.due })}
+        </p>
+      )}
+      {held.question && (
+        <div className="flex flex-col gap-1 text-sm">
+          <p className="break-words whitespace-pre-wrap">
+            {t("heldTask.question", { text: held.question.text })}
+          </p>
+          {held.question.buttons?.map((button, at) => (
+            <p key={at} className="break-words text-muted-foreground">
+              {button.label}
+              {button.note && ` — ${button.note}`}
+            </p>
+          ))}
+        </div>
+      )}
+      {held.state === TaskState.TaskHeld && (
+        <p className="text-xs text-muted-foreground">
+          {t("heldTask.alwaysCovers")}
+        </p>
+      )}
+    </Held>
+  );
+}
+
+// What waits for the owner: what a bot wants, in whose words, and what
+// can be done about it.
+function Held({
+  title,
+  subject,
+  body,
+  from,
+  to,
+  note,
+  failure,
+  actions,
+  children,
+}: {
+  title: string;
+  subject?: string;
+  body: string;
+  from: string;
+  to: string;
+  note: string;
+  failure?: string;
+  actions?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-start gap-4">
+      <h1 className="screen-title break-words">{title}</h1>
+      {subject && <p className="font-semibold break-words">{subject}</p>}
+      <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap">
+        {body}
+      </p>
+      <div className="flex w-full max-w-2xl flex-col items-start gap-3 rounded-xl border bg-card p-4">
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <Chip>{from}</Chip>
+          <ArrowRightIcon aria-hidden className="size-4" />
+          <Chip>{to}</Chip>
+        </p>
+        <p className="text-sm text-muted-foreground">{note}</p>
+        {failure && (
+          <p role="alert" className="text-xs text-danger">
+            {failure}
+          </p>
+        )}
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      </div>
+      {children}
     </div>
   );
 }

@@ -1,0 +1,202 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import {
+  type HeldTask,
+  TaskScope,
+  TaskState,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/bottool";
+import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
+import {
+  type Registration,
+  State as RegistrationState,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
+import { Move } from "../bindings/github.com/garamsh/garam/lib/cowork";
+import type { CoworkCore } from "./cowork";
+import { Inbox } from "./Inbox";
+import { stubCore } from "./stubCore";
+import { fakeCowork } from "./stubCowork";
+import { TASK_WAIT } from "./tasks";
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const held = (over: Partial<HeldTask> = {}): HeldTask => ({
+  id: "h1",
+  bot: "ada",
+  organization: false,
+  to: "kim",
+  move: Move.MoveAssign,
+  page: "",
+  title: "Send the report",
+  body: "<b>Numbers</b> by Friday",
+  due: "",
+  parent: "",
+  question: null,
+  scope: TaskScope.ScopeRecipient,
+  state: TaskState.TaskHeld,
+  heldAt: "2026-12-22T09:00:00Z",
+  ...over,
+});
+
+const participants = async () =>
+  [
+    { id: "ada", name: "Ada", kind: Kind.KindBot },
+    { id: "kim", name: "Kim", kind: Kind.KindBot },
+  ] as never;
+
+const show = async (
+  over: Parameters<typeof stubCore>[0],
+  props: Partial<Parameters<typeof Inbox>[0]> = {},
+) => {
+  render(<Inbox core={stubCore({ participants, ...over })} {...props} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Ada wants to give/ }),
+  );
+};
+
+const press = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+const queryButton = (name: string) => screen.queryByRole("button", { name });
+
+test("shows what a bot wants to give, as text, and approves it once or for good", async () => {
+  const approveTask = vi.fn(async () => {});
+  await show({ heldTasks: async () => [held()], approveTask });
+
+  expect(screen.getByText("Send the report")).toBeTruthy();
+  expect(screen.getByText("<b>Numbers</b> by Friday")).toBeTruthy();
+
+  await act(async () => press("Approve"));
+  await act(async () => press("Always allow to Kim"));
+
+  expect(approveTask.mock.calls).toEqual([
+    ["h1", false],
+    ["h1", true],
+  ]);
+});
+
+test("says an organization's approval for good covers anyone in it, to a member by name", async () => {
+  const cowork: CoworkCore = {
+    coworkSpace: () => ({
+      ...fakeCowork([]),
+      people: async () => [
+        { id: "grn:user:lee", name: "Lee", bot: false, you: false },
+      ],
+    }),
+  };
+  await show(
+    {
+      heldTasks: async () => [
+        held({
+          organization: true,
+          to: "grn:user:lee",
+          scope: TaskScope.ScopeOrganization,
+        }),
+      ],
+    },
+    {
+      cowork,
+      registrations: async () => [
+        {
+          bot: "ada",
+          organization: "acme",
+          state: RegistrationState.StateActive,
+        } as Registration,
+      ],
+    },
+  );
+
+  expect(
+    screen.getByRole("button", {
+      name: "Always allow to anyone in this organization",
+    }),
+  ).toBeTruthy();
+  expect(
+    await screen.findByRole("heading", { name: /give Lee a task/ }),
+  ).toBeTruthy();
+});
+
+test("offers nothing on a task being done, and only deleting one that may have been", async () => {
+  await show({
+    heldTasks: async () => [held({ state: TaskState.TaskRunning })],
+  });
+  expect(screen.getByText("Being done now.")).toBeTruthy();
+  expect(queryButton("Approve")).toBeNull();
+  expect(queryButton("Delete")).toBeNull();
+  cleanup();
+
+  const refuseTask = vi.fn(async () => {});
+  await show({
+    heldTasks: async () => [held({ state: TaskState.TaskUnknown })],
+    refuseTask,
+  });
+  expect(screen.getByText(/isn’t known whether this was made/)).toBeTruthy();
+  expect(queryButton("Approve")).toBeNull();
+  await act(async () => press("Delete"));
+  expect(refuseTask).toHaveBeenCalledWith("h1");
+});
+
+test.each([
+  ["held_task.moved", /has changed since the bot wrote this/],
+  ["held_task.no_page", /gone or in the trash/],
+  ["held_task.unsure", /isn’t known whether this was sent/],
+  ["held_task.refused", /Cowork doesn’t take this/],
+])("keeps saying %s after the task has left the list", async (code, words) => {
+  let waiting = [held()];
+  await show({
+    heldTasks: async () => waiting,
+    approveTask: async () => {
+      waiting = [];
+      throw new Error("no", { cause: { code } });
+    },
+  });
+
+  await act(async () => press("Approve"));
+
+  expect(await screen.findByText(words)).toBeTruthy();
+  expect(queryButton("Approve")).toBeNull();
+});
+
+test("takes one press while a decision is out, also on the task opened again", async () => {
+  let answer = () => {};
+  const approveTask = vi.fn(
+    () => new Promise<void>((resolve) => (answer = resolve)),
+  );
+  await show({ heldTasks: async () => [held()], approveTask });
+
+  press("Approve");
+  press("Approve");
+  press("Leave it");
+  fireEvent.click(screen.getByRole("button", { name: /Ada wants to give/ }));
+  press("Approve");
+
+  expect(approveTask).toHaveBeenCalledTimes(1);
+  await act(async () => answer());
+});
+
+test("cancels a decision that gets no answer and says it may have been done", async () => {
+  const cancel = vi.fn();
+  await show({
+    heldTasks: async () => [held()],
+    approveTask: () => Object.assign(new Promise<void>(() => {}), { cancel }),
+  });
+
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  press("Approve");
+  await act(() => vi.advanceTimersByTimeAsync(TASK_WAIT + 100));
+
+  expect(screen.getByText(/It may have been done/)).toBeTruthy();
+  expect(cancel).toHaveBeenCalled();
+  expect(
+    (screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(false);
+});

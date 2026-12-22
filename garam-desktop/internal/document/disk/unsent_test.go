@@ -131,3 +131,25 @@ func TestUnsent_AnotherAccountFindsNothingOfTheOrganizations(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, own, 1)
 }
+
+func TestUnsent_OrganizationsRecordThatDoesNotOpenIsThrownAwayAndOwnKept(t *testing.T) {
+	s, root := open(t)
+	u := s.Unsent()
+	require.NoError(t, u.KeepFor("sam"))
+	require.NoError(t, u.KeepReply("", "k", "mine"))
+	require.NoError(t, u.KeepReply("acme", "k", "theirs"))
+	record := filepath.Join(root, "unsent-organizations.blob.cw")
+	require.FileExists(t, record)
+	require.NoError(t, os.WriteFile(record, []byte("not sealed by this key"), 0o600))
+	_, err := u.Reply("acme", "k")
+	require.Error(t, err)
+
+	require.NoError(t, u.KeepFor("sam"))
+
+	gone, err := u.Reply("acme", "k")
+	require.NoError(t, err)
+	assert.Empty(t, gone)
+	mine, err := u.Reply("", "k")
+	require.NoError(t, err)
+	assert.Equal(t, "mine", mine)
+}

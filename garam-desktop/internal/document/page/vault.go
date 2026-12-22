@@ -330,6 +330,9 @@ func (v *Vault) PutBlob(name string, data []byte) error {
 	return v.put(name+".blob"+ext, name, "blob", 0, data)
 }
 
+// RemoveBlob forgets a named record, without opening it.
+func (v *Vault) RemoveBlob(name string) error { return v.removeFile(name + ".blob" + ext) }
+
 // Blob opens a named record: fs.ErrNotExist where there is none.
 func (v *Vault) Blob(name string) ([]byte, error) {
 	return v.get(name+".blob"+ext, name, "blob", 0)

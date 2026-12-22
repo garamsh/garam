@@ -287,6 +287,20 @@ function MessageMenu({
   );
 }
 
+// Whether any of the element is on the screen.
+function useVisible(element: Element | null) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!element) return;
+    const watch = new IntersectionObserver((entries) =>
+      setVisible(entries.some((entry) => entry.isIntersecting)),
+    );
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, [element]);
+  return visible;
+}
+
 function TaskCard({
   card,
   refresh,
@@ -298,27 +312,29 @@ function TaskCard({
   const t = useT();
   const port = useEnv().tasks?.port;
   const [open, setOpen] = useState<HTMLElement>();
+  const [button, setButton] = useState<HTMLButtonElement | null>(null);
+  const visible = useVisible(button);
   // As this card or its window last read the task. No title is shown of
-  // one the person may no longer open.
+  // one the person may no longer open, one made here included.
   const [read, setRead] = useState<Seen | "shut" | "unread">();
-  const unknown = !card.listed && !card.made;
-  useEffect(() => {
-    if (!unknown || !port) return;
-    let current = true;
-    port.getTask(card.page).then(
-      (task) => current && setRead(task),
-      (error: unknown) => {
-        if (!current) return;
-        const gone =
-          refusalOf(error) === "denied" ||
-          (error instanceof Error && "status" in error && error.status === 404);
-        setRead(gone ? "shut" : "unread");
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [unknown, port, card.page]);
+  const listed = !!card.listed;
+  const made = !!card.made;
+  // The list reads a listed one; one out of sight is not read.
+  const reread = useCallback(async () => {
+    if (listed || !visible || !port) return;
+    try {
+      setRead(await port.getTask(card.page));
+    } catch (error) {
+      const gone =
+        refusalOf(error) === "denied" ||
+        (error instanceof Error && "status" in error && error.status === 404);
+      // What was last read stands where only this read failed.
+      if (gone) setRead("shut");
+      else if (!made) setRead((was) => was ?? "unread");
+      throw error;
+    }
+  }, [listed, made, visible, port, card.page]);
+  usePolled(reread);
   // The window reads the task again whenever this changes identity.
   const changed = useCallback(
     (task?: Seen) => {
@@ -331,6 +347,7 @@ function TaskCard({
   return (
     <>
       <Button
+        ref={setButton}
         variant="outline"
         className="h-auto max-w-full justify-start gap-2 py-2"
         onClick={(event) => setOpen(event.currentTarget)}

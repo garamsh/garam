@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -21,7 +22,34 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// jsdom lays nothing out, so a test says what is on the screen: all of
+// it unless it says otherwise.
+let inSight = true;
+const watching = new Set<() => void>();
+const scroll = (on: boolean) => {
+  inSight = on;
+  act(() => watching.forEach((tell) => tell()));
+};
+
 beforeEach(() => {
+  inSight = true;
+  watching.clear();
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      tell: () => void;
+      constructor(seen: (entries: { isIntersecting: boolean }[]) => void) {
+        this.tell = () => seen([{ isIntersecting: inSight }]);
+      }
+      observe() {
+        watching.add(this.tell);
+        this.tell();
+      }
+      disconnect() {
+        watching.delete(this.tell);
+      }
+    },
+  );
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -304,5 +332,63 @@ test("a task's window takes a reply where the core keeps comments", async () => 
 
   expect(
     await screen.findByRole("textbox", { name: /comment|reply/i }),
+  ).toBeDefined();
+});
+
+const refusal = (status: number) => new Error("no", { cause: { status } });
+
+test("reads a kept card only while it is on the screen", async () => {
+  inSight = false;
+  const task = vi.fn(async () => made({ org: "acme" }));
+  show("acme", { cards: async () => ({ m7: ["t1"] }), task });
+
+  await screen.findByRole("button", { name: "…" });
+  expect(task).not.toHaveBeenCalled();
+
+  scroll(true);
+
+  expect(
+    await screen.findByRole("button", { name: /Ship the notes/ }),
+  ).toBeDefined();
+});
+
+test("reads again a card that could not be read, with no window", async () => {
+  const task = vi
+    .fn(async () => made({ org: "acme" }))
+    .mockRejectedValueOnce(refusal(500));
+  show("acme", { cards: async () => ({ m7: ["t1"] }), task });
+
+  await screen.findByRole("button", { name: "The task could not be read." });
+
+  expect(
+    await screen.findByRole(
+      "button",
+      { name: /Ship the notes/ },
+      { timeout: 4000 },
+    ),
+  ).toBeDefined();
+});
+
+test("takes the title off a card made here once it may not be opened", async () => {
+  let shut = false;
+  show("acme", {
+    create: async () => made({ origin: "" }),
+    task: async () => {
+      if (shut) throw refusal(403);
+      return made({ org: "acme", origin: "" });
+    },
+  });
+  await makeFromMessage();
+  fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+  await screen.findByRole("button", { name: /Ship the notes.*Your turn/ });
+
+  shut = true;
+
+  expect(
+    await screen.findByRole(
+      "button",
+      { name: "A task you may not open" },
+      { timeout: 4000 },
+    ),
   ).toBeDefined();
 });

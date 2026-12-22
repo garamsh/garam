@@ -1,0 +1,66 @@
+package app_test
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/lib/session"
+	"github.com/garamsh/garam/lib/session/issuertest"
+)
+
+// signedInClient is a client signed in to a server that knows one
+// person, grn:user:u-1, in no organization.
+func signedInClient(t *testing.T) *account.Client {
+	t.Helper()
+	issuer := issuertest.New()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, "/api")
+		switch {
+		case issuertest.Handles(path):
+			issuer.ServeHTTP(w, r)
+		case path == "/v1/me":
+			w.Header().Set("Content-Type", "application/json")
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{"grn": "grn:user:u-1", "nickname": "sam"}))
+		case path == "/v1/orgs":
+			w.Header().Set("Content-Type", "application/json")
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"items": []any{}}))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	path, err := account.SessionPath(t.TempDir())
+	require.NoError(t, err)
+	client := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	shown, err := client.StartSignIn(t.Context())
+	require.NoError(t, err)
+	status, err := issuertest.Approve(srv.Client(), shown.URL)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, status)
+	require.NoError(t, client.FinishSignIn(t.Context()))
+	return client
+}
+
+func TestMe_TellsWhoIsKnownAndAnswersWhereThatFails(t *testing.T) {
+	var told []string
+	service := app.NewAccountServiceWith(signedInClient(t), app.NewNotifyGate(nil, nil), nil, &forgetting{},
+		app.AccountHooks{Known: func(account string) error {
+			told = append(told, account)
+			return errors.New("the record does not open")
+		}})
+
+	person, err := service.Me(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, "grn:user:u-1", person.ID)
+	assert.Equal(t, []string{"grn:user:u-1"}, told)
+}

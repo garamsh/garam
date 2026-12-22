@@ -89,4 +89,23 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "held.readFailed": "대화를 읽지 못했습니다: {reason}",
   "held.noChat": "{sender} · {recipient} 사이에는 아직 대화가 없습니다.",
   "store.waitingCount": "처리를 기다리는 항목 {count}개",
+  "heldTask.assign": "{bot}이(가) {to}에게 태스크를 주려고 합니다",
+  "heldTask.ask": "{bot}이(가) {to}에게 태스크에 대해 물으려고 합니다",
+  "heldTask.noRule": "아직 이 봇이 보내도록 허용한 규칙이 없습니다.",
+  "heldTask.running": "진행 중입니다.",
+  "heldTask.unknown":
+    "만들어졌는지 알 수 없습니다. Cowork에서 확인한 뒤 지우세요.",
+  "heldTask.due": "기한 {due}",
+  "heldTask.question": "질문: {text}",
+  "heldTask.approve": "승인",
+  "heldTask.alwaysRecipient": "{to}에게는 항상 허용",
+  "heldTask.alwaysOrganization": "이 조직 누구에게나 항상 허용",
+  "heldTask.alwaysCovers":
+    "항상 허용하면 이 봇의 태스크뿐 아니라 메일도 허용됩니다.",
+  "heldTask.refuse": "거절",
+  "heldTask.delete": "지우기",
+  "heldTask.noAnswer":
+    "답이 없었습니다. 처리됐을 수 있으니 다시 하기 전에 확인하세요.",
+  "heldTask.approveFailed": "태스크를 승인하지 못했습니다: {reason}",
+  "heldTask.refuseFailed": "태스크를 버리지 못했습니다: {reason}",
 };

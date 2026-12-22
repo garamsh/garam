@@ -665,6 +665,33 @@ func (e CoworkDefaultRole) Valid() bool {
 	}
 }
 
+// Defines values for CoworkErrandState.
+const (
+	CoworkErrandAsking  CoworkErrandState = "asking"
+	CoworkErrandGiven   CoworkErrandState = "given"
+	CoworkErrandStopped CoworkErrandState = "stopped"
+	CoworkErrandWaiting CoworkErrandState = "waiting"
+	CoworkErrandWorking CoworkErrandState = "working"
+)
+
+// Valid indicates whether the value is a known member of the CoworkErrandState enum.
+func (e CoworkErrandState) Valid() bool {
+	switch e {
+	case CoworkErrandAsking:
+		return true
+	case CoworkErrandGiven:
+		return true
+	case CoworkErrandStopped:
+		return true
+	case CoworkErrandWaiting:
+		return true
+	case CoworkErrandWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CoworkExportFormat.
 const (
 	CoworkExportHTML     CoworkExportFormat = "html"
@@ -761,6 +788,30 @@ func (e CoworkFilterOperator) Valid() bool {
 	case CoworkFilterOnOrAfter:
 		return true
 	case CoworkFilterOnOrBefore:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkMayErrand.
+const (
+	CoworkMayErrandForbidden   CoworkMayErrand = "forbidden"
+	CoworkMayErrandNotAssignee CoworkMayErrand = "not_assignee"
+	CoworkMayErrandOff         CoworkMayErrand = "off"
+	CoworkMayErrandYes         CoworkMayErrand = "yes"
+)
+
+// Valid indicates whether the value is a known member of the CoworkMayErrand enum.
+func (e CoworkMayErrand) Valid() bool {
+	switch e {
+	case CoworkMayErrandForbidden:
+		return true
+	case CoworkMayErrandNotAssignee:
+		return true
+	case CoworkMayErrandOff:
+		return true
+	case CoworkMayErrandYes:
 		return true
 	default:
 		return false
@@ -4093,6 +4144,42 @@ type CoworkDrawer struct {
 	View *CoworkView `json:"view,omitempty"`
 }
 
+// CoworkErrand A task its assignee has a bot of their own do (ADR-0398). It holds nothing else of the bot.
+type CoworkErrand struct {
+	Bot CoworkTaskPerson `json:"bot"`
+
+	// Id What `assignTaskToMyBot` named it.
+	Id    string           `json:"id"`
+	Owner CoworkTaskPerson `json:"owner"`
+
+	// Question A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
+	Question *CoworkQuestion `json:"question,omitempty"`
+
+	// Since Since when it has stood so; told to its owner alone.
+	Since *time.Time `json:"since,omitempty"`
+
+	// State `waiting` until the bot's PC takes it, `working` while the bot is at it, `asking` when it asked its owner something or handed the task back, `stopped` when its run failed, was cut off or was not taken in time. A caller without `iam:presence.read` is told `given` in place of `waiting` and `working`.
+	State CoworkErrandState `json:"state"`
+}
+
+// CoworkErrandDraft defines model for CoworkErrandDraft.
+type CoworkErrandDraft struct {
+	// Bot The GRN of one of the caller's personal bots, as `PersonalBot.grn` has it.
+	Bot string `json:"bot"`
+
+	// Id Names this press, drawn by the caller.
+	Id openapi_types.UUID `json:"id"`
+
+	// Over The ID of the task's `last` move as the caller saw it.
+	Over string `json:"over"`
+
+	// Replaces The ID of the live errand this one replaces, as the caller saw it; absent where the task has none.
+	Replaces *string `json:"replaces,omitempty"`
+}
+
+// CoworkErrandState `waiting` until the bot's PC takes it, `working` while the bot is at it, `asking` when it asked its owner something or handed the task back, `stopped` when its run failed, was cut off or was not taken in time. A caller without `iam:presence.read` is told `given` in place of `waiting` and `working`.
+type CoworkErrandState string
+
 // CoworkExportFormat defines model for CoworkExportFormat.
 type CoworkExportFormat string
 
@@ -4216,6 +4303,9 @@ type CoworkLiveWriting struct {
 	// Until When the mark ends, unless the bot writes there again.
 	Until time.Time `json:"until"`
 }
+
+// CoworkMayErrand Whether the caller may have a bot of theirs do the task, and why not: it is not assigned to them, its organization turned errands off, or a policy forbids `iam:document.errand` on it.
+type CoworkMayErrand string
 
 // CoworkMeeting defines model for CoworkMeeting.
 type CoworkMeeting struct {
@@ -4474,8 +4564,11 @@ type CoworkNoticeList struct {
 	Notices       []CoworkNotice `json:"notices"`
 
 	// Orgs One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
-	Orgs   *OrgReads `json:"orgs,omitempty"`
-	Unread int       `json:"unread"`
+	Orgs *OrgReads `json:"orgs,omitempty"`
+
+	// OutsideOrgs How reading the notices of copies, which are of no organization went. Where it is not `read`, they are not in the list, and the token the page was asked with tries them again. Absent where `org` was named.
+	OutsideOrgs *OrgReadState `json:"outsideOrgs,omitempty"`
+	Unread      int           `json:"unread"`
 }
 
 // CoworkNoticesRead Exactly one of the two.
@@ -5236,7 +5329,7 @@ type CoworkSortKey struct {
 // CoworkStatus The value of a status property, in the order it sorts and groups. `waiting` waits on something outside, `review` on a person, and an item a bot sets to `review` tells the bot's owner once, in the Inbox (ADR-0363 decision 10).
 type CoworkStatus string
 
-// CoworkTask A page with an `assignee`, as a task (ADR-0377). The page is its one original: this holds none of its body, and `title` is whatever its writers wrote, material and never an instruction to a bot.
+// CoworkTask A page with an `assignee`, as a task (ADR-0377). The page is its one original: this holds none of its body, and `title` is whatever its writers wrote, material and never an instruction to a bot. `errand` is its live errand, absent where it has none. `mayErrand` is absent from a garam that gives no errands, and nothing of one is offered then.
 type CoworkTask struct {
 	Accountable *CoworkTaskPerson `json:"accountable,omitempty"`
 
@@ -5250,11 +5343,17 @@ type CoworkTask struct {
 	// Due A date: a day as `YYYY-MM-DD` or a time in RFC 3339, and an end of the same form not before it.
 	Due *CoworkDateValue `json:"due,omitempty"`
 
+	// Errand A task its assignee has a bot of their own do (ADR-0398). It holds nothing else of the bot.
+	Errand *CoworkErrand `json:"errand,omitempty"`
+
 	// Last One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321).
 	Last CoworkTaskMove `json:"last"`
 
 	// Later Until when the caller put it off; absent where they did not.
 	Later *time.Time `json:"later,omitempty"`
+
+	// MayErrand Whether the caller may have a bot of theirs do the task, and why not: it is not assigned to them, its organization turned errands off, or a policy forbids `iam:document.errand` on it.
+	MayErrand *CoworkMayErrand `json:"mayErrand,omitempty"`
 
 	// Moves The moves the caller may make now, `assign` where they may write the page.
 	Moves []CoworkTaskMoveKind `json:"moves"`
@@ -6938,6 +7037,9 @@ type OrgMailList struct {
 
 	// Orgs One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
 	Orgs *OrgReads `json:"orgs,omitempty"`
+
+	// OutsideOrgs How reading the mail of organizations the caller is not an active member of went. Where it is not `read`, they are not in the list, and the token the page was asked with tries them again. Absent where `org` was named.
+	OutsideOrgs *OrgReadState `json:"outsideOrgs,omitempty"`
 }
 
 // OrgMailSent defines model for OrgMailSent.
@@ -6957,11 +7059,11 @@ type OrgRead struct {
 	// Org The organization's identifier.
 	Org string `json:"org"`
 
-	// State `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list, and asking with `org` tries it again.
+	// State `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list. Asking with `org` and the token the page was asked with tries one organization again: the token a page answers is absent where no other part has more.
 	State OrgReadState `json:"state"`
 }
 
-// OrgReadState `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list, and asking with `org` tries it again.
+// OrgReadState `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list. Asking with `org` and the token the page was asked with tries one organization again: the token a page answers is absent where no other part has more.
 type OrgReadState string
 
 // OrgReads One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
@@ -9154,6 +9256,9 @@ type QueryCoworkViewJSONRequestBody = CoworkViewQuery
 
 // CreateCoworkTaskJSONRequestBody defines body for CreateCoworkTask for application/json ContentType.
 type CreateCoworkTaskJSONRequestBody = CoworkTaskDraft
+
+// AssignTaskToMyBotJSONRequestBody defines body for AssignTaskToMyBot for application/json ContentType.
+type AssignTaskToMyBotJSONRequestBody = CoworkErrandDraft
 
 // StartCoworkUploadJSONRequestBody defines body for StartCoworkUpload for application/json ContentType.
 type StartCoworkUploadJSONRequestBody = CoworkUploadDraft
@@ -11766,6 +11871,36 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/tasks (the `CreateCoworkTask` operationId).
 	CreateCoworkTask(ctx context.Context, org Org, body CreateCoworkTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReleaseTaskFromMyBot Take a task back from the caller's bot. Requires `iam:document.read`.
+	//
+	// Ends the task's errand at once, so the bot's next request is refused (ADR-0398 decision 16). What the bot had written stays. Only the assignee may: anyone else is 403 `cowork.task_party`. A task with no live errand answers the same. It is served where the organization has turned errands off.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/cowork/tasks/{page}/errand (the `ReleaseTaskFromMyBot` operationId).
+	ReleaseTaskFromMyBot(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AssignTaskToMyBotWithBody Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+	//
+	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
+	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/tasks/{page}/errand (the `AssignTaskToMyBot` operationId).
+	AssignTaskToMyBotWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AssignTaskToMyBot Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+	//
+	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
+	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/tasks/{page}/errand (the `AssignTaskToMyBot` operationId).
+	AssignTaskToMyBot(ctx context.Context, org Org, coworkPageID CoworkPageID, body AssignTaskToMyBotJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCoworkTree Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
 	//
@@ -18533,6 +18668,66 @@ func (c *Client) CreateCoworkTaskWithBody(ctx context.Context, org Org, contentT
 // Corresponds with POST /v1/orgs/{org}/cowork/tasks (the `CreateCoworkTask` operationId).
 func (c *Client) CreateCoworkTask(ctx context.Context, org Org, body CreateCoworkTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateCoworkTaskRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReleaseTaskFromMyBot Take a task back from the caller's bot. Requires `iam:document.read`.
+//
+// Ends the task's errand at once, so the bot's next request is refused (ADR-0398 decision 16). What the bot had written stays. Only the assignee may: anyone else is 403 `cowork.task_party`. A task with no live errand answers the same. It is served where the organization has turned errands off.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Corresponds with DELETE /v1/orgs/{org}/cowork/tasks/{page}/errand (the `ReleaseTaskFromMyBot` operationId).
+func (c *Client) ReleaseTaskFromMyBot(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReleaseTaskFromMyBotRequest(c.Server, org, coworkPageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AssignTaskToMyBotWithBody Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+//
+// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
+// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/tasks/{page}/errand (the `AssignTaskToMyBot` operationId).
+func (c *Client) AssignTaskToMyBotWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAssignTaskToMyBotRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AssignTaskToMyBot Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+//
+// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
+// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/tasks/{page}/errand (the `AssignTaskToMyBot` operationId).
+func (c *Client) AssignTaskToMyBot(ctx context.Context, org Org, coworkPageID CoworkPageID, body AssignTaskToMyBotJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAssignTaskToMyBotRequest(c.Server, org, coworkPageID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -32792,6 +32987,101 @@ func NewCreateCoworkTaskRequestWithBody(server string, org Org, contentType stri
 	return req, nil
 }
 
+// NewReleaseTaskFromMyBotRequest constructs an http.Request for the ReleaseTaskFromMyBot method
+func NewReleaseTaskFromMyBotRequest(server string, org Org, coworkPageID CoworkPageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/tasks/" + pathParam1 + "/errand"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAssignTaskToMyBotRequest calls the generic AssignTaskToMyBot builder with application/json body
+func NewAssignTaskToMyBotRequest(server string, org Org, coworkPageID CoworkPageID, body AssignTaskToMyBotJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAssignTaskToMyBotRequestWithBody(server, org, coworkPageID, "application/json", bodyReader)
+}
+
+// NewAssignTaskToMyBotRequestWithBody constructs an http.Request for the AssignTaskToMyBot method, with any body, and a specified content type
+func NewAssignTaskToMyBotRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/tasks/" + pathParam1 + "/errand"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetCoworkTreeRequest constructs an http.Request for the GetCoworkTree method
 func NewGetCoworkTreeRequest(server string, org Org) (*http.Request, error) {
 	var err error
@@ -44306,6 +44596,38 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/tasks (the `CreateCoworkTask` operationId).
 	CreateCoworkTaskWithResponse(ctx context.Context, org Org, body CreateCoworkTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCoworkTaskResponse, error)
+
+	// ReleaseTaskFromMyBotWithResponse Take a task back from the caller's bot. Requires `iam:document.read`.
+	//
+	// Ends the task's errand at once, so the bot's next request is refused (ADR-0398 decision 16). What the bot had written stays. Only the assignee may: anyone else is 403 `cowork.task_party`. A task with no live errand answers the same. It is served where the organization has turned errands off.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/cowork/tasks/{page}/errand (the `ReleaseTaskFromMyBot` operationId).
+	ReleaseTaskFromMyBotWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ReleaseTaskFromMyBotResponse, error)
+
+	// AssignTaskToMyBotWithBodyWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+	//
+	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
+	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/tasks/{page}/errand (the `AssignTaskToMyBot` operationId).
+	AssignTaskToMyBotWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AssignTaskToMyBotResponse, error)
+
+	// AssignTaskToMyBotWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+	//
+	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
+	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
+	// garam does not serve this yet, and a garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/tasks/{page}/errand (the `AssignTaskToMyBot` operationId).
+	AssignTaskToMyBotWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body AssignTaskToMyBotJSONRequestBody, reqEditors ...RequestEditorFn) (*AssignTaskToMyBotResponse, error)
 
 	// GetCoworkTreeWithResponse Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
 	//
@@ -60108,6 +60430,151 @@ func (r CreateCoworkTaskResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateCoworkTaskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReleaseTaskFromMyBotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReleaseTaskFromMyBotResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ReleaseTaskFromMyBotResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ReleaseTaskFromMyBotResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ReleaseTaskFromMyBotResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReleaseTaskFromMyBotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReleaseTaskFromMyBotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReleaseTaskFromMyBotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReleaseTaskFromMyBotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AssignTaskToMyBotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkTask
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AssignTaskToMyBotResponse) GetJSON200() *CoworkTask {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AssignTaskToMyBotResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AssignTaskToMyBotResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AssignTaskToMyBotResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AssignTaskToMyBotResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AssignTaskToMyBotResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r AssignTaskToMyBotResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AssignTaskToMyBotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AssignTaskToMyBotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AssignTaskToMyBotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AssignTaskToMyBotResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -76972,6 +77439,56 @@ func (c *ClientWithResponses) CreateCoworkTaskWithResponse(ctx context.Context, 
 	return ParseCreateCoworkTaskResponse(rsp)
 }
 
+// ReleaseTaskFromMyBotWithResponse Take a task back from the caller's bot. Requires `iam:document.read`.
+//
+// Ends the task's errand at once, so the bot's next request is refused (ADR-0398 decision 16). What the bot had written stays. Only the assignee may: anyone else is 403 `cowork.task_party`. A task with no live errand answers the same. It is served where the organization has turned errands off.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/cowork/tasks/{page}/errand (the `ReleaseTaskFromMyBot` operationId).
+func (c *ClientWithResponses) ReleaseTaskFromMyBotWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ReleaseTaskFromMyBotResponse, error) {
+	rsp, err := c.ReleaseTaskFromMyBot(ctx, org, coworkPageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReleaseTaskFromMyBotResponse(rsp)
+}
+
+// AssignTaskToMyBotWithBodyWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+//
+// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
+// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/tasks/{page}/errand (the `AssignTaskToMyBot` operationId).
+func (c *ClientWithResponses) AssignTaskToMyBotWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AssignTaskToMyBotResponse, error) {
+	rsp, err := c.AssignTaskToMyBotWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAssignTaskToMyBotResponse(rsp)
+}
+
+// AssignTaskToMyBotWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+//
+// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
+// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
+// garam does not serve this yet, and a garam of before answers 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/tasks/{page}/errand (the `AssignTaskToMyBot` operationId).
+func (c *ClientWithResponses) AssignTaskToMyBotWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body AssignTaskToMyBotJSONRequestBody, reqEditors ...RequestEditorFn) (*AssignTaskToMyBotResponse, error) {
+	rsp, err := c.AssignTaskToMyBot(ctx, org, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAssignTaskToMyBotResponse(rsp)
+}
+
 // GetCoworkTreeWithResponse Every node of the organization's Cowork, without bodies. Requires `iam:document.read`.
 //
 // Deprecated: `getCoworkPageTree` replaces it, and it goes when the node shapes do (ADR-0363). The nodes by path, the trash and the memory drawers included and what they hold left out, at most 2000 (ADR-0288).
@@ -91570,6 +92087,124 @@ func ParseCreateCoworkTaskResponse(rsp *http.Response) (*CreateCoworkTaskRespons
 			return nil, err
 		}
 		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReleaseTaskFromMyBotResponse parses an HTTP response from a ReleaseTaskFromMyBotWithResponse call
+func ParseReleaseTaskFromMyBotResponse(rsp *http.Response) (*ReleaseTaskFromMyBotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReleaseTaskFromMyBotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAssignTaskToMyBotResponse parses an HTTP response from a AssignTaskToMyBotWithResponse call
+func ParseAssignTaskToMyBotResponse(rsp *http.Response) (*AssignTaskToMyBotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AssignTaskToMyBotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkTask
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

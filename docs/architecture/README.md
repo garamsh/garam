@@ -2167,7 +2167,8 @@ ADRs:
   waiting offers, invitations and requests to create a bot; People is
   who is in it; Admin holds an overview, members, groups, bots and
   settings; Settings keeps the person's and this PC's; amends 0261 and
-  0241; accepted (#2808, #2798, #2794)
+  0241; accepted (#2808, #2798, #2794); decision 3's groups under
+  Admin superseded by 0397
 - [0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md)
   — an organization's space has a chat with its registered bots and a
   table of the documents they made; the lists show the organization of a
@@ -2956,6 +2957,11 @@ ADRs:
   an introduction and a name are material, and a name alone is no close
   match; what a policy forbids is not shown or counted; bounds on what a
   bot sends; supersedes 0258 in part; accepted, not built
+- [0397](./adr/0397-the-desktop-keeps-this-pcs-groups-in-settings-and-its-manage-invites-and-confirms-in-dialogs.md)
+  — Settings holds this PC's groups and Manage holds none; members are
+  a table with one menu for each row; an invitation and a removal or
+  handover are dialogs; no column of check boxes; supersedes 0269 in
+  part; accepted
 - [0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
   — the menu's upper group is the person's own and the same whichever
   organization is chosen (Chat, Inbox, My bots, My documents) and its

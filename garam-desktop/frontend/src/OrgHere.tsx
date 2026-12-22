@@ -85,18 +85,22 @@ export function OrgHere({
     );
 
   return (
-    <section aria-label={t("here.title")} className="flex flex-col gap-4">
-      <h2 className="pt-2 text-sm font-semibold text-muted-foreground">
+    <section
+      aria-label={t("here.title")}
+      className="flex shrink-0 flex-col rounded-xl border border-destructive/40 bg-card"
+    >
+      <h2 className="border-b border-destructive/40 px-4 py-3 text-base font-semibold text-danger">
         {t("here.title")}
       </h2>
       {failure && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="px-4 pt-3 text-xs text-danger">
           {failure}
         </p>
       )}
       {/* Leaving is the one button; this PC forgetting the organization
           while the person stays a member waits behind ⋯. */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center justify-end gap-2 p-4">
+        <p className="mr-auto min-w-0 text-sm">{t("here.line")}</p>
         {!left && (
           <Button
             variant="destructive"

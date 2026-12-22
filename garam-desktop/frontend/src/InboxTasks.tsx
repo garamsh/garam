@@ -6,7 +6,7 @@ import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon, ChevronUpIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
-import { sentWhen } from "./ChatList";
+import { sentWhen } from "./sentWhen";
 import type { CoworkCore } from "./cowork";
 import { useFormat, useT } from "./i18n";
 import { Avatar, Row } from "./InboxRow";

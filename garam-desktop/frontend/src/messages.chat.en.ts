@@ -3,12 +3,18 @@
 export const chatEn = {
   "chat.list": "Chat list",
   "chat.new": "New chat",
-  "chat.find": "Find a bot",
   "chat.noMatch": "No bot matches",
   "chat.bots": "Bots",
   "chat.chats": "Chats",
   "chat.working": "Working",
   "chat.orgNone": "No bot of {organization} on this PC yet.",
+  "chat.unread": "{count} unread",
+  "chat.to": "To",
+  "chat.nameBot": "Name a bot",
+  "chat.unpick": "Remove {name}",
+  "chat.cancel": "Cancel",
+  "chat.start": "Start chat",
+  "chat.newAbout": "Choose a bot to chat with.",
   "chat.newBot": "New bot",
   "chat.noneTitle": "No bot to chat with yet",
   "chat.noClaudeCode":
@@ -26,6 +32,7 @@ export const chatEn = {
   "chat.chatsFailed": "Couldn’t read the chats: {reason}",
   "chat.hereFailed": "Couldn’t read who is here: {reason}",
 
+  "transcript.today": "Today",
   "transcript.title": "Conversation",
   "transcript.files": "Files",
   "transcript.said": "{name} said",

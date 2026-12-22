@@ -72,6 +72,8 @@ type Service interface {
 	Exchanged(ctx context.Context, participant string) ([]Mail, error)
 	// MarkRead marks one mail of the participant's inbox read.
 	MarkRead(ctx context.Context, participant, id string) error
+	// MarkChatRead marks read what with chatted to the participant.
+	MarkChatRead(ctx context.Context, participant, with string) error
 
 	// Held answers the messages waiting for the owner.
 	Held(ctx context.Context) ([]Message, error)
@@ -363,6 +365,10 @@ func (s *service) MarkRead(ctx context.Context, participant, id string) error {
 		err = ErrUnknown
 	}
 	return err
+}
+
+func (s *service) MarkChatRead(ctx context.Context, participant, with string) error {
+	return s.repository.ReadChat(ctx, participant, with)
 }
 
 // message is a new Message, sent and starting its own chain. Its ID is

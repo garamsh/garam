@@ -388,9 +388,14 @@ test("pins what needs the owner above a bot's answer in Chat", async () => {
         conversations: async () => [
           {
             with: "bo",
+            unread: 0,
             last: { ...held, id: "c9", sender: "bo", recipient: "owner" },
           },
-          { with: "ada", last: { ...held, sender: "owner", recipient: "ada" } },
+          {
+            with: "ada",
+            unread: 0,
+            last: { ...held, sender: "owner", recipient: "ada" },
+          },
         ],
       })}
       openChat={openChat}

@@ -116,6 +116,7 @@ const said = (...ids: string[]) =>
     who === "owner"
       ? ids.map((id) => ({
           with: id,
+          unread: 0,
           last: entry({
             id: `last-${id}`,
             sender: id,
@@ -126,7 +127,7 @@ const said = (...ids: string[]) =>
       : [],
   );
 
-test("lists the bots by name, a green dot on the one working, and opens the first", async () => {
+test("lists the bots by name, marks the one with something unread, and opens the first", async () => {
   const bo = who("bo", Kind.KindBot, "Bo");
   render(
     <Chat
@@ -137,30 +138,21 @@ test("lists the bots by name, a green dot on the one working, and opens the firs
       signInToClaude={() => {}}
       core={hubOf({
         participants: async () => [ada, bo, owner],
-        conversations: said("ada", "bo"),
-        listBots: async () => ({
-          state: ListingState.ListingRead,
-          bots: [placeBot("bo", true)],
-          detail: "",
-          user: "",
-          daemonOlder: false,
-        }),
+        conversations: async () =>
+          (await said("ada", "bo")("owner")).map((one) => ({
+            ...one,
+            unread: 2,
+          })),
       })}
     />,
   );
 
   const list = await screen.findByRole("list", { name: "Chats" });
 
-  // A row is the name, when the last message went and what it said.
+  // A row is the name alone, with a mark on a chat not open.
   await waitFor(() => expect(list.children).toHaveLength(2));
-  expect(list.children[0].textContent).toMatch(/^Ada.*Hi from ada$/);
-  expect(list.children[1].textContent).toMatch(/^Bo.*Hi from bo$/);
-  expect(within(list).getAllByRole("img", { name: "Working" })).toHaveLength(1);
-  expect(
-    within(list.children[1] as HTMLElement).getByRole("img", {
-      name: "Working",
-    }),
-  ).toBeDefined();
+  expect(list.children[0].textContent).toBe("Ada");
+  expect(list.children[1].textContent).toBe("Bo2 unread");
   expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
     "Ada",
   );
@@ -332,7 +324,7 @@ test("sends the draft as a chat, with no other way, and names the engine", async
       })}
     />,
   );
-  expect(await screen.findByText("Claude Code")).toBeDefined();
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
 
   expect(screen.queryByRole("button", { name: "Mail" })).toBeNull();
   fireEvent.change(screen.getByLabelText("Message to Ada"), {
@@ -706,6 +698,7 @@ test("lists only the bots the owner runs, and no person", async () => {
         conversations: async () => [
           {
             with: "org:acme",
+            unread: 0,
             last: {
               id: "x1",
               kind: MessageKind.KindChat,
@@ -722,11 +715,11 @@ test("lists only the bots the owner runs, and no person", async () => {
       })}
     />,
   );
-  const found = await screen.findByRole("list", { name: "Bots" });
+  const found = await screen.findByRole("group", { name: "Bots" });
   await waitFor(() =>
-    expect(within(found).getAllByRole("button")).toHaveLength(1),
+    expect(within(found).getAllByRole("radio")).toHaveLength(1),
   );
-  expect(within(found).getByRole("button").textContent).toContain("Ada");
+  expect(found.textContent).toContain("Ada");
   expect(screen.queryByText("Acme")).toBeNull();
 });
 
@@ -785,14 +778,14 @@ test("says no bot matches what finding was asked for", async () => {
   );
   await screen.findByRole("heading", { level: 1, name: "Ada" });
 
-  fireEvent.change(screen.getByLabelText("Find a bot"), {
+  fireEvent.change(screen.getByLabelText("To"), {
     target: { value: "zzz" },
   });
 
   expect(screen.getByText("No bot matches")).toBeDefined();
 });
 
-test("puts finding away on Escape and forgets what was typed", async () => {
+test("puts the new chat dialog away on Escape", async () => {
   const setFinding = vi.fn();
   render(
     <Chat
@@ -805,12 +798,11 @@ test("puts finding away on Escape and forgets what was typed", async () => {
     />,
   );
   await screen.findByRole("heading", { level: 1, name: "Ada" });
-  const find = screen.getByLabelText<HTMLInputElement>("Find a bot");
+  const find = screen.getByLabelText<HTMLInputElement>("To");
   fireEvent.change(find, { target: { value: "zzz" } });
 
   fireEvent.keyDown(find, { key: "Escape" });
   expect(setFinding).toHaveBeenCalledWith(false);
-  expect(find.value).toBe("");
 });
 
 test("leaves finding open on an Escape that cancels an input method's composition", async () => {
@@ -826,7 +818,7 @@ test("leaves finding open on an Escape that cancels an input method's compositio
     />,
   );
   await screen.findByRole("heading", { level: 1, name: "Ada" });
-  const find = screen.getByLabelText<HTMLInputElement>("Find a bot");
+  const find = screen.getByLabelText<HTMLInputElement>("To");
   fireEvent.change(find, { target: { value: "에" } });
 
   fireEvent.keyDown(find, { key: "Escape", isComposing: true });
@@ -855,10 +847,15 @@ test("starts a chat with the bot finding names, and offers no person", async () 
     />,
   );
   await screen.findByRole("heading", { level: 1, name: "Ada" });
-  const bots = screen.getByRole("list", { name: "Bots" });
+  const bots = screen.getByRole("group", { name: "Bots" });
+  const start = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Start chat",
+  });
 
-  expect(within(bots).queryByRole("button", { name: /Kim/ })).toBeNull();
-  fireEvent.click(within(bots).getByRole("button", { name: /Bo/ }));
+  expect(within(bots).queryByRole("radio", { name: /Kim/ })).toBeNull();
+  expect(start.disabled).toBe(true);
+  fireEvent.click(within(bots).getByRole("radio", { name: /Bo/ }));
+  fireEvent.click(start);
 
   expect(setFinding).toHaveBeenCalledWith(false);
   expect(

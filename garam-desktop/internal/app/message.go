@@ -285,6 +285,11 @@ func (s *MessageService) MarkRead(ctx context.Context, id string) error {
 	return s.messages.MarkRead(ctx, participant.OwnerID, id)
 }
 
+// MarkChatRead marks read what with chatted to the owner.
+func (s *MessageService) MarkChatRead(ctx context.Context, with string) error {
+	return s.messages.MarkChatRead(ctx, participant.OwnerID, with)
+}
+
 // HeldMessages answers the messages waiting for the owner.
 func (s *MessageService) HeldMessages(ctx context.Context) ([]message.Message, error) {
 	return s.messages.Held(ctx)

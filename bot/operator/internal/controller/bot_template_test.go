@@ -22,7 +22,7 @@ var updateTemplates = flag.Bool("update-templates", false, "rewrite testdata/bot
 func TestApplyStatefulSet_TheTemplateIsThePreviousVersionsByteForByte(t *testing.T) {
 	r := &BotReconciler{
 		Image: "registry.test/bot:v1", Release: "v1",
-		TrustNamespace: "release", TrustConfigMap: "trust", TrustKey: "ca.crt",
+		TrustNamespace: "release", TrustConfigMap: "trust", TrustKey: trustKeyForTest,
 		ConnectorURL: "https://connector.release.svc:8443", Audience: "connector", WorkspaceAudience: "workspace",
 	}
 	bot := &botv1.Bot{ObjectMeta: metav1.ObjectMeta{Name: "writer", Namespace: "work"}}

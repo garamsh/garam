@@ -160,7 +160,7 @@ func TestService_OffersTheTaskToolsToADeclaredBotAlone(t *testing.T) {
 // carry nothing of where garam is reached or of the token it is reached by (garam ADR-0386).
 func TestService_TellsABotWhoItIs(t *testing.T) {
 	held := bots{keeper: {
-		GRN: tasktooltest.Bot, Name: "keeper", Role: "librarian", Organization: "Acme", Cluster: "seoul",
+		GRN: tasktooltest.Bot, Name: keeper.Name, Role: "librarian", Organization: "Acme", Cluster: "seoul",
 	}}
 	s := serve(t, http.NotFoundHandler(), held, &delegation{}, &clock{now: time.Now()})
 
@@ -177,7 +177,7 @@ func TestService_TellsABotWhoItIs(t *testing.T) {
 		assert.NotContains(t, said, private)
 	}
 
-	held[keeper] = bottasks.Bot{GRN: tasktooltest.Bot, Name: "keeper", Role: "editor"}
+	held[keeper] = bottasks.Bot{GRN: tasktooltest.Bot, Name: keeper.Name, Role: "editor"}
 	said, err = s.ControllerInstructions(t.Context(), keeper, bottasks.Tool)
 
 	require.NoError(t, err)

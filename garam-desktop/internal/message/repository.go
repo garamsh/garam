@@ -22,6 +22,9 @@ type Repository interface {
 	// Conversation answers what the two chatted, the results of the
 	// tasks it gave among it, in order, each message with its Files.
 	Conversation(ctx context.Context, a, b string) ([]Entry, error)
+	// AddTaskSend counts what bot sent another in a task at at to its
+	// mail of the hour.
+	AddTaskSend(ctx context.Context, bot string, at time.Time) error
 	// AddToolUse keeps a bot's call of a tool.
 	AddToolUse(ctx context.Context, u ToolUse) error
 	// Events answers the tool uses of the tasks the two chatted, and the answers other bots sent into those tasks' wake

@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -78,6 +79,7 @@ func TestMeetingWakes_WakesWhomAMeetingNamesOnceWhenItStarts(t *testing.T) {
 	assert.Equal(t, participant.OwnerID, sent.sent[0].Sender)
 	assert.Equal(t, "mira", sent.sent[0].Recipient)
 	assert.Contains(t, sent.sent[0].Body, `The meeting "Standup"`)
+	assert.False(t, sent.sent[0].Own, "the hub sent it, and the owner did not write it")
 
 	now = at.Add(3 * time.Minute)
 	require.NoError(t, wakes.Sweep(t.Context()))
@@ -112,4 +114,45 @@ func TestMeetingWakes_JudgesABotsSignInWhenTheMeetingStarts(t *testing.T) {
 	require.NoError(t, wakes.Sweep(t.Context()))
 	require.Len(t, sent.sent, 1)
 	assert.Contains(t, sent.sent[0].Body, `The meeting "Second"`)
+}
+
+// failingOnce is a hub whose bots cannot be read the first time.
+type failingOnce struct {
+	mira
+	failed bool
+}
+
+func (f *failingOnce) List(ctx context.Context) ([]participant.Participant, error) {
+	if !f.failed {
+		f.failed = true
+		return nil, errors.New("the hub is busy")
+	}
+	return f.mira.List(ctx)
+}
+
+// TestMeetingWakes_WakesTheBotsAloneAndLosesNoMeetingToAFailedRead holds
+// that a meeting sends the owner and a name nobody has no chat, and that
+// one that started while the bots could not be read wakes them at the
+// next sweep.
+func TestMeetingWakes_WakesTheBotsAloneAndLosesNoMeetingToAFailedRead(t *testing.T) {
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	s := app.NewCoworkService(store, disk.OpenPins(filepath.Join(t.TempDir(), "pins.json")), func(string, any) {})
+	meetingsDrawer(t, s)
+	at := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	_, err = s.CreateCoworkNode(t.Context(), document.NodeDraft{Parent: "Meetings", Name: "Standup",
+		Schedule: &document.Schedule{Start: at.Add(time.Minute), Attendees: []string{participant.OwnerID, "mira", "gone"}}})
+	require.NoError(t, err)
+	sent := &chats{}
+	now := at
+	everyone := apiKeys{participant.OwnerID: true, "mira": true, "gone": true}
+	wakes := app.NewMeetingWakes(store, sent, &failingOnce{}, everyone, func() time.Time { return now }, nil)
+
+	now = at.Add(2 * time.Minute)
+	require.Error(t, wakes.Sweep(t.Context()))
+	assert.Empty(t, sent.sent)
+	now = at.Add(3 * time.Minute)
+	require.NoError(t, wakes.Sweep(t.Context()))
+	require.Len(t, sent.sent, 1)
+	assert.Equal(t, "mira", sent.sent[0].Recipient)
 }

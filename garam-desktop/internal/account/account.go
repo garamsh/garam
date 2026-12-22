@@ -635,12 +635,30 @@ func identifier(raw string) (string, error) {
 // its last slash.
 func lastSegment(g string) string { return g[strings.LastIndex(g, "/")+1:] }
 
+// refused is a refusal the API answered: the error of its kind that
+// says its detail, with the code and the detail as the API sent them.
+// status is the HTTP status.
+type refused struct {
+	err    errorx.Error
+	status int
+	code   string
+	detail string
+}
+
+// Error, Kind and Unwrap implement errorx.Error.
+func (r refused) Error() string     { return r.err.Error() }
+func (r refused) Kind() errorx.Kind { return r.err.Kind() }
+func (r refused) Unwrap() error     { return r.err }
+
 // refusal reads a refusal the API answered, an RFC 9457 problem, into
 // an error carrying its kind and its detail.
 func refusal(resp *http.Response, body []byte) error {
 	var e platformsdk.Error
 	if json.Unmarshal(body, &e) != nil || e.Detail == nil || *e.Detail == "" {
-		return errorx.New(errorx.KindUnavailable, fmt.Sprintf("the API answered %s", resp.Status))
+		return refused{
+			err:    errorx.New(errorx.KindUnavailable, fmt.Sprintf("the API answered %s", resp.Status)),
+			status: resp.StatusCode, code: text(e.Reason),
+		}
 	}
 	kind := errorx.KindUnknown
 	switch resp.StatusCode {
@@ -659,7 +677,7 @@ func refusal(resp *http.Response, body []byte) error {
 	case http.StatusServiceUnavailable:
 		kind = errorx.KindUnavailable
 	}
-	return errorx.New(kind, *e.Detail)
+	return refused{err: errorx.New(kind, *e.Detail), status: resp.StatusCode, code: text(e.Reason), detail: *e.Detail}
 }
 
 // The environment the app reads, as the CLI reads it.

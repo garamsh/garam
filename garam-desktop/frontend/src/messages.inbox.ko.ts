@@ -18,8 +18,6 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.you": "나",
   "inbox.outside": "이 PC 밖",
   "ask.title": "{name}의 질문",
-  "ask.retry": "다시 시도",
-  "ask.reply": "채팅으로 답하기",
   "ask.register": "신청 보내기",
   "ask.apply":
     "{organization}에 {bot} 봇을 등록 신청할까요? 신청 이름: {name}. 그곳 관리자는 이 SOUL만 읽고 수락하며, 봇의 다른 것은 넘어가지 않습니다.",

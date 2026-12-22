@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
-	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
@@ -28,6 +29,11 @@ type Unattended interface {
 	RunsUnattended(ctx context.Context, bot string) (bool, error)
 }
 
+// Chatter sends the chat that wakes a bot. message.Service is it.
+type Chatter interface {
+	Send(ctx context.Context, d message.Draft) (message.Message, error)
+}
+
 // MeetingWakes wakes, while the app runs, each bot of this PC that a
 // meeting of the personal Cowork names when the meeting starts, by a
 // chat from the owner as an automation's firing is (ADR-0295), where
@@ -36,7 +42,7 @@ type Unattended interface {
 // nothing is kept of what was woken: the sweeps follow each other.
 type MeetingWakes struct {
 	meetings     Meetings
-	chats        bottool.Chatter
+	chats        Chatter
 	participants bottool.Participants
 	runs         Unattended
 	now          func() time.Time
@@ -47,7 +53,7 @@ type MeetingWakes struct {
 // NewMeetingWakes returns the MeetingWakes over the personal Cowork's
 // pages, which wakes the meetings that start from now on.
 func NewMeetingWakes(
-	meetings Meetings, chats bottool.Chatter, participants bottool.Participants, runs Unattended,
+	meetings Meetings, chats Chatter, participants bottool.Participants, runs Unattended,
 	now func() time.Time, sleep place.Sleep,
 ) *MeetingWakes {
 	return &MeetingWakes{
@@ -65,33 +71,67 @@ func (m *MeetingWakes) Run(ctx context.Context, failed func(error)) {
 }
 
 // Sweep wakes whom each meeting that started since the last sweep
-// names. A bot whose sign-in cannot be read is not woken, and the
-// error is answered once the others are.
+// names. A bot whose sign-in cannot be read or whom a chat does not
+// reach is not woken, and the error is answered once the others are.
 func (m *MeetingWakes) Sweep(ctx context.Context) error {
 	now := m.now()
 	meetings, err := m.meetings.Meetings(ctx)
 	if err != nil {
 		return err
 	}
-	var unread []error
+	bots, err := m.bots(ctx)
+	if err != nil {
+		return err
+	}
+	var failed []error
 	for _, mt := range meetings {
 		if !mt.Starts.After(m.since) || mt.Starts.After(now) {
 			continue
 		}
-		var wakes []document.Wake
 		for _, who := range mt.Calls {
-			runs, err := m.runs.RunsUnattended(ctx, who)
-			if err != nil {
-				unread = append(unread, fmt.Errorf("read the sign-in of %s: %w", who, err))
+			if !slices.Contains(bots, who) {
+				continue
 			}
-			if runs {
-				wakes = append(wakes, document.Wake{Who: who, Reason: document.WakeStarts})
+			if err := m.wake(ctx, mt, who); err != nil {
+				failed = append(failed, err)
 			}
 		}
-		bottool.WakePersonal(ctx, m.chats, m.participants, participant.OwnerID, "", document.Node{
-			ID: mt.ID, Name: mt.Title, Path: mt.Path, Type: document.NodeSchedule,
-		}, wakes)
 	}
 	m.since = now
-	return errors.Join(unread...)
+	return errors.Join(failed...)
+}
+
+// bots are the bots of this PC.
+func (m *MeetingWakes) bots(ctx context.Context) ([]string, error) {
+	all, err := m.participants.List(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list the bots a meeting may name: %w", err)
+	}
+	var ids []string
+	for _, p := range all {
+		if p.Kind == participant.KindBot {
+			ids = append(ids, p.ID)
+		}
+	}
+	return ids, nil
+}
+
+// wake chats to bot, as the owner, that mt starts, where it may run
+// with nobody having pressed anything.
+func (m *MeetingWakes) wake(ctx context.Context, mt disk.Meeting, bot string) error {
+	runs, err := m.runs.RunsUnattended(ctx, bot)
+	if err != nil {
+		return fmt.Errorf("read the sign-in of %s: %w", bot, err)
+	}
+	if !runs {
+		return nil
+	}
+	_, err = m.chats.Send(ctx, message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot,
+		Body: fmt.Sprintf("The meeting %q (%s), Cowork node %s, starts now.", mt.Title, mt.Path, mt.ID),
+	})
+	if err != nil {
+		return fmt.Errorf("wake %s for a meeting: %w", bot, err)
+	}
+	return nil
 }

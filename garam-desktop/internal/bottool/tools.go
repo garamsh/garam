@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
@@ -118,7 +119,7 @@ var tools = append([]Tool{
 	},
 	askOwnerTool,
 	applyTool,
-}, slices.Concat(secretTools[:], documentTools[:], coworkTools[:])...)
+}, slices.Concat(secretTools[:], documentTools[:], coworkTools[:], taskToolList())...)
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
 	if refused, ok := s.unallowed(ctx, c); ok {
@@ -170,12 +171,12 @@ func isBoardTool(name string) bool {
 }
 
 // restrictedTools answers the tools a restricted bot is served: the
-// messaging tools, the board's and the Cowork's, which reach its
-// organization's Cowork. It is not served ListParticipants: the names
-// and roles are the owner's.
+// messaging tools, the board's, the Cowork's and the task tools, which
+// reach its organization's Cowork. It is not served ListParticipants:
+// the names and roles are the owner's.
 func restrictedTools() []Tool {
 	list := slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool {
-		return !slices.Contains(messaging, t.Name) && !isCoworkTool(t.Name)
+		return !slices.Contains(messaging, t.Name) && !isCoworkTool(t.Name) && !tasktool.Is(t.Name)
 	})
 	return append(list, boardTools...)
 }
@@ -208,6 +209,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 			// Either bot is served the Cowork's tools, each in its own
 			// Cowork.
 			return coworkAnswer(s.callCowork(ctx, c, limited))
+		case tasktool.Is(c.Name):
+			return coworkAnswer(s.callTask(ctx, c, limited))
 		case limited && !isBoardTool(c.Name):
 			return failed(fmt.Sprintf("the hub does not serve %q to a bot registered with an organization", c.Name))
 		case !limited && isBoardTool(c.Name):
@@ -228,7 +231,7 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	case ListConnectors:
 		value, err = s.listConnectors(ctx, c)
 	case AskOwner:
-		value, err = s.askOwner(ctx, c)
+		return coworkAnswer(s.askOwner(ctx, c))
 	case AskForConnector:
 		value, err = s.askForConnector(ctx, c)
 	case ApplyToRegister:

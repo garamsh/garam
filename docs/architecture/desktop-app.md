@@ -139,8 +139,8 @@ its chats with other bots; its composer takes
 files, sent with the message through `sendWithFiles`, and a Chat or Mail
 choice. Inbox is a pane, beside the message opened, of a mailbox choice (the owner's own, or one
 bot's, read only: opening it marks nothing read and offers no reply),
-the filters All, Needs you and Mail, and the rows of the choices a bot
-asks (Retry, Leave it, Reply in chat; ADR-0281), grant requests,
+the filters All, Needs you and Mail, and the rows of the applications to
+register a bot asks to send (ADR-0335), grant requests,
 held mails and mails; the screen shows the one opened. A held mail is
 allowed once, allowed for good between its two, denied, or left.
 Cowork, in every space
@@ -225,8 +225,9 @@ A bot is talked to in Chat alone
 Its details are one profile panel (`BotProfile.tsx`), opened beside the
 chat by the bot's name in the Chat header and beside the table by a row
 of Bots: its look, name, state and where it runs; Chat, which opens its
-chat; Check tasks now, which sends it the owner's chat with a fixed
-instruction to look at its tasks
+chat; Check tasks now, which sends it a chat with a fixed instruction to
+look at its tasks, none of the owner's own words, so what it gives
+another then is held
 ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)),
 a cluster bot's profile too, and no engine's sign-in holds it back, the
 press being the owner's own; Pause, Resume or Don't pause; in an organization's Bots, its
@@ -673,7 +674,8 @@ keyring, and calls the connectors' servers itself.
   per-page key derived from a 32-byte space key that the Secret Service
   keychain holds as `cowork-space-key/1`, the page ID, column and number
   bound in) in a file named by its ID alone: a page, each of its
-  versions, a file node's bytes, a chat room's log and the share state.
+  versions, a file node's bytes, a chat room's log, the share state
+  and the tasks held for the owner.
   No title, body, property or link is in a file or a file name. At the
   first start the markdown tree of ADR-0290 is read, sealed, read back
   and only then removed; a value with no slot is kept verbatim. With no

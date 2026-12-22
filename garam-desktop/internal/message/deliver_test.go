@@ -150,7 +150,7 @@ func (h *hub) send(t *testing.T, body string) message.Message {
 func (h *hub) ask(t *testing.T, bot, body string) (message.Message, error) {
 	t.Helper()
 	return h.Send(t.Context(), message.Draft{
-		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot, Body: body,
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot, Body: body, Own: true,
 	})
 }
 

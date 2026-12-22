@@ -39,6 +39,8 @@ export type {
     Schedule,
     Share,
     ShareDraft,
+    TaskButton,
+    TaskQuestionDraft,
     Todo,
     TodoRun
 } from "./models.js";

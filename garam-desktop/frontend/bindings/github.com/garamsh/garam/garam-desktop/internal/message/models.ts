@@ -6,24 +6,18 @@
 import * as permission$0 from "../permission/models.js";
 
 /**
- * Ask is a choice a bot asks the owner.
+ * Ask is a bot's ask that the owner send an application. What else a
+ * bot asks its owner it asks in a task (ADR-0377).
  */
 export interface Ask {
     "id": string;
     "bot": string;
-
-    /**
-     * Task is the message of the task the bot asked from, empty for an
-     * ask made outside one.
-     */
-    "task": string;
     "question": string;
     "choices": Choice[] | null;
     "state": AskState;
 
     /**
-     * Offer is the application a register choice sends, absent from
-     * every other ask.
+     * Offer is the application a register choice sends.
      */
     "offer": Offer | null;
 
@@ -52,8 +46,8 @@ export enum AskState {
 };
 
 /**
- * Choice is one way the owner may answer a bot's ask. The set is
- * closed: each is something the core does, not a label the bot writes.
+ * Choice is one way the owner may answer a bot's ask that they send an
+ * application. The set is closed: each is something the core does.
  */
 export enum Choice {
     /**
@@ -64,28 +58,15 @@ export enum Choice {
     /**
      * The choices of an ask.
      *
-     * ChoiceRetry gives the bot the task it asked from again, as the
-     * owner's chat of the same text.
+     * ChoiceRegister sends the application the ask carries to its
+     * organization (ADR-0335).
      */
-    ChoiceRetry = "retry",
+    ChoiceRegister = "register",
 
     /**
      * ChoiceLeave closes the ask and does nothing.
      */
     ChoiceLeave = "leave",
-
-    /**
-     * ChoiceReply closes the ask and leaves the owner to answer in the
-     * chat with the bot, which the screen opens.
-     */
-    ChoiceReply = "reply",
-
-    /**
-     * ChoiceRegister sends the application the ask carries to its
-     * organization (ADR-0335). Only an ask the core made for an offer
-     * offers it: a bot cannot offer it with AskOwner.
-     */
-    ChoiceRegister = "register",
 };
 
 /**

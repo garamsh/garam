@@ -80,6 +80,9 @@ type Update struct {
 	// DownloadURL is the page that offers the release and shows the key
 	// its packages are checked against.
 	DownloadURL string `json:"downloadUrl"`
+	// ViaSystem is true when this PC takes the app's updates from one of
+	// garam's package repositories, so the system update brings them.
+	ViaSystem bool `json:"viaSystem"`
 }
 
 // UpdateService checks garam.sh for a release newer than the running
@@ -88,15 +91,21 @@ type UpdateService struct {
 	current string
 	sources UpdateSources
 	client  *http.Client
+	// viaSystem answers Update.ViaSystem.
+	viaSystem func() bool
 }
 
 // NewUpdateService returns the service for an app of version current,
-// reading the list at sources with client.
-func NewUpdateService(current string, sources UpdateSources, client *http.Client) *UpdateService {
+// reading the list at sources with client. viaSystem says whether the
+// system update brings this app's releases; nil is no.
+func NewUpdateService(current string, sources UpdateSources, client *http.Client, viaSystem func() bool) *UpdateService {
 	if client == nil {
 		client = &http.Client{Timeout: 10 * time.Second}
 	}
-	return &UpdateService{current: current, sources: sources, client: client}
+	if viaSystem == nil {
+		viaSystem = func() bool { return false }
+	}
+	return &UpdateService{current: current, sources: sources, client: client, viaSystem: viaSystem}
 }
 
 // CheckUpdate reads garam.sh's release list and answers whether a newer
@@ -148,6 +157,7 @@ func (s *UpdateService) CheckUpdate(ctx context.Context) (Update, error) {
 		}
 	}
 	found.Latest = best.raw
+	found.ViaSystem = s.viaSystem()
 	found.Available = best.raw != "" && best.after(current)
 	return found, nil
 }

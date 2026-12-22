@@ -20,6 +20,7 @@ const update = (over: Partial<Update> = {}): Update => ({
   latest: "0.1.1",
   available: true,
   downloadUrl: "https://garam.sh/download",
+  viaSystem: false,
   ...over,
 });
 
@@ -147,4 +148,17 @@ it("says nothing when the check fails", async () => {
   await settled(c);
   expect(screen.queryByRole("status")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("says to take a repository's update through the system update and offers no download", async () => {
+  const c = core(async () => update({ viaSystem: true }));
+  render(withCheck(c, <UpdateNotice core={c} />, <Advanced core={c} />));
+  await screen.findByText("garam 0.1.1 is available.");
+  expect(
+    screen.getAllByText("Get it through your system update."),
+  ).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+  expect(
+    screen.queryByText(/key fingerprint shown on the download page/),
+  ).toBeNull();
 });

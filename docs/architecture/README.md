@@ -2745,7 +2745,8 @@ ADRs:
   storage, the one path it overwrites, with a one-minute lifetime and a
   purge; the package ships the public key at
   `/usr/share/garam/packages-key.asc`, which the daemon's flags default
-  to; supersedes 0231 decision 2 in part; accepted
+  to; supersedes 0231 decision 2 in part; accepted; the one overwritten
+  path is superseded in part by 0376
 - [0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)
   — the Cowork screens live in `lib/design/src/cowork/` and reach their
   data through one `CoworkPort` (pages, blocks, live, views, shares,
@@ -2789,3 +2790,12 @@ ADRs:
   organization and the reason; no standing chip or "Checks later"; a
   sender the server did not find in the organization shows a mark and no
   organization; amends 0289 and 0308; accepted
+
+- [0376](./adr/0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)
+  — each release tag publishes apt, dnf and pacman repositories under
+  `garam/apt/`, `garam/rpm/` and `garam/arch/` of the release storage,
+  signed with the packages key; a listing is reused only where it
+  verifies, packages are checked before they are listed, the file a
+  reader starts from goes last, and pacman's database lists the newest
+  alone; the app's update notice names the system update on a PC
+  registered to one; supersedes 0368 decision 3 in part; accepted

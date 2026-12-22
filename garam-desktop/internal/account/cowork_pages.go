@@ -31,6 +31,11 @@ func orgPage(p platformsdk.CoworkPage, order int) (document.CoworkPage, error) {
 	}
 	out.Order = order
 	out.Role = string(p.Access.Role)
+	// The platform words a file's facts its own way.
+	out.File = nil
+	if p.File != nil {
+		out.File = &document.CoworkPageFile{Type: p.File.MediaType, Size: int64(p.File.Bytes)}
+	}
 	return out, nil
 }
 
@@ -63,29 +68,32 @@ func answeredPage(err error, resp *http.Response, body []byte, p *platformsdk.Co
 	return out, err
 }
 
-func (c *Client) orgPageList(ctx context.Context, org string, params platformsdk.ListCoworkPagesParams) ([]document.CoworkPage, error) {
+// orgPageList reads every page of one listing, and says whether the
+// server sent word that it knows drawers.
+func (c *Client) orgPageList(ctx context.Context, org string, params platformsdk.ListCoworkPagesParams) (document.CoworkPageList, error) {
+	out := document.CoworkPageList{Pages: []document.CoworkPage{}}
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
-		return nil, err
+		return out, err
 	}
-	out := []document.CoworkPage{}
 	for {
 		resp, err := api.ListCoworkPagesWithResponse(ctx, org, &params)
 		if err != nil {
-			return nil, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+			return out, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 		}
 		if resp.JSON200 == nil {
-			return nil, refusal(resp.HTTPResponse, resp.Body)
+			return out, refusal(resp.HTTPResponse, resp.Body)
 		}
+		out.Drawers = out.Drawers || knowsDrawers(*resp.JSON200)
 		for _, p := range resp.JSON200.Pages {
 			if p.Reserved != nil {
 				continue
 			}
-			page, err := orgPage(p, len(out)+1)
+			page, err := orgPage(p, len(out.Pages)+1)
 			if err != nil {
-				return nil, err
+				return out, err
 			}
-			out = append(out, page)
+			out.Pages = append(out.Pages, page)
 		}
 		if resp.JSON200.NextPageToken == nil {
 			return out, nil
@@ -94,25 +102,82 @@ func (c *Client) orgPageList(ctx context.Context, org string, params platformsdk
 	}
 }
 
-// OrgPages reads every page outside the trash and the bots' memory, a
-// level at a time, or those in the trash.
-func (c *Client) OrgPages(ctx context.Context, org string, trashed bool) ([]document.CoworkPage, error) {
+func knowsDrawers(l platformsdk.CoworkPageList) bool {
+	return l.Drawers != nil && *l.Drawers
+}
+
+// treeBound is the most pages a server answers as one tree.
+const treeBound = 2000
+
+// orgPageTree reads the pages outside the trash as one tree. It answers
+// false where the tree is not all of them: a server without the route,
+// or one that reached its bound.
+func (c *Client) orgPageTree(ctx context.Context, org string) (document.CoworkPageList, bool, error) {
+	var out document.CoworkPageList
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return out, false, err
+	}
+	resp, err := api.GetCoworkPageTreeWithResponse(ctx, org, &platformsdk.GetCoworkPageTreeParams{})
+	if err != nil {
+		return out, false, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		if resp.StatusCode() == http.StatusNotFound {
+			return out, false, nil
+		}
+		return out, false, refusal(resp.HTTPResponse, resp.Body)
+	}
+	if len(resp.JSON200.Pages) >= treeBound {
+		return out, false, nil
+	}
+	out = document.CoworkPageList{Pages: []document.CoworkPage{}, Drawers: knowsDrawers(*resp.JSON200)}
+	// What is under a reserved page is left out with it: a parent comes
+	// before its children.
+	reserved := map[string]bool{}
+	for _, p := range resp.JSON200.Pages {
+		if p.Reserved != nil || p.Parent != nil && reserved[*p.Parent] {
+			reserved[p.Id] = true
+			continue
+		}
+		page, err := orgPage(p, len(out.Pages)+1)
+		if err != nil {
+			return out, false, err
+		}
+		out.Pages = append(out.Pages, page)
+	}
+	return out, true, nil
+}
+
+// OrgPages reads every page outside the trash and the bots' memory, or
+// those in the trash. Where the server answers no whole tree they are
+// read a level at a time.
+func (c *Client) OrgPages(ctx context.Context, org string, trashed bool) (document.CoworkPageList, error) {
 	if trashed {
 		return c.orgPageList(ctx, org, platformsdk.ListCoworkPagesParams{Trashed: &trashed})
 	}
+	tree, whole, err := c.orgPageTree(ctx, org)
+	if err != nil || whole {
+		return tree, err
+	}
 	out, err := c.orgPageList(ctx, org, platformsdk.ListCoworkPagesParams{})
 	if err != nil {
-		return nil, err
+		return out, err
 	}
-	for i := 0; i < len(out); i++ {
-		parent := out[i].ID
-		kids, err := c.orgPageList(ctx, org, platformsdk.ListCoworkPagesParams{Parent: &parent})
+	for i := 0; i < len(out.Pages); i++ {
+		kids, err := c.OrgPageChildren(ctx, org, out.Pages[i].ID)
 		if err != nil {
-			return nil, err
+			return out, err
 		}
-		out = append(out, kids...)
+		out.Pages = append(out.Pages, kids...)
 	}
 	return out, nil
+}
+
+// OrgPageChildren reads the pages under parent alone, in their order.
+func (c *Client) OrgPageChildren(ctx context.Context, org, parent string) ([]document.CoworkPage, error) {
+	list, err := c.orgPageList(ctx, org, platformsdk.ListCoworkPagesParams{Parent: optional(parent)})
+	return list.Pages, err
 }
 
 // OrgPage reads a page with its body.
@@ -135,6 +200,21 @@ func (c *Client) OrgCreatePage(ctx context.Context, org, parent, after string) (
 		return document.CoworkPage{}, err
 	}
 	resp, err := api.CreateCoworkPageWithResponse(ctx, org, platformsdk.CoworkPageDraft{Parent: optional(parent), After: optional(after)})
+	if err != nil {
+		return answeredPage(err, nil, nil, nil)
+	}
+	return answeredPage(nil, resp.HTTPResponse, resp.Body, resp.JSON201)
+}
+
+// OrgCreateDrawer makes a blank drawer at the top after the sibling
+// after.
+func (c *Client) OrgCreateDrawer(ctx context.Context, org, after string) (document.CoworkPage, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	drawer := true
+	resp, err := api.CreateCoworkPageWithResponse(ctx, org, platformsdk.CoworkPageDraft{Drawer: &drawer, After: optional(after)})
 	if err != nil {
 		return answeredPage(err, nil, nil, nil)
 	}
@@ -321,22 +401,31 @@ func (c *Client) OrgTakeBackPage(ctx context.Context, org, id, who string, since
 }
 
 // OrgQueryPageView answers a page's children as its view of layout
-// filters and sorts them, and in their order where its sheet has no
-// such view or the view is a calendar, which asks for a span.
-func (c *Client) OrgQueryPageView(ctx context.Context, org, id string, layout cowork.Layout) ([]document.CoworkPage, error) {
+// filters and sorts them, or in the order of sort, and in their order
+// where its sheet has no such view and no sort is given, or the view is
+// a calendar, which asks for a span. A sort over a layout the sheet has
+// no view of goes over its first view that is none.
+func (c *Client) OrgQueryPageView(ctx context.Context, org, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error) {
 	page, err := c.OrgPage(ctx, org, id)
 	if err != nil {
 		return nil, err
 	}
 	i := slices.IndexFunc(page.Sheet.Views, func(v cowork.View) bool { return v.Layout == layout })
+	if i < 0 && sort != nil {
+		i = slices.IndexFunc(page.Sheet.Views, func(v cowork.View) bool { return v.Layout != cowork.LayoutCalendar })
+	}
 	if i < 0 || layout == cowork.LayoutCalendar {
-		return c.orgPageList(ctx, org, platformsdk.ListCoworkPagesParams{Parent: &id})
+		return c.OrgPageChildren(ctx, org, id)
 	}
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
 	query := platformsdk.CoworkViewQuery{TimeZone: localZone()}
+	if sort != nil {
+		keys := []platformsdk.CoworkSortKey{{Property: string(sort.Property), Direction: platformsdk.CoworkSortDirection(sort.Direction)}}
+		query.Sort = &keys
+	}
 	out := []document.CoworkPage{}
 	for {
 		resp, err := api.QueryCoworkViewWithResponse(ctx, org, id, page.Sheet.Views[i].ID, query)

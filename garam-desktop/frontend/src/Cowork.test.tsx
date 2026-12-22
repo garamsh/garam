@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import type { FilePort } from "@garam/design/cowork/files/port";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -17,6 +18,7 @@ import {
   DrawerView,
   NodeType,
   RunOutcome,
+  ShareRole,
   TodoStatus,
 } from "./cowork";
 import { LanguageProvider } from "./i18n";
@@ -938,8 +940,10 @@ test("a page one may only read takes no writing", async () => {
   );
   const { get, list } = space.pages;
   space.pages.get = async (id) => ({ ...(await get(id)), role: "view" });
-  space.pages.list = async (trashed) =>
-    (await list(trashed)).map((p) => ({ ...p, role: "view" }));
+  space.pages.list = async (trashed) => {
+    const read = await list(trashed);
+    return { ...read, pages: read.pages.map((p) => ({ ...p, role: "view" })) };
+  };
   show(space, "Acme", "o1");
   fireEvent.click(await row("Readme"));
   await screen.findByText("There.");
@@ -958,8 +962,10 @@ test("a page one may only read is asked of a bot from its ⋯", async () => {
   );
   const { get, list } = space.pages;
   space.pages.get = async (id) => ({ ...(await get(id)), role: "view" });
-  space.pages.list = async (trashed) =>
-    (await list(trashed)).map((p) => ({ ...p, role: "view" }));
+  space.pages.list = async (trashed) => {
+    const read = await list(trashed);
+    return { ...read, pages: read.pages.map((p) => ({ ...p, role: "view" })) };
+  };
   show(space, "Acme", "o1");
   fireEvent.click(await row("Readme"));
   await screen.findByText("There.");
@@ -1189,4 +1195,240 @@ test("the share dialog's link box publishes an organization's page and takes it 
   fireEvent.click(box());
   await waitFor(() => expect(box().checked).toBe(false));
   expect(space.sharings.get("n-Plan")?.publicLink).toBeUndefined();
+});
+
+// The files a space keeps, as a drop reaches it: what was started is
+// recorded, and a finished file becomes a page of its drawer.
+const dropped = (space: ReturnType<typeof fakeCowork>) => {
+  const started: { name: string; parent: string }[] = [];
+  const files = {
+    keepReply: async () => {},
+    readReply: async () => "",
+    dropReply: async () => {},
+    room: async () => ({
+      usable: true,
+      fileLimit: 1 << 20,
+      left: 1 << 20,
+      returning: 0,
+    }),
+    listChildren: async (parent: string) =>
+      (await space.pages.list(false)).pages
+        .filter((p) => p.parent === parent)
+        .map((p) => p.id),
+    movePage: async () => {},
+    startUpload: async ({ name, size, target }) => {
+      started.push({ name, parent: (target as { parent: string }).parent });
+      return { id: name, size, partSize: size, parts: [] };
+    },
+    putPart: async () => {},
+    finishUpload: async (name: string) => {
+      const { parent } = started.find((s) => s.name === name)!;
+      const drawer = space.nodes.find((n) => n.id === parent)!;
+      const made = coworkNode(`${drawer.path}/${name}`, NodeType.NodeFile);
+      space.nodes.push(made);
+      return {
+        page: made.id,
+        name,
+        type: "application/pdf",
+        size: 0,
+        version: 1,
+      };
+    },
+  } as Partial<FilePort> as FilePort;
+  return { files, started };
+};
+
+// A space with a drawer made through the pages' own door, so that it
+// carries the mark the core would give it.
+const withDrawer = async (...nodes: ReturnType<typeof coworkNode>[]) => {
+  const space = fakeCowork(nodes);
+  const drawer = await space.pages.createDrawer(nodes.at(-1)?.id ?? "");
+  await space.pages.change(drawer.id, {
+    title: "Papers",
+    body: null,
+    version: drawer.version,
+  });
+  return { space, drawer: drawer.id };
+};
+
+test("the tree's drawer button makes a drawer at the top, ready to name", async () => {
+  const space = sample();
+  const createDrawer = vi.spyOn(space.pages, "createDrawer");
+  show(space);
+  await row("Readme");
+
+  button("New drawer");
+
+  await waitFor(() => expect(createDrawer).toHaveBeenCalledOnce());
+  const title = await screen.findByRole("textbox", { name: "Title" });
+  await waitFor(() => expect(document.activeElement).toBe(title));
+  expect(await row("Untitled drawer")).toBeTruthy();
+});
+
+test("files dropped on a drawer's row are sent into it, and a folder is said not to be", async () => {
+  const { space, drawer } = await withDrawer(coworkNode("Readme"));
+  const { files, started } = dropped(space);
+  render(
+    <Cowork
+      openLink={openLink}
+      account="grn:user:sam"
+      core={{ coworkSpace: () => space, files: () => files }}
+      space=""
+      title="You"
+    />,
+  );
+
+  const file = new File(["abc"], "scan.pdf");
+  fireEvent.drop(await row("Papers"), {
+    dataTransfer: {
+      types: ["Files"],
+      files: [file],
+      items: [
+        {
+          kind: "file",
+          webkitGetAsEntry: () => ({ isDirectory: false }),
+          getAsFile: () => file,
+        },
+        {
+          kind: "file",
+          webkitGetAsEntry: () => ({ isDirectory: true }),
+          getAsFile: () => null,
+        },
+      ],
+    },
+  });
+
+  await waitFor(() =>
+    expect(started).toEqual([{ name: "scan.pdf", parent: drawer }]),
+  );
+  expect(await screen.findByText("Folders can't be added")).toBeTruthy();
+  // The file is listed by its drawer and left out of the tree.
+  fireEvent.click(await row("Papers"));
+  expect(await screen.findByText("scan.pdf")).toBeTruthy();
+  expect(within(screen.getByRole("tree")).queryByText("scan.pdf")).toBeNull();
+});
+
+test("a row moved out of a shared drawer says what changed and goes back", async () => {
+  const { space, drawer } = await withDrawer(coworkNode("Readme"));
+  const inside = coworkNode("Papers/Minutes");
+  space.nodes.push(inside);
+  await space.setShares(drawer, [
+    { recipient: "grn:acme/iam/user/bob", role: ShareRole.RoleComment },
+  ]);
+  show(space);
+  fireEvent.click(await row("Papers"));
+
+  fireEvent.keyDown(
+    await screen.findByRole("button", { name: "More for Minutes" }),
+    { key: "Enter" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Move…" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Top level" }));
+
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.id === inside.id)?.parent).toBe(""),
+  );
+  expect(
+    await screen.findByText(/Moved\. Access now follows “You”/),
+  ).toBeTruthy();
+  button("Undo");
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.id === inside.id)?.parent).toBe("Papers"),
+  );
+});
+
+test("a drawer's list takes the picked order from the core", async () => {
+  const { space } = await withDrawer(coworkNode("Readme"));
+  space.nodes.push(coworkNode("Papers/Zoo"), coworkNode("Papers/Ant"));
+  const queryView = vi.spyOn(space.pages, "queryView");
+  show(space);
+  fireEvent.click(await row("Papers"));
+  const names = () =>
+    within(screen.getByRole("region", { name: "List" }))
+      .getAllByText(/^(Zoo|Ant)$/)
+      .map((el) => el.textContent);
+  await waitFor(() => expect(names()).toEqual(["Zoo", "Ant"]));
+
+  fireEvent.keyDown(screen.getByRole("button", { name: "Order" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Name" }));
+
+  await waitFor(() => expect(names()).toEqual(["Ant", "Zoo"]));
+  expect(queryView).toHaveBeenCalledWith(expect.any(String), "list", {
+    property: "title",
+    direction: "ascending",
+  });
+});
+
+// The ⋯ of a tree row, opened: its menu.
+const rowMenu = async (name: string) => {
+  const page = within(await row(name));
+  fireEvent.keyDown(page.getByRole("button", { name: "Page menu" }), {
+    key: "Enter",
+  });
+  return screen.findByRole("menu");
+};
+
+test("a space not known to keep drawers offers no way to make one", async () => {
+  const space = sample();
+  const { list } = space.pages;
+  space.pages.list = async (trashed) => ({
+    ...(await list(trashed)),
+    drawers: false,
+  });
+  show(space);
+
+  // Asked before the menu opens, which hides the rest of the screen.
+  await row("Readme");
+  expect(screen.queryByRole("button", { name: "New drawer" })).toBeNull();
+  const menu = await rowMenu("Readme");
+  expect(
+    within(menu).queryByRole("menuitem", { name: "Make it a drawer" }),
+  ).toBeNull();
+});
+
+test("only a page is offered to be made a drawer", async () => {
+  show(
+    fakeCowork([
+      coworkNode("Readme", NodeType.NodePage),
+      coworkNode("Scan.pdf", NodeType.NodeFile),
+    ]),
+  );
+  const offered = { name: "Make it a drawer" };
+
+  const file = await rowMenu("Scan.pdf");
+  expect(within(file).queryByRole("menuitem", offered)).toBeNull();
+  fireEvent.keyDown(file, { key: "Escape" });
+
+  const page = await rowMenu("Readme");
+  expect(within(page).getByRole("menuitem", offered)).toBeTruthy();
+});
+
+test("files sent into a drawer have the pages read once, after the last", async () => {
+  const { space } = await withDrawer(coworkNode("Readme"));
+  const { files, started } = dropped(space);
+  const list = vi.spyOn(space.pages, "list");
+  render(
+    <Cowork
+      openLink={openLink}
+      account="grn:user:sam"
+      core={{ coworkSpace: () => space, files: () => files }}
+      space=""
+      title="You"
+    />,
+  );
+  const drawer = await row("Papers");
+  const before = list.mock.calls.length;
+
+  fireEvent.drop(drawer, {
+    dataTransfer: {
+      types: ["Files"],
+      items: [],
+      files: ["a", "b", "c"].map((name) => new File([name], `${name}.pdf`)),
+    },
+  });
+
+  await waitFor(() => expect(list.mock.calls.length).toBe(before + 1));
+  expect(started).toHaveLength(3);
 });

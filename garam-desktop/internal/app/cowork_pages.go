@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"sync"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -28,7 +29,8 @@ type PageStore interface {
 	NamePageVersion(ctx context.Context, id string, version int, name string) error
 	RevertPage(ctx context.Context, editor, id string, version int, under bool) (document.CoworkPage, error)
 	TakeBackPage(ctx context.Context, editor, id, who string, since int) (document.CoworkPage, error)
-	QueryPageView(ctx context.Context, id string, layout cowork.Layout) ([]document.CoworkPage, error)
+	QueryPageView(ctx context.Context, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error)
+	CreateDrawer(ctx context.Context, author, after string) (document.CoworkPage, error)
 	// Locked is why the Cowork takes no writing, nil where it is open,
 	// Unlock asks the keychain for its key again, and Damaged names the
 	// files that did not open.
@@ -40,7 +42,8 @@ type PageStore interface {
 // OrgPages is an organization's pages as the signed-in person reads and
 // writes them.
 type OrgPages interface {
-	OrgPages(ctx context.Context, org string, trashed bool) ([]document.CoworkPage, error)
+	OrgPages(ctx context.Context, org string, trashed bool) (document.CoworkPageList, error)
+	OrgPageChildren(ctx context.Context, org, parent string) ([]document.CoworkPage, error)
 	OrgPage(ctx context.Context, org, id string) (document.CoworkPage, error)
 	OrgCreatePage(ctx context.Context, org, parent, after string) (document.CoworkPage, error)
 	OrgChangePage(ctx context.Context, org, id string, edit document.CoworkPageEdit) (document.CoworkPage, error)
@@ -53,7 +56,8 @@ type OrgPages interface {
 	OrgNamePageVersion(ctx context.Context, org, id string, version int, name string) error
 	OrgRevertPage(ctx context.Context, org, id string, version int, under bool) (document.CoworkPage, error)
 	OrgTakeBackPage(ctx context.Context, org, id, who string, since int) (document.CoworkPage, error)
-	OrgQueryPageView(ctx context.Context, org, id string, layout cowork.Layout) ([]document.CoworkPage, error)
+	OrgQueryPageView(ctx context.Context, org, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error)
+	OrgCreateDrawer(ctx context.Context, org, after string) (document.CoworkPage, error)
 }
 
 // CoworkPageService is what the page's CoworkPort calls: the pages of
@@ -141,11 +145,22 @@ func (s *CoworkPageService) written(write func() (document.CoworkPage, error)) (
 
 // Pages answers every page of space outside the trash, or those in it,
 // without their bodies.
-func (s *CoworkPageService) Pages(ctx context.Context, space string, trashed bool) ([]document.CoworkPage, error) {
+func (s *CoworkPageService) Pages(ctx context.Context, space string, trashed bool) (document.CoworkPageList, error) {
 	if space == "" {
-		return s.own.Pages(ctx, trashed)
+		pages, err := s.own.Pages(ctx, trashed)
+		return document.CoworkPageList{Pages: pages, Drawers: true}, err
 	}
 	return s.orgs.OrgPages(ctx, space, trashed)
+}
+
+// Children answers the pages under parent alone, in their order,
+// without their bodies.
+func (s *CoworkPageService) Children(ctx context.Context, space, parent string) ([]document.CoworkPage, error) {
+	if space != "" {
+		return s.orgs.OrgPageChildren(ctx, space, parent)
+	}
+	pages, err := s.own.Pages(ctx, false)
+	return slices.DeleteFunc(pages, func(p document.CoworkPage) bool { return p.Parent != parent }), err
 }
 
 // Page answers a page with its body.
@@ -163,6 +178,16 @@ func (s *CoworkPageService) Create(ctx context.Context, space, parent, after str
 	}
 	return s.written(func() (document.CoworkPage, error) {
 		return s.own.CreatePage(ctx, participant.OwnerID, parent, after)
+	})
+}
+
+// CreateDrawer makes a blank drawer at the top after the sibling after.
+func (s *CoworkPageService) CreateDrawer(ctx context.Context, space, after string) (document.CoworkPage, error) {
+	if space != "" {
+		return s.orgs.OrgCreateDrawer(ctx, space, after)
+	}
+	return s.written(func() (document.CoworkPage, error) {
+		return s.own.CreateDrawer(ctx, participant.OwnerID, after)
 	})
 }
 
@@ -271,10 +296,11 @@ func (s *CoworkPageService) TakeBack(ctx context.Context, space, id, who string,
 	})
 }
 
-// QueryView answers a page's children as its view of layout has them.
-func (s *CoworkPageService) QueryView(ctx context.Context, space, id string, layout cowork.Layout) ([]document.CoworkPage, error) {
+// QueryView answers a page's children as its view of layout has them,
+// in the order of sort where one is given.
+func (s *CoworkPageService) QueryView(ctx context.Context, space, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error) {
 	if space == "" {
-		return s.own.QueryPageView(ctx, id, layout)
+		return s.own.QueryPageView(ctx, id, layout, sort)
 	}
-	return s.orgs.OrgQueryPageView(ctx, space, id, layout)
+	return s.orgs.OrgQueryPageView(ctx, space, id, layout, sort)
 }

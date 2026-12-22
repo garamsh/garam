@@ -4773,6 +4773,9 @@ type CoworkPageKind string
 
 // CoworkPageList defines model for CoworkPageList.
 type CoworkPageList struct {
+	// Drawers Sent `true` by a server that knows drawers (ADR-0388). Absent means it is not known whether the server does.
+	Drawers *bool `json:"drawers,omitempty"`
+
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string      `json:"nextPageToken,omitempty"`
 	Pages         []CoworkPage `json:"pages"`

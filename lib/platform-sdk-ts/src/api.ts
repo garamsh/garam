@@ -9241,6 +9241,8 @@ export interface components {
             pages: components["schemas"]["CoworkPage"][];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
+            /** @description Sent `true` by a server that knows drawers (ADR-0388). Absent means it is not known whether the server does. */
+            drawers?: boolean;
         };
         /** @description A new page; every field may be left out. */
         CoworkPageDraft: {

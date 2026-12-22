@@ -96,13 +96,19 @@ func (s *service) sync(ctx context.Context, r Registration) error {
 	return errorx.New(errorx.KindUnavailable, fmt.Sprintf("the organization answered the state %q", remote.State))
 }
 
-// isolate tells the organization how the bot is isolated here when that
-// is not what it was last told. A bot runs on a member's PC, which does
-// not change, so the isolation is all there is to tell.
-func (s *service) isolate(ctx context.Context, r Registration) error {
+// tell tells the organization what of the bot changed on this PC since
+// it was last told: how it is isolated and which AI it runs on. A bot
+// runs on a member's PC, which does not change, so that is all there is
+// to tell. One that cannot be told does not keep the other back.
+func (s *service) tell(ctx context.Context, r Registration, remote Remote) error {
 	if r.Bot == "" || r.State != StateActive {
 		return nil
 	}
+	isolated := s.isolate(ctx, &r)
+	return errors.Join(isolated, s.tellAI(ctx, &r, remote))
+}
+
+func (s *service) isolate(ctx context.Context, r *Registration) error {
 	now, err := s.hub.Isolation(ctx, r.Bot)
 	if err != nil {
 		return err
@@ -114,7 +120,36 @@ func (s *service) isolate(ctx context.Context, r Registration) error {
 		return err
 	}
 	r.Isolation = now
-	return s.repository.Save(ctx, r)
+	return s.repository.Save(ctx, *r)
+}
+
+// tellAI leaves an organization whose server takes no AI yet untold,
+// which is no failure: the next Sync tells it once the server does. Of a
+// bot that is not on this PC it keeps what the organization answers.
+func (s *service) tellAI(ctx context.Context, r *Registration, remote Remote) error {
+	now, err := s.hub.AI(ctx, r.Bot)
+	if err != nil {
+		return err
+	}
+	if now.Engine == "" {
+		if remote.AI.Engine == "" || (remote.AI == r.AI && remote.AIToldAt.Equal(r.AIToldAt)) {
+			return nil
+		}
+		r.AI, r.AIToldAt = remote.AI, remote.AIToldAt
+		return s.repository.Save(ctx, *r)
+	}
+	if now == r.AI {
+		return nil
+	}
+	told, err := s.platform.SetAI(ctx, r.Organization, r.Slug, now)
+	if errors.Is(err, ErrUntold) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	r.AI, r.AIToldAt = now, told
+	return s.repository.Save(ctx, *r)
 }
 
 // activate makes what an accepted registration lacks, in an order that
@@ -156,7 +191,7 @@ func (s *service) activate(ctx context.Context, r Registration, remote Remote) e
 	if err := s.repository.Save(ctx, r); err != nil {
 		return err
 	}
-	return s.isolate(ctx, r)
+	return s.tell(ctx, r, remote)
 }
 
 // unlink ends the registration on this PC. The state goes first, so the

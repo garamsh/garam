@@ -411,6 +411,8 @@ test("opens the screen of the bot a notification names", async () => {
           origin: Origin.OriginFile,
           revision: "",
           role: "",
+          harness: "claude-code",
+          model: "",
           stopped: false,
           stopping: false,
           activity: { finished: [] },

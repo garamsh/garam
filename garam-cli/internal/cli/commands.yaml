@@ -18,6 +18,8 @@ exclude:
   changeMyPassword: the CLI never sees a password, and only a browser session may call it
   watchBot: a server-sent event stream the console renders, not an answer a command prints
   streamCoworkLive: a server-sent event stream the editor renders, not an answer a command prints
+  streamPresence: a server-sent event stream the apps draw, not an answer a command prints
+  reportMyRunner: a PC's word for the bots it runs, which only the app that runs them knows
   getIssuerConfiguration: the OIDC discovery document a service reads, which the CLI never calls (ADR-0141)
   getIssuerKeys: the key set a service verifies tokens against, which the CLI never calls (ADR-0141)
   requestIssuerToken: a registered client's or a service's call at the issuer; the CLI signs in by the device grant and exchanges no token (ADR-0141, ADR-0340)
@@ -59,6 +61,17 @@ names:
   switchOffBot: bots switch-off
   switchOnBot: bots switch-on
   getBotSwitch: bots switch
+
+# The array of an answer that is the table's rows, where it holds more
+# than one. The others are in `-o json`.
+rows:
+  listBotCoworkNotices: notices
+  listBotCoworkTasks: tasks
+  listMyChats: conversations
+  listMyCoworkNotices: notices
+  listMyCoworkTasks: tasks
+  listMyDoneCoworkTasks: tasks
+  listMyOrgMail: mail
 
 # Header parameters the CLI sends with a fixed value.
 headers:

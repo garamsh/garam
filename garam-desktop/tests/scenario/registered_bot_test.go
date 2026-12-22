@@ -53,6 +53,8 @@ type orgServer struct {
 	ended   bool
 	// isolations is each isolation the organization was told, in order.
 	isolations []string
+	// ais is each AI the organization was told, in order.
+	ais []registeredbot.AI
 }
 
 var _ registeredbot.Platform = (*orgServer)(nil)
@@ -119,6 +121,13 @@ func (o *orgServer) SetIsolation(_ context.Context, _, _, isolation string) erro
 	defer o.mu.Unlock()
 	o.isolations = append(o.isolations, isolation)
 	return nil
+}
+
+func (o *orgServer) SetAI(_ context.Context, _, _ string, ai registeredbot.AI) (time.Time, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.ais = append(o.ais, ai)
+	return time.Date(2026, 12, 23, 9, len(o.ais), 0, 0, time.UTC), nil
 }
 
 func (o *orgServer) as(org, slug string) {
@@ -465,6 +474,36 @@ func TestRegisteredBot_TheOrganizationIsToldWhenTheBotsIsolationChangesAndNotAga
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	assert.Equal(t, []string{"on_this_pc"}, org.isolations, "told once, when it changed")
+}
+
+func TestRegisteredBot_TheOrganizationIsToldWhichAIRunsTheBotAndAgainWhenItChanges(t *testing.T) {
+	s, org, _, _ := beginRegistered(t)
+	ctx := t.Context()
+	s.serve(t)
+	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "on_this_pc"})
+	require.NoError(t, err)
+	assert.Empty(t, org.ais, "an offer no bot was made from runs on nothing")
+	org.state = registeredbot.StateActive
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	assert.Equal(t, []registeredbot.AI{{Engine: "claude-code", Company: "Anthropic"}}, org.ais,
+		"told once, and the model is the engine's own")
+
+	list, err := s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	_, err = s.hub.Participants.SetModel(ctx, list[0].Bot, "claude-opus-5-5")
+	require.NoError(t, err)
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+	require.NoError(t, s.hub.Registered.Sync(ctx))
+
+	now := registeredbot.AI{Engine: "claude-code", Company: "Anthropic", Model: "claude-opus-5-5"}
+	require.Len(t, org.ais, 2, "told once more, when it changed")
+	assert.Equal(t, now, org.ais[1])
+	list, err = s.hub.Registered.List(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, now, list[0].AI, "and kept as what the organization knows")
+	assert.True(t, time.Date(2026, 12, 23, 9, 2, 0, 0, time.UTC).Equal(list[0].AIToldAt), "with when garam says it was told")
 }
 
 func TestRegisteredBot_TheOrganizationEndingItIsReadOnTheNextSync(t *testing.T) {

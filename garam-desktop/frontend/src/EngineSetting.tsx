@@ -101,6 +101,7 @@ export function EngineSetting({
           {
             id: current,
             name: current,
+            company: "",
             command: "",
             installed: false,
             signIn: { kind: SignInKind.$zero, command: "" },

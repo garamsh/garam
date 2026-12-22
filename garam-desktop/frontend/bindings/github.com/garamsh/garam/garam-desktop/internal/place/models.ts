@@ -50,6 +50,13 @@ export interface Bot {
      */
     "revision": string;
     "role": string;
+
+    /**
+     * Harness is the engine the Bot declares, and Model its model, empty
+     * where the engine chooses.
+     */
+    "harness": string;
+    "model": string;
     "stopped": boolean;
 
     /**

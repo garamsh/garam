@@ -10,6 +10,7 @@ export type {
     Availability,
     Board,
     Bot,
+    BotAI,
     ChainLink,
     ChatBot,
     FileContent,

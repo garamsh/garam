@@ -751,11 +751,14 @@ export interface paths {
         };
         /**
          * List an organization's groups. Requires the `member` role.
-         * @description Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
+         * @description Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last. Each group's `parent` is what a client draws the tree of groups from, and may be on another page.
          */
         get: operations["listGroups"];
         put?: never;
-        /** Create a group in an organization. Requires the `admin` role. */
+        /**
+         * Create a group in an organization. Requires the `admin` role.
+         * @description Authorized on `iam:group.create` on the organization, and with `parent` on `iam:group.update` on the group it names too. `parent` is refused as `updateGroup` refuses it. A group made without one stands at the top.
+         */
         post: operations["createGroup"];
         delete?: never;
         options?: never;
@@ -774,11 +777,18 @@ export interface paths {
         get: operations["getGroup"];
         put?: never;
         post?: never;
-        /** Delete a group. Requires the `admin` role. */
+        /**
+         * Delete a group. Requires the `admin` role.
+         * @description The groups directly beneath it go to where it stood, under its `parent` or to the top, with everything beneath them, and none is deleted with it.
+         */
         delete: operations["deleteGroup"];
         options?: never;
         head?: never;
-        /** Rename a group. Requires the `admin` role. */
+        /**
+         * Rename a group or move it under another. Requires the `admin` role.
+         * @description Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+         *     A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
+         */
         patch: operations["updateGroup"];
         trace?: never;
     };
@@ -1426,7 +1436,7 @@ export interface paths {
         };
         /**
          * List the signed-in person's personal bots.
-         * @description The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1).
+         * @description The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1). `status` is what the PC that runs it said by `reportMyRunner`, all it does for anyone counted, `offline` where none did in the last 90 seconds; it is told to the owner alone, and is absent until garam serves that route.
          */
         get: operations["listPersonalBots"];
         put?: never;
@@ -1508,6 +1518,56 @@ export interface paths {
          * @description Lets the bot be exchanged for again. Switching on a bot that is on changes nothing. Which bots and who may are as `getBotSwitch` says.
          */
         delete: operations["switchOnBot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/runner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tell what the bots of the caller's PC are doing.
+         * @description One request for every bot of a PC, sent at most once in 2 seconds while something changes and every 30 seconds to say that the PC is still there. The PC is the session's device. garam holds what it said for 90 seconds after its last request, whatever that one carried, so a PC that loses power leaves no bot at work.
+         *
+         *     The PC counts its changes in `revision`. A request with `changes` is the one after the revision garam holds: garam keeps the changes and holds the new revision. The same request sent again changes nothing. Any other revision is not kept. The answer always has the revision garam holds, and where that is not the one the PC sent, the PC sends every bot with `all`, which replaces all that garam had of it. It does so when it starts, too. `all` with no bots is a PC that is quitting: its bots are offline at once.
+         *
+         *     One request holds 1,000 bots. A PC with more sends the first 1,000 with `all`, and the rest as `changes` of the revisions that follow, one request after another without the 2 seconds between. Until the last is kept, the bots still to come are told as `offline`.
+         *
+         *     Of a bot registered with an organization the PC says what it does in that organization's workspace alone, and never what it does for its owner or for another organization. The caller must own a personal bot, and hold `iam:bot.pc-host` on a registered one. A bot that fails this is named in `refused` and the rest is kept (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
+         *
+         *     garam does not serve this yet, and a garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
+         */
+        put: operations["reportMyRunner"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's conversations in every organization.
+         * @description What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
+         *
+         *     Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. garam does not serve this yet, and a garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
+         */
+        get: operations["listMyChats"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1654,6 +1714,26 @@ export interface paths {
          * @description The desktop reports how the bot is isolated, `isolated` or `on_this_pc`. It is shown, never enforced: nothing refuses a bot for it. Allowed while the registration is `requested` or `active`.
          */
         put: operations["setBotIsolation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/registered-bots/{bot}/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set which AI runs a registered bot. Requires being its owner.
+         * @description The desktop reports the engine and the model the bot runs on, when they change. garam keeps it with the time it was told and shows it as the PC's word: it cannot check it, and nothing is decided by it. What the body omits, garam answers as not known. Allowed while the registration is `requested` or `active`.
+         */
+        put: operations["setBotAI"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1819,7 +1899,7 @@ export interface paths {
         get?: never;
         /**
          * Report that a registered bot is online, away or offline. Presents the bot's credential.
-         * @description The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+         * @description The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400. A desktop tells its bots together by `reportMyRunner` once garam serves that, and here until then. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
          */
         put: operations["reportRegisteredBotPresence"];
         post?: never;
@@ -1944,6 +2024,7 @@ export interface paths {
          * Read the mail organizations sent to every member that reached the caller.
          * @description Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
          *     What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
+         *     Once garam reads each organization by itself, organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; until then this is one read of them all, `org` is not read, and `orgs` is absent. `orgs` is to have those the caller is a member of now; the mail of one they left is answered without `org` alone.
          */
         get: operations["listMyOrgMail"];
         put?: never;
@@ -4709,7 +4790,11 @@ export interface paths {
         };
         /**
          * List the caller's open tasks in every organization.
-         * @description The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+         * @description The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+         *
+         *     garam reads every organization as one: one that cannot be read fails the whole answer, `org` is not read, and `orgs` is absent.
+         *
+         *     Once it serves garam-server ADR-0395 decision 7, each organization is read by itself and `orgs` says how each went. One that could not be read then keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
          */
         get: operations["listMyCoworkTasks"];
         put?: never;
@@ -4729,7 +4814,7 @@ export interface paths {
         };
         /**
          * List the caller's tasks that are done, in every organization.
-         * @description The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377).
+         * @description The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says.
          */
         get: operations["listMyDoneCoworkTasks"];
         put?: never;
@@ -4749,7 +4834,7 @@ export interface paths {
         };
         /**
          * List what others' changes in Cowork tell the caller, in every organization.
-         * @description One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379).
+         * @description One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
          */
         get: operations["listMyCoworkNotices"];
         put?: never;
@@ -5123,14 +5208,40 @@ export interface paths {
         };
         /**
          * Who of the organization is online. Requires `iam:presence.read`.
-         * @description The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278).
+         * @description The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278). A person's own bot is in no organization's list; `listPersonalBots` has its status.
+         *
+         *     garam answers every participant to whoever holds `iam:presence.read`, reads no `states`, and sends neither `since` nor `work`. Once it serves garam-server ADR-0395, an entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot. A bot at work is then told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
          */
         get: operations["listPresence"];
         /**
          * Report a participant's status. Requires `iam:presence.report`.
-         * @description Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+         * @description Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
          */
         put: operations["reportPresence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/presence/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow who of the organization is online or at work. Requires `iam:presence.read`.
+         * @description A `text/event-stream` that begins with one `list` event, a `PresenceList` as `listPresence` answers it with `states=working`, and then sends a `change` event, a `PresenceChange`, holding the entries that changed since, gathered for one second. A participant that was not heard from for 90 seconds is such a change. garam writes a comment line every 30 seconds besides, so a caller can tell a quiet stream from one that is cut: one that hears nothing for 90 seconds shows no status. A caller that opens it again begins with a new list.
+         *
+         *     Who may be told of whom is asked when the stream opens and again each minute. An entry the caller may no longer read is named in `gone`, and the stream ends where `iam:presence.read` itself is refused (garam-server ADR-0395).
+         *
+         *     garam does not serve this yet. A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
+         */
+        get: operations["streamPresence"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -6172,6 +6283,13 @@ export interface components {
             grn: string;
             name: string;
             orgGrn: string;
+            /**
+             * @description The GRN of the group this one stands directly under; null at the top, and where the caller may not read that group, which nothing tells apart.
+             * @example grn:acme/iam/group/commerce
+             */
+            parent: string | null;
+            /** @description The names of the groups this one stands under, the top one first; empty at the top. It begins beneath the nearest one the caller may not read, so it is empty wherever `parent` is null. It is to read: it is no address, no operation takes it, and it changes when a group above is moved or renamed. */
+            path: string[];
             roles: components["schemas"]["ScopedRoles"];
             /** @description The roles the team gives its members on the organization and its projects, ordered by resource GRN. */
             grants: components["schemas"]["GroupGrant"][];
@@ -6227,10 +6345,14 @@ export interface components {
         };
         GroupCreate: {
             name: string;
+            /** @description The GRN of the group to make it under; absent or null for the top. */
+            parent?: string | null;
             roles?: components["schemas"]["ScopedRoles"];
         };
         GroupPatch: {
             name?: string;
+            /** @description The GRN of the group to move this one under, or null to move it to the top. Absent, it stays where it is. */
+            parent?: string | null;
             roles?: components["schemas"]["ScopedRoles"];
         };
         Project: {
@@ -6690,6 +6812,7 @@ export interface components {
             provisioningState: components["schemas"]["BotProvisioningState"];
             runtimeState: components["schemas"]["BotRuntimeState"];
             assignment?: components["schemas"]["BotAssignment"];
+            ai?: components["schemas"]["BotAI"];
             /** @description The runtime generation garam last activated for the bot: the most recent activation's, whether it still admits the bot's writes or has since ended — deactivated, superseded, recovered or reassigned. Absent for a bot never activated (ADR-0078). */
             generation?: string;
             /** Format: date-time */
@@ -7132,12 +7255,58 @@ export interface components {
         BotIsolationBody: {
             isolation: components["schemas"]["BotIsolation"];
         };
+        BotAIBody: {
+            /**
+             * @description The engine's identifier, as a bot's declaration names its harness.
+             * @example claude-code
+             */
+            engine: string;
+            /**
+             * @description The company whose models the engine runs. Omitted where it follows the engine's sign-in, which the PC does not read.
+             * @example Anthropic
+             */
+            company?: string;
+            /**
+             * @description The model, as the engine names it. Omitted where the engine chooses.
+             * @example claude-opus-5-5
+             */
+            model?: string;
+        };
+        /** @description Which AI runs a bot. It is shown, and nothing is decided by it. A bot whose AI garam was not told carries none. */
+        BotAI: {
+            /**
+             * @description The engine's identifier, as a bot's declaration names its harness.
+             * @example claude-code
+             */
+            engine: string;
+            /**
+             * @description The company whose models the engine runs. Omitted where it is not known.
+             * @example Anthropic
+             */
+            company?: string;
+            /**
+             * @description The model, as the engine names it. Omitted where the engine chooses.
+             * @example claude-opus-5-5
+             */
+            model?: string;
+            /**
+             * @description `pc` is what the PC the bot runs on told garam, which garam cannot check. `declaration` is read from the bot's declaration and its model route.
+             * @enum {string}
+             */
+            reportedBy: "pc" | "declaration";
+            /**
+             * Format: date-time
+             * @description When garam was told, by garam's clock. Omitted for `declaration`, which is read as it stands.
+             */
+            reportedAt?: string;
+        };
         RegisteredBot: {
             grn: string;
             name: string;
             /** @enum {string} */
             state: "requested" | "active" | "ended";
             isolation?: components["schemas"]["BotIsolation"];
+            ai?: components["schemas"]["BotAI"];
             /** @description That the bot runs on its owner's PC, where the owner and their personal bot can open it. */
             notice?: string;
             /** @description The SOUL text. Only `getBotRegistration` answers it. */
@@ -7179,6 +7348,7 @@ export interface components {
              * @description When the bot was switched off (`switchOffPersonalBot`). Omitted while it is on.
              */
             switchedOffAt?: string;
+            status?: components["schemas"]["PresenceState"];
         };
         PersonalBotList: {
             bots: components["schemas"]["PersonalBot"][];
@@ -7314,6 +7484,7 @@ export interface components {
         };
         OrgMailList: {
             mail: components["schemas"]["OrgMail"][];
+            orgs?: components["schemas"]["OrgReads"];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -7987,20 +8158,80 @@ export interface components {
             /** @description The cover is read at the product's image path. */
             hasImage: boolean;
         };
-        /** @enum {string} */
+        /**
+         * @description What a report of one participant says, `online`, `away` or `offline`.
+         * @enum {string}
+         */
         PresenceStatus: "online" | "away" | "offline";
+        /**
+         * @description What a participant is told to be. `working` is a bot's alone: it has a task in hand and waits for nobody. A bot that waits for a person is `online`.
+         * @enum {string}
+         */
+        PresenceState: "online" | "away" | "offline" | "working";
+        /** @description The page a bot is working on, to a caller who holds `iam:document.read` on that page. Anybody else is told that the bot works and of no page. */
+        PresenceWork: {
+            /** @description The page's ID. */
+            page: string;
+            title: string;
+        };
         PresenceEntry: {
             /** @description The GRN of the member or bot. */
             who: string;
-            status: components["schemas"]["PresenceStatus"];
+            status: components["schemas"]["PresenceState"];
             /**
              * Format: date-time
              * @description When the participant last reported.
              */
             seenAt: string;
+            /**
+             * Format: date-time
+             * @description Since when the status holds. Absent until garam serves garam-server ADR-0395.
+             */
+            since?: string;
+            work?: components["schemas"]["PresenceWork"];
         };
         PresenceList: {
             entries: components["schemas"]["PresenceEntry"][];
+        };
+        /** @description What changed of an organization's statuses, as `streamPresence` sends it. */
+        PresenceChange: {
+            /** @description Each replaces the entry of the same `who`. */
+            entries: components["schemas"]["PresenceEntry"][];
+            /** @description The GRNs of those to be shown no longer: who left, and whom the caller may no longer read, which nothing tells apart. */
+            gone: string[];
+        };
+        /** @description What a bot of the PC is doing. */
+        RunnerBot: {
+            /** @description The bot's GRN. A registered bot's names the organization whose workspace this is of; a personal bot's is under `root`, and is told to its owner alone. */
+            bot: string;
+            status: components["schemas"]["PresenceState"];
+            /** @description The ID of the Cowork page it is working on, with `working` alone. It is kept only where it is a page of the bot's organization. No other word of the work is sent. */
+            page?: string;
+        };
+        RunnerReport: {
+            /**
+             * Format: int64
+             * @description The PC's count of its changes: with `changes`, the count these make it; without, the one it is at.
+             */
+            revision: number;
+            /** @description The bots that changed, or with `all` every bot the PC runs, up to the first 1,000. */
+            changes?: components["schemas"]["RunnerBot"][];
+            /**
+             * @description True where `changes` replaces all that garam has of the PC. A bot that is not among them is no longer run there, or comes in the revisions that follow.
+             * @default false
+             */
+            all: boolean;
+        };
+        RunnerState: {
+            /**
+             * Format: int64
+             * @description The revision garam holds of the PC; 0 where it holds none.
+             */
+            revision: number;
+            /** @description The GRNs of the bots the caller may not report for, whose entries were not kept. */
+            refused: string[];
+            /** @description True where a task that the caller gave to a bot of this PC waits to be taken. garam gives none yet, and answers false. */
+            errands: boolean;
         };
         PresenceReport: {
             status: components["schemas"]["PresenceStatus"];
@@ -8072,6 +8303,48 @@ export interface components {
             last?: components["schemas"]["ChatMessage"];
             unread: number;
         };
+        /** @description How reading one of the caller's own organizations went. */
+        OrgRead: {
+            /** @description The organization's identifier. */
+            org: string;
+            name: string;
+            /**
+             * @description `read` is answered, though it may hold nothing for the caller. `slow` did not answer in time and `unavailable` could not be read; nothing of either is in the list, and asking with `org` tries it again.
+             * @enum {string}
+             */
+            state: "read" | "slow" | "unavailable";
+        };
+        /** @description One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one. */
+        OrgReads: components["schemas"]["OrgRead"][];
+        /** @description A conversation of the caller's, with the organization it is in. */
+        MyChat: {
+            /** @description The organization's identifier. */
+            org: string;
+            orgName: string;
+            /** @description The GRN of the other member or bot, or of the group. */
+            with: string;
+            /** @description Their name in that organization; absent where they have none to show. */
+            withName?: string;
+            group: boolean;
+            last?: components["schemas"]["ChatMessage"];
+            unread: number;
+            /** @description The teams the other one is in, in that organization, by name, of those on which the caller holds `iam:group.read`. The rest are left out and not told of. Empty for a group. */
+            teams: components["schemas"]["MyChatTeam"][];
+            /** @description How many more there are of those on which the caller holds `iam:group.read`. */
+            moreTeams: number;
+        };
+        MyChatTeam: {
+            grn: string;
+            name: string;
+        };
+        MyChatList: {
+            conversations: components["schemas"]["MyChat"][];
+            /** @description How many messages in the conversations of every organization that was read the caller has not read. */
+            unread: number;
+            orgs?: components["schemas"]["OrgReads"];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
         ChatList: {
             conversations: components["schemas"]["Conversation"][];
             /** @description How many messages across all the caller's conversations the caller has not read. */
@@ -8093,6 +8366,7 @@ export interface components {
             instance: string;
             /** @description What the organization calls the instance. */
             instanceName: string;
+            ai?: components["schemas"]["BotAI"];
         };
         ChatBotList: {
             bots: components["schemas"]["ChatBot"][];
@@ -9174,6 +9448,7 @@ export interface components {
         CoworkTaskList: {
             tasks: components["schemas"]["CoworkTask"][];
             counts: components["schemas"]["CoworkTaskCounts"];
+            orgs?: components["schemas"]["OrgReads"];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -9230,6 +9505,7 @@ export interface components {
         CoworkNoticeList: {
             notices: components["schemas"]["CoworkNotice"][];
             unread: number;
+            orgs?: components["schemas"]["OrgReads"];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -9687,6 +9963,8 @@ export interface components {
         personalBot: string;
         /** @description A registered bot's identifier (the last GRN segment). */
         registeredBotSlug: string;
+        /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+        onlyOrg: string;
         /** @description Organization identifier (the last GRN segment). */
         org: string;
         /** @description Group identifier (the last GRN segment). */
@@ -12728,6 +13006,64 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    reportMyRunner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunnerReport"];
+            };
+        };
+        responses: {
+            /** @description What garam holds of the PC. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnerState"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyChats: {
+        parameters: {
+            query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyChatList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listMyBotReplies: {
         parameters: {
             query?: {
@@ -12991,6 +13327,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BotIsolationBody"];
+            };
+        };
+        responses: {
+            /** @description The registration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setBotAI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotAIBody"];
             };
         };
         responses: {
@@ -13323,7 +13694,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Recorded, or turned away by the write floor. */
+            /** @description Recorded. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -13542,6 +13913,8 @@ export interface operations {
     listMyOrgMail: {
         parameters: {
             query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
@@ -13564,6 +13937,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -19046,6 +19420,8 @@ export interface operations {
     listMyCoworkTasks: {
         parameters: {
             query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
@@ -19068,12 +19444,15 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
     listMyDoneCoworkTasks: {
         parameters: {
             query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
                 /** @description Done at or after this time. */
                 from?: string;
                 /** @description Done before this time, which is not before `from`. */
@@ -19100,12 +19479,15 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
     listMyCoworkNotices: {
         parameters: {
             query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
@@ -19128,6 +19510,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -19942,7 +20325,10 @@ export interface operations {
     };
     listPresence: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that and its entry may have `work`. Any other word is 400. garam does not read this yet, and answers as without it. */
+                states?: "working"[];
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -19961,6 +20347,7 @@ export interface operations {
                     "application/json": components["schemas"]["PresenceList"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -19991,6 +20378,33 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    streamPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream, for as long as the caller holds it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

@@ -57,6 +57,21 @@ export interface Bot {
 }
 
 /**
+ * BotAI is which AI runs a bot, as garam answers it (ADR-0394 decision
+ * 19).
+ */
+export interface BotAI {
+    "engine": string;
+
+    /**
+     * Company is empty where it is not known, and Model where the engine
+     * chooses.
+     */
+    "company": string;
+    "model": string;
+}
+
+/**
  * ChainLink is a process of how a product is made, with those that may
  * follow it.
  */
@@ -86,6 +101,11 @@ export interface ChatBot {
      */
     "instance": string;
     "instanceName": string;
+
+    /**
+     * AI is what the bot runs on, nil where garam does not say.
+     */
+    "ai"?: BotAI | null;
 }
 
 /**

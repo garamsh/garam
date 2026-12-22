@@ -39,6 +39,7 @@ import * as ScreenService from "./screenservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as ShopService from "./shopservice.js";
+import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
 export {
     AccountService,
@@ -79,6 +80,7 @@ export {
     SecretService,
     SettingsService,
     ShopService,
+    TeamService,
     UpdateService
 };
 

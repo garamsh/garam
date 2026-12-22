@@ -22,15 +22,16 @@ export function RowMenu({
   readOnly,
 }: {
   item: Page;
-  actions: Pick<CollectionActions, "move" | "trash">;
+  actions: Pick<CollectionActions, "move" | "trash" | "mayWrite">;
   readOnly: boolean;
 }) {
   const { t, files } = useEnv();
   const design = useDesign();
   const [unsaved, setUnsaved] = useState(false);
   const download = item.file && files ? files : undefined;
-  const move = readOnly ? undefined : actions.move;
-  const trash = readOnly ? undefined : actions.trash;
+  const writable = !readOnly && (actions.mayWrite?.(item) ?? true);
+  const move = writable ? actions.move : undefined;
+  const trash = writable ? actions.trash : undefined;
   if (!download && !move && !trash) return null;
   const name = item.title || t("untitled");
   return (

@@ -24,7 +24,7 @@ const sideBySide = (buttons: Choice[]) =>
   buttons.length <= 2 &&
   buttons.every((b) => !b.note && lengthOf(b.label) <= SHORT);
 
-const TONE: Record<Choice["kind"], string> = {
+export const TONE: Record<Choice["kind"], string> = {
   primary:
     "border-transparent dark:border-transparent bg-foreground text-background hover:bg-foreground/85 hover:text-background dark:bg-foreground dark:hover:bg-foreground/85",
   default: "",

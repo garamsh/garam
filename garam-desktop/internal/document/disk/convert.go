@@ -126,7 +126,8 @@ func newSheet(d document.Drawer, old *cowork.Sheet) cowork.Sheet {
 	if len(d.Template) <= cowork.MaxTemplateBytes {
 		sheet.Template = d.Template
 	}
-	return sheet
+	// A node's drawer says nothing of the page's drawer mark.
+	return sheet.Keep(old)
 }
 
 // same says whether two parts of a node are written the same.

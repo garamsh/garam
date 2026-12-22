@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/garamsh/garam/bot/operator/internal/keypins"
 )
 
 // obtain is one call: the credential, the Bot it names, the proof, then the exchange (CRED-2, BOT-1,
@@ -36,7 +38,7 @@ func (s *service) obtain(ctx context.Context, credential, htu string, proofHeade
 	case err != nil:
 		return held.bot, Token{}, proofError{code: codeInvalidProof}
 	}
-	if err := s.credentials.check(held, key.thumbprint, container); err != nil {
+	if err := held.serves(key.thumbprint, container); err != nil {
 		return held.bot, Token{}, err
 	}
 	// The proof's jti is taken only after the limit, so a call the limit refuses records nothing.
@@ -50,7 +52,7 @@ func (s *service) obtain(ctx context.Context, credential, htu string, proofHeade
 	if err != nil {
 		return held.bot, Token{}, err
 	}
-	if err := s.credentials.commit(held, key.thumbprint, container); err != nil {
+	if err := s.credentials.commit(ctx, held, key.thumbprint, container); err != nil {
 		return held.bot, Token{}, err
 	}
 	return held.bot, token, nil
@@ -58,34 +60,34 @@ func (s *service) obtain(ctx context.Context, credential, htu string, proofHeade
 
 // subject is the GRN of the credential's Bot where the connector applied that Bot from a declaration it
 // still holds, in a watched namespace, and the credential is bound to that Bot's Pod under the Bot's
-// ServiceAccount (BOT-1, CRED-2), and the containerID of the Pod's runtime container. It answers errUnknownBot for a Bot the connector did not apply, and
-// errCredential for a credential whose Pod is gone or is not the Bot's.
-func (s *service) subject(ctx context.Context, held claim) (GRN, string, error) {
+// ServiceAccount (BOT-1, CRED-2), and the Pod's runtime container as it runs. It answers errUnknownBot for
+// a Bot the connector did not apply, and errCredential for a credential whose Pod is gone or is not the Bot's.
+func (s *service) subject(ctx context.Context, held claim) (GRN, keypins.Container, error) {
 	bot := held.bot
 	if !s.namespaces[bot.Namespace] {
-		return "", "", fmt.Errorf("%w: %s is not watched", errUnknownBot, bot.Namespace)
+		return "", keypins.Container{}, fmt.Errorf("%w: %s is not watched", errUnknownBot, bot.Namespace)
 	}
 	applied, ok := s.cfg.Bots.Applied(bot)
 	if !ok {
-		return "", "", fmt.Errorf("%w: the connector applied no Bot %s", errUnknownBot, bot)
+		return "", keypins.Container{}, fmt.Errorf("%w: the connector applied no Bot %s", errUnknownBot, bot)
 	}
 	pod, found, err := s.cfg.Pods.Pod(ctx, bot.Namespace, held.bound.Name)
 	switch {
 	case err != nil:
-		return "", "", fmt.Errorf("%w: %w", errUnavailable, err)
+		return "", keypins.Container{}, fmt.Errorf("%w: %w", errUnavailable, err)
 	case !found || pod.UID != held.bound.UID:
-		return "", "", fmt.Errorf("%w: its pod %s/%s is gone", errCredential, bot.Namespace, held.bound.Name)
+		return "", keypins.Container{}, fmt.Errorf("%w: its pod %s/%s is gone", errCredential, bot.Namespace, held.bound.Name)
 	case pod.Deleting:
-		return "", "", fmt.Errorf("%w: its pod %s/%s is being deleted", errCredential, bot.Namespace, held.bound.Name)
+		return "", keypins.Container{}, fmt.Errorf("%w: its pod %s/%s is being deleted", errCredential, bot.Namespace, held.bound.Name)
 	case pod.ServiceAccount != bot.Name || pod.BotUID != applied.UID:
-		return "", "", fmt.Errorf("%w: its pod %s/%s is not the Bot's workload", errCredential, bot.Namespace,
+		return "", keypins.Container{}, fmt.Errorf("%w: its pod %s/%s is not the Bot's workload", errCredential, bot.Namespace,
 			held.bound.Name)
 	}
 	if applied.GRN != "" {
-		return GRN(applied.GRN), pod.Container, nil
+		return GRN(applied.GRN), pod.run(), nil
 	}
 	grn, err := BotGRN(s.cfg.Record, applied.DeclarationID)
-	return grn, pod.Container, err
+	return grn, pod.run(), err
 }
 
 // isProof is a refusal of the proof, which is relayed with the nonce and htu (NONCE-1, BOT-2).

@@ -14,6 +14,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/presence"
 )
@@ -39,7 +40,7 @@ func reporting(t *testing.T, r presence.Report, status int, body string) (string
 	getenv, _ := sessionEnvironment(t, srv.URL)
 	client := fromEnvironment(t, getenv, newRing(true))
 	signIn(t, client, srv)
-	answer, err := account.RegisteredBots{Client: client}.ReportRunner(t.Context(), r)
+	answer, err := app.NewPresenceRunner(account.RegisteredBots{Client: client}).ReportRunner(t.Context(), r)
 	return sent, answer, err
 }
 
@@ -115,7 +116,7 @@ func TestPresence_TheDaemonsSummaryIsSentNowhere(t *testing.T) {
 	bot := oneBusyBot{summary: "a private first line"}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	service := presence.NewService(bot, bot, bot, account.RegisteredBots{Client: client}, nil,
+	service := presence.NewService(bot, bot, bot, app.NewPresenceRunner(account.RegisteredBots{Client: client}), nil,
 		func(context.Context, time.Duration) error { cancel(); return context.Canceled }, time.Now)
 
 	service.Run(ctx, func(err error) { t.Error(err) })

@@ -114,9 +114,9 @@ export const en = {
     "This bot uses this PC’s own {engine} login, as you use it yourself. If you have not signed in yet, run “{command}” on this PC.",
   "settings.notifications": "Notifications",
   "settings.look": "Look and language",
-  "settings.groups": "Groups and leads",
+  "settings.groups": "Groups on this PC",
   "settings.permissions": "Permissions",
-  "settings.computers": "Computers",
+  "settings.computers": "Bot clusters",
   "settings.members": "Members",
   "settings.connectors": "Connectors",
   "settings.advanced": "Advanced",
@@ -221,7 +221,7 @@ export const en = {
   "computers.failed": "Couldn’t read the computers: {reason}",
   "computers.clusters": "Clusters",
   "computers.noClusters":
-    "No cluster yet. Register one on the organization’s Places page on garam.sh.",
+    "No cluster yet. Register one under Bot clusters in the organization’s Connectors on garam.sh.",
   "computers.controlled": "Control address set",
   "computers.notControlled": "No control address",
   "computers.registered": "Registered {date}",
@@ -253,7 +253,7 @@ export const en = {
   "profile.signOut": "Sign out",
   "profile.renameFailed": "Couldn’t change the name: {reason}",
 
-  "here.title": "This PC here",
+  "here.title": "Danger zone",
   "here.leaveOrg": "Remove from this PC",
   "here.leaveAsk": "Remove {name} from this PC?",
   "here.leaveStays": "You stay a member. This PC’s bots and documents stay.",
@@ -266,6 +266,7 @@ export const en = {
   "here.leftNotForgotten":
     "You left {name}, but this PC could not forget it: {reason}. Use ⋯ › “Remove from this PC” to forget it here.",
   "here.more": "More for {name}",
+  "here.line": "Leave this organization",
   "here.cancel": "Cancel",
   "here.leave": "Remove",
 
@@ -283,7 +284,7 @@ export const en = {
   "membership.member": "Member",
 
   "groups.groups": "Groups",
-  "groups.title": "Groups and leads",
+  "groups.title": "Groups on this PC",
   "groups.new": "New group",
   "groups.lead":
     "A group acts through its lead: what it manages or owns is its lead’s to act on.",
@@ -311,7 +312,10 @@ export const en = {
     "Make {name} {role}? What they may do in the organization changes at once.",
   "members.roleConfirm": "Change role",
   "members.you": "You",
-  "members.since": "Since {date}",
+  "members.more": "Menu of {name}",
+  "members.nameColumn": "Name",
+  "members.roleColumn": "Role",
+  "members.actions": "Actions",
   "members.noName": "No name on record",
   "members.remove": "Remove {name}",
   "members.removeAsk":
@@ -321,6 +325,19 @@ export const en = {
   "members.transferAsk":
     "Hand your ownership to {name}? They become an owner and you take the role they hold now. Other owners stay as they are.",
   "members.transferConfirm": "Hand over ownership",
+  "members.all": "All",
+  "members.people": "People",
+  "members.bots": "Bots",
+  "members.invited": "Invited",
+  "members.kinds": "Kind of member",
+  "members.any": "Any",
+  "members.team": "Team",
+  "members.bot": "Bot",
+  "members.none": "No one matches.",
+  "members.retry": "Try again",
+  "members.addToTeam": "Add to a team…",
+  "members.addTitle": "Add {name} to a team",
+  "members.add": "Add",
   "members.cancel": "Cancel",
   "members.readFailed": "Couldn’t read the members: {reason}",
   "members.changeFailed": "Couldn’t change the members: {reason}",

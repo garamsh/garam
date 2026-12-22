@@ -16,7 +16,7 @@ export function Toast({
   dismiss,
 }: {
   done: Undoable;
-  undo: (name: string) => void;
+  undo?: (name: string) => void;
   dismiss: () => void;
 }) {
   const t = useT();
@@ -27,16 +27,18 @@ export function Toast({
   return (
     <div
       role="status"
-      className="fixed bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-4 rounded-xl bg-foreground py-2.5 pr-3 pl-4 text-sm whitespace-nowrap text-background shadow-lg"
+      className="fixed inset-x-4 bottom-4 mx-auto flex w-fit items-center gap-4 rounded-xl bg-foreground py-2.5 pr-3 pl-4 text-sm text-background shadow-lg"
     >
       {done.says}
-      <button
-        type="button"
-        onClick={() => undo(done.name)}
-        className="font-semibold underline-offset-4 hover:underline"
-      >
-        {t("toast.undo")}
-      </button>
+      {undo && (
+        <button
+          type="button"
+          onClick={() => undo(done.name)}
+          className="shrink-0 font-semibold underline-offset-4 hover:underline"
+        >
+          {t("toast.undo")}
+        </button>
+      )}
     </div>
   );
 }

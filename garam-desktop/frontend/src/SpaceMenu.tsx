@@ -150,6 +150,9 @@ export function SpaceMenu({
     const shown = item === current;
     const nests = nesting(item);
     const out = shown && nests && open;
+    // The open list of chats marks the chat chosen, so its row is left
+    // unmarked, and what folds it or starts a chat shows on approach.
+    const quiet = out && item === "chat";
     return (
       <li key={item} className="group/row">
         <div className="relative">
@@ -167,9 +170,8 @@ export function SpaceMenu({
                 "bg-sidebar-accent font-semibold text-sidebar-accent-foreground",
               // A row whose list folds out is marked a step lighter
               // than the list's own chosen row, open or folded.
-              shown &&
-                nests &&
-                "bg-sidebar-accent/60 font-semibold text-sidebar-accent-foreground",
+              shown && nests && "font-semibold text-sidebar-accent-foreground",
+              shown && nests && !quiet && "bg-sidebar-accent/60",
             )}
           >
             <Icon
@@ -183,7 +185,7 @@ export function SpaceMenu({
             {count ? (
               <span
                 aria-label={t(counted, { count })}
-                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground"
+                className="text-xs font-normal text-muted-foreground"
               >
                 {item === "inbox" && yoursPartial ? `${count}+` : count}
               </span>
@@ -197,7 +199,8 @@ export function SpaceMenu({
                 aria-hidden
                 className={cn(
                   "size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,rotate] duration-200 ease-out group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none",
-                  out && "rotate-90 opacity-100",
+                  out && "rotate-90",
+                  out && !quiet && "opacity-100",
                 )}
               />
             )}
@@ -207,6 +210,8 @@ export function SpaceMenu({
               className={cn(
                 "absolute top-1/2 -translate-y-1/2",
                 nests ? "right-7" : "right-1",
+                quiet &&
+                  "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100",
               )}
             >
               {action}
@@ -223,7 +228,14 @@ export function SpaceMenu({
             )}
           >
             <div className="min-h-0 overflow-hidden">
-              <div ref={setSlot} className="pt-0.5 pb-1 pl-4 empty:p-0" />
+              {/* The chat rows span the column and indent themselves. */}
+              <div
+                ref={setSlot}
+                className={cn(
+                  "pt-0.5 pb-1 empty:p-0",
+                  item !== "chat" && "pl-4",
+                )}
+              />
             </div>
           </div>
         )}
@@ -246,11 +258,11 @@ export function SpaceMenu({
     <>
       <p
         aria-hidden
-        className="px-2.5 pb-1 text-xs text-muted-foreground select-none"
+        className="px-2.5 pt-1 pb-1.5 text-xs text-muted-foreground select-none"
       >
         {label}
       </p>
-      <ul aria-label={label} className="flex flex-col gap-0.5">
+      <ul aria-label={label} className="flex flex-col">
         {rows.map(row)}
       </ul>
     </>

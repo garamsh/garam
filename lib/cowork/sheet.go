@@ -22,8 +22,9 @@ const (
 	PropertyNext PropertyID = "next"
 	// PropertyRequestedBy is whoever first gave a task to someone.
 	PropertyRequestedBy PropertyID = "requested_by"
-	// PropertyOrigin names what a task was made from. A client wrote it,
-	// so it is shown as a link only where its keeper checked it.
+	// PropertyOrigin names what a task was made from, as [ParseOrigin]
+	// reads it. A task's moves alone write it, PropertyNext and
+	// PropertyRequestedBy: its keeper refuses them in any other write.
 	PropertyOrigin PropertyID = "origin"
 )
 

@@ -738,6 +738,16 @@ hub decides is how a bot reaches them:
   `CoworkService`; `MeetingWakes` sweeps the tree every 30 seconds and
   wakes the bots a meeting names when it starts, by the owner's chat as
   an automation fires; the platform wakes its own (ADR 0295).
+- **Tasks in the Inbox are decided and not built**
+  ([ADR 0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
+  The wakes on a mention and on an assignment above go with them: a
+  bot looks at its tasks when its owner says so. A meeting's start and
+  an automation run only a bot whose engine runs on an API key, by the
+  daemon's `authKind`; one held is kept and says why. Nine task tools
+  take the place of `add_todo`, `assign_todo` and `finish_todo`, and
+  `ask_owner` asks in a task with buttons of the bot's words, so
+  `owner_asks` goes and an application to register keeps a table of
+  its own.
 
 ## Organizations
 

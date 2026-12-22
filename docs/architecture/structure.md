@@ -72,8 +72,10 @@ edges no workspace file declares.
   - `lib/cowork/`, the rules of a Cowork page the platform and the
     desktop app's personal store both apply: the kinds of a property
     and their checks, a page's sheet, the filter, sort and grouping
-    of its views, and the roles a share names
-    ([ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md));
+    of its views, the roles a share names
+    ([ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)),
+    and a task's stages, moves and questions
+    ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md));
   - `lib/platform-sdk-go/`, the Go client generated from
     `api/openapi.yaml`, with `lib/platform-sdk-go/machine` generated
     from `api/machine.yaml` for a caller of the machine listener;

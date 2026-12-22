@@ -2293,7 +2293,8 @@ ADRs:
   links, each bot keeps its own memory drawer that its owner reads, and
   a mention, an assignment or a meeting's start wakes it; extends 0287
   and 0290, amends 0294; accepted (#2889); decision 6 (the owner
-  answers for a to-do it writes) superseded by 0336
+  answers for a to-do it writes) superseded by 0336, and decision 5's
+  wakes on a mention and an assignment by 0377
 - [0296](./adr/0296-the-desktop-keeps-a-gateway-copy-of-each-http-secret-for-each-bot-given-it-and-hands-the-daemon-mvmds-caller-and-each-bots-bindings.md)
   — the gateway keeps a copy of an HTTP secret for each bot given and
   allowed it, taken back by deleting that copy; a bot on mvmd sends a
@@ -2372,7 +2373,7 @@ ADRs:
   amends 0247 path 1; accepted (#2796)
 - [0281](./adr/0281-a-bot-asks-the-owner-a-choice-and-the-inbox-shows-it-with-the-answers-retry-leave-it-and-reply-in-chat.md)
   — a bot asks the owner a choice (retry, leave it, reply in chat) that
-  the Inbox shows and the core answers; completes 0264; accepted (#2826)
+  the Inbox shows and the core answers; completes 0264; superseded by 0377 (#2826)
 - [0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)
   — a member reads the mail an administrator sent to every member in the
   desktop Inbox, as a notification that only informs, and in a console
@@ -2785,6 +2786,18 @@ ADRs:
   work needs it; supersedes
   0255, 0276, 0279 and 0346 in part; accepted
 
+- [0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
+  — a task is a Cowork page with an `assignee`, in their Inbox as a
+  reference and never a copy; five stages read from five stored
+  statuses, whose turn it is by `next`; one table of moves in
+  `lib/cowork`; a question with the buttons its asker chose is a record
+  that does not change once sent and is answered once; in a body a task
+  is one line that opens in a small window; a task shares its page
+  alone; every organization's tasks and notices in one call, found by an
+  index of GRNs and times; a bot looks in its Inbox when its owner says
+  so, no task or mention wakes it, and a subscription bot runs nothing
+  by itself; supersedes 0281 and 0295 decision 5 in part, amends 0320
+  and 0335; accepted, not built
 - [0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)
   — a desktop Inbox row is the title and time over the sender, their
   organization and the reason; no standing chip or "Checks later"; a

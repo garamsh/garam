@@ -3867,7 +3867,7 @@ export interface paths {
         head?: never;
         /**
          * Set or clear some of a page's values. Requires `iam:document.write`.
-         * @description Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363).
+         * @description Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it. `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
          */
         patch: operations["setCoworkPageProperties"];
         trace?: never;
@@ -4252,6 +4252,194 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/cowork/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a task and give it to someone. Requires `iam:document.write`.
+         * @description Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+         */
+        post: operations["createCoworkTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read where a task stands. Requires `iam:document.read`.
+         * @description What a card in a chat and the head of a task's page show: the task as it stands for the caller, with the moves they may make. A page nobody is assigned to is 400 `cowork.task` (ADR-0377).
+         */
+        get: operations["getCoworkTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the tasks a page's body links to. Requires `iam:document.read`.
+         * @description The tasks the page's body names as `node:` links, as they stand for the caller, at most 200 in the order they are first named: what the lines of tasks in a body draw, read once for the body. A link to a page that is no task is left out, and so is one to a task the caller may not read, whose title, status and assignee are not told; a client draws that line as a page they may not open. A body keeps no title in a task's line (`[](node:<page>)`), so this is where the title comes from (ADR-0377).
+         */
+        get: operations["listCoworkPageTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a page's questions and their answers. Requires `iam:document.read`.
+         * @description Every question asked with the page's task, the first first, the answered and the withdrawn included, whether or not the body still has its line. The body holds only where one is drawn, as `[](question:<id>)` on a line of its own: taking the line out, moving it or copying it changes no question, and a line naming a question of another page draws nothing. A question is made by `createCoworkTask` and `moveCoworkTask` alone, and no operation changes one (ADR-0377).
+         */
+        get: operations["listCoworkQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/questions/{question}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a question of a task. Requires `iam:document.read`.
+         * @description Keeps the caller's answer to one question, once: who, when, and the button or the words. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `cowork.task_party`, a bot with its owner's task included, since a bot answers as itself. Reading the page is enough. A question that has its answer is 409 `cowork.answered` with the question and that answer, and one taken back is 409 `cowork.question_withdrawn`. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requested_by`, in `review`, or to whoever asked where the caller is `requested_by`. An answer runs nothing and wakes no bot (ADR-0377).
+         */
+        post: operations["answerCoworkQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/questions/{question}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back a question nobody answered. Requires `iam:document.write`.
+         * @description Takes back a question the caller asked, which is how one sent by mistake is put right: withdraw it and ask again. It stays among the page's questions as withdrawn. Anyone but whoever asked it is 403 `cowork.task_party`, and one that has its answer is 409 `cowork.answered`. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands (ADR-0377).
+         */
+        post: operations["withdrawCoworkQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/task/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what happened to a task. Requires `iam:document.read`.
+         * @description Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A status or an assignee set in the page's properties is a move too, `assign`, `unassign` or `change`. What was written in the page's body is in its versions (ADR-0377).
+         */
+        get: operations["listCoworkTaskMoves"];
+        put?: never;
+        /**
+         * Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
+         * @description Makes one move on a task (ADR-0377). Beside the permission the task's own rule says whose move it is, and another party's is 403 `cowork.task_party`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee or whoever asked for the task makes `finish` and `reopen`; any writer makes `assign`, which follows `createCoworkTask` on who may be given the page. `accountable` counts as whoever asked for the task. An `ask`, and an `assign` that has one, sends its question in the one request, kept and put in the body as `createCoworkTask` does; `answerCoworkQuestion` answers it. Any move out of `review` withdraws what the assignee asked and nobody answered. An `ask` that names nobody and a `return` go to `requested_by`; an ask of someone who may not read the page gives them view on that page alone where the caller holds `iam:document.manage`, and is refused 403 `cowork.task_unshared` otherwise. `over` is the last move the caller saw: a task moved since is 409 `cowork.task_moved`, and an edit of the page's body is no move. A move the task's status does not take is 400 `cowork.task_move`. No move wakes a bot.
+         */
+        post: operations["moveCoworkTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/cowork/pages/{page}/task/later": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a task off for the caller until a time. Requires `iam:document.read`.
+         * @description Leaves the task out of the caller's `yours` count until `until`, and changes nothing for anyone else and nothing of the task. It ends at that time, or at the first move someone else makes. A time that has passed, or is more than a year away, is 400. Only the time is kept (ADR-0377).
+         */
+        put: operations["deferCoworkTask"];
+        post?: never;
+        /**
+         * Take back putting a task off. Requires `iam:document.read`.
+         * @description The task counts as the caller's turn again where it is. One that was not put off answers the same (ADR-0377).
+         */
+        delete: operations["resumeCoworkTask"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/registered-bots/{bot}/cowork/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the tasks in a registered bot's Inbox. Requires `iam:document.read`.
+         * @description The tasks of the organization that name the bot as `assignee`, `next` or `requested_by`, as they stand for the bot, ordered as `listMyCoworkTasks` orders them; with `done`, the ones that are done, the latest first. At most 100 to a page. The bot reads it with its own credential and its owner with a session, and it is not found for anyone else. A page either of the two may not read is left out. Reading it takes nothing up and marks nothing (ADR-0377).
+         */
+        get: operations["listBotCoworkTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/cowork/memory-pages/{bot}": {
         parameters: {
             query?: never;
@@ -4314,6 +4502,86 @@ export interface paths {
          * @description Appends the run to the page's runs as a version of kind `run`, the bot its editor; a page keeps its last 50 runs. Only the bot the page's `assignee` names records one, and a page in the trash takes none. The page's `accountable` stays as it is (ADR-0294, ADR-0336, ADR-0363).
          */
         post: operations["recordCoworkPageRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/cowork/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's open tasks in every organization.
+         * @description The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. An organization this session may not reach is left out. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
+         */
+        get: operations["listMyCoworkTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/cowork/tasks/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's tasks that are done, in every organization.
+         * @description The tasks `listMyCoworkTasks` would name that are done, the latest done first, at most 100 to a page, each with `answer`, the last answer given on it. `from` and `to` keep the ones done in that span; a client groups them by day in its own time zone. `counts` is of the whole list in the span. `reopen` of `moveCoworkTask` opens one again (ADR-0377).
+         */
+        get: operations["listMyDoneCoworkTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/cowork/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what others' changes in Cowork tell the caller, in every organization.
+         * @description One notice for each page the caller may read, its latest, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice. `unread` is of the whole list. A notice names its page and holds none of its words (ADR-0377).
+         */
+        get: operations["listMyCoworkNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/cowork/notices/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark notices read.
+         * @description Marks the caller's notices named in `ids`, or every one up to and including `upTo`. A page that changes again tells the caller anew under another ID, which stays unread. An ID that is not one of the caller's notices is passed over, since a newer notice may have taken its place (ADR-0377).
+         */
+        post: operations["readMyCoworkNotices"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7861,6 +8129,11 @@ export interface components {
             /** @description The person's or the registered bot's GRN. */
             recipient: string;
             role?: components["schemas"]["CoworkShareRole"];
+            /**
+             * @description Shares this page and none of the pages under it, which giving a task does (ADR-0377). `manage` is refused with it.
+             * @default false
+             */
+            pageOnly: boolean;
         };
         CoworkShareList: {
             shares: components["schemas"]["CoworkShareDraft"][];
@@ -7875,6 +8148,8 @@ export interface components {
             name: string;
             bot: boolean;
             role: components["schemas"]["CoworkShareRole"];
+            /** @description Whether it reaches this page and none of the pages under it; absent is false. */
+            pageOnly?: boolean;
             /** @description Who shared it. */
             by: string;
             /** Format: date-time */
@@ -8046,7 +8321,7 @@ export interface components {
             /** @description Makes a date a day or a range of days, never a time; only a date has it. */
             day?: boolean;
         };
-        /** @description A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). */
+        /** @description A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377). */
         CoworkPropertyValues: {
             [key: string]: unknown;
         };
@@ -8244,6 +8519,221 @@ export interface components {
             entries: components["schemas"]["CoworkAgendaEntry"][];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
+        };
+        /**
+         * @description Where a task stands for whoever reads it, worked out from the page's values and stored nowhere (ADR-0377): `yours` where its turn is the reader's, as the assignee of a `planned` one or the `next` of one in `review`; `delivered` for another's `planned` one, `doing`, `waiting` for a `waiting` one and for a `review` on someone else, and `done`.
+         * @enum {string}
+         */
+        CoworkTaskStage: "yours" | "delivered" | "doing" | "waiting" | "done";
+        /**
+         * @description A step on a task and the status it leaves: `assign` (`planned`, or `done` as it was), `take` (`doing`), `progress` (`doing`), `wait` (`waiting`), `ask` (`review`), `return` (`review`), `finish` (`done`) and `reopen` (`planned`) (ADR-0377).
+         * @enum {string}
+         */
+        CoworkTaskMoveKind: "assign" | "take" | "progress" | "wait" | "ask" | "return" | "finish" | "reopen";
+        /**
+         * @description How much a button stands out. Its colour is the screen's.
+         * @enum {string}
+         */
+        CoworkButtonKind: "primary" | "default" | "danger";
+        /** @description An answer a question offers. It picks that answer and does nothing else: it holds no command and no link. */
+        CoworkButton: {
+            /** @description On one line, and no other button's of the question. */
+            label: string;
+            kind: components["schemas"]["CoworkButtonKind"];
+            note?: string;
+        };
+        /** @description A question as it is sent; it does not change after. It may always be answered in other words than its buttons (ADR-0377). */
+        CoworkQuestionDraft: {
+            text: string;
+            /** @description In the order they are drawn, at most one of them `primary`. */
+            buttons?: components["schemas"]["CoworkButton"][];
+        };
+        /** @description A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321). */
+        CoworkQuestion: {
+            id: string;
+            text: string;
+            buttons: components["schemas"]["CoworkButton"][];
+            by: components["schemas"]["CoworkTaskPerson"];
+            /** Format: date-time */
+            at: string;
+            /** @description Whether it is open and the caller may answer it now. */
+            yours: boolean;
+            /**
+             * Format: date-time
+             * @description When it was taken back; absent on one that was not.
+             */
+            withdrawnAt?: string;
+            answer?: components["schemas"]["CoworkAnswer"];
+        };
+        /** @description The one answer to a question: `button` and `label`, or `words`. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321). */
+        CoworkAnswer: {
+            /** @description The place of the button pressed, from 0. */
+            button?: number;
+            /** @description What that button says. */
+            label?: string;
+            words?: string;
+            by: components["schemas"]["CoworkTaskPerson"];
+            /** Format: date-time */
+            at: string;
+        };
+        CoworkQuestionList: {
+            questions: components["schemas"]["CoworkQuestion"][];
+        };
+        /** @description Exactly one of the two. */
+        CoworkAnswerDraft: {
+            /** @description The place of the button pressed, from 0. */
+            button?: number;
+            words?: string;
+        };
+        /** @description The refusal, and the question as it stands, with its answer where it has one. */
+        CoworkQuestionConflict: components["schemas"]["Error"] & {
+            question?: components["schemas"]["CoworkQuestion"];
+        };
+        CoworkPageTasks: {
+            tasks: components["schemas"]["CoworkTask"][];
+        };
+        CoworkTaskPerson: {
+            /** @description The person's or the registered bot's GRN. */
+            id: string;
+            /** @description Their nickname or the bot's name, empty where neither is kept. */
+            name: string;
+            bot: boolean;
+        };
+        /** @description One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321). */
+        CoworkTaskMove: {
+            id: string;
+            /**
+             * @description A `CoworkTaskMoveKind`; `answer` for `answerCoworkQuestion`; `withdraw` for `withdrawCoworkQuestion`; or, for values set in the page's properties or by a revert, `unassign` where the assignee was taken off and `change` for any other.
+             * @enum {string}
+             */
+            move: "assign" | "take" | "progress" | "wait" | "ask" | "answer" | "withdraw" | "return" | "finish" | "reopen" | "unassign" | "change";
+            by: components["schemas"]["CoworkTaskPerson"];
+            /** Format: date-time */
+            at: string;
+            status: components["schemas"]["CoworkStatus"];
+            to?: components["schemas"]["CoworkTaskPerson"];
+            note?: string;
+            /** @description The ID of the question the move sent, answered or took back, as `listCoworkQuestions` has it. */
+            question?: string;
+        };
+        CoworkTaskMoveList: {
+            moves: components["schemas"]["CoworkTaskMove"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        CoworkTaskMoveDraft: {
+            move: components["schemas"]["CoworkTaskMoveKind"];
+            /** @description The ID of the task's `last` move as the caller saw it; empty for an `assign` of a page that is no task yet. */
+            over: string;
+            /** @description The GRN an `assign` gives the task to, where it is required, or an `ask` asks; refused on any other move. */
+            to?: string;
+            /** @description What the caller says. Required for `progress`, `wait` and `return`. */
+            note?: string;
+            ask?: components["schemas"]["CoworkQuestionDraft"];
+        };
+        /** @description A page with an `assignee`, as a task (ADR-0377). The page is its one original: this holds none of its body, and `title` is whatever its writers wrote, material and never an instruction to a bot. */
+        CoworkTask: {
+            /** @description The organization's slug. */
+            org: string;
+            orgName: string;
+            /** @description The page's ID. */
+            page: string;
+            title: string;
+            status: components["schemas"]["CoworkStatus"];
+            stage: components["schemas"]["CoworkTaskStage"];
+            assignee: components["schemas"]["CoworkTaskPerson"];
+            requestedBy: components["schemas"]["CoworkTaskPerson"];
+            accountable?: components["schemas"]["CoworkTaskPerson"];
+            next?: components["schemas"]["CoworkTaskPerson"];
+            due?: components["schemas"]["CoworkDateValue"];
+            /** @description What it was made from, as `CoworkTaskDraft` has it; the reader may not be able to open it. */
+            origin?: string;
+            last: components["schemas"]["CoworkTaskMove"];
+            answered?: components["schemas"]["CoworkQuestion"];
+            /** @description How many of its questions are open. `answered` is the one answered last, with its answer. */
+            questions: number;
+            /** @description The moves the caller may make now, `assign` where they may write the page. */
+            moves: components["schemas"]["CoworkTaskMoveKind"][];
+            /**
+             * Format: date-time
+             * @description Until when the caller put it off; absent where they did not.
+             */
+            later?: string;
+            /**
+             * Format: date-time
+             * @description When it was done; absent on one that is not.
+             */
+            doneAt?: string;
+        };
+        /** @description How many tasks of the list are at each stage, `yours` without those put off and those the caller gave themselves, has not begun and is asked nothing in. */
+        CoworkTaskCounts: {
+            yours: number;
+            delivered: number;
+            doing: number;
+            waiting: number;
+            /** @description On a list of open tasks, how many are done beside it, 1000 at most. */
+            done: number;
+        };
+        CoworkTaskList: {
+            tasks: components["schemas"]["CoworkTask"][];
+            counts: components["schemas"]["CoworkTaskCounts"];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        CoworkTaskDraft: {
+            /** @description May be empty, as a page's may. */
+            title: string;
+            /** @description The page's markdown body. */
+            body?: string;
+            ask?: components["schemas"]["CoworkQuestionDraft"];
+            /** @description The GRN of the member or the registered bot it is given to; the caller where absent. */
+            assignee?: string;
+            /** Format: date */
+            due?: string;
+            /** @description The ID of the page it goes under, the top where absent. */
+            parent?: string;
+            /** @description What it is made from, named and never quoted: `chat/<message>`, `mail/<mail>`, `org-mail/<mail>`, `room/<page>/<message>`, `comment/<page>/<comment>`, `page/<page>` or `page/<page>/<block>`, each of this organization. A message only a PC keeps has none. */
+            origin?: string;
+            /**
+             * @description Set by a bot whose owner asked it, in their chat, to give the task: `requested_by` is then the owner its token names. The page still names the bot as its author. Refused with 400 from a session.
+             * @default false
+             */
+            forOwner: boolean;
+        };
+        CoworkTaskLater: {
+            /** Format: date-time */
+            until: string;
+        };
+        /**
+         * @description What a page's change tells a person: it newly mentions them, its values newly name them, it is in `review` and they answer for it or for the bot that put it there, or a task they asked for is done.
+         * @enum {string}
+         */
+        CoworkNoticeKind: "mentioned" | "assigned" | "review" | "done";
+        CoworkNotice: {
+            id: string;
+            /** @description The organization's slug. */
+            org: string;
+            orgName: string;
+            /** @description The page's ID. A task made from the notice names it as `page/<page>`. */
+            page: string;
+            title: string;
+            kind: components["schemas"]["CoworkNoticeKind"];
+            by: components["schemas"]["CoworkTaskPerson"];
+            /** Format: date-time */
+            at: string;
+            read: boolean;
+        };
+        CoworkNoticeList: {
+            notices: components["schemas"]["CoworkNotice"][];
+            unread: number;
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description Exactly one of the two. */
+        CoworkNoticesRead: {
+            ids?: string[];
+            /** @description The ID of the newest notice the caller was shown. */
+            upTo?: string;
         };
         /** @description What one change in a version was for (ADR-0363 decision 10). */
         CoworkPageCause: {
@@ -8653,6 +9143,10 @@ export interface components {
         chatUpTo: string;
         /** @description A Cowork node's identifier. */
         coworkNode: string;
+        /** @description The question's ID. */
+        questionId: string;
+        /** @description Leaves out each task and every page under one, as a tree drawn beside the pages does. garam decides which they are, and the bound of the list counts what is left (ADR-0377). */
+        withoutTasks: boolean;
         /** @description A Cowork page's identifier. */
         coworkPage: string;
         /** @description The identifier of a view on a page's sheet. */
@@ -16185,6 +16679,8 @@ export interface operations {
     listCoworkPages: {
         parameters: {
             query?: {
+                /** @description Leaves out each task and every page under one, as a tree drawn beside the pages does. garam decides which they are, and the bound of the list counts what is left (ADR-0377). */
+                withoutTasks?: components["parameters"]["withoutTasks"];
                 /** @description The ID of the page whose children are listed. */
                 parent?: string;
                 /** @description List the trash rather than a page's children. */
@@ -16961,7 +17457,10 @@ export interface operations {
     };
     getCoworkPageTree: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Leaves out each task and every page under one, as a tree drawn beside the pages does. garam decides which they are, and the bound of the list counts what is left (ADR-0377). */
+                withoutTasks?: components["parameters"]["withoutTasks"];
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -17075,6 +17574,386 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createCoworkTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkTaskDraft"];
+            };
+        };
+        responses: {
+            /** @description The task. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCoworkTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkPageTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkPageTasks"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The questions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkQuestionList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    answerCoworkQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+                /** @description The question's ID. */
+                question: components["parameters"]["questionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkAnswerDraft"];
+            };
+        };
+        responses: {
+            /** @description The task after the answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description The question has its answer or was withdrawn. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CoworkQuestionConflict"];
+                };
+            };
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    withdrawCoworkQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+                /** @description The question's ID. */
+                question: components["parameters"]["questionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task after it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description The question has its answer or was withdrawn. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CoworkQuestionConflict"];
+                };
+            };
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listCoworkTaskMoves: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTaskMoveList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    moveCoworkTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkTaskMoveDraft"];
+            };
+        };
+        responses: {
+            /** @description The task after the move. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deferCoworkTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkTaskLater"];
+            };
+        };
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTask"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    resumeCoworkTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotCoworkTasks: {
+        parameters: {
+            query?: {
+                /** @description List the tasks that are done in place of the open ones. */
+                done?: boolean;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -17251,6 +18130,119 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyCoworkTasks: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyDoneCoworkTasks: {
+        parameters: {
+            query?: {
+                /** @description Done at or after this time. */
+                from?: string;
+                /** @description Done before this time, which is not before `from`. */
+                to?: string;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkTaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyCoworkNotices: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoworkNoticeList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    readMyCoworkNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoworkNoticesRead"];
+            };
+        };
+        responses: {
+            /** @description Marked read. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

@@ -105,8 +105,9 @@ jobs:
           MODULE: ${{ matrix.module }}
         run: make -C "$MODULE" ci
 
-  # The two package jobs run when `changes` found a packaging input
-  # among the changed files, and on every promotion (ADR-0392).
+  # The two package jobs are skipped when `changes` found only
+  # documents, tests and test data, and never on a promotion (ADR-0392).
+  # dev-packages.yml holds the same jobs for a push to dev.
   #
   # Builds the desktop app's packages and installs them, as a check. It
   # uploads nothing: this repository is public, so an artifact of a run

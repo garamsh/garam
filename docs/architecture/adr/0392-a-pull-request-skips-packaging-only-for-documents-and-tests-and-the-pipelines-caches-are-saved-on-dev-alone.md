@@ -1,4 +1,4 @@
-# ADR 0392: A pull request packages only where it touches a packaging input, and the pipeline's caches are saved on dev alone
+# ADR 0392: A pull request skips packaging only for documents and tests, and the pipeline's caches are saved on dev alone
 
 > Status: accepted
 > Date: 2026-12-22
@@ -23,13 +23,14 @@ minutes at the median and 30.8 at most.
 
 ## Decision
 
-1. **A pull request into `dev` or a `goal/**` branch runs
-   `desktop-package` and `bundle-package` only when it changes a
-   packaging input**: a file that decides what a package holds or how it
-   installs. `tooling/ci/affected.sh` names them and prints which one it
-   found. Source files are not one. Each module's gate compiles them.
-2. **A promotion into `main` runs both**, whatever it changed, as it
-   runs every module.
+1. **A pull request into `dev` or a `goal/**` branch skips
+   `desktop-package` and `bundle-package` only when every file it
+   changes is known to reach no package**: a document, a test or test
+   data. A file `tooling/ci/affected.sh` does not know as one of those
+   runs them, and it prints which file that was.
+2. **Every push to `dev` runs both**, with the install and repository
+   tests (`.github/workflows/dev-packages.yml`), a newer push stopping
+   the run before it. **A promotion into `main` runs both** too.
 3. **Caches are saved by runs of `dev` alone**
    (`.github/workflows/cache.yml`). The jobs of a pull request restore
    them and save nothing. `tooling/ci/cache-key.sh` names each cache's
@@ -40,9 +41,10 @@ minutes at the median and 30.8 at most.
 
 ## Consequences
 
-- A source change that breaks only the production build or an install
-  is found at the promotion, not on its own pull request. The fix then
-  goes through `dev` (`docs/convention/git.md` §Promotion).
+- Few pull requests skip packaging: 17 of the 200 commits on `dev`
+  before this decision changed only such files. The package jobs'
+  time is shortened by the caches and the bounded downloads instead.
+- `dev` runs the package jobs once more for each push.
 - `dev` runs the whole build once for each dependency set and day, on
   GitHub-hosted runners.
 - A pull request that moves a dependency restores the newest cache and

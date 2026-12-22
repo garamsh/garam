@@ -20,6 +20,9 @@ on:
 
 permissions: read-all
 
+# A save runs only after a warm that succeeded: a half-filled cache
+# would be restored until its key changed.
+
 # A run waits for the one before it, and a newer push replaces the one
 # waiting; none is stopped while it saves.
 concurrency:
@@ -55,12 +58,12 @@ jobs:
           name: pnpm
       - if: steps.go.outputs.cache-hit != 'true' || steps.pnpm.outputs.cache-hit != 'true'
         run: tooling/ci/warm.sh root
-      - if: ${{ !cancelled() && steps.go.outputs.cache-hit != 'true' }}
+      - if: steps.go.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.go.outputs.path }}
           key: ${{ steps.go.outputs.key }}
-      - if: ${{ !cancelled() && steps.pnpm.outputs.cache-hit != 'true' }}
+      - if: steps.pnpm.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm.outputs.path }}
@@ -81,7 +84,7 @@ jobs:
           name: go-bot
       - if: steps.go.outputs.cache-hit != 'true'
         run: tooling/ci/warm.sh bot
-      - if: ${{ !cancelled() && steps.go.outputs.cache-hit != 'true' }}
+      - if: steps.go.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.go.outputs.path }}

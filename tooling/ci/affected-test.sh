@@ -78,9 +78,9 @@ change app/main.go
 has '  app: changed (app/main.go)'
 has 'affected: 1 of 4 modules'
 has 'affected: ci=["app"] suites=[] written to '"$scratch/github-output"
-has 'affected: no package — no packaging input changed'
-printf 'ci=["app"]\nsuites=[]\npackage=false\n' | cmp -s - "$scratch/github-output" \
-	|| fail "the output file holds other lines than ci=[\"app\"], suites=[] and package=false: $(cat "$scratch/github-output")"
+has 'affected: package — changed (app/main.go)'
+printf 'ci=["app"]\nsuites=[]\npackage=true\n' | cmp -s - "$scratch/github-output" \
+	|| fail "the output file holds other lines than ci=[\"app\"], suites=[] and package=true: $(cat "$scratch/github-output")"
 
 cases=$((cases + 1))
 change lib/lib.go
@@ -129,16 +129,31 @@ has '  app: a promotion into main'
 has 'affected: 4 of 4 modules'
 has 'affected: package — a promotion into main'
 
-# A packaging input packages; a source file alone does not (ADR-0392).
-# The input under bot/ selects no module and packages all the same.
+# Only documents, tests and test data skip the package jobs
+# (ADR-0392). The output file says so, which is what the workflow reads.
 cases=$((cases + 1))
-change lib/go.mod
-has 'affected: package — changed (lib/go.mod)'
+mkdir -p "$repo/app/testdata" "$repo/web/src"
+rm -f "$scratch/github-output"
+change docs/README.md app/main_test.go app/testdata/case.json web/src/App.test.tsx web/index.test.ts web/README.md
+has 'affected: no package — only documents, tests or test data changed'
+grep -qxF 'package=false' "$scratch/github-output" \
+	|| fail "the output file does not say package=false: $(cat "$scratch/github-output")"
 
+# Any other file packages, one no list names included; those under bot/
+# select no module and package all the same.
+mkdir -p "$repo/web/frontend" "$repo/bot/cmd/garam-bot" "$repo/bot/packaging"
+for input in web/frontend/Makefile web/frontend/index.html bot/cmd/garam-bot/main.go \
+	app/assets_production.go bot/packaging/unit.service lib/go.mod an-unknown-file; do
+	cases=$((cases + 1))
+	change "$input"
+	has "affected: package — changed ($input)"
+done
+
+# A file moved out of a packaging folder is still a change to it.
 cases=$((cases + 1))
-mkdir -p "$repo/bot/packaging"
-change bot/packaging/unit.service
-has 'affected: 0 of 4 modules'
+git mv bot/packaging/unit.service docs/unit.service
+git commit -qm move
+(cd "$repo" && tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 || fail "the script failed on a move: $(cat "$out")"
 has 'affected: package — changed (bot/packaging/unit.service)'
 
 # A workspace module the table leaves out fails rather than going

@@ -18,11 +18,10 @@
 # modules defining that verb, and a `package=` line, true or false, in
 # the form GitHub Actions reads from $GITHUB_OUTPUT.
 #
-# `package` says whether the change touches a packaging input, a file
-# that decides what a package holds or how it installs (ADR-0392). The
-# Go and TypeScript sources are not one: each module's gate compiles
-# them, and a promotion, where AFFECTED_EVERY is set, packages whatever
-# changed.
+# `package` says whether the package jobs have to run (ADR-0392). They
+# run unless every changed file is one known to reach no package:
+# documents, tests and test data. A file not known to be one of those
+# counts as an input. AFFECTED_EVERY packages whatever changed.
 
 set -eu
 
@@ -116,17 +115,13 @@ root_file() {
 	return 1
 }
 
-# A packaging input. A `*` of `case` matches across folders.
-package_input() {
+# What no package is built from or checked by. A `*` of `case` matches
+# across folders.
+reaches_no_package() {
 	case $1 in
-	packaging/* | garam-desktop/packaging/* | bot/packaging/*) return 0 ;;
-	Makefile | garam-desktop/Makefile | tooling/make/*) return 0 ;;
-	go.work | go.work.sum | *go.mod | *go.sum) return 0 ;;
-	*package.json | pnpm-lock.yaml | pnpm-workspace.yaml | .nvmrc) return 0 ;;
-	garam-desktop/frontend/vite.config.* | garam-desktop/engine/build.mjs) return 0 ;;
-	tooling/release* | tooling/repo-publish.sh) return 0 ;;
-	tooling/ci/affected.sh | tooling/ci/apt-install.sh | tooling/ci/cache-key.sh) return 0 ;;
-	.github/workflows/ci.yml | .github/workflows/release.yml | .github/actions/*) return 0 ;;
+	docs/* | *.md) return 0 ;;
+	*_test.go | *.test.ts | *.test.tsx) return 0 ;;
+	testdata/* | */testdata/*) return 0 ;;
 	esac
 	return 1
 }
@@ -145,12 +140,12 @@ if test -n "${AFFECTED_EVERY:-}"; then
 	package=$AFFECTED_EVERY
 else
 	mergebase="$(git merge-base "$base" HEAD)" || fail "git found no merge base of $base and HEAD"
-	files="$(git diff --name-only "$mergebase" --)"
+	files="$(git diff --name-only --no-renames "$mergebase" --)"
 	nfiles="$(printf '%s' "$files" | grep -c '' || true)"
 	echo "affected: $nfiles files changed since $base (merge base $(printf '%.12s' "$mergebase")), read by git diff against the working tree"
 	outside=''
 	for f in $files; do
-		if test -z "$package" && package_input "$f"; then package="changed ($f)"; fi
+		if test -z "$package" && ! reaches_no_package "$f"; then package="changed ($f)"; fi
 		if root_file "$f"; then
 			for m in $modules; do select_module "$m" "root file $f"; done
 			continue
@@ -203,7 +198,7 @@ if test -n "$package"; then
 	packaged=true
 	echo "affected: package — $package"
 else
-	echo 'affected: no package — no packaging input changed'
+	echo 'affected: no package — only documents, tests or test data changed'
 fi
 
 if test -n "${AFFECTED_OUTPUT:-}"; then

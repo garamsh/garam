@@ -34,13 +34,13 @@ export function BotMemoryPages({
         <p className="text-sm text-muted-foreground">
           {t("settings.memoryPagesNone")}
         </p>
-      ) : (
+      ) : pages.data ? (
         <Pages
           cowork={cowork}
           label={t("settings.memoryPages")}
-          pages={pages.data ?? []}
+          pages={pages.data}
         />
-      )}
+      ) : null}
     </div>
   );
 }

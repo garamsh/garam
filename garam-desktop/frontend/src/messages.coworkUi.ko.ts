@@ -113,7 +113,7 @@ export const coworkWordsKo: Record<Word, string> = {
   "share.reach": "하위 페이지 {n}개에도 적용",
   "share.restrict": "접근 제한",
   "share.restrictAbout": "목록의 대상만 이 페이지를 볼 수 있습니다.",
-  "share.publicLink": "링크가 있으면 누구나 읽기",
+  "share.publicLink": "링크가 있으면 누구나 보기",
   "share.sameAsAbove": "상위와 같게",
   search: "검색",
   searchHint: "페이지 검색 또는 명령 실행",

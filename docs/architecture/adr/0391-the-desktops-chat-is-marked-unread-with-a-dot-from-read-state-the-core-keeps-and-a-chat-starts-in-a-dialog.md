@@ -21,7 +21,7 @@ kept what was read of mail alone.
    sent is unread until the page shows that chat, which marks all of it
    read (`MessageService.MarkChatRead`), and `Conversations` answers
    each chat's unread count. What was kept before this counts as read
-   (desktop migration 0061). A chat with a bot on a cluster is the
+   (desktop migration 0062). A chat with a bot on a cluster is the
    platform's and is not counted.
 3. **A chat is started from a dialog:** the bots found by name or place,
    one chosen, then Start chat.

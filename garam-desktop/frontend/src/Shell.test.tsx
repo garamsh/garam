@@ -769,3 +769,24 @@ test("marks Chat's row while something is unread and its list is not out", async
     }),
   ).toBeDefined();
 });
+
+test("Ctrl+K on a Cowork page offers its views, and runs the one chosen", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  await show(searched());
+  toMenu("Cowork");
+  fireEvent.click(await screen.findByRole("treeitem", { name: /Roadmap/ }));
+  await screen.findByRole("textbox", { name: "Title" });
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find, go, create/ });
+  typeIn("view: table");
+  fireEvent.click(within(palette()).getByRole("option", { name: /Table/ }));
+
+  expect(await screen.findByRole("tab", { name: "Table" })).toBeTruthy();
+});

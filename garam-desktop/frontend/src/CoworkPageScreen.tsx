@@ -91,7 +91,12 @@ export interface PageScreenProps {
   // True for a page just made, whose title takes the focus once drawn.
   focusTitle: boolean;
   titleFocused: () => void;
+  // Offers the palette the way to show this page's pages another way,
+  // while the person may change the page.
+  offerViews?: OfferViews;
 }
+
+export type OfferViews = (show?: (view: ViewType) => void) => void;
 
 // Where a page stands among its siblings after a move before `before`,
 // last where null: the sibling it follows.
@@ -128,6 +133,7 @@ export function PageScreen({
   extras,
   focusTitle,
   titleFocused,
+  offerViews,
 }: PageScreenProps) {
   const t = useT();
   const name = useName();
@@ -183,8 +189,19 @@ export function PageScreen({
     // A drawer shows its collection before there is anything in it.
     ...(node?.type === NodeType.NodeDrawer && { collection: true }),
     ...(p.shares.length > 0 && { share: p.shares }),
+    ...(sharing?.publicLink && { publicLink: true }),
   };
   const all = page ? { ...pages, [id]: page } : pages;
+  const showView = useRef(shown.showView);
+  useEffect(() => {
+    showView.current = shown.showView;
+  });
+  const viewable = !!p.page && canEdit(p.role);
+  useEffect(() => {
+    if (!viewable) return;
+    offerViews?.((view) => showView.current(view));
+    return () => offerViews?.();
+  }, [viewable, offerViews]);
   // Whether this PC shares the page, which its own record says: the
   // sharing read from the platform is not there signed out or offline.
   const [record, setRecord] = useState<{ id: string; shared: boolean }>();
@@ -507,6 +524,17 @@ export function PageScreen({
           sharingRead.refresh();
         }),
       ),
+    // Publishing is the sharing's public link (ADR-0299): the ⋯ holds
+    // the dialog with the link to copy.
+    ...(cowork.publish &&
+      node &&
+      shareable(node) &&
+      sharing && {
+        setPublicLink: (on: boolean) => {
+          const change = on ? cowork.publish : cowork.unpublish;
+          if (change) quietly(change(id).then(setWritten));
+        },
+      }),
     retrySave: () => void p.retry(),
     resolveSave: p.resolve,
     // The page's comments open their own list.

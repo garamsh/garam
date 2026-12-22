@@ -2,19 +2,33 @@ import type { shellEn } from "./messages.shell.en";
 
 // 화면을 둘러싼 창의 말입니다. messages.ko.ts에서 `ko`에 합칩니다.
 export const shellKo: Record<keyof typeof shellEn, string> = {
-  "shell.readSignInFailed": "로그인 상태를 읽지 못했습니다: {reason}",
-  "shell.readPersonFailed": "로그인한 사용자를 읽지 못했습니다: {reason}",
-  "shell.signOutFailed": "로그아웃하지 못했습니다: {reason}",
-  "shell.disconnectFailed": "이 기기를 끊지 못했습니다: {reason}",
+  "shell.readSignInFailed":
+    "이 PC의 로그인 상태를 읽지 못하고 있습니다. 계속 다시 시도하며, 그대로면 앱을 닫았다 다시 여세요.",
+  "shell.readPersonFailed":
+    "garam.sh에서 계정을 읽지 못하고 있습니다. 계속 다시 시도하며, 이 PC의 인터넷 연결을 확인해 주세요.",
+  "shell.signOutFailed": "아직 로그인되어 있습니다. 다시 로그아웃해 주세요.",
+  "shell.disconnectFailed":
+    "이 기기가 아직 연결되어 있습니다. 인터넷 연결을 확인하고 다시 끊어 주세요.",
+  "notice.details": "자세히",
+  "notice.more": "외 {count}건",
+  "notice.less": "접기",
   "shell.accessNotice":
     "내 봇이 {organization}에 등록된 봇의 받은 편지함을 열었습니다. 해당 조직에서 이 기록을 볼 수 있습니다.",
   "shell.accessNoticeDismiss": "닫기",
   "shell.registrationEnded":
     "{organization}에서 {name}의 등록을 끝냈습니다. 이 봇은 이 PC에서 제거되었고, 봇이 만든 것은 {organization}의 것입니다.",
+  "shell.accessNoticeUnnamed":
+    "내 봇이 어느 조직에 등록된 봇의 받은 편지함을 열었습니다. 그 조직에서 이 기록을 볼 수 있습니다.",
+  "shell.registrationEndedUnnamed": "어느 조직에서 {name}의 등록을 끝냈습니다.",
   "shell.accessTrouble":
-    "{organization}에 {name}을(를) 연 기록을 보내지 못했습니다. 연속 {failures}번 실패했습니다({error}). 기록은 남아 있고 다시 보냅니다.",
+    "{organization}에서 {name}을(를) 누가 열었는지 아직 볼 수 없습니다. 계속 다시 보내며 잃는 기록은 없습니다. 그대로면 인터넷 연결을 확인해 주세요.",
   "shell.accessTroubleFull":
-    "{organization}에 {name}을(를) 연 기록을 보내지 못했고 대기 목록이 가득 찼습니다({error}). 반복된 열람은 하나로 세며 잃는 기록은 없습니다.",
+    "{organization}에서 {name}을(를) 누가 열었는지 아직 볼 수 없고 대기 목록이 가득 찼습니다. 반복된 열람은 하나로 세며 잃는 기록은 없습니다. 인터넷 연결을 확인해 주세요.",
+  "shell.accessTroubleUnnamed":
+    "어느 조직에서 {name}을(를) 누가 열었는지 아직 볼 수 없습니다. 계속 다시 보내며 잃는 기록은 없습니다. 그대로면 인터넷 연결을 확인해 주세요.",
+  "shell.accessTroubleFullUnnamed":
+    "어느 조직에서 {name}을(를) 누가 열었는지 아직 볼 수 없고 대기 목록이 가득 찼습니다. 반복된 열람은 하나로 세며 잃는 기록은 없습니다. 인터넷 연결을 확인해 주세요.",
+  "shell.accessFailures": "연속 {count}번 보내지 못함",
   "shell.unsaved.title": "저장하지 못한 글이 있습니다",
   "shell.unsaved.about":
     "지금 garam을 닫으면 Cowork에 쓴 글 가운데 저장하지 못한 것이 사라집니다.",
@@ -25,7 +39,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.unsaved.signOut": "그래도 로그아웃",
   "shell.unsaved.signOutAbout":
     "로그아웃하면 조직 Cowork에 쓴 글 가운데 저장하지 못한 것이 사라집니다.",
-  "shell.undoFailed": "되돌리지 못했습니다: {reason}",
+  "shell.undoFailed":
+    "{name}이(가) 아직 멈춰 있습니다. 봇 화면에서 직접 시작해 주세요.",
   "shell.checkFailedTitle": "이 PC의 봇을 확인하지 못했습니다",
   "shell.checkFailedNow": "지금은 확인하지 못했습니다: {reason}",
   "shell.checking": "확인하는 중…",

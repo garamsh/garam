@@ -54,3 +54,17 @@ and the states only it derives ("Place offline", "Stopped", "No report
 yet") are garam-server's; the desktop's organization Bots derives the
 same states for a bot on a cluster from its availability as the
 console does, and says them in `BOT_STATUS`'s words (ADR-0303).
+
+## Notices
+
+A problem shows where it is: a screen's own stays on that screen. Only
+a problem of the whole app, or news of it, shows above the screens, as
+one line with the others behind a count, and news of an organization
+only in its space and the person's own.
+
+A notice says what did not work and what the person can do, and where
+there is nothing to do and nothing to know, nothing is shown. A failure
+the app is already retrying is said only once it lasts, and goes when it
+recovers; one that could lose what the person wrote is never held back.
+Every notice can be dismissed. The error as returned and internal IDs
+are under "Details", with secrets taken out.

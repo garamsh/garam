@@ -59,7 +59,12 @@ const mail: Automation = {
     allow: { tools: null, outputs: ["mail"] },
   },
   instruction: "Summarise the mail",
-  status: { lastFiredAt: null, nextAt: "2026-12-14T09:00:00", error: "" },
+  status: {
+    lastFiredAt: null,
+    nextAt: "2026-12-14T09:00:00",
+    error: "",
+    held: false,
+  },
 };
 
 function work(over: Partial<HubCore>, current = bot) {

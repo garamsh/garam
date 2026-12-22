@@ -218,7 +218,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   once for each automation. A due time is recorded as fired before it
   is sent, so a crash, a restart or a second process sends none twice,
   and one whose send fails is not sent again. A schedule newly set or
-  turned on is due only from then. Signals are CloudEvents envelopes,
+  turned on is due only from then. A firing, by schedule or message,
+  sends only where `place.Client.RunsUnattended` answers that the bot
+  runs on an API key at that moment (ADR 0377); a held automation
+  stays on, its due time passes, and its row says why it does not run. Signals are CloudEvents envelopes,
   and the condition that says which messages wake one is in the file;
   no message is offered to the automations until #2949 marks them.
 - `internal/document/` holds the documents, with its SQLite code in
@@ -743,9 +746,7 @@ hub decides is how a bot reaches them:
 - **Tasks in the Inbox are decided and not built**
   ([ADR 0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
   The wake on a bot's mention or assignment above goes with them: a
-  bot looks at its tasks when its owner says so. A meeting's start and
-  an automation run only a bot whose engine runs on an API key, by the
-  daemon's `authKind`; one held is kept and says why. Nine task tools
+  bot looks at its tasks when its owner says so. Nine task tools
   take the place of `add_todo`, `assign_todo` and `finish_todo`, and
   `ask_owner` asks in a task with buttons of the bot's words, so
   `owner_asks` goes and an application to register keeps a table of

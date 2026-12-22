@@ -24,6 +24,12 @@ type Sender interface {
 	Fits(body string) bool
 }
 
+// Engines says whether a bot may be run with nobody having pressed
+// anything (ADR-0377). place.Client is it.
+type Engines interface {
+	RunsUnattended(ctx context.Context, bot string) (bool, error)
+}
+
 // Service is what the hub does with automations, the resource the page
 // creates, reads, changes and removes through its bindings.
 type Service interface {
@@ -42,9 +48,10 @@ type Service interface {
 	// Remove forgets the automation id.
 	Remove(ctx context.Context, id string) error
 	// Fire chats each due automation's instruction to its bot as the
-	// owner, in a task marked as the automation's. A due time is
-	// recorded as fired before it is sent, so it is sent once at most,
-	// and one that fails to send is not sent again.
+	// owner, in a task marked as the automation's, where the bot's engine
+	// runs on an API key then; otherwise it sends nothing. A due time is
+	// recorded as claimed before it is sent, so it is sent once at most,
+	// and one that fails to send or is held is not sent again.
 	Fire(ctx context.Context) error
 	// Received offers m, a message its recipient received, to each
 	// automation of that bot that is on: one whose condition the message
@@ -62,13 +69,16 @@ type service struct {
 	repository   Repository
 	participants Participants
 	sender       Sender
+	engines      Engines
 	now          func() time.Time
 }
 
 // NewService returns the Service over its parts, which tells the time,
 // and the local time zone, by now.
-func NewService(repository Repository, participants Participants, sender Sender, now func() time.Time) Service {
-	return &service{repository: repository, participants: participants, sender: sender, now: now}
+func NewService(
+	repository Repository, participants Participants, sender Sender, engines Engines, now func() time.Time,
+) Service {
+	return &service{repository: repository, participants: participants, sender: sender, engines: engines, now: now}
 }
 
 func (s *service) Create(ctx context.Context, d Draft) (Resource, error) {
@@ -84,7 +94,7 @@ func (s *service) Create(ctx context.Context, d Draft) (Resource, error) {
 	if err := s.repository.Add(ctx, r); err != nil {
 		return Resource{}, err
 	}
-	return s.shown(r), nil
+	return s.shown(ctx, r), nil
 }
 
 func (s *service) Get(ctx context.Context, id string) (Resource, error) {
@@ -92,7 +102,7 @@ func (s *service) Get(ctx context.Context, id string) (Resource, error) {
 	if err != nil {
 		return Resource{}, err
 	}
-	return s.shown(r), nil
+	return s.shown(ctx, r), nil
 }
 
 func (s *service) List(ctx context.Context) ([]Resource, error) {
@@ -101,7 +111,7 @@ func (s *service) List(ctx context.Context) ([]Resource, error) {
 		return nil, err
 	}
 	for i := range all {
-		all[i] = s.shown(all[i])
+		all[i] = s.shown(ctx, all[i])
 	}
 	return all, nil
 }
@@ -129,7 +139,7 @@ func (s *service) Change(ctx context.Context, id string, d Draft) (Resource, err
 	if widened {
 		return Resource{}, ErrAllow
 	}
-	return s.shown(r), nil
+	return s.shown(ctx, r), nil
 }
 
 func sameSchedule(a, b *Schedule) bool {
@@ -139,9 +149,15 @@ func sameSchedule(a, b *Schedule) bool {
 	return a.equal(*b)
 }
 
-// shown answers r with when it fires next as of now.
-func (s *service) shown(r Resource) Resource {
-	r.Status.NextAt = nil
+// shown answers r with when it fires next as of now, and whether it is
+// held because its bot does not run on an API key. A sign-in that
+// cannot be read holds it too.
+func (s *service) shown(ctx context.Context, r Resource) Resource {
+	r.Status.NextAt, r.Status.Held = nil, false
+	if r.Spec.On && r.Spec.Bot != "" {
+		runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot)
+		r.Status.Held = err != nil || !runs
+	}
 	if r.Spec.On && r.Spec.Schedule != nil {
 		next := r.Spec.Schedule.upcoming(r.Since, s.now())
 		r.Status.NextAt = &next

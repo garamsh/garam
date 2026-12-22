@@ -52,20 +52,32 @@ type noDaemon struct{ participant.Bots }
 
 // hub is automations over a hub.db and a folder of automations that
 // outlive a run of the app.
+// engines are the bots whose engine runs on an API key.
+type engines struct {
+	apiKey map[string]bool
+	err    error
+}
+
+func (e *engines) RunsUnattended(_ context.Context, bot string) (bool, error) {
+	return e.apiKey[bot], e.err
+}
+
 type hub struct {
-	t      *testing.T
-	path   string
-	dir    string
-	db     *sql.DB
-	clock  clock
-	sender sender
+	t       *testing.T
+	path    string
+	dir     string
+	db      *sql.DB
+	clock   clock
+	sender  sender
+	engines engines
 	automation.Service
 }
 
 func newHub(t *testing.T) *hub {
 	t.Helper()
 	root := t.TempDir()
-	h := &hub{t: t, path: filepath.Join(root, "hub.db"), dir: filestore.Dir(filepath.Join(root, "hub.db")), clock: clock{now: start}}
+	h := &hub{t: t, path: filepath.Join(root, "hub.db"), dir: filestore.Dir(filepath.Join(root, "hub.db")), clock: clock{now: start},
+		engines: engines{apiKey: map[string]bool{"mira": true}}}
 	h.open()
 	ctx := context.Background()
 	if err := sqlite.New(h.db).Add(ctx, participant.Participant{
@@ -101,7 +113,7 @@ func (h *hub) service() automation.Service {
 		h.t.Fatal(err)
 	}
 	participants := participant.NewService(sqlite.New(h.db), noDaemon{})
-	return automation.NewService(files, participants, &h.sender, func() time.Time { return h.clock.now })
+	return automation.NewService(files, participants, &h.sender, &h.engines, func() time.Time { return h.clock.now })
 }
 
 // draft is an automation of mira on schedule that reads its inbox.
@@ -610,5 +622,82 @@ func TestReceivedWakesWhereTheConditionHoldsAndQuotesTheMessage(t *testing.T) {
 	}
 	if got := h.fireAt(at(11, 23, 0)); got != 0 {
 		t.Fatalf("a message moved the schedule: %d fired", got)
+	}
+}
+
+// An automation runs only a bot whose engine runs on an API key when it
+// fires: a held one sends nothing, stays on, says so, and is judged by
+// the bot's sign-in at its next run (ADR-0377).
+func TestFireHoldsABotThatDoesNotRunOnAnAPIKey(t *testing.T) {
+	h := newHub(t)
+	h.engines.apiKey["mira"] = false
+	a := h.create(automation.Schedule{Every: automation.EveryMinutes, Interval: 15})
+
+	if sent := h.fireAt(start.Add(16 * time.Minute)); sent != 0 {
+		t.Fatalf("a held automation sent %d", sent)
+	}
+	got, err := h.Get(context.Background(), a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Spec.On || !got.Status.Held || got.Status.LastFiredAt != nil {
+		t.Fatalf("on %v, held %v, last fired %v", got.Spec.On, got.Status.Held, got.Status.LastFiredAt)
+	}
+
+	h.engines.apiKey["mira"] = true
+	if sent := h.fireAt(start.Add(20 * time.Minute)); sent != 0 {
+		t.Fatalf("the due time passed while held was sent late: %d", sent)
+	}
+	if sent := h.fireAt(start.Add(31 * time.Minute)); sent != 1 {
+		t.Fatalf("an API key bot's due time sent %d", sent)
+	}
+	got, err = h.Get(context.Background(), a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status.Held || got.Status.LastFiredAt == nil {
+		t.Fatalf("held %v, last fired %v", got.Status.Held, got.Status.LastFiredAt)
+	}
+}
+
+func TestReceivedHoldsABotThatDoesNotRunOnAnAPIKey(t *testing.T) {
+	h := newHub(t)
+	h.create(automation.Schedule{Every: automation.EveryMinutes, Interval: 15})
+	m := message.Message{
+		ID: "m1", Kind: message.KindMail, Sender: "acme/bots/rex", Recipient: "mira",
+		Body: "hello", SentAt: start, Standing: message.StandingInOrg,
+	}
+
+	h.engines.apiKey["mira"] = false
+	if err := h.Received(context.Background(), m); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.sender.sent) != 0 {
+		t.Fatalf("a held automation sent %d", len(h.sender.sent))
+	}
+	h.engines.apiKey["mira"] = true
+	if err := h.Received(context.Background(), m); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.sender.sent) != 1 {
+		t.Fatalf("an API key bot's event sent %d", len(h.sender.sent))
+	}
+}
+
+func TestFireHoldsASignInThatCannotBeRead(t *testing.T) {
+	h := newHub(t)
+	a := h.create(automation.Schedule{Every: automation.EveryMinutes, Interval: 15})
+	h.engines.err = errors.New("the daemon does not answer")
+	h.clock.now = start.Add(16 * time.Minute)
+
+	if err := h.Fire(context.Background()); err == nil {
+		t.Fatal("the unread sign-in was not reported")
+	}
+	got, err := h.Get(context.Background(), a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h.sender.sent) != 0 || !got.Status.Held || got.Status.Error == "" {
+		t.Fatalf("sent %d, held %v, error %q", len(h.sender.sent), got.Status.Held, got.Status.Error)
 	}
 }

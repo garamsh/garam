@@ -128,4 +128,10 @@ export interface Status {
      * read; empty for none.
      */
     "error": string;
+
+    /**
+     * Held says it is on and sends nothing, its bot not running on an
+     * API key (ADR-0377). The hub answers it and keeps none.
+     */
+    "held": boolean;
 }

@@ -188,6 +188,9 @@ function Row({
       <p className="line-clamp-3 text-sm whitespace-pre-wrap text-muted-foreground">
         {one.instruction}
       </p>
+      {one.status.held && (
+        <p className="text-xs text-muted-foreground">{t("automations.held")}</p>
+      )}
       {one.status.error && (
         <p role="alert" className="text-xs text-danger">
           {t("automations.failed", { reason: one.status.error })}

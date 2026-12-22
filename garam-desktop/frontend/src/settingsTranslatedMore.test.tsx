@@ -92,7 +92,7 @@ test("Automations is in Korean, with its schedule in Korean words", async () => 
                 allow: { tools: null, outputs: null },
               },
               instruction: "Hi",
-              status: { lastFiredAt: "", nextAt: "", error: "" },
+              status: { lastFiredAt: "", nextAt: "", error: "", held: false },
             },
           ],
           automationFolder: async () => "/자동화",

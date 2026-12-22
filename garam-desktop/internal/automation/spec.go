@@ -30,6 +30,9 @@ type Status struct {
 	// Error is why its last firing failed, or why its file cannot be
 	// read; empty for none.
 	Error string `json:"error"`
+	// Held says it is on and sends nothing, its bot not running on an
+	// API key (ADR-0377). The hub answers it and keeps none.
+	Held bool `json:"held"`
 }
 
 // Resource is one automation: its spec, its status, and the instruction

@@ -274,7 +274,7 @@ export function PageView({
         chatLabel={comments?.label}
         chatButton={comments?.bubbleRef}
         // Unread grants say nothing of whom the page reaches.
-        shareLabel={sharesUnread ? t("share") : shareSummary(t, access)}
+        shareLabel={sharesUnread ? "" : shareSummary(t, access)}
         openShare={() => setSharing(true)}
         shareButton={shareButton}
         more={more}

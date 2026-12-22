@@ -57,7 +57,7 @@ export function PageHeader({
   // What the bubble opens, where it is not the page's conversation.
   chatLabel?: string;
   chatButton?: Ref<HTMLButtonElement>;
-  // Who the page's grants reach, in a word.
+  // Who the page's grants reach, in a word; empty where unread.
   shareLabel: string;
   openShare: () => void;
   shareButton: Ref<HTMLButtonElement>;
@@ -160,9 +160,11 @@ export function PageHeader({
         className="gap-1.5 touch:h-11"
       >
         {t("share")}
-        <span className="text-xs font-normal text-muted-foreground max-sm:hidden">
-          {shareLabel}
-        </span>
+        {shareLabel && (
+          <span className="text-xs font-normal text-muted-foreground max-sm:hidden">
+            {shareLabel}
+          </span>
+        )}
       </Button>
       {design.menu === "inline" ? (
         <span className="flex items-center gap-1">

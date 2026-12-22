@@ -1151,6 +1151,30 @@ test("says in a bot's chat that it cannot answer until this PC signs in to Claud
   expect(signInToClaude).toHaveBeenCalledOnce();
 });
 
+test("waits for no answer beside the notice that the bot cannot answer yet", async () => {
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({
+        conversation: async () => [entry({ task: TaskState.TaskPending })],
+        login: async () => ({
+          state: LoginState.LoginRead,
+          login: { harness: "claude-code", state: "missing" },
+          detail: "",
+        }),
+      })}
+    />,
+  );
+
+  await screen.findByRole("button", { name: "Sign in to Claude" });
+  await screen.findByText(entry({}).body);
+  expect(screen.queryByText("Waiting for Ada…")).toBeNull();
+});
+
 test("says in a bot's chat that its workspace is blocked where the host sandbox is not ready, and nothing where it is", async () => {
   const status =
     (ready: boolean): Core["daemonStatus"] =>

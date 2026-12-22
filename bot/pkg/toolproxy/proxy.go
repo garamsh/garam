@@ -67,6 +67,9 @@ type Config struct {
 	// HeaderTimeout is how long a tool's server or issuer may take to begin its answer (CALL-4, FED-1),
 	// from the dial on. Zero, or above toolproxy.UpstreamHeaderTimeout, is that bound.
 	HeaderTimeout time.Duration
+	// Relay is the place's issuer, whose controller-mode entries the proxy relays (CTRL-4). Nil relays
+	// none.
+	Relay *Relay
 	// Log takes the proxy's failures, never a credential, a token, a subject or a call's content
 	// (SEC-1). Nil discards them.
 	Log *slog.Logger
@@ -85,6 +88,8 @@ type Proxy struct {
 	issuers     *limits
 	// control is the dialer's check of each address it connects to (SEC-4).
 	control func(network, address string, c syscall.RawConn) error
+	// relay is the calls sent to the place's issuer, nil where none are.
+	relay *relay
 }
 
 // New returns the Proxy under cfg.
@@ -148,6 +153,13 @@ func New(cfg Config) (*Proxy, error) {
 		ModifyResponse: answered,
 		ErrorHandler:   p.unreached,
 		ErrorLog:       slog.NewLogLogger(cfg.Log.Handler(), slog.LevelWarn),
+	}
+	if cfg.Relay != nil {
+		relayed, err := newRelay(*cfg.Relay, cfg.HeaderTimeout, cfg.Log)
+		if err != nil {
+			return nil, err
+		}
+		p.relay = relayed
 	}
 	return p, nil
 }
@@ -278,6 +290,10 @@ func (p *Proxy) issue(w http.ResponseWriter, r *http.Request) {
 
 func (p *Proxy) call(w http.ResponseWriter, r *http.Request) {
 	// The order of refusals is CALL-7's.
+	if entry, below := strings.CutPrefix(r.URL.EscapedPath(), toolproxy.ControllerPath); below {
+		p.relayed(w, r, entry)
+		return
+	}
 	name, below := strings.CutPrefix(r.URL.EscapedPath(), toolproxy.ToolsPath)
 	if !below || !toolproxy.IsToolName(name) {
 		writeError(w, http.StatusNotFound, toolproxy.CodeNotFound, "the tool surface serves no such call")
@@ -313,9 +329,24 @@ func (p *Proxy) call(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, toolproxy.CodeTemporarilyUnavailable, "the bot's limit is reached")
 		return
 	}
+	if !holdBody(w, r) {
+		return
+	}
+	credential := p.credential(bot, tool, secret, now)
+	if credential == "" || heldUnavailable(tool) {
+		writeError(w, http.StatusServiceUnavailable, toolproxy.CodeTemporarilyUnavailable, "the proxy holds no credential for the tool now")
+		return
+	}
+	ctx := context.WithValue(r.Context(), forwardKey{}, forward{bot: bot, tool: tool, credential: credential})
+	p.upstream.ServeHTTP(w, r.WithContext(ctx))
+}
+
+// holdBody reads r's body whole, of MaxRequestBody at most, so that one above it is sent nowhere
+// (CALL-5), and answers whether it is held.
+func holdBody(w http.ResponseWriter, r *http.Request) bool {
 	if r.ContentLength > toolproxy.MaxRequestBody {
 		writeError(w, http.StatusRequestEntityTooLarge, toolproxy.CodeTooLarge, "the body is above 4 MiB")
-		return
+		return false
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, toolproxy.MaxRequestBody+1))
 	if err != nil {
@@ -325,19 +356,13 @@ func (p *Proxy) call(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(body) > toolproxy.MaxRequestBody {
 		writeError(w, http.StatusRequestEntityTooLarge, toolproxy.CodeTooLarge, "the body is above 4 MiB")
-		return
-	}
-	credential := p.credential(bot, tool, secret, now)
-	if credential == "" || heldUnavailable(tool) {
-		writeError(w, http.StatusServiceUnavailable, toolproxy.CodeTemporarilyUnavailable, "the proxy holds no credential for the tool now")
-		return
+		return false
 	}
 	r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
 	if len(body) == 0 {
 		r.Body = http.NoBody
 	}
-	ctx := context.WithValue(r.Context(), forwardKey{}, forward{bot: bot, tool: tool, credential: credential})
-	p.upstream.ServeHTTP(w, r.WithContext(ctx))
+	return true
 }
 
 // credential is tool's own credential for bot now: the secretRef token the place answered with it, or

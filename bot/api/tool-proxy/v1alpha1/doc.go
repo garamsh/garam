@@ -5,7 +5,7 @@
 package v1alpha1
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.3.0"
+const SpecRelease = "0.4.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "tool-proxy/v1alpha1"
@@ -18,6 +18,10 @@ const TokensPath = PathPrefix + "tool-tokens"
 
 // ToolsPath is followed by a tool's name on the tool surface (CALL-1).
 const ToolsPath = PathPrefix + "tools/"
+
+// ControllerPath is followed by a controller-mode entry's name on the tool surface of a proxy that
+// relays that entry to its place's issuer (CTRL-4).
+const ControllerPath = PathPrefix + "controller/"
 
 // Audience is the audience of an issuer's credential at a cluster (ISS-1).
 const Audience = "garam-tool-proxy"

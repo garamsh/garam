@@ -49,6 +49,15 @@ func (s *service) toolsOf(ctx context.Context, c caller, t target) ([]PlaceTool,
 			tools = append(tools, tool)
 		}
 	}
+	if t.place.Controllers != nil && len(c.declared.ControllerTools) > 0 {
+		served, err := t.place.Controllers.Served(ctx, c.bot, c.declared.UID, c.declared.ControllerTools)
+		if err != nil {
+			return nil, fmt.Errorf("read the Bot's controller-mode tools: %w", err)
+		}
+		for _, name := range served {
+			tools = append(tools, PlaceTool{Name: name, Controller: true})
+		}
+	}
 	slices.SortFunc(tools, func(a, b PlaceTool) int { return cmp.Compare(a.Name, b.Name) })
 	return tools, nil
 }

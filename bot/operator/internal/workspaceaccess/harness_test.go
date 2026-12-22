@@ -259,9 +259,11 @@ func (p *provider) WriteFile(ctx context.Context, name workspace.Name, path stri
 // model key; refusal, while set, is the model key's error; asked are the UIDs each model key was asked
 // for.
 type issuer struct {
-	mu          sync.Mutex
-	issued      []string
-	asked       []string
+	mu     sync.Mutex
+	issued []string
+	asked  []string
+	// askedFor are the tools ToolTokens was asked for.
+	askedFor    []string
 	unavailable bool
 	empty       bool
 	refusal     error
@@ -351,6 +353,7 @@ func (i *issuer) ToolTokens(
 	i.subjects = subjects
 	answer := map[string]access.Token{}
 	for _, tool := range tools {
+		i.askedFor = append(i.askedFor, tool.Name)
 		answer[tool.Name] = access.Token{Token: "tool_" + rand.Text(), ExpiresIn: 3600}
 		if i.emptyTool {
 			answer[tool.Name] = access.Token{ExpiresIn: 3600}
@@ -399,6 +402,8 @@ type harness struct {
 }
 
 type options struct {
+	// controllers serves the place's controller-mode tools.
+	controllers workspaceaccess.ControllerIssuer
 	// noToolIssuer gives the place no tool issuer.
 	noToolIssuer bool
 	// placeAudiences are the audiences of the place's other services.
@@ -442,6 +447,7 @@ func newHarness(t *testing.T, o options) *harness {
 		Provider: h.provider, ModelURL: "https://gateway.invalid/v1", ToolProxyURL: "https://tools.invalid",
 		Model: h.issuer, Tools: h.issuer, Services: h.issuer,
 	}
+	place.Controllers = o.controllers
 	if o.noToolIssuer {
 		place.Tools = nil
 	}
@@ -637,4 +643,11 @@ func (h *harness) file(path string) (string, bool) {
 		return "", false
 	}
 	return string(content), true
+}
+
+// askedTools are the names of the tools ToolTokens was asked for.
+func (i *issuer) askedTools() []string {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return append([]string(nil), i.askedFor...)
 }

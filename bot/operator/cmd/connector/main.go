@@ -35,6 +35,7 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 
+	"github.com/garamsh/garam/bot/operator/internal/bottasks"
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 	botkube "github.com/garamsh/garam/bot/operator/internal/bottoken/kube"
 	"github.com/garamsh/garam/bot/operator/internal/capgate"
@@ -80,8 +81,10 @@ type options struct {
 	garamAudience     string
 	trustConfigMap    string
 	certificateSecret string
-	usageSenders      string
-	usageAudience     string
+	// toolRelayAddress is where the task tools are served to the tool proxy, empty where they are not.
+	toolRelayAddress string
+	usageSenders     string
+	usageAudience    string
 	// tokenBrokerSenders and tokenBrokerAudience admit the egress gateways to the token broker (garam
 	// root ADR-0344).
 	tokenBrokerSenders  string
@@ -156,6 +159,9 @@ func main() {
 			"garam's mailbox. Required where garam is on.")
 	flag.StringVar(&o.botTokenAudience, "bot-token-audience", bottoken.DefaultAudience,
 		"The audience a Bot's projected ServiceAccount token names for the bot token server.")
+	flag.StringVar(&o.toolRelayAddress, "tool-relay-address", "",
+		"The address the declared bots' task tools are served on to the tool proxy, which relays them (interface 8's "+
+			"CTRL-4), under the serving certificate of --bot-token-address. Empty, or with garam off, they are not served.")
 	flag.StringVar(&o.certificateSecret, "bot-token-certificate-secret", "",
 		"The Secret in the release namespace the serving certificate and its key are kept in, so a restart serves "+
 			"the certificate it had (ADR 0124). Empty, a restart makes a new certificate.")
@@ -282,6 +288,10 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		service: o.botTokenService, address: o.botTokenAddress, botTokenAudience: o.botTokenAudience,
 		principal: principals.of, announced: gate.On, log: log,
 	}
+	tasks := &taskTools{}
+	if o.toolRelayAddress != "" {
+		env.controllers = tasks
+	}
 	workspaces, err := workspaceAccess(ctx, o.workspaces, env)
 	if err != nil {
 		return err
@@ -312,12 +322,20 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	group, ctx := errgroup.WithContext(ctx)
 	if garam != nil {
 		env := garamEnv{link: garam, kube: kube, objects: objects, namespaces: namespaces, rest: restConfig,
-			release: release, log: log, keys: botkube.Keys{Kube: kube}, principals: principals, announced: announced, gate: gate}
+			release: release, log: log, keys: botkube.Keys{Kube: kube}, principals: principals, announced: announced, gate: gate,
+			bots: env.bots, tasks: tasks}
 		if err := connectGaram(ctx, o, env, &tokenConfig, group); err != nil {
 			return err
 		}
 	} else {
 		log.Info("garam is off: nothing is registered, declared or reported")
+	}
+	if tasks.controller != nil {
+		relay, err := net.Listen("tcp", o.toolRelayAddress)
+		if err != nil {
+			return fmt.Errorf("listen for the tool proxy: %w", err)
+		}
+		tokenConfig.RelayListener, tokenConfig.Relayed = relay, tasks.relayed()
 	}
 	tokens := bottoken.NewService(tokenConfig)
 	listener, err := net.Listen("tcp", o.botTokenAddress)
@@ -382,6 +400,9 @@ type garamEnv struct {
 	// connector's functions the cluster's announced capabilities turn on (REP-16, ADR 0356).
 	announced *announcedCapabilities
 	gate      *capgate.Gate
+	// bots reads the cluster's Bots, and tasks is bound to them and garam where the tools are served.
+	bots  workspaceaccess.Bots
+	tasks *taskTools
 }
 
 // connectGaram establishes the cluster's identity, builds the declarations domain, points interface 6
@@ -448,6 +469,19 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		Workload: processWorkload, HTTP: env.link.Client,
 	})
 	tokens.Delegation, tokens.GaramAudience = delegation, o.garamAudience
+	if o.toolRelayAddress != "" {
+		client, err := taskClient(o.rootFile)
+		if err != nil {
+			return err
+		}
+		err = env.tasks.bind(bottasks.Config{
+			Bots:       hubBots{record: string(link.Cluster()), declarations: declarations, bots: env.bots},
+			Delegation: delegation, Garam: o.garamAudience, HTTP: client, Log: env.log,
+		}, env.log)
+		if err != nil {
+			return fmt.Errorf("build the task tools: %w", err)
+		}
+	}
 	brokerSenders, err := tokenBrokerSenders(o, true)
 	if err != nil {
 		return err

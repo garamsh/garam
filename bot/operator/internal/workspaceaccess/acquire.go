@@ -188,8 +188,12 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 	}
 	tools := make([]access.Tool, 0, len(held))
 	for _, tool := range held {
+		path := interface8.ToolsPath
+		if tool.Controller {
+			path = interface8.ControllerPath
+		}
 		answered := access.Tool{
-			Name: tool.Name, URL: strings.TrimRight(t.place.ToolProxyURL, "/") + interface8.ToolsPath + tool.Name,
+			Name: tool.Name, URL: strings.TrimRight(t.place.ToolProxyURL, "/") + path + tool.Name,
 			Trust: trust,
 		}
 		if tool.Audience != "" {

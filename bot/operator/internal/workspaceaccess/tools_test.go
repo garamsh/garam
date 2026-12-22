@@ -1,11 +1,13 @@
 package workspaceaccess_test
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -282,5 +284,50 @@ func subjectOf(sub string) claimChange {
 func times(issued time.Time, expiry *jwt.NumericDate) claimChange {
 	return func(claims *jwt.Claims, _ map[string]any) {
 		claims.IssuedAt, claims.NotBefore, claims.Expiry = jwt.NewNumericDate(issued), jwt.NewNumericDate(issued), expiry
+	}
+}
+
+// controllers serves the entries it names for every Bot, and counts the tokens it issues.
+type controllers struct {
+	served []string
+	issued []string
+}
+
+func (c *controllers) Served(_ context.Context, _ workspaceaccess.Bot, _ string, declared []string) ([]string, error) {
+	return slices.DeleteFunc(slices.Clone(declared), func(name string) bool { return !slices.Contains(c.served, name) }), nil
+}
+
+func (c *controllers) ControllerToken(_ context.Context, bot workspaceaccess.Bot, uid, tool string) (access.Token, error) {
+	c.issued = append(c.issued, bot.Name+"/"+uid+"/"+tool)
+	return access.Token{Token: "controller-token-of-" + tool, ExpiresIn: 600}, nil
+}
+
+func TestWorkspaceAndTokens_AnswerAControllerModeToolThePlaceServesAtTheRelayWithItsOwnToken(t *testing.T) {
+	entries := &controllers{served: []string{"hub"}}
+	h := newHarness(t, options{controllers: entries})
+	declared := h.bot()
+	declared.Tools = []string{githubTool, "hub", "mail"}
+	declared.ControllerTools = []string{"hub", "mail"}
+	h.namespaces.mu.Lock()
+	h.namespaces.bots[workspaceaccess.Bot{Namespace: watched, Name: mira}] = declared
+	h.namespaces.mu.Unlock()
+	p := h.instance(declared)
+	p.running()
+
+	tools := workspaceOf(t, p.call(http.MethodGet, mainPath, nil)).Tools
+	assert.Equal(t, []access.Tool{
+		{Name: githubTool, URL: toolsBaseURL + githubTool},
+		{Name: "hub", URL: "https://tools.invalid/tool-proxy/v1alpha1/controller/hub"},
+	}, tools, "the entry the place serves, and no other")
+
+	answer := p.tokensWith(nil)
+	require.Equal(t, http.StatusOK, answer.status, answer.raw)
+	var tokens access.SessionTokens
+	require.NoError(t, json.Unmarshal([]byte(answer.raw), &tokens))
+	assert.Equal(t, "controller-token-of-hub", tokens.Tools["hub"].Token)
+	assert.NotEmpty(t, tokens.Tools[githubTool].Token)
+	assert.Equal(t, []string{mira + "/" + declared.UID + "/hub"}, entries.issued)
+	for _, asked := range h.issuer.askedTools() {
+		assert.NotEqual(t, "hub", asked, "the tool proxy is asked for no token of the entry")
 	}
 }

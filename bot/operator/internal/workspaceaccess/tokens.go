@@ -2,7 +2,9 @@ package workspaceaccess
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"time"
 
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
@@ -57,9 +59,20 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 	if answer.Model, err = model.ModelKey(ctx, c.bot, c.declared.UID, route); err != nil {
 		return fmt.Errorf("obtain the session's model key: %w", err)
 	}
-	if len(tools) > 0 {
-		if answer.Tools, err = issuer.ToolTokens(ctx, c.bot, c.declared.UID, tools, request.Subjects); err != nil {
+	proxied := slices.DeleteFunc(slices.Clone(tools), func(t PlaceTool) bool { return t.Controller })
+	if len(proxied) > 0 {
+		issued, err := issuer.ToolTokens(ctx, c.bot, c.declared.UID, proxied, request.Subjects)
+		if err != nil {
 			return fmt.Errorf("obtain the session's tool tokens: %w", err)
+		}
+		maps.Copy(answer.Tools, issued)
+	}
+	for _, tool := range tools {
+		if !tool.Controller {
+			continue
+		}
+		if answer.Tools[tool.Name], err = t.place.Controllers.ControllerToken(ctx, c.bot, c.declared.UID, tool.Name); err != nil {
+			return fmt.Errorf("issue the controller-mode tool's token: %w", err)
 		}
 	}
 	life := int64(maxTokenLife / time.Second)

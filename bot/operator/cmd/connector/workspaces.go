@@ -188,6 +188,8 @@ type workspaceEnv struct {
 	// and model routes need (ADR 0356).
 	announced func(capability string) bool
 	log       *slog.Logger
+	// controllers serves the tools the places' tool proxy relays to the connector, nil where it serves none.
+	controllers workspaceaccess.ControllerIssuer
 }
 
 // workspaceAccess builds interface 7 from o, or answers nil where it is off. A partial configuration
@@ -303,7 +305,7 @@ func placesOf(
 		return nil, err
 	}
 	if tools != nil {
-		podPlace.Tools = tools
+		podPlace.Tools, podPlace.Controllers = tools, env.controllers
 	}
 	places := map[string]workspaceaccess.Place{"pod": podPlace}
 	if sandboxes == nil {
@@ -324,7 +326,7 @@ func placesOf(
 	// The chart's tool proxy issues for the place only where it is the place's own tool proxy: a credential
 	// of its audience is not sent to a proxy the chart does not run (ADR 0125).
 	if tools != nil && o.sandboxToolProxyURL == o.podToolProxyURL {
-		sandboxPlace.Tools = tools
+		sandboxPlace.Tools, sandboxPlace.Controllers = tools, env.controllers
 	}
 	if o.sandboxEgressProxyURL != "" {
 		host, err := gatewayHostOf(o.sandboxToolProxyURL)

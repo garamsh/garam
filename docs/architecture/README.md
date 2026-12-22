@@ -2883,6 +2883,10 @@ ADRs:
   bots' mail and wakes none, nothing waits for approval, and one limit
   of thirty an hour counts all that reaches someone; adds to 0381 and
   0383; accepted; needs garam-server ADR-0388
+- [0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
+  — the Cowork's column holds its pins and pages alone; the trash, the
+  home and new nodes are reached from its row, the palette and a page's
+  command menu; supersedes 0291 in part; accepted
 - [0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
   — a bot makes, changes, starts and stops, gives to, permits and
   deletes other bots by switches on its profile, off at first and done

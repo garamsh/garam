@@ -2,19 +2,34 @@
 // the notices) and of the errors the core returns by code, in English.
 // Merged into `en` in messages.en.ts.
 export const shellEn = {
-  "shell.readSignInFailed": "Couldn’t read your sign-in: {reason}",
-  "shell.readPersonFailed": "Couldn’t read who is signed in: {reason}",
-  "shell.signOutFailed": "Couldn’t sign out: {reason}",
-  "shell.disconnectFailed": "Couldn’t disconnect this device: {reason}",
+  "shell.readSignInFailed":
+    "Can’t read your sign-in on this PC. garam keeps trying; if this stays, close the app and open it again.",
+  "shell.readPersonFailed":
+    "Can’t read your account from garam.sh. garam keeps trying; check this PC’s internet connection.",
+  "shell.signOutFailed": "You’re still signed in. Try signing out again.",
+  "shell.disconnectFailed":
+    "This device is still connected. Check the internet connection and disconnect again.",
+  "notice.details": "Details",
+  "notice.more": "{count} more",
+  "notice.less": "Show less",
   "shell.accessNotice":
     "One of your bots opened the Inbox of a bot registered with {organization}; that organization can see it.",
   "shell.accessNoticeDismiss": "Dismiss",
   "shell.registrationEnded":
     "{organization} ended the registration of {name}. The bot was removed from this PC, and what it built belongs to {organization}.",
+  "shell.accessNoticeUnnamed":
+    "One of your bots opened the Inbox of a bot registered with an organization; that organization can see it.",
+  "shell.registrationEndedUnnamed":
+    "An organization ended the registration of {name}.",
   "shell.accessTrouble":
-    "{organization} has not been told who opened {name}: sending has failed {failures} times in a row ({error}). Nothing is lost; it is sent again.",
+    "{organization} can’t see yet who opened {name}. garam keeps sending it and nothing is lost; if this stays, check the internet connection.",
   "shell.accessTroubleFull":
-    "{organization} has not been told who opened {name}, and the waiting list is full ({error}). Repeated opens are counted into one; nothing is lost.",
+    "{organization} can’t see yet who opened {name}, and the waiting list is full. Repeated opens are counted as one and nothing is lost; check the internet connection.",
+  "shell.accessTroubleUnnamed":
+    "An organization can’t see yet who opened {name}. garam keeps sending it and nothing is lost; if this stays, check the internet connection.",
+  "shell.accessTroubleFullUnnamed":
+    "An organization can’t see yet who opened {name}, and the waiting list is full. Repeated opens are counted as one and nothing is lost; check the internet connection.",
+  "shell.accessFailures": "Sending failed {count} times in a row",
   "shell.unsaved.title": "Some writing is not saved",
   "shell.unsaved.about":
     "Closing garam now loses what you wrote in Cowork that could not be saved.",
@@ -25,7 +40,8 @@ export const shellEn = {
   "shell.unsaved.signOut": "Sign out anyway",
   "shell.unsaved.signOutAbout":
     "Signing out loses what you wrote in an organization's Cowork that could not be saved.",
-  "shell.undoFailed": "Couldn’t undo: {reason}",
+  "shell.undoFailed":
+    "{name} is still paused. Start it from its screen in Bots.",
   "shell.checkFailedTitle": "Couldn’t check the bots on this PC",
   "shell.checkFailedNow": "Couldn’t check just now: {reason}",
   "shell.checking": "Checking…",
@@ -163,7 +179,7 @@ export const shellEn = {
   "error.cowork.room":
     "A schedule's room is a chat room of this Cowork, outside the trash.",
   "error.cowork.todo":
-    "A to-do is planned, doing, waiting, in review or done, is due on a day, and is assigned to someone of this space.",
+    "A to-do is planned, in progress, waiting, needs review or done, is due on a day, and is assigned to someone of this space.",
   "error.cowork.accountable":
     "A to-do keeps a participant accountable: a person or a bot.",
   "error.cowork.server_property":
@@ -353,7 +369,7 @@ export const shellEn = {
   "error.document.canvas_line":
     "Line {line} of this canvas is not a page or an element that can be kept.",
   "error.session.proof_refused":
-    "garam.sh refused this PC's sign-in. Check that the PC's clock is right and that the app is the latest version, then sign in again.",
+    "garam.sh refused this PC's sign-in. Check that the PC's clock is right and that the app is the latest version, then try again.",
   "error.document.image_id":
     "An image’s id is 1 to 64 letters, digits, - or _.",
   "error.document.image_mime": "An image is a png, jpeg, gif or webp.",

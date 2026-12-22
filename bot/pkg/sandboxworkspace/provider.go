@@ -53,6 +53,10 @@ type Config struct {
 	Nodes []string
 	// DataVolume is DataVolumeClaim or DataVolumeNone; empty is DataVolumeClaim.
 	DataVolume DataVolume
+	// StorageClass is the StorageClass of a data volume's claim; empty is the cluster's default. Set
+	// only where DataVolume is DataVolumeClaim. A Sandbox keeps the class it was created with, since
+	// its claim template is immutable.
+	StorageClass string
 	// StopGrace is the termination grace of a workspace's Pod, which agent-sandbox's suspend ends with;
 	// zero is 30 seconds. A Stop's own grace is not carried (bot ADR 0095 item 4).
 	StopGrace time.Duration
@@ -92,6 +96,10 @@ func New(cfg Config) (*Provider, error) {
 	case "", DataVolumeClaim, DataVolumeNone:
 	default:
 		return nil, fmt.Errorf("sandboxworkspace: data volume %q is neither %q nor %q", cfg.DataVolume, DataVolumeClaim, DataVolumeNone)
+	}
+	if cfg.DataVolume == DataVolumeNone && cfg.StorageClass != "" {
+		return nil, fmt.Errorf("sandboxworkspace: StorageClass %q is set, but data volume %q creates no claim for it to hold: "+
+			"unset the StorageClass or set data volume %q", cfg.StorageClass, DataVolumeNone, DataVolumeClaim)
 	}
 	kube, err := kubernetes.NewForConfig(cfg.Rest)
 	if err != nil {

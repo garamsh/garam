@@ -110,6 +110,13 @@ describe("the history's lines", () => {
 });
 
 describe("the history", () => {
+  it("only tints the page behind it", () => {
+    open([v1]);
+    expect(document.querySelector('[data-slot="sheet-overlay"]')).toHaveClass(
+      "flat-shade",
+    );
+  });
+
   it("says there are no versions yet", () => {
     open([]);
     expect(screen.getByText("historyNone")).toBeVisible();

@@ -212,6 +212,13 @@ describe("the Share dialog", () => {
     expect(within(row("Minji")).getByText("role.edit")).toBeVisible();
   });
 
+  it("only tints the page behind it", () => {
+    dialog();
+    expect(document.querySelector('[data-slot="dialog-overlay"]')).toHaveClass(
+      "flat-shade",
+    );
+  });
+
   it("gives every press 44px with a finger", () => {
     dialog();
     expectTouchSized(document.body);

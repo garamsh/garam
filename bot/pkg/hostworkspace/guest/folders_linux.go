@@ -15,22 +15,49 @@ import (
 // maxRequest bounds what a folder command reads of its request.
 const maxRequest = 32 << 20
 
-// prepare reads a PrepareRequest on in, does it and writes a PrepareAnswer on out.
-func prepare(in io.Reader, out io.Writer) error {
-	var req PrepareRequest
-	if err := json.NewDecoder(io.LimitReader(in, maxRequest)).Decode(&req); err != nil {
-		return fmt.Errorf("prepare: the request: %w", err)
+// folders runs the folder command name: it reads the command's request on in, does it and writes its
+// answer on out.
+func folders(name string, in io.Reader, out io.Writer) error {
+	switch name {
+	case "prepare":
+		return reply(name, in, out, prepare)
+	case "set-aside":
+		return reply(name, in, out, setAside)
+	case "records":
+		return reply(name, in, out, records)
+	case "copy-records":
+		return reply(name, in, out, copyRecords)
+	default:
+		return fmt.Errorf("unknown folder command %q", name)
 	}
+}
+
+// reply reads a request on in, has do answer it and writes the answer on out.
+func reply[Request, Answer any](name string, in io.Reader, out io.Writer, do func(Request) (Answer, error)) error {
+	var req Request
+	if err := json.NewDecoder(io.LimitReader(in, maxRequest)).Decode(&req); err != nil {
+		return fmt.Errorf("%s: the request: %w", name, err)
+	}
+	answer, err := do(req)
+	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+
+	return json.NewEncoder(out).Encode(answer)
+}
+
+// prepare readies the folders of the request and answers the state of the login file.
+func prepare(req PrepareRequest) (PrepareAnswer, error) {
 	var answer PrepareAnswer
 	if req.Home != "" {
 		if err := inFolder(req.Home, func(home folder) error { return home.realFolders(req.HomeFolders) }); err != nil {
-			return fmt.Errorf("prepare: the home: %w", err)
+			return answer, fmt.Errorf("the home: %w", err)
 		}
 	}
 	if req.Engine != "" {
 		err := inFolder(req.Engine, func(engine folder) error { return prepareEngine(engine, req, &answer) })
 		if err != nil {
-			return fmt.Errorf("prepare: the engine folder: %w", err)
+			return answer, fmt.Errorf("the engine folder: %w", err)
 		}
 	}
 	if req.Login != nil {
@@ -40,17 +67,17 @@ func prepare(in io.Reader, out io.Writer) error {
 			return err
 		})
 		if err != nil {
-			return fmt.Errorf("prepare: the login folder: %w", err)
+			return answer, fmt.Errorf("the login folder: %w", err)
 		}
 	}
 	if req.Empty != "" {
 		err := inFolder(req.Empty, func(old folder) error { return old.empty(".", &answer) })
 		if err != nil {
-			return fmt.Errorf("prepare: the folder to empty: %w", err)
+			return answer, fmt.Errorf("the folder to empty: %w", err)
 		}
 	}
 
-	return json.NewEncoder(out).Encode(answer)
+	return answer, nil
 }
 
 // folder is an open folder a Bot could have written in. No call on it follows a link out of it.
@@ -68,6 +95,13 @@ func inFolder(path string, do func(folder) error) error {
 	if err := os.Chmod(path, ownerAll); err != nil {
 		return err
 	}
+
+	return readFolder(path, do)
+}
+
+// readFolder opens the folder at path as inFolder does and changes nothing of it, as one that is shown
+// read-only needs.
+func readFolder(path string, do func(folder) error) error {
 	root, err := os.OpenRoot(path)
 	if err != nil {
 		return err
@@ -86,11 +120,17 @@ func (f folder) open(name string, info fs.FileInfo) error {
 	return f.Chmod(name, ownerAll)
 }
 
-// remove takes out name and all below it, whatever access a Bot left on a folder there. What cannot
-// be removed is told in answer.
+// remove takes out name and all below it. What cannot be removed is told in answer.
 func (f folder) remove(name string, answer *PrepareAnswer) {
+	if f.takeOut(name) != nil {
+		answer.Left = append(answer.Left, filepath.Join(f.path, name))
+	}
+}
+
+// takeOut removes name and all below it, whatever access a Bot left on a folder there.
+func (f folder) takeOut(name string) error {
 	if f.RemoveAll(name) == nil {
-		return
+		return nil
 	}
 	// What cannot be opened is met again, and told, by the removal.
 	_ = fs.WalkDir(f.FS(), name, func(path string, entry fs.DirEntry, err error) error {
@@ -102,9 +142,8 @@ func (f folder) remove(name string, answer *PrepareAnswer) {
 		}
 		return nil
 	})
-	if err := f.RemoveAll(name); err != nil {
-		answer.Left = append(answer.Left, filepath.Join(f.path, name))
-	}
+
+	return f.RemoveAll(name)
 }
 
 // empty takes everything out of the folder at name.

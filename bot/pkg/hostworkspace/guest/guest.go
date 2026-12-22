@@ -17,9 +17,11 @@
 // workspace and sends nothing out: it confines itself the same way and runs one command on its own
 // standard streams, ending with the command's exit code.
 //
-// "prepare" is no stage but a command the run stage runs: it readies the folders of a workspace and
-// of the login it runs on, which a Bot could have written in, in a sandbox that shows those folders
-// alone (PrepareRequest).
+// "prepare", "set-aside", "records" and "copy-records" are no stages but commands the run stage runs,
+// each on folders a Bot could have written in, in a sandbox that shows those folders alone: they ready
+// a workspace's folders and the login it runs on (PrepareRequest), take everything but the login out of
+// an account's folder (SetAsideRequest), and find and copy the records an engine kept of its runs
+// (RecordsRequest, CopyRequest).
 package guest
 
 import (
@@ -41,7 +43,7 @@ const ListenFD = 3
 // Main runs the stage args name and returns the process's exit code.
 func Main(args []string, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: sandbox-guest net -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...] | run [flags] -- <command>... | prepare")
+		fmt.Fprintln(stderr, "usage: sandbox-guest net -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...] | run [flags] -- <command>... | prepare | set-aside | records | copy-records")
 		return 2
 	}
 	var err error
@@ -52,8 +54,8 @@ func Main(args []string, stderr io.Writer) int {
 		err = serve(args[1:])
 	case "run":
 		err = run(args[1:])
-	case "prepare":
-		err = prepare(os.Stdin, os.Stdout)
+	case "prepare", "set-aside", "records", "copy-records":
+		err = folders(args[0], os.Stdin, os.Stdout)
 	default:
 		err = fmt.Errorf("unknown stage %q", args[0])
 	}

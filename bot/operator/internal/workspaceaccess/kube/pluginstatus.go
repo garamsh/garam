@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
@@ -17,9 +20,10 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
-// PluginStatus writes what the places read of a Bot's plugins to its status subresource, by a merge
-// patch of status.plugins and status.workspaceRestartObserved alone, so the conditions the manager
-// writes are kept (interface 1 PLUG-2, PLUG-3).
+// PluginStatus writes what the places read of a Bot's plugins and services to its status subresource, by
+// a merge patch of status.plugins and status.workspaceRestartObserved, and of the conditions where its
+// ServicesAvailable one changes, which keeps the others the manager writes (interface 1 PLUG-2, PLUG-3,
+// STA-3).
 type PluginStatus struct {
 	Client client.Client
 }
@@ -39,6 +43,37 @@ func NewPluginStatus(cfg *rest.Config) (PluginStatus, error) {
 	return PluginStatus{Client: c}, nil
 }
 
+// withServices answers the Bot's conditions with its ServicesAvailable one set from report, or removed
+// where report is nil, and whether that changed them (STA-3).
+func withServices(bot botv1.Bot, report *workspaceaccess.ServicesReport) ([]metav1.Condition, bool) {
+	conditions := slices.Clone(bot.Status.Conditions)
+	if report == nil {
+		before := len(conditions)
+		conditions = slices.DeleteFunc(conditions, func(c metav1.Condition) bool { return c.Type == botv1.ConditionServicesAvailable })
+		return conditions, len(conditions) != before
+	}
+	want := metav1.Condition{
+		Type: botv1.ConditionServicesAvailable, Status: metav1.ConditionTrue, Reason: botv1.ReasonServicesReached,
+		ObservedGeneration: bot.Generation,
+	}
+	if len(report.Unavailable) > 0 {
+		want.Status, want.Reason = metav1.ConditionFalse, report.Reason
+		want.Message = servicesMessage(report)
+	}
+	changed := apimeta.SetStatusCondition(&conditions, want)
+	return conditions, changed
+}
+
+// servicesMessage is the display text of a False ServicesAvailable condition.
+func servicesMessage(report *workspaceaccess.ServicesReport) string {
+	names := strings.Join(report.Unavailable, ", ")
+	if report.Reason == botv1.ReasonRoutesUnreadable {
+		return "no route is bound for " + names + ": the connector cannot list the cluster's EgressRoutes " +
+			"(set connector.readRoutes in the chart)"
+	}
+	return "no connection-backed EgressRoute is named " + names
+}
+
 // WritePlugins patches the Bot of uid where its status differs from report. A Bot that is gone or was
 // made again is left alone.
 func (p PluginStatus) WritePlugins(ctx context.Context, bot workspaceaccess.Bot, uid string, report workspaceaccess.PluginReport) error {
@@ -56,11 +91,20 @@ func (p PluginStatus) WritePlugins(ctx context.Context, bot workspaceaccess.Bot,
 	if !report.RestartObserved.IsZero() {
 		observed = &metav1.Time{Time: report.RestartObserved}
 	}
+	conditions, conditionsChanged := withServices(held, report.Services)
 	if equality.Semantic.DeepEqual(held.Status.Plugins, report.Plugins) &&
-		equality.Semantic.DeepEqual(held.Status.WorkspaceRestartObserved, observed) {
+		equality.Semantic.DeepEqual(held.Status.WorkspaceRestartObserved, observed) && !conditionsChanged {
 		return nil
 	}
 	status := map[string]any{"plugins": nil, "workspaceRestartObserved": nil}
+	meta := map[string]any{"uid": uid}
+	if conditionsChanged {
+		// The list is one value of a merge patch, so the manager's own conditions ride with it, and the
+		// patch holds the version they were read at: a write of the manager between the two is a conflict
+		// this pass retries, not a condition lost.
+		status["conditions"] = conditions
+		meta["resourceVersion"] = held.ResourceVersion
+	}
 	if len(report.Plugins) > 0 {
 		status["plugins"] = report.Plugins
 	}
@@ -68,7 +112,7 @@ func (p PluginStatus) WritePlugins(ctx context.Context, bot workspaceaccess.Bot,
 		status["workspaceRestartObserved"] = observed
 	}
 	raw, err := json.Marshal(map[string]any{
-		"metadata": map[string]any{"uid": uid},
+		"metadata": meta,
 		"status":   status,
 	})
 	if err != nil {

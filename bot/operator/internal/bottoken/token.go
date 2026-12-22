@@ -75,6 +75,8 @@ func (s *service) subject(ctx context.Context, held claim) (GRN, string, error) 
 		return "", "", fmt.Errorf("%w: %w", errUnavailable, err)
 	case !found || pod.UID != held.bound.UID:
 		return "", "", fmt.Errorf("%w: its pod %s/%s is gone", errCredential, bot.Namespace, held.bound.Name)
+	case pod.Deleting:
+		return "", "", fmt.Errorf("%w: its pod %s/%s is being deleted", errCredential, bot.Namespace, held.bound.Name)
 	case pod.ServiceAccount != bot.Name || pod.BotUID != applied.UID:
 		return "", "", fmt.Errorf("%w: its pod %s/%s is not the Bot's workload", errCredential, bot.Namespace,
 			held.bound.Name)

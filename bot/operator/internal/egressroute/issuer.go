@@ -3,6 +3,7 @@ package egressroute
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -27,7 +28,7 @@ type Issuer struct {
 	Connections ConnectionLister
 }
 
-// ConnectionLister reads the names of the Ready routes backed by a connection, as ConnectionRoutes does.
+// ConnectionLister reads the names of the routes backed by a connection, as ConnectionRoutes does.
 type ConnectionLister interface {
 	ConnectionRoutes(ctx context.Context) ([]string, error)
 }
@@ -55,11 +56,11 @@ var (
 	_ workspaceaccess.ServiceIssuer = Issuer{}
 )
 
-// ServiceRoutes answers a binding for each of services that is the name of a Ready, connection-backed
-// route of the cluster, in the order services names them: the workspace sends the route's placeholder
+// ServiceRoutes answers a binding for each of services that is the name of a connection-backed route of
+// the cluster, Ready or not, in the order services names them: the workspace sends the route's placeholder
 // where the service's client sends a token, and the egress gateway puts in its place the token the
 // cluster's token broker obtains for the bot (bot ADR 0108). A service with no such route has no
-// binding, and a cluster whose routes cannot be listed binds none.
+// binding, and a cluster whose routes cannot be listed answers workspaceaccess.ErrServicesUnreadable.
 func (i Issuer) ServiceRoutes(ctx context.Context, services []string) ([]workspace.SecretBinding, error) {
 	if i.Connections == nil || len(services) == 0 {
 		return nil, nil
@@ -67,7 +68,7 @@ func (i Issuer) ServiceRoutes(ctx context.Context, services []string) ([]workspa
 	names, err := i.Connections.ConnectionRoutes(ctx)
 	switch {
 	case errors.Is(err, ErrUnreadable):
-		return nil, nil
+		return nil, fmt.Errorf("%w: %w", workspaceaccess.ErrServicesUnreadable, err)
 	case err != nil:
 		return nil, err
 	}

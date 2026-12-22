@@ -92,9 +92,10 @@ func routeOf(item *unstructured.Unstructured) connection.Route {
 }
 
 // ConnectionRoutes reads the names of the cluster's routes from reader that are backed by a connection
-// of the cluster's token broker and are Ready, which are no model routes: the routes whose token the
-// broker obtains for the bot the workspace acts for, so one route serves every bot with its own token.
-// A route that holds a Secret instead carries one key for every bot, and is not one of them.
+// of the cluster's token broker, which are no model routes: the routes whose token the broker obtains
+// for the bot the workspace acts for, so one route serves every bot with its own token. A route that
+// holds a Secret instead carries one key for every bot, and is not one of them. A route that is not
+// Ready is named too: its binding is kept through a brief NotReady, so the workload is not replaced.
 func ConnectionRoutes(ctx context.Context, reader client.Reader) ([]string, error) {
 	items := &unstructured.UnstructuredList{}
 	items.SetGroupVersionKind(list)
@@ -110,7 +111,7 @@ func ConnectionRoutes(ctx context.Context, reader client.Reader) ([]string, erro
 		item := &items.Items[i]
 		backing, _, _ := unstructured.NestedString(item.Object, "spec", "connection")
 		_, model, _ := unstructured.NestedMap(item.Object, "spec", "llm")
-		if backing != "" && !model && routeOf(item).Ready.Status == connection.RouteReadyTrue {
+		if backing != "" && !model {
 			names = append(names, item.GetName())
 		}
 	}

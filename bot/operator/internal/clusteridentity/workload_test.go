@@ -100,7 +100,6 @@ func TestWorkload_RegistersWithoutAnIdentityThatCannotBeReadAndTheSyncSendsItLat
 	assert.ErrorIs(t, err, context.Canceled)
 	assert.Len(t, h.sent(workloadRoute), 1)
 	assert.Equal(t, r.identity.Subject, held(h, connection).Subject)
-	assert.NoError(t, connection.WorkloadStatus())
 }
 
 func TestWorkload_ARegisteredClusterPutsItAtStartAndAgainOnlyWhenItChanges(t *testing.T) {
@@ -130,7 +129,7 @@ func TestWorkload_ARegisteredClusterPutsItAtStartAndAgainOnlyWhenItChanges(t *te
 	assert.Contains(t, h.logged(), "the cluster's workload identity is at garam")
 }
 
-func TestWorkload_AFailedSyncIsLoggedHeldAsStatusAndRetried(t *testing.T) {
+func TestWorkload_AFailedSyncIsLoggedAndRetried(t *testing.T) {
 	h := newHarness(t)
 	h.establish()
 	r := newReader(t)
@@ -146,9 +145,9 @@ func TestWorkload_AFailedSyncIsLoggedHeldAsStatusAndRetried(t *testing.T) {
 		return true
 	})
 	ctx, cancel := context.WithCancel(context.Background())
-	var statuses []error
+	var waits int
 	h.onSleep = func(n int, _ time.Duration) error {
-		statuses = append(statuses, connection.WorkloadStatus())
+		waits++
 		if n == 3 {
 			cancel()
 		}
@@ -157,10 +156,7 @@ func TestWorkload_AFailedSyncIsLoggedHeldAsStatusAndRetried(t *testing.T) {
 
 	_ = connection.SyncWorkload(ctx)
 
-	require.Len(t, statuses, 3)
-	assert.ErrorContains(t, statuses[0], "503")
-	assert.Error(t, statuses[1])
-	assert.NoError(t, statuses[2], "the third put took")
+	require.Equal(t, 3, waits)
 	assert.Len(t, h.sent(workloadRoute), 3)
 	assert.Contains(t, h.logged(), "is not at garam; sending it again")
 	assert.Equal(t, []time.Duration{time.Second, 2 * time.Second}, h.sleeps[:2], "the wait doubles")
@@ -180,4 +176,38 @@ func reestablish(t *testing.T, h *harness) clusteridentity.Connection {
 	connection, err := h.service().Establish(context.Background())
 	require.NoError(t, err)
 	return connection
+}
+
+func TestWorkload_AnIdentityWID1DoesNotReadIsNotSentAtRegistrationNorByTheSync(t *testing.T) {
+	good := identityWith(t)
+	for name, change := range map[string]func(*clusteridentity.WorkloadIdentity){
+		"an issuer over http":                 func(id *clusteridentity.WorkloadIdentity) { id.Issuer = "http://oidc.example" },
+		"an issuer with a query":              func(id *clusteridentity.WorkloadIdentity) { id.Issuer = "https://oidc.example/?a=b" },
+		"a subject that is no ServiceAccount": func(id *clusteridentity.WorkloadIdentity) { id.Subject = "connector" },
+		"a kind WID-1 does not name":          func(id *clusteridentity.WorkloadIdentity) { id.Kind = "oidc" },
+		"a spiffe subject of another domain": func(id *clusteridentity.WorkloadIdentity) {
+			id.Kind, id.Issuer, id.Subject = "spiffe", "spiffe://corp.example", "spiffe://other.example/connector"
+		},
+		"a JWK Set with no key":    func(id *clusteridentity.WorkloadIdentity) { id.JWKS = []byte(`{"keys":[]}`) },
+		"a JWK Set that is no set": func(id *clusteridentity.WorkloadIdentity) { id.JWKS = []byte(`[]`) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			r := newReader(t)
+			bad := good
+			change(&bad)
+			r.set(bad, nil)
+			h.workload = r.read
+
+			connection := h.establish()
+
+			assert.Empty(t, held(h, connection).Issuer, "the token is not spent on a form garam refuses")
+			assert.Contains(t, h.logged(), "registering without the workload identity")
+			ctx, cancel := context.WithCancel(context.Background())
+			h.onSleep = func(int, time.Duration) error { cancel(); return nil }
+			_ = connection.SyncWorkload(ctx)
+			assert.Empty(t, h.sent(workloadRoute), "the sync sends none either")
+			assert.Contains(t, h.logged(), "is not at garam; sending it again")
+		})
+	}
 }

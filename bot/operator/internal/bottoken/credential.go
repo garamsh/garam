@@ -95,14 +95,21 @@ func (c *credentials) take(ctx context.Context, raw string) (claim, error) {
 	return verified, nil
 }
 
+// restarted is whether container is another runtime container than the one held was pinned in. A container
+// that is not known, empty, is no other: a Pod's runtime container is empty while it restarts, and a
+// credential read out of the workspace would otherwise find the pin gone (CRED-3).
+func (p pin) restarted(container string) bool {
+	return container != "" && p.container != "" && p.container != container
+}
+
 // check answers errCredential where cl has obtained a token for a key other than thumbprint, in the
 // runtime container named (CRED-3). A credential no key has obtained a token for serves any, and so does
-// one pinned in a container that has since restarted.
+// one pinned in a container that has since restarted, which is a container named by another ID alone.
 func (c *credentials) check(cl claim, thumbprint, container string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.sweep()
-	if held, ok := c.pins[cl.digest]; ok && held.container == container && held.thumbprint != thumbprint {
+	if held, ok := c.pins[cl.digest]; ok && !held.restarted(container) && held.thumbprint != thumbprint {
 		return fmt.Errorf("%w: it obtained a token for another key", errCredential)
 	}
 	return nil
@@ -110,11 +117,19 @@ func (c *credentials) check(cl claim, thumbprint, container string) error {
 
 // commit pins cl to thumbprint where a token was obtained for it, or answers errCredential where another
 // key obtained one first: of two keys that present one credential at once, only the first keeps its token.
+// A pin made with no container known adopts the first ID the same key is confirmed in, and one made in a
+// container keeps it where a later request names none.
 func (c *credentials) commit(cl claim, thumbprint, container string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if held, ok := c.pins[cl.digest]; ok && held.container == container && held.thumbprint != thumbprint {
-		return fmt.Errorf("%w: it obtained a token for another key", errCredential)
+	held, ok := c.pins[cl.digest]
+	if ok && !held.restarted(container) {
+		if held.thumbprint != thumbprint {
+			return fmt.Errorf("%w: it obtained a token for another key", errCredential)
+		}
+		if container == "" {
+			container = held.container
+		}
 	}
 	c.pins[cl.digest] = pin{thumbprint: thumbprint, container: container, until: cl.expiry.Add(leeway)}
 	return nil

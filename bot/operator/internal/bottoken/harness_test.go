@@ -367,6 +367,23 @@ func start(t *testing.T, change ...options) *server {
 		bots: &bots{applied: map[bottoken.Bot]bottoken.Applied{}}, pods: &pods{held: map[[2]string]bottoken.Pod{}},
 	}
 	s.place(watched, mira, "decl-mira")
+	s.launch(t, change...)
+	return s
+}
+
+// restart starts the connector again over what the first one read and wrote: the same API server, Pods,
+// Bots and garam, a new process whose pins are empty and whose certificate is made anew. It answers the
+// new server; s is left running, as a connector stopped is unreachable anyway.
+func (s *server) restart(t *testing.T, change ...options) *server {
+	t.Helper()
+	again := &server{trust: &trust{}, mint: s.mint, api: s.api, logs: &lockedWriter{}, bots: s.bots, pods: s.pods}
+	again.launch(t, change...)
+	return again
+}
+
+// launch serves s's stores under cfg, which change adjusts, and points s at the listener.
+func (s *server) launch(t *testing.T, change ...options) {
+	t.Helper()
 	cfg := bottoken.Config{
 		Record:        record,
 		Namespaces:    []string{watched, otherTeam},
@@ -398,7 +415,6 @@ func start(t *testing.T, change ...options) *server {
 	require.NoError(t, err)
 	s.url = "https://" + net.JoinHostPort(connectorHost, port) + bottoken.Path
 	s.client = s.trusting(t, s.trust.published()[0])
-	return s
 }
 
 // trusting is a client trusting bundle alone, as a bot's process trusts what the place publishes (T-1).

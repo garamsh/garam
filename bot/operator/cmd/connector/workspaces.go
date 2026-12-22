@@ -316,9 +316,10 @@ func placesOf(
 		return nil, errors.New("with --agent-sandbox-namespace, --agent-sandbox-egress-llm-url and " +
 			"--agent-sandbox-tool-proxy-url are required")
 	}
+	issuer := egressroute.Issuer{Routes: env.routes, Connections: env.routes}
 	sandboxPlace := workspaceaccess.Place{
 		Provider: sandboxes, ModelURL: o.sandboxEgressLLMURL, ToolProxyURL: o.sandboxToolProxyURL,
-		Model: egressroute.Issuer{Routes: env.routes, Connections: env.routes}, Announced: env.announced,
+		Model: issuer, Services: issuer, Announced: env.announced,
 	}
 	// The chart's tool proxy issues for the place only where it is the place's own tool proxy: a credential
 	// of its audience is not sent to a proxy the chart does not run (ADR 0125).

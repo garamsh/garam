@@ -13,6 +13,7 @@ and operates, and it answers for that cluster's security
 - 3. Register the cluster in garam
 - 4. Install the chart
 - 5. See it connected
+- 6. Let bots reach codehub
 - Ending a registration
 
 ## Before you start
@@ -124,6 +125,38 @@ the outcome.
 From here, a bot your organization places on this cluster in garam
 runs there. An organization with no registered cluster has no place to
 run its bots, and the console says so.
+
+## 6. Let bots reach codehub
+
+A bot that names `codehub` in `permissions.services` reaches it through
+the cluster's egress gateway, which puts the bot's own token in place
+of a placeholder the workspace sends; the workspace never holds the
+token (bot ADR 0108). The cluster needs three things, and a bot whose
+service is missing one shows it in its `ServicesAvailable` condition
+(`kubectl get bot <name> -o yaml`), with a reason and the service
+names.
+
+1. **An `EgressRoute` named `codehub`** that names a `connection` and
+   no `secretRef` (the gateway's operator guide says how). A route that
+   holds a Secret carries one key for every bot and is not one. No
+   such route: reason `NoRoute`.
+2. **The connector's token broker.** Set `connector.tokenBroker.senders`
+   to the egress gateway (its namespace, ServiceAccount and pod labels
+   or node CIDR), and name the `codehub` connection under
+   `connector.tokenBroker.services` with its `audience`, `scope`,
+   `hosts` and `header`, as the chart's `values.yaml` describes. A
+   connection not named there is asked of garam.
+3. **The connector's read of the routes**, `connector.readRoutes`. The
+   chart turns it on by itself where `tokenBroker.senders` is set. If
+   the connector still may not list the `EgressRoute`s (an older chart,
+   a policy that removes the role), it binds no route, logs `the place
+   binds no route for the Bot's services`, and the condition says
+   `RoutesUnreadable`.
+
+A route that is briefly not `Ready` keeps its binding, so the bot's
+workspace is not replaced. A new route reaches a bot's workspace the
+next time the workspace is made again, so restart the bot's workspace
+after adding one.
 
 ## Ending a registration
 

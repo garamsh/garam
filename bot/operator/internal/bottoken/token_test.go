@@ -633,3 +633,95 @@ func TestServe_ARestartedContainerPinsAKeyOfItsOwnAndAReadCredentialServesIt(t *
 	renewed := s.api.credentialFor(t, watched, mira)
 	assert.Equal(t, http.StatusOK, s.obtain(t, renewed, after).status)
 }
+
+// A runtime container that is not running, as while it restarts, names no container: a credential read
+// out of the workspace then neither takes another key's token nor overwrites its pin (CRED-3).
+func TestServe_AContainerThatIsNotRunningDoesNotReleaseThePin(t *testing.T) {
+	s := start(t)
+	s.place(watched, mira, "decl-mira")
+	pod := func(container string) {
+		s.pods.set(watched, workloadPod(mira),
+			bottoken.Pod{UID: podUID(mira), ServiceAccount: mira, BotUID: botUID(mira), Container: container}, true)
+	}
+	pod("containerd://one")
+	credential := s.api.credentialFor(t, watched, mira)
+	process, thief := newProcess(t), newProcess(t)
+	require.Equal(t, http.StatusOK, s.obtain(t, credential, process).status)
+
+	pod("")
+	refused := s.call(t, credential, thief.proof(t, s.url, s.nonce(t)))
+	assert.Equal(t, http.StatusUnauthorized, refused.status, "no container does not unpin the key")
+	assert.Equal(t, http.StatusOK, s.obtain(t, credential, process).status, "the process's own key is served")
+
+	pod("containerd://one")
+	assert.Equal(t, http.StatusUnauthorized, s.call(t, credential, thief.proof(t, s.url, s.nonce(t))).status,
+		"the pin the empty answer did not overwrite still holds in its own container")
+	assert.Equal(t, http.StatusOK, s.obtain(t, credential, process).status)
+}
+
+// A pin made while no container was known is adopted into the first container the same key is seen in,
+// and holds against another key there.
+func TestServe_APinMadeWithNoContainerAdoptsTheFirstOneItsKeyIsSeenIn(t *testing.T) {
+	s := start(t)
+	s.place(watched, mira, "decl-mira")
+	pod := func(container string) {
+		s.pods.set(watched, workloadPod(mira),
+			bottoken.Pod{UID: podUID(mira), ServiceAccount: mira, BotUID: botUID(mira), Container: container}, true)
+	}
+	pod("")
+	credential := s.api.credentialFor(t, watched, mira)
+	process, thief := newProcess(t), newProcess(t)
+	require.Equal(t, http.StatusOK, s.obtain(t, credential, process).status)
+	assert.Equal(t, http.StatusUnauthorized, s.call(t, credential, thief.proof(t, s.url, s.nonce(t))).status,
+		"a pin with no container holds against another key")
+
+	pod("containerd://one")
+	assert.Equal(t, http.StatusUnauthorized, s.call(t, credential, thief.proof(t, s.url, s.nonce(t))).status,
+		"another key does not take the pin by a container ID appearing")
+	require.Equal(t, http.StatusOK, s.obtain(t, credential, process).status, "the same key adopts the ID")
+	assert.Equal(t, http.StatusUnauthorized, s.call(t, credential, thief.proof(t, s.url, s.nonce(t))).status)
+
+	pod("containerd://two")
+	assert.Equal(t, http.StatusOK, s.obtain(t, credential, thief).status, "a restart, which an ID other than the adopted one says")
+}
+
+func TestServe_RefusesTheCredentialOfAPodBeingDeleted(t *testing.T) {
+	s := start(t)
+	s.place(watched, mira, "decl-mira")
+	pod := func(deleting bool) {
+		s.pods.set(watched, workloadPod(mira), bottoken.Pod{UID: podUID(mira), ServiceAccount: mira,
+			BotUID: botUID(mira), Container: "containerd://one", Deleting: deleting}, true)
+	}
+	pod(false)
+	credential := s.api.credentialFor(t, watched, mira)
+	require.Equal(t, http.StatusOK, s.obtain(t, credential, newProcess(t)).status, "control: the Pod running")
+
+	proof := newProcess(t).proof(t, s.url, s.nonce(t))
+	pod(true)
+	refused := s.call(t, credential, proof)
+	assert.Equal(t, http.StatusUnauthorized, refused.status)
+	assert.Equal(t, "invalid_credential", refused.code())
+}
+
+// A restart of the connector forgets every pin, so a credential read before it is refused rather than
+// taken by a second key, and the kubelet's next credential, which the same process presents under its own
+// key, is served again: the token is unavailable between the two.
+func TestServe_AfterTheConnectorRestartsTheOldCredentialIsRefusedAndTheKubeletsNewOneRecovers(t *testing.T) {
+	s := start(t)
+	old := s.api.credentialFor(t, watched, mira)
+	process := newProcess(t)
+	require.Equal(t, http.StatusOK, s.obtain(t, old, process).status)
+
+	later := time.Now().Add(5 * time.Second)
+	restarted := s.restart(t, func(cfg *bottoken.Config) { cfg.Now = func() time.Time { return later } })
+
+	refused := restarted.call(t, old, "")
+	assert.Equal(t, http.StatusUnauthorized, refused.status, "a credential issued before the restart is refused")
+	assert.Equal(t, "invalid_credential", refused.code())
+
+	renewed := s.api.sign(t, credential{subject: "system:serviceaccount:" + watched + ":" + mira, issuedAt: later})
+	recovered := restarted.obtain(t, renewed, process)
+	require.Equal(t, http.StatusOK, recovered.status, recovered.body)
+	token, _ := recovered.body["access_token"].(string)
+	assert.Equal(t, process.thumbprint(), restarted.mint.boundTo(token), "the process's own key obtains again")
+}

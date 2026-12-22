@@ -88,7 +88,12 @@ func (s *service) present(ctx context.Context, state State, token string) (State
 	}
 	if s.cfg.Workload != nil {
 		// REG-9. Where it cannot be read now, the record holds none until SyncWorkload sends it.
-		if id, err := s.cfg.Workload(ctx); err != nil {
+		id, err := s.cfg.Workload(ctx)
+		if err == nil {
+			// A form garam refuses 400 spends the token (REG-3), so it is read before the token is sent.
+			err = id.validate()
+		}
+		if err != nil {
 			s.cfg.Log.Warn("registering without the workload identity; it is sent once it can be read", "error", err)
 		} else {
 			request["workloadIdentity"] = id

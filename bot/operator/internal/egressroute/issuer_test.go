@@ -70,7 +70,7 @@ func connected(name string, llm bool, ready string) client.Object {
 	return r
 }
 
-func TestIssuer_BindsTheRouteOfAServiceOnlyWhereItIsReadyAndBackedByAConnection(t *testing.T) {
+func TestIssuer_BindsTheRouteOfAServiceOnlyWhereItIsBackedByAConnectionReadyOrNot(t *testing.T) {
 	routes := []client.Object{
 		connected(codehub, false, "True"), connected("wiki", false, "False"), route("secret-backed", false, "True"),
 		connected("tickets", false, ""), connected(anthropic, true, "True"),
@@ -82,8 +82,9 @@ func TestIssuer_BindsTheRouteOfAServiceOnlyWhereItIsReadyAndBackedByAConnection(
 		[]string{"wiki", codehub, "secret-backed", "tickets", "absent", anthropic, codehub})
 
 	require.NoError(t, err)
-	assert.Equal(t, []workspace.SecretBinding{binding(codehub)}, bound,
-		"a Ready route that names a connection, once: not one that is not Ready, holds a Secret, is a model route or is absent")
+	assert.Equal(t, []workspace.SecretBinding{binding("wiki"), binding(codehub), binding("tickets")}, bound,
+		"a route that names a connection, Ready or not so a brief NotReady keeps the workload, once: "+
+			"not one that holds a Secret, is a model route or is absent")
 
 	none, err := egressroute.Issuer{Routes: issuer.Routes}.ServiceRoutes(t.Context(), []string{codehub})
 	require.NoError(t, err)
@@ -91,7 +92,7 @@ func TestIssuer_BindsTheRouteOfAServiceOnlyWhereItIsReadyAndBackedByAConnection(
 
 	forbidden := apierrors.NewForbidden(schema.GroupResource{Group: sandboxGroup, Resource: "egressroutes"}, "", nil)
 	_, err = egressroute.Issuer{Connections: failing{forbidden}}.ServiceRoutes(t.Context(), []string{codehub})
-	assert.NoError(t, err, "a chart that grants no read binds none")
+	assert.ErrorIs(t, err, workspaceaccess.ErrServicesUnreadable, "a chart that grants no read binds none, and says it cannot read")
 	_, err = egressroute.Issuer{Connections: failing{apierrors.NewServiceUnavailable("down")}}.ServiceRoutes(t.Context(), []string{codehub})
 	assert.Error(t, err, "control: another failure is answered")
 }

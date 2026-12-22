@@ -121,6 +121,7 @@ images:
 workspaces:
   namespace: bot-workspaces
   pod:
+    egressLLMURL: <your egress gateway's LLM listener URL>
     egress:
       - {cidr: 0.0.0.0/0, protocol: udp, port: 53}
       - {cidr: 0.0.0.0/0, protocol: tcp, port: 53}

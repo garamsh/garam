@@ -229,8 +229,9 @@ func TestPlacesOf_GivesTheAgentSandboxPlaceAloneAModelIssuer(t *testing.T) {
 	assert.Equal(t, sandboxGatewayURL, sandboxes.ModelURL)
 	assert.Equal(t, sandboxToolsURL, sandboxes.ToolProxyURL)
 	assert.Empty(t, sandboxes.Egress, "its provider refuses every egress rule")
-	assert.Equal(t, egressroute.Issuer{Routes: routes}, sandboxes.Model,
-		"it binds the cluster's routes its Bots name (operator ADR 0120)")
+	issuer := egressroute.Issuer{Routes: routes, Connections: routes}
+	assert.Equal(t, issuer, sandboxes.Model, "it binds the cluster's routes its Bots name (operator ADR 0120)")
+	assert.Equal(t, issuer, sandboxes.Services, "it binds the connection route of a Bot's services (bot ADR 0108)")
 	assert.Nil(t, sandboxes.Tools)
 
 	without, err := placesOf(workspaceOptions{podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL},

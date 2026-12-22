@@ -88,7 +88,9 @@ connector:
   # and an agent-sandbox workspace binds the routes its Bot names (operator ADR 0120, cluster-connection
   # REP-15). Off, the chart renders no cluster right for it, the reports carry no routes, garam takes the
   # cluster's routes as unknown, and a Bot that reaches its model with an API key waits for a route.
-  # It needs garam on.
+  # It needs garam on. It is on whatever this says where tokenBroker.senders is set: the connector binds
+  # a route of each service the Bot declares by the route's name, and reads none without this right, so
+  # the Bot's service would stay unavailable (bot ADR 0108).
   readRoutes: false
   trustPolicy:
     # access is the connector's right on the cluster's TrustPolicy (sandbox.garam.sh/v1alpha1, named default),

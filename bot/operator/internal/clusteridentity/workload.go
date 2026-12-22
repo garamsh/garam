@@ -3,6 +3,8 @@ package clusteridentity
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
@@ -10,6 +12,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
@@ -24,6 +28,8 @@ const (
 	workloadPeriod = 5 * time.Minute
 	// workloadRetry bounds the wait after a sync that did not take place: it doubles from firstBackoff.
 	workloadRetry = 5 * time.Minute
+	// maxWorkloadKeys is the most keys WID-1's JWK Set holds.
+	maxWorkloadKeys = 8
 )
 
 // WorkloadIdentity is what the connector's workload proves itself by at garam's bot-token exchange
@@ -33,6 +39,88 @@ type WorkloadIdentity struct {
 	Issuer  string          `json:"issuer"`
 	Subject string          `json:"subject"`
 	JWKS    json.RawMessage `json:"jwks"`
+}
+
+// validate refuses an identity WID-1 does not read, which garam answers 400 and, at registration, spends
+// the token for (REG-9, REG-3). Nothing is sent of one it refuses.
+func (id WorkloadIdentity) validate() error {
+	switch id.Kind {
+	case "kubernetes":
+		if err := id.validateKubernetes(); err != nil {
+			return err
+		}
+	case "spiffe":
+		if err := id.validateSPIFFE(); err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("workload identity: the kind %q is neither kubernetes nor spiffe", id.Kind)
+	}
+	return validateKeys(id.JWKS)
+}
+
+// validateKubernetes is WID-1's kind kubernetes: an https issuer with a host and no user, query or
+// fragment, and a ServiceAccount subject.
+func (id WorkloadIdentity) validateKubernetes() error {
+	issuer, err := url.Parse(id.Issuer)
+	if err != nil || issuer.Scheme != "https" || issuer.Host == "" || issuer.User != nil ||
+		issuer.RawQuery != "" || issuer.Fragment != "" || strings.ContainsAny(id.Issuer, "#?") {
+		return errors.New("workload identity: the issuer is no https URL with a host and no user, query or fragment")
+	}
+	parts := strings.Split(id.Subject, ":")
+	if len(parts) != 4 || parts[0] != "system" || parts[1] != "serviceaccount" || parts[2] == "" || parts[3] == "" {
+		return errors.New("workload identity: the subject is not system:serviceaccount:<namespace>:<name>")
+	}
+	return nil
+}
+
+// validateSPIFFE is WID-1's kind spiffe: the trust domain as issuer and a SPIFFE ID with a path in it.
+func (id WorkloadIdentity) validateSPIFFE() error {
+	domain, ok := strings.CutPrefix(id.Issuer, "spiffe://")
+	if !ok || domain == "" || domain != strings.ToLower(domain) || strings.ContainsAny(domain, ":/?#@") {
+		return errors.New("workload identity: the issuer is not spiffe://<lower case trust domain> with no port")
+	}
+	if path, ok := strings.CutPrefix(id.Subject, id.Issuer+"/"); !ok || path == "" {
+		return errors.New("workload identity: the subject is not a SPIFFE ID with a path in the trust domain")
+	}
+	return nil
+}
+
+// validateKeys is WID-1's jwks: 1 to 8 public signing keys with distinct kids, RSA of 2048 bits or more
+// or EC on P-256 or P-384.
+func validateKeys(raw json.RawMessage) error {
+	var set jose.JSONWebKeySet
+	if err := json.Unmarshal(raw, &set); err != nil {
+		return errors.New("workload identity: the jwks is no JWK Set")
+	}
+	if len(set.Keys) < 1 || len(set.Keys) > maxWorkloadKeys {
+		return fmt.Errorf("workload identity: the jwks holds %d keys, not 1 to %d", len(set.Keys), maxWorkloadKeys)
+	}
+	seen := map[string]bool{}
+	for _, key := range set.Keys {
+		if key.KeyID == "" || seen[key.KeyID] {
+			return errors.New("workload identity: a key of the jwks has no kid or repeats one")
+		}
+		seen[key.KeyID] = true
+		if !key.Valid() || !key.IsPublic() || (key.Use != "" && key.Use != "sig") {
+			return fmt.Errorf("workload identity: the key %q is not a public signing key", key.KeyID)
+		}
+		if !strongKey(key.Key) {
+			return fmt.Errorf("workload identity: the key %q is not RSA of 2048 bits or EC on P-256 or P-384", key.KeyID)
+		}
+	}
+	return nil
+}
+
+// strongKey is whether key is RSA of at least 2048 bits or EC on P-256 or P-384.
+func strongKey(key any) bool {
+	switch k := key.(type) {
+	case *rsa.PublicKey:
+		return k.N.BitLen() >= 2048
+	case *ecdsa.PublicKey:
+		return k.Curve == elliptic.P256() || k.Curve == elliptic.P384()
+	}
+	return false
 }
 
 // workloadClaims are WID-2's claims: the registered ones and the identity.
@@ -70,16 +158,8 @@ func (s *service) signWorkload(key *rsa.PrivateKey, client string, id WorkloadId
 	}).Serialize()
 }
 
-// WorkloadStatus is how the last attempt to bring garam's workload identity to the cluster's own ended:
-// nil where garam holds the identity the cluster reads now, or no workload is configured.
-func (c *connection) WorkloadStatus() error {
-	c.workloadMu.Lock()
-	defer c.workloadMu.Unlock()
-	return c.workloadErr
-}
-
 // SyncWorkload sends the identity at start and whenever it is read to differ from the one garam answered,
-// until ctx ends. A sync that fails is logged with its reason, held as WorkloadStatus, and sent again
+// until ctx ends. A sync that fails is logged with its reason, and sent again
 // after a doubling wait (T-6). A refusal other than 429 is retried at the slowest wait, as an
 // administrator may correct the cause.
 func (c *connection) SyncWorkload(ctx context.Context) error {
@@ -92,6 +172,9 @@ func (c *connection) SyncWorkload(ctx context.Context) error {
 	for {
 		id, err := read(ctx)
 		if err == nil {
+			err = id.validate()
+		}
+		if err == nil {
 			var encoded []byte
 			if encoded, err = json.Marshal(id); err == nil && !bytes.Equal(encoded, sent) {
 				if err = c.putWorkload(ctx, id); err == nil {
@@ -99,7 +182,6 @@ func (c *connection) SyncWorkload(ctx context.Context) error {
 				}
 			}
 		}
-		c.setWorkloadErr(err)
 		next := workloadPeriod
 		if err != nil {
 			if ctx.Err() != nil {
@@ -114,12 +196,6 @@ func (c *connection) SyncWorkload(ctx context.Context) error {
 			return err
 		}
 	}
-}
-
-func (c *connection) setWorkloadErr(err error) {
-	c.workloadMu.Lock()
-	c.workloadErr = err
-	c.workloadMu.Unlock()
 }
 
 // putWorkload is WID-2's request, once.

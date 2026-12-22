@@ -27,8 +27,12 @@ type Pod struct {
 	// BotUID is the UID of the Bot whose StatefulSet controls the Pod, and empty where no Bot's does.
 	BotUID string
 	// Container is the containerID of the Pod's runtime container while that container runs, and empty
-	// otherwise. A container that restarts is a new instance, whose process pins a key of its own (CRED-3).
+	// otherwise, as while it restarts. A container that restarts is a new instance, whose process pins a
+	// key of its own, but only an ID another than the pinned one says so: an empty one pins nothing and
+	// drops nothing (CRED-3).
 	Container string
+	// Deleting is a Pod the API server is deleting, whose credential is refused.
+	Deleting bool
 }
 
 // Pods reads the Pods of the watched namespaces.

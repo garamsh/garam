@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
@@ -74,7 +75,7 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 		}
 	}
 	if caps.SecretBindings {
-		services, err := serviceRoutes(ctx, t.place, c.declared)
+		services, err := s.serviceRoutes(ctx, t.place, c.bot, c.declared)
 		if err != nil {
 			return fmt.Errorf("read the %s place's service routes: %w", t.provider, err)
 		}
@@ -160,18 +161,17 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 			model.BaseURL = routeURL(t.place.ModelURL, route)
 		}
 	}
+	// The services are the ones the workspace holds a binding for, not the routes the place lists now,
+	// so the answer names what its gateway really substitutes (bot ADR 0108).
 	var services map[string]string
-	if caps, err := t.place.Provider.Capabilities(r.Context()); err == nil && caps.SecretBindings {
-		bound, err := serviceRoutes(r.Context(), t.place, c.declared)
-		if err != nil {
-			return fmt.Errorf("read the %s place's service routes: %w", t.provider, err)
+	for _, b := range ws.Spec.SecretBindings {
+		if !slices.Contains(c.declared.Services, b.Secret) {
+			continue
 		}
-		for _, b := range bound {
-			if services == nil {
-				services = map[string]string{}
-			}
-			services[b.Secret] = b.Placeholder
+		if services == nil {
+			services = map[string]string{}
 		}
+		services[b.Secret] = b.Placeholder
 	}
 	held, err := s.toolsOf(r.Context(), c, t)
 	if err != nil {

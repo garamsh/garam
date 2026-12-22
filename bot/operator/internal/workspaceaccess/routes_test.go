@@ -133,7 +133,11 @@ func TestAcquire_GivesAWorkspaceOfAProviderWithoutGatewayHostsNeitherProxyNorHos
 // answered the route's placeholder, and one it reaches by none is answered absent, with no binding, so the
 // runtime holds it unavailable instead of presenting a placeholder nothing replaces (bot ADR 0108).
 // serviceName is the service the place reaches by a route.
-const serviceName = "codehub"
+const (
+	serviceName        = "codehub"
+	servicePlaceholder = "{sandbox-route:codehub}"
+	otherService       = "wiki"
+)
 
 func TestAcquire_BindsTheRouteOfEachServiceThePlaceReachesAndAnswersItsPlaceholder(t *testing.T) {
 	for name, test := range map[string]struct {
@@ -143,8 +147,8 @@ func TestAcquire_BindsTheRouteOfEachServiceThePlaceReachesAndAnswersItsPlacehold
 	}{
 		"a provider that takes bindings": {
 			bindings:    true,
-			wantBound:   []workspace.SecretBinding{{Placeholder: "{sandbox-route:codehub}", Secret: serviceName}},
-			wantAnswers: map[string]string{serviceName: "{sandbox-route:codehub}"},
+			wantBound:   []workspace.SecretBinding{{Placeholder: servicePlaceholder, Secret: serviceName}},
+			wantAnswers: map[string]string{serviceName: servicePlaceholder},
 		},
 		"control: a provider that takes none, which can bind nothing": {},
 	} {
@@ -152,7 +156,7 @@ func TestAcquire_BindsTheRouteOfEachServiceThePlaceReachesAndAnswersItsPlacehold
 			h := newHarness(t, options{secretBindings: test.bindings})
 			h.issuer.routed = []string{serviceName}
 			declared := h.bot()
-			declared.Services = []string{serviceName, "wiki"}
+			declared.Services = []string{serviceName, otherService}
 			h.toolless(declared)
 			p := h.instance(declared)
 
@@ -170,4 +174,20 @@ func TestAcquire_BindsTheRouteOfEachServiceThePlaceReachesAndAnswersItsPlacehold
 			assert.Equal(t, test.wantAnswers, workspaceOf(t, read).Services, "a read answers what the acquire did")
 		})
 	}
+}
+
+func TestRead_AnswersTheServicesTheWorkspaceIsBoundFor_NotTheRoutesThePlaceListsNow(t *testing.T) {
+	h := newHarness(t, options{secretBindings: true})
+	h.issuer.routed = []string{serviceName}
+	declared := h.bot()
+	declared.Services = []string{serviceName, otherService}
+	h.toolless(declared)
+	p := h.instance(declared)
+	require.Equal(t, http.StatusOK, p.acquire().status)
+
+	h.issuer.routed = []string{serviceName, otherService}
+
+	read := workspaceOf(t, p.call(http.MethodGet, mainPath, nil))
+	assert.Equal(t, map[string]string{serviceName: servicePlaceholder}, read.Services,
+		"a route listed after the workspace was made is not answered: the workspace holds no binding for it")
 }

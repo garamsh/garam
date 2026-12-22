@@ -75,9 +75,8 @@ type Connection interface {
 	// tokenUrl every assertion names as its audience. The delegation exchange signs the bot assertion with it.
 	Signer() (machinetoken.Signer, error)
 	// SyncWorkload sends the cluster's workload identity at start and whenever it changes (WID-2, WID-3),
-	// until ctx ends. WorkloadStatus is why the last attempt failed, nil where garam holds the identity.
+	// until ctx ends, logging each attempt that failed.
 	SyncWorkload(ctx context.Context) error
-	WorkloadStatus() error
 	// Rotate replaces the record's key now (ROT-1 to ROT-5). One rotation runs at a time.
 	Rotate(ctx context.Context) error
 	// Run resolves a rotation a restart interrupted (ROT-5), then rotates the key every 30 days, until ctx

@@ -119,8 +119,8 @@ A service is reached by the bot's workspace directly, with the service's own cli
   - **`audience`**: the audience the deployment accepts, of 1 to 253 visible ASCII characters.
 
   An implementation MUST refuse an entry that breaks any of these.
-- **SVC-2.** A reader that serves a service reaches it through its egress gateway, not with a token it holds: the bot's workspace sends a placeholder where the service's client takes a token, and the gateway replaces it with the bot's own token for the service, which its token broker obtains from the service's `audience` (bot ADR 0108).
-  - **A reader MUST hold the service unavailable** where it has no gateway route for it: a cluster with no `EgressRoute` of the service's name that is `Ready` and names a `connection`, a place with no egress gateway, and `audience` one of the place's own audiences that TOOL-2 lists for `federated`. An unavailable service is presented to the harness by no placeholder, no file and no token, and the reader reports why in the bot's status (`servicesUnavailable`), so a bot that declares it does not send a request that fails with a 401 unexplained.
+- **SVC-2.** A reader that serves a service reaches it through its egress gateway, not with a token it holds: the bot's workspace sends a placeholder where the service's client takes a token, and the gateway replaces it with the bot's own token for the service, which its token broker obtains from the service's `audience` (bot ADR 0108). The placeholder is the place's: at the desktop `{{connection:<name>}}`, and at a cluster `{sandbox-route:<name>}`, the placeholder of its `EgressRoute`, whose connection the cluster's token broker configures (`tokenBroker.services[<connection>]` of the connector's chart) or asks garam for.
+  - **A reader MUST hold the service unavailable** where it has no gateway route for it: a cluster with no `EgressRoute` of the service's name that names a `connection`, `Ready` or not, a place with no egress gateway, and `audience` one of the place's own audiences that TOOL-2 lists for `federated`. An unavailable service is presented to the harness by no placeholder, no file and no token, and the reader reports why in the bot's status (`servicesUnavailable`, and at a cluster the Bot's `ServicesAvailable` condition, STA-3), so a bot that declares it does not send a request that fails with a 401 unexplained.
   - **A reader MUST NOT write any credential for the service** into a workspace, nor send a token for it anywhere. A token file, a token or a dummy value in its place is not allowed.
   - **The gateway and the deployment decide what is issued.** Whether the token broker issues a token for `audience`, and what the deployment allows the bot, is theirs, not this declaration's.
 
@@ -203,6 +203,12 @@ Bot and Workspace have a status subresource, written by what runs them: `observe
     - `DiskFull`: the place stopped the Bot's workspace because its data volume has no room left, as the default cluster's manager does when a bot fills the disk its organization's plan gives it, and it stays stopped until someone answerable for it starts it. Release 0.12.0.
 
   Its `observedGeneration`, the condition's own, is the generation of the spec run. Its `message` is display text. A release may add a reason, and a reader that does not know one acts on the condition's `status` alone (VER-2).
+
+- **STA-3.** Release 0.16.0 (bot ADR 0108). What runs a Bot MAY set its condition `ServicesAvailable` while the Bot declares `permissions.services`, and MUST remove it where the Bot declares none. A reader that sets it MUST set it as follows:
+  - `True`, with reason `Reached`, while the place holds a route for every declared service in every workspace of the Bot;
+  - `False` while it holds none for one, with reason `NoRoute`, or `RoutesUnreadable` where the place may not list its routes, as a cluster whose connector has no read of its `EgressRoute`s may not. The condition's `message` names the services and, for `RoutesUnreadable`, what to set.
+
+  A reader that does not know the condition ignores it (VER-2).
 
 No Workspace condition is defined yet. ADR 0050 decides the condition `Ready`, which a release after `0.3.0` writes here (garam-bot#1361).
 

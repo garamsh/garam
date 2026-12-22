@@ -116,6 +116,18 @@ capabilities:
 
 
 {{/*
+readRoutes answers "true" where the connector reads the cluster's EgressRoutes: connector.readRoutes, or a
+connector.tokenBroker.senders gateway, whose services the connector binds a route of by name (bot ADR
+0108), so the broker cannot be set up with its routes unread. Garam off, it answers nothing.
+*/}}
+{{- define "garam-connector.readRoutes" -}}
+{{- $c := .Values.connector -}}
+{{- if and (or $c.readRoutes $c.tokenBroker.senders) (include "garam-connector.garamOn" .) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
 garamOn answers "true" where the connector connects to garam: connector.garamURL and
 connector.garamRoot.configMap are set together. Neither set, garam is off: the connector registers
 nothing and reaches no garam (ADR 0099 decision 3), so a proxy to garam is refused.

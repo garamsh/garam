@@ -347,46 +347,6 @@ func TestFolderLogin_ABotOfARefusedLoginMovesToNoOther(t *testing.T) {
 	assert.Equal(t, accounts.DefaultID, runsOn(), "the account is no more")
 }
 
-// A usage limit moved her to an account whose login she then changes. Its refusal could be the end of the
-// person's own login as well, and nothing tells the two apart for certain.
-func TestFolderLogin_ABotOfARefusedLoginDoesNotGoBackOnceTheRestOfAnotherEnds(t *testing.T) {
-	const harness = hostworkspace.ClaudeHarness
-	s, g, e, second := twoAccounts(t)
-	var mu sync.Mutex
-	now := time.Now()
-	s.opts.Accounts = accounts.Open(func() time.Time { mu.Lock(); defer mu.Unlock(); return now }).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
-	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, now.Add(time.Hour)))
-	account, err := s.EngineAccount("ada")
-	require.NoError(t, err)
-	require.Equal(t, second, account.ID)
-	stays := func() {
-		t.Helper()
-		assert.NotEmpty(t, s.LoginWaits(t.Context(), "ada"))
-		_, err := s.EngineAccount("ada")
-		assert.ErrorIs(t, err, ErrAuthExhausted)
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		assert.Equal(t, second, s.using["ada"])
-	}
-	retry := failOn(t, s, "m1", refusedLogin, func() {
-		e.set(func() { e.owner, e.err = "", errors.New("the provider is not reached") })
-	})
-	mu.Lock()
-	now = now.Add(time.Hour)
-	mu.Unlock()
-	list, err := s.opts.Accounts.List(harness)
-	require.NoError(t, err)
-	require.Equal(t, accounts.StateReady, list[0].State, "its rest ended")
-	stays()
-	assert.Equal(t, bot.RetryAsked, retry(), "the engine has not answered")
-	e.set(func() { e.err = nil })
-	require.Eventually(t, func() bool { return len(g.Refused(harness)) == 1 && retry() == bot.RetryRun }, 5*time.Second, time.Millisecond)
-	stays()
-	assert.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, second, "good").State)
-	_, err = s.EngineAccount("ada")
-	assert.NoError(t, err, "she goes on once the person signed in")
-}
-
 // failOn has a task of ada's start on the login there is, change as she could have it, and fail with the
 // engine's words, and answers what the host is told of running it again.
 func failOn(t *testing.T, s *service, id, said string, change func()) func() string {
@@ -462,6 +422,7 @@ func TestFolderLogin_ABotWaitsForTheAnswerThoughTheRestOfAnotherAccountEnded(t *
 	require.Equal(t, second, account.ID)
 	stays := func() {
 		t.Helper()
+		assert.NotEmpty(t, s.LoginWaits(t.Context(), "ada"))
 		_, err := s.EngineAccount("ada")
 		assert.ErrorIs(t, err, ErrAuthExhausted)
 		s.mu.Lock()
@@ -469,7 +430,7 @@ func TestFolderLogin_ABotWaitsForTheAnswerThoughTheRestOfAnotherAccountEnded(t *
 		s.moveBotsLocked(harness)
 		assert.Equal(t, second, s.using["ada"])
 	}
-	retry := failOn(t, s, "m1", saidRefused, func() {
+	retry := failOn(t, s, "m1", refusedLogin, func() {
 		e.set(func() { e.owner, e.err = "", errors.New("the provider is not reached") })
 	})
 	mu.Lock()

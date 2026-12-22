@@ -4,18 +4,40 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/garamsh/garam/garam-desktop/internal/presence"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
 
-var _ presence.Runner = RegisteredBots{}
+// RunnerReport is one telling of what the bots of this PC are doing.
+type RunnerReport struct {
+	Revision int64
+	// All says Changes replaces all that garam has of the PC.
+	All     bool
+	Changes []RunnerBot
+}
 
-// ReportRunner implements presence.Runner as the signed-in person.
-func (p RegisteredBots) ReportRunner(ctx context.Context, r presence.Report) (presence.Answer, error) {
+// RunnerBot is one bot's state, as the API spells it.
+type RunnerBot struct {
+	GRN   string
+	State string
+}
+
+// RunnerAnswer is what garam holds of the PC, and the bots whose entries
+// it did not keep.
+type RunnerAnswer struct {
+	Revision int64
+	Refused  []string
+}
+
+// ErrRunnerUnserved is a garam that takes no PC's report.
+var ErrRunnerUnserved = errorx.New(errorx.KindUnimplemented, "garam takes no report of a PC's bots")
+
+// ReportRunner tells garam what the bots are doing, as the signed-in
+// person.
+func (p RegisteredBots) ReportRunner(ctx context.Context, r RunnerReport) (RunnerAnswer, error) {
 	api, err := p.Client.session.SignedIn(ctx)
 	if err != nil {
-		return presence.Answer{}, err
+		return RunnerAnswer{}, err
 	}
 	report := platformsdk.RunnerReport{Revision: r.Revision}
 	if r.All {
@@ -30,13 +52,13 @@ func (p RegisteredBots) ReportRunner(ctx context.Context, r presence.Report) (pr
 	}
 	resp, err := api.ReportMyRunnerWithResponse(ctx, report)
 	if err != nil {
-		return presence.Answer{}, errorx.Wrap(err, "tell garam what the bots are doing", errorx.KindUnavailable)
+		return RunnerAnswer{}, errorx.Wrap(err, "tell garam what the bots are doing", errorx.KindUnavailable)
 	}
 	if resp.HTTPResponse.StatusCode == http.StatusNotFound {
-		return presence.Answer{}, presence.ErrUnserved
+		return RunnerAnswer{}, ErrRunnerUnserved
 	}
 	if resp.JSON200 == nil {
-		return presence.Answer{}, refusal(resp.HTTPResponse, resp.Body)
+		return RunnerAnswer{}, refusal(resp.HTTPResponse, resp.Body)
 	}
-	return presence.Answer{Revision: resp.JSON200.Revision, Refused: resp.JSON200.Refused}, nil
+	return RunnerAnswer{Revision: resp.JSON200.Revision, Refused: resp.JSON200.Refused}, nil
 }

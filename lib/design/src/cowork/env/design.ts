@@ -35,6 +35,5 @@ const HIDDEN = {
 export const reveal = (design: Design, group: keyof typeof HIDDEN) =>
   design.chrome === "always" ? "opacity-70" : HIDDEN[group];
 
-// The shade behind a window of Cowork: the page behind it stays sharp,
-// so what was being written is still read.
-export const NO_BLUR = "supports-backdrop-filter:backdrop-blur-none";
+// The shade behind a window of Cowork (globals.css).
+export const FLAT_SHADE = "flat-shade";

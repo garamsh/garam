@@ -32,8 +32,10 @@ alternative, and it left the column unlike the one decided on.
 5. **No line says where a space keeps its Cowork.** Sharing says it
    where it bears on what is done: a page of this PC is shared as a
    copy.
-6. **A sheet or a dialog of the shared screens dims the page behind it
-   without blurring it.**
+6. **A sheet or a dialog of the shared screens, and the desktop's
+   palette, dim the page behind them by a tenth of black without
+   blurring it, in either theme.** Other dialogs keep the deeper shade
+   of dark.
 
 ## Consequences
 

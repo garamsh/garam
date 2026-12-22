@@ -1,4 +1,4 @@
-import { NO_BLUR } from "@garam/design/cowork/env/design";
+import { FLAT_SHADE } from "@garam/design/cowork/env/design";
 import { cn } from "@garam/design/lib/utils";
 import {
   Dialog,
@@ -117,7 +117,7 @@ export function Commands({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent
         showCloseButton={false}
-        overlayClassName={NO_BLUR}
+        overlayClassName={FLAT_SHADE}
         className="top-1/3 translate-y-0 gap-0 overflow-hidden p-0 shadow-2xl sm:max-w-xl"
       >
         <DialogTitle className="sr-only">{ask}</DialogTitle>

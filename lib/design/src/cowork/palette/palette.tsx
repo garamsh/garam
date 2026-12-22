@@ -11,7 +11,7 @@ import {
   CommandList,
   CommandShortcut,
 } from "../../ui/command";
-import { NO_BLUR } from "../env/design";
+import { FLAT_SHADE } from "../env/design";
 import { useT } from "../env/env";
 import type { Pages } from "../tree/tree";
 import { findPages, findTrashed, pathOf } from "./search";
@@ -109,7 +109,7 @@ export function Palette({
       title={t("search")}
       description={t("searchHint")}
       className="sm:max-w-xl"
-      overlayClassName={NO_BLUR}
+      overlayClassName={FLAT_SHADE}
     >
       <Command shouldFilter={false} loop>
         <CommandInput

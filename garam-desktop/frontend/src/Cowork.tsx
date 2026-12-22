@@ -188,8 +188,6 @@ type CoworkProps = Omit<Parameters<typeof SpaceCowork>[0], "owner"> & {
   readAccount?: () => void;
 };
 
-// A space's Cowork. An organization's waits until it is known whose it
-// is, so that nothing one account left is shown to another.
 export type CoworkOpening =
   | { id: string; comment?: string }
   | {
@@ -210,6 +208,8 @@ const MADE = [
   [NodeType.NodeCanvas, "cowork.newCanvas", "canvas draw 캔버스 그림"],
 ] as const;
 
+// A space's Cowork. An organization's waits until it is known whose it
+// is, so that nothing one account left is shown to another.
 export function Cowork({
   account,
   accountFailure,

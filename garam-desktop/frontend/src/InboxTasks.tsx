@@ -115,17 +115,25 @@ export function useSpaceName() {
     of.org ? of.orgName || of.org : t("shell.you");
 }
 
-// Whom a task is with, as the person `me` is told: whoever asks where
-// it is their turn by a question, whoever gave it where it was given to
-// them, and whoever has it where they gave it. It is never the person:
-// none for a task that is theirs alone, or before `me` is known.
+// Whom a task is with, as the person `me` is told: whoever asks or
+// hands it back where that made it their turn, whoever has it where it
+// waits in review on them after another move, whoever gave it where it
+// was given to them, and whoever has it where they gave it. It is never
+// the person: none for a task that is theirs alone, or before `me` is
+// known.
 function partyOf(task: document.Task, me: string | undefined) {
   if (task.stage === "yours") {
+    // The latest move names the other side only where it put the
+    // question: an answer or a change may be the person's own.
     const asked = task.last.move === "ask" || task.last.move === "return";
-    if (asked) return task.last.by;
-    return task.requestedBy.id === task.assignee.id
-      ? undefined
-      : task.requestedBy;
+    const other = asked
+      ? task.last.by
+      : task.status === "review"
+        ? task.assignee
+        : task.requestedBy.id === task.assignee.id
+          ? undefined
+          : task.requestedBy;
+    return other && other.id !== me ? other : undefined;
   }
   // A task not taken up that were the person's would be their turn.
   if (task.stage === "delivered") return task.assignee;

@@ -175,8 +175,10 @@ at the end, and a task unfolds beside the list with the shared question
 part; where the organizations cannot be read the personal tasks are
 listed, the screen says so, and a task already open stays open. A
 task's row, head and reply box name whom it is with and never the
-person: whoever asks where a question makes it their turn, whoever gave
-it where it was given to them, and whoever has it where they gave it. A
+person: whoever asks or hands it back where that makes it their turn,
+whoever has it where it waits in review on them after another move,
+whoever gave it where it was given to them, and whoever has it where they
+gave it. A
 comment being written keeps the box at the foot when a question comes,
 which then takes its answer under its own buttons. The
 Inbox's row of the menu counts the tasks that are the person's turn and

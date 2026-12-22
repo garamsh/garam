@@ -593,6 +593,30 @@ test("names whoever asks the question that makes a task the person's turn", asyn
   ).toBeDefined();
 });
 
+// The latest move is then the person's own, which says nothing of whom
+// the task waits for: an answer to one question of two, or a change
+// made while a question is open.
+test.each(["answer", "change"])(
+  "names who has a task in review whose latest move is the person's %s",
+  async (move) => {
+    show({
+      inbox: listed([
+        task({
+          status: "review",
+          requestedBy: me,
+          assignee: bot,
+          last: { id: "m3", move, by: me, at: "2026-12-22T09:00:00Z" },
+        } as never),
+      ]),
+    });
+
+    const row = await rowOf(/Pick a day/);
+
+    expect(row.textContent).toContain("Ada");
+    expect(row.textContent).not.toContain("Sam");
+  },
+);
+
 test("keeps the box of a comment being written when a question comes", async () => {
   let asked = false;
   const space = fakeCowork([]);

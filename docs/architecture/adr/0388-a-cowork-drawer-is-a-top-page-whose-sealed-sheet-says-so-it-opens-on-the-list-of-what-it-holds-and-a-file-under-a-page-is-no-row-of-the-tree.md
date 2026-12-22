@@ -137,10 +137,10 @@ included; its own ADR records what it builds of it.
    - The server checks that it is a JPEG of that size and keeps it with
      the file. The column it is kept in, its sealing, and that it counts
      toward the organization's room for files, not a page's bytes, are
-     decided by garam-server's ADR for the drawers bundle. `getCoworkFile`
-     answers it with `small`, under the same check and headers.
-     `CoworkFile` says whether there is one. The personal Cowork keeps it
-     sealed in a file beside the pieces.
+     decided by garam-server's ADR for the drawers bundle.
+     `getCoworkFile` answers it with `small`, under the same check and
+     headers. `CoworkFile` says whether there is one. The personal
+     Cowork keeps it sealed in a file beside the pieces.
    - A file sent without one, a bot's among them, has its icon. The
      server opens no picture to make one.
 9. **A drawer is where access is set, and starts with none of its own.**
@@ -185,7 +185,8 @@ included; its own ADR records what it builds of it.
     - **Versions.** A revert brings the mark back with the rest of the
       sheet. "With the pages under it" does what it does on any page,
       and takes at most 2,000 pages (`MaxRevertPages`): a drawer past
-      that is refused, and the refusal is shown. The limit is not raised.
+      that is refused, and the refusal is shown. The limit is not
+      raised.
     - **Duplicate.** A copy of a drawer has the mark and the sheet, and
       none of the pages in it. A file page does not offer Duplicate yet.
     - **A public link, a shared personal page and an export carry the

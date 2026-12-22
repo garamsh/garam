@@ -34,7 +34,6 @@ while [ ! -e '` + finish + `' ]; do sleep 0.05; done
 [ -s '` + finish + `' ] && exit 1
 [ -e '` + finish + `.abandon' ] && exit 0
 printf '{}' > "$CLAUDE_CONFIG_DIR/.credentials.json"
-printf 'Login successful.\\n'
 `
 	program = filepath.Join(bin, "claude")
 	require.NoError(t, os.WriteFile(program, []byte(script), 0o755))
@@ -82,7 +81,7 @@ func TestClaude_ASignInThatExitsWithAnErrorFailsAndACancelEndsTheRun(t *testing.
 
 func TestClaude_ARunThatPrintsNoAddressOrIsNeverFinishedEnds(t *testing.T) {
 	silent := filepath.Join(t.TempDir(), "claude")
-	require.NoError(t, os.WriteFile(silent, []byte("#!/bin/sh\n[ \"$2\" = status ] && exit 1\nsleep 30\n"), 0o755))
+	require.NoError(t, os.WriteFile(silent, []byte("#!/bin/sh\nsleep 30\n"), 0o755))
 	_, err := NewClaude(ClaudeConfig{Program: silent, ShowWithin: 200 * time.Millisecond}).SignInFolder(context.Background(), t.TempDir())
 	assert.EqualError(t, err, "the sign-in of Claude Code showed no address in time")
 
@@ -106,30 +105,10 @@ func TestClaude_ACleanExitWithNoSignInIsNotASignIn(t *testing.T) {
 	assert.EqualError(t, err, "no sign-in in the account's folder is reported by Claude Code")
 }
 
-func TestClaude_AFolderAlreadySignedInNeedsTheRunToSayItSignedIn(t *testing.T) {
-	for _, abandoned := range []bool{true, false} {
-		program, finish, _ := standInClaude(t)
-		if abandoned {
-			require.NoError(t, os.WriteFile(finish+".abandon", nil, 0o600))
-		}
-		require.NoError(t, os.WriteFile(finish, nil, 0o600))
-		folder := t.TempDir()
-		require.NoError(t, os.WriteFile(filepath.Join(folder, ".credentials.json"), []byte("{}"), 0o600))
-		run, err := NewClaude(ClaudeConfig{Program: program}).SignInFolder(context.Background(), folder)
-		require.NoError(t, err)
-		err = run.(daemon.LoginDeviceSignIn).Wait(func() {})
-		if abandoned {
-			assert.EqualError(t, err, "Claude Code did not report that the new sign-in finished")
-		} else {
-			assert.NoError(t, err)
-		}
-	}
-}
-
 func TestClaude_EndingARunEndsWhatItStarted(t *testing.T) {
 	bin := t.TempDir()
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
-	script := "#!/bin/sh\n[ \"$2\" = status ] && exit 1\nsleep 60 &\necho $! > '" + pidFile + "'\nprintf 'https://claude.ai/oauth/authorize?x=1\\n'\nwait\n"
+	script := "#!/bin/sh\nsleep 60 &\necho $! > '" + pidFile + "'\nprintf 'https://claude.ai/oauth/authorize?x=1\\n'\nwait\n"
 	program := filepath.Join(bin, "claude")
 	require.NoError(t, os.WriteFile(program, []byte(script), 0o755))
 	run, err := NewClaude(ClaudeConfig{Program: program}).SignInFolder(context.Background(), t.TempDir())

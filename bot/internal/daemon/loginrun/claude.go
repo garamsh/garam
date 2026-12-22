@@ -42,9 +42,6 @@ func NewClaude(cfg ClaudeConfig) daemon.ClaudeSigner {
 // statusTimeout bounds Claude Code's own check that the sign-in took.
 const statusTimeout = 30 * time.Second
 
-// claudeSignedIn is what `claude auth login` prints once it has a login.
-const claudeSignedIn = "Login successful"
-
 type claudeSigner struct{ cfg ClaudeConfig }
 
 // Status asks Claude Code's own `claude auth status` whether dir is signed in. It reports a login it
@@ -90,14 +87,11 @@ func runEnv(dir string) []string {
 
 // SignInFolder starts the sign-in in dir and answers the address Claude Code printed.
 func (c *claudeSigner) SignInFolder(ctx context.Context, dir string) (daemon.LoginSignIn, error) {
-	// A folder that already holds a login is reported signed in however its new sign-in ends.
-	held := c.Status(ctx, dir) != v1alpha1.LoginMissing
 	cmd := exec.Command(c.cfg.Program, "auth", "login")
 	cmd.Env = runEnv(dir)
 	ownGroup(cmd)
-	r := &claudeRun{program: c.cfg.Program, env: cmd.Env, held: held, authoriseWithin: orDefault(c.cfg.AuthoriseWithin, v1alpha1.CodeWait), seen: make(chan struct{}), done: make(chan struct{})}
+	r := &claudeRun{program: c.cfg.Program, env: cmd.Env, authoriseWithin: orDefault(c.cfg.AuthoriseWithin, v1alpha1.CodeWait), seen: make(chan struct{}), done: make(chan struct{})}
 	r.lines.onAddress = func() { close(r.seen) }
-	r.lines.awaited = claudeSignedIn
 	cmd.Stdout, cmd.Stderr = &r.lines, &r.lines
 	// A child Claude Code left behind must not hold the run open once the run is killed.
 	cmd.WaitDelay = time.Second
@@ -139,7 +133,6 @@ func hasAnyPrefix(s string, prefixes []string) bool {
 type claudeRun struct {
 	program         string
 	env             []string
-	held            bool
 	cmd             *exec.Cmd
 	lines           lineSink
 	authoriseWithin time.Duration
@@ -177,9 +170,7 @@ func (r *claudeRun) End() {
 }
 
 // Wait waits for the person to finish the login in their browser: Claude Code ends the run by itself
-// once its login is written, which the daemon does not read. A clean end alone is no sign-in: the
-// folder must be one Claude Code reports signed in, and where it was so before the run, the run must
-// also have said that it signed in.
+// once its login is written, which the daemon does not read.
 func (r *claudeRun) Wait(verifying func()) error {
 	select {
 	case <-r.done:
@@ -199,9 +190,6 @@ func (r *claudeRun) Wait(verifying func()) error {
 	defer timer.Stop()
 	if err := status.Run(); err != nil {
 		return errors.New("no sign-in in the account's folder is reported by Claude Code")
-	}
-	if r.held && !r.lines.sawAwaited() {
-		return errors.New("Claude Code did not report that the new sign-in finished")
 	}
 
 	return nil

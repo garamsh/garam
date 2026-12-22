@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
@@ -447,21 +448,23 @@ func (g *LoginGuard) signIn(ctx context.Context, harness, account string, ended 
 	g.mu.Unlock()
 	run := &guardedSignIn{}
 	run.end = func(signedIn bool) error {
+		// End is called with the service locked, which ended waits for, so the second caller waits for none.
+		if !run.ended.CompareAndSwap(false, true) {
+			return nil
+		}
+		g.mu.Lock()
+		delete(g.signing, key)
+		delete(g.checks, key)
 		var err error
-		run.once.Do(func() {
-			g.mu.Lock()
-			delete(g.signing, key)
-			delete(g.checks, key)
-			if signedIn {
-				g.changedLocked(harness, account, LoginSignedIn, guardedLogin{}, nil)
-				delete(g.unstopped, key)
-				g.kept.Logins[key] = &guardedLogin{Seen: g.opts.Now()}
-				err = g.saveLocked()
-			}
-			g.mu.Unlock()
-			err = errors.Join(err, ended(signedIn))
-		})
-		return err
+		if signedIn {
+			g.changedLocked(harness, account, LoginSignedIn, guardedLogin{}, nil)
+			delete(g.unstopped, key)
+			g.kept.Logins[key] = &guardedLogin{Seen: g.opts.Now()}
+			err = g.saveLocked()
+		}
+		g.mu.Unlock()
+
+		return errors.Join(err, ended(signedIn))
 	}
 	engineRun, err := g.opts.Engine.SignIn(ctx, harness, account)
 	if err != nil {
@@ -478,8 +481,8 @@ func (g *LoginGuard) signIn(ctx context.Context, harness, account string, ended 
 // guardedSignIn is a sign-in whose end the guard learns of.
 type guardedSignIn struct {
 	LoginSignIn
-	once sync.Once
-	end  func(signedIn bool) error
+	ended atomic.Bool
+	end   func(signedIn bool) error
 }
 
 // Code hands the engine the code and answers once the new login has the account's place.

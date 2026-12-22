@@ -46,6 +46,10 @@ type Engine struct {
 	// ID is the name a Bot's spec.agent.harness takes.
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Company is whose models the engine runs. Empty is an engine whose
+	// company follows what its owner signs in with, which garam does not
+	// read.
+	Company string `json:"company"`
 	// Command is the program the engine runs as on the host.
 	Command string `json:"command"`
 	// Installed reports whether Command is found on this PC.
@@ -78,7 +82,7 @@ func (e Engine) HasModel(model string) bool {
 // catalog is every engine, in the order the page lists them.
 var catalog = []Engine{
 	{
-		ID: "claude-code", Name: "Claude Code", Command: "claude",
+		ID: "claude-code", Name: "Claude Code", Company: "Anthropic", Command: "claude",
 		SignIn: SignIn{Kind: SignInPlace},
 		Hosts:  []string{"api.anthropic.com"},
 		Models: []Model{
@@ -89,7 +93,7 @@ var catalog = []Engine{
 		},
 	},
 	{
-		ID: "codex", Name: "Codex", Command: "codex",
+		ID: "codex", Name: "Codex", Company: "OpenAI", Command: "codex",
 		SignIn: SignIn{Kind: SignInCommand, Command: "codex login"},
 	},
 	{
@@ -97,7 +101,7 @@ var catalog = []Engine{
 		SignIn: SignIn{Kind: SignInCommand, Command: "opencode auth login"},
 	},
 	{
-		ID: "antigravity", Name: "Google Antigravity", Command: "agy",
+		ID: "antigravity", Name: "Google Antigravity", Company: "Google", Command: "agy",
 		SignIn: SignIn{Kind: SignInCommand, Command: "agy"},
 	},
 	{

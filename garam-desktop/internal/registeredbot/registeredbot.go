@@ -55,6 +55,10 @@ type Registration struct {
 	// Isolation is the isolation the organization was last told, isolated
 	// or on_this_pc, empty before it was told.
 	Isolation string `json:"isolation"`
+	// AI is the AI the organization was last told the bot runs on, zero
+	// before it was told, and AIToldAt when, by garam's clock.
+	AI       AI        `json:"ai"`
+	AIToldAt time.Time `json:"aiToldAt"`
 	// WorkspaceKind is the kind of workspace the owner chose for the bot,
 	// empty where it follows the PC's default.
 	WorkspaceKind string `json:"workspaceKind"`
@@ -65,6 +69,18 @@ type Registration struct {
 	// once: its owner may start it again while the rest of the end is
 	// repeated.
 	Halted bool `json:"-"`
+}
+
+// AI is what a bot runs on (ADR-0394 decision 19).
+type AI struct {
+	// Engine is the engine's catalog ID, empty where the PC does not
+	// know the bot's.
+	Engine string `json:"engine"`
+	// Company is whose models the engine runs, empty where it follows
+	// what the owner signs in with.
+	Company string `json:"company"`
+	// Model is the engine's model, empty where the engine chooses.
+	Model string `json:"model"`
 }
 
 // Remote is a registration as the organization answers it.
@@ -98,6 +114,9 @@ var (
 	// ErrState is a call that the registration's state does not allow.
 	ErrState = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.state",
 		"the registration is not in a state that allows that", nil)
+	// ErrUntold is a server that takes no word of a bot's AI yet.
+	ErrUntold = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.untold",
+		"the organization's server does not take which AI a bot runs on yet", nil)
 	// ErrSOUL is an offer with no SOUL or no name.
 	ErrSOUL = errorx.NewWithCode(errorx.KindInvalidArgument, "registeredbot.soul", "offer a name and a SOUL", nil)
 )

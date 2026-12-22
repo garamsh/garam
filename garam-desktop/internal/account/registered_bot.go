@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -134,6 +135,31 @@ func (p RegisteredBots) SetIsolation(ctx context.Context, org, slug, isolation s
 		return refusal(resp.HTTPResponse, resp.Body)
 	}
 	return nil
+}
+
+// SetAI implements registeredbot.Platform.
+func (p RegisteredBots) SetAI(ctx context.Context, org, slug string, ai registeredbot.AI) (time.Time, error) {
+	api, err := p.Client.session.SignedIn(ctx)
+	if err != nil {
+		return time.Time{}, err
+	}
+	resp, err := api.SetBotAIWithResponse(ctx, org, slug, platformsdk.BotAIBody{
+		Engine: ai.Engine, Company: optional(ai.Company), Model: optional(ai.Model),
+	})
+	if err != nil {
+		return time.Time{}, errorx.Wrap(err, "tell the organization which AI the bot runs on", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		err := refusal(resp.HTTPResponse, resp.Body)
+		if code, _, ok := errorx.CodeOf(err); ok && code == codeUnsupported {
+			return time.Time{}, registeredbot.ErrUntold
+		}
+		return time.Time{}, err
+	}
+	if resp.JSON200.Ai == nil || resp.JSON200.Ai.ReportedAt == nil {
+		return time.Time{}, errorx.New(errorx.KindUnavailable, "the API answered the registration without its AI")
+	}
+	return *resp.JSON200.Ai.ReportedAt, nil
 }
 
 // bot is a client presenting the delegated token of the registered bot

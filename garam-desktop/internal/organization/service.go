@@ -14,6 +14,8 @@ import (
 type Account interface {
 	// SignedIn reports whether an account is signed in.
 	SignedIn(ctx context.Context) bool
+	// KeyringLocked reports whether a locked keyring holds that answer.
+	KeyringLocked(ctx context.Context) bool
 	// Owner answers the signed-in person's name, empty where garam holds
 	// none or does not answer.
 	Owner(ctx context.Context) string
@@ -197,6 +199,7 @@ func (s *service) Overview(ctx context.Context) (Overview, error) {
 	}
 	o := Overview{Current: current, Joined: joined, Joinable: []Organization{}}
 	if !s.account.SignedIn(ctx) {
+		o.KeyringLocked = s.account.KeyringLocked(ctx)
 		return o, nil
 	}
 	o.SignedIn = true

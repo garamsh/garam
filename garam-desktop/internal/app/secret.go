@@ -10,6 +10,7 @@ import (
 // SecretService is the owner's secrets. A value goes in with Add or
 // Change and never comes back out.
 type SecretService struct {
+	keyringAsker
 	secrets secret.Service
 }
 
@@ -53,6 +54,7 @@ type SecretAnswer struct {
 
 // Add keeps a secret, its value in the keyring.
 func (s *SecretService) Add(ctx context.Context, n secret.NewSecret) (SecretAnswer, error) {
+	_ = s.askKeyring(ctx)
 	added, err := s.secrets.Add(ctx, n)
 	if err != nil {
 		return secretAnswer(added, err)
@@ -69,6 +71,7 @@ func (s *SecretService) Secrets(ctx context.Context) ([]secret.Secret, error) {
 // Change renames a secret and sets its sites, and its value where one
 // is given.
 func (s *SecretService) Change(ctx context.Context, id string, c secret.Change) (SecretAnswer, error) {
+	_ = s.askKeyring(ctx)
 	changed, err := s.secrets.Change(ctx, id, c)
 	if err != nil {
 		return secretAnswer(changed, err)
@@ -78,6 +81,7 @@ func (s *SecretService) Change(ctx context.Context, id string, c secret.Change) 
 
 // Remove forgets a secret, its value and every grant of it.
 func (s *SecretService) Remove(ctx context.Context, id string) (SecretAnswer, error) {
+	_ = s.askKeyring(ctx)
 	if err := s.secrets.Remove(ctx, id); err != nil {
 		return secretAnswer(secret.Secret{}, err)
 	}
@@ -87,11 +91,13 @@ func (s *SecretService) Remove(ctx context.Context, id string) (SecretAnswer, er
 // Give gives a bot a secret, which it holds a stand-in of and never the
 // value (ADR-0324).
 func (s *SecretService) Give(ctx context.Context, id, bot string) error {
+	_ = s.askKeyring(ctx)
 	return s.secrets.Give(ctx, id, bot)
 }
 
 // TakeBack takes a secret back from a bot.
 func (s *SecretService) TakeBack(ctx context.Context, id, bot string) error {
+	_ = s.askKeyring(ctx)
 	return s.secrets.TakeBack(ctx, id, bot)
 }
 

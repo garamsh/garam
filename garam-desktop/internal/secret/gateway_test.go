@@ -306,3 +306,23 @@ func TestBindings_OfAModelKeyNameItsModelAPIAndItsStandIn(t *testing.T) {
 		Sites: []string{"api.anthropic.com"}, Model: secret.ProviderAnthropic,
 	}}}, bound)
 }
+
+// A copy that a TakeBack could not remove from the gateway, the keyring
+// being locked, goes when the gateway is brought in step after the
+// unlock (ADR-0385).
+func TestTakeBack_WithALockedKeyringLeavesTheCopyUntilTheGatewayIsBroughtInStep(t *testing.T) {
+	g := &gateway{held: map[string]kept{}}
+	secrets, k := withGateway(t, g)
+	added := github(t, secrets, "ann", "bob")
+	k.locked = true
+
+	require.ErrorIs(t, secrets.TakeBack(t.Context(), added.ID, "ann"), secret.ErrKeyringLocked)
+	assert.Contains(t, g.held, secret.GatewayName(added.ID, "ann"))
+	assert.True(t, secrets.GatewayWaits())
+
+	k.locked = false
+	require.NoError(t, secrets.SyncGateway(t.Context()))
+
+	assert.Equal(t, []string{secret.GatewayName(added.ID, "bob")}, slices.Sorted(maps.Keys(g.held)))
+	assert.False(t, secrets.GatewayWaits())
+}

@@ -49,6 +49,9 @@ type Overview struct {
 	// SignedIn says whether an account is signed in, which joining
 	// needs.
 	SignedIn bool `json:"signedIn"`
+	// KeyringLocked says a locked keyring holds whether an account is
+	// signed in, so SignedIn is false without anyone signed out.
+	KeyringLocked bool `json:"keyringLocked"`
 	// Owner is the signed-in person, whose every bot on this PC is: the
 	// one an organization's screens show beside a registered bot. It is
 	// empty while nobody is signed in or garam does not answer.

@@ -27,6 +27,7 @@ export const stubOrganization: Pick<
     joined: [],
     joinable: [],
     signedIn: true,
+    keyringLocked: false,
     owner: "",
   }),
   joinOrganization: async (id) => ({
@@ -66,6 +67,7 @@ export function organizationsOf(
       })),
       joinable: [],
       signedIn: true,
+      keyringLocked: false,
       owner: "",
     }),
     chooseOrganization: async (id) => {

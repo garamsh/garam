@@ -15,6 +15,11 @@ export const NEW_ORGANIZATION = "/console/orgs/new";
 // holds the session.
 export const accountCore = {
   signedIn: async () => await AccountService.SignedIn(),
+  // Reading it shows no prompt; unlocking has the person answer one.
+  keyringLocked: async () => await AccountService.KeyringLocked(),
+  unlockKeyring: async () => {
+    await AccountService.UnlockKeyring();
+  },
   startSignIn: async () => await AccountService.StartSignIn(),
   // Waits for the approval; aborting the signal ends the core's wait.
   finishSignIn: async (signal: AbortSignal) => {

@@ -2,10 +2,12 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
 // OrganizationService is the organizations this PC joined, the one the
@@ -120,6 +122,15 @@ var _ organization.Account = AccountOrganizations{}
 // SignedIn implements organization.Account.
 func (a AccountOrganizations) SignedIn(ctx context.Context) bool {
 	return a.Client != nil && a.Client.SignedIn(ctx)
+}
+
+// KeyringLocked implements organization.Account.
+func (a AccountOrganizations) KeyringLocked(ctx context.Context) bool {
+	if a.Client == nil {
+		return false
+	}
+	_, err := a.Client.ReadSignedIn(ctx)
+	return errors.Is(err, secret.ErrKeyringLocked)
 }
 
 // Owner implements organization.Account.

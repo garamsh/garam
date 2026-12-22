@@ -3,6 +3,7 @@ package secret
 import (
 	"context"
 	"net/http"
+	"sync/atomic"
 	"time"
 )
 
@@ -55,6 +56,9 @@ type Service interface {
 	// secret in it with its sites and the value the keyring holds, and
 	// no other.
 	SyncGateway(ctx context.Context) error
+	// GatewayWaits reports whether the last SyncGateway is waiting for
+	// a locked keyring to be unlocked.
+	GatewayWaits() bool
 }
 
 type service struct {
@@ -63,6 +67,8 @@ type service struct {
 	grants     Grants
 	requests   Requests
 	gateway    Gateway
+	// waits is set while a locked keyring holds the gateway back.
+	waits atomic.Bool
 	// allowed says whether a bot granted a secret may use it now, the
 	// organization's decision included; nil allows every bot granted it.
 	allowed func(ctx context.Context, bot, id string) (bool, error)

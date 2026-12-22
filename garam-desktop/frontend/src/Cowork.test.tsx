@@ -268,6 +268,24 @@ test("a locked Cowork says so, takes no writing and asks the keyring again", asy
   expect(screen.queryByRole("button", { name: "Unlock keyring" })).toBeNull();
 });
 
+test("a Cowork opened while its keyring was unlocked elsewhere is drawn", async () => {
+  const space = sample();
+  let locked = "cowork.locked";
+  let changed = () => {};
+  space.pages.notices = async () => ({ locked, damaged: "" });
+  space.pages.watch = (_, told) => {
+    changed = told;
+    return () => {};
+  };
+  show(space);
+  await screen.findByRole("button", { name: "Unlock keyring" });
+
+  locked = "";
+  act(() => changed());
+
+  expect(await screen.findByText("Stored on this PC")).toBeTruthy();
+});
+
 test("an unlock the keyring refuses is said in the person's words", async () => {
   const space = sample();
   space.pages.notices = async () => ({ locked: "cowork.locked", damaged: "" });

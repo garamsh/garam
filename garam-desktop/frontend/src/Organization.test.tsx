@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -39,6 +40,7 @@ const overviewOf = (over: Partial<Overview> = {}): Overview => ({
   joined: [joined()],
   joinable: [],
   signedIn: true,
+  keyringLocked: false,
   owner: "Sam",
   ...over,
 });
@@ -390,4 +392,28 @@ test("lists six sections, the rest under Advanced, and opens AI accounts with th
     await screen.findByText("Signed in as sam@example.com."),
   ).toBeDefined();
   expect(screen.getByRole("button", { name: "Sign in again" })).toBeDefined();
+});
+
+test("offers a locked keyring its unlock in place of the sign-in", async () => {
+  const unlockKeyring = vi.fn(async () => {});
+  const changed = vi.fn();
+  render(
+    <JoinOrg
+      core={stubCore({ unlockKeyring })}
+      overview={overviewOf({
+        current: "",
+        joined: [],
+        signedIn: false,
+        keyringLocked: true,
+      })}
+      changed={changed}
+      signIn={vi.fn()}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Unlock keyring" }));
+
+  await waitFor(() => expect(changed).toHaveBeenCalledOnce());
+  expect(unlockKeyring).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
 });

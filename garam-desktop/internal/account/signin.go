@@ -2,8 +2,10 @@ package account
 
 import (
 	"context"
+	"errors"
 	"sync"
 
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/session"
 )
@@ -25,6 +27,16 @@ type Flow struct {
 func (c *Client) SignedIn(ctx context.Context) bool {
 	_, err := c.session.Bearer(ctx)
 	return err == nil
+}
+
+// ReadSignedIn is SignedIn, except that a session in a locked keyring
+// is an error and not an account signed out of.
+func (c *Client) ReadSignedIn(ctx context.Context) (bool, error) {
+	_, err := c.session.Bearer(ctx)
+	if errors.Is(err, secret.ErrKeyringLocked) {
+		return false, err
+	}
+	return err == nil, nil
 }
 
 // StartSignIn begins a sign-in by the authorization code with PKCE

@@ -19,7 +19,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const sam = { id: "grn:user:sam", name: "Sam", orgs: [{ id: "o1", name: "Acme" }] };
+const sam = {
+  id: "grn:user:sam",
+  name: "Sam",
+  orgs: [{ id: "o1", name: "Acme" }],
+};
 
 test("the profile shows the name and organizations and signs out", () => {
   const signOut = vi.fn();

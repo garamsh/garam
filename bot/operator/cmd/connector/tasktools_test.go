@@ -125,7 +125,9 @@ func TestTaskTools_TakeATokenOfTheBotAtTheRelayedPathAndSurviveARestart(t *testi
 
 	answer := listed(t, tasks, path, token.Token)
 	require.Equal(t, http.StatusOK, answer.Code, answer.Body.String())
-	assert.Contains(t, answer.Body.String(), "list_tasks")
+	for _, name := range []string{"list_tasks", "send_mail", "edit_node", "comment_on_page"} {
+		assert.Contains(t, answer.Body.String(), `"name":"`+name+`"`)
+	}
 	for _, other := range []string{"/", interface8.ControllerPath + "mail", interface8.ToolsPath + bottasks.Tool} {
 		assert.Equal(t, http.StatusNotFound, listed(t, tasks, other, token.Token).Code, other)
 	}

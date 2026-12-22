@@ -1,6 +1,7 @@
-// Package bottasks serves the task tools of a cluster's declared bots: it takes each call the place's tool
-// surface hands it and makes it at garam's task routes as the bot, with the bot's delegated token bound to
-// the connector's own key (bot ADR 0191, garam root ADR-0383).
+// Package bottasks serves a cluster's declared bots their garam tools: the task tools (tasktool), and those
+// for messages, the Cowork and what is said about it (hubtool). It takes each call the place's tool surface
+// hands it and makes it at garam's routes as the bot, with the bot's delegated token bound to the
+// connector's own key (bot ADR 0191, garam root ADR-0383 and ADR-0389).
 package bottasks
 
 import (
@@ -20,13 +21,13 @@ import (
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
-// Tool is the name of the Bot's controller-mode entry the task tools are served as, the name the desktop
+// Tool is the name of the Bot's controller-mode entry the tools are served as, the name the desktop
 // serves them by.
 const Tool = "hub"
 
 const (
-	// givenPerHour is how many times a bot may give a task, or ask a question, to someone new in an hour,
-	// the limit a desktop bot's mail and tasks share by default (ADR-0377).
+	// givenPerHour is how many times a bot may reach someone in an hour, by a task, a question, a message or a
+	// comment that brings them in: the limit a desktop bot's mail and tasks share by default (ADR-0377).
 	givenPerHour = 30
 	givenWindow  = time.Hour
 )
@@ -53,7 +54,7 @@ type Bot struct {
 type Config struct {
 	Bots       Bots
 	Delegation Delegator
-	// Garam is garam's issuer identifier: the base of the task routes, the audience of each token, and what
+	// Garam is garam's issuer identifier: the base of the routes, the audience of each token, and what
 	// each request's proof names.
 	Garam string
 	HTTP  *http.Client
@@ -64,7 +65,7 @@ type Config struct {
 	Log    *slog.Logger
 }
 
-// Service is the toolproxy.Sink of the task tools. The limit it holds a bot to is kept in memory, so a
+// Service is the toolproxy.Sink of the tools. The limit it holds a bot to is kept in memory, so a
 // restart of the connector starts each bot's hour again.
 type Service struct {
 	cfg Config
@@ -77,7 +78,7 @@ type Service struct {
 // NewService returns the Service under cfg, with a key made now.
 func NewService(cfg Config) (*Service, error) {
 	if cfg.Bots == nil || cfg.Delegation == nil || cfg.Garam == "" || cfg.HTTP == nil {
-		return nil, errors.New("the task tools need the bots, the delegation, garam's identifier and an HTTP client")
+		return nil, errors.New("the garam tools need the bots, the delegation, garam's identifier and an HTTP client")
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
@@ -90,7 +91,7 @@ func NewService(cfg Config) (*Service, error) {
 	}
 	private, err := ecdsa.GenerateKey(elliptic.P256(), cfg.Random)
 	if err != nil {
-		return nil, fmt.Errorf("make the task tools' key: %w", err)
+		return nil, fmt.Errorf("make the garam tools' key: %w", err)
 	}
 	key, err := newSigningKey(private)
 	if err != nil {
@@ -99,11 +100,11 @@ func NewService(cfg Config) (*Service, error) {
 	return &Service{cfg: cfg, key: key, given: map[string][]time.Time{}}, nil
 }
 
-// errTooMany is a bot that reached its hour's limit of giving and asking.
-var errTooMany = fmt.Errorf("you have given tasks and asked questions of others %d times in the last hour, "+
-	"so nothing was done: try again later", givenPerHour)
+// errTooMany is a bot that reached its hour's limit.
+var errTooMany = fmt.Errorf("you have reached others %d times in the last hour, by tasks, questions, messages and "+
+	"comments, so nothing was done: try again later", givenPerHour)
 
-// reach counts one giving or asking of bot to someone new, or answers errTooMany.
+// reach counts one reaching of someone by bot, or answers errTooMany.
 func (s *Service) reach(bot string) error {
 	now := s.cfg.Now()
 	s.mu.Lock()

@@ -3173,17 +3173,17 @@ type BotMail struct {
 	Id        string           `json:"id"`
 	InReplyTo *string          `json:"inReplyTo,omitempty"`
 
-	// Person The member who wrote it, or who it answers.
+	// Person The member or the other bot who wrote it, or who it answers.
 	Person string `json:"person"`
 
-	// Standing Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member of the organization the bot is registered with, or by the bot, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
+	// Standing Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
 	Standing BotMailStanding `json:"standing"`
 }
 
 // BotMailDirection defines model for BotMail.Direction.
 type BotMailDirection string
 
-// BotMailStanding Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member of the organization the bot is registered with, or by the bot, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
+// BotMailStanding Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
 type BotMailStanding string
 
 // BotMailBody defines model for BotMailBody.
@@ -12803,23 +12803,23 @@ type ClientInterface interface {
 
 	// ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential.
 	//
-	// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
 	ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role.
+	// SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
-	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
 	SendRegisteredBotMailWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SendRegisteredBotMail Mail a registered bot. Requires the `member` role.
+	// SendRegisteredBotMail Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
-	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12828,7 +12828,7 @@ type ClientInterface interface {
 
 	// ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12837,7 +12837,7 @@ type ClientInterface interface {
 
 	// ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12846,7 +12846,7 @@ type ClientInterface interface {
 
 	// TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's credential.
 	//
-	// Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
+	// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 	TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -21350,7 +21350,7 @@ func (c *Client) SetBotIsolation(ctx context.Context, org Org, registeredBotSlug
 
 // ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential.
 //
-// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
 func (c *Client) ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21365,9 +21365,9 @@ func (c *Client) ListRegisteredBotMail(ctx context.Context, org Org, registeredB
 	return c.Client.Do(req)
 }
 
-// SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role.
+// SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 //
-// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
 //
 // Takes any type of body and a specified content type.
 //
@@ -21384,9 +21384,9 @@ func (c *Client) SendRegisteredBotMailWithBody(ctx context.Context, org Org, reg
 	return c.Client.Do(req)
 }
 
-// SendRegisteredBotMail Mail a registered bot. Requires the `member` role.
+// SendRegisteredBotMail Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 //
-// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -21405,7 +21405,7 @@ func (c *Client) SendRegisteredBotMail(ctx context.Context, org Org, registeredB
 
 // ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
 //
 // Takes any type of body and a specified content type.
 //
@@ -21424,7 +21424,7 @@ func (c *Client) ReplyRegisteredBotMailWithBody(ctx context.Context, org Org, re
 
 // ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -21443,7 +21443,7 @@ func (c *Client) ReplyRegisteredBotMail(ctx context.Context, org Org, registered
 
 // TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's credential.
 //
-// Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
+// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 func (c *Client) TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -44450,25 +44450,25 @@ type ClientWithResponsesInterface interface {
 
 	// ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
 	//
-	// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
 	ListRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*ListRegisteredBotMailResponse, error)
 
-	// SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role.
+	// SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
-	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail (the `SendRegisteredBotMail` operationId).
 	SendRegisteredBotMailWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendRegisteredBotMailResponse, error)
 
-	// SendRegisteredBotMailWithResponse Mail a registered bot. Requires the `member` role.
+	// SendRegisteredBotMailWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
-	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44477,7 +44477,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44486,7 +44486,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44495,7 +44495,7 @@ type ClientWithResponsesInterface interface {
 
 	// TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's credential.
 	//
-	// Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
+	// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -77278,7 +77278,7 @@ func (c *ClientWithResponses) SetBotIsolationWithResponse(ctx context.Context, o
 
 // ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
 //
-// The mail members sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -77291,9 +77291,9 @@ func (c *ClientWithResponses) ListRegisteredBotMailWithResponse(ctx context.Cont
 	return ParseListRegisteredBotMailResponse(rsp)
 }
 
-// SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role.
+// SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 //
-// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -77306,9 +77306,9 @@ func (c *ClientWithResponses) SendRegisteredBotMailWithBodyWithResponse(ctx cont
 	return ParseSendRegisteredBotMailResponse(rsp)
 }
 
-// SendRegisteredBotMailWithResponse Mail a registered bot. Requires the `member` role.
+// SendRegisteredBotMailWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 //
-// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization.
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -77323,7 +77323,7 @@ func (c *ClientWithResponses) SendRegisteredBotMailWithResponse(ctx context.Cont
 
 // ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -77338,7 +77338,7 @@ func (c *ClientWithResponses) ReplyRegisteredBotMailWithBodyWithResponse(ctx con
 
 // ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for the member who wrote the mail, once; a second reply is 409. The member reads it with `listMyBotReplies` while they are a member and the registration is active.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -77353,7 +77353,7 @@ func (c *ClientWithResponses) ReplyRegisteredBotMailWithResponse(ctx context.Con
 
 // TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's credential.
 //
-// Taking mail twice changes nothing. Mail of another bot, or a reply, is not found.
+// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found.
 //
 // Returns a wrapper object for the known response body format(s).
 //

@@ -2831,7 +2831,7 @@ ADRs:
   — the desktop's account path and its hub may import
   `bot/api/tasktool`, that package alone, which imports the standard
   library alone, so that what quotes others' words to a bot is one code;
-  adds an exception to 0202 and 0219; accepted
+  adds an exception to 0202 and 0219; added to by 0389; accepted
 - [0382](./adr/0382-a-bot-of-a-pc-reads-what-is-said-on-a-shared-personal-pages-copy-and-writes-on-its-pc-alone.md)
   — a bot reads what is said on a shared personal page's copy and on the
   PC, and writes on the PC alone, since the copy has no field for a bot
@@ -2841,8 +2841,8 @@ ADRs:
   — a bot declared on a cluster is an assignee and works tasks by the
   nine tools, which its connector serves with a delegated token bound to
   its own key, the workspace holding a ten-minute tool token relayed by
-  the tool proxy; supersedes 0377 decision 11 in part; accepted, the
-  server's rule not built
+  the tool proxy; supersedes 0377 decision 11 in part; added to by
+  0389; accepted, the server's rule not built
 - [0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
   — the `.deb` attaches an AppArmor profile to `/usr/bin/garam-desktop`
   that allows user namespaces and confines nothing, so the app's
@@ -2853,3 +2853,10 @@ ADRs:
   gives no key, says so with a button that asks again, and holds nothing
   in memory as if kept; supersedes 0371 decision 4, and what 0377 and
   0379 say of holding it in memory, in part; accepted
+- [0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)
+  — a bot on a cluster gets a registered bot's hub tools for messages,
+  the Cowork, comments and its memory, from `bot/api/hubtool`, which the
+  desktop and the connector share; mail to a bot goes by the registered
+  bots' mail and wakes none, nothing waits for approval, and one limit
+  of thirty an hour counts all that reaches someone; adds to 0381 and
+  0383; accepted; needs garam-server ADR-0388

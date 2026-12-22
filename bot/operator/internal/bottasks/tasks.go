@@ -26,15 +26,22 @@ type tasks struct {
 	service *Service
 	// grn names the bot, and org and slug are its parts.
 	grn, org, slug string
+	// tokens are the call's.
+	tokens tokens
 }
 
-// as is the tasks of the bot grn names.
+// as is the tasks of the bot grn names, for one tool call.
 func (s *Service) as(grn string) (tasks, error) {
 	org, slug, ok := strings.Cut(strings.TrimPrefix(grn, "grn:"), "/iam/bot/")
 	if !ok || org == "" || slug == "" || strings.Contains(slug, "/") {
 		return tasks{}, fmt.Errorf("the bot's name at garam %q is no bot's", grn)
 	}
-	return tasks{service: s, grn: grn, org: url.PathEscape(org), slug: url.PathEscape(slug)}, nil
+	return tasks{service: s, grn: grn, org: url.PathEscape(org), slug: url.PathEscape(slug), tokens: tokens{}}, nil
+}
+
+// send makes c as the bot.
+func (t tasks) send(ctx context.Context, c call, out any) error {
+	return t.service.send(ctx, t.grn, t.tokens, c, out)
 }
 
 // person, move, task and the answers below are what garam's task routes answer.
@@ -194,7 +201,7 @@ func (t tasks) get(ctx context.Context, id, rest string, query url.Values, out a
 	if err != nil {
 		return err
 	}
-	return t.service.send(ctx, t.grn, call{method: http.MethodGet, path: path, query: query, scope: []string{scopeRead}}, out)
+	return t.send(ctx, call{method: http.MethodGet, path: path, query: query, scope: []string{scopeRead}}, out)
 }
 
 // Self implements tasktool.Tasks.
@@ -210,7 +217,7 @@ func (t tasks) List(ctx context.Context, done bool) (tasktool.List, error) {
 		Tasks         []task  `json:"tasks"`
 		NextPageToken *string `json:"nextPageToken"`
 	}
-	err := t.service.send(ctx, t.grn, call{
+	err := t.send(ctx, call{
 		method: http.MethodGet, path: "/v1/orgs/" + t.org + "/registered-bots/" + t.slug + "/cowork/tasks",
 		query: query, scope: []string{scopeRead},
 	}, &listed)
@@ -300,8 +307,8 @@ func (t tasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error
 		return tasktool.Task{}, err
 	}
 	var given task
-	err = t.service.send(ctx, t.grn, call{
-		method: http.MethodPost, path: "/v1/orgs/" + t.org + "/cowork/tasks", scope: scope,
+	err = t.send(ctx, call{
+		method: http.MethodPost, unsure: errUnsure, path: "/v1/orgs/" + t.org + "/cowork/tasks", scope: scope,
 		body: taskDraft{Title: d.Title, Body: d.Body, Assignee: d.Assignee, Due: d.Due, Parent: d.Parent, Ask: orgAsk(d.Ask)},
 	}, &given)
 	if err != nil {
@@ -349,8 +356,8 @@ func (t tasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (taskt
 		}
 	}
 	var moved task
-	err = t.service.send(ctx, t.grn, call{
-		method: http.MethodPost, path: path, scope: scope,
+	err = t.send(ctx, call{
+		method: http.MethodPost, unsure: errUnsure, path: path, scope: scope,
 		body: moveDraft{Move: d.Move, Over: d.Over, To: d.To, Note: d.Note, Ask: orgAsk(d.Ask)},
 	}, &moved)
 	if err != nil {
@@ -378,8 +385,8 @@ func (t tasks) Answer(ctx context.Context, id, questionID string, d tasktool.Ans
 		return tasktool.Task{}, tasktool.ErrMoved
 	}
 	var answered task
-	err = t.service.send(ctx, t.grn, call{
-		method: http.MethodPost, path: path, scope: []string{scopeRead}, body: answerDraft{Button: d.Button, Words: d.Words},
+	err = t.send(ctx, call{
+		method: http.MethodPost, unsure: errUnsure, path: path, scope: []string{scopeRead}, body: answerDraft{Button: d.Button, Words: d.Words},
 	}, &answered)
 	if err != nil {
 		return tasktool.Task{}, err

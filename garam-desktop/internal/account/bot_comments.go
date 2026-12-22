@@ -139,10 +139,10 @@ func (b BotComments) Resolve(
 	}
 	resp, err := api.ChangeCoworkCommentWithResponse(ctx, a.Organization, on.Page, id, platformsdk.CoworkCommentChange{Resolved: &resolved})
 	if err != nil {
-		return errorx.Wrap(err, "change the conversation", errorx.KindUnavailable)
+		return lost(errorx.Wrap(err, "change the conversation", errorx.KindUnavailable))
 	}
 	if resp.JSON200 == nil {
-		return taskRefusal(resp.HTTPResponse, resp.Body)
+		return unwritten(resp.HTTPResponse, resp.Body)
 	}
 	return nil
 }

@@ -77,8 +77,15 @@ var lookAlikes = map[rune]rune{
 // drawn alike. It is empty for a name with no letter or digit.
 func look(name string) string {
 	var out strings.Builder
-	for _, c := range norm.NFKC.String(name) {
-		if !unicode.IsLetter(c) && !unicode.IsDigit(c) {
+	// Decomposed, an accent is a mark of its own and falls out.
+	for _, c := range norm.NFKD.String(name) {
+		// Some characters that are not drawn are letters to Unicode,
+		// the Hangul fillers among them.
+		if unicode.Is(unicode.Other_Default_Ignorable_Code_Point, c) {
+			continue
+		}
+		// A kana voicing mark makes another letter and stays.
+		if !unicode.IsLetter(c) && !unicode.IsDigit(c) && c != '\u3099' && c != '\u309a' {
 			continue
 		}
 		if latin, ok := lookAlikes[c]; ok {
@@ -92,5 +99,6 @@ func look(name string) string {
 		}
 		out.WriteRune(c)
 	}
-	return out.String()
+	// Hangul syllables and kana are put together again.
+	return norm.NFC.String(out.String())
 }

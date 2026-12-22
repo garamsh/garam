@@ -142,11 +142,9 @@ func answer(ix *contacts.Index, q question) []contacts.Found {
 	return contacts.Page(ix.Find(contacts.Query{Wordings: q.wordings}), page)
 }
 
-// The shares are those garam-server ADR-0394 records, but for a name
-// with two letters swapped. That was 89 where entries that fit equally
-// were told apart by ID alone, and is 88 by the order the ADR decides,
-// which looks at their names first. A share is the questions of a
-// hundred whose answer is on the page.
+// The shares are those garam-server ADR-0394 records, its errata
+// included. A share is the questions of a hundred whose answer is on
+// the page.
 func TestShareFound(t *testing.T) {
 	t.Parallel()
 	for name, tt := range map[string]struct {

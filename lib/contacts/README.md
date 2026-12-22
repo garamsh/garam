@@ -13,7 +13,7 @@ alike. The doc comments in the package are authoritative for each rule.
   its caller shows only what the asker may see.
 - **What it finds is held by a test**: `found_test.go` makes 10,000
   entries and asks for 40 duties and 100 names, and fails when a share
-  of them found differs from the one it states. Those are ADR-0394's but
-  for one, which the test names. A change to a rule that moves a share
+  of them found differs from the one it states. Those are ADR-0394's,
+  its errata included. A change to a rule that moves a share
   is a change to that record.
 - **Gate:** `make -C lib/contacts ci`.

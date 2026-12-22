@@ -32,7 +32,7 @@ type Match string
 
 const (
 	// Close is one whose introduction and teams hold half of what was
-	// asked or more. A name never makes an entry Close, since whoever
+	// asked or more, a word that not every duty shares among it. A name never makes an entry Close, since whoever
 	// bears it may have chosen it.
 	Close Match = "close"
 	// Loose is one that holds some of what was asked.
@@ -182,27 +182,60 @@ func (ix *Index) Find(q Query) []Found {
 // Page cuts found, in Find's order, to its first n. The one whose name
 // was hit best keeps the last place where it would fall out, so
 // somebody asked for by name is answered however many do such work.
+// Two bearing the whole name asked keep the last two, so that neither
+// passes for the only one; no more, or names would push out the work.
 func Page(found []Found, n int) []Found {
 	if len(found) <= n || n < 1 {
 		return found[:min(len(found), max(n, 0))]
 	}
-	named := 0
+	kept := bestNamed(found)
+	kept = kept[:min(len(kept), n)]
+	page := make([]Found, 0, n)
+	room := n - len(kept)
 	for i, f := range found {
-		if f.name > found[named].name {
-			named = i
+		switch {
+		case slices.Contains(kept, i):
+			page = append(page, f)
+		case room > 0:
+			page = append(page, f)
+			room--
 		}
 	}
-	page := slices.Clone(found[:n])
-	if named >= n {
-		page[n-1] = found[named]
-	}
 	return page
+}
+
+// bestNamed are the places in found of those whose names were hit best
+// and are owed a place on a page, in order.
+func bestNamed(found []Found) []int {
+	var best hit
+	for _, f := range found {
+		best = max(best, f.name)
+	}
+	owed := 1
+	switch best {
+	case hitNothing:
+		return nil
+	case hitWhole:
+		owed = 2
+	}
+	var places []int
+	for i, f := range found {
+		if f.name == best && len(places) < owed {
+			places = append(places, i)
+		}
+	}
+	return places
 }
 
 // search adds to best what one wording finds.
 func (ix *Index) search(wording string, among func(string) bool, best map[int32]candidate) {
 	var total int
-	type held struct{ all, name, work int }
+	type held struct {
+		all, name, work int
+		// telling says its work holds more of the query than the words
+		// every duty shares.
+		telling bool
+	}
 	sums := make([]held, len(ix.entries))
 	for _, p := range pieces(wording) {
 		total += p.weight
@@ -214,6 +247,7 @@ func (ix *Index) search(wording string, among func(string) bool, best map[int32]
 			}
 			if at.parts&inWork != 0 {
 				s.work += p.weight
+				s.telling = s.telling || p.weight != weightCommon
 			}
 		}
 	}
@@ -229,14 +263,15 @@ func (ix *Index) search(wording string, among func(string) bool, best map[int32]
 		e := &ix.entries[i]
 		c := candidate{entry: e, match: Loose, name: nameHit(query, e.folded, queryRunes, e.runes)}
 		all, work := share(sums[i].all), share(sums[i].work)
+		does := work >= closeAt && sums[i].telling
 		if all < floor && c.name == hitNothing || among != nil && !among(e.ID) {
 			continue
 		}
 		c.score = all + nameShare*share(sums[i].name) + float64(c.name)
 		switch {
-		case work >= closeAt && e.ByOrganization:
+		case does && e.ByOrganization:
 			c.rank, c.match = closeByOrganization, Close
-		case work >= closeAt:
+		case does:
 			// The name a member chose adds nothing here.
 			c.rank, c.match, c.score = closeByMember, Close, work
 		default:

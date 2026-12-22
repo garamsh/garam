@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/lib/contacts"
 )
@@ -149,6 +150,46 @@ func TestPageKeepsTheBestNamed(t *testing.T) {
 	}
 }
 
+func TestPageKeepsTwoOfOneName(t *testing.T) {
+	t.Parallel()
+	entries := []contacts.Entry{{ID: "kim 1", Name: "refund"}, {ID: "kim 2", Name: "refund"}, {ID: "kim 3", Name: "refund"}}
+	for _, id := range []string{"a", "b", "c", "d"} {
+		entries = append(entries, contacts.Entry{ID: id, About: "refund", ByOrganization: true})
+	}
+	ix := contacts.NewIndex(entries)
+	found := ix.Find(contacts.Query{Wordings: []string{"refund"}})
+	for name, tt := range map[string]struct {
+		n    int
+		want []string
+	}{
+		"one place":              {1, []string{"kim 1"}},
+		"both would fall out":    {4, []string{"a", "b", "kim 1", "kim 2"}},
+		"one is on the page":     {5, []string{"a", "b", "c", "kim 1", "kim 2"}},
+		"no third keeps a place": {6, []string{"a", "b", "c", "d", "kim 1", "kim 2"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, ids(contacts.Page(found, tt.n)))
+		})
+	}
+	assert.ElementsMatch(t, []string{"kim 2", "kim 3"}, ix.LookAlikes("kim 1"))
+}
+
+func TestCommonWordsAloneAreNeverClose(t *testing.T) {
+	t.Parallel()
+	ix := contacts.NewIndex([]contacts.Entry{{ID: "a", About: "refund 담당 team", ByOrganization: true}})
+	for query, want := range map[string]contacts.Match{
+		"담당": contacts.Loose, "team": contacts.Loose, "담당 team": contacts.Loose, "refund team": contacts.Close,
+	} {
+		t.Run(query, func(t *testing.T) {
+			t.Parallel()
+			found := ix.Find(contacts.Query{Wordings: []string{query}})
+			require.Len(t, found, 1)
+			assert.Equal(t, want, found[0].Match)
+		})
+	}
+}
+
 func TestLookAlikes(t *testing.T) {
 	t.Parallel()
 	for name, tt := range map[string]struct {
@@ -160,6 +201,11 @@ func TestLookAlikes(t *testing.T) {
 		"width":                 {"Release", "Ｒｅｌｅａｓｅ", true},
 		"a letter of no width":  {"Release", "Rel\u200bease", true},
 		"a mark laid over":      {"Release", "Rele\u0332ase", true},
+		"an accent":             {"Andre", "Andr\u00e9", true},
+		"a Hangul filler":       {"홍길동", "홍길동\u3164", true},
+		"a halfwidth filler":    {"홍길동", "홍\uffa0길동", true},
+		"a leading filler":      {"홍길동", "\u115f홍길동", true},
+		"a voiced kana":         {"\u304b", "\u304c", false},
 		"a Cyrillic letter":     {"Release", "Rel\u0435ase", true},
 		"a Greek capital":       {"Bot", "\u0392ot", true},
 		"o and zero":            {"Bot", "B0t", true},

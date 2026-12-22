@@ -158,12 +158,17 @@ assigned or answer for,
 [ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)).
 The parts the shared screens do not have stay the desktop's: rooms and
 meetings, a schedule's or a to-do's fields and runs, comments, pins,
-backlinks, the bots' memory, canvases, export and publishing.
+backlinks, the bots' memory, canvases, export and publishing. The view
+a person picks of a page's children is theirs until they make it the
+page's, which writes it first in the page's sheet; a list, which a sheet
+has no layout for, is kept on this PC.
 A row's time reads as the time today, the weekday within
 six days, and a short date beyond. Ctrl+T opens the menu of a new tab,
 Ctrl+W closes the tab shown, and Ctrl+K lists the commands with their
 keys (#2821).
-An organization's page or canvas is edited live (garam-server ADR 0338): opening it for editing
+An organization's page is written whole over the version read, and the
+screen follows what others write.
+An organization's canvas is edited live (garam-server ADR 0338): opening it for editing
 joins the platform's Yjs state into the editor's `content` text, every edit is
 pushed as an update, and the node's stream brings the other people's and the bots'
 edits in; a cut stream, a revision that skips one, or a refused update is made up
@@ -690,11 +695,12 @@ keyring, and calls the connectors' servers itself.
   beside it, the meeting on now, whose page holds the notes
   ([ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)).
 - A page's body is written in `lib/design`'s line editor and saved
-  whole over the version it was read at. A room's composer and a
-  meeting's notes are edited in one textarea where `#` links a node and
-  `@` mentions the person or a bot, written as `[name](node:<id>)` and `[@name](person:<id>)` and
-  drawn as chips; each node's screen lists the nodes whose body links
-  it ([ADR-0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)).
+  whole over the version it was read at. There, and in the one textarea
+  a room's composer and a meeting's notes are edited in, `#` links a
+  page and `@` mentions the person or a bot, written as
+  `[name](node:<id>)` and `[@name](person:<id>)` and drawn as chips;
+  each node's screen lists the nodes whose body links it
+  ([ADR-0298](./adr/0298-a-cowork-body-links-a-node-by-id-and-mentions-someone-by-id-as-markdown-links-typed-with-hash-and-at-and-every-node-lists-what-links-it.md)).
 - A page, a schedule or a to-do has Share in its header, and Export
   (Markdown, PDF, HTML) and, in an organization, Publish in its `⋯`; a
   PDF is the HTML export printed. Sharing a personal page puts a
@@ -823,8 +829,7 @@ account's places and bots are is the platform's.
 - **Every part this page does not call built** (#2128).
 - **A bot's place in a Cowork page,** which
   [ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)
-  decisions 8 to 10 set in part, and the `#` and `@` completion and
-  chips in a page's body, which the shared editor does not have.
+  decisions 8 to 10 set in part.
 - **An organization's Cowork against a running server,** which serves
   the page family once it is on garam-server's default branch.
 - **What removes the instances of kind `pc` the earlier Connect

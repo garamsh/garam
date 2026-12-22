@@ -209,7 +209,9 @@ export function InboxDetailHead({
   return (
     <header className="flex min-h-18 shrink-0 flex-wrap items-center gap-3 border-b px-8 py-2 max-md:px-4">
       {avatar}
-      <div className="flex min-w-0 flex-1 flex-col text-xs leading-4.75">
+      {/* The buttons take the next line before the name gets shorter
+          than this. */}
+      <div className="flex min-w-32 flex-1 flex-col text-xs leading-4.75">
         <Name className="truncate text-sm font-semibold">{name}</Name>
         {affiliation}
       </div>

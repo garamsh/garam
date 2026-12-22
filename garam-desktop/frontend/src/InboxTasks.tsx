@@ -358,12 +358,11 @@ export function TaskPane({
                   question={question}
                   changed={changed}
                   hug
+                  // Another question that waits for them takes its
+                  // words under its own buttons.
                   answerIn={
-                    question.yours
-                      ? {
-                          place: question.id === mine?.id ? replyAt : null,
-                          label: replyTo,
-                        }
+                    question.id === mine?.id
+                      ? { place: replyAt, label: replyTo }
                       : undefined
                   }
                 />

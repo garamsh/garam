@@ -151,6 +151,28 @@ test("answers a task's question in words from the box at the foot", async () => 
   );
 });
 
+test("answers a second question in words before the first", async () => {
+  const answer = vi.fn(async () => ({ task: task({}) }));
+  show({
+    questions: async () => [
+      question(),
+      question({ id: "q2", text: "Where?", buttons: [] }),
+    ],
+    answer,
+  });
+
+  fireEvent.click(await rowOf(/Pick a day/));
+  const box = await screen.findByRole("textbox", {
+    name: "Answer in your own words",
+  });
+  fireEvent.change(box, { target: { value: "Room 2" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+
+  await waitFor(() =>
+    expect(answer).toHaveBeenCalledWith("", "p", "q2", { words: "Room 2" }),
+  );
+});
+
 test("heads the open task with who it is from and draws it as a card", async () => {
   show({});
 

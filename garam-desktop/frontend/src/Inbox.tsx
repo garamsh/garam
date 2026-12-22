@@ -679,7 +679,7 @@ export function Inbox({
 
   return (
     <div className="flex min-h-0 flex-1">
-      <InColumn pane="flex w-105 shrink-0 flex-col overflow-y-auto border-r">
+      <InColumn pane="flex w-80 shrink-0 flex-col overflow-y-auto border-r min-[1100px]:w-105">
         <div className="flex min-h-full flex-col px-2">
           <InboxHeading title={t("inbox.parts")}>
             {mine && (

@@ -100,8 +100,7 @@ test("Admin opens its sections from its menu and its cards, Products among them"
   ).toEqual([
     "Overview",
     "Members",
-    "Groups and leads",
-    "Bots and clusters",
+    "Bot clusters",
     "Products",
     "Requests",
     "Access log",
@@ -113,10 +112,8 @@ test("Admin opens its sections from its menu and its cards, Products among them"
   expect(await within(people).findByText("2")).toBeDefined();
   fireEvent.click(people);
   expect(show).toHaveBeenCalledWith("members");
-  fireEvent.click(
-    within(nav).getByRole("button", { name: "Groups and leads" }),
-  );
-  expect(show).toHaveBeenCalledWith("groups");
+  fireEvent.click(within(nav).getByRole("button", { name: "Settings" }));
+  expect(show).toHaveBeenCalledWith("settings");
 });
 
 test("People tells an administrator how many invitations wait, and a member nothing", async () => {

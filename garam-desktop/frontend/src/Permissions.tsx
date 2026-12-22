@@ -60,10 +60,10 @@ export function Permissions({
   return (
     <section
       aria-label={t("settings.permissions")}
-      className="flex flex-col gap-4 pt-2"
+      className="flex flex-col rounded-xl border bg-card"
     >
-      <div className="flex items-center gap-3">
-        <h1 className="screen-title">{t("settings.permissions")}</h1>
+      <div className="flex items-center gap-3 border-b px-4 py-2.5">
+        <h2 className="text-base font-semibold">{t("settings.permissions")}</h2>
         <Button
           variant="outline"
           size="sm"
@@ -75,7 +75,7 @@ export function Permissions({
       </div>
       <section
         aria-label={t("permissions.mayTitle")}
-        className="flex flex-col gap-2"
+        className="flex flex-col gap-2 p-4"
       >
         <h2 className="text-sm font-semibold">{t("permissions.mayTitle")}</h2>
         {may.failure && (
@@ -105,7 +105,7 @@ export function Permissions({
       </section>
       <section
         aria-label={t("permissions.rulesTitle")}
-        className="flex flex-col gap-2"
+        className="flex flex-col gap-2 px-4 pb-4"
       >
         <h2 className="text-sm font-semibold">{t("permissions.rulesTitle")}</h2>
         {rules.failure && (

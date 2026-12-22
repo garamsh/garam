@@ -368,7 +368,7 @@ test("opens joining an organization, on a page of its own, from the list of orga
   expect(screen.queryByRole("heading", { name: "Advanced" })).toBeNull();
 });
 
-test("lists six sections, the rest under Advanced, and opens AI accounts with the Claude login", async () => {
+test("lists seven sections, the rest under Advanced, and opens AI accounts with the Claude login", async () => {
   show("ai", {
     login: async () =>
       ({
@@ -386,6 +386,7 @@ test("lists six sections, the rest under Advanced, and opens AI accounts with th
     "Notifications",
     "Look and language",
     "Connectors",
+    "Groups on this PC",
     "Advanced",
   ]);
   expect(

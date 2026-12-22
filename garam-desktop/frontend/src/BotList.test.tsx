@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { BotList } from "./BotList";
 import { LanguageProvider } from "./i18n";
 import type { Bot } from "./place";
+import { RegistrationState } from "./registeredBots";
 import { stubCore } from "./stubCore";
 
 afterEach(cleanup);
@@ -50,4 +51,34 @@ test("names each bot's state in Korean where the account speaks it", async () =>
   expect(screen.getByRole("row", { name: /noor/ }).textContent).toContain(
     "알 수 없음",
   );
+});
+
+test("marks the bot whose registration ended as removed from the organization and says what stays", async () => {
+  render(
+    <BotList
+      core={{
+        ...stubCore(),
+        registrations: async () =>
+          [{ bot: "scout", state: RegistrationState.StateEnded }] as never,
+      }}
+      bots={[bot("scout", { stopped: true }), bot("mira", { stopped: true })]}
+      selected="scout"
+      open={() => {}}
+      newBot={() => {}}
+      changed={() => {}}
+      paused={() => {}}
+      chat={() => {}}
+    />,
+  );
+
+  const row = await screen.findByRole("row", {
+    name: /scout.*Removed from the organization/,
+  });
+  expect(row.textContent).toContain("Removed from the organization");
+  expect(screen.getByRole("row", { name: /mira/ }).textContent).not.toContain(
+    "Removed from the organization",
+  );
+  expect(
+    screen.getByText(/Its memory, files and your chats stay on this PC/),
+  ).toBeTruthy();
 });

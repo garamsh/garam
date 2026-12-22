@@ -26,12 +26,12 @@ export const registeredBotCore = {
     workspaceKind = "",
   ) => await RegisteredBotService.Request(org, { name, soul, workspaceKind }),
   // Reads where each registration stands, which makes the bot of one
-  // that was accepted and removes the bot of one that ended.
+  // that was accepted and disconnects the bot of one that ended.
   refreshRegistrations: async () => {
     await RegisteredBotService.Refresh();
   },
-  // Ends a registration with the organization. The registered bot is
-  // removed from this PC; a bot of the owner's that was its SOUL is
+  // Ends a registration with the organization. The registered bot stays
+  // on this PC, disconnected; a bot of the owner's that was its SOUL is
   // not touched.
   endRegistered: async (id: string) => {
     await RegisteredBotService.End(id);

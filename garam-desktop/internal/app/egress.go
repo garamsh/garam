@@ -20,6 +20,11 @@ type EgressPlace interface {
 	Describe(ctx context.Context, name string) (place.Described, error)
 	NarrowEgress(ctx context.Context, name string, denied []string) error
 	ForbidToolCalls(ctx context.Context, name string, connectors []string) error
+	// Halt stops the Bot at once, leaving a stopped one as it is.
+	Halt(ctx context.Context, name string) error
+	// Unnarrow has the Bot declare the hosts its owner declared, and
+	// drops the record of the narrowing.
+	Unnarrow(ctx context.Context, name string) error
 }
 
 var _ EgressPlace = (*place.Client)(nil)

@@ -25,17 +25,18 @@ type Service interface {
 	// List answers this PC's registrations, oldest first.
 	List(ctx context.Context) ([]Registration, error)
 	// Sync reads where each open registration stands. An accepted one
-	// gets its local bot and its tag; an ended one is unlinked.
+	// gets its local bot and its tag; one the organization says ended is
+	// unlinked, and no other answer unlinks one.
 	Sync(ctx context.Context) error
 	// End ends the registration id with the organization and unlinks
-	// its bot, which stays on this PC as it is with its memory.
+	// its bot, which stays on this PC, paused, with its memory.
 	End(ctx context.Context, id string) error
 	// Leave ends, on this PC alone, every registration with the
 	// organization this PC left, through the same unlink as an end the
 	// organization made (ADR-0251): the bot has no standing at once, its
-	// tag goes, and the owner is told. The organization is
-	// not asked, for this PC has left it. A registration already ended
-	// stays so.
+	// tag and what the organization gave it go, and the owner is told.
+	// The bot stays on this PC. The organization is not asked, for this
+	// PC has left it. A registration already ended stays so.
 	Leave(ctx context.Context, organization string) error
 	// Deliver is the carrier: the organization's mail to each active
 	// registered bot's inbox, and the bot's replies back, as the bot. A registration that fails does not stop the others.

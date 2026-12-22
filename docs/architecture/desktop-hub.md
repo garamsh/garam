@@ -975,9 +975,18 @@ hub decides is how a bot reaches them:
   `RegisteredBots` speaks to garam, with the owner's session for the
   handshake (and for telling the organization how the bot is isolated
   when that changes) and the bot's delegated token for mail and the trace.
-  Ending a registration, by either side, removes the bot from this PC
-  and tells the owner on screen (`registeredbot:ended`); it never
-  becomes a personal bot, and what it built belongs to the organization.
+  Ending a registration, by either side or by leaving the
+  organization, deletes nothing (ADR-0394 decision 14,
+  [#3331](https://github.com/garamsh/garam/pull/3331)). The bot is
+  stopped, its app connections, tool forbid and egress narrowing are
+  lifted, and it stays on this PC with its memory, files and chats until
+  its owner deletes it; its owner alone talks with it, and it never
+  becomes a personal bot. The screen tells the owner
+  (`registeredbot:ended`) and the bot list marks it as removed from the
+  organization. Only an answer that says the registration ended does
+  this: a read that answers `ended`, or a 410 whose body says
+  `registration_state: "ended"`. Any other answer, a 404 included,
+  changes nothing, and an ended registration is not read again.
   A registered bot is served the messaging, board and Cowork tools alone
   (`bottool.Restricted`, a required argument of `bottool.NewService`; its list holds those tools alone).
 - A registered bot uses its organization's app connections through

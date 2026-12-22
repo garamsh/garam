@@ -87,6 +87,7 @@ func (s *steps) CreateBot(context.Context, string, string, string) (string, erro
 func (s *steps) Contain(context.Context, string) error             { return s.do("contain") }
 func (s *steps) Tag(context.Context, string, string) error         { return s.do("tag") }
 func (s *steps) Untag(context.Context, string, string) error       { return s.do("untag") }
+func (s *steps) Release(context.Context, string) error             { return s.do("release") }
 func (s *steps) Remove(context.Context, string) error              { return s.do("remove") }
 func (s *steps) Ended(context.Context, string, string)             { s.done = append(s.done, "ended") }
 func (s *steps) Isolation(context.Context, string) (string, error) { return "isolated", nil }
@@ -133,7 +134,7 @@ func TestSync_RemovesABotItCouldNotKeep(t *testing.T) {
 }
 
 func TestEnd_IsFinishedByTheNextSyncWhicheverStepFailedAndTheOwnerIsToldOnce(t *testing.T) {
-	for _, step := range []string{"untag", "remove"} {
+	for _, step := range []string{"untag", "release"} {
 		t.Run(step, func(t *testing.T) {
 			repository := &kept{all: map[string]registeredbot.Registration{
 				"r1": {ID: "r1", Organization: "acme", Slug: "reg-1", Name: "Scout", State: registeredbot.StateActive, Bot: "b1"},
@@ -143,16 +144,17 @@ func TestEnd_IsFinishedByTheNextSyncWhicheverStepFailedAndTheOwnerIsToldOnce(t *
 
 			require.Error(t, service.End(t.Context(), "r1"), "the clean-up could not finish")
 			assert.Equal(t, registeredbot.StateEnded, repository.all["r1"].State, "the bot has no standing meanwhile")
-			assert.False(t, repository.all["r1"].Removed)
-			assert.Zero(t, h.count("ended"), "the bot is still here, so nothing is told yet")
+			assert.False(t, repository.all["r1"].Disconnected)
+			assert.Zero(t, h.count("ended"), "the bot is not cut off yet, so nothing is told")
 
 			h.fail[step] = false
 			require.NoError(t, service.Sync(t.Context()))
 			require.NoError(t, service.Sync(t.Context()), "finished once")
 
-			assert.True(t, repository.all["r1"].Removed)
-			assert.Equal(t, 2, h.count(step), "the step that failed ran again, and once more would be a second removal")
+			assert.True(t, repository.all["r1"].Disconnected)
+			assert.Equal(t, 2, h.count(step), "the step that failed ran again, and no more")
 			assert.Equal(t, 1, h.count("ended"), "the owner is told once")
+			assert.Zero(t, h.count("remove"), "and the bot stays")
 		})
 	}
 }

@@ -448,7 +448,7 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
   ).toBeNull();
 });
 
-test("a registration that ended tells the owner the bot was removed and what it built is the organization's", async () => {
+test("a registration that ended tells the owner the bot stays on this PC", async () => {
   let ended: (r: { organization: string; name: string }) => void = () => {};
   render(
     <App
@@ -466,10 +466,10 @@ test("a registration that ended tells the owner the bot was removed and what it 
   act(() => ended({ organization: "Acme", name: "Scout" }));
 
   const notice = await screen.findByRole("status");
-  expect(notice.textContent).toContain("Acme ended the registration of Scout");
-  expect(notice.textContent).toContain("belongs to Acme");
+  expect(notice.textContent).toContain("Acme removed Scout");
+  expect(notice.textContent).toContain("stay on this PC");
   fireEvent.click(within(notice).getByRole("button", { name: "Dismiss" }));
-  expect(screen.queryByText(/ended the registration/)).toBeNull();
+  expect(screen.queryByText(/Acme removed Scout/)).toBeNull();
 });
 
 test("a registered bot whose organization is not told who opened it shows on the screen", async () => {

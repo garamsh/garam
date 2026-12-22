@@ -4,6 +4,9 @@ import type { botsEn } from "./messages.bots.en";
 // its state, in Korean. Merged into `ko` in messages.ko.ts.
 export const botsKo: Record<keyof typeof botsEn, string> = {
   "botList.none": "이 PC에는 아직 봇이 없습니다",
+  "botList.left": "조직에서 빠짐",
+  "botList.leftLine":
+    "조직에서 이 봇을 뺐습니다. 기억과 파일, 내 대화는 이 PC에 남아 있습니다. 계속 쓰거나 지울 수 있습니다.",
   "bot.back": "뒤로",
 
   "state.working": "작업 중",

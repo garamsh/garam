@@ -389,3 +389,37 @@ func TestUpdateBot_ASaveKeepsANarrowedBrowserTargetNarrowed(t *testing.T) {
 	require.NoError(t, client.NarrowEgress(t.Context(), "mira", nil))
 	assert.Equal(t, []string{"news.example", "ads.example", "new.example"}, screenHosts(rawBot(t, "mira"), "browser"), "the next narrowing declares the added host")
 }
+
+func TestUnnarrow_DeclaresTheOwnersHostsAgainAndDropsTheRecordsOfTheNarrowing(t *testing.T) {
+	serveOwned(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
+	require.NoError(t, err)
+	withScreenTargets(t, client, "mira", declared.ScreenTarget{Kind: declared.ScreenBrowser, Enabled: true, Hosts: []declared.EgressPermission{{Host: "github.com"}}})
+	before := rawBot(t, "mira")
+	require.NoError(t, client.NarrowEgress(t.Context(), "mira", []string{"github.com", "api.anthropic.com"}))
+
+	require.NoError(t, client.Unnarrow(t.Context(), "mira"))
+
+	after := rawBot(t, "mira")
+	assert.ElementsMatch(t, before.Spec.Permissions.Egress, after.Spec.Permissions.Egress)
+	assert.Equal(t, before.Spec.ScreenTargets, after.Spec.ScreenTargets)
+	assert.NotContains(t, after.Annotations, place.AnnotationDeclaredEgress)
+	assert.NotContains(t, after.Annotations, place.AnnotationDeclaredScreenEgress)
+	require.NoError(t, client.Unnarrow(t.Context(), "mira"), "a Bot with no record is left alone")
+}
+
+func TestHalt_StopsABotAndLeavesAStoppedOneStopped(t *testing.T) {
+	serveOwned(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Reviewer"))
+	require.NoError(t, err)
+
+	require.NoError(t, client.Halt(t.Context(), "mira"))
+	require.NoError(t, client.Halt(t.Context(), "mira"))
+
+	described, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.True(t, described.Stopped)
+	require.ErrorIs(t, client.Halt(t.Context(), "nobody"), place.ErrNotFound)
+}

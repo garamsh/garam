@@ -76,6 +76,39 @@ func (c *Client) NarrowEgress(ctx context.Context, name string, denied []string)
 		})
 }
 
+// Unnarrow has the Bot name declare the hosts its owner declared, for
+// its workspace and its screen targets, and drops the records of the
+// narrowing, so it is edited as a Bot no organization governs. A Bot
+// with no record is left alone.
+func (c *Client) Unnarrow(ctx context.Context, name string) error {
+	return c.editObject(ctx, name, nil,
+		func(bot Described) bool {
+			_, egress := bot.object.Annotations[AnnotationDeclaredEgress]
+			_, screen := bot.object.Annotations[AnnotationDeclaredScreenEgress]
+			return !egress && !screen
+		},
+		func(bot *declared.Bot) {
+			if owner, ok := declaredEgress(*bot); ok {
+				setEgress(bot, owner, owner)
+			}
+			if _, ok := screenOwner(*bot); ok {
+				narrowScreenTargets(bot, nil)
+			}
+			delete(bot.Annotations, AnnotationDeclaredEgress)
+			delete(bot.Annotations, AnnotationDeclaredScreenEgress)
+		})
+}
+
+// Halt stops the Bot name at once, leaving one that is stopped as it is.
+func (c *Client) Halt(ctx context.Context, name string) error {
+	held, err := c.Describe(ctx, name)
+	if err != nil || held.Stopped {
+		return err
+	}
+	_, err = c.Stop(ctx, name, StopNow)
+	return err
+}
+
 // setEgress declares the hosts want and records the owner's.
 func setEgress(bot *declared.Bot, owner, want []string) {
 	bot.Spec.Permissions.Egress = nil

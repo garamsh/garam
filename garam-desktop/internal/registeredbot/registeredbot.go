@@ -4,8 +4,8 @@
 // tagged with the organization (ADR-0258, ADR-0251, ADR-0255). It holds
 // no credential of its own: it acts by the delegated token the
 // session's key asks garam for (garam-server ADR-0374). Nothing of the owner's bot is copied or shared,
-// and ending unlinks the bot without merging what it learned into any
-// other.
+// and ending unlinks the bot, which stays on this PC with its owner,
+// without merging what it learned into any other.
 package registeredbot
 
 import (
@@ -58,9 +58,9 @@ type Registration struct {
 	// WorkspaceKind is the kind of workspace the owner chose for the bot,
 	// empty where it follows the PC's default.
 	WorkspaceKind string `json:"workspaceKind"`
-	// Removed says the bot was deleted from this PC after the
-	// registration ended.
-	Removed bool `json:"removed"`
+	// Disconnected says an ended registration's bot was cut off from the
+	// organization. The bot itself stays on this PC.
+	Disconnected bool `json:"disconnected"`
 }
 
 // Remote is a registration as the organization answers it.

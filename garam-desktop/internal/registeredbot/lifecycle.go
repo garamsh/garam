@@ -30,13 +30,15 @@ func (s *service) Sync(ctx context.Context) error {
 	var failed error
 	for _, r := range all {
 		if r.State == StateEnded {
-			// An end whose clean-up did not finish is finished again.
-			if !r.Removed {
+			// An end whose clean-up did not finish is finished again. An
+			// ended registration is never read again, so no later answer
+			// brings it back.
+			if !r.Disconnected {
 				if err := s.finish(ctx, r); err != nil {
-					failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("remove the ended bot %q", r.Name)))
+					failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("disconnect the bot %q", r.Name)))
 				} else {
-					// The owner is told once the bot is gone, which the end that
-					// began the removal could not say.
+					// The owner is told once the bot is cut off, which the
+					// end that began the clean-up could not say.
 					s.hub.Ended(ctx, r.Organization, r.Name)
 				}
 			}
@@ -49,22 +51,31 @@ func (s *service) Sync(ctx context.Context) error {
 	return failed
 }
 
+// sync follows what the organization says of r. Only an answer that
+// names r and a state it can be in changes anything: a failure of any
+// kind, not found included, leaves r as it is, since a server that
+// cannot be read, or reads another account, says so the same way.
 func (s *service) sync(ctx context.Context, r Registration) error {
 	remote, err := s.platform.Get(ctx, r.Organization, r.Slug)
 	if err != nil {
-		if errorx.IsKind(err, errorx.KindNotFound) {
-			return s.unlink(ctx, r)
-		}
 		return err
+	}
+	if remote.Slug != r.Slug {
+		return errorx.New(errorx.KindUnavailable, "the organization answered for another registration")
 	}
 	switch remote.State {
 	case StateEnded:
 		return s.unlink(ctx, r)
 	case StateActive:
 		return s.activate(ctx, r, remote)
+	case StateRequested:
+		if r.State != StateRequested || r.Bot != "" {
+			return nil
+		}
+		r.SoulVersion = remote.SoulVersion
+		return s.repository.Save(ctx, r)
 	}
-	r.State, r.SoulVersion = remote.State, remote.SoulVersion
-	return s.repository.Save(ctx, r)
+	return errorx.New(errorx.KindUnavailable, fmt.Sprintf("the organization answered the state %q", remote.State))
 }
 
 // isolate tells the organization how the bot is isolated here when that
@@ -131,14 +142,13 @@ func (s *service) activate(ctx context.Context, r Registration, remote Remote) e
 }
 
 // unlink ends the registration on this PC. The state goes first, so the
-// bot has no standing at once: it is none of the owner's personal bots
-// and the table lets it open nothing. Then the tag and
-// the bot go, and the owner is told that what the bot built belongs to
-// the organization once they are gone, now or on the Sync that finishes
-// them. A step that fails is repeated by the next Sync.
+// bot has no standing with the organization at once. Then what the
+// organization gave it goes, and the bot stays, paused, with its memory,
+// files and its owner's chats, for its owner to go on with or delete.
+// A step that fails is repeated by the next Sync.
 func (s *service) unlink(ctx context.Context, r Registration) error {
 	r.State, r.EndedAt = StateEnded, s.now().UTC()
-	r.Removed = r.Bot == ""
+	r.Disconnected = r.Bot == ""
 	if err := s.repository.Save(ctx, r); err != nil {
 		return err
 	}
@@ -149,20 +159,18 @@ func (s *service) unlink(ctx context.Context, r Registration) error {
 	return nil
 }
 
-// finish takes an ended registration's tag and bot away.
+// finish cuts an ended registration's bot off from the organization.
 // Each step answers nothing when it was done already.
 func (s *service) finish(ctx context.Context, r Registration) error {
 	if r.Bot != "" {
 		if err := s.hub.Untag(ctx, r.Organization, r.Bot); err != nil {
 			return err
 		}
-	}
-	if r.Bot != "" {
-		if err := s.hub.Remove(ctx, r.Bot); err != nil {
+		if err := s.hub.Release(ctx, r.Bot); err != nil {
 			return err
 		}
 	}
-	r.Removed = true
+	r.Disconnected = true
 	return s.repository.Save(ctx, r)
 }
 

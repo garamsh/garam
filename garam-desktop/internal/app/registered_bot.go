@@ -33,8 +33,8 @@ type registeredHub struct {
 	isolation func(ctx context.Context, kind participant.WorkspaceKind) string
 	// ended shows the owner that a registration ended; nil shows none.
 	ended func(EndedNotice)
-	// egress is the place the bot's declared egress is narrowed in; nil
-	// narrows none.
+	// egress is the place the bot's declared egress is narrowed and the
+	// bot released in; nil does neither.
 	egress EgressPlace
 	// offered holds the automations a received message is offered to,
 	// made after the hub; nil offers it to none.
@@ -62,8 +62,26 @@ func (h registeredHub) CreateBot(ctx context.Context, name, soul, kind string) (
 	return bot.ID, nil
 }
 
-// Remove implements registeredbot.Hub: the bot stops at once and is
-// deleted, so an ended bot can run nothing.
+// Release implements registeredbot.Hub: the bot stops at once, and what
+// its organization narrowed and forbade goes. A bot the place no longer
+// holds has nothing to release.
+func (h registeredHub) Release(ctx context.Context, bot string) error {
+	if h.egress == nil {
+		return nil
+	}
+	if err := h.egress.Halt(ctx, bot); err != nil {
+		if errors.Is(err, place.ErrNotFound) {
+			return nil
+		}
+		return err
+	}
+	if err := h.egress.ForbidToolCalls(ctx, bot, nil); err != nil {
+		return err
+	}
+	return h.egress.Unnarrow(ctx, bot)
+}
+
+// Remove implements registeredbot.Hub.
 func (h registeredHub) Remove(ctx context.Context, bot string) error {
 	return h.participants.Retire(ctx, bot)
 }
@@ -342,7 +360,7 @@ func (l *lateRegistrations) Standing(ctx context.Context, bot string) (permissio
 	case state == registeredbot.StateActive:
 		return permission.StandingActive, correspondentID(org), nil
 	case state == registeredbot.StateEnded:
-		return permission.StandingEnded, "", nil
+		return permission.StandingLeft, "", nil
 	}
 	// A bot made and not yet contained sends and is sent nothing until
 	// it is. A registration still waiting has no bot, so it is never
@@ -399,8 +417,8 @@ func (s *RegisteredBotService) Refresh(ctx context.Context) error {
 	return s.registered.Sync(ctx)
 }
 
-// End ends the registration with the organization. The bot is removed
-// from this PC: what it built belongs to the organization.
+// End ends the registration with the organization. The bot stays on
+// this PC, paused.
 func (s *RegisteredBotService) End(ctx context.Context, id string) error {
 	return s.registered.End(ctx, id)
 }

@@ -5238,6 +5238,8 @@ export interface paths {
          *
          *     Who may be told of whom is asked when the stream opens and again each minute. An entry the caller may no longer read is named in `gone`, and the stream ends where `iam:presence.read` itself is refused (garam-server ADR-0395).
          *
+         *     A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
+         *
          *     garam does not serve this yet. A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
          */
         get: operations["streamPresence"];
@@ -20418,15 +20420,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            /** @description The caller holds as many of these streams as it may: 8 of one organization and 64 of all. Closing one makes room. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

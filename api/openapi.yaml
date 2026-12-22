@@ -11949,6 +11949,10 @@ paths:
         refused (garam-server ADR-0395).
 
 
+        A caller holds at most 8 of these streams of one organization and
+        64 of all. One more is answered 429, and closing one makes room.
+
+
         garam does not serve this yet. A garam of before answers 404, and
         so it does for an organization the caller is not in; a caller
         answered 404 here reads `listPresence` every 30 seconds instead,
@@ -11969,13 +11973,7 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
         '429':
-          description: >-
-            The caller holds as many of these streams as it may: 8 of one
-            organization and 64 of all. Closing one makes room.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/work-items:

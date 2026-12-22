@@ -52,8 +52,9 @@ export interface Registration {
     "isolation": string;
 
     /**
-     * AI is the AI the organization was last told the bot runs on, zero
-     * before it was told, and AIToldAt when, by garam's clock.
+     * AI is the AI the organization was last told the bot runs on, by
+     * this PC or, where the bot is not here, by the one that runs it. It
+     * is zero before it was told, and AIToldAt is when, by garam's clock.
      */
     "ai": AI;
     "aiToldAt": string;

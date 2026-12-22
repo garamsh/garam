@@ -26,6 +26,13 @@ func TestList_AnswersTheCatalogWithWhatThisPCHolds(t *testing.T) {
 	assert.Equal(t, map[string]bool{
 		"claude-code": true, "codex": false, "opencode": false, "antigravity": true, "pi": false,
 	}, installed)
+	companies := map[string]string{}
+	for _, e := range got {
+		companies[e.ID] = e.Company
+	}
+	assert.Equal(t, map[string]string{
+		"claude-code": "Anthropic", "codex": "OpenAI", "opencode": "", "antigravity": "Google", "pi": "",
+	}, companies, "an engine that runs any company's models names none")
 	assert.Equal(t, engine.SignIn{Kind: engine.SignInPlace}, got[0].SignIn,
 		"Claude Code signs in through the daemon")
 	assert.Equal(t, engine.SignIn{Kind: engine.SignInCommand, Command: "codex login"}, got[1].SignIn)

@@ -58,6 +58,10 @@ func (h *touched) Ended(context.Context, string, string) { h.done = append(h.don
 
 func (h *touched) Isolation(context.Context, string) (string, error) { return "isolated", nil }
 
+func (h *touched) AI(context.Context, string) (registeredbot.AI, error) {
+	return registeredbot.AI{}, nil
+}
+
 // readingAnswer syncs one active registration against a garam that
 // answers the read of it with status and body, and against one that
 // drops the connection where status is 0.

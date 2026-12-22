@@ -56,6 +56,10 @@ func (o organization) End(context.Context, string, string) error { return nil }
 
 func (o organization) SetIsolation(context.Context, string, string, string) error { return nil }
 
+func (o organization) SetAI(context.Context, string, string, registeredbot.AI) (time.Time, error) {
+	return time.Time{}, nil
+}
+
 // steps is a Hub that notes each step and fails the ones named.
 type steps struct {
 	registeredbot.Hub
@@ -92,6 +96,9 @@ func (s *steps) Release(context.Context, string) error             { return s.do
 func (s *steps) Remove(context.Context, string) error              { return s.do("remove") }
 func (s *steps) Ended(context.Context, string, string)             { s.done = append(s.done, "ended") }
 func (s *steps) Isolation(context.Context, string) (string, error) { return "isolated", nil }
+func (s *steps) AI(context.Context, string) (registeredbot.AI, error) {
+	return registeredbot.AI{}, nil
+}
 
 func accepted() *kept {
 	return &kept{all: map[string]registeredbot.Registration{

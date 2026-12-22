@@ -202,3 +202,31 @@ func TestCheckDrawer_RefusesMarkingWhatMayNotBeOne(t *testing.T) {
 		"a drawer moved under a page keeps its mark")
 	require.NoError(t, cowork.CheckDrawer(cowork.PageKindFile, "p", "", plain, nil))
 }
+
+func TestSheetAddList_AStandingPageMadeADrawerGetsAListFirst(t *testing.T) {
+	marked := true
+	plain := cowork.NewSheet()
+	made := cowork.NewSheet()
+	made.Drawer = &marked
+
+	got := made.AddList(&plain)
+	require.Equal(t, cowork.LayoutList, got.Views[0].Layout)
+	require.Len(t, got.Views, len(plain.Views)+1)
+	require.NoError(t, got.Check(&plain))
+	require.Equal(t, cowork.LayoutTable, made.Views[0].Layout, "the sheet written is not changed")
+	require.Equal(t, got, made.AddList(nil), "a page without a sheet gets one too")
+
+	require.Equal(t, plain, plain.AddList(nil))
+	require.Equal(t, made, made.AddList(&got), "a list removed from a drawer stays removed")
+}
+
+func TestSheetAddList_KeepsAListAndTakesAFreeID(t *testing.T) {
+	marked := true
+	sheet := cowork.Sheet{Drawer: &marked, Views: []cowork.View{{ID: "mine", Name: "mine", Layout: cowork.LayoutList}}}
+	require.Equal(t, sheet, sheet.AddList(nil))
+
+	sheet.Views = []cowork.View{{ID: "list", Name: "list", Layout: cowork.LayoutTable}}
+	got := sheet.AddList(nil)
+	require.Equal(t, "list2", got.Views[0].ID)
+	require.NoError(t, got.Check(nil))
+}

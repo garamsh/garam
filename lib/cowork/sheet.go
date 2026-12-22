@@ -3,6 +3,7 @@ package cowork
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"unicode/utf8"
 )
 
@@ -114,10 +115,27 @@ func NewSheet() Sheet {
 // NewDrawer is the sheet of a page made a drawer: the one [NewSheet]
 // makes, marked, with a list as its first view.
 func NewDrawer() Sheet {
-	s := NewSheet()
-	s.Views = slices.Insert(s.Views, 0, View{ID: "list", Name: "list", Layout: LayoutList})
 	marked := true
+	s := NewSheet()
 	s.Drawer = &marked
+	return s.AddList(nil)
+}
+
+// AddList is s as written over cur: where the write marks a page that
+// was not marked and s has no view of [LayoutList], one is put first
+// (ADR-0388 decision 1). A page already a drawer keeps the views s
+// says, so a list someone removed stays removed. A sheet full of views
+// is one over [MaxViews] with it, which [Sheet.Check] refuses.
+func (s Sheet) AddList(cur *Sheet) Sheet {
+	if !s.Marked() || cur != nil && cur.Marked() ||
+		slices.ContainsFunc(s.Views, func(v View) bool { return v.Layout == LayoutList }) {
+		return s
+	}
+	id := "list"
+	for n := 2; slices.ContainsFunc(s.Views, func(v View) bool { return v.ID == id }); n++ {
+		id = "list" + strconv.Itoa(n)
+	}
+	s.Views = slices.Insert(slices.Clone(s.Views), 0, View{ID: id, Name: "list", Layout: LayoutList})
 	return s
 }
 

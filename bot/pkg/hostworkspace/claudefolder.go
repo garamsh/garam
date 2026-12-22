@@ -15,7 +15,7 @@ const ClaudeHarness = "claude-code"
 // claudeFolders reports whether the place gives a claude-code workspace an account folder: the
 // default account's folder, the folder of the further accounts, or both.
 func (p *Provider) claudeFolders() bool {
-	return p.cfg.LoginDir != "" || p.cfg.ClaudeAccounts != ""
+	return p.cfg.Logins != "" || p.cfg.LoginDir != "" || p.cfg.ClaudeAccounts != ""
 }
 
 // claudeAccountFolder is the host folder of the account id: LoginDir for DefaultAccount and a

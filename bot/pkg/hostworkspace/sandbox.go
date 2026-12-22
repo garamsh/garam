@@ -42,6 +42,10 @@ type layout struct {
 	egress  string // the egress proxy's socket folder, empty when the workspace sends nothing out
 	control string // the helper's socket
 	empty   string // the empty file and folder a missing configuration entry is bound from
+	// The workspace's own folders, beside its data and not in it (bot ADR 0109).
+	home     string // at homePath
+	engine   string // at the engine's login folder below homePath
+	settings string // the files of AccountLogin.Settings
 }
 
 func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
@@ -52,6 +56,10 @@ func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
 		run:     filepath.Join(dir, "scratch", "run"),
 		control: p.cfg.controlSocket(name),
 		empty:   filepath.Join(dir, "scratch", "empty"),
+
+		home:     filepath.Join(dir, "home"),
+		engine:   filepath.Join(dir, "engine"),
+		settings: filepath.Join(dir, "scratch", "settings"),
 	}
 	if egress {
 		l.egress = p.cfg.egressDir(name)
@@ -189,6 +197,9 @@ func (p *Provider) loginMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) err
 		}
 		s.binds = append(s.binds, binds...)
 	}
+	if p.cfg.Logins != "" {
+		return p.ownMounts(s, spec, l)
+	}
 	dir, err := p.loginFolder(spec)
 	if err != nil || dir == "" || profile.Login == "" {
 		return err
@@ -210,6 +221,9 @@ func (p *Provider) loginMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) err
 // its engine: for claude-code the account folder its LabelAccount label names (bot ADR 0077), and
 // for another engine its Engine.LoginDir.
 func (p *Provider) loginFolder(spec v1alpha1.Spec) (string, error) {
+	if p.cfg.Logins != "" {
+		return p.namedLogin(spec)
+	}
 	if e := p.engine(spec); e != nil {
 		return e.LoginDir, nil
 	}
@@ -268,6 +282,9 @@ type Engine struct {
 	// names below their home, bound read-write into each workspace of the harness (bot ADR 0099).
 	// Empty, a workspace has no login of the person's.
 	LoginDir string
+	// Command is the engine's own program and the arguments it always takes, for a sign-in
+	// (Provider.RunEngine). Empty, the program of the harness's name on the workspace's PATH.
+	Command []string
 }
 
 // engine is the other harness's adapter the spec names, nil for claude-code's.

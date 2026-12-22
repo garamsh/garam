@@ -1,6 +1,6 @@
 # ADR 0099: A desktop bot's engine runs unmodified on the PC's own login, with the whole process in an OS sandbox
 
-> Status: accepted; built on Linux (garam#3005), not built on macOS (garam#3008)
+> Status: accepted; built on Linux (garam#3005), not built on macOS (garam#3008); decisions 1 and 3 changed by [ADR 0109](./0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md) in what the login folder is, once a daemon turns it on
 > Date: 2026-12-16
 
 Decided by sauce on 2026-12-16 for garam#2481. It narrows garam ADR-0220 (the host sandbox as the default place) to what the sandbox must hold, and replaced ADR 0064, removed with its code by garam#3005.

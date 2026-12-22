@@ -1,12 +1,16 @@
+import {
+  InboxInitial,
+  inboxRow,
+  InboxRowBody,
+} from "@garam/design/components/inbox";
+
 import { HubAvatar } from "./HubAvatar";
 import type { Standing } from "./hub";
 import { Affiliation, folded, StandingMark } from "./InboxThread";
 
 // One row of the column: what it says and when; under that who sent it,
 // their organization or what stands in its place, and why it came,
-// which a plain message does not say. Where the row is narrow the
-// sender and the organization give way, the organization keeping the
-// start of its name.
+// which a plain message does not say.
 export function Row({
   current,
   open,
@@ -41,71 +45,50 @@ export function Row({
       type="button"
       onClick={(event) => open(event.detail > 0)}
       aria-current={current || undefined}
-      className="flex w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-muted/60 aria-[current]:bg-background aria-[current]:shadow-[inset_3px_0_0_var(--color-primary)]"
+      className={inboxRow}
     >
-      {avatar}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-2">
-          <span
-            className={`min-w-0 truncate text-sm ${dot ? "font-bold" : "font-semibold"}`}
-          >
-            {title}
-          </span>
-          {dot && (
+      <InboxRowBody
+        avatar={avatar}
+        title={title}
+        unread={!!dot}
+        titleMark={
+          dot && (
             <span
               role="img"
               aria-label={dot}
               className="size-2 shrink-0 rounded-full bg-primary"
             />
-          )}
-          {sentAt && (
-            <time
-              dateTime={sentAt}
-              className="ml-auto shrink-0 text-xs text-muted-foreground"
-            >
-              {when}
-            </time>
-          )}
-        </span>
-        <span className="flex items-center gap-2 text-xs">
-          {sender && (
-            <span className="min-w-0 max-w-[45%] truncate text-foreground/80">
-              {sender}
-            </span>
-          )}
-          {folded(standing) ? (
+          )
+        }
+        time={sentAt && <time dateTime={sentAt}>{when}</time>}
+        sender={sender}
+        organization={organization}
+        affiliation={
+          folded(standing) ? (
             <StandingMark standing={standing} />
-          ) : (
-            <Affiliation organization={organization} note={note} />
-          )}
-          {reason && (
-            <span className="ml-auto max-w-[45%] shrink-0 truncate text-muted-foreground">
-              {reason}
-            </span>
-          )}
-        </span>
-      </span>
+          ) : !organization && note ? (
+            <Affiliation note={note} />
+          ) : undefined
+        }
+        reason={reason}
+      />
     </button>
   );
 }
 
-// A bot's avatar, or a person's initial.
+// A bot's avatar, or a person's initial, as a row or the head of what
+// is open draws it.
 export function Avatar({
   id,
   bot,
   name,
+  size = "row",
 }: {
   id: string;
   bot: boolean;
   name: string;
+  size?: "row" | "head";
 }) {
-  if (bot) return <HubAvatar id={id} size={32} />;
-  return (
-    <span
-      aria-hidden
-      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
-    >
-      {name.slice(0, 1).toUpperCase()}
-    </span>
-  );
+  if (bot) return <HubAvatar id={id} size={size === "row" ? 36 : 38} />;
+  return <InboxInitial name={name} size={size} />;
 }

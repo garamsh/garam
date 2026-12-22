@@ -19,7 +19,7 @@ import { StageIcon } from "./stage";
 
 // How many of the page's lines the window shows.
 const BEGINNING = 6;
-const beginningOf = (blocks: Block[]) =>
+export const beginningOf = (blocks: Block[]) =>
   blocks
     .filter((b) => TEXTUAL.includes(b.type))
     .map((b) => plain(b.text).trim())
@@ -41,7 +41,16 @@ const drawnOf = (questions: Question[]) => {
 // decision 10). What is sent here is shown over the box; the rest is on
 // the page. There is no box for someone who may not comment on that
 // page, or while it is not known whether they may.
-function Reply({ page }: { page: string }) {
+export function TaskReply({
+  page,
+  label,
+  tall,
+}: {
+  page: string;
+  // What the box asks, where not the plain word for a reply.
+  label?: string;
+  tall?: boolean;
+}) {
   const { comments } = useEnv();
   const [sent, setSent] = useState<Comment>();
   const [role, setRole] = useState<Role | null>(null);
@@ -72,7 +81,8 @@ function Reply({ page }: { page: string }) {
       <CommentBox
         about={`page/${page}`}
         store={port}
-        label={t("comment.reply")}
+        label={label ?? t("comment.reply")}
+        tall={tall}
         sendLabel={t("comment.send")}
         send={async (body) => {
           try {
@@ -188,24 +198,24 @@ export function TaskWindow({
     >
       {task && who && (
         <>
-          <div className="flex items-center gap-2 text-muted-foreground">
+          <div className="mb-0.5 flex items-center gap-2 text-xs leading-5 text-muted-foreground">
             <StageIcon stage={task.stage} />
             <span className="flex-1">{t(`stage.${task.stage}`)}</span>
             <Button
               variant="ghost"
               size="sm"
               onClick={() => port.openTask(page)}
-              className="-mr-2 touch:h-11"
+              className="-mr-2 h-5 text-xs font-normal touch:h-11"
             >
               {t("task.openPage")}
             </Button>
           </div>
-          <h2 className="text-page font-semibold break-words">
+          <h2 className="text-base leading-6 font-semibold break-words">
             {task.title || say("untitled")}
           </h2>
           <PartyChip who={who} size={24} />
           {read?.beginning && (
-            <p className="line-clamp-4 break-words whitespace-pre-line text-foreground/85">
+            <p className="mb-1 line-clamp-4 leading-copy break-words whitespace-pre-line text-foreground/85">
               {read.beginning}
             </p>
           )}
@@ -219,7 +229,7 @@ export function TaskWindow({
             />
           ))}
           {/* Another answer to a question is a move, and has its box. */}
-          {read && !drawn.some((q) => q.yours) && <Reply page={page} />}
+          {read && !drawn.some((q) => q.yours) && <TaskReply page={page} />}
         </>
       )}
       {failed && (

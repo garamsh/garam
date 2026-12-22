@@ -936,29 +936,6 @@ test("has no topics to open, rename or close", async () => {
   expect(screen.queryByRole("button", { name: /topic/i })).toBeNull();
 });
 
-test("an organization's chat lists its bots alone, one chat with each", async () => {
-  const bo = who("bo", Kind.KindBot, "Bo");
-  render(
-    <Chat
-      finding={false}
-      setFinding={() => {}}
-      profile={() => null}
-      newBot={() => {}}
-      signInToClaude={() => {}}
-      scope={{ id: "acme", name: "Acme", bots: new Set(["bo"]) }}
-      core={hubOf({
-        participants: async () => [ada, bo, owner],
-        conversations: said("ada", "bo"),
-      })}
-    />,
-  );
-
-  const list = await screen.findByRole("list", { name: "Chats" });
-
-  await waitFor(() => expect(list.children).toHaveLength(1));
-  expect(list.children[0].textContent).toBe("Bo");
-});
-
 // A bot the organization placed on a cluster, as the platform lists it.
 const placed = {
   grn: "grn:acme/iam/bot/cb",
@@ -969,7 +946,7 @@ const placed = {
   instanceName: "lab-1",
 };
 
-test("an organization's chat offers the bots on its clusters by name and place, and chats with one without files", async () => {
+test("offers the bots on an organization's clusters by name and place, and chats with one without files", async () => {
   const send = vi.fn(async () => {});
   const chatBots = vi.fn(async () => [placed]);
   render(
@@ -979,7 +956,7 @@ test("an organization's chat offers the bots on its clusters by name and place, 
       profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
-      scope={{ id: "acme", name: "Acme", bots: new Set() }}
+      organizations={[{ id: "acme", name: "Acme" }]}
       core={hubOf({
         participants: async () => [ada, owner],
         conversations: said(),
@@ -996,7 +973,7 @@ test("an organization's chat offers the bots on its clusters by name and place, 
   await waitFor(() =>
     expect(row.closest("label")?.textContent).toBe("Cleolab-1"),
   );
-  expect(within(everyone).queryByRole("radio", { name: /Ada/ })).toBeNull();
+  expect(within(everyone).getByRole("radio", { name: /Ada/ })).toBeDefined();
 
   fireEvent.click(row);
   fireEvent.click(screen.getByRole("button", { name: "Start chat" }));
@@ -1022,7 +999,7 @@ test("opens the chat a bot's profile in Bots asked for, a cluster's bot too, who
       newBot={() => {}}
       signInToClaude={() => {}}
       opened={{ participant: "grn:acme/iam/bot/cb", message: "" }}
-      scope={{ id: "acme", name: "Acme", bots: new Set() }}
+      organizations={[{ id: "acme", name: "Acme" }]}
       core={hubOf({
         participants: async () => [ada, owner],
         conversations: said(),
@@ -1043,21 +1020,25 @@ test("opens the chat a bot's profile in Bots asked for, a cluster's bot too, who
   ).toContain("lab-1");
 });
 
-test("an organization's chat says it could not read the bots on its clusters, and keeps the ones here", async () => {
+test("names the organization whose cluster bots it could not read, and keeps the others' and the ones here", async () => {
   const bo = who("bo", Kind.KindBot, "Bo");
   render(
     <Chat
-      finding={false}
+      finding={true}
       setFinding={() => {}}
       profile={() => null}
       newBot={() => {}}
       signInToClaude={() => {}}
-      scope={{ id: "acme", name: "Acme", bots: new Set(["bo"]) }}
+      organizations={[
+        { id: "acme", name: "Acme" },
+        { id: "globex", name: "Globex" },
+      ]}
       core={hubOf({
         participants: async () => [bo, owner],
         conversations: said("bo"),
-        chatBots: async () => {
-          throw new Error("offline");
+        chatBots: async (org) => {
+          if (org === "globex") throw new Error("offline");
+          return [placed];
         },
       })}
     />,
@@ -1065,10 +1046,12 @@ test("an organization's chat says it could not read the bots on its clusters, an
 
   expect(
     await screen.findByText(
-      "Couldn’t read the bots on the organization’s clusters: offline",
+      "Couldn’t read the bots on Globex’s clusters: offline",
     ),
   ).toBeTruthy();
-  await screen.findByRole("heading", { level: 1, name: "Bo" });
+  const everyone = await screen.findByRole("group", { name: "Bots" });
+  expect(within(everyone).getByRole("radio", { name: /Cleo/ })).toBeDefined();
+  expect(within(everyone).getByRole("radio", { name: /Bo/ })).toBeDefined();
 });
 
 test("a PC's own chat asks for no cluster's bots", async () => {
@@ -1087,28 +1070,6 @@ test("a PC's own chat asks for no cluster's bots", async () => {
 
   expect(chatBots).not.toHaveBeenCalled();
   expect(screen.queryByText("Cleo")).toBeNull();
-});
-
-test("an organization with no bot registered here says so in place of a chat", async () => {
-  render(
-    <Chat
-      finding={false}
-      setFinding={() => {}}
-      profile={() => null}
-      newBot={() => {}}
-      signInToClaude={() => {}}
-      scope={{ id: "acme", name: "Acme", bots: new Set() }}
-      core={hubOf({
-        participants: async () => [ada, owner],
-        conversations: said("ada"),
-      })}
-    />,
-  );
-
-  expect(
-    await screen.findByText("No bot of Acme on this PC yet."),
-  ).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "New bot" })).toBeNull();
 });
 
 test("a PC with no bot says so, as Bots does, and offers making one", async () => {
@@ -1277,7 +1238,7 @@ const openPlaced = (core: Partial<Core>) =>
       newBot={() => {}}
       signInToClaude={() => {}}
       opened={{ participant: placed.grn, message: "" }}
-      scope={{ id: "acme", name: "Acme", bots: new Set() }}
+      organizations={[{ id: "acme", name: "Acme" }]}
       core={hubOf({
         participants: async () => [ada, owner],
         chatBots: async () => [placed],

@@ -60,30 +60,39 @@ superseding the rail of
 [ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)):
 one column of 260 pixels, and a tab bar above one content column.
 
-The column holds, at its top, the space's badge and name, which opens
-an organization's home; a switch listing the person's own space (You)
-and each organization, the one shown checked; and a + that offers
-joining or creating an organization. Under them a search field opens
-the palette Ctrl+K opens; at the foot are the account menu, the Store
-and the gear for Settings. Between them is the space's menu
-([ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md),
-ADR-0362 decision 2): every space starts with the desktop's four, Chat,
-Inbox, Cowork and Bots; an organization adds, under a rule, Products
-and People for every member, and Admin for an owner or admin (`menuOf`
-in `shellMenu.ts`). The person's own space opens on Chat and an
-organization on its home (`OrgHome.tsx`,
+The column holds, at its top, the chosen organization's mark and name,
+which open its home; a switch listing the organizations alone, the one
+chosen checked; and a + that offers joining or creating one. A person in
+no organization has that offer alone there. An organization's mark is
+tinted by its ID (`orgColor` in `lib/design`), the same wherever it is
+marked. Under them a search field opens the palette Ctrl+K opens; at the
+foot are the account menu, the Store and the gear for Settings. Between
+them is the menu in two groups
+([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md), `menuOf`
+in `shellMenu.ts`): the person's own, Chat, Inbox, My bots and My
+documents, the same whichever organization is chosen, and under a rule
+the chosen one's Teams, Cowork and Manage. Teams holds the
+organization's bots and its people, a tab each (`Teams.tsx`). Manage
+holds the administration's sections for an owner or admin, the products
+among them, and the products alone for anyone else. A screen of an
+organization stays that organization's: choosing another changes the
+lower group and leaves every tab as it was, and a screen of another
+organization than the chosen one marks no row and keeps its list beside
+itself. Opening something from the person's own group chooses nothing.
+The app opens on the chosen organization's home (`OrgHome.tsx`,
 [ADR-0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
-decision 2): its name and size, the person's first to-do, next meeting
-and the page a bot changed last, a line each, and the bots members
-asked to register for an administrator. Where none of these holds
+decision 2), and on Chat where there is none: its name and size, the
+person's first to-do, next meeting and the page a bot changed last, a
+line each, and the bots members asked to register for an administrator.
+Where none of these holds
 anything once all is read, the space opens on Chat in its place.
 Documents is no menu and no screen: the hub's documents moved into the
 personal Cowork
 ([ADR-0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)).
-Every icon is Lucide's, as mockup 14's icon board names it (ADR-0292
-decision 5). People
-lists who is in the organization with the person's own membership, and
-Admin holds the members' management. What is hidden from a member is
+Every icon is Lucide's (ADR-0292 decision 5), the robot on My bots
+alone. Teams' people lists who is in the organization with the person's
+own membership, and Manage holds the members' management. What is
+hidden from a member is
 a courtesy of the page:
 the platform refuses a member the administrator's routes whatever the
 page shows (`TestGroupFlow_RoleEnforcement` and
@@ -93,8 +102,9 @@ page shows (`TestGroupFlow_RoleEnforcement` and
 `TestRole_AnswersARefusalOfTheMembersAndNeverARole` and
 `TestAdministrationReads_AnswerARefusalAndNeverARecord` in
 `garam-desktop/internal/account`). The menu is a tree: the menu shown
-folds its screen's list out under its own row (Chat, Cowork, Bots,
-People and Admin, `NESTS`), placed there through a slot of the shell,
+folds its screen's list out under its own row (every one but Inbox,
+and Manage for an administrator alone, `NESTS`), placed there through a
+slot of the shell,
 and a click on that row folds it in or out; Inbox and the Store draw
 their list as a pane of the screen. A row's chevron shows on hover and
 on the row folded out; the row shown keeps a mark whether its list is
@@ -102,13 +112,15 @@ folded in or out (ADR-0364 decision 6). Chat carries a
 dot while something is unread and its list is not out
 ([ADR-0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)).
 Up and Down walk the rows, Right folds out and Left folds in. The
-palette finds the space's pages, the person's bots, an organization's
-people and the settings by name, and lists the menus, the Cowork's
+palette finds the pages of the Cowork shown or of the screen's
+organization, the person's bots, the chosen organization's people and
+the settings by name, and lists the menus, the Cowork's
 commands and the tab commands; the keys alone choose and open one.
 Opened while the Cowork is shown it lists pages before a word is typed,
 each with the pages it is under
 ([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)). Each screen opened keeps
-a tab in the tab bar, named by its space and menu, and closing the one
+a tab in the tab bar, named by its menu behind the organization's mark
+or the person's initial, and closing the one
 shown opens its neighbour.
 A screen changes at once, and a dialog grows in over 120 ms unless the
 person asks for less motion; a screen's title is `lib/design`'s
@@ -121,17 +133,17 @@ their tab panel. The tabs are kept in the page; none of the shell is
 kept in local storage. The core keeps the organizations this PC joined
 and the current one, and binds them through `OrganizationService`
 ([desktop-hub.md](./desktop-hub.md) §Organizations, ADR-0225); the
-column's switch reads and changes the current one through it. An
-organization's space is the current organization of the core, so
-choosing a space chooses it.
+column's switch reads and changes the current one through it, and
+nothing else does.
 
-The You space's screens
+The person's own screens
 ([ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md), #2806)
-fill the content column to its edges. In an organization's space Chat lists its registered bots alone
-([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md), #2808),
-and the bots the organization placed on its clusters that the person may
+fill the content column to its edges. Chat lists every chat of the
+person's: the bots this PC runs, and the bots each organization placed
+on its clusters that the person may
 chat with, named by the place each runs on as the console names them
-([ADR-0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)); a chat with
+([ADR-0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)); an
+organization whose bots cannot be read is named above the chat; a chat with
 one shows no working dot, settings or notice of this PC and its composer
 takes no files. Chat lists, under its row of the menu, those
 the owner has a conversation with, one line each of the face and the
@@ -274,27 +286,24 @@ again with growing pauses and, after five refusals, is shown as not saved, the
 writing kept in the editor until the next edit tries it once more. This editor no
 longer writes the body whole, while bots, the CLI and import still do.
 
-**Not built: the menu in two groups, Teams, and one mark of what a bot
+**Not built: the Teams screen, and one mark of what a bot
 is doing** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
-The switch keeps the organizations alone. Under it Chat, Inbox, My bots
-and My documents are the person's own and stay the same whichever
-organization is chosen; under a rule are the chosen one's Teams, Cowork
-and Manage. Teams takes the place of Bots and People. Chat and the Inbox
-hold every organization's in one list, joined with what this PC keeps,
-and name one that could not be read above the rest. A face carries a
-green dot, a turning ring or a grey dot from one component of
+Teams is to draw the organization's teams. The Inbox is to hold every
+organization's in one list, joined with what this PC keeps, and name one
+that could not be read above the rest. A face is to
+carry a green dot, a turning ring or a grey dot from one component of
 `lib/design`, which one function of the core decides for this PC's bots
-from what the daemon says. A task whose assignee is the person has
-"Assign to my bot", which lists their personal bots and starts the one
-picked.
+from what the daemon says. A task whose assignee is the person is to
+have "Assign to my bot", which lists their personal bots and starts the
+one picked.
 
 Settings holds the person's sections (profile, AI accounts, notifications,
 look), this PC's (connectors, secrets, automations, workspaces, bot-to-bot
 limits, advanced) and, with no organization or when asked for, Join /
 Create: joining one of the account's organizations, and a link to garam.sh,
 which makes accounts and organizations. The organization's own screens
-are its space's ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
-Bots lists in one table
+are the lower group's ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
+Teams' bots lists in one table
 ([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md))
 this PC's bots, the organization's registrations whose bot is not on
 this PC (`RegisteredBotService`), and the bots placed on its clusters
@@ -304,9 +313,9 @@ a tag. A bot of this PC's profile holds its registration with the
 organization, or Register with the organization, which offers it; a
 cluster bot's profile holds its name, place and state, Chat and Check
 tasks now;
-People lists who is in it, people and bots together (the registered
+Its people lists who is in it, people and bots together (the registered
 bots of this PC and the bots on its clusters, ADR-0365),
-with the person's own membership and leaving; Admin, for an owner or
+with the person's own membership and leaving; Manage, for an owner or
 admin, holds an overview, members with the invitations to the
 organization, groups, bots and clusters, the requests of bots to join,
 the access log, read from the platform in one call for every registered
@@ -1097,8 +1106,8 @@ account's places and bots are is the platform's.
 ## Decisions this rests on
 
 - [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
-  — the menu in two groups, the mark, every organization in one list and
-  a task done by a bot of one's own, not built
+  — the menu in two groups; the mark, every organization in one Inbox and
+  a task done by a bot of one's own are not built
 - [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — updating inside the app, not built
 - [ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)

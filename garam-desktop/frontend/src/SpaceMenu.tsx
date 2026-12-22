@@ -1,4 +1,5 @@
 import { UnreadDot } from "@garam/design/components/unread-dot";
+import { orgColor } from "@garam/design/lib/org-color";
 import { cn } from "@garam/design/lib/utils";
 import {
   DropdownMenu,
@@ -9,13 +10,13 @@ import {
 } from "@garam/design/ui/dropdown-menu";
 import {
   BotIcon,
-  BotMessageSquareIcon,
   CheckIcon,
   ChevronRightIcon,
   ChevronsUpDownIcon,
+  FileTextIcon,
   InboxIcon,
   LayoutGridIcon,
-  PackageIcon,
+  MessageCircleIcon,
   PlusIcon,
   SearchIcon,
   SettingsIcon,
@@ -27,41 +28,37 @@ import { useContext } from "react";
 
 import { useT } from "./i18n";
 import { SlotTarget } from "./ListColumn";
-import { DESKTOP, MENU_WORDS, type MenuKey, NESTS, YOU } from "./shellMenu";
+import type { Org } from "./OrgBadge";
+import { MENU_WORDS, type MenuKey, NESTS, UPPER } from "./shellMenu";
 import { COMMANDS } from "./TabBar";
 
-// The icon set of mockup 14's icon board: Lucide, one stroke.
+// The icon set of mockup 14's icon board: Lucide, one stroke. The
+// robot marks the person's own bots and nothing else.
 export const MENU_ICONS: Record<MenuKey, LucideIcon> = {
-  chat: BotMessageSquareIcon,
-  cowork: LayoutGridIcon,
-  products: PackageIcon,
-  bots: BotIcon,
-  people: UsersIcon,
+  chat: MessageCircleIcon,
   inbox: InboxIcon,
+  bots: BotIcon,
+  documents: FileTextIcon,
+  teams: UsersIcon,
+  cowork: LayoutGridIcon,
   admin: SettingsIcon,
 };
 
-export interface Space {
-  id: string;
-  name: string;
-  // The letter its badge shows, where it is not the name's first.
-  initial?: string;
-}
-
-// The column (menu A): the space and the way to another at the top,
-// the search, the space's menu as one tree, and the account, the
-// Store and Settings at the bottom. The menu shown folds its screen's
-// list out under its row; folded, its row keeps a faint mark, so where
-// the person is stays in sight.
+// The column (ADR-0398): the organization and the way to another at
+// the top, the search, the person's own menu above the organization's,
+// and the account, the Store and Settings at the bottom. The menu shown
+// folds its screen's list out under its row; folded, its row keeps a
+// faint mark, so where the person is stays in sight.
 export function SpaceMenu({
-  spaces,
-  space,
+  orgs,
+  org,
   choose,
   join,
   home,
   homeCurrent,
   items,
   current,
+  administers,
   open,
   fold,
   pick,
@@ -76,21 +73,25 @@ export function SpaceMenu({
   settings,
   settingsCurrent,
 }: {
-  // The person's own space first, then each organization.
-  spaces: Space[];
-  space: string;
-  choose: (space: string) => void;
+  orgs: readonly Org[];
+  // The organization chosen; absent in none.
+  org?: Org;
+  choose: (org: string) => void;
   join: () => void;
-  // Opens the organization's home; absent in the person's own space.
-  home?: () => void;
+  // Opens the organization's home.
+  home: () => void;
   homeCurrent: boolean;
   items: MenuKey[];
   current?: MenuKey;
+  // Whether the person administers the organization, without which
+  // Manage keeps no list.
+  administers: boolean;
   // Whether the list of the menu shown is folded out.
   open: boolean;
   fold: (open: boolean) => void;
   pick: (item: MenuKey) => void;
-  // How many items wait in the Store, shown beside Products.
+  // How many items wait in the organization's products, shown beside
+  // Manage.
   waiting: number;
   // How many tasks wait for the person, shown beside Inbox.
   yours: number;
@@ -109,9 +110,10 @@ export function SpaceMenu({
 }) {
   const t = useT();
   const setSlot = useContext(SlotTarget);
-  const here = spaces.find((one) => one.id === space) ?? spaces[0];
-  const top = items.filter((item) => DESKTOP.includes(item));
-  const rest = items.filter((item) => !DESKTOP.includes(item));
+  const top = items.filter((item) => UPPER.includes(item));
+  const rest = items.filter((item) => !UPPER.includes(item));
+  const nesting = (item: MenuKey) =>
+    NESTS.has(item) && (item !== "admin" || administers);
 
   // Up and Down walk the rows, Right folds the menu shown out or
   // opens another, Left folds it back.
@@ -126,7 +128,7 @@ export function SpaceMenu({
     if (step) {
       event.preventDefault();
       rows[(at + step + rows.length) % rows.length]?.focus();
-    } else if (event.key === "ArrowRight" && NESTS.has(item)) {
+    } else if (event.key === "ArrowRight" && nesting(item)) {
       event.preventDefault();
       if (item !== current) pick(item);
       else if (!open) fold(true);
@@ -139,11 +141,11 @@ export function SpaceMenu({
   const row = (item: MenuKey) => {
     const Icon = MENU_ICONS[item];
     const [count, counted] =
-      item === "products"
+      item === "admin"
         ? [waiting, "store.waitingCount" as const]
         : [item === "inbox" ? yours : 0, "inbox.yoursCount" as const];
     const shown = item === current;
-    const nests = NESTS.has(item);
+    const nests = nesting(item);
     const out = shown && nests && open;
     return (
       <li key={item} className="group/row">
@@ -156,7 +158,7 @@ export function SpaceMenu({
             aria-current={shown ? "page" : undefined}
             aria-expanded={shown && nests ? out : undefined}
             className={cn(
-              "flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-150 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.99]",
+              "flex h-8.5 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-150 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.99]",
               shown &&
                 !nests &&
                 "bg-sidebar-accent font-semibold text-sidebar-accent-foreground",
@@ -226,92 +228,94 @@ export function SpaceMenu({
     );
   };
 
-  const badge = (one: Space) => (
+  const badge = (one: Org) => (
     <span
       aria-hidden
       className={cn(
-        "flex size-6 shrink-0 items-center justify-center text-xs font-bold uppercase",
-        one.id === YOU
-          ? "rounded-full border bg-background text-foreground"
-          : "rounded-md bg-primary text-primary-foreground",
+        "flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold uppercase",
+        orgColor(one.id),
       )}
     >
-      {one.initial ?? [...one.name][0]}
+      {[...one.name][0]}
     </span>
   );
-  const switcher = (trigger: React.ReactNode) => (
-    <DropdownMenu>
-      {trigger}
-      <DropdownMenuContent align="start" className="w-60">
-        <DropdownMenuLabel className="text-xs text-muted-foreground">
-          {t("shell.spaces")}
-        </DropdownMenuLabel>
-        {spaces.map((one) => (
-          <DropdownMenuItem key={one.id} onSelect={() => choose(one.id)}>
-            {badge(one)}
-            <span className="min-w-0 flex-1 truncate">{one.name}</span>
-            {one.id === space && <CheckIcon aria-hidden className="size-4" />}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-  const name = (
+  const group = (label: string, rows: MenuKey[]) => (
     <>
-      {badge(here)}
-      <span className="min-w-0 flex-1 truncate text-left text-sm font-semibold">
-        {here.name}
-      </span>
+      <p
+        aria-hidden
+        className="px-2.5 pb-1 text-xs text-muted-foreground select-none"
+      >
+        {label}
+      </p>
+      <ul aria-label={label} className="flex flex-col gap-0.5">
+        {rows.map(row)}
+      </ul>
     </>
   );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-0.5 px-2 pt-2.5">
-        {home ? (
+        {org ? (
           <>
             <button
               type="button"
               onClick={home}
-              aria-label={t("shell.home", { name: here.name })}
+              aria-label={t("shell.home", { name: org.name })}
               aria-current={homeCurrent ? "page" : undefined}
               className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 transition-colors hover:bg-sidebar-accent aria-[current]:bg-sidebar-accent"
             >
-              {name}
+              {badge(org)}
+              <span className="min-w-0 flex-1 truncate text-left text-sm font-semibold">
+                {org.name}
+              </span>
             </button>
-            {switcher(
+            <DropdownMenu>
               <DropdownMenuTrigger
-                aria-label={t("shell.switchSpace")}
-                title={t("shell.switchSpace")}
+                aria-label={t("shell.switchOrg")}
+                title={t("shell.switchOrg")}
                 className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent"
               >
                 <ChevronsUpDownIcon aria-hidden className="size-4" />
-              </DropdownMenuTrigger>,
-            )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-60">
+                <DropdownMenuLabel className="text-xs text-muted-foreground">
+                  {t("shell.organizations")}
+                </DropdownMenuLabel>
+                {orgs.map((one) => (
+                  <DropdownMenuItem
+                    key={one.id}
+                    onSelect={() => choose(one.id)}
+                  >
+                    {badge(one)}
+                    <span className="min-w-0 flex-1 truncate">{one.name}</span>
+                    {one.id === org.id && (
+                      <CheckIcon aria-hidden className="size-4" />
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <button
+              type="button"
+              onClick={join}
+              aria-label={t("shell.joinOrg")}
+              title={t("shell.joinOrg")}
+              className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+            >
+              <PlusIcon aria-hidden className="size-4" />
+            </button>
           </>
         ) : (
-          switcher(
-            <DropdownMenuTrigger
-              aria-label={t("shell.switchSpace")}
-              className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 transition-colors hover:bg-sidebar-accent"
-            >
-              {name}
-              <ChevronsUpDownIcon
-                aria-hidden
-                className="size-4 shrink-0 text-muted-foreground"
-              />
-            </DropdownMenuTrigger>,
-          )
+          <button
+            type="button"
+            onClick={join}
+            className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+          >
+            <PlusIcon aria-hidden className="size-4 shrink-0" />
+            <span className="truncate">{t("shell.joinOrg")}</span>
+          </button>
         )}
-        <button
-          type="button"
-          onClick={join}
-          aria-label={t("shell.joinOrg")}
-          title={t("shell.joinOrg")}
-          className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-        >
-          <PlusIcon aria-hidden className="size-4" />
-        </button>
       </div>
       <div className="px-2 pt-2">
         <button
@@ -327,14 +331,14 @@ export function SpaceMenu({
         </button>
       </div>
       <nav
-        aria-label={t("shell.menu", { name: here.name })}
+        aria-label={t("shell.menu")}
         className="min-h-0 flex-1 overflow-y-auto px-2 pt-3 pb-2"
       >
-        <ul className="flex flex-col gap-0.5">{top.map(row)}</ul>
-        {rest.length > 0 && (
+        {group(t("shell.mine"), top)}
+        {org && (
           <>
             <div aria-hidden className="mx-2.5 my-2 border-t" />
-            <ul className="flex flex-col gap-0.5">{rest.map(row)}</ul>
+            {group(t("shell.organization"), rest)}
           </>
         )}
       </nav>

@@ -52,10 +52,19 @@ export type ChatCore = HubCore &
 // profile of the bot a chat is with beside it (ADR-0365): this PC's by
 // its name, a cluster's by itself. finding shows the dialog a chat is
 // started from.
-// scope narrows the chats to an organization's bots, one chat with each
-// (ADR-0270), and adds the bots it placed on its clusters that the
+// The cluster bots read, and the organizations that could not be.
+interface Clusters {
+  bots: (ChatBot & { organization: string })[];
+  failures: { organization: string; reason: string }[];
+}
+const NO_CLUSTERS: Clusters = { bots: [], failures: [] };
+const NONE: readonly { id: string; name: string }[] = [];
+
+// The chats are every one of the person's (ADR-0398): the bots this PC
+// runs, and the bots each organization placed on its clusters that the
 // person may chat with (ADR-0303), each named by the place it runs on
-// as the console names it.
+// as the console names it. An organization whose bots could not be read
+// is named, and the others are kept.
 export function Chat({
   core,
   opened,
@@ -64,7 +73,8 @@ export function Chat({
   signInToClaude,
   finding,
   setFinding,
-  scope,
+  organizations = NONE,
+  chosen,
   cowork,
   account,
   openCowork,
@@ -78,9 +88,11 @@ export function Chat({
   account?: string;
   openCowork?: (space: string, page: string, comment?: string) => void;
   openLink?: (url: string) => void;
-  // The organization whose chat this is: its id, its name and the bots
-  // of this PC it chats with, by id.
-  scope?: { id: string; name: string; bots: ReadonlySet<string> };
+  // The organizations joined.
+  organizations?: readonly { id: string; name: string }[];
+  // The one chosen, which a task made of a message with a bot of this
+  // PC goes to.
+  chosen?: string;
   opened?: OpenedChat;
   profile: (
     bot: { id: string; cluster?: ChatBot },
@@ -125,43 +137,51 @@ export function Chat({
     core.participants().then(setAll, (error) => setFailure(message(error)));
   }, [core]);
   useEffect(read, [read]);
-  // The bots the organization placed on its clusters, undefined until
-  // the platform says; none outside an organization.
-  const org = scope?.id;
-  const [cluster, setCluster] = useState<readonly ChatBot[]>();
-  const [clusterFailure, setClusterFailure] = useState<string>();
+  // The bots the organizations placed on their clusters, undefined
+  // until the platform has answered for each.
+  const [clusters, setClusters] = useState<Clusters>();
+  // Which organizations are asked, so a later read of the same ones
+  // asks nothing again.
+  const asked = organizations.map((one) => one.id).join(" ");
   useEffect(() => {
-    setCluster(org ? undefined : []);
-    setClusterFailure(undefined);
-    if (!org) return;
+    const ids = asked ? asked.split(" ") : [];
+    setClusters(ids.length ? undefined : NO_CLUSTERS);
+    if (!ids.length) return;
     let current = true;
-    core.chatBots(org).then(
-      (list) => current && setCluster(list),
-      (error) => {
+    void Promise.allSettled(ids.map((id) => core.chatBots(id))).then(
+      (answers) => {
         if (!current) return;
-        setCluster([]);
-        setClusterFailure(message(error));
+        setClusters({
+          bots: answers.flatMap((one, i) =>
+            one.status === "fulfilled"
+              ? one.value.map((bot) => ({ ...bot, organization: ids[i]! }))
+              : [],
+          ),
+          failures: answers.flatMap((one, i) =>
+            one.status === "rejected"
+              ? [{ organization: ids[i]!, reason: message(one.reason) }]
+              : [],
+          ),
+        });
       },
     );
     return () => {
       current = false;
     };
-  }, [core, org]);
+  }, [core, asked]);
   // A cluster's bot by its grn, which is the id it is chatted with by.
   const onCluster = useMemo(
-    () => new Map((cluster ?? []).map((one) => [one.grn, one] as const)),
-    [cluster],
+    () => new Map((clusters?.bots ?? []).map((one) => [one.grn, one] as const)),
+    [clusters],
   );
   // Everyone the owner can chat with: the bots it runs, on this PC or
   // a cluster.
   const bots = useMemo(
     () =>
       all &&
-      cluster && [
-        ...all.filter(
-          (one) => one.kind === "bot" && (!scope || scope.bots.has(one.id)),
-        ),
-        ...cluster.map((one): Participant => ({
+      clusters && [
+        ...all.filter((one) => one.kind === "bot"),
+        ...clusters.bots.map((one): Participant => ({
           id: one.grn,
           kind: Kind.KindBot,
           name: one.name,
@@ -169,7 +189,7 @@ export function Chat({
           look: "",
         })),
       ],
-    [all, scope, cluster],
+    [all, clusters],
   );
   // What the core could not say about where the bots run or which
   // engines there are, on which signing in to Claude hangs.
@@ -356,7 +376,7 @@ export function Chat({
             openLink && {
               cowork,
               calls: cowork.tasks,
-              space: scope?.id ?? "",
+              space: onCluster.get(open.id)?.organization ?? chosen ?? "",
               account,
               openCowork,
               openLink,
@@ -405,14 +425,6 @@ export function Chat({
         </div>
       );
     }
-    if (bots?.length === 0 && scope) {
-      return (
-        <EmptyPane
-          icon={BotMessageSquareIcon}
-          line={t("chat.orgNone", { organization: scope.name })}
-        />
-      );
-    }
     if (bots?.length === 0) {
       return (
         <EmptyPane
@@ -454,8 +466,14 @@ export function Chat({
             whereFailure && t("chat.whereFailed", { reason: whereFailure }),
             enginesFailure &&
               t("chat.enginesFailed", { reason: enginesFailure }),
-            clusterFailure &&
-              t("chat.clusterFailed", { reason: clusterFailure }),
+            ...(clusters?.failures ?? []).map((one) =>
+              t("chat.clusterFailed", {
+                organization:
+                  organizations.find((org) => org.id === one.organization)
+                    ?.name ?? "",
+                reason: one.reason,
+              }),
+            ),
             listing.failure &&
               t("chat.workingFailed", { reason: listing.failure }),
             chatsRead.failure &&

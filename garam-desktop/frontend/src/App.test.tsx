@@ -160,7 +160,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
 
 // The app opens on the chats or on making the first bot: these tests
 // are of the Bots screen.
-const toBots = () => toMenu("Bots");
+const toBots = () => toMenu("My bots");
 
 function show(bots: Bot[]) {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
@@ -286,7 +286,7 @@ test("shows the core's error and reads again on request", async () => {
     "the daemon cannot be reached",
   );
   expect(within(screen.getByRole("main")).queryByRole("list")).toBeNull();
-  expect(screen.getByRole("navigation", { name: "You menu" })).toBeDefined();
+  expect(screen.getByRole("navigation", { name: "Menu" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 

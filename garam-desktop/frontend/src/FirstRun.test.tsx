@@ -84,7 +84,7 @@ const heading = (name: string) =>
 // screen asks for a name alone (ADR-0364, S10·1).
 async function card() {
   await heading("Name your first bot");
-  toMenu("Bots");
+  toMenu("My bots");
   fireEvent.click(
     (await screen.findAllByRole("button", { name: "New bot" }))[0],
   );
@@ -517,7 +517,7 @@ test("waits for a Claude sign-in where this PC has none", async () => {
 test("makes a later bot with the same card, from Bots", async () => {
   render(<App core={stubCore({ participants: async () => [loa, owner] })} />);
   await heading("Loa");
-  toMenu("Bots");
+  toMenu("My bots");
   fireEvent.click(
     (await screen.findAllByRole("button", { name: "New bot" }))[0],
   );
@@ -575,7 +575,7 @@ test("draws a bot's saved look in the chats and saves a new one", async () => {
   );
   expect(layers(row)).toEqual(["body-teal", "head-cap"]);
 
-  toMenu("Bots");
+  toMenu("My bots");
   fireEvent.click(
     await within(
       await screen.findByRole("navigation", { name: "Bots" }),

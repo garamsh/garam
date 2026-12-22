@@ -62,7 +62,7 @@ The normative specification of garam-bot's interface 7, workspace access, at ver
 | 204 | — | The files are written (FILE-1) |
 | 101 | — | The dial is open (DIAL-1) |
 | 400 | `invalid` | A body, member, path or header the specification refuses, a path that passes through a link, or a subject TOK-1 does not take (T-2, FILE-1, DIAL-1, TOK-1) |
-| 401 | `invalid_credential` | The place's credential is missing, does not verify, has expired, names another audience or more than one, lives longer than an hour, was issued before the server started, or is not bound to a running instance of the bot (CRED-2) |
+| 401 | `invalid_credential` | The place's credential is missing, does not verify, has expired, names another audience or more than one, lives longer than an hour, was issued before the server began to keep its pins, or is not bound to a running instance of the bot (CRED-2) |
 | 401 | `invalid_dpop_proof` | The proof is missing, does not verify, names another method, URL or credential, is outside the clock window, or replays a `jti` (PROOF-1) |
 | 401 | `invalid_key` | The proof's key is not the key pinned to the instance, or to the host's bot (PIN-1) |
 | 403 | `unknown_bot` | The credential names no bot the place runs: a workload that is not a bot's, or a bot in a namespace the place does not serve (BOT-1). Or `Garam-Bot` names no bot the credential reaches: a host's request naming none, or one the place did not assign it, and a single bot's naming another (BOT-2) |
@@ -97,7 +97,7 @@ Interface 3's errors reach the client so:
   - is missing or does not verify;
   - has expired, names another audience, or names the server's own with any other: its `aud` is exactly the server's one audience;
   - lives longer than an hour, or carries no `iat`;
-  - was issued before the server started;
+  - was issued before the server began to keep its pins (PIN-1): for a server that holds them in memory, before it started;
   - is not bound to a running workload instance of the bot, where the place's credential names one.
 
   Unlike interface 6's, the credential is not spent by use, and serves every request while it lives.
@@ -111,13 +111,14 @@ Interface 3's errors reach the client so:
     - names another method or credential;
     - names a `htu` whose scheme, host and port are not one of the server's configured origins, or whose path is not the request's;
     - carries an `iat` more than 60 seconds from the server's clock;
-    - carries a `jti` the server has seen in the last 120 seconds.
+    - carries a `jti` the server has seen in the last 120 seconds;
+    - was signed before the server started, with a credential issued before it started too: an earlier server may have seen its `jti`.
   - **The challenge.** Every 401 carries `WWW-Authenticate: DPoP error="<code>", algs="ES256"`.
 - **PIN-1.** The server MUST pin the first key whose proof verifies for a workload instance, and MUST answer every later request of that instance under another key with 401 `invalid_key`, the one answer for that case. For a host the pin is each bot's: the first key whose proof verifies for a request naming the bot, so each part of the host signs with its own key (BOT-2).
   - **Why the first key is the right one.** A credential is projected into its instance alone, so the first key presented is the instance's process's. A credential read later, from transit or a log, obtains nothing without that key.
-  - **A restarted container** is a new instance, so its new process pins its own key. Before it answers `invalid_key`, the server MUST read the instance again from its source, not from a cache, so a restart it has not yet seen is not refused.
+  - **A restarted container** is a new instance, so its new process pins its own key. Only a container that started after the pinned one is a restarted one: a late read of an earlier container takes no pin. Before it answers `invalid_key`, the server MUST read the instance again from its source, not from a cache, so a restart it has not yet seen is not refused.
   - **One server.** The place MUST run one such server at a time, so no two hold different pins.
-  - **Pins are lost to a restart of the server.** Because CRED-2 refuses credentials issued before it started, a credential leaked before the restart cannot pin a foreign key after it.
+  - **Across a restart.** A server that holds its pins in memory loses them, and CRED-2 has it refuse the credentials issued before it started, so one leaked before the restart cannot pin a foreign key after it. A server MAY keep its pins across restarts instead, and takes those credentials then. It MUST write a pin before it answers what the pin allows, and MUST answer 503 `temporarily_unavailable` where it cannot read or write the pins.
   - **Dropping pins.** The server MUST drop the pin of an instance that no longer exists, and a host's pin for a bot no longer assigned to it.
 - **BOT-1.** The server MUST resolve the bot, and its attachments, from the credential and what the place runs, never from the request.
   - **A workload that is not a bot's,** or a bot in a namespace the place does not serve, is answered 403 `unknown_bot`.
@@ -127,7 +128,7 @@ Interface 3's errors reach the client so:
   - **A single bot's request.** A header naming another bot than the credential's is answered 403 `unknown_bot`. The header selects a bot and never widens what the credential reaches.
   - **Each bot's own.** For a host, PIN-1's pin, LIMIT-2's limit and DIAL-3's bound on an instance's dials are each bot's, so one part of the host neither steals nor starves another's.
   - **A host is one trust boundary.** Bots hosted in one instance share a trust boundary, since every part of a host holds the host's credential, so Shared Bots of one pool can act for each other through their host. A user who wants a bot isolated declares it Dedicated, which runs it as a host of one under its own ServiceAccount (ADR 0047 decision 7).
-- **AUTH-2.** A client that is answered 401, whatever its code, MUST wait before its next request: from 1 second, doubling to 60 seconds, reset by an answer that is not 401. The place replaces a credential in its own time, and a server that restarted refuses the earlier one until then.
+- **AUTH-2.** A client that is answered 401, whatever its code, MUST wait before its next request: from 1 second, doubling to 60 seconds, reset by an answer that is not 401. The place replaces a credential in its own time, and a server that restarted without its pins refuses the earlier one until then.
 
 ## Workspaces
 
@@ -282,6 +283,7 @@ Interface 3's errors reach the client so:
 - **`services`** is release 0.14.0 (bot ADR 0108), a member of WS-1's answer: a client reads an answer without it as one of a place that reaches no service.
 - **A controller-mode tool by `url`** is release 0.15.0: a place whose tool proxy relays the entry answers it at the proxy (interface 8's CTRL-4). The members are a tool's own, so no client changes.
 - **An entry the place serves every bot** is release 0.16.0. The members are a tool's own, so no client changes.
+- **Pins kept across a restart** are release 0.17.0 (garam operator ADR 0131): a server that keeps them takes the credentials issued before it started, and one that holds them in memory answers as before. A client signs a proof for each request, so none is refused for being signed before the server started but one whose clock is behind, for as long as it is behind.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the cluster connector and the daemon.

@@ -25,6 +25,9 @@ type proofs struct {
 	// origins are the scheme://host[:port] a process reaches the server at, the only ones a htu names.
 	origins map[string]bool
 	now     func() time.Time
+	// started is when this process started. A proof signed before it is refused with a credential issued
+	// before it too, as the process before may have taken its jti (ADR 0131).
+	started time.Time
 
 	mu   sync.Mutex
 	seen map[string]time.Time
@@ -42,20 +45,21 @@ func newProofs(origins []string, now func() time.Time) (*proofs, error) {
 	if len(held) == 0 {
 		return nil, errors.New("no origin is configured")
 	}
-	return &proofs{origins: held, now: now, seen: map[string]time.Time{}}, nil
+	// A proof's iat is in whole seconds.
+	return &proofs{origins: held, now: now, started: now().Truncate(time.Second), seen: map[string]time.Time{}}, nil
 }
 
 // verify answers the thumbprint of the key of the request's one proof, for its method, URL and
-// credential, or errProof.
-func (p *proofs) verify(r *http.Request, credential string) (string, error) {
-	thumbprint, err := p.check(r, credential)
+// credential, which was issued at issued, or errProof.
+func (p *proofs) verify(r *http.Request, credential string, issued time.Time) (string, error) {
+	thumbprint, err := p.check(r, credential, issued)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", errProof, err)
 	}
 	return thumbprint, nil
 }
 
-func (p *proofs) check(r *http.Request, credential string) (string, error) {
+func (p *proofs) check(r *http.Request, credential string, issued time.Time) (string, error) {
 	held := r.Header.Values(access.HeaderProof)
 	if len(held) != 1 || len(held[0]) > maxProof {
 		return "", errors.New("not one proof")
@@ -96,6 +100,8 @@ func (p *proofs) check(r *http.Request, credential string) (string, error) {
 		return "", errors.New("it names another credential")
 	case claims.JTI == "" || now.Sub(time.Unix(claims.IAT, 0)).Abs() > access.ProofWindow:
 		return "", errors.New("it has no jti, or its iat is outside the window")
+	case issued.Before(p.started) && time.Unix(claims.IAT, 0).Before(p.started):
+		return "", errors.New("it was signed before this process started")
 	}
 	sum, err := header.JSONWebKey.Thumbprint(crypto.SHA256)
 	if err != nil {

@@ -28,6 +28,7 @@ import (
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
+	"github.com/garamsh/garam/bot/operator/internal/keypins"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
@@ -421,6 +422,8 @@ type options struct {
 	// principal has the place name whom its workspaces act for, and the service answer it for every
 	// Bot (garam root ADR-0344).
 	principal string
+	// pins keeps the key pins, in memory of the service's own where nil.
+	pins keypins.Stores
 }
 
 // advance moves the service's clock by d. Proofs are signed by the wall clock, so a test that
@@ -468,7 +471,7 @@ func newHarness(t *testing.T, o options) *harness {
 	h.service, err = workspaceaccess.NewService(workspaceaccess.Config{
 		Release:    workspaceaccess.Release{Namespace: "garam-system", Name: "garam"},
 		Namespaces: []string{watched}, Origins: []string{h.server.URL},
-		Keys: h.api, Pods: h.api, Bots: h.namespaces, LiveBots: h.namespaces,
+		Keys: h.api, Pods: h.api, Bots: h.namespaces, LiveBots: h.namespaces, Pins: o.pins,
 		Places: places, PlaceAudiences: o.placeAudiences, Principal: principal,
 		Images:   map[string]string{harnessName: image},
 		MaxDials: o.maxDials, BindingFresh: o.bindingFresh, Recheck: 20 * time.Millisecond, DialTimeout: o.dialTimeout,

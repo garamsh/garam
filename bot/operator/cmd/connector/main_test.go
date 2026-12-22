@@ -117,8 +117,8 @@ func TestGaramClient_KeepsTheEnvironmentsProxy(t *testing.T) {
 }
 
 func TestWatchedNamespaces_ReadsEachNameOnceWithoutBlanks(t *testing.T) {
-	assert.Equal(t, []string{"bots", "more-bots"}, watchedNamespaces(" bots, ,more-bots,bots,"))
-	assert.Empty(t, watchedNamespaces(" , "), "no name at all leaves the required flag unset")
+	assert.Equal(t, []string{"bots", "more-bots"}, commaList(" bots, ,more-bots,bots,"))
+	assert.Empty(t, commaList(" , "), "no name at all leaves the required flag unset")
 }
 
 func TestRun_RefusesARotationPeriodOfZeroOrLess(t *testing.T) {
@@ -181,6 +181,10 @@ func TestRun_RequiresTheReleaseAndWatchedNamespacesApartWithGaramOff(t *testing.
 	err = run(context.Background(), options{releaseNamespace: offRelease, releaseName: offReleaseName,
 		watchNamespaces: offWatched}, log)
 	require.ErrorContains(t, err, "--rotation-period")
+	// A connector with nowhere to keep its key pins does not start (ADR 0131).
+	err = run(context.Background(), options{releaseNamespace: offRelease, releaseName: offReleaseName,
+		watchNamespaces: offWatched, rotationPeriod: time.Hour}, log)
+	require.ErrorContains(t, err, "--key-pins-secrets is required")
 }
 
 // exampleGaramURL is a garam URL the run tests never reach.

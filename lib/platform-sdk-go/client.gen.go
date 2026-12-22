@@ -212,6 +212,24 @@ func (e AuthorizationCodeTokenRequestGrantType) Valid() bool {
 	}
 }
 
+// Defines values for BotAIReportedBy.
+const (
+	BotAIReportedByDeclaration BotAIReportedBy = "declaration"
+	BotAIReportedByPC          BotAIReportedBy = "pc"
+)
+
+// Valid indicates whether the value is a known member of the BotAIReportedBy enum.
+func (e BotAIReportedBy) Valid() bool {
+	switch e {
+	case BotAIReportedByDeclaration:
+		return true
+	case BotAIReportedByPC:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotAccessActor.
 const (
 	BotAccessActorOwner       BotAccessActor = "owner"
@@ -3002,6 +3020,9 @@ type AuthorizationCodeTokenRequestGrantType string
 
 // Bot A bot an operator provisioned outside garam. Provisioning state and runtime state are separate facts reported by different parties, and neither substitutes for the other. `assignment` is absent while no operator holds the bot, and `updatedAt` is when a state report last landed — either party's report moves it.
 type Bot struct {
+	// Ai Which AI runs a bot. It is shown, and nothing is decided by it. A bot whose AI garam was not told carries none.
+	Ai *BotAI `json:"ai,omitempty"`
+
 	// Assignment What holds a bot, at the epoch that binding is on: an operator (ADR-0337). Every assignment raises the epoch and fences the assignee it replaced.
 	Assignment *BotAssignment `json:"assignment,omitempty"`
 
@@ -3031,6 +3052,51 @@ type Bot struct {
 	// RuntimeState What the bot reports about itself. `unknown` is a bot that has not reported since it was created. `connected` and `disconnected` are what the bot last reported about whether it is running: garam records the report and checks nothing behind it, so each names what the bot last said rather than what is true now.
 	RuntimeState BotRuntimeState `json:"runtimeState"`
 	UpdatedAt    time.Time       `json:"updatedAt"`
+}
+
+// BotAI Which AI runs a bot. It is shown, and nothing is decided by it. A bot whose AI garam was not told carries none.
+type BotAI struct {
+	// Company The company whose models the engine runs. Omitted where it is not known.
+	//
+	// Example: Anthropic
+	Company *string `json:"company,omitempty"`
+
+	// Engine The engine's identifier, as a bot's declaration names its harness.
+	//
+	// Example: claude-code
+	Engine string `json:"engine"`
+
+	// Model The model, as the engine names it. Omitted where the engine chooses.
+	//
+	// Example: claude-opus-5-5
+	Model *string `json:"model,omitempty"`
+
+	// ReportedAt When garam was told, by garam's clock. Omitted for `declaration`, which is read as it stands.
+	ReportedAt *time.Time `json:"reportedAt,omitempty"`
+
+	// ReportedBy `pc` is what the PC the bot runs on told garam, which garam cannot check. `declaration` is read from the bot's declaration and its model route.
+	ReportedBy BotAIReportedBy `json:"reportedBy"`
+}
+
+// BotAIReportedBy `pc` is what the PC the bot runs on told garam, which garam cannot check. `declaration` is read from the bot's declaration and its model route.
+type BotAIReportedBy string
+
+// BotAIBody defines model for BotAIBody.
+type BotAIBody struct {
+	// Company The company whose models the engine runs. Omitted where it follows the engine's sign-in, which the PC does not read.
+	//
+	// Example: Anthropic
+	Company *string `json:"company,omitempty"`
+
+	// Engine The engine's identifier, as a bot's declaration names its harness.
+	//
+	// Example: claude-code
+	Engine string `json:"engine"`
+
+	// Model The model, as the engine names it. Omitted where the engine chooses.
+	//
+	// Example: claude-opus-5-5
+	Model *string `json:"model,omitempty"`
 }
 
 // BotAccess defines model for BotAccess.
@@ -3445,6 +3511,9 @@ type ChangeEventPage struct {
 
 // ChatBot defines model for ChatBot.
 type ChatBot struct {
+	// Ai Which AI runs a bot. It is shown, and nothing is decided by it. A bot whose AI garam was not told carries none.
+	Ai *BotAI `json:"ai,omitempty"`
+
 	// Grn The bot's GRN, `grn:<org>/iam/bot/<declaration id>`, which a chat names as `to` or `with`.
 	//
 	// Example: grn:acme/iam/bot/decl-0123456789abcdef
@@ -7279,6 +7348,8 @@ type ProjectPatch struct {
 
 // RegisteredBot defines model for RegisteredBot.
 type RegisteredBot struct {
+	// Ai Which AI runs a bot. It is shown, and nothing is decided by it. A bot whose AI garam was not told carries none.
+	Ai        *BotAI        `json:"ai,omitempty"`
 	CreatedAt time.Time     `json:"createdAt"`
 	DecidedAt *time.Time    `json:"decidedAt,omitempty"`
 	EndedAt   *time.Time    `json:"endedAt,omitempty"`
@@ -8885,6 +8956,9 @@ type RequestBotRegistrationJSONRequestBody = BotOffer
 
 // RecordRegisteredBotAccessJSONRequestBody defines body for RecordRegisteredBotAccess for application/json ContentType.
 type RecordRegisteredBotAccessJSONRequestBody = BotAccessBody
+
+// SetBotAIJSONRequestBody defines body for SetBotAI for application/json ContentType.
+type SetBotAIJSONRequestBody = BotAIBody
 
 // ApproveBotRegistrationJSONRequestBody defines body for ApproveBotRegistration for application/json ContentType.
 type ApproveBotRegistrationJSONRequestBody = BotApproval
@@ -12696,6 +12770,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
 	RecordRegisteredBotAccess(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RecordRegisteredBotAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBotAIWithBody Set which AI runs a registered bot. Requires being its owner.
+	//
+	// The desktop reports the engine and the model the bot runs on, when they change. garam keeps it with the time it was told and shows it as the PC's word: it cannot check it, and nothing is decided by it. What the body omits, garam answers as not known. Allowed while the registration is `requested` or `active`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/ai (the `SetBotAI` operationId).
+	SetBotAIWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBotAI Set which AI runs a registered bot. Requires being its owner.
+	//
+	// The desktop reports the engine and the model the bot runs on, when they change. garam keeps it with the time it was told and shows it as the PC's word: it cannot check it, and nothing is decided by it. What the body omits, garam answers as not known. Allowed while the registration is `requested` or `active`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/ai (the `SetBotAI` operationId).
+	SetBotAI(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotAIJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ApproveBotRegistrationWithBody Accept a member's offer. Requires `iam:bot.register`.
 	//
@@ -21039,6 +21131,44 @@ func (c *Client) RecordRegisteredBotAccessWithBody(ctx context.Context, org Org,
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
 func (c *Client) RecordRegisteredBotAccess(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RecordRegisteredBotAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRecordRegisteredBotAccessRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBotAIWithBody Set which AI runs a registered bot. Requires being its owner.
+//
+// The desktop reports the engine and the model the bot runs on, when they change. garam keeps it with the time it was told and shows it as the PC's word: it cannot check it, and nothing is decided by it. What the body omits, garam answers as not known. Allowed while the registration is `requested` or `active`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/ai (the `SetBotAI` operationId).
+func (c *Client) SetBotAIWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBotAIRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBotAI Set which AI runs a registered bot. Requires being its owner.
+//
+// The desktop reports the engine and the model the bot runs on, when they change. garam keeps it with the time it was told and shows it as the PC's word: it cannot check it, and nothing is decided by it. What the body omits, garam answers as not known. Allowed while the registration is `requested` or `active`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/ai (the `SetBotAI` operationId).
+func (c *Client) SetBotAI(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotAIJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBotAIRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -38079,6 +38209,60 @@ func NewRecordRegisteredBotAccessRequestWithBody(server string, org Org, registe
 	return req, nil
 }
 
+// NewSetBotAIRequest calls the generic SetBotAI builder with application/json body
+func NewSetBotAIRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body SetBotAIJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetBotAIRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewSetBotAIRequestWithBody constructs an http.Request for the SetBotAI method, with any body, and a specified content type
+func NewSetBotAIRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/ai"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewApproveBotRegistrationRequest calls the generic ApproveBotRegistration builder with application/json body
 func NewApproveBotRegistrationRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -44839,6 +45023,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/access (the `RecordRegisteredBotAccess` operationId).
 	RecordRegisteredBotAccessWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RecordRegisteredBotAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordRegisteredBotAccessResponse, error)
+
+	// SetBotAIWithBodyWithResponse Set which AI runs a registered bot. Requires being its owner.
+	//
+	// The desktop reports the engine and the model the bot runs on, when they change. garam keeps it with the time it was told and shows it as the PC's word: it cannot check it, and nothing is decided by it. What the body omits, garam answers as not known. Allowed while the registration is `requested` or `active`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/ai (the `SetBotAI` operationId).
+	SetBotAIWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotAIResponse, error)
+
+	// SetBotAIWithResponse Set which AI runs a registered bot. Requires being its owner.
+	//
+	// The desktop reports the engine and the model the bot runs on, when they change. garam keeps it with the time it was told and shows it as the PC's word: it cannot check it, and nothing is decided by it. What the body omits, garam answers as not known. Allowed while the registration is `requested` or `active`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/ai (the `SetBotAI` operationId).
+	SetBotAIWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotAIJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotAIResponse, error)
 
 	// ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
 	//
@@ -68008,6 +68210,89 @@ func (r RecordRegisteredBotAccessResponse) ContentType() string {
 	return ""
 }
 
+type SetBotAIResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegisteredBot
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetBotAIResponse) GetJSON200() *RegisteredBot {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetBotAIResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SetBotAIResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SetBotAIResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SetBotAIResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SetBotAIResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetBotAIResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetBotAIResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetBotAIResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetBotAIResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetBotAIResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ApproveBotRegistrationResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -78090,6 +78375,36 @@ func (c *ClientWithResponses) RecordRegisteredBotAccessWithResponse(ctx context.
 		return nil, err
 	}
 	return ParseRecordRegisteredBotAccessResponse(rsp)
+}
+
+// SetBotAIWithBodyWithResponse Set which AI runs a registered bot. Requires being its owner.
+//
+// The desktop reports the engine and the model the bot runs on, when they change. garam keeps it with the time it was told and shows it as the PC's word: it cannot check it, and nothing is decided by it. What the body omits, garam answers as not known. Allowed while the registration is `requested` or `active`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/ai (the `SetBotAI` operationId).
+func (c *ClientWithResponses) SetBotAIWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBotAIResponse, error) {
+	rsp, err := c.SetBotAIWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBotAIResponse(rsp)
+}
+
+// SetBotAIWithResponse Set which AI runs a registered bot. Requires being its owner.
+//
+// The desktop reports the engine and the model the bot runs on, when they change. garam keeps it with the time it was told and shows it as the PC's word: it cannot check it, and nothing is decided by it. What the body omits, garam answers as not known. Allowed while the registration is `requested` or `active`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/ai (the `SetBotAI` operationId).
+func (c *ClientWithResponses) SetBotAIWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body SetBotAIJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBotAIResponse, error) {
+	rsp, err := c.SetBotAI(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBotAIResponse(rsp)
 }
 
 // ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
@@ -97390,6 +97705,74 @@ func ParseRecordRegisteredBotAccessResponse(rsp *http.Response) (*RecordRegister
 			return nil, err
 		}
 		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetBotAIResponse parses an HTTP response from a SetBotAIWithResponse call
+func ParseSetBotAIResponse(rsp *http.Response) (*SetBotAIResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetBotAIResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegisteredBot
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

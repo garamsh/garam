@@ -140,6 +140,9 @@ spec:
             - --pod-tool-proxy-trust-configmap={{ $.Values.toolProxy.namespace }}/{{ include "garam-connector.toolProxyTrustConfigMap" $ }}
             - --pod-tool-catalog-namespace={{ $.Values.toolProxy.credentialsNamespace }}
             - --tool-proxy-credential-file=/var/run/secrets/garam-tool-proxy/token
+            {{- if $garam }}
+            - --tool-relay-address=:{{ include "garam-connector.toolRelayPort" $ }}
+            {{- end }}
             {{- range $.Values.toolProxy.apiAudiences }}
             - --api-audience={{ . }}
             {{- end }}
@@ -177,6 +180,10 @@ spec:
           ports:
             - name: bot-token
               containerPort: {{ include "garam-connector.botTokenPort" . }}
+            {{- if and $garam $tools }}
+            - name: tool-relay
+              containerPort: {{ include "garam-connector.toolRelayPort" . }}
+            {{- end }}
           resources:
             {{- toYaml $c.resources | nindent 12 }}
           securityContext:
@@ -286,6 +293,11 @@ spec:
     - name: bot-token
       port: {{ include "garam-connector.botTokenPort" . }}
       targetPort: bot-token
+    {{- if and $garam $tools }}
+    - name: tool-relay
+      port: {{ include "garam-connector.toolRelayPort" . }}
+      targetPort: tool-relay
+    {{- end }}
 {{- with $c.tokenBroker.senders }}
 ---
 # Where an egress gateway asks for app connection tokens: the gateway's token broker address takes token-broker
@@ -377,6 +389,19 @@ spec:
       ports:
         - protocol: TCP
           port: {{ include "garam-connector.botTokenPort" $ }}
+    {{- end }}
+    {{- if and $garam $tools }}
+    # The tool proxy, which relays the declared bots' task tools on a port of their own.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.toolProxy.namespace }}
+          podSelector:
+            matchLabels:
+              {{- include "garam-connector.selector" (dict "root" . "program" "tool-proxy") | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ include "garam-connector.toolRelayPort" . }}
     {{- end }}
   egress:
     {{- if not $garam }}

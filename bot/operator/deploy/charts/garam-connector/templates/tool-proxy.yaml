@@ -242,8 +242,9 @@ subjects:
     name: {{ .Release.Name }}-manager
     namespace: {{ .Release.Namespace }}
 ---
-# The proxy's one right in the release namespace: a read of the Pods its issuer's credentials are bound
-# to, the connector's, live (ISS-1). RBAC cannot narrow it by name, as a Pod's is not known.
+# The proxy's rights in the release namespace: a read of the Pods its issuer's credentials are bound
+# to, the connector's, live (ISS-1), which RBAC cannot narrow by name, as a Pod's is not known; and, where
+# it relays the task tools to the connector, a read of the roots the connector publishes, by name.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -255,6 +256,12 @@ rules:
   - apiGroups: [""]
     resources: [pods]
     verbs: [get]
+  {{- if include "garam-connector.garamOn" . }}
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [{{ include "garam-connector.trustConfigMap" . }}]
+    verbs: [get]
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -308,6 +315,10 @@ spec:
             - --trust-configmap={{ include "garam-connector.toolProxyTrustConfigMap" . }}
             - --signing-key-secret={{ include "garam-connector.toolProxySigningSecret" . }}
             - --issuer={{ .Release.Namespace }}/{{ .Release.Name }}-connector
+            {{- if include "garam-connector.garamOn" . }}
+            - --relay-url=https://{{ include "garam-connector.serviceName" . }}.{{ .Release.Namespace }}.svc:{{ include "garam-connector.toolRelayPort" . }}
+            - --relay-trust-configmap={{ .Release.Namespace }}/{{ include "garam-connector.trustConfigMap" . }}
+            {{- end }}
             {{- if not $p.ownRanges }}
             {{- fail "toolProxy.ownRanges is required where toolProxy is enabled: the cluster's Service and Pod CIDRs, which the proxy connects to no address of (SEC-4)" }}
             {{- end }}
@@ -422,6 +433,19 @@ spec:
     {{- end }}
     {{- end }}
   egress:
+    {{- if include "garam-connector.garamOn" . }}
+    # The connector, on the port the task tools are relayed to.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Release.Namespace }}
+          podSelector:
+            matchLabels:
+              {{- include "garam-connector.selector" $connector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ include "garam-connector.toolRelayPort" . }}
+    {{- end }}
     {{- if not $p.egress }}
     {{- fail "toolProxy.egress is required where toolProxy is enabled: the address ranges the tools' servers and issuers are reached at" }}
     {{- end }}

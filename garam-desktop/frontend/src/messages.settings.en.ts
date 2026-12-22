@@ -267,6 +267,12 @@ export const settingsEn = {
   "claude.missing": "Not signed in.",
   "claude.expired": "The sign-in expired.",
   "claude.uncheckedPlain": "Couldn’t check the sign-in.",
+  "claude.notInstalled": "Claude Code isn’t installed on this PC.",
+  "claude.installRun":
+    "Run this in a terminal to install it, then check again.",
+  "claude.installCurl": "If curl is missing, first run: sudo apt install curl",
+  "claude.installGuide": "Installation guide",
+  "claude.checkAgain": "Check again",
   "botSignIn.title": "Sign in to Claude for {bot}",
   "botSignIn.about":
     "{bot} works in its own workspace, so it signs in to Claude there. The sign-in stays inside the workspace; garam never holds it.",

@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
@@ -119,4 +120,17 @@ func TestClaude_EndingARunEndsWhatItStarted(t *testing.T) {
 	require.NoError(t, syscall.Kill(pid, 0), "the child runs")
 	run.End()
 	assert.Eventually(t, func() bool { return syscall.Kill(pid, 0) != nil }, 5*time.Second, 20*time.Millisecond, "the child is gone with its group")
+}
+
+func TestClaude_StatusIsClaudeCodesOwnAnswerAboutTheFolder(t *testing.T) {
+	program, _, _ := standInClaude(t)
+	signer := NewClaude(ClaudeConfig{Program: program})
+	folder := t.TempDir()
+
+	assert.Equal(t, v1alpha1.LoginMissing, signer.Status(context.Background(), folder))
+	require.NoError(t, os.WriteFile(filepath.Join(folder, ".credentials.json"), []byte("{}"), 0o600))
+	assert.Equal(t, v1alpha1.LoginLoggedIn, signer.Status(context.Background(), folder))
+	for _, absent := range []string{filepath.Join(t.TempDir(), "claude"), "no-such-claude-command"} {
+		assert.Equal(t, v1alpha1.LoginNotInstalled, NewClaude(ClaudeConfig{Program: absent}).Status(context.Background(), folder), absent)
+	}
 }

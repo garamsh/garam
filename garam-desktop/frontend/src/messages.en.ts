@@ -57,6 +57,7 @@ export const en = {
   "aiAccounts.resting": "Resting, resumes {time}",
   "aiAccounts.expired": "Expired",
   "aiAccounts.ready": "Ready",
+  "aiAccounts.missing": "Not signed in",
   "aiAccounts.order": "Used top to bottom; switches when one runs out.",
   "aiAccounts.subscription": "Subscription",
   "aiAccounts.apiKey": "API key",

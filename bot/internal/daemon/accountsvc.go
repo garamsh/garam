@@ -11,6 +11,7 @@ import (
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // reasonAuthExhausted is the reason of a Bot whose engine has no account it can use now: each one
@@ -52,6 +53,7 @@ func (s *service) accountChoiceLocked(bot *declaration.Bot) (accounts.Choice, er
 // account the Bot uses. ID is empty where the Bot's engine is not kept as accounts. Where the engine
 // is and none is usable it answers ErrAuthExhausted with when one resumes.
 func (s *service) EngineAccount(name string) (EngineAccount, error) {
+	renewed := s.renewedAccounts(name)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	bot, ok := s.botLocked(name)
@@ -65,6 +67,11 @@ func (s *service) EngineAccount(name string) (EngineAccount, error) {
 	if err != nil {
 		return EngineAccount{}, err
 	}
+	if choice.ID == "" && choice.ResumesAt == nil && len(renewed) > 0 {
+		// Every account was refused: one Claude Code reports signed in is tried again, since the
+		// person may have signed it in without this daemon. A task that succeeds on it lifts the mark.
+		choice.ID = renewed[0]
+	}
 	if choice.ID == "" {
 		message, ok := s.authExhaustedLocked(bot)
 		if !ok {
@@ -75,6 +82,57 @@ func (s *service) EngineAccount(name string) (EngineAccount, error) {
 	s.using[name] = choice.ID
 
 	return EngineAccount{ID: choice.ID}, nil
+}
+
+// renewedAccounts is the expired accounts of the Bot's engine that Claude Code reports signed in, in
+// the order the Bot would choose them. It asks only where the Bot has no other account to run on.
+func (s *service) renewedAccounts(name string) []string {
+	s.mu.Lock()
+	decl, ok := s.botLocked(name)
+	exhausted := false
+	var wanted []string
+	if ok && s.accountEngine(decl.Spec.Agent.Harness) {
+		choice, err := s.accountChoiceLocked(decl)
+		exhausted = err == nil && choice.ID == "" && choice.ResumesAt == nil
+		wanted = slices.Clone(decl.Spec.Agent.Accounts)
+	}
+	s.mu.Unlock()
+	if !exhausted {
+		return nil
+	}
+	list, answers := s.claudeStatus()
+	var ids []string
+	for _, a := range list {
+		if a.State == accounts.StateExpired && answers[a.ID] == v1alpha1.LoginLoggedIn &&
+			(len(wanted) == 0 || slices.Contains(wanted, a.ID)) {
+			ids = append(ids, a.ID)
+		}
+	}
+	slices.SortStableFunc(ids, func(a, b string) int { return slices.Index(wanted, a) - slices.Index(wanted, b) })
+
+	return ids
+}
+
+// accountSucceededLocked notes that the Bot's task ran on its account: the login works, so an account
+// marked expired is ready. s.mu is held.
+func (s *service) accountSucceededLocked(decl *declaration.Bot, name, task string) {
+	harness := decl.Spec.Agent.Harness
+	ran, ok := s.ranOn[name]
+	if !ok || ran.task != task || !s.accountEngine(harness) {
+		return
+	}
+	list, err := s.opts.Accounts.List(harness)
+	if err != nil || !slices.ContainsFunc(list, func(a accounts.Account) bool {
+		return a.ID == ran.account && a.State == accounts.StateExpired
+	}) {
+		return
+	}
+	if err := s.opts.Accounts.Renewed(harness, ran.account); err != nil {
+		s.log.Warn("an account whose login works again was not marked ready", "harness", harness, "account", ran.account, "error", err)
+		return
+	}
+	s.changed(v1alpha1.ChangeLogin, harness)
+	s.moveBotsLocked(harness)
 }
 
 // EngineAccount is the account a Bot's workspace runs its engine on.
@@ -300,9 +358,20 @@ func (s *service) Accounts(harness string) ([]v1alpha1.Account, error) {
 	if err != nil {
 		return nil, accountError(err)
 	}
+	var signedIn map[string]string
+	if harness == hostworkspace.ClaudeHarness {
+		var asked []accounts.Account
+		if asked, signedIn = s.claudeStatus(); signedIn != nil {
+			s.setClaudeLogin(claudeState(asked, signedIn))
+		}
+	}
 	out := make([]v1alpha1.Account, 0, len(list))
 	for _, a := range list {
-		out = append(out, accountView(a))
+		view := accountView(a)
+		if st := signedIn[a.ID]; st == v1alpha1.LoginMissing || st == v1alpha1.LoginNotInstalled {
+			view.State, view.RestUntil = v1alpha1.AccountMissing, nil
+		}
+		out = append(out, view)
 	}
 
 	return out, nil

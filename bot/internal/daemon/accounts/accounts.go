@@ -479,6 +479,23 @@ func (s *Store) Rest(harness, id string, until time.Time) error {
 // Expire records that the account's provider refused its login.
 func (s *Store) Expire(harness, id string) error { return s.mark(harness, id, StateExpired, nil) }
 
+// Renewed records that the account's login works again, since the person signed it in or a task ran
+// on it: an expired one is ready.
+func (s *Store) Renewed(harness, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.known(harness); err != nil {
+		return err
+	}
+	m := s.readMeta(harness, id)
+	if m.State != StateExpired {
+		return nil
+	}
+	m.State = StateReady
+
+	return s.writeMeta(harness, id, m)
+}
+
 // Choice is the account a Bot uses now, or why it has none.
 type Choice struct {
 	// ID is the account to use, "" where none is usable.

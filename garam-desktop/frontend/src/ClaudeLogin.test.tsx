@@ -245,3 +245,21 @@ test("words a service that is off, and reads again once it runs", async () => {
 
   expect(await screen.findByText("Signed in.")).toBeTruthy();
 });
+
+test("says Claude Code is not installed and offers no sign-in that would fail", async () => {
+  const openLink = vi.fn();
+  const core = coreOf({
+    openLink,
+    login: async () => read({ state: "notInstalled" }),
+  });
+  render(<ClaudeLogin core={core} waiting={false} always />);
+
+  await screen.findByText("Claude Code isn’t installed on this PC.");
+  expect(
+    screen.queryByRole("button", { name: "Sign in to Claude" }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Installation guide" }));
+  expect(openLink).toHaveBeenCalledWith(
+    "https://code.claude.com/docs/en/setup",
+  );
+});

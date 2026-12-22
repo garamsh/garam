@@ -95,6 +95,7 @@ func (s *service) sessionLoginLocked(harness string, bots bool) (*login, error) 
 
 // Logins lists the place's logins, sorted by harness (LOGIN-1).
 func (s *service) Logins() []v1alpha1.Login {
+	s.refreshClaudeLogin()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ageLoginsLocked()
@@ -107,6 +108,9 @@ func (s *service) Logins() []v1alpha1.Login {
 
 // Login is one login (LOGIN-1).
 func (s *service) Login(harness string) (v1alpha1.Login, error) {
+	if harness == hostworkspace.ClaudeHarness {
+		s.refreshClaudeLogin()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	l, err := s.sessionLoginLocked(harness, true)

@@ -75,6 +75,16 @@ function Engine({
   const [busy, setBusy] = useState(false);
   // The account the open sign-in is for: "new" or an account's id.
   const [signing, setSigning] = useState<string>();
+  // Whether the PC has no Claude Code to sign in with, which the Claude
+  // login above the engines says.
+  const [notInstalled, setNotInstalled] = useState(false);
+  useEffect(() => {
+    if (harness !== SIGNED_IN_HERE) return;
+    void core.login().then(
+      (next) => setNotInstalled(next.login?.state === "notInstalled"),
+      () => setNotInstalled(false),
+    );
+  }, [core, harness, place]);
 
   // Runs a call and answers why the daemon refused it, if it did.
   const run = useCallback(
@@ -111,7 +121,7 @@ function Engine({
   // A place that keeps none for the engine, or a daemon too old, shows
   // nothing for it.
   if (answer && answer.state !== "read") return null;
-  if ((!answer && !failure) || refused) return null;
+  if ((!answer && !failure) || refused || notInstalled) return null;
 
   const move = (from: number, by: number) => {
     const ids = accounts.map((a) => a.id);
@@ -217,7 +227,9 @@ function Row({
         })
       : account.state === "expired"
         ? t("aiAccounts.expired")
-        : t("aiAccounts.ready");
+        : account.state === "missing"
+          ? t("aiAccounts.missing")
+          : t("aiAccounts.ready");
   return (
     <li className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2">
       {label === undefined ? (
@@ -279,11 +291,14 @@ function Row({
         >
           {t("aiAccounts.rename")}
         </Button>
-        {signIn && account.state === "expired" && (
-          <Button variant="outline" size="sm" onClick={signIn}>
-            {t("aiAccounts.signInAgain")}
-          </Button>
-        )}
+        {signIn &&
+          (account.state === "expired" || account.state === "missing") && (
+            <Button variant="outline" size="sm" onClick={signIn}>
+              {account.state === "missing"
+                ? t("claude.signIn")
+                : t("aiAccounts.signInAgain")}
+            </Button>
+          )}
         {account.id !== "default" &&
           (removing ? (
             <>

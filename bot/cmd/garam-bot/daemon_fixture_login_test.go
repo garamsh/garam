@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"sync"
 
+	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
 	"github.com/garamsh/garam/bot/internal/daemon"
 )
@@ -37,6 +38,9 @@ func (c *fixtureClaude) SignInFolder(context.Context, string) (daemon.LoginSignI
 	c.latest = &fixtureDeviceRun{address: address, finished: make(chan error, 1), ended: make(chan struct{})}
 	return c.latest, nil
 }
+
+// Status reads no folder, so the stand-in answers unknown.
+func (c *fixtureClaude) Status(context.Context, string) string { return v1alpha1.LoginUnknown }
 
 // setURL has the next run print address (LOGIN-5).
 func (c *fixtureClaude) setURL(address string) {

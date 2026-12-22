@@ -620,6 +620,13 @@ catalog names it (ADR-0226). The token a
 sign-in makes never reaches the app: the daemon writes it to the
 place's login store (LOGIN-4, LOGIN-7, ADR 0058).
 
+- The state is the daemon's, from Claude Code's own status command
+  (LOGIN-2, interface 12 release 0.26.0). On `missing` and `expired`
+  the chat of a bot on this PC's login and these screens offer the
+  sign-in, and an account with no login is shown "Not signed in" with
+  its own button. On `notInstalled` they say Claude Code is not
+  installed, show its official installer's command and guide with a
+  "Check again" button, and offer no sign-in; the app installs nothing.
 - The dashboard shows the step "Sign in to Claude for your bots" where
   the login is anything but `loggedIn`, or where a Bot reports
   `WaitingForGateway`, and a Bot's profile shows it where that Bot

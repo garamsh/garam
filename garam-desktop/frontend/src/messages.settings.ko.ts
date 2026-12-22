@@ -267,6 +267,11 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.missing": "로그인되어 있지 않습니다.",
   "claude.expired": "로그인이 만료되었습니다.",
   "claude.uncheckedPlain": "로그인을 확인하지 못했습니다.",
+  "claude.notInstalled": "이 PC에 Claude Code가 없습니다.",
+  "claude.installRun": "터미널에서 아래 명령으로 설치한 뒤 다시 확인하세요.",
+  "claude.installCurl": "curl이 없으면 먼저 실행하세요: sudo apt install curl",
+  "claude.installGuide": "설치 안내",
+  "claude.checkAgain": "다시 확인",
   "botSignIn.title": "{bot}의 Claude 로그인",
   "botSignIn.about":
     "{bot}은(는) 자기 작업 공간에서 일하므로 Claude에도 그곳에서 로그인합니다. 로그인 정보는 작업 공간 안에만 남으며 garam은 가지고 있지 않습니다.",

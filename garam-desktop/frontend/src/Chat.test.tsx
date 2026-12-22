@@ -1214,3 +1214,37 @@ test("says in a bot's chat that its workspace is blocked where the host sandbox 
   chat(status(false));
   await screen.findByText(said);
 });
+
+test("says in a bot's chat that Claude Code is not installed, how to install it, and offers no sign-in", async () => {
+  let state = "notInstalled";
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({
+        login: async () => ({
+          state: LoginState.LoginRead,
+          login: { harness: "claude-code", state },
+          detail: "",
+        }),
+      })}
+    />,
+  );
+
+  await screen.findByText(
+    "Ada can’t answer: Claude Code isn’t installed on this PC.",
+  );
+  expect(
+    screen.getByText("curl -fsSL https://claude.ai/install.sh | bash"),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Sign in to Claude" }),
+  ).toBeNull();
+  // Once it is installed, checking again offers the sign-in.
+  state = "missing";
+  fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+  await screen.findByRole("button", { name: "Sign in to Claude" });
+});

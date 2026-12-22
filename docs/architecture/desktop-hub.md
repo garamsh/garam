@@ -732,15 +732,16 @@ hub decides is how a bot reaches them:
   accountable, the bot itself where it names no assignee. Each bot
   keeps its own drawer `.memory/<participant id>` on this PC
   (`.memory/<slug>` on the
-  platform), which only it writes and the owner reads. A write in the
-  personal Cowork that newly mentions or names a bot of this PC wakes
-  it by a chat from the writer, a bot's in its task, the owner's from
-  `CoworkService`; `MeetingWakes` sweeps the tree every 30 seconds and
-  wakes the bots a meeting names when it starts, by the owner's chat as
-  an automation fires; the platform wakes its own (ADR 0295).
+  platform), which only it writes and the owner reads. A bot's write in
+  the personal Cowork that newly mentions or names a bot of this PC
+  wakes it by a chat from the writer in its task (ADR 0295); the
+  owner's write wakes none (ADR 0377). `MeetingWakes` sweeps the tree
+  every 30 seconds and wakes the bots a meeting names when it starts,
+  by the owner's chat as an automation fires; the platform wakes its
+  own.
 - **Tasks in the Inbox are decided and not built**
   ([ADR 0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
-  The wakes on a mention and on an assignment above go with them: a
+  The wake on a bot's mention or assignment above goes with them: a
   bot looks at its tasks when its owner says so. A meeting's start and
   an automation run only a bot whose engine runs on an API key, by the
   daemon's `authKind`; one held is kept and says why. Nine task tools

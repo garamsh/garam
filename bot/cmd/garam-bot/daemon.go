@@ -350,6 +350,11 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	}
 	defer func() { _ = closeProvider() }()
 	svc.SetAccountSwitchers(switchersOf(workspaces))
+	for _, p := range workspaces {
+		if p.Guard != nil {
+			svc.SetLoginGuard(p.Guard)
+		}
+	}
 	// A Bot of a container provider signs Claude Code in inside its workspace (LOGIN-11); the
 	// host sandbox's Bots use the place's own login and have no such sign-in.
 	if inBot := slices.DeleteFunc(slices.Clone(workspaces), func(p daemon.WorkspaceProvider) bool { return p.Name == hostProvider }); len(inBot) > 0 {

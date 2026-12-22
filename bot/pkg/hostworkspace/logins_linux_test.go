@@ -74,7 +74,7 @@ func loginsConfig(t *testing.T, o owners) Config {
 }
 
 func engineSpec(harness, account string) v1alpha1.Spec {
-	labels := map[string]string{labelBotName: "a"}
+	labels := map[string]string{LabelBotName: "a"}
 	if harness != ClaudeHarness {
 		labels[HarnessLabel] = harness
 	}

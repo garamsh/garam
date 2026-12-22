@@ -83,7 +83,7 @@ func (p *Provider) gatewayBot(spec v1alpha1.Spec) string {
 		return ""
 	}
 
-	return spec.Labels[labelBotName]
+	return spec.Labels[LabelBotName]
 }
 
 // reachesLogin reports whether a workspace of spec runs on the person's login for its engine, and so

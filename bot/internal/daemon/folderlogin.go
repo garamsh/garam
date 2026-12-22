@@ -1,0 +1,146 @@
+package daemon
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
+)
+
+// folderLoginMessage is what the place's login of an engine with login folders says of itself.
+const folderLoginMessage = "the person signs in once for each account; the engine keeps the login, and the daemon reads none of it and asks the engine whose it is"
+
+// SetLoginGuard has the place's Bots run on login folders under guard, and the place serve the
+// sign-ins to them. The providers are linked after the service is made.
+func (s *service) SetLoginGuard(guard *LoginGuard) {
+	s.mu.Lock()
+	s.guard = guard
+	var harnesses []string
+	for harness := range hostworkspace.Profiles {
+		if s.accountEngine(harness) {
+			harnesses = append(harnesses, harness)
+			s.logins[harness] = &login{Login: v1alpha1.Login{Harness: harness, State: v1alpha1.LoginUnknown, Message: folderLoginMessage}}
+		}
+	}
+	s.mu.Unlock()
+	guard.needed = s.signInNeeded
+	for _, harness := range harnesses {
+		s.refreshFolderLogin(harness)
+	}
+}
+
+// signInNeeded has no Bot choose the account until the person signs in to it.
+func (s *service) signInNeeded(harness, account string) {
+	if err := s.opts.Accounts.Expire(harness, account); err != nil {
+		s.log.Warn("an account that needs a sign-in was not marked", "harness", harness, "account", account, "error", err)
+	}
+	s.refreshFolderLogin(harness)
+	s.afterAccountChange(harness)
+}
+
+// LoginWaits asks the guard about the account the Bot uses.
+func (s *service) LoginWaits(ctx context.Context, name string) string {
+	s.mu.Lock()
+	guard, account := s.guard, s.using[name]
+	bot, ok := s.botLocked(name)
+	s.mu.Unlock()
+	if guard == nil || !ok || account == "" {
+		return ""
+	}
+
+	return guard.Check(ctx, bot.Spec.Agent.Harness, account, name)
+}
+
+func (s *service) neverSignedIn(harness, account string) bool {
+	s.mu.Lock()
+	guard := s.guard
+	s.mu.Unlock()
+
+	return guard != nil && !guard.SignedInOnce(harness, account)
+}
+
+// refreshFolderLogin writes the state of the place's login of the harness from its accounts (LOGIN-2):
+// signed in where any is, expired where one was, and missing where none has been.
+func (s *service) refreshFolderLogin(harness string) {
+	list, err := s.opts.Accounts.List(harness)
+	if err != nil {
+		s.log.Warn("the accounts of an engine could not be listed", "harness", harness, "error", err)
+		return
+	}
+	state := v1alpha1.LoginMissing
+	for _, a := range list {
+		if s.neverSignedIn(harness, a.ID) {
+			continue
+		}
+		if a.State != accounts.StateExpired {
+			state = v1alpha1.LoginLoggedIn
+			break
+		}
+		state = v1alpha1.LoginExpired
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if l, ok := s.logins[harness]; ok && l.State != state {
+		l.State = state
+		s.changed(v1alpha1.ChangeLogin, harness)
+	}
+}
+
+// folderSignInLocked is the sign-in a session of an engine with login folders starts. An account made
+// for it is removed again where it does not complete. s.mu is held.
+func (s *service) folderSignInLocked(harness, account string) (func(context.Context) (LoginSignIn, error), error) {
+	store, err := s.accountsOf(harness)
+	if err != nil {
+		return nil, err
+	}
+	made := account == v1alpha1.NewAccount
+	if account == "" {
+		account = accounts.DefaultID
+	}
+	if made && harness != hostworkspace.ClaudeHarness {
+		return nil, fmt.Errorf("%w: the place keeps one account of %s", ErrInvalidRequest, harness)
+	}
+	list, err := store.List(harness)
+	if err != nil {
+		return nil, accountError(err)
+	}
+	if !made && !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == account }) {
+		return nil, fmt.Errorf("%w: the place holds no account %q of %s", ErrNotFound, account, harness)
+	}
+	guard := s.guard
+
+	return func(ctx context.Context) (LoginSignIn, error) {
+		id := account
+		if made {
+			if id, err = store.CreatePending(""); err != nil {
+				return nil, errors.New("the account could not be made")
+			}
+		}
+
+		return guard.signIn(ctx, harness, id, func(signedIn bool) error {
+			if !signedIn {
+				if made {
+					return store.Remove(harness, id)
+				}
+				return nil
+			}
+			if made {
+				if err := store.Complete(harness, id); err != nil {
+					return errors.New("the account could not be listed after its sign-in")
+				}
+			}
+			if err := store.Renewed(harness, id); err != nil {
+				return errors.New("the account could not be marked ready after its sign-in")
+			}
+			// End is called with s.mu held, and only for a sign-in that did not complete.
+			s.refreshFolderLogin(harness)
+			s.afterAccountChange(harness)
+
+			return nil
+		})
+	}, nil
+}

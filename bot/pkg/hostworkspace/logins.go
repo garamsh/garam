@@ -43,6 +43,9 @@ type Record = guest.Record
 // or a security module does not keep the mount's flag.
 var ErrFollowsLinks = errors.New("this PC cannot keep a workspace from following links in a login folder, which takes Linux 5.10 or later")
 
+// ErrNoLogin is an account with no login folder: the person has not signed in to it here.
+var ErrNoLogin = errors.New("the account has no login folder in the place")
+
 // RecordWorkdir is how a Record of the engine names the working folder dir. Two folders may have one
 // name.
 func RecordWorkdir(harness, dir string) string {
@@ -88,7 +91,7 @@ func (p *Provider) accountFolder(harness, account string) (string, error) {
 	}
 	dir := filepath.Join(p.cfg.Logins, harness, account)
 	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-		return "", fmt.Errorf("the %s account %q has no login folder in the place", harness, account)
+		return "", fmt.Errorf("%w: %s of %s", ErrNoLogin, account, harness)
 	}
 
 	return dir, nil

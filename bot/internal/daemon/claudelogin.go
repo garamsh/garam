@@ -36,6 +36,9 @@ type ClaudeSigner interface {
 // and NewAccount makes a folder first, which a sign-in that does not complete removes again. s.mu is
 // held.
 func (s *service) claudeSignInLocked(harness, account string) (func(context.Context) (LoginSignIn, error), error) {
+	if s.guard != nil {
+		return s.folderSignInLocked(harness, account)
+	}
 	store, err := s.accountsOf(harness)
 	if err != nil {
 		return nil, ErrClaudeSignIn

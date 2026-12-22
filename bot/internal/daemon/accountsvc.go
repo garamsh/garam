@@ -53,6 +53,18 @@ func (s *service) accountChoiceLocked(bot *declaration.Bot) (accounts.Choice, er
 // account the Bot uses. ID is empty where the Bot's engine is not kept as accounts. Where the engine
 // is and none is usable it answers ErrAuthExhausted with when one resumes.
 func (s *service) EngineAccount(name string) (EngineAccount, error) {
+	account, err := s.engineAccount(name)
+	if err != nil || account.ID == "" {
+		return account, err
+	}
+	if why := s.LoginWaits(context.Background(), name); why != "" {
+		return EngineAccount{Message: why}, ErrAuthExhausted
+	}
+
+	return account, nil
+}
+
+func (s *service) engineAccount(name string) (EngineAccount, error) {
 	renewed := s.renewedAccounts(name)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -125,7 +137,8 @@ func (s *service) renewedAccounts(name string) []string {
 func (s *service) accountSucceededLocked(decl *declaration.Bot, name, task string) {
 	harness := decl.Spec.Agent.Harness
 	ran, ok := s.ranOn[name]
-	if !ok || ran.task != task || !s.accountEngine(harness) {
+	// The login of a login folder a provider refused is the person's to renew (bot ADR 0109).
+	if !ok || ran.task != task || !s.accountEngine(harness) || s.opts.Accounts.LoginFolders() {
 		return
 	}
 	list, err := s.opts.Accounts.List(harness)
@@ -377,6 +390,9 @@ func (s *service) Accounts(harness string) ([]v1alpha1.Account, error) {
 		view := accountView(a)
 		if st := signedIn[a.ID]; st == v1alpha1.LoginMissing || st == v1alpha1.LoginNotInstalled {
 			view.State, view.RestUntil = v1alpha1.AccountMissing, nil
+		}
+		if a.State == accounts.StateExpired && s.neverSignedIn(harness, a.ID) {
+			view.State = v1alpha1.AccountMissing
 		}
 		out = append(out, view)
 	}

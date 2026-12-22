@@ -181,7 +181,8 @@ this PC (`RegisteredBotService`), and the bots placed on its clusters
 derived as the console derives it; each row says where the bot runs as
 a tag. A bot of this PC's profile holds its registration with the
 organization, or Register with the organization, which offers it; a
-cluster bot's profile holds its name, place and state, and Chat;
+cluster bot's profile holds its name, place and state, Chat and Check
+tasks now;
 People lists who is in it, people and bots together (the registered
 bots of this PC and the bots on its clusters, ADR-0365),
 with the person's own membership and leaving; Admin, for an owner or
@@ -224,7 +225,11 @@ A bot is talked to in Chat alone
 Its details are one profile panel (`BotProfile.tsx`), opened beside the
 chat by the bot's name in the Chat header and beside the table by a row
 of Bots: its look, name, state and where it runs; Chat, which opens its
-chat; Pause, Resume or Don't pause; in an organization's Bots, its
+chat; Check tasks now, which sends it the owner's chat with a fixed
+instruction to look at its tasks
+([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)),
+a cluster bot's profile too, and no engine's sign-in holds it back, the
+press being the owner's own; Pause, Resume or Don't pause; in an organization's Bots, its
 registration; Work (the task in hand with its steps and, beside it,
 the items its workers and subagents work on, each unfolding the tools
 it called

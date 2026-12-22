@@ -9,11 +9,15 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import { type AdminSection, OrgAdmin } from "./OrgAdmin";
-import { OrgInvitations } from "./OrgInvitations";
+import { InviteMember, OrgInvitations } from "./OrgInvitations";
 import { OrgRequests } from "./OrgRequests";
 import { stubCore } from "./stubCore";
 
 afterEach(cleanup);
+
+// What the select's list asks of jsdom, which it does not have.
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.scrollIntoView = () => {};
 
 const acme = { id: "o1", name: "Acme", joinedAt: "", registered: [] };
 
@@ -188,16 +192,32 @@ test("an invitation is made with a role, its token shown once, and revoked while
     invite,
     revokeInvitation,
   });
-  render(<OrgInvitations core={core} org="o1" />);
+  const made = vi.fn();
+  render(
+    <>
+      <InviteMember core={core} org="o1" made={made} />
+      <OrgInvitations core={core} org="o1" />
+    </>,
+  );
 
-  const list = await screen.findByRole("list");
-  expect(within(list).getByText(/^Member · expires/)).toBeDefined();
-  fireEvent.change(screen.getByLabelText("Role"), {
-    target: { value: "admin" },
+  const list = await screen.findByRole("table", {
+    name: "Pending invitations",
   });
+  expect(within(list).getByRole("cell", { name: "Member" })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Invite a member" }));
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Role" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("option", { name: "Admin" }));
   fireEvent.click(screen.getByRole("button", { name: "Invite" }));
   expect(await screen.findByText("tok-123")).toBeDefined();
   expect(invite).toHaveBeenCalledWith("o1", "admin");
+  expect(made).toHaveBeenCalledTimes(1);
+  // The token is shown once: closing the dialog drops it.
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  fireEvent.click(screen.getByRole("button", { name: "Invite a member" }));
+  expect(screen.queryByText("tok-123")).toBeNull();
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
   fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
   await waitFor(() =>
     expect(revokeInvitation).toHaveBeenCalledWith("o1", "i1"),

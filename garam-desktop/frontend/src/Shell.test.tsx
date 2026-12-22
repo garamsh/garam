@@ -479,7 +479,7 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
       ["RoadmapCowork", "true"],
       ["Rowan KimPeople", "false"],
       ["ProfileSettings", "false"],
-      ["Groups and leadsAdmin", "false"],
+      ["Groups on this PCSettings", "false"],
       ["Products", "false"],
     ]);
   });

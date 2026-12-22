@@ -73,7 +73,7 @@ test("joining an organization is in Korean", () => {
   expect(screen.getByRole("button", { name: "로그인" })).toBeTruthy();
 });
 
-test("Groups and leads is in Korean", () => {
+test("Groups on this PC is in Korean", () => {
   korean(
     <Groups
       core={
@@ -85,7 +85,7 @@ test("Groups and leads is in Korean", () => {
     />,
   );
 
-  expect(screen.getByRole("heading", { name: "그룹과 리더" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "이 PC의 그룹" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "새 그룹" })).toBeTruthy();
 });
 

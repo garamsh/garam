@@ -251,9 +251,9 @@ writing kept in the editor until the next edit tries it once more. This editor n
 longer writes the body whole, while bots, the CLI and import still do.
 
 Settings holds the person's sections (profile, AI accounts, notifications,
-look), this PC's (connectors, secrets, automations, workspaces, bot-to-bot
-limits, advanced) and, with no organization or when asked for, Join /
-Create: joining one of the account's organizations, and a link to garam.sh,
+look), this PC's (connectors, secrets, groups, automations, workspaces,
+bot-to-bot limits, advanced) and, with no organization or when asked for,
+Join / Create: joining one of the account's organizations, and a link to garam.sh,
 which makes accounts and organizations. The organization's own screens
 are its space's ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
 Bots lists in one table
@@ -270,14 +270,14 @@ People lists who is in it, people and bots together (the registered
 bots of this PC and the bots on its clusters, ADR-0365),
 with the person's own membership and leaving; Admin, for an owner or
 admin, holds an overview, members with the invitations to the
-organization, groups, bots and clusters, the requests of bots to join,
+organization, bot clusters, the requests of bots to join,
 the access log, read from the platform in one call for every registered
 bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)), and the organization's settings
 ([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
 which asks `/v1/me` and the organization's members; one the organization does
 not list, or the core could not read, is a member's. The hub holds the groups
-on this PC, under no organization, and every organization chosen shows the
-same ones. The Inbox's Notifications hold the mail an administrator sent to every
+on this PC, under no organization, so Settings holds them and no
+organization's Admin does. The Inbox's Notifications hold the mail an administrator sent to every
 member, read through `OrgMailService`, as notices that only inform, with no reply
 and no mark ([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). Admin's members lists the organization's people with their roles
 (`OrganizationService.Members`) and changes a role, removes a member or

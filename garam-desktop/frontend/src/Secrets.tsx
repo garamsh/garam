@@ -103,7 +103,7 @@ export function Secrets({
   return (
     <section aria-label={t("secrets.title")} className="flex flex-col gap-3">
       <div className="flex items-center gap-3 pt-2">
-        <h2 className="text-lg font-semibold">{t("secrets.title")}</h2>
+        <h2 className="text-sm font-semibold">{t("secrets.title")}</h2>
         {!adding && (
           <Button
             variant="outline"

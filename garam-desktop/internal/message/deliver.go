@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
@@ -81,22 +82,27 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		}
 	}
 	if !result.Ended {
-		return nil, nil
+		if result.Reason == task.Reason {
+			return nil, nil
+		}
+		return nil, s.repository.Reason(ctx, id, result.Reason)
 	}
 	state := TaskDone
 	if result.Failed {
 		state = TaskFailed
 	}
 	var reply *Message
-	if result.Text != "" {
-		m, err := s.reply(ctx, task, result.Text)
+	if result.Text != "" || result.Failed && result.Reason != "" {
+		m, err := s.reply(ctx, task, result)
 		if err != nil {
 			return nil, err
 		}
-		reply = &m
+		if m.Body != "" {
+			reply = &m
+		}
 	}
 	// The result is kept before it is taken, so none is lost.
-	kept, err := s.repository.Finish(ctx, id, state, reply)
+	kept, err := s.repository.Finish(ctx, id, state, result.Reason, reply)
 	if err != nil || !kept {
 		return nil, err
 	}
@@ -122,25 +128,39 @@ func (s *service) uploads(ctx context.Context, m Message) ([]Upload, error) {
 
 // reply is a task's result in the conversation that started it. To a
 // bot it is mail, which wakes nobody and which that conversation
-// still shows.
-func (s *service) reply(ctx context.Context, task Task, text string) (Message, error) {
+// still shows. A bot is told in it why the task failed; a person reads
+// that beside the message they sent (Entry.Reason), and so gets none
+// where the bot said nothing.
+func (s *service) reply(ctx context.Context, task Task, result Result) (Message, error) {
 	to, err := s.participants.Resolve(ctx, task.Message.Sender)
 	if err != nil {
 		return Message{}, errorx.Wrap(err, fmt.Sprintf("find the sender %q", task.Message.Sender))
 	}
-	kind := KindChat
+	kind, text := KindChat, result.Text
 	if to.Kind == participant.KindBot {
 		kind = KindMail
+		if result.Failed && result.Reason != "" {
+			text = strings.TrimSpace(text + "\n\n" + whyFailed(result.Reason))
+		}
 	}
 	m := s.message(kind, task.Bot, to.ID, text, task.Message.ID)
 	m.Chain, m.Depth, m.Result = task.Message.Chain, task.Message.Depth+1, true
 	return m, nil
 }
 
+// whyFailed says to a bot why the task it gave failed.
+func whyFailed(reason string) string {
+	if reason == ReasonSignInLost {
+		return "[The task did not finish: the login its AI account runs on ended after the task had used a tool. " +
+			"It is not run again by itself. Once the person has signed in, ask again for what is left.]"
+	}
+	return "[The task failed: " + reason + ".]"
+}
+
 // fail ends a task the daemon will not run, and answers its reason, so
 // that it is reported.
 func (s *service) fail(ctx context.Context, id string, reason error) error {
-	if _, err := s.repository.Finish(ctx, id, TaskFailed, nil); err != nil {
+	if _, err := s.repository.Finish(ctx, id, TaskFailed, "", nil); err != nil {
 		return errors.Join(reason, err)
 	}
 	return reason

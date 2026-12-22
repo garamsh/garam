@@ -222,6 +222,8 @@ type Task struct {
 	State   TaskState
 	// Started is whether the hub keeps the task's start.
 	Started bool
+	// Reason is the Result's, as the hub last kept it.
+	Reason string
 }
 
 // Entry is one message of a conversation.
@@ -230,7 +232,21 @@ type Entry struct {
 	// Task is the state of the message's task, empty for a message that
 	// wakes nobody.
 	Task TaskState `json:"task"`
+	// Reason is why the task waits or failed, in the word of the bot's
+	// daemon, ReasonSignInNeeded or ReasonSignInLost among them. A
+	// reader takes one it does not know for none.
+	Reason string `json:"reason,omitempty"`
 }
+
+// The reasons of a task that this hub tells a bot of in words.
+const (
+	// ReasonSignInNeeded is a task that waits until the person signs in
+	// to the account the bot's engine runs on.
+	ReasonSignInNeeded = "signInNeeded"
+	// ReasonSignInLost is a task that failed because that account's
+	// login ended after the task had used a tool.
+	ReasonSignInLost = "signInLost"
+)
 
 // EventKind says what happened in a conversation besides a message.
 type EventKind string
@@ -299,6 +315,9 @@ type Result struct {
 	Started time.Time
 	// Text is what the bot said in the task, empty where it said nothing.
 	Text string
+	// Reason is why the task waits or failed, in the daemon's word, and
+	// empty where it says none.
+	Reason string
 }
 
 var (

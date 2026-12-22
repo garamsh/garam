@@ -57,7 +57,7 @@ func (managerReader) Status(_ context.Context, bot botv1.Bot, running bool) botv
 		container.State.Terminated = &corev1.ContainerStateTerminated{ExitCode: 1, Message: "Stopped: the process ended."}
 	}
 	held := bot.DeepCopy()
-	setRunning(held, &corev1.Pod{Status: corev1.PodStatus{ContainerStatuses: []corev1.ContainerStatus{container}}})
+	setRunning(held, &corev1.Pod{Status: corev1.PodStatus{ContainerStatuses: []corev1.ContainerStatus{container}}}, "")
 	return held.Status
 }
 

@@ -189,7 +189,7 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result
 	} else if !metav1.IsControlledBy(pod, set) {
 		pod = nil
 	}
-	setRunning(bot, pod)
+	setRunning(bot, pod, set.Spec.Template.Annotations[annotationBotDigest])
 	return r.refresh(), r.writeBotStatus(ctx, bot)
 }
 
@@ -260,6 +260,14 @@ func (r *BotReconciler) reconcileObjects(ctx context.Context, bot *botv1.Bot, bu
 	if err != nil {
 		return nil, fmt.Errorf("render the Bot file: %w", err)
 	}
+	var binding []byte
+	if controller != nil {
+		binding = controller.file
+	}
+	digest, err := botDigest(bot, binding)
+	if err != nil {
+		return nil, fmt.Errorf("digest the Bot's files: %w", err)
+	}
 	meta := func(name string) metav1.ObjectMeta { return metav1.ObjectMeta{Name: name, Namespace: bot.Namespace} }
 	account := &corev1.ServiceAccount{ObjectMeta: meta(bot.Name)}
 	botConfig := &corev1.ConfigMap{ObjectMeta: meta(botFileConfigMapName(bot))}
@@ -288,7 +296,7 @@ func (r *BotReconciler) reconcileObjects(ctx context.Context, bot *botv1.Bot, bu
 			}
 		}})
 	}
-	objects = append(objects, owned{set, func() { r.applyStatefulSet(bot, set, bundle != "", controller, subjects) }})
+	objects = append(objects, owned{set, func() { r.applyStatefulSet(bot, set, bundle != "", controller, subjects, digest) }})
 	for _, object := range objects {
 		operation, err := controllerutil.CreateOrUpdate(ctx, r.Client, object.object, func() error {
 			object.apply()

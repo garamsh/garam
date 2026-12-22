@@ -47,8 +47,15 @@ interface Session {
   // Where the person asked to go, until what they wrote is kept, they
   // write on or they say to stay.
   leaving: { go: () => void } | null;
-  // A later opening has taken over what this one could not keep.
+  // Nothing more of this opening is written or shown: a later one took
+  // over what it could not keep, the page was lost or the port dropped.
   taken: boolean;
+  // The port refused it because the page is not the person's to reach.
+  gone: boolean;
+  // Writes what this opening holds, or tries again to.
+  keep?: () => Promise<void>;
+  // Opens the page afresh, where this opening is the one on the screen.
+  reopen?: () => void;
 }
 
 const opened = (id: string): Session => ({
@@ -64,7 +71,13 @@ const opened = (id: string): Session => ({
   trying: null,
   leaving: null,
   taken: false,
+  gone: false,
 });
+
+// Whether a refusal says the page is not there for the person, so that
+// no later try will keep what was written on it.
+const unreachable = (error: unknown) =>
+  [403, 404].includes((error as { status?: number } | null)?.status ?? 0);
 
 const applied = (page: Page, change: Change): Page => ({
   ...page,
@@ -122,7 +135,100 @@ const takeOver = (port: CoworkPort, id: string): Unkept | null => {
   return unkept(s);
 };
 
-// How long leaving a page waits for its last write.
+// The openings on the screen now.
+const onScreen = new WeakMap<CoworkPort, Set<Session>>();
+const screensOf = (port: CoworkPort) => {
+  let sessions = onScreen.get(port);
+  if (!sessions) onScreen.set(port, (sessions = new Set()));
+  return sessions;
+};
+
+// Writing that can no longer be kept, of a page the person may no longer
+// reach or that is gone, for the app to show so it can be copied.
+export interface Stranded {
+  id: string;
+  title: string;
+  blocks: Block[];
+}
+
+// What was unwritten on a page as it was taken from the screen.
+const lost = new WeakMap<CoworkPort, Map<string, Stranded>>();
+const lostOn = (port: CoworkPort) => {
+  let pages = lost.get(port);
+  if (!pages) lost.set(port, (pages = new Map()));
+  return pages;
+};
+const strand = (s: Session): Stranded | null => {
+  const was = unkept(s);
+  if (!was) return null;
+  const { title, blocks } = applied(was.base, was.change);
+  return { id: s.id, title, blocks };
+};
+const sessionsOf = (port: CoworkPort) => [
+  ...screensOf(port),
+  ...leftOn(port).values(),
+];
+
+export function stranded(port: CoworkPort): Stranded[] {
+  const out = new Map(lostOn(port));
+  for (const s of sessionsOf(port)) {
+    const found = s.gone && strand(s);
+    if (found) out.set(found.id, found);
+  }
+  return [...out.values()];
+}
+
+// Ends an opening: nothing of it is written or counted as unwritten.
+const forsake = (s: Session) => {
+  s.taken = true;
+  s.base = s.latest = null;
+  s.pending = s.out = s.found = null;
+};
+
+// The person gives up what is stranded of the page `id`. A screen that
+// still has that page open reads it again.
+export function discard(port: CoworkPort, id: string) {
+  lostOn(port).delete(id);
+  const given = sessionsOf(port).filter((s) => s.id === id);
+  given.forEach(forsake);
+  leftOn(port).delete(id);
+  for (const s of given) s.reopen?.();
+}
+
+// The port is no longer the person's: a signed-out account's. Nothing
+// it holds is written or shown again.
+export function dropAll(port: CoworkPort) {
+  for (const s of sessionsOf(port)) forsake(s);
+  leftOn(port).clear();
+  lostOn(port).clear();
+}
+
+// Whether anything written through the port is not kept.
+export const holdsAny = (port: CoworkPort): boolean =>
+  lostOn(port).size > 0 || sessionsOf(port).some((s) => !!unkept(s));
+
+// Whether the port still holds something of a page that is not kept: a
+// host opens that page again where it would otherwise forget the place.
+export const holdsUnkept = (port: CoworkPort, id: string): boolean =>
+  [...screensOf(port), ...leftOn(port).values()].some(
+    (s) => s.id === id && !!unkept(s),
+  );
+
+// Writes every edit not yet kept through `port`, of a page on the screen
+// or one left behind, and says whether all of them are now: an app asks
+// before it closes. It waits no longer than leaving a page does.
+export async function keepAll(port: CoworkPort): Promise<boolean> {
+  const held = () => sessionsOf(port).filter((s) => unkept(s));
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.all(held().map((s) => s.keep?.())),
+    new Promise((done) => (wait = setTimeout(done, LEAVE_WAIT))),
+  ]);
+  clearTimeout(wait);
+  return !holdsAny(port);
+}
+
+// How long leaving a page, or closing the app, waits for its last write.
 const LEAVE_WAIT = 3000;
 
 // A page as the person has it open, read and written through the port:
@@ -141,13 +247,15 @@ const LEAVE_WAIT = 3000;
 // An edit the port would not keep is never dropped: `leave` tries to
 // save it before the person goes elsewhere and asks where it cannot,
 // and one left behind all the same is written when its page is opened
-// again.
+// again. It is left with the port, so an app that keeps one port for as
+// long as it runs loses nothing by taking a screen down.
 export function usePage(port: CoworkPort, id: string) {
   const [page, setPage] = useState<Page | null>(null);
   const [pack, setPack] = useState<{
     id: string;
     role: Role | null;
-    shares: Grant[];
+    // Absent until they are read.
+    shares?: Grant[];
   } | null>(null);
   const [fault, setFault] = useState<{ id: string; error: Error } | null>(null);
   const [save, setSave] = useState<SaveState>("saved");
@@ -157,6 +265,8 @@ export function usePage(port: CoworkPort, id: string) {
     session: Session;
   } | null>(null);
   const ses = useRef<Session | null>(null);
+  // Counts the times what was on the screen was given up.
+  const [opening, setOpening] = useState(0);
 
   const show = useCallback((s: Session, next: Page) => {
     s.latest = next;
@@ -170,6 +280,8 @@ export function usePage(port: CoworkPort, id: string) {
   // putting that change onto it.
   const settle = useCallback(
     (s: Session, was: Unkept | null, fresh: Page) => {
+      // An answer that comes after the page was lost brings nothing back.
+      if (s.taken) return;
       s.base = fresh;
       s.pending = null;
       s.found = null;
@@ -192,7 +304,7 @@ export function usePage(port: CoworkPort, id: string) {
 
   const send = useCallback(
     async (s: Session) => {
-      while (s.pending && s.latest && !s.failed && !s.found) {
+      while (s.pending && s.latest && !s.failed && !s.found && !s.taken) {
         const change = s.pending;
         const sent = s.latest;
         s.pending = null;
@@ -204,6 +316,7 @@ export function usePage(port: CoworkPort, id: string) {
             s.arrived && s.arrived.version > next.version ? s.arrived : next;
           s.out = null;
           s.arrived = null;
+          s.gone = false;
           // What was typed while the write was out stays, over what the
           // answer holds of others' writing.
           settle(s, s.pending && { base: sent, change: s.pending }, to);
@@ -211,6 +324,7 @@ export function usePage(port: CoworkPort, id: string) {
           const was = unkept(s);
           const fresh = s.arrived;
           s.failed = refusalOf(e);
+          s.gone = unreachable(e);
           s.pending = was?.change ?? null;
           s.out = null;
           s.arrived = null;
@@ -239,7 +353,7 @@ export function usePage(port: CoworkPort, id: string) {
       s.running ??= send(s).then(() => {
         s.running = null;
         // Written after the last answer and before this.
-        if (s.pending && !s.failed && !s.found) return flush(s);
+        if (s.pending && !s.failed && !s.found && !s.taken) return flush(s);
         if (ses.current !== s) park(port, s);
         else if (!unkept(s)) depart(s);
         return undefined;
@@ -261,8 +375,10 @@ export function usePage(port: CoworkPort, id: string) {
           if (s.base && fresh.version > s.base.version)
             settle(s, unkept(s), fresh);
           s.failed = null;
+          s.gone = false;
         } catch (e) {
           s.failed = refusalOf(e);
+          s.gone = unreachable(e);
           say(s, s.failed);
           return;
         }
@@ -282,8 +398,37 @@ export function usePage(port: CoworkPort, id: string) {
   useEffect(() => {
     const s = opened(id);
     ses.current = s;
+    s.keep = () => (s.failed ? again(s) : flush(s));
+    s.reopen = () => {
+      if (ses.current !== s) return;
+      setPage(null);
+      setPack(null);
+      setFault(null);
+      setConflict(null);
+      setSave("saved");
+      setOpening((n) => n + 1);
+    };
+    screensOf(port).add(s);
     const watch = { close: () => {} };
-    Promise.all([port.getPage(id), port.roleOn(id), port.listShares(id)])
+    // Sharing may be out of reach where the page is not: the page opens,
+    // and its grants stay unread.
+    const granted = port.listShares(id).catch(() => undefined);
+    // What an earlier opening is still writing is waited for, so the
+    // page is read as that write left it.
+    const prior = leftOn(port).get(id);
+    const written = prior?.trying ?? prior?.running;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const read = () => {
+      clearTimeout(wait);
+      return Promise.all([port.getPage(id), port.roleOn(id), granted]);
+    };
+    (written
+      ? Promise.race([
+          written,
+          new Promise((done) => (wait = setTimeout(done, LEAVE_WAIT))),
+        ]).then(read)
+      : read()
+    )
       .then(([p, r, sh]) => {
         if (ses.current !== s) return;
         setPack({ id, role: r, shares: sh });
@@ -291,13 +436,29 @@ export function usePage(port: CoworkPort, id: string) {
         setSave("saved");
         settle(s, takeOver(port, id), p);
         void flush(s);
-        const live = port.openLive(id, (next) => {
-          // The person's own writing is ahead of what the server says
-          // until it has been kept.
-          if (ses.current !== s || unkept(s)) return;
-          if (s.latest && next.version < s.latest.version) return;
-          settle(s, null, next);
-        });
+        const live = port.openLive(
+          id,
+          (next) => {
+            // The person's own writing is ahead of what the server says
+            // until it has been kept.
+            if (ses.current !== s || unkept(s)) return;
+            if (s.latest && next.version < s.latest.version) return;
+            settle(s, null, next);
+          },
+          // Nothing of a page the person may no longer read stays, on the
+          // screen or waiting to be written.
+          (error) => {
+            if (ses.current !== s) return;
+            const was = strand(s);
+            if (was) lostOn(port).set(id, was);
+            forsake(s);
+            leftOn(port).delete(id);
+            setPage(null);
+            setPack(null);
+            setConflict(null);
+            setFault({ id, error });
+          },
+        );
         watch.close = live.close;
       })
       .catch((e: unknown) => {
@@ -311,13 +472,13 @@ export function usePage(port: CoworkPort, id: string) {
       ses.current = null;
       watch.close();
       setLeaving(null);
-      // A write still out goes on. One that was not kept waits, and is
-      // tried once more behind the next page.
-      if (!s.failed && !s.found) return;
+      // A write still out goes on. What is not kept waits with the port,
+      // and one that was refused is tried once more behind the next page.
       park(port, s);
-      if (s.failed) void again(s);
+      screensOf(port).delete(s);
+      if (s.failed && !s.taken) void again(s);
     };
-  }, [port, id, settle, flush, again]);
+  }, [port, id, opening, settle, flush, again]);
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -429,23 +590,28 @@ export function usePage(port: CoworkPort, id: string) {
   // Who may reach the page changes at once on the screen, and the port
   // keeps it; where the port refuses, the screen shows what the server
   // holds.
+  const mine = pack?.id === id ? pack : null;
+  const granted = (shares: Grant[] | undefined) =>
+    setPack((p) => (p && p.id === id ? { ...p, shares } : p));
+  const readShares = async () => granted(await port.listShares(id));
   const share = async (grants: Grant[]) => {
-    const set = (shares: Grant[]) =>
-      setPack((p) => (p && p.id === id ? { ...p, shares } : p));
-    set(grants);
+    // A list written over grants nobody read would drop them.
+    if (!mine?.shares) throw new Error("the grants are not read");
+    granted(grants);
     try {
       await port.setShares(id, grants);
     } catch (e) {
-      set(await port.listShares(id));
+      granted(await port.listShares(id).catch(() => undefined));
       throw e;
     }
   };
 
-  const mine = pack?.id === id ? pack : null;
   return {
     page: page?.id === id ? page : null,
     role: mine?.role ?? null,
     shares: mine?.shares ?? [],
+    sharesUnread: !!mine && !mine.shares,
+    readShares,
     fault: fault?.id === id ? fault.error : null,
     share,
     save,

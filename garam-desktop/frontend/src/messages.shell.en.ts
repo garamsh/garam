@@ -15,6 +15,16 @@ export const shellEn = {
     "{organization} has not been told who opened {name}: sending has failed {failures} times in a row ({error}). Nothing is lost; it is sent again.",
   "shell.accessTroubleFull":
     "{organization} has not been told who opened {name}, and the waiting list is full ({error}). Repeated opens are counted into one; nothing is lost.",
+  "shell.unsaved.title": "Some writing is not saved",
+  "shell.unsaved.about":
+    "Closing garam now loses what you wrote in Cowork that could not be saved.",
+  "shell.unsaved.stay": "Stay",
+  "shell.unsaved.close": "Close anyway",
+  "shell.unsaved.copy": "Copy",
+  "shell.unsaved.discard": "Discard this",
+  "shell.unsaved.signOut": "Sign out anyway",
+  "shell.unsaved.signOutAbout":
+    "Signing out loses what you wrote in an organization's Cowork that could not be saved.",
   "shell.undoFailed": "Couldn’t undo: {reason}",
   "shell.checkFailedTitle": "Couldn’t check the bots on this PC",
   "shell.checkFailedNow": "Couldn’t check just now: {reason}",
@@ -93,6 +103,8 @@ export const shellEn = {
   "error.engine.unknown_model": "The engine doesn’t offer that model.",
   "error.permission.action": "There is no such action.",
   "error.permission.limit": "A limit can’t be below zero.",
+  "error.server.unsupported":
+    "The server does not have this yet. It may need an update.",
   "error.update.unreadable":
     "Couldn’t read the list of releases from garam.sh. Try again later.",
   "error.secret.no_keyring":
@@ -142,6 +154,7 @@ export const shellEn = {
     "A drawer cannot move into itself or into what it holds.",
   "error.cowork.field":
     "A drawer has at most 30 fields, each with its own name and a kind; a choice field needs its options.",
+  "error.cowork.stale": "This page changed since you read it.",
   "error.cowork.schedule":
     "A schedule has a start, an end not before it and at most {max} attendees, each once.",
   "error.cowork.room":

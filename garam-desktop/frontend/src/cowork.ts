@@ -1,4 +1,6 @@
 import {
+  ClosingService,
+  CoworkPageService,
   CoworkRoomService,
   CoworkService,
   CoworkShareService,
@@ -11,6 +13,7 @@ import { Events } from "@wailsio/runtime";
 
 import { type LiveCalls, type LiveEditor, openLive } from "./liveEditor";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import type { Sheet } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 
 // The types of what the Cowork takes and answers are generated from the
@@ -47,6 +50,9 @@ export type ShareDraft = document.ShareDraft;
 export type ShareRecipient = document.Recipient;
 export type PageComment = document.Comment;
 export type ExportFile = document.ExportFile;
+export type StoredPage = document.CoworkPage;
+export type StoredVersion = document.CoworkPageVersion;
+export type { Sheet };
 
 // What the core tells the page of a stream it follows.
 const COWORK_LIVE_UPDATE = "cowork-live-update";
@@ -62,6 +68,8 @@ export const MAX_DEPTH = 3;
 // kept on this PC, or an organization's, kept on its server.
 export interface CoworkSpace {
   storage: "pc" | "server";
+  // The pages by ID, which the shared screens read and write.
+  pages: CoworkPages;
   // Every node outside the trash and the bots' memory, without bodies.
   tree: () => Promise<CoworkNode[]>;
   children: (parent: string) => Promise<CoworkNode[]>;
@@ -123,6 +131,85 @@ export interface CoworkSpace {
   askBot?: (bot: string, id: string, question: string) => Promise<void>;
 }
 
+// The page family of one space (ADR-0363), as the core answers it.
+export interface CoworkPages {
+  // Every page outside the trash, or those in it, without bodies.
+  list: (trashed: boolean) => Promise<StoredPage[]>;
+  get: (id: string) => Promise<StoredPage>;
+  create: (parent: string, after: string) => Promise<StoredPage>;
+  // A null title or body is left as it is.
+  change: (
+    id: string,
+    edit: { title: string | null; body: string | null; version: number },
+  ) => Promise<StoredPage>;
+  setValues: (
+    id: string,
+    values: Record<string, unknown>,
+  ) => Promise<StoredPage>;
+  setSheet: (id: string, sheet: Sheet, version: number) => Promise<StoredPage>;
+  move: (id: string, parent: string, after: string) => Promise<StoredPage>;
+  trash: (id: string) => Promise<void>;
+  restore: (id: string) => Promise<void>;
+  // Deletes a page in the trash for good.
+  purge: (id: string) => Promise<void>;
+  versions: (id: string) => Promise<StoredVersion[]>;
+  nameVersion: (id: string, version: number, name: string) => Promise<void>;
+  revert: (id: string, version: number, under: boolean) => Promise<StoredPage>;
+  takeBack: (id: string, who: string, since: number) => Promise<StoredPage>;
+  queryView: (id: string, layout: string) => Promise<StoredPage[]>;
+  // Tells of what others and bots write to a page until the returned
+  // function is called.
+  watch: (id: string, changed: () => void) => () => void;
+  // What is wrong with the person's own Cowork; both empty elsewhere.
+  notices: () => Promise<{ notice: string; damaged: string }>;
+}
+
+// The page calls every space answers the same way.
+const pagesOf = (space: string) => ({
+  list: async (trashed: boolean) =>
+    (await CoworkPageService.Pages(space, trashed)) ?? [],
+  get: async (id: string) => await CoworkPageService.Page(space, id),
+  create: async (parent: string, after: string) =>
+    await CoworkPageService.Create(space, parent, after),
+  change: async (
+    id: string,
+    edit: { title: string | null; body: string | null; version: number },
+  ) => await CoworkPageService.Change(space, id, edit),
+  setValues: async (id: string, values: Record<string, unknown>) =>
+    await CoworkPageService.SetValues(space, id, values),
+  setSheet: async (id: string, sheet: Sheet, version: number) =>
+    await CoworkPageService.SetSheet(space, id, sheet, version),
+  move: async (id: string, parent: string, after: string) =>
+    await CoworkPageService.Move(space, id, parent, after),
+  trash: async (id: string) => await CoworkPageService.Trash(space, id),
+  restore: async (id: string) => await CoworkPageService.Restore(space, id),
+  versions: async (id: string) =>
+    (await CoworkPageService.Versions(space, id)) ?? [],
+  nameVersion: async (id: string, version: number, name: string) =>
+    await CoworkPageService.NameVersion(space, id, version, name),
+  revert: async (id: string, version: number, under: boolean) =>
+    await CoworkPageService.Revert(space, id, version, under),
+  takeBack: async (id: string, who: string, since: number) =>
+    await CoworkPageService.TakeBack(space, id, who, since),
+  queryView: async (id: string, layout: string) =>
+    (await CoworkPageService.QueryView(
+      space,
+      id,
+      layout as Parameters<typeof CoworkPageService.QueryView>[2],
+    )) ?? [],
+});
+
+const personalPages: CoworkPages = {
+  ...pagesOf(""),
+  purge: async (id) => await CoworkPageService.Purge(id),
+  watch: (id, changed) =>
+    Events.On("cowork-changed", (event) => {
+      const node = (event.data as { node?: string } | undefined)?.node;
+      if (!id || !node || node === id) changed();
+    }),
+  notices: async () => await CoworkPageService.Notices(),
+};
+
 // A bot of this PC a page is asked about.
 export interface AskableBot {
   id: string;
@@ -144,6 +231,7 @@ const pinsOf = (space: string) => ({
 
 const personal: CoworkSpace = {
   storage: "pc",
+  pages: personalPages,
   tree: async () => (await CoworkService.CoworkTree()) ?? [],
   children: async (parent) =>
     (await CoworkService.CoworkChildren(parent)) ?? [],
@@ -214,8 +302,37 @@ const liveCalls: LiveCalls = {
     ),
 };
 
+const orgPages = (org: string): CoworkPages => ({
+  ...pagesOf(org),
+  purge: async (id) => await OrgCoworkService.Purge(org, id),
+  // Others' writing reaches an organization's page over its live
+  // document; a page the platform does not edit live is read again only
+  // as the person returns to it.
+  watch: (id, changed) => {
+    let closed = false;
+    let editor: LiveEditor | undefined;
+    openLive(liveCalls, org, id).then(
+      (opened) => {
+        if (closed) {
+          void opened.leave();
+          return;
+        }
+        editor = opened;
+        opened.onRemote(() => changed());
+      },
+      () => undefined,
+    );
+    return () => {
+      closed = true;
+      void editor?.leave();
+    };
+  },
+  notices: async () => ({ notice: "", damaged: "" }),
+});
+
 const organization = (org: string): CoworkSpace => ({
   storage: "server",
+  pages: orgPages(org),
   live: (id) => openLive(liveCalls, org, id),
   tree: async () => (await OrgCoworkService.Tree(org)) ?? [],
   children: async (parent) =>
@@ -258,6 +375,27 @@ const organization = (org: string): CoworkSpace => ({
     await DocumentAskService.AskAboutOrgPage(org, bot, id, question);
   },
 });
+
+// The event the core sends when the app is asked to close.
+const APP_CLOSING = "app-closing";
+
+// What the page asks of the core about closing the app, which waits on
+// what Cowork has not kept.
+export const closingCore = {
+  // Calls ask when the app is asked to close: the core then holds it
+  // open until it is told to close, or that the person stays. A quiet
+  // ask is a signalled quit, which nothing holds and no person is asked.
+  onClosing: (ask: (quiet: boolean) => void) => {
+    const off = Events.On(APP_CLOSING, (event) => ask(event.data === true));
+    void ClosingService.Watch();
+    return off;
+  },
+  closingHeard: async () => await ClosingService.Heard(),
+  closingStay: async () => await ClosingService.Stay(),
+  close: async () => await ClosingService.Close(),
+};
+
+export type ClosingCore = typeof closingCore;
 
 // What the page asks of the core about a space's Cowork: the person's
 // own space is the empty id.

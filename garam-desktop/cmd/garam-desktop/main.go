@@ -12,11 +12,14 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"os/signal"
 	"os/user"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/garam-desktop/frontend"
@@ -98,7 +101,14 @@ func main() {
 	if hub.Apps != nil {
 		hooks.Disconnected = hub.Apps.Unbind
 	}
+	coworkNodes := app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
+		wails.Event.Emit(event, data)
+		if event == app.CoworkChanged {
+			shareSync.Touch()
+		}
+	})
 	accountService := app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks)
+	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() })
 	wails = application.New(application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -107,6 +117,10 @@ func main() {
 		// A coded error reaches the page as its code, which the page words
 		// in the person's language.
 		MarshalError: app.MarshalError,
+		// Signals are taken below, where no person is asked.
+		DisableDefaultSignalHandler: true,
+		// A quit that closes no window first is held the same way.
+		ShouldQuit: func() bool { return !closing.Hold() },
 		Services: []application.Service{
 			application.NewService(app.NewPlaceService(local, personalBots)),
 			application.NewService(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
@@ -133,12 +147,8 @@ func main() {
 			application.NewService(&repair{participants: hub.Participants}),
 			application.NewService(app.NewAutomationService(hub.Automations, automations)),
 			application.NewService(app.NewDocumentService(hub.Documents)),
-			application.NewService(app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
-				wails.Event.Emit(event, data)
-				if event == app.CoworkChanged {
-					shareSync.Touch()
-				}
-			})),
+			application.NewService(coworkNodes),
+			application.NewService(app.NewCoworkPageService(cowork, signedIn, coworkNodes)),
 			application.NewService(shares),
 			application.NewService(&coworkShares{sync: shareSync}),
 			application.NewService(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
@@ -161,12 +171,25 @@ func main() {
 			application.NewService(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders())),
 			application.NewService(botNotes),
+			application.NewService(closing),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),
 		},
 	})
 	window = wails.Window.NewWithOptions(windowOptions())
+	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if closing.Hold() {
+			e.Cancel()
+		}
+	})
+	signals := make(chan os.Signal, 2)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	go func() {
+		for range signals {
+			closing.Signal()
+		}
+	}()
 	if hub.Tasks != nil {
 		// A task's move changes its page, so the screens read it again.
 		hub.Tasks.OnChanged(func(page string) {

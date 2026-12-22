@@ -297,7 +297,8 @@ func split(p string) (string, string) {
 // pageOf is the page a node is: n's parent, or where it was before the
 // trash, and its sheet and values keyed by IDs.
 func (s *Store) pageOf(n document.Node) (page.Page, error) {
-	p, existed := s.pages[n.ID]
+	old, existed := s.pages[n.ID]
+	p := old
 	p.ID = n.ID
 	switch {
 	case n.Reserved != "":
@@ -321,46 +322,56 @@ func (s *Store) pageOf(n document.Node) (page.Page, error) {
 		if !ok {
 			return page.Page{}, document.ErrUnknownPath
 		}
+		// Two pages may share a title, so a page that has not moved
+		// keeps the parent it has rather than the first of that name.
+		if existed && p.TrashedAt == nil && s.pathOf(p.Parent) == n.Parent {
+			id = p.Parent
+		}
 		p.Parent, p.TrashedAt = id, nil
 	}
 	if !existed {
 		p.Position = len(s.childIDs(p.Parent)) + 1
 	}
-	values, err := valuesFor(n.Properties, s.sheetOf(p.Parent))
+	// A node says less than its page holds, so only what differs from
+	// what the page projects as now is written.
+	var was document.Node
+	if existed {
+		was = s.nodeOf(old)
+	}
+	moved := !existed || p.Parent != old.Parent
+	// The trash takes a node's properties away and a restore brings back
+	// what its drawer holds of them; the page keeps its values through both.
+	trashing := !moved && (old.TrashedAt != nil || p.TrashedAt != nil)
+	values, err := s.valuesAfter(p, was, n, moved, trashing)
 	if err != nil {
 		return page.Page{}, err
-	}
-	itemValues(values, n.Schedule, n.Todo)
-	// A node carries no task's own values, so they stay as the page holds
-	// them, and so do a task's on a node that is no to-do.
-	kept := []cowork.PropertyID{cowork.PropertyNext, cowork.PropertyRequestedBy, cowork.PropertyOrigin}
-	if n.Todo == nil {
-		kept = append(kept, cowork.PropertyStatus, cowork.PropertyAssignee, cowork.PropertyAccountable, cowork.PropertyDue)
-	}
-	for _, id := range kept {
-		if v, ok := p.Properties[id]; ok {
-			values[id] = v
-		}
 	}
 	p.Kind, p.Reserved = kindOf(n.Type), string(n.Reserved)
 	p.Title, p.Body, p.Properties = n.Name, n.Body, values
 	p.Extra = maps.Clone(p.Extra)
-	if n.Type == document.NodeDrawer && n.Drawer != nil {
-		sheet := newSheet(*n.Drawer, p.Sheet)
-		p.Sheet = &sheet
-		p.Extra = drawerExtra(p.Extra, *n.Drawer)
-	} else {
+	switch {
+	case n.Type == document.NodeDrawer && n.Drawer != nil:
+		if was.Type != document.NodeDrawer || !same(n.Drawer, was.Drawer) {
+			sheet := newSheet(*n.Drawer, p.Sheet)
+			p.Sheet = &sheet
+			p.Extra = drawerExtra(p.Extra, *n.Drawer)
+		}
+	case !existed || was.Type == document.NodeDrawer:
 		p.Sheet = nil
 	}
-	p.Runs = nil
-	if n.Todo != nil {
-		for _, r := range n.Todo.Runs {
-			p.Runs = append(p.Runs, page.Run{Bot: r.Bot, At: r.At, Outcome: string(r.Outcome), Note: r.Note})
+	if !existed || !same(n.Todo, was.Todo) {
+		p.Runs = nil
+		if n.Todo != nil {
+			for _, r := range n.Todo.Runs {
+				p.Runs = append(p.Runs, page.Run{Bot: r.Bot, At: r.At, Outcome: string(r.Outcome), Note: r.Note})
+			}
 		}
 	}
-	p.File = nil
-	if n.File != nil {
-		p.File = &page.FileInfo{MediaType: n.File.MediaType, Bytes: n.File.Bytes}
+	if !existed || !same(n.File, was.File) {
+		p.File = nil
+		if n.File != nil {
+			p.File = &page.FileInfo{MediaType: n.File.MediaType, Bytes: n.File.Bytes}
+		}
 	}
 	p.Author, p.Editor, p.Version, p.CreatedAt, p.ChangedAt = n.Author, n.Editor, n.Version, n.CreatedAt, n.ChangedAt
 	return p, nil

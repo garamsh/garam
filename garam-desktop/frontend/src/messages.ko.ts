@@ -1,3 +1,5 @@
+import { prefixed } from "./prefixed";
+import { coworkWordsKo } from "./messages.coworkUi.ko";
 import { botsKo } from "./messages.bots.ko";
 import { chatKo } from "./messages.chat.ko";
 import { canvasKo } from "./messages.canvas.ko";
@@ -323,4 +325,5 @@ export const ko: Record<Word, string> = {
   ...shellKo,
   ...orgKo,
   ...coworkKo,
+  ...prefixed("cowork.ui.", coworkWordsKo),
 };

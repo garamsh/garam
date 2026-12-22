@@ -214,6 +214,15 @@ export interface CoworkFile {
 }
 
 /**
+ * CoworkNotices are what the person is told of their own Cowork: why
+ * old notes cannot be opened, and which files are damaged.
+ */
+export interface CoworkNotices {
+    "notice": string;
+    "damaged": string;
+}
+
+/**
  * DaemonAdmit is the answer of an admit.
  */
 export interface DaemonAdmit {

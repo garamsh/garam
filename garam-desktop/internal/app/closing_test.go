@@ -1,0 +1,55 @@
+package app_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/garamsh/garam/garam-desktop/internal/app"
+)
+
+func TestClosingService_HoldsUntilThePageSaysToClose(t *testing.T) {
+	asked, quit := 0, 0
+	s := app.NewClosingService(func(bool) { asked++ }, func() { quit++ })
+	assert.False(t, s.Hold(), "a page that does not listen holds nothing open")
+
+	s.Watch()
+	assert.True(t, s.Hold())
+	s.Heard()
+	assert.True(t, s.Hold(), "a page asking the person stays open")
+	s.Heard()
+	s.Stay()
+	assert.True(t, s.Hold(), "staying leaves the next attempt held too")
+	s.Heard()
+	s.Close()
+
+	assert.False(t, s.Hold())
+	assert.Equal(t, 3, asked)
+	assert.Equal(t, 1, quit)
+}
+
+func TestClosingService_APageThatDoesNotAnswerIsNotWaitedFor(t *testing.T) {
+	s := app.NewClosingService(func(bool) {}, func() {})
+	s.Watch()
+
+	assert.True(t, s.Hold())
+	assert.False(t, s.Hold())
+}
+
+func TestClosingService_ASignalAsksThePageQuietlyAndIsNotHeld(t *testing.T) {
+	var quiet []bool
+	quit := 0
+	s := app.NewClosingService(func(q bool) { quiet = append(quiet, q) }, func() { quit++ })
+	s.Watch()
+	assert.True(t, s.Hold())
+	s.Heard()
+	s.Stay()
+
+	s.Signal()
+
+	assert.Equal(t, []bool{false, true}, quiet)
+	assert.False(t, s.Hold(), "nothing holds a signalled quit")
+	assert.Zero(t, quit, "the page is given time to write")
+	s.Signal()
+	assert.Equal(t, 1, quit, "a second signal waits for nothing")
+}

@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as json$0 from "../../../../../../encoding/json/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as cowork$0 from "../../../lib/cowork/models.js";
 
 /**
@@ -26,6 +29,63 @@ export interface Comment {
     "bot": boolean;
     "body": string;
     "at": string;
+}
+
+/**
+ * CoworkPage is one page.
+ */
+export interface CoworkPage {
+    "id": string;
+    "parent"?: string;
+    "title": string;
+
+    /**
+     * Body is nil where the answer carries none, as a list's does; a
+     * page answered whole says an empty one.
+     */
+    "body"?: string | null;
+    "kind": cowork$0.PageKind;
+    "properties": { [_ in string]?: json$0.RawMessage } | null;
+    "sheet": cowork$0.Sheet;
+
+    /**
+     * Order is the place among the pages beside it, from 1.
+     */
+    "order": number;
+    "editor": string;
+    "changedAt": string;
+    "version": number;
+    "trashedAt"?: string | null;
+
+    /**
+     * Role is what the person may do here: view, comment, edit or
+     * manage.
+     */
+    "role": string;
+}
+
+/**
+ * CoworkPageEdit is a change of a page's title, its body or both, over
+ * the version it was written over.
+ */
+export interface CoworkPageEdit {
+    "title": string | null;
+    "body": string | null;
+    "version": number;
+}
+
+/**
+ * CoworkPageVersion is a page as one version left it.
+ */
+export interface CoworkPageVersion {
+    "version": number;
+    "at": string;
+    "editor": string;
+    "authors": string[] | null;
+    "name"?: string;
+    "title": string;
+    "body"?: string | null;
+    "properties": { [_ in string]?: json$0.RawMessage } | null;
 }
 
 /**
@@ -484,8 +544,10 @@ export interface ShareDraft {
 }
 
 /**
- * ShareRole is what a recipient may do with a shared page: comment
- * reads and comments, edit also changes the body.
+ * ShareRole is what a recipient may do with a shared page, each holding
+ * what the one before it does: view reads, comment also comments, edit
+ * also changes the body and manage also shares it. A copy of a personal
+ * page is shared to comment or edit alone.
  */
 export enum ShareRole {
     /**
@@ -496,8 +558,10 @@ export enum ShareRole {
     /**
      * The roles of a recipient.
      */
+    RoleView = "view",
     RoleComment = "comment",
     RoleEdit = "edit",
+    RoleManage = "manage",
 };
 
 /**

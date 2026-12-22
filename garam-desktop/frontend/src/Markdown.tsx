@@ -1,9 +1,10 @@
 import type { Reference } from "@garam/design/lib/references";
 import { Check, Copy } from "lucide-react";
 import { Lexer, type Token, type Tokens } from "marked";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 
 import { useT } from "./i18n";
+import { LinkOpener } from "./linkOpener";
 
 // Draws a Cowork reference (ADR-0298) as a chip.
 type Chip = (reference: Reference) => ReactNode;
@@ -45,6 +46,35 @@ const referenceOf = (link: Tokens.Link): Reference | undefined => {
 // Only these reach an href; any other scheme is shown as plain text.
 const linkable = (href: string) => /^(https?:|mailto:)/i.test(href.trim());
 
+// A link that leaves the app. The words are whoever wrote the body's, so
+// where they are not the address itself, the link says where it goes.
+function Outside({
+  href,
+  text,
+  children,
+}: {
+  href: string;
+  text: string;
+  children: ReactNode;
+}) {
+  const open = useContext(LinkOpener);
+  const spelled = [text, `mailto:${text}`, `http://${text}`].includes(href);
+  return (
+    <a
+      href={href}
+      title={spelled ? undefined : href}
+      rel="noopener noreferrer"
+      className="underline underline-offset-2"
+      onClick={(event) => {
+        event.preventDefault();
+        open(href.trim());
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 function inline(tokens: Token[] | undefined, chip?: Chip): ReactNode[] {
   return (tokens ?? []).map((token, index) => {
     switch (token.type) {
@@ -67,15 +97,9 @@ function inline(tokens: Token[] | undefined, chip?: Chip): ReactNode[] {
         const reference = chip && referenceOf(link);
         if (reference) return <span key={index}>{chip(reference)}</span>;
         return linkable(link.href) ? (
-          <a
-            key={index}
-            href={link.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline underline-offset-2"
-          >
+          <Outside key={index} href={link.href} text={link.text}>
             {inline(link.tokens, chip)}
-          </a>
+          </Outside>
         ) : (
           <span key={index}>{inline(link.tokens, chip)}</span>
         );

@@ -233,6 +233,7 @@ test("says how to get a first bot where the place holds none", async () => {
 
 test("says who is signed in and where, in the account menu", async () => {
   const me = async () => ({
+    id: "grn:user:sam",
     name: "sam",
     orgs: [
       { id: "o1", name: "Acme" },

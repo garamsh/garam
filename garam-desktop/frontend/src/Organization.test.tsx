@@ -68,7 +68,7 @@ function show(
         changed={changed}
         account={{
           signedIn: true,
-          person: { name: "Sam", orgs: [] },
+          person: { id: "grn:user:sam", name: "Sam", orgs: [] },
           signIn: () => {},
           signOut: () => {},
           rename: async () => {},

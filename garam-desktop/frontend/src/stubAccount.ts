@@ -22,7 +22,7 @@ export const stubAccount: Pick<
   finishSignIn: async () => {},
   signOut: async () => {},
   disconnectDevice: async () => ({ revoked: true }),
-  me: async () => ({ name: "sam", orgs: [] }),
+  me: async () => ({ id: "grn:user:sam", name: "sam", orgs: [] }),
   rename: async (name) => name.trim(),
   language: async () => "system",
   setLanguage: async (language) => language,

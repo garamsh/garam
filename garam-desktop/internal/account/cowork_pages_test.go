@@ -1,0 +1,62 @@
+package account_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+func TestOrgPages_WalksEveryLevelAndLeavesTheReservedOut(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	pages, err := c.OrgPages(t.Context(), "acme", false)
+
+	require.NoError(t, err)
+	got := []string{}
+	for _, p := range pages {
+		got = append(got, p.Parent+"/"+p.Title)
+	}
+	assert.Equal(t, []string{"/Plans", "/Notes", "a/Q1"}, got)
+	assert.Equal(t, []int{1, 2, 1}, []int{pages[0].Order, pages[1].Order, pages[2].Order})
+	assert.Equal(t, "edit", pages[0].Role)
+	assert.Nil(t, pages[0].Body, "a list asked for no bodies")
+}
+
+func TestOrgChangePage_NamesTheVersionItWritesOver(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+	title := "Plans 2"
+
+	p, err := c.OrgChangePage(t.Context(), "acme", "a", document.CoworkPageEdit{Title: &title, Version: 3})
+
+	require.NoError(t, err)
+	assert.Equal(t, "Plans 2", p.Title)
+	require.NotNil(t, p.Body, "a page answered whole has a body, if an empty one")
+	assert.Empty(t, *p.Body)
+	assert.JSONEq(t, `{"title":"Plans 2","version":3}`, api.changed)
+}
+
+func TestOrgTrashPage_ReadsARefusal(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	assert.Error(t, c.OrgTrashPage(t.Context(), "acme", "a"))
+}
+
+// A server without the route says nothing to read: the person is told so,
+// and it is not taken for the network being down.
+func TestOrgRestorePage_ReadsABare404AsAServerWithoutTheRoute(t *testing.T) {
+	api := &coworkAPI{bare: true}
+	c := api.client(t)
+
+	err := c.OrgRestorePage(t.Context(), "acme", "a")
+
+	code, _, _ := errorx.CodeOf(err)
+	assert.Equal(t, "server.unsupported", code, "%v", err)
+	assert.False(t, errorx.IsKind(err, errorx.KindUnavailable))
+}

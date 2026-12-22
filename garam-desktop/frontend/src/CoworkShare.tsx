@@ -5,15 +5,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@garam/design/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@garam/design/ui/dropdown-menu";
 import { Input } from "@garam/design/ui/input";
-import { EllipsisIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -23,18 +15,16 @@ import {
   MEMORY,
   NodeType,
   type PageSharing,
-  ShareRole,
-  type ShareDraft,
   TRASH,
 } from "./cowork";
-import { AskDialog } from "./CoworkAsk";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
 
-// A page's Share, Publish and Export (mockup 14, screen 09; ADR-0299):
-// a page, a schedule or a to-do outside the trash and the bots' memory
-// is shared with people and bots, an organization's is published at a
-// public link, and any is exported to Markdown, PDF or HTML.
+// A page's Publish, Export and comments (mockup 14, screen 09;
+// ADR-0299): a page, a schedule or a to-do outside the trash and the
+// bots' memory takes comments, an organization's is published at a
+// public link, and any is exported to Markdown, PDF or HTML. Who a page
+// is shared with is the shared screens' Share.
 
 // Whether a node is a page a bot is asked about: a page outside the
 // trash and the bots' memory (ADR-0319).
@@ -50,9 +40,6 @@ export const shareable = (n: CoworkNode) =>
   n.path !== TRASH &&
   !n.path.startsWith(`${MEMORY}/`) &&
   n.path !== MEMORY;
-
-const input =
-  "h-8 rounded-md border bg-background px-2 text-sm disabled:opacity-50";
 
 // Hands an exported file to the person as a download.
 function save(name: string, mediaType: string, content: string) {
@@ -81,22 +68,18 @@ function print(html: string) {
   document.body.appendChild(frame);
 }
 
-export function PageActions({
+// The three formats a page is exported to.
+export function ExportDialog({
   cowork,
   node,
-  sharing,
-  changed,
+  close,
 }: {
   cowork: CoworkSpace;
   node: CoworkNode;
-  // Absent until read, or where it could not be read.
-  sharing?: PageSharing;
-  changed: (sharing: PageSharing) => void;
+  close: () => void;
 }) {
   const t = useT();
-  const [open, setOpen] = useState<"share" | "publish" | "ask">();
   const [failure, setFailure] = useState<string>();
-  const [asked, setAsked] = useState<string>();
   const exportAs = async (format: "markdown" | "pdf" | "html") => {
     setFailure(undefined);
     try {
@@ -108,257 +91,36 @@ export function PageActions({
       );
       if (format === "pdf") print(file.content);
       else save(file.name, file.mediaType, file.content);
+      close();
     } catch (error) {
       setFailure(message(error, t));
     }
   };
   return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex items-center gap-2">
-        {askable(node) && cowork.askBot && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setAsked(undefined);
-              setOpen("ask");
-            }}
-          >
-            {t("cowork.ask")}
-          </Button>
-        )}
-        {shareable(node) && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!sharing}
-            onClick={() => setOpen("share")}
-          >
-            {t("cowork.share")}
-          </Button>
-        )}
-        {shareable(node) && cowork.publish && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!sharing}
-            onClick={() => setOpen("publish")}
-          >
-            {sharing?.publicLink ? t("cowork.published") : t("cowork.publish")}
-          </Button>
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={t("cowork.exportNamed", { name: node.name })}
-            title={t("cowork.exportNamed", { name: node.name })}
-            className="grid size-8 place-items-center rounded-md hover:bg-accent"
-          >
-            <EllipsisIcon aria-hidden className="size-4" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>{t("cowork.export")}</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => void exportAs("markdown")}>
-              {t("cowork.export.markdown")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void exportAs("pdf")}>
-              {t("cowork.export.pdf")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void exportAs("html")}>
-              {t("cowork.export.html")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          {failure}
-        </p>
-      )}
-      {asked && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {asked}
-        </p>
-      )}
-      {open === "ask" && (
-        <AskDialog
-          cowork={cowork}
-          node={node}
-          sent={(bot) =>
-            setAsked(t("cowork.asked", { name: bot.name || bot.id }))
-          }
-          close={() => setOpen(undefined)}
-        />
-      )}
-      {open === "share" && sharing && (
-        <ShareDialog
-          cowork={cowork}
-          node={node}
-          sharing={sharing}
-          changed={changed}
-          close={() => setOpen(undefined)}
-        />
-      )}
-      {open === "publish" && sharing && cowork.publish && (
-        <PublishDialog
-          cowork={cowork}
-          node={node}
-          sharing={sharing}
-          changed={changed}
-          close={() => setOpen(undefined)}
-        />
-      )}
-    </div>
-  );
-}
-
-function ShareDialog({
-  cowork,
-  node,
-  sharing,
-  changed,
-  close,
-}: {
-  cowork: CoworkSpace;
-  node: CoworkNode;
-  sharing: PageSharing;
-  changed: (sharing: PageSharing) => void;
-  close: () => void;
-}) {
-  const t = useT();
-  const recipients = sharing.recipients ?? [];
-  const [drafts, setDrafts] = useState<ShareDraft[]>(
-    (sharing.shares ?? []).map((s) => ({
-      recipient: s.recipient,
-      role: s.role,
-    })),
-  );
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string>();
-  const nameOf = (id: string) =>
-    recipients.find((r) => r.id === id)?.name ||
-    sharing.shares?.find((s) => s.recipient === id)?.name ||
-    id;
-  const others = recipients.filter(
-    (r) => !drafts.some((d) => d.recipient === r.id),
-  );
-  const personal = cowork.storage === "pc";
-  return (
     <Dialog open onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-md gap-3">
-        <DialogTitle>{t("cowork.shareTitle", { name: node.name })}</DialogTitle>
-        <DialogDescription>
-          {personal ? t("cowork.shareCopy") : t("cowork.shareOrg")}
+        <DialogTitle>
+          {t("cowork.exportNamed", { name: node.name })}
+        </DialogTitle>
+        <DialogDescription className="sr-only">
+          {t("cowork.export")}
         </DialogDescription>
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setBusy(true);
-            setFailure(undefined);
-            cowork
-              .setShares(node.id, drafts)
-              .then(
-                (answer) => {
-                  changed(answer);
-                  close();
-                },
-                (error) => setFailure(message(error, t)),
-              )
-              .finally(() => setBusy(false));
-          }}
-        >
-          {drafts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("cowork.shareNone")}
-            </p>
-          ) : (
-            <ul
-              aria-label={t("cowork.sharedWith")}
-              className="flex flex-col gap-1"
+        <div className="flex flex-col items-start gap-1">
+          {(["markdown", "pdf", "html"] as const).map((format) => (
+            <Button
+              key={format}
+              variant="ghost"
+              onClick={() => void exportAs(format)}
             >
-              {drafts.map((d) => (
-                <li
-                  key={d.recipient}
-                  className="flex items-center gap-2 text-sm"
-                >
-                  <span className="flex-1 truncate">{nameOf(d.recipient)}</span>
-                  <select
-                    aria-label={t("cowork.shareRole", {
-                      name: nameOf(d.recipient),
-                    })}
-                    value={d.role || ShareRole.RoleComment}
-                    onChange={(e) =>
-                      setDrafts((was) =>
-                        was.map((one) =>
-                          one.recipient === d.recipient
-                            ? { ...one, role: e.target.value as ShareRole }
-                            : one,
-                        ),
-                      )
-                    }
-                    className={input}
-                  >
-                    <option value={ShareRole.RoleComment}>
-                      {t("cowork.shareRole.comment")}
-                    </option>
-                    <option value={ShareRole.RoleEdit}>
-                      {t("cowork.shareRole.edit")}
-                    </option>
-                  </select>
-                  <button
-                    type="button"
-                    aria-label={t("cowork.shareRemove", {
-                      name: nameOf(d.recipient),
-                    })}
-                    onClick={() =>
-                      setDrafts((was) =>
-                        was.filter((one) => one.recipient !== d.recipient),
-                      )
-                    }
-                    className="grid size-6 place-items-center rounded hover:bg-accent"
-                  >
-                    <XIcon aria-hidden className="size-3" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {others.length > 0 && (
-            <select
-              aria-label={t("cowork.shareAdd")}
-              value=""
-              onChange={(e) =>
-                e.target.value &&
-                setDrafts((was) => [
-                  ...was,
-                  { recipient: e.target.value, role: ShareRole.RoleComment },
-                ])
-              }
-              className={input}
-            >
-              <option value="">{t("cowork.shareAdd")}</option>
-              {others.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.org ? `${r.name} · ${r.org}` : r.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {personal && <CopyUsage sharing={sharing} />}
-          {failure && (
-            <p role="alert" className="text-xs text-danger">
-              {failure}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={close}>
-              {t("cowork.cancel")}
+              {t(`cowork.export.${format}`)}
             </Button>
-            <Button type="submit" disabled={busy}>
-              {t("cowork.save")}
-            </Button>
-          </div>
-        </form>
+          ))}
+        </div>
+        {failure && (
+          <p role="alert" className="text-xs text-danger">
+            {failure}
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -366,7 +128,7 @@ function ShareDialog({
 
 // What the person's shared copies hold of their limit, and when this PC
 // last brought this page's copy in step.
-function CopyUsage({ sharing }: { sharing: PageSharing }) {
+export function CopyUsage({ sharing }: { sharing: PageSharing }) {
   const t = useT();
   const format = useFormat();
   const mib = (bytes: number) => `${(bytes / (1 << 20)).toFixed(1)} MB`;
@@ -387,7 +149,7 @@ function CopyUsage({ sharing }: { sharing: PageSharing }) {
   );
 }
 
-function PublishDialog({
+export function PublishDialog({
   cowork,
   node,
   sharing,

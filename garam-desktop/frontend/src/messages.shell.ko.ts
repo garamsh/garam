@@ -15,6 +15,16 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "{organization}에 {name}을(를) 연 기록을 보내지 못했습니다. 연속 {failures}번 실패했습니다({error}). 기록은 남아 있고 다시 보냅니다.",
   "shell.accessTroubleFull":
     "{organization}에 {name}을(를) 연 기록을 보내지 못했고 대기 목록이 가득 찼습니다({error}). 반복된 열람은 하나로 세며 잃는 기록은 없습니다.",
+  "shell.unsaved.title": "저장하지 못한 글이 있습니다",
+  "shell.unsaved.about":
+    "지금 garam을 닫으면 Cowork에 쓴 글 가운데 저장하지 못한 것이 사라집니다.",
+  "shell.unsaved.stay": "머무르기",
+  "shell.unsaved.close": "그래도 닫기",
+  "shell.unsaved.copy": "복사",
+  "shell.unsaved.discard": "이 글 버리기",
+  "shell.unsaved.signOut": "그래도 로그아웃",
+  "shell.unsaved.signOutAbout":
+    "로그아웃하면 조직 Cowork에 쓴 글 가운데 저장하지 못한 것이 사라집니다.",
   "shell.undoFailed": "되돌리지 못했습니다: {reason}",
   "shell.checkFailedTitle": "이 PC의 봇을 확인하지 못했습니다",
   "shell.checkFailedNow": "지금은 확인하지 못했습니다: {reason}",
@@ -93,6 +103,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.engine.unknown_model": "이 엔진은 그 모델을 제공하지 않습니다.",
   "error.permission.action": "그런 동작이 없습니다.",
   "error.permission.limit": "한도는 0보다 작을 수 없습니다.",
+  "error.server.unsupported":
+    "서버에 아직 이 기능이 없습니다. 서버 업데이트가 필요할 수 있습니다.",
   "error.update.unreadable":
     "garam.sh에서 릴리스 목록을 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
   "error.secret.no_keyring":
@@ -139,6 +151,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "서랍은 자기 자신이나 자기가 담은 곳으로 옮길 수 없습니다.",
   "error.cowork.field":
     "서랍의 필드는 30개까지이며, 저마다 이름과 종류가 있고, 선택 필드에는 선택지가 있어야 합니다.",
+  "error.cowork.stale": "읽은 뒤에 페이지가 바뀌었습니다.",
   "error.cowork.schedule":
     "일정에는 시작, 그보다 이르지 않은 끝, 많아야 {max}명의 참석자가 한 번씩 있어야 합니다.",
   "error.cowork.room":

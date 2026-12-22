@@ -29,6 +29,7 @@ function dialog(
     page?: typeof own;
     restricted?: boolean;
     shareRoles?: Role[];
+    unread?: () => void;
     // What an app with no such thing leaves out.
     without?: ("orgDefault" | "setOrgRole")[];
   } = {},
@@ -57,6 +58,7 @@ function dialog(
         over.without?.includes("setOrgRole") ? undefined : calls.setOrgRole
       }
       setPublicLink={calls.setPublicLink}
+      unread={over.unread}
     />,
     { shareRoles: over.shareRoles },
   );
@@ -84,6 +86,17 @@ describe("the Share dialog", () => {
       "role.edit",
       "share.remove",
     ]);
+  });
+
+  it("says the grants could not be read, and writes nothing until they are", async () => {
+    const unread = vi.fn();
+    dialog({ unread });
+    expect(screen.getByRole("alert")).toHaveTextContent("share.unread");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(within(row("Minji")).queryByRole("button")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "save.retry" }));
+    expect(unread).toHaveBeenCalled();
   });
 
   it("lets a manager change a role among all four", async () => {

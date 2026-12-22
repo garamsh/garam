@@ -17,7 +17,7 @@ import type * as engine from "../bindings/github.com/garamsh/garam/garam-desktop
 import type * as place from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
 import { accountCore } from "./account";
 import { hubCore } from "./hub";
-import { coworkCore } from "./cowork";
+import { closingCore, coworkCore } from "./cowork";
 import { organizationCore } from "./organization";
 import { registeredBotCore } from "./registeredBots";
 import { workspaceCore } from "./workspaceKind";
@@ -124,6 +124,7 @@ export const core = {
   ...hubCore,
   ...organizationCore,
   ...coworkCore,
+  ...closingCore,
   ...registeredBotCore,
   ...workspaceCore,
   listBots: async () => await PlaceService.Bots(),

@@ -134,8 +134,14 @@ export interface CoworkPort extends Partial<TaskPort & CommentPort> {
   movePage(id: string, parent: string | null, after?: string): Promise<void>;
 
   // The page as the person has it open: what others and bots write
-  // reaches `onChange` as it happens, and `close` ends the watch.
-  openLive(id: string, onChange: (page: Page) => void): { close: () => void };
+  // reaches `onChange` as it happens, and `close` ends the watch. A port
+  // that learns the person may no longer read the page says so to
+  // `onLost`.
+  openLive(
+    id: string,
+    onChange: (page: Page) => void,
+    onLost?: (error: Error) => void,
+  ): { close: () => void };
 
   // What # offers as a page's name is typed in a line, and @ as a
   // person's or a bot's: the best few first. Without them the two are

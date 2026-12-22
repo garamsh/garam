@@ -1,0 +1,658 @@
+import { Blocks, type BlocksActions } from "@garam/design/cowork/blocks/blocks";
+import { Collection } from "@garam/design/cowork/collection/collection";
+import type { CollectionActions } from "@garam/design/cowork/collection/actions";
+import { useShownView } from "@garam/design/cowork/collection/use-shown-view";
+import { useName } from "@garam/design/cowork/env/env";
+import { History } from "@garam/design/cowork/history/history";
+import { useVersions } from "@garam/design/cowork/history/use-versions";
+import { LeaveDialog } from "@garam/design/cowork/page/leave-dialog";
+import type { MoreItem } from "@garam/design/cowork/page/more";
+import {
+  PageView,
+  type PageActions,
+} from "@garam/design/cowork/page/page-view";
+import { usePage } from "@garam/design/cowork/page/use-page";
+import type {
+  Kind,
+  Page,
+  PropDef,
+  Value,
+  Version,
+  ViewType,
+} from "@garam/design/cowork/port/model";
+import { childrenOf } from "@garam/design/cowork/tree/tree";
+import { Button } from "@garam/design/ui/button";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import type { CanvasImages } from "./canvasImages";
+import {
+  type CoworkNode,
+  type CoworkSpace,
+  NodeType,
+  type PageSharing,
+  type Person,
+  type Sheet,
+} from "./cowork";
+import { AskDialog } from "./CoworkAsk";
+import { CanvasBody } from "./CoworkDesk";
+import { ItemFields } from "./CoworkItem";
+import { type Port, propDefs } from "./coworkPort";
+import { Backlinks } from "./CoworkReferences";
+import { CoworkRoom } from "./CoworkRoom";
+import {
+  askable,
+  CopyUsage,
+  ExportDialog,
+  PageComments,
+  PublishDialog,
+  shareable,
+} from "./CoworkShare";
+import { useT } from "./i18n";
+import { codeOf, message } from "./message";
+import { useRead } from "./useRead";
+
+// One page, drawn by the shared screens (ADR-0370) with the desktop's
+// own parts below it: a schedule's or a to-do's fields, the pages that
+// link it, its comments and what a bot is asked about it.
+
+export interface PageScreenProps {
+  cowork: CoworkSpace;
+  port: Port;
+  id: string;
+  // Every page outside the trash, without lines.
+  pages: Record<string, Page>;
+  owner: string;
+  people: Person[];
+  // The space's nodes, which the rooms and the references read.
+  nodes: CoworkNode[];
+  pinned: boolean;
+  pin: (on: boolean) => void;
+  go: (id: string | null) => void;
+  // Takes the way the open page is left, which holds an edit that is not
+  // kept yet; going elsewhere goes through it.
+  guard: (leave: ((go: () => void) => unknown) | undefined) => void;
+  // Reads the tree and the nodes again after a write.
+  changed: () => void;
+  // Says that the page went to the trash, with the way back.
+  trashed: (id: string, title: string) => void;
+  pickPage: (done: (picked: string | { title: string }) => void) => void;
+  // Puts the page's sharing where the screens' Share reads who may be
+  // added.
+  shared: (sharing: PageSharing | undefined) => void;
+  canvasImages?: (id: string) => CanvasImages;
+}
+
+// Where a page stands among its siblings after a move before `before`,
+// last where null: the sibling it follows.
+export function follows(
+  pages: Record<string, Page>,
+  parent: string | null,
+  id: string,
+  before: string | null,
+): string {
+  const row = childrenOf(pages, parent).filter((p) => p.id !== id);
+  const at = before ? row.findIndex((p) => p.id === before) : row.length;
+  return row[(at < 0 ? row.length : at) - 1]?.id ?? "";
+}
+
+export function PageScreen({
+  cowork,
+  port,
+  id,
+  pages,
+  owner,
+  people,
+  nodes,
+  pinned,
+  pin,
+  go,
+  guard,
+  changed,
+  trashed,
+  pickPage,
+  shared,
+  canvasImages,
+}: PageScreenProps) {
+  const t = useT();
+  const name = useName();
+  const p = usePage(port, id);
+  const [failure, setFailure] = useState<string>();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [preview, setPreview] = useState<Version | null>(null);
+  const [dialog, setDialog] = useState<"export" | "publish" | "ask">();
+  const [asked, setAsked] = useState<string>();
+  const [items, setItems] = useState<Page[]>([]);
+  const titleRef = useRef<HTMLDivElement>(null);
+  const comments = useRef<HTMLDivElement>(null);
+  const restore = useRef<() => void>(() => {});
+
+  // The node view of the page, which the desktop's own parts read; an
+  // untitled page has none.
+  const version = p.page?.version;
+  const readNode = useCallback(
+    () => cowork.node(id).catch(() => undefined),
+    // A later version is read again.
+    [cowork, id, version],
+  );
+  const nodeRead = useRead(readNode);
+  const node = nodeRead.data;
+  const readSharing = useCallback(() => cowork.sharing(id), [cowork, id]);
+  const sharingRead = useRead(readSharing);
+  const [written, setWritten] = useState<PageSharing>();
+  const sharing = written ?? sharingRead.data;
+  useEffect(() => shared(sharing), [sharing]);
+
+  const page = p.page && {
+    ...p.page,
+    // A drawer shows its collection before there is anything in it.
+    ...(node?.type === NodeType.NodeDrawer && { collection: true }),
+    ...(p.shares.length > 0 && { share: p.shares }),
+  };
+  const all = page ? { ...pages, [id]: page } : pages;
+  const shown = useShownView(page);
+  const view = shown.view ?? "list";
+  const inside = childrenOf(all, id);
+
+  // A table or a board is filtered and ordered by the server.
+  useEffect(() => {
+    if (view === "list") return;
+    let current = true;
+    port.queryView(id, view).then(
+      (rows) => current && setItems(rows),
+      (error: unknown) => current && setFailure(message(error, t)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [port, id, view, pages]);
+
+  const history = useVersions(port, id, historyOpen, setFailure, p.adopt);
+  useEffect(() => {
+    guard(p.leave);
+    return () => guard(undefined);
+  }, [p.leave]);
+  const open = (to: string | null) => void p.leave(() => go(to));
+
+  const write = <T,>(work: Promise<T>) => {
+    setFailure(undefined);
+    return work.then(
+      (done) => {
+        changed();
+        return done;
+      },
+      (error: unknown) => {
+        setFailure(t("cowork.writeFailed", { reason: message(error, t) }));
+        throw error;
+      },
+    );
+  };
+  const quietly = (work: Promise<unknown>) => void work.catch(() => undefined);
+
+  // One write to a page at a time, each over the version the one before
+  // it left.
+  const queue = useRef(Promise.resolve<unknown>(undefined));
+  const inTurn = <T,>(work: () => Promise<T>) => {
+    const next = queue.current.then(work, work);
+    queue.current = next.catch(() => undefined);
+    return write(next);
+  };
+
+  const changeSheet = (
+    of: string,
+    change: (sheet: Sheet) => Sheet,
+  ): Promise<PropDef[]> =>
+    inTurn(async () => {
+      const stored = await cowork.pages.get(of);
+      const answered = await cowork.pages.setSheet(
+        of,
+        change(stored.sheet),
+        stored.version,
+      );
+      const next = port.page(answered);
+      if (of === id) p.adopt(next);
+      return propDefs(answered.sheet);
+    });
+  const addProp = async (of: string, title: string, kind: Kind) => {
+    const defs = await changeSheet(of, (sheet) => ({
+      ...sheet,
+      properties: [
+        ...(sheet.properties ?? []),
+        { id: "", name: title, kind } as never,
+      ],
+    }));
+    return defs[defs.length - 1];
+  };
+  const properties = (
+    of: string,
+    change: (
+      defs: NonNullable<Sheet["properties"]>,
+    ) => NonNullable<Sheet["properties"]>,
+  ) =>
+    quietly(
+      changeSheet(of, (sheet) => ({
+        ...sheet,
+        properties: change(sheet.properties ?? []),
+      })),
+    );
+  const addOption = async (of: string, prop: string, title: string) => {
+    const defs = await changeSheet(of, (sheet) => ({
+      ...sheet,
+      properties: (sheet.properties ?? []).map((d) =>
+        d.id === prop
+          ? {
+              ...d,
+              options: [
+                ...(d.options ?? []),
+                { id: "", name: title, color: "gray" } as never,
+              ],
+            }
+          : d,
+      ),
+    }));
+    return defs.find((d) => d.id === prop)?.options?.at(-1)?.id ?? "";
+  };
+  const setValue = (of: string, prop: string, value: Value | null) =>
+    quietly(
+      inTurn(async () => {
+        const next = await port.setPageValues(of, { [prop]: value });
+        if (of === id) p.adopt(next);
+      }),
+    );
+
+  if (p.fault)
+    return (
+      <p role="alert" className="p-6 text-xs text-danger">
+        {t("cowork.readFailed", { reason: message(p.fault, t) })}
+      </p>
+    );
+  if (!page) return null;
+
+  const stored = port.stored(id);
+  if (stored?.kind === "chat_room")
+    return node ? (
+      <CoworkRoom
+        key={id}
+        cowork={cowork}
+        room={node}
+        nodes={nodes}
+        everyone={people}
+        open={(n) => go(n.id)}
+        changed={changed}
+      />
+    ) : null;
+
+  const parent = page.parent;
+  const choose = (choice: Parameters<Port["choose"]>[1]) => {
+    port.choose(id, choice);
+    const now = port.stored(id);
+    if (now) p.adopt(port.page(now));
+  };
+  // Makes a view the one the page opens with: the sheet's first, for
+  // everyone, and a list, which a sheet cannot say, for this PC.
+  const opensWith = (next: ViewType) => {
+    shown.showView(next);
+    if (next === "list") return choose({ view: next });
+    port.choose(id, { view: undefined });
+    quietly(
+      changeSheet(id, (sheet) => {
+        const views = sheet.views ?? [];
+        const held = views.find((v) => String(v.layout) === next);
+        const first = {
+          ...(held ?? {
+            id: next,
+            name: next,
+            layout: next,
+            ...(next === "board" && { groupBy: page.group ?? "status" }),
+            ...(next === "calendar" && { dateBy: page.dateProp ?? "when" }),
+          }),
+        };
+        // An untouched table first says nothing, so one chosen takes
+        // another ID.
+        if (first.id === "table") first.id = "shown";
+        return {
+          ...sheet,
+          views: [first, ...views.filter((v) => v !== held)] as Sheet["views"],
+        };
+      }),
+    );
+  };
+  const actions: PageActions = {
+    go: open,
+    setTitle: p.setTitle,
+    setBlocks: p.setBlocks,
+    showView: shown.showView,
+    setValue: (prop, value) => setValue(id, prop, value),
+    handTo: () => setDialog("ask"),
+    addOption: (prop, title) => addOption(parent ?? id, prop, title),
+    ...(parent && {
+      addProp: (title: string, kind: Kind) =>
+        quietly(addProp(parent, title, kind)),
+    }),
+    renameProp: (prop, title) =>
+      properties(parent ?? id, (defs) =>
+        defs.map((d) => (d.id === prop ? { ...d, name: title } : d)),
+      ),
+    removeProp: (prop) =>
+      properties(parent ?? id, (defs) => defs.filter((d) => d.id !== prop)),
+    trash: () =>
+      quietly(
+        write(port.trashPage(id)).then(() => {
+          trashed(id, page.title);
+          go(parent);
+        }),
+      ),
+    duplicate: () =>
+      quietly(
+        inTurn(async () => {
+          const from = await port.getPage(id);
+          const made = await port.createPage(from.parent, id);
+          await port.changePage(
+            made.id,
+            {
+              title: t("cowork.copyOf", { name: from.title }),
+              blocks: from.blocks,
+            },
+            made.version,
+          );
+          open(made.id);
+        }),
+      ),
+    applyTemplate: () => {},
+    askBot: () => setDialog("ask"),
+    setShare: (grants) =>
+      quietly(
+        write(p.share(grants ?? [])).then(() => {
+          // The comments and the public link are read from the sharing.
+          setWritten(undefined);
+          sharingRead.refresh();
+        }),
+      ),
+    retrySave: () => void p.retry(),
+    resolveSave: p.resolve,
+    toggleChat: () => comments.current?.scrollIntoView(),
+  };
+
+  const blockActions: BlocksActions = {
+    go: open,
+    setBlocks: p.setBlocks,
+    setView: opensWith,
+    createPage: (title) =>
+      inTurn(async () => {
+        const made = await port.createPage(id, inside.at(-1)?.id);
+        if (title) await port.changePage(made.id, { title }, made.version);
+        return made.id;
+      }),
+    pickPage,
+    focusTitle: () => titleRef.current?.focus(),
+  };
+
+  const collection: CollectionActions = {
+    go: open,
+    create: (values) =>
+      inTurn(async () => {
+        const made = await port.createPage(id, inside.at(-1)?.id);
+        if (Object.keys(values).length)
+          await port.setPageValues(made.id, values);
+        return made.id;
+      }),
+    showView: shown.showView,
+    setView: opensWith,
+    setTitle: (child, title) =>
+      inTurn(async () => {
+        const now = await cowork.pages.get(child);
+        await port.changePage(child, { title }, now.version);
+      }),
+    setValue: (child, prop, value) => setValue(child, prop, value),
+    movePage: (child, before) =>
+      quietly(
+        inTurn(() => port.movePage(child, id, follows(all, id, child, before))),
+      ),
+    moveProp: (prop, before) =>
+      properties(id, (defs) => {
+        const next = defs.filter((d) => d.id !== prop);
+        const moved = defs.find((d) => d.id === prop);
+        const at = next.findIndex((d) => d.id === before);
+        if (moved) next.splice(at < 0 ? next.length : at, 0, moved);
+        return next;
+      }),
+    addProp: (title, kind) => addProp(id, title, kind),
+    renameProp: (prop, title) =>
+      properties(id, (defs) =>
+        defs.map((d) => (d.id === prop ? { ...d, name: title } : d)),
+      ),
+    removeProp: (prop) =>
+      properties(id, (defs) => defs.filter((d) => d.id !== prop)),
+    addOption: (prop, title) => addOption(id, prop, title),
+    setGroup: (group) => choose({ group }),
+    setDateProp: (dateProp) => choose({ dateProp }),
+    setColumns: (columns) => choose({ columns }),
+    handTo: open,
+  };
+
+  const extra: MoreItem[] = [];
+  if (node) {
+    extra.push({
+      id: "pin",
+      label: pinned ? t("cowork.unpin") : t("cowork.pin"),
+      key: "p",
+      run: () => pin(!pinned),
+    });
+    extra.push({
+      id: "export",
+      label: t("cowork.export"),
+      key: "e",
+      run: () => setDialog("export"),
+    });
+    if (cowork.publish && shareable(node) && sharing)
+      extra.push({
+        id: "publish",
+        label: sharing.publicLink ? t("cowork.published") : t("cowork.publish"),
+        key: "u",
+        run: () => setDialog("publish"),
+      });
+  }
+  const said = sharing?.comments?.length ?? 0;
+
+  return (
+    <>
+      {failure && (
+        <p role="alert" className="px-6 pt-2 text-xs text-danger">
+          {failure}
+        </p>
+      )}
+      <PageView
+        page={page}
+        pages={all}
+        sheet={(parent && all[parent]?.sheet) || []}
+        role={p.role}
+        // A page of one's own has no organization.
+        orgDefault={owner ? undefined : "edit"}
+        owner={owner}
+        save={p.save}
+        here={[]}
+        chats={said}
+        chatOpen={false}
+        preview={preview}
+        openHistory={(focus) => {
+          restore.current = focus;
+          setHistoryOpen(true);
+        }}
+        closePreview={() => setPreview(null)}
+        titleRef={titleRef}
+        actions={actions}
+        moreExtra={extra}
+        restrictable={false}
+        shareNote={t(
+          cowork.storage === "pc" ? "cowork.shareCopy" : "cowork.shareOrg",
+        )}
+        sharesUnread={
+          p.sharesUnread ? () => quietly(p.readShares()) : undefined
+        }
+        body={(blocks, readOnly) =>
+          stored?.kind === "canvas" ? (
+            <CanvasBody
+              key={id}
+              cowork={cowork}
+              id={id}
+              readOnly={readOnly}
+              images={canvasImages}
+              changed={changed}
+            />
+          ) : (
+            <Blocks
+              page={{ ...page, blocks }}
+              readOnly={readOnly}
+              titleOf={(of) => all[of]?.title}
+              actions={blockActions}
+              botActions={{
+                bots: [],
+                ask: () => {},
+                takeBack: () => {},
+                taskStart: () => undefined,
+              }}
+            />
+          )
+        }
+        inside={(readOnly) => (
+          <Collection
+            page={page}
+            view={view}
+            items={view === "list" ? inside : items}
+            counts={Object.fromEntries(
+              inside.map((c) => [c.id, childrenOf(all, c.id).length]),
+            )}
+            readOnly={readOnly}
+            actions={collection}
+          />
+        )}
+        footer={
+          <div className="mt-8 flex flex-col gap-4">
+            {node?.type === NodeType.NodeFile && (
+              <p className="text-sm text-muted-foreground">
+                {node.file
+                  ? t("cowork.fileOf", {
+                      type: node.file.mediaType,
+                      size: `${Math.max(1, Math.round(node.file.bytes / 1024))} KB`,
+                    })
+                  : t("cowork.noFile")}
+              </p>
+            )}
+            {node && (
+              <ItemFields
+                node={node}
+                people={people}
+                rooms={nodes.filter((n) => n.type === NodeType.NodeChatRoom)}
+                change={(item) =>
+                  write(
+                    cowork
+                      .change(id, {
+                        body: null,
+                        version: node.version,
+                        properties: null,
+                        drawer: null,
+                        schedule: item.schedule ?? null,
+                        todo: item.todo ?? null,
+                      })
+                      // The next save is over what the node says now.
+                      .catch((error: unknown) => {
+                        if (codeOf(error)?.code !== "document.conflict")
+                          throw error;
+                        nodeRead.refresh();
+                        throw new Error(t("cowork.saveStale"));
+                      }),
+                  )
+                }
+              />
+            )}
+            {node && (
+              <Backlinks cowork={cowork} id={id} open={(n) => open(n.id)} />
+            )}
+            {node && askable(node) && cowork.askBot && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="self-start"
+                onClick={() => {
+                  setAsked(undefined);
+                  setDialog("ask");
+                }}
+              >
+                {t("cowork.ask")}
+              </Button>
+            )}
+            {asked && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {asked}
+              </p>
+            )}
+            {cowork.storage === "pc" && sharing?.shared && (
+              <CopyUsage sharing={sharing} />
+            )}
+            <div ref={comments}>
+              {node && shareable(node) && sharing && (
+                <PageComments
+                  cowork={cowork}
+                  node={node}
+                  sharing={sharing}
+                  changed={setWritten}
+                />
+              )}
+            </div>
+          </div>
+        }
+      />
+      <LeaveDialog leaving={p.leaving} />
+      <History
+        readOnly={p.role === "view" || p.role === "comment"}
+        open={historyOpen}
+        close={() => {
+          setHistoryOpen(false);
+          setPreview(null);
+        }}
+        closed={() => restore.current()}
+        preview={setPreview}
+        versions={history.versions}
+        hasChildren={inside.length > 0}
+        actions={{
+          ...history.actions,
+          restore: async (at, options) => {
+            const kept = await history.actions.restore(at, options);
+            changed();
+            return kept;
+          },
+        }}
+      />
+      {history.fault && (
+        <p role="alert" className="px-6 text-xs text-danger">
+          {message(history.fault, t)}
+        </p>
+      )}
+      {dialog === "export" && node && (
+        <ExportDialog
+          cowork={cowork}
+          node={node}
+          close={() => setDialog(undefined)}
+        />
+      )}
+      {dialog === "publish" && node && sharing && cowork.publish && (
+        <PublishDialog
+          cowork={cowork}
+          node={node}
+          sharing={sharing}
+          changed={setWritten}
+          close={() => setDialog(undefined)}
+        />
+      )}
+      {dialog === "ask" && node && (
+        <AskDialog
+          cowork={cowork}
+          node={node}
+          sent={(bot) =>
+            setAsked(t("cowork.asked", { name: bot.name || name(bot.id) }))
+          }
+          close={() => setDialog(undefined)}
+        />
+      )}
+    </>
+  );
+}

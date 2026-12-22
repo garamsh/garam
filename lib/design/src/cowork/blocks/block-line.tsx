@@ -66,7 +66,10 @@ export function BlockLine({
   alwaysHint: boolean;
   close: () => void;
 }) {
-  const { t, tasks } = useEnv();
+  const { t, tasks, openExternal } = useEnv();
+  // Ctrl or Cmd keeps this page and opens another in a tab, where the
+  // app has tabs to open.
+  const inTab = (e: MouseEvent) => !openExternal && (e.ctrlKey || e.metaKey);
   if (b.type === "divider") return <hr className="my-3 border-border" />;
   if (b.type === "page") {
     if (shut && tasks)
@@ -85,7 +88,7 @@ export function BlockLine({
           // its tree leaves out those under a task.
           if (!b.ref || (target === undefined && !tasks)) return;
           // Ctrl or Cmd keeps this page and opens the link in a tab.
-          if (e.ctrlKey || e.metaKey) open(`#/p/${b.ref}`, "_blank");
+          if (inTab(e)) open(`#/p/${b.ref}`, "_blank");
           else actions.go(b.ref);
         }}
         className="flex w-full items-center gap-2 rounded py-1 text-left text-page underline decoration-border underline-offset-4 hover:bg-muted/60"
@@ -143,8 +146,9 @@ export function BlockLine({
     if (!href || !safeHref(href)) return;
     e.preventDefault();
     const page = pageOf(href);
-    if (e.ctrlKey || e.metaKey || !page) open(href, "_blank", "noopener");
-    else actions.go(page);
+    if (page && !inTab(e)) actions.go(page);
+    else if (openExternal) openExternal(href);
+    else open(href, "_blank", "noopener");
   };
   const text = (
     <Editable

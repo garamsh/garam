@@ -1,3 +1,5 @@
+import { prefixed } from "./prefixed";
+import { coworkWordsEn } from "./messages.coworkUi.en";
 import { canvasEn } from "./messages.canvas.en";
 import { coworkEn } from "./messages.cowork.en";
 import { inboxEn } from "./messages.inbox.en";
@@ -325,6 +327,7 @@ export const en = {
   ...shellEn,
   ...orgEn,
   ...coworkEn,
+  ...prefixed("cowork.ui.", coworkWordsEn),
 } as const;
 
 // A word of the app.

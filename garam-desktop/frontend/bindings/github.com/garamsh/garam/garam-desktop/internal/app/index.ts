@@ -6,7 +6,9 @@ import * as AdministrationService from "./administrationservice.js";
 import * as AutomationService from "./automationservice.js";
 import * as BotPermissionService from "./botpermissionservice.js";
 import * as BotStatusService from "./botstatusservice.js";
+import * as ClosingService from "./closingservice.js";
 import * as ConnectorService from "./connectorservice.js";
+import * as CoworkPageService from "./coworkpageservice.js";
 import * as CoworkRoomService from "./coworkroomservice.js";
 import * as CoworkService from "./coworkservice.js";
 import * as CoworkShareService from "./coworkshareservice.js";
@@ -40,7 +42,9 @@ export {
     AutomationService,
     BotPermissionService,
     BotStatusService,
+    ClosingService,
     ConnectorService,
+    CoworkPageService,
     CoworkRoomService,
     CoworkService,
     CoworkShareService,
@@ -89,6 +93,7 @@ export type {
     BotPermissions,
     ConnectorAnswer,
     CoworkFile,
+    CoworkNotices,
     DaemonAdmit,
     DaemonDeveloperMode,
     DaemonStart,

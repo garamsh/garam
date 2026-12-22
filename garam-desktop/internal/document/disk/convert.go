@@ -1,7 +1,9 @@
 package disk
 
 import (
+	"bytes"
 	"encoding/json"
+	"maps"
 	"slices"
 	"time"
 
@@ -76,10 +78,11 @@ func layoutOf(v document.View) cowork.Layout {
 }
 
 // newSheet is the sheet of a drawer d: a property for each field, the
-// views of a new sheet with the one d shows first, and its template. Where
-// old is the sheet the drawer had, a field that keeps its name and kind
-// keeps its ID, and an option that keeps its name keeps its ID, so no
-// value is orphaned by a change that leaves it meaning the same.
+// views of a new sheet with the one d shows first, and its template.
+// Where old is the sheet the page had, a field its projection already
+// named keeps its definition, whatever kind the node form could not say,
+// an option that keeps its name keeps its ID, and the views stay, but
+// for one that no longer fits the properties.
 func newSheet(d document.Drawer, old *cowork.Sheet) cowork.Sheet {
 	sheet := cowork.NewSheet()
 	sheet.Properties = make([]cowork.Definition, 0, len(d.Fields))
@@ -87,10 +90,14 @@ func newSheet(d document.Drawer, old *cowork.Sheet) cowork.Sheet {
 		def := cowork.Definition{ID: cowork.PropertyID(cowork.NewID()), Name: f.Name, Kind: propertyKind(f.Kind)}
 		var was cowork.Definition
 		if old != nil {
-			if i := slices.IndexFunc(old.Properties, func(o cowork.Definition) bool { return o.Name == f.Name && o.Kind == def.Kind }); i >= 0 {
+			if i := slices.IndexFunc(old.Properties, func(o cowork.Definition) bool { return o.Name == f.Name && fieldKindOf(o.Kind) == f.Kind }); i >= 0 {
 				was = old.Properties[i]
-				def.ID = was.ID
+				def = was
+				def.Options = nil
 			}
+		}
+		if f.Kind != document.FieldSelect {
+			def.Options = was.Options
 		}
 		for _, o := range f.Options {
 			opt := cowork.Option{ID: cowork.NewID(), Name: o, Color: cowork.ColorGray}
@@ -101,6 +108,11 @@ func newSheet(d document.Drawer, old *cowork.Sheet) cowork.Sheet {
 		}
 		sheet.Properties = append(sheet.Properties, def)
 	}
+	if old != nil {
+		defs := cowork.Definitions(&sheet)
+		sheet.Views = slices.DeleteFunc(slices.Clone(old.Views), func(v cowork.View) bool { return v.Check(defs) != nil })
+	}
+	// The view a drawer shows leads, where the drawer says another one.
 	want := layoutOf(d.View)
 	slices.SortStableFunc(sheet.Views, func(a, b cowork.View) int {
 		switch {
@@ -115,6 +127,66 @@ func newSheet(d document.Drawer, old *cowork.Sheet) cowork.Sheet {
 		sheet.Template = d.Template
 	}
 	return sheet
+}
+
+// same says whether two parts of a node are written the same.
+func same(a, b any) bool {
+	x, errX := json.Marshal(a)
+	y, errY := json.Marshal(b)
+	return errX == nil && errY == nil && bytes.Equal(x, y)
+}
+
+// valuesAfter is the values page p holds once node n, which was was, is
+// written: the page's own, with what n says differently. A page moved
+// under another parent has that parent's properties alone beside the
+// built-in ones, and one trashing keeps what it had.
+func (s *Store) valuesAfter(p page.Page, was, n document.Node, moved, trashing bool) (map[cowork.PropertyID]json.RawMessage, error) {
+	out := maps.Clone(p.Properties)
+	if out == nil {
+		out = map[cowork.PropertyID]json.RawMessage{}
+	}
+	parent := s.sheetOf(p.Parent)
+	if moved {
+		builtin := cowork.Definitions(nil)
+		maps.DeleteFunc(out, func(id cowork.PropertyID, _ json.RawMessage) bool {
+			_, ok := builtin[id]
+			return !ok
+		})
+	}
+	changed := document.Properties{}
+	for name, v := range n.Properties {
+		if before, ok := was.Properties[name]; moved || !ok || !same(before, v) {
+			changed[name] = v
+		}
+	}
+	set, err := valuesFor(changed, parent)
+	if err != nil {
+		return nil, err
+	}
+	if !moved && !trashing && parent != nil {
+		for _, def := range parent.Properties {
+			_, had := was.Properties[def.Name]
+			if _, has := n.Properties[def.Name]; had && !has {
+				delete(out, def.ID)
+			}
+		}
+	}
+	maps.Copy(out, set)
+
+	before, after := map[cowork.PropertyID]json.RawMessage{}, map[cowork.PropertyID]json.RawMessage{}
+	itemValues(before, was.Schedule, was.Todo)
+	itemValues(after, n.Schedule, n.Todo)
+	for id := range before {
+		if _, ok := after[id]; !ok {
+			delete(out, id)
+		}
+	}
+	for id, v := range after {
+		if !bytes.Equal(before[id], v) {
+			out[id] = v
+		}
+	}
+	return out, nil
 }
 
 // drawerExtra is what a drawer says that its sheet cannot: the view it
@@ -151,8 +223,11 @@ func drawerOf(p page.Page) *document.Drawer {
 	d.Fields = make([]document.Field, 0, len(p.Sheet.Properties))
 	for _, def := range p.Sheet.Properties {
 		f := document.Field{Name: def.Name, Kind: fieldKindOf(def.Kind)}
-		for _, o := range def.Options {
-			f.Options = append(f.Options, o.Name)
+		// A node names a select's options alone.
+		if f.Kind == document.FieldSelect {
+			for _, o := range def.Options {
+				f.Options = append(f.Options, o.Name)
+			}
 		}
 		d.Fields = append(d.Fields, f)
 	}

@@ -325,7 +325,7 @@ func TestMe_NamesThePersonAndTheirOrganizations(t *testing.T) {
 	got, err := c.Me(t.Context())
 
 	require.NoError(t, err)
-	assert.Equal(t, account.Person{Name: "sam", Orgs: []account.Org{{ID: "acme", Name: "acme"}, {ID: "zeta", Name: "zeta"}}}, got)
+	assert.Equal(t, account.Person{ID: "grn:user:u-1", Name: "sam", Orgs: []account.Org{{ID: "acme", Name: "acme"}, {ID: "zeta", Name: "zeta"}}}, got)
 }
 
 func TestOrgs_ListsThePersonsOrganizations(t *testing.T) {

@@ -115,9 +115,9 @@ func (s *Store) written(p *page.Page) error {
 	return setRecord(p, r)
 }
 
-// under says whether the page is the bots' memory, whose ID is memory,
+// within says whether the page is the bots' memory, whose ID is memory,
 // or under it.
-func (s *Store) under(p page.Page, memory string) bool {
+func (s *Store) within(p page.Page, memory string) bool {
 	for range 64 {
 		if p.ID == memory {
 			return true
@@ -168,7 +168,7 @@ func (s *Store) taskPage(p page.Page) (document.TaskPage, error) {
 // held answers the page id a task may be on.
 func (s *Store) held(id string) (page.Page, error) {
 	p, ok := s.pages[id]
-	if !ok || p.Reserved != "" || s.under(p, s.reservedID("memory")) {
+	if !ok || p.Reserved != "" || s.within(p, s.reservedID("memory")) {
 		return page.Page{}, document.ErrUnknownNode
 	}
 	return p, nil
@@ -181,7 +181,7 @@ func (s *Store) TaskPages(_ context.Context) ([]document.TaskPage, error) {
 	out := []document.TaskPage{}
 	memory := s.reservedID("memory")
 	for _, p := range s.pages {
-		if len(p.Tasks) == 0 && !taskOf(p).Is() || p.Reserved != "" || s.under(p, memory) || s.trashed(p) {
+		if len(p.Tasks) == 0 && !taskOf(p).Is() || p.Reserved != "" || s.within(p, memory) || s.trashed(p) {
 			continue
 		}
 		t, err := s.taskPage(p)

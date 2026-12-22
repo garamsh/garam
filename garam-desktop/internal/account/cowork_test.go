@@ -24,9 +24,27 @@ import (
 // for "rev"; and a purge, refused for "m". The
 // sign-in routes are shopAPI's.
 type coworkAPI struct {
+	bare    bool
 	signIn  shopAPI
 	created string
+	changed string
 	checked []string
+}
+
+func orgPage(id, parent, title string) map[string]any {
+	out := map[string]any{"id": id, "title": title, "kind": "page", "properties": map[string]any{},
+		"sheet": map[string]any{"properties": []any{}, "views": []any{}}, "position": "m", "access": map[string]any{"role": "edit", "own": false},
+		"author": "grn:u", "editor": "grn:u", "version": 3, "size": 0, "createdAt": placedAt, "changedAt": placedAt}
+	if parent != "" {
+		out["parent"] = parent
+	}
+	return out
+}
+
+func reservedPage(id string) map[string]any {
+	out := orgPage(id, "", "memory")
+	out["reserved"] = "memory"
+	return out
 }
 
 func node(id, path, parent, name, typ string) map[string]any {
@@ -38,6 +56,9 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api")
 	w.Header().Set("Content-Type", "application/json")
 	switch {
+	case c.bare && !strings.HasPrefix(path, "/v1/auth/") && !issuertest.Handles(path):
+		// A server without the route: no problem to read.
+		http.NotFound(w, r)
 	case strings.HasPrefix(path, "/v1/auth/") || issuertest.Handles(path):
 		c.signIn.ServeHTTP(w, r)
 	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/nodes":
@@ -79,6 +100,21 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"decision": decision})
 	case path == "/v1/orgs/acme/cowork/nodes/n/purge":
 		w.WriteHeader(http.StatusNoContent)
+	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/pages":
+		levels := map[string]any{
+			"|":  map[string]any{"pages": []any{orgPage("a", "", "Plans"), reservedPage("m")}, "nextPageToken": "a"},
+			"|a": map[string]any{"pages": []any{orgPage("b", "", "Notes")}},
+			"a|": map[string]any{"pages": []any{orgPage("c", "a", "Q1")}},
+		}
+		out, ok := levels[r.URL.Query().Get("parent")+"|"+r.URL.Query().Get("pageToken")]
+		if !ok {
+			out = map[string]any{"pages": []any{}}
+		}
+		_ = json.NewEncoder(w).Encode(out)
+	case r.Method == http.MethodPatch && path == "/v1/orgs/acme/cowork/pages/a":
+		body, _ := io.ReadAll(r.Body)
+		c.changed = string(body)
+		_ = json.NewEncoder(w).Encode(orgPage("a", "", "Plans 2"))
 	default:
 		w.WriteHeader(http.StatusForbidden)
 		_ = json.NewEncoder(w).Encode(map[string]any{"kind": "refused", "detail": "refused here"})

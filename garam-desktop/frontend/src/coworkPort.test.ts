@@ -1,0 +1,155 @@
+import { toMarkdown } from "@garam/design/cowork/editor/markdown";
+import { refusalOf } from "@garam/design/cowork/port/port";
+import { expect, test } from "vitest";
+
+import { NodeType } from "./cowork";
+import { coworkPort } from "./coworkPort";
+import { coworkNode, fakeCowork } from "./stubCowork";
+
+const port = (space: ReturnType<typeof fakeCowork>) =>
+  coworkPort(
+    space,
+    "",
+    () => "owner",
+    (id) => id,
+  );
+
+test("a line keeps its ID and what it was read from when the body changes elsewhere", async () => {
+  const space = fakeCowork([
+    coworkNode("Readme", NodeType.NodePage, {
+      body: "<!-- bot loa: look -->\n* one\n* two",
+    }),
+  ]);
+  const p = port(space);
+  const first = await p.getPage("n-Readme");
+
+  space.nodes[0] = {
+    ...space.nodes[0],
+    body: "new\n<!-- bot loa: look -->\n* one\n* two",
+  };
+  const next = await p.getPage("n-Readme");
+
+  expect(next.blocks.slice(1).map((b) => b.id)).toEqual(
+    first.blocks.map((b) => b.id),
+  );
+  expect(next.blocks[1].type).toBe("hidden");
+  expect(toMarkdown(next.blocks, () => "")).toBe(space.nodes[0].body);
+});
+
+test("a write refused as made over an old version is told apart as stale", async () => {
+  const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
+  const p = port(space);
+
+  const refusal = await p
+    .changePage("n-Readme", { title: "Late" }, 0)
+    .then(() => undefined, refusalOf);
+
+  expect(refusal).toBe("stale");
+});
+
+test("# offers pages by title, telling two of one name apart, and @ offers people", async () => {
+  const space = fakeCowork([
+    coworkNode("Work", NodeType.NodeDrawer),
+    coworkNode("Work/Plan", NodeType.NodePage),
+    coworkNode("A plan", NodeType.NodePage),
+    coworkNode("Plan", NodeType.NodePage),
+  ]);
+  const p = port(space);
+  await p.all();
+
+  expect(await p.findPages("plan")).toEqual([
+    { id: "n-Work/Plan", name: "Plan", where: "n-Work" },
+    { id: "n-Plan", name: "Plan" },
+    { id: "n-A_plan", name: "A plan" },
+  ]);
+  const [someone] = await space.people();
+  expect(await p.findPeople(someone.name.slice(0, 2))).toContainEqual({
+    id: someone.id,
+    name: someone.name,
+  });
+});
+
+test("a property of a kind this build has no screen for is kept as unknown", async () => {
+  const space = fakeCowork([coworkNode("Work", NodeType.NodeDrawer)]);
+  await space.pages.setSheet(
+    "n-Work",
+    {
+      properties: [{ id: "x", name: "Later", kind: "rating" } as never],
+      views: [],
+    },
+    1,
+  );
+
+  const page = await port(space).getPage("n-Work");
+
+  expect(page.sheet).toEqual([{ id: "x", name: "Later", kind: "unknown" }]);
+});
+
+test("saving the grants sends each one left alone with the role it came with", async () => {
+  const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
+  const p = port(space);
+  const roles = ["view", "comment", "edit", "manage"] as const;
+  await p.setShares(
+    "n-Readme",
+    roles.map((role) => ({ who: role, role })),
+  );
+
+  await p.setShares("n-Readme", [
+    ...(await p.listShares("n-Readme")),
+    { who: "new", role: "edit" },
+  ]);
+
+  expect(space.sharings.get("n-Readme")?.shares?.map((s) => s.role)).toEqual([
+    ...roles,
+    "edit",
+  ]);
+});
+
+test("grants that cannot be read are an error, not an empty list", async () => {
+  const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
+  space.sharing = async () => {
+    throw new Error("unreachable");
+  };
+
+  await expect(port(space).listShares("n-Readme")).rejects.toThrow(
+    "unreachable",
+  );
+});
+
+test("a page the person may no longer read is held no more", async () => {
+  const space = fakeCowork([
+    coworkNode("Plan", NodeType.NodePage),
+    coworkNode("Readme", NodeType.NodePage),
+  ]);
+  const p = port(space);
+  await p.all();
+  await p.getPage("n-Plan");
+  space.pages.get = async () => {
+    throw new Error("you may not read this page", { cause: { status: 403 } });
+  };
+
+  await expect(p.getPage("n-Plan")).rejects.toThrow();
+
+  expect((await p.findPages("")).map((found) => found.id)).toEqual([
+    "n-Readme",
+  ]);
+});
+
+test("a page not saved yet has nobody it is shared with, and no other failure says so", async () => {
+  const space = fakeCowork([
+    coworkNode("", NodeType.NodePage),
+    coworkNode("Readme", NodeType.NodePage),
+  ]);
+  const refused = (status: number) => async () => {
+    throw Object.assign(new Error("refused"), { status });
+  };
+  const p = port(space);
+  await p.getPage("n-");
+  await p.getPage("n-Readme");
+
+  space.sharing = refused(404);
+  expect(await p.listShares("n-")).toEqual([]);
+  await expect(p.listShares("n-Readme")).rejects.toThrow("refused");
+  space.sharing = refused(500);
+  await expect(p.listShares("n-")).rejects.toThrow("refused");
+});

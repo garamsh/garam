@@ -1,3 +1,13 @@
+import {
+  ArchiveIcon,
+  CalendarIcon,
+  FileTextIcon,
+  MessagesSquareIcon,
+  PaperclipIcon,
+  PenToolIcon,
+  SquareCheckBigIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@garam/design/ui/button";
 import {
   Dialog,
@@ -8,7 +18,6 @@ import {
 import { Input } from "@garam/design/ui/input";
 import { useState } from "react";
 
-import { TYPE_ICONS } from "./CoworkTree";
 import { MAX_DEPTH, NodeType } from "./cowork";
 import { useT } from "./i18n";
 import type { Word } from "./messages.en";
@@ -24,6 +33,17 @@ export const TYPES = [
   NodeType.NodeCanvas,
 ];
 
+export const TYPE_ICONS: Record<NodeType, LucideIcon> = {
+  [NodeType.$zero]: FileTextIcon,
+  [NodeType.NodeDrawer]: ArchiveIcon,
+  [NodeType.NodePage]: FileTextIcon,
+  [NodeType.NodeChatRoom]: MessagesSquareIcon,
+  [NodeType.NodeSchedule]: CalendarIcon,
+  [NodeType.NodeTodo]: SquareCheckBigIcon,
+  [NodeType.NodeFile]: PaperclipIcon,
+  [NodeType.NodeCanvas]: PenToolIcon,
+};
+
 export const typeWord = (type: NodeType) => `cowork.type.${type}` as Word;
 const aboutWord = (type: NodeType) => `cowork.about.${type}` as Word;
 
@@ -34,6 +54,7 @@ export function TypePicker({
   into,
   depth,
   defaultType,
+  chosen = defaultType,
   create,
   close,
 }: {
@@ -42,6 +63,8 @@ export function TypePicker({
   // The depth the new node would stand at.
   depth: number;
   defaultType: NodeType;
+  // The type chosen at first, where it is not the drawer's default.
+  chosen?: NodeType;
   create: (type: NodeType, name: string) => Promise<void>;
   close: () => void;
 }) {
@@ -49,7 +72,7 @@ export function TypePicker({
   const tooDeep = (one: NodeType) =>
     one === NodeType.NodeDrawer && depth > MAX_DEPTH;
   const [type, setType] = useState(
-    tooDeep(defaultType) ? NodeType.NodePage : defaultType,
+    tooDeep(chosen) ? NodeType.NodePage : chosen,
   );
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);

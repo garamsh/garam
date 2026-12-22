@@ -75,6 +75,8 @@ func New(s *session.Session) *Client { return &Client{session: s} }
 
 // Person is who is signed in.
 type Person struct {
+	// ID is the account's GRN, which stays as the nickname changes.
+	ID string `json:"id"`
 	// Name is the person's nickname.
 	Name string `json:"name"`
 	// Orgs are the organizations they belong to.
@@ -98,7 +100,7 @@ func (c *Client) Me(ctx context.Context) (Person, error) {
 	if err != nil {
 		return Person{}, err
 	}
-	return Person{Name: resp.JSON200.Nickname, Orgs: orgs}, nil
+	return Person{ID: resp.JSON200.Grn, Name: resp.JSON200.Nickname, Orgs: orgs}, nil
 }
 
 // Rename changes the signed-in person's nickname and answers the one
@@ -655,6 +657,15 @@ func (r refused) Unwrap() error     { return r.err }
 func refusal(resp *http.Response, body []byte) error {
 	var e platformsdk.Error
 	if json.Unmarshal(body, &e) != nil || e.Detail == nil || *e.Detail == "" {
+		// A server without the route answers 404 with no problem to
+		// read: it was reached, so it is not the outage the others are.
+		if resp.StatusCode == http.StatusNotFound {
+			return refused{
+				err: errorx.NewWithCode(errorx.KindUnknown, "server.unsupported",
+					"the server does not have this yet", nil),
+				status: resp.StatusCode,
+			}
+		}
 		return refused{
 			err:    errorx.New(errorx.KindUnavailable, fmt.Sprintf("the API answered %s", resp.Status)),
 			status: resp.StatusCode, code: text(e.Reason),

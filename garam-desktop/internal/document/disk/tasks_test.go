@@ -2,9 +2,11 @@ package disk_test
 
 import (
 	"context"
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -595,4 +597,93 @@ func TestATasksRecordIsSealedAndGoesWithItsPage(t *testing.T) {
 	require.NoError(t, s.store.PurgeNode(t.Context(), task.Page))
 	_, err = s.History(t.Context(), task.Page)
 	require.ErrorIs(t, err, document.ErrUnknownNode)
+}
+
+func TestSetPageValuesRefusesServerProperties(t *testing.T) {
+	s := newTasks(t)
+	parent, err := s.store.CreatePage(t.Context(), "owner", "", "")
+	require.NoError(t, err)
+	parent, err = s.store.SetPageSheet(t.Context(), "owner", parent.ID, cowork.Sheet{
+		Properties: []cowork.Definition{{Name: "next", Kind: cowork.KindText}},
+	}, parent.Version)
+	require.NoError(t, err)
+	own := string(parent.Sheet.Properties[0].ID)
+	child, err := s.store.CreatePage(t.Context(), "owner", parent.ID, "")
+	require.NoError(t, err)
+
+	for _, name := range []string{"next", "requested_by", "origin"} {
+		for _, value := range []string{`"bot"`, `null`} {
+			_, err = s.store.SetPageValues(t.Context(), "owner", child.ID, map[string]json.RawMessage{name: json.RawMessage(value)})
+			require.ErrorIs(t, err, document.ErrServerProperty, "%s = %s", name, value)
+		}
+	}
+	got, err := s.store.SetPageValues(t.Context(), "owner", child.ID, map[string]json.RawMessage{own: json.RawMessage(`"mine"`)})
+	require.NoError(t, err, "a person's own field of the name")
+	require.JSONEq(t, `"mine"`, string(got.Properties[own]))
+}
+
+func TestAnAssigneeChangedByValueWithdrawsTheQuestion(t *testing.T) {
+	s := newTasks(t)
+	task, question := s.asked(t)
+
+	_, err := s.store.SetPageValues(t.Context(), "owner", task.Page, map[string]json.RawMessage{
+		string(cowork.PropertyAssignee): json.RawMessage(`"other"`),
+	})
+	require.NoError(t, err)
+
+	require.Equal(t, question, s.question(t, task.Page).ID)
+	require.NotNil(t, s.question(t, task.Page).WithdrawnAt)
+	after, err := s.Task(t.Context(), "owner", task.Page)
+	require.NoError(t, err)
+	require.NotEqual(t, task.Last.ID, after.Last.ID, "the move is recorded")
+}
+
+func TestAStatusChangedByValueIsRecordedAsAMove(t *testing.T) {
+	s := newTasks(t)
+	task, _ := s.asked(t)
+	require.Contains(t, s.page(t, task.Page).Properties, "next")
+
+	got, err := s.store.SetPageValues(t.Context(), "owner", task.Page, map[string]json.RawMessage{
+		string(cowork.PropertyStatus): json.RawMessage(`"` + cowork.StatusDone + `"`),
+	})
+	require.NoError(t, err)
+
+	after, err := s.Task(t.Context(), "owner", task.Page)
+	require.NoError(t, err)
+	require.NotEqual(t, task.Last.ID, after.Last.ID)
+	require.Empty(t, after.Next, "a done task is nobody's turn")
+	require.NotContains(t, got.Properties, "next", "the answer is the page as kept")
+}
+
+func TestAnAssigneeRevertedWithdrawsTheQuestion(t *testing.T) {
+	s := newTasks(t)
+	task, err := s.Give(t.Context(), "owner", document.TaskDraft{Title: "asked", Assignee: "other"})
+	require.NoError(t, err)
+	_, err = s.store.SetPageValues(t.Context(), "owner", task.Page, map[string]json.RawMessage{
+		string(cowork.PropertyAssignee): json.RawMessage(`"bot"`),
+	})
+	require.NoError(t, err)
+	task, err = s.Task(t.Context(), "bot", task.Page)
+	require.NoError(t, err)
+	_, err = s.Move(t.Context(), "bot", task.Page, document.TaskMoveDraft{Move: cowork.MoveAsk, Over: task.Last.ID, Ask: buttons("yes", "no")})
+	require.NoError(t, err)
+
+	versions, err := s.store.PageVersions(t.Context(), task.Page)
+	require.NoError(t, err)
+	i := slices.IndexFunc(versions, func(v document.CoworkPageVersion) bool {
+		return string(v.Properties[string(cowork.PropertyAssignee)]) == `"other"`
+	})
+	require.GreaterOrEqual(t, i, 0)
+	got, err := s.store.RevertPage(t.Context(), "owner", task.Page, versions[i].Version, false)
+	require.NoError(t, err)
+	require.JSONEq(t, `"other"`, string(got.Properties[string(cowork.PropertyAssignee)]))
+
+	require.NotNil(t, s.question(t, task.Page).WithdrawnAt)
+}
+
+func (s *tasks) page(t *testing.T, id string) document.CoworkPage {
+	t.Helper()
+	page, err := s.store.Page(t.Context(), id)
+	require.NoError(t, err)
+	return page
 }

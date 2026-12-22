@@ -60,6 +60,7 @@ export type Word =
   | "share.about"
   | "share.add"
   | "share.onlyManage"
+  | "share.unread"
   | "share.remove"
   | "share.restrictedHere"
   | "share.org"

@@ -38,13 +38,21 @@ const sample = () =>
 
 const show = (space: CoworkSpace) =>
   render(
-    <Cowork core={{ coworkSpace: () => space }} space="acme" title="Acme" />,
+    <Cowork
+      openLink={() => {}}
+      core={{ coworkSpace: () => space }}
+      space="acme"
+      account="grn:user:sam"
+      title="Acme"
+    />,
   );
 
 const openRoom = async () => {
-  const tree = within(screen.getByRole("navigation", { name: "Acme" }));
-  fireEvent.click(await tree.findByRole("button", { name: "Team" }));
-  fireEvent.click(await tree.findByRole("button", { name: "Launch room" }));
+  const tree = within(await screen.findByRole("tree"));
+  fireEvent.keyDown(await tree.findByRole("treeitem", { name: /^Team/ }), {
+    key: "ArrowRight",
+  });
+  fireEvent.click(await tree.findByRole("treeitem", { name: /^Launch room/ }));
   return screen.findByRole("region", { name: "Launch room" });
 };
 

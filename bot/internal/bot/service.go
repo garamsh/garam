@@ -63,6 +63,9 @@ type Options struct {
 	// MessagesDir holds the records of the messages a daemon gave the bot, which the driver ends with
 	// each task's outcome and result. Empty, none is kept.
 	MessagesDir string
+	// LoginFolders is set where the daemon's Bots run on login folders (bot ADR 0109), over which it
+	// stops a workspace.
+	LoginFolders bool
 	// ControllerBindingFile holds the controller binding a Bot of a binding is given (runtime.md §The
 	// controller binding): its messages come from the mailbox of the binding's message source, under
 	// the binding's origin and trust, addressed to the Bot's source (interface 1's OWN-2). It needs
@@ -197,7 +200,7 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 		config.Now = o.Now
 		if o.MessagesDir != "" {
 			config.Records = NewMessageRecords(o.MessagesDir)
-			config.RetryWait = retryWait
+			config.RetryWait, config.LoginFolders = retryWait, o.LoginFolders
 		}
 		if o.TaskHooks != nil {
 			config.Tasks, config.Drain = o.TaskHooks(ref)

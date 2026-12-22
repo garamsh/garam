@@ -457,6 +457,18 @@ func (g *LoginGuard) Admit(harness, account, botName string) error {
 	return nil
 }
 
+// signInsTo is how many sign-ins gave the account a login, and removals took it, since the guard was
+// made, none where there is no guard.
+func (g *LoginGuard) signInsTo(harness, account string) int {
+	if g == nil {
+		return 0
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	return g.signIns[harness+"/"+account]
+}
+
 // Suspect lets no Bot run on the account's login, on which a task just failed, until the engine said whose
 // it is, even where the file looks as it was. The function it answers waits for that and reports whether
 // it is the owner's and one the engine takes. It is false too where the person signed in meanwhile, since
@@ -478,13 +490,9 @@ func (g *LoginGuard) Suspect(harness, account string) (confirm func() bool) {
 }
 
 func (g *LoginGuard) confirm(harness, account string, signIns int) bool {
-	key := harness + "/" + account
 	for {
 		why := g.Check(g.ctx, harness, account, "")
-		g.mu.Lock()
-		same := g.signIns[key] == signIns
-		g.mu.Unlock()
-		if !same || why == needsSignIn {
+		if g.signInsTo(harness, account) != signIns || why == needsSignIn {
 			return false
 		}
 		if why == "" {

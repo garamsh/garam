@@ -79,6 +79,9 @@ type Config struct {
 	// not bound. New refuses it with ErrFollowsLinks on a host that cannot keep the logins safe from
 	// a workspace's links. Empty, a workspace's engine folder is the person's own.
 	Logins string
+	// LoginStops, where set, is told of each Bot whose running workspace is about to be stopped because
+	// its account was signed in to anew, lost its login or gave way to another.
+	LoginStops func(bot string)
 	// Engines are the other harnesses' adapters, by the harness a spec's HarnessLabel names, each
 	// with the person's login folder for that engine where there is one (bot ADR 0099). A spec with no label is
 	// claude-code's, which Entrypoint and LoginDir serve.

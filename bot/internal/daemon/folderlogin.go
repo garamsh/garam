@@ -131,17 +131,54 @@ func (s *service) signInNeeded(harness, account string) {
 	}
 }
 
-// LoginWaits asks the guard about the account the Bot uses.
+// LoginWaits asks about the account the Bot uses before it is given a task. The task it lets run is noted
+// to run on that account's login of now.
 func (s *service) LoginWaits(ctx context.Context, name string) string {
 	s.mu.Lock()
 	guard, account := s.guard, s.using[name]
 	bot, ok := s.botLocked(name)
-	s.mu.Unlock()
-	if guard == nil || !ok || account == "" {
+	if !ok || guard == nil || account == "" {
+		s.mu.Unlock()
 		return ""
 	}
+	harness := bot.Spec.Agent.Harness
+	signIns := guard.signInsTo(harness, account)
+	s.mu.Unlock()
+	if why := s.loginWaits(ctx, name, account); why != "" {
+		return why
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.using[name] != account || guard.signInsTo(harness, account) != signIns {
+		return "the bot's account changed meanwhile"
+	}
+	if ran, ok := s.ranOn[name]; ok {
+		s.ranOn[name] = taskAccount{task: ran.task, account: account, signIns: signIns}
+	}
 
-	if why := guard.Check(ctx, bot.Spec.Agent.Harness, account, name); why != "" {
+	return ""
+}
+
+// loginWaits answers why the Bot does not run on the account: its provider refused the login, or the
+// guard does not let it run.
+func (s *service) loginWaits(ctx context.Context, name, account string) string {
+	s.mu.Lock()
+	guard := s.guard
+	bot, ok := s.botLocked(name)
+	s.mu.Unlock()
+	if guard == nil || !ok {
+		return ""
+	}
+	harness := bot.Spec.Agent.Harness
+	list, err := s.opts.Accounts.List(harness)
+	if err != nil {
+		return "the accounts of the engine cannot be read"
+	}
+	if slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == account && a.State == accounts.StateExpired }) {
+		return needsSignIn
+	}
+
+	if why := guard.Check(ctx, harness, account, name); why != "" {
 		return why
 	}
 
@@ -190,6 +227,12 @@ func (s *service) doubted(harness, account string) bool {
 // refreshFolderLogin writes the state of the place's login of the harness from its accounts (LOGIN-2):
 // signed in where any is, expired where one was, and missing where none has been.
 func (s *service) refreshFolderLogin(harness string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refreshFolderLoginLocked(harness)
+}
+
+func (s *service) refreshFolderLoginLocked(harness string) {
 	list, err := s.opts.Accounts.List(harness)
 	if err != nil {
 		s.log.Warn("the accounts of an engine could not be listed", "harness", harness, "error", err)
@@ -197,17 +240,15 @@ func (s *service) refreshFolderLogin(harness string) {
 	}
 	state := v1alpha1.LoginMissing
 	for _, a := range list {
-		if s.neverSignedIn(harness, a.ID) {
+		if s.guard != nil && !s.guard.SignedInOnce(harness, a.ID) {
 			continue
 		}
-		if a.State != accounts.StateExpired && !s.doubted(harness, a.ID) {
+		if a.State != accounts.StateExpired && (s.guard == nil || !s.guard.Doubted(harness, a.ID)) {
 			state = v1alpha1.LoginLoggedIn
 			break
 		}
 		state = v1alpha1.LoginExpired
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if l, ok := s.logins[harness]; ok && l.State != state {
 		l.State = state
 		s.changed(v1alpha1.ChangeLogin, harness)

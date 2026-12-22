@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
@@ -150,6 +151,54 @@ func TestFolderLogin_AnAccountMadeForASignInStaysOnlyWhereItCompletes(t *testing
 	assert.ErrorIs(t, err, ErrNotFound)
 	_, err = s.StartLogin(t.Context(), "codex", v1alpha1.NewAccount)
 	assert.ErrorIs(t, err, ErrInvalidRequest)
+}
+
+const refusedLogin = `API Error: 401 {"type":"authentication_error","message":"OAuth token has expired"}`
+
+// askedOf runs ada's message until the provider refuses its login, with between run before the failure is
+// reported, and answers what her host is told of a run again.
+func askedOf(t *testing.T, s *service, id string, between func()) string {
+	t.Helper()
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), "ada"))
+	require.NoError(t, records.Create(id, time.Now()))
+	require.NoError(t, s.ReportTask("instance-1", "ada", "t-"+id, hosting.Task{Summary: "review", Message: id}))
+	require.Equal(t, http.StatusOK, environmentOf(t, s).Code)
+	between()
+	require.NoError(t, records.Ask(id, refusedLogin))
+	require.NoError(t, s.ReportTask("instance-1", "ada", "t-"+id, hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeFailed, Message: id}))
+	var retry string
+	require.Eventually(t, func() bool {
+		record, err := records.Get(id)
+		require.NoError(t, err)
+		retry = record.Retry
+		return retry != bot.RetryAsked
+	}, 5*time.Second, time.Millisecond)
+	return retry
+}
+
+func TestFolderLogin_ATaskWhoseLoginIsRefusedWaitsForTheSignInAndRunsAgain(t *testing.T) {
+	e := &loginEngine{}
+	e.put("owner")
+	s, _ := guardedPlace(t, e)
+	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
+	loginState(t, s, v1alpha1.LoginLoggedIn)
+	_, err := s.EngineAccount("ada")
+	require.NoError(t, err)
+
+	assert.Equal(t, bot.RetryRun, askedOf(t, s, "m1", func() { e.set(func() { e.owner = "" }) }))
+	loginState(t, s, v1alpha1.LoginExpired)
+	held := environmentOf(t, s)
+	assert.Equal(t, http.StatusServiceUnavailable, held.Code, "the run again is held until the person signs in, though the file is as it was")
+	assert.Contains(t, held.Body.String(), needsSignIn)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	assert.Equal(t, http.StatusOK, environmentOf(t, s).Code)
+
+	// A run refused on the login of before does not take the one the person has signed in since.
+	assert.Equal(t, bot.RetryRun, askedOf(t, s, "m2", func() {
+		require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	}))
+	assert.Equal(t, http.StatusOK, environmentOf(t, s).Code)
+	loginState(t, s, v1alpha1.LoginLoggedIn)
 }
 
 // A sign-in that is ended may still wait for the workspaces of its account, and may have changed the
@@ -313,8 +362,7 @@ func failOn(t *testing.T, s *service, id, said string, change func()) func() str
 }
 
 const (
-	saidLimit   = "Claude AI usage limit reached. Try again in 2 hours."
-	saidRefused = "API Error: 401 OAuth token has expired"
+	saidLimit = "Claude AI usage limit reached. Try again in 2 hours."
 )
 
 // twoAccounts is a guarded place with a second account, on whose first ada runs.
@@ -334,7 +382,7 @@ func twoAccounts(t *testing.T) (s *service, g *LoginGuard, e *loginEngine, secon
 
 func TestFolderLogin_ATaskThatFailedOnALoginTheBotChangedMovesItToNoOther(t *testing.T) {
 	const harness = hostworkspace.ClaudeHarness
-	for name, said := range map[string]string{"at a refusal": saidRefused, "at a limit": saidLimit} {
+	for name, said := range map[string]string{"at a refusal": refusedLogin, "at a limit": saidLimit} {
 		t.Run(name, func(t *testing.T) {
 			s, g, e, _ := twoAccounts(t)
 			// With nothing of the file's state changed, and an engine that answers late.
@@ -348,7 +396,7 @@ func TestFolderLogin_ATaskThatFailedOnALoginTheBotChangedMovesItToNoOther(t *tes
 			assert.Equal(t, bot.RetryAsked, retry())
 			e.set(func() { e.err = nil })
 			require.Eventually(t, func() bool { return retry() != bot.RetryAsked }, 5*time.Second, time.Millisecond)
-			assert.Equal(t, bot.RetryNot, retry())
+			assert.Equal(t, bot.RetryRun, retry(), "once the person signed in, for which her host is held")
 			assert.Contains(t, g.Refused(harness), accounts.DefaultID)
 			account, err := s.EngineAccount("ada")
 			require.ErrorIs(t, err, ErrAuthExhausted)
@@ -374,6 +422,7 @@ func TestFolderLogin_ABotWaitsForTheAnswerThoughTheRestOfAnotherAccountEnded(t *
 	require.Equal(t, second, account.ID)
 	stays := func() {
 		t.Helper()
+		assert.NotEmpty(t, s.LoginWaits(t.Context(), "ada"))
 		_, err := s.EngineAccount("ada")
 		assert.ErrorIs(t, err, ErrAuthExhausted)
 		s.mu.Lock()
@@ -381,7 +430,7 @@ func TestFolderLogin_ABotWaitsForTheAnswerThoughTheRestOfAnotherAccountEnded(t *
 		s.moveBotsLocked(harness)
 		assert.Equal(t, second, s.using["ada"])
 	}
-	retry := failOn(t, s, "m1", saidRefused, func() {
+	retry := failOn(t, s, "m1", refusedLogin, func() {
 		e.set(func() { e.owner, e.err = "", errors.New("the provider is not reached") })
 	})
 	mu.Lock()
@@ -443,7 +492,7 @@ func TestFolderLogin_ATaskThatFailedOnTheOwnersLoginMovesTheBotForALimitAlone(t 
 		said, retry string
 		moves       bool
 	}{
-		"at a refusal": {saidRefused, bot.RetryNot, false},
+		"at a refusal": {refusedLogin, bot.RetryNot, false},
 		"at a limit":   {saidLimit, bot.RetryRun, true},
 	} {
 		t.Run(name, func(t *testing.T) {

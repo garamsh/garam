@@ -172,6 +172,61 @@ func (r *MessageRecords) Answer(id, retry string, tried []string) error {
 	return nil
 }
 
+// The files beside the records that keep a run whose login ended from being run again. The names of
+// records hold no leading dot before an identifier's own, and none of these ends as a record's does.
+const (
+	// actedFile holds the identifier of the last message whose task called a tool. The host alone writes it.
+	actedFile = ".acted"
+	// loginStoppedFile is there from when the daemon stops the Bot's workspace over its engine's login
+	// until the host has dealt with the run that was cut short. The daemon alone makes it.
+	loginStoppedFile = ".login-stopped"
+)
+
+// Acted records that the task of id called a tool, so that a later host knows it too.
+func (r *MessageRecords) Acted(id string) error { return r.note(actedFile, id) }
+
+// LoginStops records that the Bot's workspace is about to be stopped over its engine's login.
+func (r *MessageRecords) LoginStops() error { return r.note(loginStoppedFile, "") }
+
+// CutShort answers whether the workspace was stopped over its engine's login, and whether the task of id
+// had called a tool, which is then not run again.
+func (r *MessageRecords) CutShort(id string) (stopped, acted bool, err error) {
+	if _, err := os.Lstat(filepath.Join(r.dir, loginStoppedFile)); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, false, nil
+		}
+		return false, false, fmt.Errorf("read why the workspace stopped: %w", err)
+	}
+	held, err := os.ReadFile(filepath.Join(r.dir, actedFile))
+	if err != nil {
+		// What cannot be read may say that it did.
+		return true, !errors.Is(err, fs.ErrNotExist), nil
+	}
+	return true, string(held) == id, nil
+}
+
+// LoginStopSeen forgets the stop CutShort answered.
+func (r *MessageRecords) LoginStopSeen() error {
+	if err := os.Remove(filepath.Join(r.dir, loginStoppedFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("forget why the workspace stopped: %w", err)
+	}
+	return nil
+}
+
+func (r *MessageRecords) note(name, text string) error {
+	if err := os.MkdirAll(r.dir, 0o700); err != nil {
+		return fmt.Errorf("keep %s: %w", name, err)
+	}
+	staged, err := r.stageFile([]byte(text))
+	if err == nil {
+		err = os.Rename(staged, filepath.Join(r.dir, name))
+	}
+	if err != nil {
+		return fmt.Errorf("keep %s: %w", name, err)
+	}
+	return nil
+}
+
 // cut is text cut to MaxResult bytes at a rune boundary.
 func cut(text string) string {
 	if len(text) <= MaxResult {
@@ -230,6 +285,10 @@ func (r *MessageRecords) stage(record MessageRecord) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return r.stageFile(data)
+}
+
+func (r *MessageRecords) stageFile(data []byte) (string, error) {
 	staged, err := os.CreateTemp(r.dir, ".record-")
 	if err != nil {
 		return "", err

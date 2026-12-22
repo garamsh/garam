@@ -4,6 +4,9 @@
 # it cached before the file or the index existed. Usage:
 # release-purge.sh <version> <dist-dir> [<pin-dir>]
 #
+# With --urls <file> it purges the addresses the file lists instead, one
+# a line: what repo-publish.sh wrote (ADR-0376).
+#
 # Given a pin directory, the browser target's pin and its signature are
 # purged too, at RELEASES_PUBLIC/garam/browser/: the two files that
 # release-publish.sh replaces in place (ADR-0368), and the only ones a
@@ -22,13 +25,22 @@ set -eu
 LC_ALL=C
 export LC_ALL
 
-{ test $# -eq 2 || test $# -eq 3; } ||
-	{
-		echo 'release-purge: takes <version> <dist-dir> [<pin-dir>]' >&2; exit 2
-	}
-version=$1
-dist=$2
-pin=${3:-}
+list=
+if test "${1-}" = --urls; then
+	test $# -eq 2 ||
+		{
+			echo 'release-purge: --urls takes <file>' >&2; exit 2
+		}
+	list=$2
+else
+	{ test $# -eq 2 || test $# -eq 3; } ||
+		{
+			echo 'release-purge: takes <version> <dist-dir> [<pin-dir>]' >&2; exit 2
+		}
+	version=$1
+	dist=$2
+	pin=${3:-}
+fi
 
 warn() {
 	echo "::warning::release-purge: $1: the cache expires by its own lifetime"
@@ -42,15 +54,21 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT INT TERM
 chmod 700 "$work"
 
-# One URL a line, the files in name order, the pin and its signature, and the index last.
-for file in "$dist"/*; do
-	test -f "$file" && printf '%s\n' "$RELEASES_PUBLIC/garam/$version/${file##*/}"
-done >"$work/urls"
-test -s "$work/urls" || warn "no file in $dist, nothing purged"
-if test -n "$pin"; then
-	printf '%s\n' "$RELEASES_PUBLIC/garam/browser/browser-pin.json" "$RELEASES_PUBLIC/garam/browser/browser-pin.json.sig" >>"$work/urls"
+# One URL a line. A release's: its files in name order, the pin and its
+# signature, and the index last.
+if test -n "$list"; then
+	test -s "$list" || warn "$list lists no address, nothing purged"
+	cp "$list" "$work/urls"
+else
+	for file in "$dist"/*; do
+		test -f "$file" && printf '%s\n' "$RELEASES_PUBLIC/garam/$version/${file##*/}"
+	done >"$work/urls"
+	test -s "$work/urls" || warn "no file in $dist, nothing purged"
+	if test -n "$pin"; then
+		printf '%s\n' "$RELEASES_PUBLIC/garam/browser/browser-pin.json" "$RELEASES_PUBLIC/garam/browser/browser-pin.json.sig" >>"$work/urls"
+	fi
+	printf '%s\n' "$RELEASES_PUBLIC/garam/index.json" >>"$work/urls"
 fi
-printf '%s\n' "$RELEASES_PUBLIC/garam/index.json" >>"$work/urls"
 
 # A URL goes into JSON as it is, so one that needs escaping is refused.
 if grep -qv '^[A-Za-z0-9:/._~%+-]*$' "$work/urls"; then

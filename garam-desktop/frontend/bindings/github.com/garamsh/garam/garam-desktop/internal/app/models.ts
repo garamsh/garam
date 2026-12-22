@@ -880,4 +880,10 @@ export interface Update {
      * its packages are checked against.
      */
     "downloadUrl": string;
+
+    /**
+     * ViaSystem is true when this PC takes the app's updates from one of
+     * garam's package repositories, so the system update brings them.
+     */
+    "viaSystem": boolean;
 }

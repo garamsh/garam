@@ -545,6 +545,23 @@ export function usePage(port: CoworkPort, id: string) {
     [settle, flush, show],
   );
 
+  // The page once everything written on it is kept, or null where it
+  // cannot be now.
+  const saved = useCallback(async (): Promise<Page | null> => {
+    const s = ses.current;
+    if (!s) return null;
+    await (s.failed ? again(s) : flush(s));
+    return ses.current === s && !unkept(s) ? s.latest : null;
+  }, [again, flush]);
+
+  // Reads the page again, keeping what is written on it.
+  const reread = useCallback(async () => {
+    const fresh = await port.getPage(id);
+    const s = ses.current;
+    if (s?.id === id && s.latest && fresh.version > s.latest.version)
+      adopt(fresh);
+  }, [port, id, adopt]);
+
   // Goes elsewhere once what the person wrote is kept. Where it cannot
   // be, or not soon, the person is asked (`leaving`), and goes by itself
   // if it is kept before they answer.
@@ -612,6 +629,8 @@ export function usePage(port: CoworkPort, id: string) {
         : null,
     resolve,
     adopt,
+    saved,
+    reread,
     setTitle: (title: string) => write({ title }),
     setBlocks: (blocks: Block[]) => write({ blocks }),
   };

@@ -1,7 +1,7 @@
 import { linkTo } from "../../lib/references";
 import type { Block, BlockType } from "../port/model";
-import { block } from "./blocks";
-import { inlineIn, inlineOut } from "./inline";
+import { block, plain } from "./blocks";
+import { inlineIn, inlineOut, type Run, runsIn } from "./inline";
 
 // A page's body as the server keeps it: one Markdown text (garam-server
 // ADR 0356 decision 8, a Y.Text). The editor's lines are a view of that
@@ -150,6 +150,98 @@ function writeLines(blocks: Block[], title: (id: string) => string): string[] {
     place = b.type === "number" ? place + 1 : 0;
     return writeLine(b, place, title);
   });
+}
+
+// A line of a page and where it stands in the body.
+export interface LaidLine {
+  block: Block;
+  at: number;
+  end: number;
+  // What its drawn characters are in the body; none for a line that
+  // draws no words of its own.
+  runs: Run[];
+  // Set where it draws words that were not found in the body.
+  lost?: true;
+}
+
+// A space the browser keeps apart from its neighbour is a plain one in
+// the body.
+const spaced = (text: string) => text.replace(/\u00a0/g, " ");
+
+// The runs of one line of the body, from the start of that line.
+// Undefined where what is drawn is not found in it for certain.
+function runsOf(b: Block, markdown: string): Run[] | undefined {
+  // Where each character that is read stands: a return is not one.
+  const read = [...markdown.matchAll(/[^\r]/g)].map((m) => m.index);
+  const line = markdown.replace(/\r/g, "");
+  const worded = b.type === "p" || LINE.some(([, type]) => type === b.type);
+  const drawn = spaced(plain(b.text));
+  if (!worded) return drawn ? undefined : [];
+  const m = LINE.find(([, type]) => type === b.type)?.[0].exec(line);
+  const words = spaced(m ? m[m.length - 1] : line);
+  const from = line.length - words.length;
+  let runs = runsIn(words);
+  // A line typed here and not read since shows its marks as they were
+  // typed: its characters are found in the Markdown one after another.
+  if (runs.map((r) => r.text).join("") !== drawn) {
+    const letters = drawn.split("");
+    let next = 0;
+    runs = [];
+    for (const text of letters) {
+      const at = words.indexOf(text, next);
+      if (at < 0) return undefined;
+      runs.push({ text, at });
+      next = at + 1;
+    }
+    // Found from the end they are the same ones, or one of them may as
+    // well be a letter of a mark. Of the spaces before a break, which are
+    // more than are drawn, any one will do.
+    let last = words.length;
+    for (const { text, at } of runs.toReversed()) {
+      last = words.lastIndexOf(text, last - 1);
+      const between = words.slice(at, last + 1);
+      if (last !== at && between.trim() !== "") return undefined;
+    }
+  }
+  const place = (at: number) => read[from + at];
+  return runs.map((r) => ({
+    text: r.text,
+    at: place(r.at),
+    ...(r.end !== undefined && { end: place(r.end - 1) + 1 }),
+  }));
+}
+
+// A line keeps its block until it is changed, and with every letter
+// typed the runs of one line alone are others.
+const known = new WeakMap<Block, { markdown: string; runs?: Run[] }>();
+function heldRuns(b: Block, markdown: string): Run[] | undefined {
+  const was = known.get(b);
+  if (was?.markdown === markdown) return was.runs;
+  const runs = runsOf(b, markdown);
+  known.set(b, { markdown, runs });
+  return runs;
+}
+
+// The body as toMarkdown writes it, with where each line stands in it.
+export function layOut(
+  blocks: Block[],
+  title: (id: string) => string,
+): { markdown: string; lines: LaidLine[] } {
+  const written = writeLines(blocks, title);
+  let at = 0;
+  const lines = blocks.map((block, i) => {
+    const runs = heldRuns(block, written[i]);
+    const line: LaidLine = {
+      block,
+      at,
+      end: at + written[i].length,
+      runs: runs ?? [],
+      ...(!runs && { lost: true }),
+    };
+    at = line.end + 1;
+    return line;
+  });
+  return { markdown: written.join("\n"), lines };
 }
 
 export const toMarkdown = (

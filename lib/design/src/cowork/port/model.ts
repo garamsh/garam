@@ -150,6 +150,8 @@ export interface Page {
   // Set where this page narrows what the organization's members get:
   // only the grants here reach it.
   restricted?: boolean;
+  // How its conversations stand; absent where the app keeps none.
+  commentsState?: CommentsState;
   // Anyone with the link may read it.
   publicLink?: boolean;
   // The role the organization's members have on this page and the
@@ -322,6 +324,86 @@ export interface TaskDraft {
   assignee: string;
   text: string;
   buttons: TaskButton[];
+  // What it is made from: a comment, as `comment/<page>/<comment>`.
+  origin?: string;
   // The task it was sent as, where its line is not in the body yet.
   sent?: string;
+}
+
+// What tells a reader of a page that its comments changed: the revision
+// moves with every one of them (ADR-0379 decision 13).
+export interface CommentsState {
+  // How many conversations are open.
+  open: number;
+  revision: number;
+}
+
+// One thing said about a page. Its body is its writer's words.
+export interface Comment {
+  id: string;
+  // The conversation it is in, by its first comment's ID.
+  thread: string;
+  by: Party;
+  // Markdown, with a mention as `[@name](person:<id>)`; empty where it
+  // was deleted.
+  body: string;
+  at: number;
+  editedAt?: number;
+  // Set on the first of a conversation that was deleted and still has
+  // replies.
+  deleted?: boolean;
+  // On the first of a conversation, who resolved it; absent while it is
+  // open.
+  resolved?: { by: Party; at: number };
+  // Whom it mentions that may not read the page, by ID. Only the answer
+  // to the write that mentions them holds it.
+  unreached?: string[];
+}
+
+// The words a conversation is on, with where they stand now in the body
+// in UTF-16 code units. Without `start` they are gone from it.
+export interface Place {
+  quote: string;
+  start?: number;
+  end?: number;
+}
+
+// A conversation; one without a place is about the page as a whole.
+export interface Thread {
+  id: string;
+  first: Comment;
+  // How many comments it holds.
+  count: number;
+  lastAt: number;
+  place?: Place;
+  // Set on one that is on this PC alone while its page is shared
+  // (ADR-0379 decision 12). garam knows of none.
+  unshared?: true;
+}
+
+export interface CommentList {
+  threads: Thread[];
+  comments: Comment[];
+  // The page's version the places are in, and the revision it was read
+  // at.
+  version: number;
+  revision: number;
+  // Reads what follows; absent at the end.
+  next?: string;
+}
+
+// Words of the body exactly as its Markdown holds them, and where they
+// start in the version the person was shown.
+export interface PlaceDraft {
+  quote: string;
+  version: number;
+  at: number;
+}
+
+// A comment as it is sent: a reply in `thread`, or the first of a new
+// conversation on `place` or on the page as a whole.
+export interface CommentDraft {
+  body: string;
+  thread?: string;
+  place?: PlaceDraft;
 }

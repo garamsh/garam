@@ -92,6 +92,16 @@ func TestCheckUpdate(t *testing.T) {
 	}
 }
 
+func TestCheckUpdateSaysTheSystemUpdateBringsIt(t *testing.T) {
+	url := serve(t, http.StatusOK, list)
+	for _, via := range []bool{true, false} {
+		got, err := NewUpdateService("0.1.0", sources(url), nil, func() bool { return via }).CheckUpdate(context.Background())
+		if err != nil || got.ViaSystem != via {
+			t.Fatalf("got %+v, %v, want via system %v", got, err, via)
+		}
+	}
+}
+
 func TestCheckUpdateIgnoresOtherProducts(t *testing.T) {
 	url := serve(t, http.StatusOK, `{"releases":[{"version":"9.0.0","files":[{"product":"mvmd"}]}]}`)
 	got, err := NewUpdateService("0.1.0", sources(url), nil, nil).CheckUpdate(context.Background())

@@ -1,6 +1,8 @@
 # ADR 0287: An organization keeps its Cowork as a tree of typed nodes in drawers, with a trash, a memory and a history
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0387](./0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)
+> (decision 8's 8 MiB and its opaque bytes, for a file sent in parts)
 > Date: 2026-12-13
 
 Drafted for #2881, under #2460 and the owner's mockup 14 (screens `06`

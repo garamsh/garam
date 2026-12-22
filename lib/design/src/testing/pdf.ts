@@ -1,6 +1,8 @@
-// Small PDF files made here, so the hostile ones are read as they are
-// written: one that asks for a script to run as it opens, and one whose
-// font carries script as CVE-2024-4367's sample does.
+// Small PDF files made here, so they are read as they are written: the
+// hostile ones, one that asks for a script to run as it opens and one
+// whose font carries script as CVE-2024-4367's sample does, and ones that
+// lean on what the reader brings: Korean with no font in the file, the
+// standard fonts, and a JPEG 2000 picture.
 
 const latin1 = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
 
@@ -105,5 +107,76 @@ export const hostileFontPdf = () => {
     "<< /Type /Font /Subtype /Type1 /BaseFont /Box /FirstChar 65 /LastChar 65 /Widths [500] /FontDescriptor 6 0 R /FontMatrix [0.001 0 0 0.001 0 (0\\); alert\\('font'\\); //)] >>",
     "<< /Type /FontDescriptor /FontName /Box /Flags 4 /FontBBox [0 0 500 700] /ItalicAngle 0 /Ascent 700 /Descent 0 /CapHeight 700 /StemV 80 /FontFile 7 0 R >>",
     stream(font, `/Length1 ${font.length} `),
+  ]);
+};
+
+const catalog = "<< /Type /Catalog /Pages 2 0 R >>";
+
+// Lines of text, each in the font of the same place.
+const lines = (texts: string[]) =>
+  stream(
+    texts
+      .map((t, i) => `BT /F${i + 1} 18 Tf 20 ${170 - i * 24} Td ${t} Tj ET`)
+      .join("\n"),
+  );
+
+const fonts = (ids: number[]) =>
+  `<< /Font << ${ids.map((id, i) => `/F${i + 1} ${id} 0 R`).join(" ")} >> >>`;
+
+// Korean by the predefined CMap UniKS-UTF16-H, with no font in the file.
+export const koreanPdf = (text: string) => {
+  const hex = [...text]
+    .map((c) => c.charCodeAt(0).toString(16).padStart(4, "0"))
+    .join("");
+  return join([
+    catalog,
+    tree[0],
+    page(fonts([5])),
+    lines([`<${hex}>`]),
+    "<< /Type /Font /Subtype /Type0 /BaseFont /HYSMyeongJo-Medium /Encoding /UniKS-UTF16-H /DescendantFonts [6 0 R] >>",
+    "<< /Type /Font /Subtype /CIDFontType0 /BaseFont /HYSMyeongJo-Medium /CIDSystemInfo << /Registry (Adobe) /Ordering (Korea1) /Supplement 2 >> /FontDescriptor 7 0 R /DW 1000 >>",
+    "<< /Type /FontDescriptor /FontName /HYSMyeongJo-Medium /Flags 6 /FontBBox [0 -148 1001 880] /ItalicAngle 0 /Ascent 880 /Descent -148 /CapHeight 880 /StemV 93 >>",
+  ]);
+};
+
+// Five of the fourteen fonts every reader is to bring, none in the file.
+export const STANDARD_FONTS = [
+  "Helvetica",
+  "Times-Roman",
+  "Courier-Bold",
+  "Symbol",
+  "ZapfDingbats",
+];
+
+export const standardPdf = () =>
+  join([
+    catalog,
+    tree[0],
+    page(fonts(STANDARD_FONTS.map((_, i) => 5 + i))),
+    lines([
+      "(Helvetica 0123)",
+      "(Times Roman)",
+      "(Courier Bold)",
+      "(abgd)",
+      "(123)",
+    ]),
+    ...STANDARD_FONTS.map(
+      (name) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} >>`,
+    ),
+  ]);
+
+// 64 by 64 pixels in four blocks of colour: red and blue over yellow and
+// navy, written by opj_compress without loss.
+const JP2 =
+  "AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAAAtanAyaAAAABZpaGRyAAAAQAAAAEAAAwcHAAAAAAAPY29scgEAAAAAABAAAANManAyY/9P/1EALwAAAAAAQAAAAEAAAAAAAAAAAAAAAEAAAABAAAAAAAAAAAAAAwcBAQcBAQcBAf9SAAwAAAABAQUEBAAB/1wAE0BASEhQSEhQSEhQSEhQSEhQ/2QAJQABQ3JlYXRlZCBieSBPcGVuSlBFRyB2ZXJzaW9uIDIuNS40/5AACgAAAAACxQAB/5PH1AgJ1KHlz7QUDB1lZ0/fgCgE1v4sXMHzhIfUCwPnCAlyDr8J+1mEPwlxcj/D6gWPtBoHzhAMA9/HXwxOluZ9PwAMe/PH2gsfaCwfUCgDEWF2QwxPihRZC7d2W+/D6gmH1BcD5wwZ5FKvwwYqJpMMZLJQlYiLpxJWHxX8LUCnysfaFR9oVA+cMBqbofJcGUdwAC4WqDiKJZDOdy0/FqgskOuEx9oVD6gqD6gcF7z9bMzQ3CnGvw8UuhGLTqZ5a4gWqC9OEkSCw+oOh9QfA+cOSc2XkLL4ByYRIIRYgbkAytFko7iIAmJQQCiUtM8k243Ur1dPx9ohH2hsH1BASSHZGJUtcR+JFTd1iTNnfwN62lED1jD5D1+se4AkLAjMchjIf8/ASj7RGD6ggCQh/enpDHHX9HrMPk8kD5NKeyQgycrtEWtWqRll9TtkbXhJJCwIvGikiVPD6haH1CsH1A6T5Oh7wdih0JIaxAzVC4BjvLR+DBW/Z2qBylOa188WgzEbmJSUmSKaqqgvgv87siLmB8faLx9onB9QOJO550dsWbvLZsOhF2Q8B5ARtz3K1CG/Zq3ylN8T+lODtLRN4h1saVuqv4MU9aXRqujPwGo+0dg+oIA2njme9SIIp2J1CBII6HGSUXzSVm5rIlmLs4MTb+BBlMez1sVewHVsZOOSzVKH7tW8UUSOCX4KgxUKFZrpot/D6hOH1CUD5wrQsVs8wYf87aGj0EgMI/kIQrbRxDDqBACE7OEP1kYHfxhILdEbyDH7aX/H2jEfaHQfUCDQppsaTABqPTz9eDj56lUhh7c2IBDJ5sPIN1A0FwfQYuJI6HkbT8g3YqfPwGY+0Xg+oFDIN1fxlMhuemXr0gMHLiH79uYK20OC0hCAyDdQNBcH0HPVnbObpd6CsL5AVwYfITfIN2IVv//Z";
+
+export const jpxPdf = () => {
+  const data = atob(JP2);
+  return join([
+    catalog,
+    tree[0],
+    page("<< /XObject << /Im 5 0 R >> >>"),
+    stream("q 120 0 0 120 90 70 cm /Im Do Q"),
+    `<< /Type /XObject /Subtype /Image /Width 64 /Height 64 /Filter /JPXDecode /Length ${data.length} >>\nstream\n${data}\nendstream`,
   ]);
 };

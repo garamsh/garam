@@ -17,13 +17,23 @@ GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url,
 ).href;
 
+// Served by the app itself, from the copy pdfjs-assets.mjs makes. That
+// module reads the disk, so no screen imports it.
+const assets = (dir: string) => `/pdfjs/${dir}/`;
+
 // How a file is opened (ADR-0387 decision 7). The library is used without
 // its viewer, so no script of a document runs and no form is made; it
 // has no eval to turn off. Without WebAssembly a font or a function of
-// the file's is interpreted and never compiled.
+// the file's is interpreted and never compiled, and a picture is decoded
+// in JavaScript, which needs no leave from a page's policy.
 export const OPEN = {
   enableXfa: false,
   useWasm: false,
+  // The standard fonts are the ones shipped, whatever the machine has.
+  useSystemFonts: false,
+  cMapUrl: assets("cmaps"),
+  standardFontDataUrl: assets("standard_fonts"),
+  wasmUrl: assets("wasm"),
   // A part is read as one of the upload's was sent.
   rangeChunkSize: 4 * 1024 * 1024,
   disableAutoFetch: true,

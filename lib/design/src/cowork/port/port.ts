@@ -109,7 +109,8 @@ export interface TaskPort extends ReplyStore {
 // A call the server refuses rejects with an Error whose `status` is the
 // HTTP status it answered (403 where the person may not, 409 where the
 // page has moved on from the version named). One that never reached it
-// rejects with status 0, or with the TypeError a fetch throws.
+// rejects with status 0, or with the TypeError a fetch throws. A write
+// refused because the page already says so has the `code` NO_CHANGE.
 export interface CoworkPort extends Partial<TaskPort & CommentPort> {
   // Pages.
   listPages(
@@ -197,6 +198,8 @@ export const codeOf = (error: unknown): string | undefined =>
   typeof error.code === "string"
     ? error.code
     : undefined;
+
+export const NO_CHANGE = "document.no_change";
 
 // An answer refused because the question has one already or was
 // withdrawn, with the question as it stands.

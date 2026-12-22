@@ -41,6 +41,16 @@ func TestOrgChangePage_NamesTheVersionItWritesOver(t *testing.T) {
 	assert.JSONEq(t, `{"title":"Plans 2","version":3}`, api.changed)
 }
 
+func TestOrgChangePage_TellsAWriteThatChangesNothingApart(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+	title := "Plans "
+
+	_, err := c.OrgChangePage(t.Context(), "acme", "a", document.CoworkPageEdit{Title: &title, Version: 3})
+
+	assert.ErrorIs(t, err, document.ErrNoChange)
+}
+
 func TestOrgTrashPage_ReadsARefusal(t *testing.T) {
 	api := &coworkAPI{}
 	c := api.client(t)

@@ -114,6 +114,11 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPatch && path == "/v1/orgs/acme/cowork/pages/a":
 		body, _ := io.ReadAll(r.Body)
 		c.changed = string(body)
+		if strings.Contains(c.changed, `"Plans "`) {
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]any{"kind": "invalid_argument", "reason": "document.no_change", "detail": "this changes nothing"})
+			return
+		}
 		_ = json.NewEncoder(w).Encode(orgPage("a", "", "Plans 2"))
 	default:
 		w.WriteHeader(http.StatusForbidden)

@@ -60,8 +60,10 @@ bytes are kept, sealed, counted and deleted.
    | `finishCoworkUpload`, `POST …/uploads/{upload}/finish` | Makes the page or its version, once every part is there. Asked again, it answers the same page |
    | `cancelCoworkUpload`, `DELETE …/uploads/{upload}` | Deletes what was sent and gives the room back |
 
-   Each asks `document.write` on the page the file goes to, and only who
-   started an upload continues it. An upload lapses 24 hours after its
+   Each but the cancel asks `document.write` on the page the file goes
+   to, and only who started an upload continues it. Whoever started it
+   cancels it with that page closed to them or gone, and so does an owner
+   or an admin of the organization. An upload lapses 24 hours after its
    last part. `putCoworkPageFile` stays for a file of up to 8 MiB. Parts
    are numbered from 0, and an empty file has none.
 

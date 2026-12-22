@@ -91,7 +91,7 @@ info=$(pacman -Qip "$package")
 for dep in gtk4 webkitgtk-6.0 libsoup3 systemd; do
 	printf '%s\n' "$info" | grep -q "$dep" || fail "$dep is not a dependency"
 done
-for opt in bubblewrap docker polkit; do
+for opt in bubblewrap docker polkit noto-fonts-cjk gst-plugins-good gst-libav; do
 	printf '%s\n' "$info" | grep -q "$opt" || fail "$opt is not an optional dependency"
 done
 for conflict in garam-desktop garam-connector garam-bot-daemon; do

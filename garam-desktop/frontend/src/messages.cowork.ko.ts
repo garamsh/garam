@@ -56,7 +56,6 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.purgeAsk": "{name}을(를) 영구히 지울까요?",
   "cowork.purgeDetail":
     "이 항목과 담긴 것이 기록과 함께 지워집니다. 되돌릴 수 없습니다.",
-  "cowork.fileOf": "{type}, {size}",
   "cowork.noFile": "아직 파일이 없어요",
   "cowork.readFailed": "Cowork를 읽지 못했어요: {reason}",
   "cowork.writeFailed": "Cowork를 바꾸지 못했어요: {reason}",

@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { linkTo } from "../../lib/references";
 import { cn } from "../../lib/utils";
 import { BotCursorTag } from "../bot/cursor-tag";
 import { type BotBlockActions, focusAbove } from "../bot/bot-block";
@@ -34,7 +35,9 @@ import {
 import { typing, useTyping } from "../editor/typing";
 import { type FromComment, useCommentLink } from "../comments/context";
 import { useEnv } from "../env/env";
-import { fileBlock } from "../media/media";
+import { SendingLine } from "../files/sending-line";
+import { type Sending, uploadsOf, useUploads } from "../files/upload";
+import { useFiles } from "../files/use-files";
 import type { Block, Page, TaskDraft, ViewType } from "../port/model";
 import { codeOf, refusalOf } from "../port/port";
 import { cut, MAX_TITLE, taskOf } from "../task/draft";
@@ -112,7 +115,9 @@ export function Blocks({
   actions: BlocksActions;
   botActions: BotBlockActions;
 }) {
-  const { t, viewer, omit, tasks: taskEnv, marks, comments } = useEnv();
+  const env = useEnv();
+  const { t, viewer, omit, tasks: taskEnv, marks, comments } = env;
+  const filePort = env.files;
   const link = useCommentLink();
   const ty = useTyping();
   const refs = useRef(new Map<string, HTMLDivElement | null>());
@@ -120,6 +125,9 @@ export function Blocks({
     null,
   );
   const [slash, setSlash] = useState<Slash | null>(null);
+  // The file dialog the / menu opens, and the line its files go after.
+  const chooser = useRef<HTMLInputElement>(null);
+  const chooseFor = useRef<string | undefined>(undefined);
   // Files just refused, and the line they were let go on.
   const [noFiles, setNoFiles] = useState<{ after?: string } | null>(null);
   // The line whose menu is open from the keyboard (Ctrl+/).
@@ -156,6 +164,16 @@ export function Blocks({
           ),
         ]
       : [],
+  );
+  const { files, put: putFile } = useFiles(filePort, [
+    ...new Set(
+      blocks.flatMap((b) =>
+        b.type === "page" && b.ref && !tasks.has(b.ref) ? [b.ref] : [],
+      ),
+    ),
+  ]);
+  const sendings = useUploads(filePort).filter(
+    (s) => s.host === page.id && "parent" in s.target,
   );
   const drafts = useDrafts(page.id);
   // Until the tasks are read, a page line may yet be a task's.
@@ -388,6 +406,51 @@ export function Blocks({
     if (sent?.sent && !readOnly) settle.current(sent, sent.sent);
   }, [sent, readOnly]);
 
+  // A file that is kept takes the place of the line that showed it on its
+  // way, and only then is it in the body. Those kept at once go in as one
+  // change, in the order they were chosen.
+  const arrived = sendings
+    .filter((s) => s.state === "done")
+    .map((s) => s.key)
+    .join(" ");
+  const settleFiles = () => {
+    const store = uploadsOf(filePort!);
+    const next = [...latest.current];
+    // The line the last file put after each line stands on.
+    const last = new Map<string | null, string>();
+    for (const s of sendings.filter((x) => x.state === "done")) {
+      const made = s.file!;
+      putFile(made.page, made);
+      if (next.some((b) => b.ref === made.page)) {
+        store.drop(s.key);
+        continue;
+      }
+      const after = last.get(s.after) ?? s.after;
+      const at = next.findIndex((x) => x.id === after);
+      const on = next[at];
+      const empty = on?.type === "p" && on.text === "";
+      const line = block("page", viewer, "", {
+        ref: made.page,
+        // The file's name, which a bot reads in the body; the tree may
+        // not hold the new page yet.
+        source: { markdown: linkTo(s.name, made.page), place: 0 },
+      });
+      const id = empty ? on.id : line.id;
+      if (at < 0) next.push(line);
+      else next.splice(empty ? at : at + 1, empty ? 1 : 0, { ...line, id });
+      last.set(s.after, id);
+      store.placed(s.key, id);
+    }
+    set(next);
+  };
+  const settleKept = useRef(settleFiles);
+  useLayoutEffect(() => {
+    settleKept.current = settleFiles;
+  });
+  useEffect(() => {
+    if (arrived && !readOnly) settleKept.current();
+  }, [arrived, readOnly]);
+
   const taskChanged = useCallback(
     (task?: Parameters<typeof put>[0]) => {
       if (task) put(task);
@@ -587,6 +650,14 @@ export function Blocks({
         choice.run();
         return;
       }
+      case "file": {
+        set(base);
+        chooseFor.current = b.id;
+        // Still within the key or the click that chose the line, which
+        // the engine asks of a file dialog.
+        chooser.current?.click();
+        return;
+      }
       case "bot": {
         place(
           block("bot", viewer, "", {
@@ -763,17 +834,22 @@ export function Blocks({
     setDrag(null);
   };
 
-  // Files dropped or pasted become file lines after the line they land
-  // on, or at the end.
-  const takesFiles = !readOnly && !omit?.includes("file");
-  const addFiles = async (files: File[], after?: string) => {
-    if (readOnly || !files.length) return;
-    if (!takesFiles) return setNoFiles({ after });
-    const made = await Promise.all(files.map((f) => fileBlock(f, viewer)));
-    const next = [...latest.current];
-    const at = after ? next.findIndex((x) => x.id === after) + 1 : next.length;
-    next.splice(at || next.length, 0, ...made);
-    set(next);
+  // Files dropped or pasted are sent, each shown after the line they
+  // landed on, or at the end.
+  const takesFiles = !readOnly && !!filePort;
+  const addFiles = (chosen: File[], after?: string) => {
+    if (readOnly || !chosen.length) return;
+    if (!filePort) return setNoFiles({ after });
+    const line = after ?? latest.current.at(-1)?.id ?? null;
+    uploadsOf(filePort).add(
+      chosen.map((blob) => ({
+        host: page.id,
+        after: line,
+        target: { parent: page.id },
+        blob,
+        who: env.signedIn,
+      })),
+    );
   };
   const filesOver = (e: FileDrag) => {
     if (!e.dataTransfer.types.includes("Files")) return;
@@ -787,7 +863,7 @@ export function Blocks({
     if (e.defaultPrevented || !e.dataTransfer.files.length) return;
     e.preventDefault();
     const row = (e.target as HTMLElement).closest<HTMLElement>("[data-block]");
-    void addFiles([...e.dataTransfer.files], row?.dataset.block);
+    addFiles([...e.dataTransfer.files], row?.dataset.block);
   };
 
   // The empty space around the lines is the page too: a file let go
@@ -837,6 +913,9 @@ export function Blocks({
     });
     return all;
   }, []);
+  const sendingLine = (s: Sending) => (
+    <SendingLine key={s.key} s={s} uploads={uploadsOf(filePort!)} />
+  );
   return (
     <div
       ref={root}
@@ -898,6 +977,7 @@ export function Blocks({
           </div>
         ) : (
           <BlockLine
+            file={files.get(b.ref ?? "") ?? undefined}
             shut={read.get(b.ref ?? "") === null}
             close={() => closeAsk(b)}
             titleOf={(ref) => titleOf(ref) ?? read.get(ref) ?? undefined}
@@ -950,7 +1030,7 @@ export function Blocks({
             onKey={(e) => onKey(b, index, e)}
             onPasteLines={(lines) => pasteLines(index, lines)}
             onPasteFiles={
-              takesFiles ? (files) => void addFiles(files, b.id) : undefined
+              takesFiles ? (chosen) => addFiles(chosen, b.id) : undefined
             }
             onRefuseFiles={() => setNoFiles({ after: b.id })}
             patch={(change) => replace(b.id, change)}
@@ -1050,11 +1130,15 @@ export function Blocks({
                 />
               )}
             </div>
+            {sendings.filter((s) => s.after === b.id).map(sendingLine)}
             {noFiles?.after === b.id && refusal}
             {written}
           </Fragment>
         );
       })}
+      {sendings
+        .filter((s) => !seen.some((b) => b.id === s.after))
+        .map(sendingLine)}
       {noFiles && !seen.some((b) => b.id === noFiles.after) && refusal}
       {(tasksUnread || drafts.unread) && taskEnv && (
         <p role="status" className="text-xs text-muted-foreground">
@@ -1077,9 +1161,24 @@ export function Blocks({
         />
       )}
       {references.menu}
+      {takesFiles && (
+        <input
+          ref={chooser}
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            const chosen = [...(e.target.files ?? [])];
+            // The same one may be chosen again.
+            e.target.value = "";
+            addFiles(chosen, chooseFor.current);
+          }}
+        />
+      )}
       {slash && (
         <SlashMenu
           omit={omit}
+          files={takesFiles}
           extras={extras}
           query={slash.query}
           rect={slash.rect}

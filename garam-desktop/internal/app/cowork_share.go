@@ -363,10 +363,11 @@ func (s *CoworkShareService) admit(ctx context.Context, id string, state documen
 // what the copy then holds.
 func (s *CoworkShareService) push(ctx context.Context, id string, n document.Node, state document.ShareState) (document.ShareState, error) {
 	name := document.CopyName(n.Name)
-	if name == state.Name && n.Body == state.Body {
-		return state, nil
+	body, err := s.outward(ctx, n.Body)
+	if err != nil || name == state.Name && body == state.Body {
+		return state, err
 	}
-	put, err := s.copies.PutSharedCopy(ctx, id, name, n.Body, state.Version)
+	put, err := s.copies.PutSharedCopy(ctx, id, name, body, state.Version)
 	if err != nil {
 		return state, err
 	}
@@ -393,15 +394,19 @@ func (s *CoworkShareService) makeCopy(ctx context.Context, n document.Node) erro
 		return err
 	}
 	name := document.CopyName(n.Name)
-	c, err := s.copies.PutSharedCopy(ctx, n.ID, name, n.Body, 0)
+	body, err := s.outward(ctx, n.Body)
+	if err != nil {
+		return err
+	}
+	c, err := s.copies.PutSharedCopy(ctx, n.ID, name, body, 0)
 	if errors.Is(err, document.ErrCopyVersion) || errorx.KindOf(err) == errorx.KindAborted {
 		var kept document.SharedCopy
 		if kept, err = s.copies.SharedCopy(ctx, n.ID); err != nil {
 			return err
 		}
-		if kept.Name == name && kept.Body == n.Body {
+		if kept.Name == name && kept.Body == body {
 			c = kept
-		} else if c, err = s.copies.PutSharedCopy(ctx, n.ID, name, n.Body, kept.Version); err != nil {
+		} else if c, err = s.copies.PutSharedCopy(ctx, n.ID, name, body, kept.Version); err != nil {
 			return err
 		}
 	}
@@ -532,9 +537,10 @@ func (s *CoworkShareService) takeIn(ctx context.Context, n document.Node, state 
 	// A recipient wrote. Where both changed the same place, the
 	// recipient's text is the page's and the owner's stays the version
 	// before it in the page's history.
-	merged, ok := document.MergeShared(state.Body, n.Body, c.Body)
+	theirs := inward(c.Body)
+	merged, ok := document.MergeShared(inward(state.Body), n.Body, theirs)
 	if !ok {
-		merged = c.Body
+		merged = theirs
 	}
 	if merged != n.Body {
 		p, err := s.pages.ChangePage(ctx, participant.OwnerID, n.ID, document.CoworkPageEdit{Body: &merged, Version: n.Version})

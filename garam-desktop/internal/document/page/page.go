@@ -47,10 +47,16 @@ type Page struct {
 	ChangedAt time.Time                  `json:"changedAt"`
 }
 
-// FileInfo is what a file page's file is.
+// FileInfo is what a file page's file is. A file kept in pieces has an
+// ID, new for every upload, and the key that seals its pieces, which is
+// sealed with the page. One without an ID is an earlier release's, kept
+// whole in "<page ID>.file.cw".
 type FileInfo struct {
 	MediaType string `json:"mediaType"`
 	Bytes     int    `json:"bytes"`
+	ID        string `json:"id,omitempty"`
+	Key       []byte `json:"key,omitempty"`
+	Name      string `json:"name,omitempty"`
 }
 
 // Run is one run of a bot on a page.

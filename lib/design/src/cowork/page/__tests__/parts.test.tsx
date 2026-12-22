@@ -208,6 +208,9 @@ describe("the page as Markdown", () => {
 
   it("shows the lines as the text the server keeps", () => {
     view(false);
+    expect(document.querySelector('[data-slot="dialog-overlay"]')).toHaveClass(
+      "flat-shade",
+    );
     expect(screen.getByRole("textbox", { name: "asMarkdown" })).toHaveValue(
       "# Title\nSome **bold**",
     );
@@ -279,6 +282,9 @@ describe("leaving with an edit that is not kept", () => {
   it("asks, and stays or goes as the person says", async () => {
     const leaving = { stay: vi.fn(), go: vi.fn() };
     mount(<LeaveDialog leaving={leaving} />);
+    expect(document.querySelector('[data-slot="dialog-overlay"]')).toHaveClass(
+      "flat-shade",
+    );
     await userEvent.click(screen.getByRole("button", { name: "leave.stay" }));
     expect(leaving.stay).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole("button", { name: "leave.go" }));

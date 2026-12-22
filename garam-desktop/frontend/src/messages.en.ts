@@ -45,7 +45,6 @@ export const en = {
   "commands.settings": "Settings",
   "commands.goTo": "Go to",
   "commands.closeTab": "Close tab",
-  "commands.open": "Open",
 
   "account.signIn": "Sign in",
   "account.account": "Account",

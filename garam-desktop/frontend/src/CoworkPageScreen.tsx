@@ -20,7 +20,7 @@ import type {
   Version,
   ViewType,
 } from "@garam/design/cowork/port/model";
-import { childrenOf } from "@garam/design/cowork/tree/tree";
+import { canEdit, childrenOf } from "@garam/design/cowork/tree/tree";
 import type { SlashExtra } from "@garam/design/cowork/editor/slash-menu";
 import { BotIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -484,6 +484,13 @@ export function PageScreen({
     handTo: open,
   };
 
+  const ask =
+    node && askable(node) && cowork.askBot
+      ? () => {
+          setAsked(undefined);
+          setDialog("ask");
+        }
+      : undefined;
   const extra: MoreItem[] = [];
   if (node) {
     extra.push({
@@ -505,6 +512,9 @@ export function PageScreen({
         key: "u",
         run: () => setDialog("publish"),
       });
+    // A reader has no command menu to ask from, so the ⋯ holds it.
+    if (ask && !canEdit(p.role))
+      extra.push({ id: "ask", label: t("cowork.ask"), key: "a", run: ask });
   }
   return (
     <>
@@ -579,7 +589,7 @@ export function PageScreen({
             <Blocks
               page={{ ...page, blocks }}
               extras={[
-                ...(node && askable(node) && cowork.askBot
+                ...(ask
                   ? [
                       {
                         id: "ask",
@@ -587,10 +597,7 @@ export function PageScreen({
                         also: "bot ai ask agent 봇",
                         icon: BotIcon,
                         group: "slash.bots" as const,
-                        run: () => {
-                          setAsked(undefined);
-                          setDialog("ask");
-                        },
+                        run: ask,
                       },
                     ]
                   : []),

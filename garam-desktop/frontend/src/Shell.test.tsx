@@ -708,3 +708,30 @@ test("the search opened in Cowork lists pages before a word is typed", async () 
     expect(options()[0]?.[0]).toMatch(/^RoadmapCowork|^Roadmap/),
   );
 });
+
+test("the search opened in Cowork says where a page is, under one name for its commands", async () => {
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      coworkSpace: () =>
+        fakeCowork([
+          coworkNode("Plans", NodeType.NodeDrawer),
+          coworkNode("Plans/Launch", NodeType.NodePage),
+        ]),
+    }),
+  );
+  toMenu("Cowork");
+  await within(spaceMenu()).findByRole("tree");
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: "Find, go, create…" });
+
+  await vi.waitFor(() =>
+    expect(options().map(([text]) => text)).toContain("LaunchPlans"),
+  );
+  expect(within(palette()).getAllByText("Commands")).toHaveLength(1);
+  expect(within(palette()).queryByText("Go to")).toBeNull();
+  expect(
+    document.querySelector('[data-slot="dialog-overlay"]')?.className,
+  ).toContain("flat-shade");
+});

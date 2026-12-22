@@ -6,12 +6,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@garam/design/ui/dialog";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  CornerDownLeftIcon,
-  SearchIcon,
-} from "lucide-react";
+import { SearchIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useT } from "./i18n";
@@ -63,13 +58,16 @@ export function Commands({
   const [chosen, setChosen] = useState(0);
   const list = useRef<HTMLUListElement>(null);
   const asked = query.trim().toLowerCase();
+  // Cowork lists the ways to go among its commands, under one name.
+  const heading = (group: keyof typeof GROUPS) =>
+    t(GROUPS[cowork && group === "go" ? "commands" : group]);
   // Before a word is typed only the ways to go and the commands show.
   // A word that begins a group's name, as "sett" does Settings, finds
   // the whole group.
   const found = (Object.keys(GROUPS) as (keyof typeof GROUPS)[]).flatMap(
     (group) => {
       const named =
-        asked !== "" && t(GROUPS[group]).toLowerCase().startsWith(asked);
+        asked !== "" && heading(group).toLowerCase().startsWith(asked);
       return commands
         .filter(
           (one) =>
@@ -141,7 +139,7 @@ export function Commands({
               setChosen(0);
             }}
             onKeyDown={keys}
-            className="h-13 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground focus-visible:ring-0"
+            className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground focus-visible:ring-0"
           />
         </div>
         <ul
@@ -153,12 +151,13 @@ export function Commands({
         >
           {found.map((one, index) => (
             <li key={`${one.group}:${one.key}`} role="presentation">
-              {(index === 0 || found[index - 1].group !== one.group) && (
+              {(index === 0 ||
+                heading(found[index - 1].group) !== heading(one.group)) && (
                 <p
                   role="presentation"
                   className="px-2.5 pt-2 pb-1 text-xs font-medium text-muted-foreground"
                 >
-                  {t(GROUPS[one.group])}
+                  {heading(one.group)}
                 </p>
               )}
               <div
@@ -203,23 +202,6 @@ export function Commands({
             </li>
           )}
         </ul>
-        <div
-          aria-hidden
-          className="flex items-center gap-1.5 border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground"
-        >
-          <Key>
-            <ArrowUpIcon className="size-3" />
-          </Key>
-          <Key>
-            <ArrowDownIcon className="size-3" />
-          </Key>
-          <Key className="ml-2">
-            <CornerDownLeftIcon className="size-3" />
-          </Key>
-          <span>{t("commands.open")}</span>
-          <span className="flex-1" />
-          <Key>Esc</Key>
-        </div>
       </DialogContent>
     </Dialog>
   );
@@ -237,24 +219,5 @@ function Marked({ label, asked }: { label: string; asked: string }) {
       </mark>
       {label.slice(from + asked.length)}
     </>
-  );
-}
-
-function Key({
-  className,
-  children,
-}: {
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <kbd
-      className={cn(
-        "flex h-5 min-w-5 items-center justify-center rounded border bg-background px-1 font-sans",
-        className,
-      )}
-    >
-      {children}
-    </kbd>
   );
 }

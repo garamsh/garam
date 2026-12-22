@@ -195,7 +195,8 @@ page is not taken, and the page says so. Under its row of the
 menu are the pages pinned on this PC and the tree. The row's + makes a
 page and its ⋯ goes to the home or the trash; a page's command menu
 (`/`) makes a chat room, a schedule or a canvas and asks a bot about
-the page; a bot's memory is in that bot's settings
+the page; a bot's memory, its memory index and its `.memory/<bot>`
+pages, is read in that bot's settings
 ([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)).
 The screen opens on the person's schedule and to-dos (every one
 of the personal space, and in an organization the ones they attend, are
@@ -863,8 +864,9 @@ keyring, and calls the connectors' servers itself.
   comment. A mention or a reply on a page of this PC is kept beside the
   conversations and listed in the Inbox with the tasks' notices, and
   pressing it, as one the platform sends, opens the conversation.
-- A page's command menu has Ask a bot: the person picks a bot of this PC
-  and writes a question, and the page goes to the bot as a Markdown file
+- A page's command menu has Ask a bot, and the ⋯ of a page one may
+  only read has it instead: the person picks a bot of this PC and writes
+  a question, and the page goes to the bot as a Markdown file
   of their chat with it, which the rule table records as every send of
   that chat. A personal page goes to a personal bot alone. For an
   organization's page the app first asks the organization's server

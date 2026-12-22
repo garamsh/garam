@@ -135,6 +135,8 @@
   --accent: oklch(0.955 0.005 260);
   --accent-foreground: oklch(0.21 0.006 260);
   --border: oklch(0.92 0.004 260);
+  /* The tint behind a window of Cowork, the same in either theme. */
+  --shade-flat: oklch(0 0 0 / 10%);
   /* Control borders hold 3:1 against the page and muted fills (WCAG
      2.2 SC 1.4.11); status colours hold 3:1 as graphics. */
   --input: oklch(0.63 0.006 260);
@@ -336,11 +338,10 @@
   background-color: oklch(0 0 0 / 60%);
 }
 
-/* A window of Cowork only tints the page, which stays sharp and read:
-   a tenth of black in either theme. */
+/* A window of Cowork only tints the page, which stays sharp and read. */
 [data-slot="dialog-overlay"].flat-shade,
 [data-slot="sheet-overlay"].flat-shade {
-  background-color: oklch(0 0 0 / 10%);
+  background-color: var(--shade-flat);
   backdrop-filter: none;
 }
 

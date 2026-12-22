@@ -244,7 +244,7 @@ test("the first share says that the comments made before are not shared", async 
 
   fireEvent.click(await screen.findByRole("button", { name: /^Share/ }));
   const dialog = within(await screen.findByRole("dialog"));
-  fireEvent.change(dialog.getByLabelText("Add people or bots"), {
+  fireEvent.change(dialog.getByLabelText("Add people, bots or teams"), {
     target: { value: "Bob" },
   });
   fireEvent.click(dialog.getByRole("button", { name: /Bob/ }));

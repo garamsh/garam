@@ -623,7 +623,7 @@ test("a personal page is shared and exported (screen 09)", async () => {
   expect(
     dialog.getByText(/copy of this page is kept on garam.sh/),
   ).toBeTruthy();
-  fireEvent.change(dialog.getByLabelText("Add people or bots"), {
+  fireEvent.change(dialog.getByLabelText("Add people, bots or teams"), {
     target: { value: "Bob" },
   });
   fireEvent.click(dialog.getByRole("button", { name: /Bob/ }));
@@ -924,6 +924,77 @@ test("a page one may only read takes no writing", async () => {
       .getByRole("textbox", { name: "Title" })
       .getAttribute("contenteditable"),
   ).toBe("false");
+});
+
+test("a page one may only read is asked of a bot from its ⋯", async () => {
+  const space = fakeCowork(
+    [coworkNode("Readme", NodeType.NodePage, { body: "There." })],
+    "server",
+  );
+  const { get, list } = space.pages;
+  space.pages.get = async (id) => ({ ...(await get(id)), role: "view" });
+  space.pages.list = async (trashed) =>
+    (await list(trashed)).map((p) => ({ ...p, role: "view" }));
+  show(space, "Acme", "o1");
+  fireEvent.click(await row("Readme"));
+  await screen.findByText("There.");
+
+  await more();
+  fireEvent.click(await screen.findByRole("menuitem", { name: /^Ask a bot/ }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await dialog.findByRole("option", { name: "Loa" });
+  fireEvent.change(dialog.getByLabelText("Bot"), { target: { value: "loa" } });
+  fireEvent.change(dialog.getByLabelText("Question"), {
+    target: { value: "What does it say?" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Send" }));
+
+  expect(await screen.findByText("Sent to Loa.")).toBeTruthy();
+  expect(space.asked).toEqual([
+    { bot: "loa", id: "n-Readme", question: "What does it say?" },
+  ]);
+});
+
+test("a page one may edit keeps the ask in its / menu, not its ⋯", async () => {
+  show(sample());
+  fireEvent.click(await row("Readme"));
+  await screen.findByText("There.");
+
+  await more();
+  await screen.findByRole("menuitem", { name: /^Version history/ });
+  expect(screen.queryByRole("menuitem", { name: /^Ask a bot/ })).toBeNull();
+});
+
+test("a row handed to a bot in its properties opens the ask", async () => {
+  const space = fakeCowork([
+    coworkNode("Plans", NodeType.NodeDrawer),
+    coworkNode("Plans/Launch", NodeType.NodePage),
+  ]);
+  await space.pages.setSheet(
+    "n-Plans",
+    {
+      properties: [{ id: "who", name: "Who", kind: "person", options: null }],
+      views: null,
+    } as unknown as Parameters<CoworkSpace["pages"]["setSheet"]>[1],
+    1,
+  );
+  await space.pages.setValues("n-Plans/Launch", { who: "owner" });
+  show(space);
+  await unfold("Plans");
+  fireEvent.click(await row("Launch"));
+  await screen.findByRole("textbox", { name: "Title" });
+
+  const who = await waitFor(() => {
+    const cell = document.querySelector('[data-prop="who"] button');
+    expect(cell).toBeTruthy();
+    return cell!;
+  });
+  fireEvent.keyDown(who, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: /Loa/ }));
+
+  expect(
+    within(await screen.findByRole("dialog")).getByLabelText("Question"),
+  ).toBeTruthy();
 });
 
 test("a link in a page opens in the browser, and only a web or mail one", async () => {

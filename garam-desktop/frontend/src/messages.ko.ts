@@ -46,7 +46,6 @@ export const ko: Record<Word, string> = {
   "commands.settings": "설정",
   "commands.goTo": "바로 가기",
   "commands.closeTab": "탭 닫기",
-  "commands.open": "열기",
 
   "account.signIn": "로그인",
   "account.account": "계정",

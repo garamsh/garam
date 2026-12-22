@@ -26,9 +26,13 @@ alternative, and it left the column unlike the one decided on.
    and a new page, chat room, schedule or canvas, from any screen.
 3. **A page's command menu (`/`) makes a chat room, a schedule or a
    canvas and asks a bot about the page.** A page draws no button of its
-   own for the ask.
+   own for the ask. A page one may only read opens no command menu, so
+   its `⋯` holds the ask.
 4. **A bot's memory is read in that bot's settings,** and the memory is
-   no row of the tree.
+   no row of the tree. Its memory section holds the lines of the
+   workspace's memory index and the pages of `.memory/<bot>`, which open
+   there as text: the store takes no writing in the memory from the app,
+   so the editor is not their place.
 5. **No line says where a space keeps its Cowork.** Sharing says it
    where it bears on what is done: a page of this PC is shared as a
    copy.

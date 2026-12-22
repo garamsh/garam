@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../ui/dialog";
+import { FLAT_SHADE } from "../env/design";
 import { useT } from "../env/env";
 
 // Asked where a page is left with an edit the port would not keep: to
@@ -19,7 +20,7 @@ export function LeaveDialog({
   const { t } = useT();
   return (
     <Dialog open={!!leaving} onOpenChange={(o) => !o && leaving?.stay()}>
-      <DialogContent showCloseButton={false}>
+      <DialogContent overlayClassName={FLAT_SHADE} showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{t("leave.title")}</DialogTitle>
           <DialogDescription>{t("leave.about")}</DialogDescription>

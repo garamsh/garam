@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../ui/dialog";
+import { FLAT_SHADE } from "../env/design";
 import { useEnv } from "../env/env";
 import { rereadMarkdown, toMarkdown } from "../editor/markdown";
 import type { Block } from "../port/model";
@@ -35,7 +36,7 @@ export function MarkdownView({
   const { t } = useEnv();
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-2xl" showCloseButton={false}>
+      <DialogContent overlayClassName={FLAT_SHADE} className="sm:max-w-2xl" showCloseButton={false}>
         <Shut />
         <DialogHeader>
           <DialogTitle>{t("asMarkdown")}</DialogTitle>

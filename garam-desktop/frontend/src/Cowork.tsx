@@ -659,7 +659,6 @@ function SpaceCowork({
         close={() => setPalette(undefined)}
         go={go}
         pick={(picked) => palette?.pick(picked)}
-        make={() => {}}
         commands={[]}
       />
       {adding && (

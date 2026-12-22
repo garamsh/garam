@@ -28,9 +28,11 @@ minutes at the median and 30.8 at most.
    changes is known to reach no package**: a document, a test or test
    data. A file `tooling/ci/affected.sh` does not know as one of those
    runs them, and it prints which file that was.
+   Such a file outside every module also runs every module's check,
+   unless it is under `bot/`, which has its own workflows.
 2. **Every push to `dev` runs both**, with the install and repository
-   tests (`.github/workflows/dev-packages.yml`), a newer push stopping
-   the run before it. **A promotion into `main` runs both** too.
+   tests (`.github/workflows/dev-packages.yml`), one run at a time and a
+   newer push replacing the one waiting. **A promotion into `main` runs both** too.
 3. **Caches are saved by runs of `dev` alone**
    (`.github/workflows/cache.yml`). The jobs of a pull request restore
    them and save nothing. `tooling/ci/cache-key.sh` names each cache's

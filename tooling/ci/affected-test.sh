@@ -149,6 +149,14 @@ for input in web/frontend/Makefile web/frontend/index.html bot/cmd/garam-bot/mai
 	has "affected: package — changed ($input)"
 done
 
+# Outside every module, a file that is no document and not under bot/
+# runs every module's check too.
+cases=$((cases + 1))
+change an-unknown-file
+has '  lib: unknown file an-unknown-file'
+has '  tooling: unknown file an-unknown-file'
+has 'affected: 4 of 4 modules'
+
 # A file moved out of a packaging folder is still a change to it.
 cases=$((cases + 1))
 git mv bot/packaging/unit.service docs/unit.service

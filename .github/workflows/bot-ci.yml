@@ -59,6 +59,7 @@ jobs:
           while IFS= read -r f; do
             case $f in
             .github/workflows/bot-ci.yml) bot=true operator=true browser=true ;;
+            .github/actions/restore-cache/* | tooling/ci/cache-key.sh) bot=true operator=true ;;
             bot/browser/chrome-for-testing.json) bot=true browser=true ;;
             .github/workflows/operator-checks.yml | .github/workflows/operator-test-e2e.yml | bot/operator/* | bot/api/*) bot=true operator=true ;;
             bot/*) bot=true ;;

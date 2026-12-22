@@ -277,13 +277,14 @@ workflows that build and test them (ADR-0334).
   reports them (#1661).** `ci.yml`'s `changes` job runs
   `make affected` against the pull request's base, which prints each
   module it selects with its reason: changed, depending on a changed
-  one, or a root file changed (`tooling/ci/affected.sh`, over the
-  table `tooling/ci/modules`). One `ci (<module>)` job runs
+  one, a root file changed, or a file it does not know changed
+  (`tooling/ci/affected.sh`, over the table `tooling/ci/modules`). One
+  `ci (<module>)` job runs
   `make -C <module> ci` for each selected module, and
   `desktop-package` and `bundle-package` build and install-test the
   packages unless the change holds only documents, tests and test
-  data, which the same script judges. `ci-ok` needs all of them and fails when one failed,
-  was cancelled, or was skipped while selected. A promotion into `main`
+  data, which the same script judges. `ci-ok` needs all of them and
+  fails when one failed, was cancelled, or was skipped while selected. A promotion into `main`
   selects every module and packages, and
   `.github/workflows/dev-packages.yml` packages after every push to
   `dev`. Requiring `ci-ok` is a repository

@@ -11,10 +11,11 @@ on:
 
 permissions: read-all
 
-# Only the newest dev matters, so a newer push stops the run before it.
+# A run finishes before the next starts, so merges close together cannot
+# keep every run from ending, and a newer push replaces the one waiting.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   # Builds the desktop app's packages and installs them, as a check. It

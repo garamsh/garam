@@ -162,9 +162,15 @@ else
 		m="$(module_of "$f")"
 		if test -n "$m"; then
 			select_module "$m" "changed ($f)"
-		else
-			outside="$outside $f"
+			continue
 		fi
+		# Outside every module, only documents and bot/, which has its
+		# own workflows, are known to need none here. Any other file
+		# selects them all.
+		case $f in
+		docs/* | *.md | bot/*) outside="$outside $f" ;;
+		*) for n in $modules; do select_module "$n" "unknown file $f"; done ;;
+		esac
 	done
 	test -z "$outside" || echo "affected: in no module, so selecting none:$outside"
 

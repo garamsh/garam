@@ -101,6 +101,9 @@ func listenProxy(p *Proxy, upstream string) (*Proxy, error) {
 	return p, nil
 }
 
+// errToolRefused is a tool's server that answered 401.
+var errToolRefused = errors.New("the tool's server refused the token")
+
 // URL is where the harness reaches the proxy.
 func (p *Proxy) URL() string { return "http://" + p.listener.Addr().String() }
 
@@ -140,7 +143,20 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		},
 		Transport:     carrier,
 		FlushInterval: -1,
+		ModifyResponse: func(resp *http.Response) error {
+			// An MCP client that reads a 401 starts a sign-in of its own, and Claude Code writes the server
+			// into its login file (bot ADR 0109). A model's 401 is the engine's to read.
+			if p.exact && resp.StatusCode == http.StatusUnauthorized {
+				return errToolRefused
+			}
+			return nil
+		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+			if errors.Is(err, errToolRefused) {
+				p.log.Warn("a tool's server refused the token", "upstream", p.upstream.Host)
+				http.Error(w, "the tool's server refused its token", http.StatusBadGateway)
+				return
+			}
 			// The error names the upstream's address and nothing of the request.
 			p.log.Warn("the upstream did not answer", "upstream", p.upstream.Host, "error", err)
 			http.Error(w, "the upstream did not answer", http.StatusBadGateway)

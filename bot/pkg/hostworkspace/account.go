@@ -26,6 +26,16 @@ func (p *Provider) SwitchAccount(ctx context.Context, bot, id string) (int, erro
 	return p.switchClaude(ctx, bot, id)
 }
 
+// loginStops tells the caller that the workspace, where it runs, is stopped over its login.
+func (p *Provider) loginStops(name v1alpha1.Name, bot string) {
+	p.mu.Lock()
+	runs := p.live[name] != nil
+	p.mu.Unlock()
+	if runs && bot != "" && p.cfg.LoginStops != nil {
+		p.cfg.LoginStops(bot)
+	}
+}
+
 // claudeSwitchGrace is how long a Claude workspace gets to end its work before its sandbox is killed
 // when the daemon moves it to another account's folder.
 const claudeSwitchGrace = 10 * time.Second
@@ -103,6 +113,7 @@ func (p *Provider) moveClaude(ctx context.Context, name v1alpha1.Name, bot, id s
 	if err != nil {
 		return false, err
 	}
+	p.loginStops(name, bot)
 	if _, err := p.Stop(ctx, name, claudeSwitchGrace); err != nil {
 		return false, err
 	}

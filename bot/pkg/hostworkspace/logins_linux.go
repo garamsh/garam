@@ -413,6 +413,7 @@ func (p *Provider) StopAccount(ctx context.Context, harness, account string, gra
 		if harnessOf(ws.Spec) != harness || ws.Spec.Labels[LabelAccount] != account {
 			continue
 		}
+		p.loginStops(ws.Name, ws.Spec.Labels[LabelBotName])
 		if _, err := p.Stop(ctx, ws.Name, grace); err != nil && !errors.Is(err, v1alpha1.ErrNotFound) {
 			return err
 		}

@@ -45,6 +45,13 @@ export function Teams({
   const work = useTeams(core, org);
   const [chosen, setChosen] = useState<string>();
   const [find, setFind] = useState("");
+  const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
+  const turn = (id: string) =>
+    setTurned((now) => {
+      const next = new Set(now);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const [change, setChange] = useState<TeamChange>();
   // The card pressed on each screen, by the team it showed, "" at the
   // top, and the one the focus goes back to.
@@ -62,7 +69,6 @@ export function Teams({
     const returns = !to || (!!team && work.tree.above(team).includes(to));
     setBack(returns ? pressed.current.get(to?.id ?? "") : undefined);
     if (!returns) pressed.current.set(team?.id ?? "", to.id);
-    setFind("");
     setChosen(to?.id);
   };
   useEffect(() => {
@@ -140,7 +146,8 @@ export function Teams({
                 aria-label={t("team.find")}
               />
             )}
-            {views}
+            {/* With no team there is no view of the teams to choose. */}
+            {!(work.teams && teams.length === 0) && views}
             {teams.length > 0 && (
               <Button
                 variant="outline"
@@ -166,15 +173,19 @@ export function Teams({
       {!work.teams ? (
         !work.failure && <RowsLoading />
       ) : teams.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4">
-          <p className="text-sm text-muted-foreground">{t("team.none")}</p>
-          <Button
-            variant="outline"
-            onClick={() => setChange({ kind: "create", parent: "" })}
-          >
-            {t("team.create.new")}
-          </Button>
-        </div>
+        <>
+          <div className="flex flex-1 flex-col items-center justify-center gap-4">
+            <p className="text-sm text-muted-foreground">{t("team.none")}</p>
+            <Button
+              variant="outline"
+              onClick={() => setChange({ kind: "create", parent: "" })}
+            >
+              {t("team.create.new")}
+            </Button>
+          </div>
+          {/* The people and bots, and with them their lists. */}
+          <Unassigned work={work} show={showMember} />
+        </>
       ) : team ? (
         <TeamPage
           key={team.id}
@@ -205,6 +216,8 @@ export function Teams({
               work={work}
               teams={found}
               flat={!!wanted}
+              turned={turned}
+              turn={turn}
               open={open}
               ask={setChange}
             />

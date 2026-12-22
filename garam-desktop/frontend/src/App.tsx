@@ -213,6 +213,7 @@ function Screens({ core }: { core: Core }) {
   // What the search asked Cowork and People to open.
   const [opening, setOpening] = useState<CoworkOpening>();
   const [member, setMember] = useState<{ id: string }>();
+  const forgetMember = useCallback(() => setMember(undefined), []);
   // The screens kept open in the tab bar, besides the one shown.
   const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [undo, setUndo] = useState<Undoable>();
@@ -1268,6 +1269,7 @@ function Screens({ core }: { core: Core }) {
                       paused={paused}
                       chat={chatWith}
                       opened={member}
+                      onOpened={forgetMember}
                     />
                   ) : (
                     <OrgPeople
@@ -1282,6 +1284,7 @@ function Screens({ core }: { core: Core }) {
                       }}
                       changed={readOrganizations}
                       opened={member}
+                      onOpened={forgetMember}
                       chat={chatWith}
                     />
                   )}

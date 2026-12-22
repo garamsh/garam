@@ -180,7 +180,8 @@ export function TeamPage({
               <Button
                 key={one}
                 size="sm"
-                variant={kind === one ? "secondary" : "ghost"}
+                variant={kind === one ? "secondary" : "outline"}
+                className="rounded-full"
                 aria-pressed={kind === one}
                 onClick={() => setKind(one)}
               >

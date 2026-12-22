@@ -392,3 +392,38 @@ test("asks for the members of no more than eight teams at once", async () => {
   await read;
   expect(most).toBe(8);
 });
+
+test("keeps what was unfolded and searched after a team is opened and left", async () => {
+  const under = team("web", "eng");
+  const many = [
+    team("eng"),
+    under,
+    ...Array.from({ length: 25 }, (_, i) => team(`t${i}`)),
+  ];
+  show(acme(many, {}), "teams");
+  const list = () => screen.getByRole("list", { name: "Teams" });
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Teams under eng" }),
+  );
+  fireEvent.click(within(list()).getByRole("button", { name: "web" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Teams" }));
+
+  expect(within(list()).getByRole("button", { name: "web" })).toBeDefined();
+
+  const find = () => screen.getByRole("searchbox", { name: "Find a team" });
+  fireEvent.change(find(), { target: { value: "web" } });
+  fireEvent.click(within(list()).getByRole("button", { name: "web" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Teams" }));
+
+  expect((find() as HTMLInputElement).value).toBe("web");
+  expect(within(list()).getByRole("button", { name: "web" })).toBeDefined();
+});
+
+test("offers no view to choose where there is no team, and still lists who is there", async () => {
+  show(acme([], {}), "dashboard");
+
+  expect(await screen.findByRole("button", { name: "New team" })).toBeDefined();
+  expect(screen.queryByRole("tab")).toBeNull();
+  expect(screen.getByRole("region", { name: "In no team" })).toBeDefined();
+});

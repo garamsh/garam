@@ -36,6 +36,9 @@ type OrgBotsProps = {
   chat: (bot: string) => void;
   // A bot to show, by its GRN: a new object each time.
   opened?: { id: string };
+  // The bot asked for is shown, and is not to be shown again when the
+  // list is next opened.
+  onOpened?: () => void;
 };
 
 // An organization's Bots (ADR-0365): the bots of this PC, each with its
@@ -62,6 +65,7 @@ function Bots({
   paused,
   chat,
   opened,
+  onOpened,
 }: OrgBotsProps) {
   const t = useT();
   const format = useFormat();
@@ -159,7 +163,8 @@ function Bots({
     if (!id) return;
     answered.current = opened;
     setChosen(id);
-  }, [opened, data, placed.data, bots, org.id]);
+    onOpened?.();
+  }, [opened, onOpened, data, placed.data, bots, org.id]);
   const close = () => setChosen(undefined);
   const profile = () => {
     const bot = bots?.find((one) => one.name === chosen);

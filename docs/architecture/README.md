@@ -2293,7 +2293,8 @@ ADRs:
   links, each bot keeps its own memory drawer that its owner reads, and
   a mention, an assignment or a meeting's start wakes it; extends 0287
   and 0290, amends 0294; accepted (#2889); decision 6 (the owner
-  answers for a to-do it writes) superseded by 0336
+  answers for a to-do it writes) superseded by 0336, and decision 5's
+  wake on an assignment by 0377
 - [0296](./adr/0296-the-desktop-keeps-a-gateway-copy-of-each-http-secret-for-each-bot-given-it-and-hands-the-daemon-mvmds-caller-and-each-bots-bindings.md)
   — the gateway keeps a copy of an HTTP secret for each bot given and
   allowed it, taken back by deleting that copy; a bot on mvmd sends a
@@ -2783,6 +2784,16 @@ ADRs:
   is active; asks for `iam:product.manage` only where garam says the
   work needs it; supersedes
   0255, 0276, 0279 and 0346 in part; accepted
+
+- [0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
+  — a task is a Cowork page with an `assignee`, in their Inbox as a
+  reference and never a copy; five stages read from five stored
+  statuses, whose turn it is by `next`; one table of moves in
+  `lib/cowork`; garam writes `requested_by` and `origin`; a task shares
+  its page alone; every organization's tasks and notices in one call,
+  found by an index of GRNs and times; a bot looks in its Inbox when its
+  owner says so and no task wakes it; supersedes 0295 decision 5 in
+  part; accepted, not built
 
 - [0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)
   — a desktop Inbox row is the title and time over the sender, their

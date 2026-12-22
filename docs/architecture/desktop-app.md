@@ -948,6 +948,8 @@ update
   ships pdf.js's CMaps and no CJK font, so a PDF that embeds none of its
   Chinese, Japanese or Korean letters is drawn with the computer's, and
   is blank where it has none.
+- They recommend, the same way, GStreamer's good and libav plugins,
+  with which the web view plays the video of a Cowork file.
 - One package, `garam`, carries the app and the daemon together, built
   by `make package` at the repository root from the in-tree garam-bot
   module build, and replaces the separate packages, `garam-connector`

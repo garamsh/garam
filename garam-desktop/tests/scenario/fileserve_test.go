@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -251,11 +252,43 @@ func runProbe(blocks string) error {
 	return nil
 }
 
+// lacks skips the test on a computer that has not what the web view is
+// run with, and fails it on a runner, whose gate installs it.
+func lacks(t *testing.T, what string) {
+	t.Helper()
+	if os.Getenv("CI") != "" {
+		t.Fatal(what)
+	}
+	t.Skip(what)
+}
+
+// needRunner asks for the session bus and the video decoders a run of
+// the web view takes.
+func needRunner(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("dbus-run-session"); err != nil {
+		lacks(t, "no session bus: install dbus-run-session")
+	}
+	for _, plugin := range []string{"isomp4", "matroska", "vpx", "libav"} {
+		name := "gstreamer-1.0/libgst" + plugin + ".so"
+		var found []string
+		for _, dir := range []string{"/usr/lib", "/usr/lib64", "/usr/lib/*"} {
+			here, err := filepath.Glob(filepath.Join(dir, name))
+			require.NoError(t, err)
+			found = append(found, here...)
+		}
+		if len(found) == 0 {
+			lacks(t, "no video decoder: install the GStreamer plugin "+plugin)
+		}
+	}
+}
+
 // virtualDisplay starts a display of the test's own and answers the
 // variables that name it, its runtime directory among them. The
 // person's screen is never used.
 func virtualDisplay(t *testing.T) []string {
 	t.Helper()
+	needRunner(t)
 	// Short, as a display's socket path has to be.
 	runtimeDir, err := os.MkdirTemp("", "display")
 	require.NoError(t, err)
@@ -297,10 +330,7 @@ func virtualDisplay(t *testing.T) []string {
 		}, 10*time.Second, 50*time.Millisecond)
 		return []string{"XDG_RUNTIME_DIR=" + runtimeDir, "GDK_BACKEND=broadway", "BROADWAY_DISPLAY=" + display}
 	}
-	if os.Getenv("CI") != "" {
-		t.Fatal("no virtual display: install xvfb")
-	}
-	t.Skip("no virtual display: install xvfb")
+	lacks(t, "no virtual display: install xvfb")
 	return nil
 }
 

@@ -35,8 +35,9 @@ contents:
 # and libsoup 3. Recommends, or Arch's optdepends: the daemon's
 # package, which a computer holding no bots does without, and Noto's CJK
 # fonts, which the app does not carry and without which a PDF that embeds
-# none of its Chinese, Japanese or Korean letters draws them blank. No
-# host connector's package is recommended: none is built (ADR-0331).
+# none of its Chinese, Japanese or Korean letters draws them blank, and
+# the GStreamer plugins the web view plays a video with. No host
+# connector's package is recommended: none is built (ADR-0331).
 overrides:
   deb:
     depends:
@@ -46,6 +47,8 @@ overrides:
     recommends:
       - garam-bot-daemon
       - fonts-noto-cjk
+      - gstreamer1.0-plugins-good
+      - gstreamer1.0-libav
   rpm:
     depends:
       - gtk4
@@ -54,6 +57,8 @@ overrides:
     recommends:
       - garam-bot-daemon
       - google-noto-sans-cjk-fonts
+      - gstreamer1-plugins-good
+      - gstreamer1-plugin-libav
   archlinux:
     depends:
       - gtk4
@@ -62,3 +67,5 @@ overrides:
     recommends:
       - "garam-bot-daemon: run this PC's bots"
       - "noto-fonts-cjk: draw Chinese, Japanese and Korean in a PDF that lacks their fonts"
+      - "gst-plugins-good: play the video of a Cowork file"
+      - "gst-libav: play the video of a Cowork file"

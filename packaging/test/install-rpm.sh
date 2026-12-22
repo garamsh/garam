@@ -70,6 +70,7 @@ head -n 1 /usr/share/garam/packages-key.asc | grep -qx -- '-----BEGIN PGP PUBLIC
 	fail "/usr/share/garam/packages-key.asc is not a public key block"
 rpm -q --recommends garam | grep -qx bubblewrap || fail "bubblewrap is not recommended"
 rpm -q --recommends garam | grep -qx google-noto-sans-cjk-fonts || fail "the CJK fonts are not recommended"
+rpm -q --recommends garam | grep -qx gstreamer1-plugin-libav || fail "the video decoders are not recommended"
 
 # The bundle also installs where none of them is present.
 rpm -e garam

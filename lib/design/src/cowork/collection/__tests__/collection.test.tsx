@@ -1,12 +1,15 @@
 import {
+  act,
   createEvent,
   fireEvent,
+  render,
+  renderHook,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CoworkProvider } from "../../env/env";
 import {
@@ -18,6 +21,7 @@ import {
 import type { Page, PropDef } from "../../port/model";
 import type { CollectionActions } from "../actions";
 import { Collection } from "../collection";
+import { useShownView } from "../use-shown-view";
 
 const status: PropDef = { id: "st", name: "State", kind: "status" };
 const due: PropDef = { id: "due", name: "Due", kind: "date" };
@@ -31,6 +35,7 @@ const tag: PropDef = {
 const actions = (over: Partial<CollectionActions> = {}): CollectionActions => ({
   go: vi.fn(),
   create: vi.fn(async () => "b"),
+  showView: vi.fn(),
   setView: vi.fn(),
   setTitle: vi.fn(),
   setValue: vi.fn(),
@@ -60,6 +65,7 @@ function show(
     a?: CollectionActions;
     counts?: Record<string, number>;
     viewer?: string;
+    shown?: Page["view"];
   } = {},
 ) {
   const a = over.a ?? actions();
@@ -72,6 +78,7 @@ function show(
   const utils = mount(
     <Collection
       page={page}
+      view={over.shown}
       items={over.children ?? [row("a"), row("b")]}
       counts={over.counts ?? {}}
       readOnly={over.readOnly ?? false}
@@ -83,7 +90,7 @@ function show(
 }
 
 describe("the views tabs", () => {
-  it("shows the four views and the one the page has, and a pick changes the view", async () => {
+  it("shows the four views and the one the page has, and a pick changes it for the person alone", async () => {
     const { a } = show({ view: "table" });
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual([
@@ -97,7 +104,8 @@ describe("the views tabs", () => {
       "true",
     );
     await userEvent.click(screen.getByRole("tab", { name: "view.board" }));
-    expect(a.setView).toHaveBeenCalledWith("board");
+    expect(a.showView).toHaveBeenCalledWith("board");
+    expect(a.setView).not.toHaveBeenCalled();
   });
 });
 
@@ -193,14 +201,6 @@ describe("the table", () => {
     expect(screen.queryByTitle(/botEdited/)).toBeNull();
   });
 
-  it("writes a title in its cell, kept as it is typed", () => {
-    const { a } = show({ view: "table" });
-    const cell = screen.getAllByRole("textbox", { name: "untitled" })[0];
-    cell.textContent = "Renamed";
-    fireEvent.input(cell);
-    expect(a.setTitle).toHaveBeenCalledWith("a", "Renamed");
-  });
-
   it("keeps a value chosen in a cell for that row's page", async () => {
     const { a } = show({
       view: "table",
@@ -234,13 +234,32 @@ describe("the table", () => {
     expect(a.go).toHaveBeenCalledWith("b");
   });
 
-  it("moves a property to the place of the column it is dropped on", () => {
+  it("puts a property before the one it is dropped on, by their IDs", () => {
+    const { a } = show({ view: "table", sheet: [status, due, tag] });
+    const [first, , third] = screen.getAllByRole("columnheader").slice(1, 4);
+    fireEvent.dragStart(third);
+    fireEvent.dragOver(first);
+    fireEvent.drop(first);
+    expect(a.moveProp).toHaveBeenCalledWith("tag", "st");
+  });
+
+  it("puts a property dropped on the right half of the last one at the end, and leaves one that did not move", () => {
     const { a } = show({ view: "table", sheet: [status, due] });
     const [first, second] = screen.getAllByRole("columnheader").slice(1, 3);
+    const over = (el: HTMLElement, x: number) => {
+      el.getBoundingClientRect = () => ({ left: 0, width: 10 }) as DOMRect;
+      // jsdom's drag event carries no pointer position of its own.
+      const event = createEvent.dragOver(el);
+      Object.defineProperty(event, "clientX", { value: x });
+      fireEvent(el, event);
+      fireEvent.drop(el);
+    };
     fireEvent.dragStart(first);
-    fireEvent.dragOver(second);
-    fireEvent.drop(second);
-    expect(a.moveProp).toHaveBeenCalledWith("st", 1);
+    over(second, 1);
+    expect(a.moveProp).not.toHaveBeenCalled();
+    fireEvent.dragStart(first);
+    over(second, 9);
+    expect(a.moveProp).toHaveBeenCalledWith("st", null);
   });
 
   it("shows values read-only as text, with no cell to change", () => {
@@ -445,5 +464,183 @@ describe("the calendar", () => {
       start: `${y}-${m}-20`,
       end: `${y}-${m}-22`,
     });
+  });
+});
+
+describe("a view the person looks at", () => {
+  it("is made the page's own only from its ⋯, by one who may write", async () => {
+    const { a } = show({ view: "table", shown: "list" });
+    expect(screen.getByRole("tab", { name: "view.list" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "more" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "makeDefaultView" }),
+    );
+    expect(a.setView).toHaveBeenCalledWith("list");
+  });
+
+  it("is a reader's to change, and not to make the page's own", async () => {
+    const { a } = show({ view: "table", shown: "list", readOnly: true });
+    expect(screen.queryByRole("button", { name: "more" })).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: "view.board" }));
+    expect(a.showView).toHaveBeenCalledWith("board");
+  });
+
+  it.each([
+    ["board", "kind.status"],
+    ["calendar", "kind.date"],
+  ] as const)(
+    "adds no property to the page by being shown as a %s, and offers to",
+    async (shown, kind) => {
+      const { a } = show({ view: "list", shown, sheet: [], children: [] });
+      expect(a.addProp).not.toHaveBeenCalled();
+      await userEvent.click(
+        screen.getByRole("button", { name: `addProperty: ${kind}` }),
+      );
+      expect(a.addProp).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("lasts while the person is on the page and is not the next page's", () => {
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string }) => useShownView({ id, view: "table" }),
+      { initialProps: { id: "a" } },
+    );
+    expect(result.current.view).toBe("table");
+    act(() => result.current.showView("board"));
+    expect(result.current.view).toBe("board");
+    rerender({ id: "b" });
+    expect(result.current.view).toBe("table");
+  });
+});
+
+describe("the days a calendar shows", () => {
+  it("are told as it opens and as the month turns, and not again for a redraw", async () => {
+    const showDays = vi.fn();
+    const a = actions({ showDays });
+    const { rerender } = show({ view: "calendar", sheet: [due], a });
+    expect(showDays).toHaveBeenCalledTimes(1);
+    const first = showDays.mock.calls[0][0];
+    rerender(
+      <CoworkProvider env={env}>
+        <Collection
+          page={makePage("col", {
+            view: "calendar",
+            sheet: [due],
+            collection: true,
+          })}
+          items={[]}
+          counts={{}}
+          readOnly={false}
+          actions={{ ...a }}
+        />
+      </CoworkProvider>,
+    );
+    expect(showDays).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "nextMonth" }));
+    expect(showDays).toHaveBeenCalledTimes(2);
+    const next = showDays.mock.calls[1][0];
+    expect(next.from > first.from).toBe(true);
+    // Six weeks, the first and the last day among them.
+    expect(Date.parse(next.to) - Date.parse(next.from)).toBe(41 * 86_400_000);
+  });
+});
+
+describe("a title written in the table", () => {
+  const cell = () => screen.getAllByRole("textbox", { name: "untitled" })[0];
+  const type = (text: string) => {
+    cell().focus();
+    cell().textContent = text;
+    fireEvent.input(cell());
+  };
+  const table = (title: string, a: CollectionActions) => (
+    <CoworkProvider env={env}>
+      <Collection
+        page={makePage("col", { view: "table", sheet: [], collection: true })}
+        items={[row("a", { title })]}
+        counts={{}}
+        readOnly={false}
+        actions={a}
+      />
+    </CoworkProvider>
+  );
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is kept once when the person stops, not at each letter", () => {
+    const a = actions();
+    render(table("Old", a));
+    type("N");
+    type("Ne");
+    type("New");
+    expect(a.setTitle).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(a.setTitle).toHaveBeenCalledTimes(1);
+    expect(a.setTitle).toHaveBeenCalledWith("a", "New");
+  });
+
+  it("is kept at once when the cell is left, and when the table goes", () => {
+    const a = actions();
+    const { unmount } = render(table("Old", a));
+    type("New");
+    act(() => cell().blur());
+    expect(a.setTitle).toHaveBeenCalledTimes(1);
+    type("Newer");
+    unmount();
+    expect(a.setTitle).toHaveBeenLastCalledWith("a", "Newer");
+    act(() => vi.advanceTimersByTime(1000));
+    expect(a.setTitle).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not give way to a title read again while it is written", () => {
+    const a = actions();
+    const { rerender } = render(table("Old", a));
+    type("New");
+    rerender(table("Theirs", a));
+    expect(cell()).toHaveTextContent("New");
+    act(() => cell().blur());
+    expect(a.setTitle).toHaveBeenCalledWith("a", "New");
+    // Shown until the port's answer is read.
+    expect(cell()).toHaveTextContent("New");
+    rerender(table("New", a));
+    rerender(table("Later", a));
+    expect(cell()).toHaveTextContent("Later");
+  });
+
+  it("goes back to the page's title where the port refuses it", async () => {
+    const a = actions({
+      setTitle: vi.fn(() => Promise.reject(new Error("no"))),
+    });
+    render(table("Old", a));
+    type("New");
+    await act(async () => cell().blur());
+    expect(cell()).toHaveTextContent("Old");
+  });
+
+  it("is not kept in the middle of a character", () => {
+    const a = actions();
+    render(table("Old", a));
+    type("하");
+    const compose = (kind: string) =>
+      act(() => {
+        cell().dispatchEvent(new CompositionEvent(kind, { bubbles: true }));
+      });
+    compose("compositionstart");
+    cell().textContent = "하느";
+    fireEvent.input(cell());
+    act(() => vi.advanceTimersByTime(3000));
+    expect(a.setTitle).not.toHaveBeenCalled();
+    cell().textContent = "하늘";
+    fireEvent.input(cell());
+    compose("compositionend");
+    act(() => vi.advanceTimersByTime(1000));
+    expect(a.setTitle).toHaveBeenCalledTimes(1);
+    expect(a.setTitle).toHaveBeenCalledWith("a", "하늘");
   });
 });

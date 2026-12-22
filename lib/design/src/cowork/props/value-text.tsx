@@ -1,9 +1,9 @@
 import { CheckIcon } from "lucide-react";
 
 import { cn } from "../../lib/utils";
-import { PersonChip, useT } from "../env/env";
+import { PersonChip, useEnv, useT } from "../env/env";
 import type { PropDef, Span, Value } from "../port/model";
-import { isSpan } from "./kinds";
+import { isSpan, peopleOf } from "./kinds";
 
 export const STATUS_DOT: Record<string, string> = {
   planned: "bg-muted-foreground/40",
@@ -50,7 +50,7 @@ export function useDayFormat() {
 
 // A value as it reads, without its editor.
 export function ValueText({ def, value }: { def: PropDef; value: Value }) {
-  const { t } = useT();
+  const { t, titleOf } = useEnv();
   const dayText = useDayFormat();
   if (value === null || value === undefined || value === "") return null;
   switch (def.kind) {
@@ -65,6 +65,22 @@ export function ValueText({ def, value }: { def: PropDef; value: Value }) {
       );
     case "person":
       return <PersonChip id={String(value)} />;
+    case "people":
+      return peopleOf(value).length ? (
+        <span className="inline-flex flex-wrap items-center gap-x-2">
+          {peopleOf(value).map((id) => (
+            <PersonChip key={id} id={id} />
+          ))}
+        </span>
+      ) : null;
+    case "relation":
+      return <span>{titleOf?.(String(value)) || t("untitled")}</span>;
+    case "unknown":
+      return (
+        <span className="text-muted-foreground">
+          {typeof value === "object" ? t("kind.unknown") : String(value)}
+        </span>
+      );
     case "date":
       return isSpan(value) ? <span>{dayText(value)}</span> : null;
     case "checkbox":

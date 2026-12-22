@@ -1,9 +1,16 @@
+import { MoreHorizontalIcon } from "lucide-react";
 import { useState } from "react";
 
 import { cn } from "../../lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../ui/dropdown-menu";
 import { VIEW_KEYS, VIEWS } from "../editor/keys";
 import { useT } from "../env/env";
-import type { Page, Value } from "../port/model";
+import type { Page, Value, ViewType } from "../port/model";
 import type { CollectionActions, Drag } from "./actions";
 import { BoardView } from "./board-view";
 import { CalendarView } from "./calendar-view";
@@ -15,6 +22,7 @@ import { TableView } from "./table-view";
 // hover. Nothing about the pages changes with the view.
 export function Collection({
   page,
+  view = page.view,
   items,
   counts,
   readOnly,
@@ -22,6 +30,8 @@ export function Collection({
 }: {
   // The page whose pages inside are shown, and its sheet.
   page: Page;
+  // The view this person looks at, where it is not the page's own.
+  view?: ViewType;
   // The pages inside, as the view of the page's kind has them: the
   // server filters and orders them.
   items: Page[];
@@ -40,6 +50,7 @@ export function Collection({
 
   const props = {
     page,
+    isDefault: view === page.view,
     children: items,
     counts,
     actions,
@@ -53,40 +64,57 @@ export function Collection({
 
   return (
     <section
-      aria-label={t(`view.${page.view}`)}
+      aria-label={t(`view.${view}`)}
       className="group/head mt-10 animate-in duration-150 fade-in-0"
       onDragEnd={() => setDrag(null)}
     >
-      <div
-        role="tablist"
-        aria-label={t("viewAs", { view: "" })}
-        className="mb-2 flex items-center gap-1 text-sm"
-      >
-        {VIEWS.map((v, i) => (
-          <button
-            key={v}
-            type="button"
-            role="tab"
-            aria-selected={page.view === v}
-            aria-keyshortcuts={`Control+Alt+${i + 1}`}
-            title={`${t(`view.${v}`)} · ${VIEW_KEYS[i]}`}
-            onClick={() => actions.setView(v)}
-            className={cn(
-              "flex h-7 items-center justify-center gap-2 rounded px-2 touch:h-11 touch:min-w-11 touch:px-3",
-              page.view === v
-                ? "bg-muted font-medium text-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t(`view.${v}`)}
-          </button>
-        ))}
+      <div className="mb-2 flex items-center gap-1 text-sm">
+        <div
+          role="tablist"
+          aria-label={t("viewAs", { view: "" })}
+          className="flex items-center gap-1"
+        >
+          {VIEWS.map((v, i) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={view === v}
+              aria-keyshortcuts={`Control+Alt+${i + 1}`}
+              title={`${t(`view.${v}`)} · ${VIEW_KEYS[i]}`}
+              onClick={() => actions.showView(v)}
+              className={cn(
+                "flex h-7 items-center justify-center gap-2 rounded px-2 touch:h-11 touch:min-w-11 touch:px-3",
+                view === v
+                  ? "bg-muted font-medium text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t(`view.${v}`)}
+            </button>
+          ))}
+        </div>
+        {!readOnly && view !== page.view && (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={t("more")}
+              className="flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11"
+            >
+              <MoreHorizontalIcon className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-auto min-w-44">
+              <DropdownMenuItem onSelect={() => actions.setView(view)}>
+                {t("makeDefaultView")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
-      <div key={page.view} className="animate-in duration-150 fade-in-0">
-        {page.view === "list" && <ListView {...props} />}
-        {page.view === "table" && <TableView {...props} />}
-        {page.view === "board" && <BoardView {...props} />}
-        {page.view === "calendar" && <CalendarView {...props} />}
+      <div key={view} className="animate-in duration-150 fade-in-0">
+        {view === "list" && <ListView {...props} />}
+        {view === "table" && <TableView {...props} />}
+        {view === "board" && <BoardView {...props} />}
+        {view === "calendar" && <CalendarView {...props} />}
       </div>
     </section>
   );

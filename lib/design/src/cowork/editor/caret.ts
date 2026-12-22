@@ -27,7 +27,13 @@ export const collapsed = () => getSelection()?.isCollapsed ?? true;
 function pointAt(el: HTMLElement, offset: number): [Node, number] {
   let left = offset;
   for (const node of textNodes(el)) {
-    if (left <= node.length) return [node, left];
+    if (left <= node.length) {
+      // Nothing is written inside a chip: the caret goes beside it.
+      const chip = node.parentElement?.closest("[data-chip]");
+      if (!chip?.parentNode || !el.contains(chip)) return [node, left];
+      const at = [...chip.parentNode.childNodes].indexOf(chip);
+      return [chip.parentNode, left ? at + 1 : at];
+    }
     left -= node.length;
   }
   return [el, el.childNodes.length];
@@ -88,8 +94,9 @@ export function caretRect(): DOMRect | null {
   range.collapse(true);
   const rect = range.getClientRects()[0];
   if (rect) return rect;
-  const host = range.startContainer as Element;
-  return host.getBoundingClientRect?.() ?? null;
+  const from = range.startContainer;
+  const host = from instanceof Element ? from : from.parentElement;
+  return host?.getBoundingClientRect() ?? null;
 }
 
 export const escapeHtml = (text: string) =>
@@ -98,7 +105,7 @@ export const escapeHtml = (text: string) =>
 // Where a link in a line may point: a page of this Cowork, or the web
 // and mail. Anything else, a script above all, is refused.
 export const safeHref = (href: string) =>
-  /^(#\/p\/[\w-]+|https?:\/\/\S+|mailto:\S+)$/.test(href);
+  /^(#\/p\/[\w%.~!'()*-]+|https?:\/\/\S+|mailto:\S+)$/.test(href);
 
 // Where the focus and the caret are now, to give back when a window
 // that took them closes. A menu's item is gone by then, so the focus

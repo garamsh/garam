@@ -9,7 +9,8 @@ export type Word =
   | "close"
   | "path"
   | "hereNow"
-  | `save.${"saved" | "saving" | "failed" | "conflict"}`
+  | `save.${"saved" | "saving" | "failed" | "denied" | "stale" | "offline" | "conflict"}`
+  | `leave.${"title" | "about" | "stay" | "go"}`
   | "save.retry"
   | "save.keepMine"
   | "save.keepTheirs"
@@ -44,7 +45,7 @@ export type Word =
   | "daysAgo"
   | `role.${"view" | "comment" | "edit" | "manage" | "none"}`
   | `status.${"planned" | "doing" | "waiting" | "review" | "done"}`
-  | `kind.${"text" | "number" | "checkbox" | "date" | "person" | "status" | "select"}`
+  | `kind.${"text" | "number" | "checkbox" | "date" | "person" | "status" | "select" | "people" | "relation" | "unknown"}`
   | "botChanged"
   | "noValue"
   | "newOption"
@@ -74,6 +75,7 @@ export type Word =
   | "search"
   | "searchHint"
   | "linkTo"
+  | "mention"
   | "trashEmpty"
   | "pages"
   | "make"
@@ -88,6 +90,7 @@ export type Word =
   | "moveOut"
   | "moveChangesAccess"
   | "viewAs"
+  | "makeDefaultView"
   | `view.${"list" | "table" | "board" | "calendar"}`
   | "newPage"
   | "open"

@@ -1,5 +1,5 @@
 import { ArrowUpRightIcon, GripVerticalIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { Editable } from "../editor/editable";
@@ -19,8 +19,9 @@ import { PropValue } from "../props/prop-value";
 import { ValueText } from "../props/value-text";
 import { ScrollRow } from "../page/scroll-row";
 import type { Page } from "../port/model";
-import type { ViewProps } from "./actions";
-import { lineClass, NewRow, Title, useDropLine } from "./shared";
+import type { CollectionActions, ViewProps } from "./actions";
+import { lineClass, NewRow, useDropLine } from "./shared";
+import { useTitle } from "./use-title";
 
 // The bot that last set one of a row's values, for the face at its end.
 const botOf = (
@@ -52,7 +53,9 @@ export function TableView({
   const editor = (row: Page) =>
     botOf(page, row, viewer, (id) => !!person(id)?.bot);
   const { over, setOver, onOver } = useDropLine();
-  const [colOver, setColOver] = useState<string | null>(null);
+  const [colOver, setColOver] = useState<{ id: string; after: boolean } | null>(
+    null,
+  );
   const dropRow = () => {
     if (drag?.kind === "row" && over) {
       const at = children.findIndex((c) => c.id === over.id);
@@ -62,12 +65,15 @@ export function TableView({
     setOver(null);
     setDrag(null);
   };
-  const dropCol = (target: string) => {
-    if (drag?.kind === "prop" && drag.id !== target)
-      actions.moveProp(
-        drag.id,
-        page.sheet.findIndex((d) => d.id === target),
-      );
+  const dropCol = () => {
+    if (drag?.kind === "prop" && colOver) {
+      const rest = page.sheet.filter((d) => d.id !== drag.id);
+      const at = rest.findIndex((d) => d.id === colOver.id);
+      const before = colOver.after ? rest[at + 1]?.id : colOver.id;
+      const now = page.sheet[page.sheet.findIndex((d) => d.id === drag.id) + 1];
+      if (at >= 0 && before !== now?.id)
+        actions.moveProp(drag.id, before ?? null);
+    }
     setColOver(null);
     setDrag(null);
   };
@@ -87,14 +93,19 @@ export function TableView({
                 onDragOver={(e) => {
                   if (drag?.kind !== "prop") return;
                   e.preventDefault();
-                  setColOver(d.id);
+                  const box = e.currentTarget.getBoundingClientRect();
+                  const after = e.clientX > box.left + box.width / 2;
+                  if (colOver?.id !== d.id || colOver.after !== after)
+                    setColOver({ id: d.id, after });
                 }}
-                onDrop={() => dropCol(d.id)}
+                onDrop={dropCol}
                 className={cn(
                   "min-w-[8.5rem] py-1 pr-2 font-normal",
                   drag?.id === d.id && "opacity-40",
-                  colOver === d.id &&
-                    "shadow-[-2px_0_0_0_var(--color-primary)]",
+                  colOver?.id === d.id &&
+                    (colOver.after
+                      ? "shadow-[2px_0_0_0_var(--color-primary)]"
+                      : "shadow-[-2px_0_0_0_var(--color-primary)]"),
                 )}
               >
                 {readOnly ? (
@@ -141,21 +152,13 @@ export function TableView({
                   </span>
                 )}
                 <div className="flex items-center gap-1 px-1.5">
-                  {readOnly || c.id !== fresh ? (
-                    <EditableTitleCell
-                      item={c}
-                      readOnly={readOnly}
-                      setTitle={(title) => actions.setTitle(c.id, title)}
-                    />
-                  ) : (
-                    <Title
-                      actions={actions}
-                      item={c}
-                      editing
-                      done={done}
-                      className="flex-1 text-sm"
-                    />
-                  )}
+                  <TitleCell
+                    item={c}
+                    readOnly={readOnly}
+                    fresh={c.id === fresh}
+                    done={done}
+                    setTitle={actions.setTitle}
+                  />
                   <button
                     type="button"
                     aria-label={t("open")}
@@ -213,33 +216,51 @@ export function TableView({
 }
 
 // A title cell written in place, as a spreadsheet's is; the arrow
-// beside it opens the page.
-function EditableTitleCell({
+// beside it opens the page. A page just made is ready to be named.
+function TitleCell({
   item,
   readOnly,
+  fresh,
+  done,
   setTitle,
 }: {
   item: Page;
   readOnly: boolean;
-  setTitle: (title: string) => void;
+  fresh: boolean;
+  done: () => void;
+  setTitle: CollectionActions["setTitle"];
 }) {
   const { t } = useT();
+  const draft = useTitle(item, setTitle);
+  const cell = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (fresh) cell.current?.focus();
+  }, [fresh]);
   return (
-    <Editable
-      plain
-      readOnly={readOnly}
-      html={item.title}
-      label={t("untitled")}
-      placeholder={t("untitled")}
-      onChange={setTitle}
-      onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-        if (e.key === "Enter") {
-          e.preventDefault();
-          e.currentTarget.blur();
-        }
+    <div
+      className="contents"
+      onBlur={() => {
+        draft.leave();
+        if (fresh) done();
       }}
-      className="min-h-7 py-1 text-sm font-medium data-[empty=true]:before:content-[attr(data-placeholder)]"
-    />
+    >
+      <Editable
+        plain
+        ref={cell}
+        readOnly={readOnly}
+        html={draft.title}
+        label={t("untitled")}
+        placeholder={t("untitled")}
+        onChange={draft.write}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+          if (e.key === "Enter" || (fresh && e.key === "Escape")) {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+        }}
+        className="min-h-7 py-1 text-sm font-medium data-[empty=true]:before:content-[attr(data-placeholder)]"
+      />
+    </div>
   );
 }

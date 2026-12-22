@@ -12,6 +12,7 @@ import {
 
 import { clean, escapeHtml } from "./caret";
 import { composing } from "./composing";
+import { drawLine } from "./safe-html";
 
 // A line of text written in place. The DOM holds what is being typed;
 // the value is written back into it only when it changes from outside
@@ -81,7 +82,7 @@ export function Editable({
     const now = plain ? (node.textContent ?? "") : clean(node.innerHTML);
     if (now === html) return;
     if (plain) node.textContent = html;
-    else node.innerHTML = html;
+    else drawLine(node, html);
   }, [html, plain]);
 
   const paste = (event: ClipboardEvent<HTMLDivElement>) => {
@@ -89,6 +90,7 @@ export function Editable({
     const files = [...event.clipboardData.files];
     if (files.length && onPasteFiles) return onPasteFiles(files);
     const text = event.clipboardData.getData("text/plain");
+    if (!text) return;
     const lines = text.replace(/\r/g, "").split("\n");
     if (lines.length > 1 && onPasteLines) {
       document.execCommand("insertText", false, lines[0]);
@@ -142,6 +144,9 @@ export function Editable({
         "min-w-0 flex-1 cursor-text break-words whitespace-pre-wrap outline-none",
         "data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:focus:before:content-[attr(data-placeholder)]",
         "[&_a]:cursor-pointer [&_a]:underline [&_a]:decoration-muted-foreground [&_a]:underline-offset-4 hover:[&_a]:decoration-foreground",
+        "[&_[data-chip]]:rounded [&_[data-chip]]:px-1 [&_[data-chip]]:font-medium",
+        "[&_[data-chip=node]]:bg-primary/10 [&_[data-chip=node]]:text-primary [&_[data-chip=node]]:no-underline",
+        "[&_[data-chip=person]]:bg-violet-500/10 [&_[data-chip=person]]:text-violet-700 dark:[&_[data-chip=person]]:text-violet-300",
         "[&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.875em]",
         className,
       )}

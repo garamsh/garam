@@ -6,10 +6,11 @@ import { useDesign, useT } from "../env/env";
 import { reveal } from "../env/design";
 import { isoDay, isSpan, spanDays } from "../props/kinds";
 import type { ViewProps } from "./actions";
-import { Title } from "./shared";
+import { NewRow, Title } from "./shared";
 
 export function CalendarView({
   page,
+  isDefault,
   children,
   actions,
   readOnly,
@@ -32,8 +33,8 @@ export function CalendarView({
   const making = useRef(false);
 
   // A calendar needs a date to place pages on; the first calendar of a
-  // page makes one.
-  useEffect(() => {
+  // page makes one, and one only looked at offers to.
+  const make = () => {
     if (date || readOnly || making.current) return;
     making.current = true;
     void Promise.resolve(actions.addProp(t("kind.date"), "date"))
@@ -41,11 +42,34 @@ export function CalendarView({
       .finally(() => {
         making.current = false;
       });
-  }, [date, readOnly, actions, t]);
-  if (!date) return null;
+  };
+  const makeNow = useRef(make);
+  useEffect(() => {
+    makeNow.current = make;
+  });
+  useEffect(() => {
+    if (isDefault) makeNow.current();
+  }, [isDefault, date, readOnly]);
 
   const first = new Date(month);
   first.setDate(1 - first.getDay());
+  const last = new Date(first);
+  last.setDate(first.getDate() + 41);
+  const from = isoDay(first);
+  const to = isoDay(last);
+  const tell = useRef(actions.showDays);
+  useEffect(() => {
+    tell.current = actions.showDays;
+  });
+  useEffect(() => {
+    tell.current?.({ from, to });
+  }, [from, to]);
+
+  if (!date)
+    return readOnly || isDefault ? null : (
+      <NewRow label={`${t("addProperty")}: ${t("kind.date")}`} onClick={make} />
+    );
+
   const days = Array.from({ length: 42 }, (_, i) => {
     const d = new Date(first);
     d.setDate(first.getDate() + i);

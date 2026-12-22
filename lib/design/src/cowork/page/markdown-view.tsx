@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "../../ui/button";
 import {
@@ -9,8 +9,9 @@ import {
   DialogTitle,
 } from "../../ui/dialog";
 import { useEnv } from "../env/env";
-import { fromMarkdown, toMarkdown } from "../editor/markdown";
+import { rereadMarkdown, toMarkdown } from "../editor/markdown";
 import type { Block } from "../port/model";
+import { rebase } from "./rebase";
 import { Shut } from "./shut";
 
 // The body as the Markdown text the server keeps: shown, and written
@@ -31,8 +32,7 @@ export function MarkdownView({
   readOnly: boolean;
   apply: (blocks: Block[]) => void;
 }) {
-  const { t, viewer } = useEnv();
-  const text = useRef<HTMLTextAreaElement>(null);
+  const { t } = useEnv();
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="sm:max-w-2xl" showCloseButton={false}>
@@ -43,25 +43,65 @@ export function MarkdownView({
             {t("asMarkdown")}
           </DialogDescription>
         </DialogHeader>
-        <textarea
-          ref={text}
+        <Body
+          blocks={blocks}
+          titleOf={titleOf}
           readOnly={readOnly}
-          defaultValue={toMarkdown(blocks, titleOf)}
-          aria-label={t("asMarkdown")}
-          className="h-80 w-full resize-none rounded-md bg-muted/50 p-3 font-mono text-sm outline-none"
+          apply={(next) => {
+            if (next) apply(next);
+            close();
+          }}
         />
-        {!readOnly && (
-          <Button
-            className="self-end"
-            onClick={() => {
-              apply(fromMarkdown(text.current?.value ?? "", viewer));
-              close();
-            }}
-          >
-            {t("applyMarkdown")}
-          </Button>
-        )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+// The text, for as long as the window is open. The page may go on
+// changing behind it: what is applied is what the person changed of the
+// lines they were shown, put onto the lines there are now.
+function Body({
+  blocks,
+  titleOf,
+  readOnly,
+  apply,
+}: {
+  blocks: Block[];
+  titleOf: (id: string) => string;
+  readOnly: boolean;
+  // Given nothing where the text was not changed.
+  apply: (blocks?: Block[]) => void;
+}) {
+  const { t, viewer } = useEnv();
+  const text = useRef<HTMLTextAreaElement>(null);
+  const [shown] = useState(() => ({
+    blocks,
+    markdown: toMarkdown(blocks, titleOf),
+  }));
+  const done = () => {
+    const field = text.current;
+    if (!field || field.value === field.defaultValue) return apply();
+    const made = rereadMarkdown(field.value, shown.blocks, titleOf, viewer);
+    const page = (of: Block[]) => ({ title: "", blocks: of });
+    apply(
+      rebase(page(shown.blocks), { blocks: made }, page(blocks)).take("mine")
+        .blocks,
+    );
+  };
+  return (
+    <>
+      <textarea
+        ref={text}
+        readOnly={readOnly}
+        defaultValue={shown.markdown}
+        aria-label={t("asMarkdown")}
+        className="h-80 w-full resize-none rounded-md bg-muted/50 p-3 font-mono text-sm outline-none"
+      />
+      {!readOnly && (
+        <Button className="self-end" onClick={done}>
+          {t("applyMarkdown")}
+        </Button>
+      )}
+    </>
   );
 }

@@ -5,6 +5,7 @@ import type { BotLook } from "../../lib/bot-look";
 import { cn } from "../../lib/utils";
 import { DEFAULT_DESIGN, type Design } from "./design";
 import type { BlockType, Role } from "../port/model";
+import type { CoworkPort } from "../port/port";
 import type { Word } from "./words";
 
 export type Lang = "ko" | "en";
@@ -36,6 +37,10 @@ export interface CoworkEnv {
   people: Person[];
   teams: Team[];
   design?: Design;
+  // The app's port, for what @ and # offer; without it they are letters.
+  find?: Pick<CoworkPort, "findPages" | "findPeople">;
+  // The title of a page a property names.
+  titleOf?: (id: string) => string | undefined;
   // The kinds of line the app cannot keep: the menu does not offer
   // them, and with "file" a dropped or pasted file is not taken.
   omit?: BlockType[];

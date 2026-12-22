@@ -1,4 +1,5 @@
 import type { Block, BlockType } from "../port/model";
+import { textOf } from "./safe-html";
 
 let counter = 0;
 export const newId = (prefix: string) =>
@@ -13,8 +14,5 @@ export const block = (
 ): Block => ({ id: newId("b"), type, text, by, ...extra });
 
 // The text of inline HTML, for search and for a title.
-export const plain = (html: string) => {
-  const el = document.createElement("div");
-  el.innerHTML = html;
-  return el.textContent ?? "";
-};
+export const plain = (html: string) =>
+  html.includes("<") || html.includes("&") ? textOf(html) : html;

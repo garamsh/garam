@@ -19,24 +19,61 @@ export interface Rebased {
   take: (keep: "mine" | "theirs") => Change;
 }
 
-// A line's words in one string, so two lines compare by what they hold
-// and not by the order their keys were written in.
-const stable = (v: unknown): string =>
-  JSON.stringify(v, (_k, x: unknown) =>
-    x && typeof x === "object" && !Array.isArray(x)
-      ? Object.fromEntries(
-          Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-        )
-      : x,
+// What a line says, in one string, so two lines compare by that and not
+// by the order their keys were written in. Who wrote it, who is writing
+// it and how it was read are not what it says.
+const APART = new Set(["by", "writing", "source"]);
+const said = (b: Block): string =>
+  JSON.stringify(b, (k, x: unknown) =>
+    APART.has(k)
+      ? undefined
+      : x && typeof x === "object" && !Array.isArray(x)
+        ? Object.fromEntries(
+            Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+          )
+        : x,
   );
 const same = (a: Block | null, b: Block | null) =>
-  a === b || (a !== null && b !== null && stable(a) === stable(b));
+  a === b || (a !== null && b !== null && said(a) === said(b));
+export const sameLines = (a: Block[], b: Block[]) =>
+  a.length === b.length && a.every((x, i) => same(x, b[i]));
+
+// The lines a writer moved: of those both orders hold, the ones outside
+// a longest run that kept its order.
+function movedLines(before: Block[], after: Block[]): Set<string> {
+  const place = new Map(before.map((b, i) => [b.id, i]));
+  const kept = after.filter((b) => place.has(b.id)).map((b) => b.id);
+  const at = (id: string) => place.get(id)!;
+  // The last line of the best run of each length, and what each line
+  // follows in its run.
+  const ends: string[] = [];
+  const follows = new Map<string, string | undefined>();
+  for (const id of kept) {
+    let low = 0;
+    let high = ends.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (at(ends[middle]) < at(id)) low = middle + 1;
+      else high = middle;
+    }
+    follows.set(id, ends[low - 1]);
+    ends[low] = id;
+  }
+  const moved = new Set(kept);
+  for (let id = ends.at(-1); id !== undefined; id = follows.get(id))
+    moved.delete(id);
+  return moved;
+}
+
+type Text = Pick<Page, "title" | "blocks">;
 
 // Puts the person's change, made over `base`, onto `fresh`, the page as
-// another writer has since left it, a line at a time: a line only one
-// of them changed takes that change; a line both changed in different
-// ways is a conflict, and is not decided here.
-export function rebase(base: Page, change: Change, fresh: Page): Rebased {
+// another writer has since left it, a line at a time and by the lines'
+// IDs: a line only one of them changed takes that change, a line only
+// one of them moved goes where they put it, and a line both changed in
+// different ways is a conflict, and is not decided here. A line both
+// moved goes where the person put it.
+export function rebase(base: Text, change: Change, fresh: Text): Rebased {
   const title =
     change.title !== undefined &&
     fresh.title !== base.title &&
@@ -47,14 +84,15 @@ export function rebase(base: Page, change: Change, fresh: Page): Rebased {
   const was = new Map(base.blocks.map((b) => [b.id, b]));
   const mine = change.blocks && new Map(change.blocks.map((b) => [b.id, b]));
   const theirs = new Map(fresh.blocks.map((b) => [b.id, b]));
+  const moved = movedLines(base.blocks, change.blocks ?? base.blocks);
   const clash: Conflict["blocks"] = [];
 
   const pick = (id: string, keep: "mine" | "theirs"): Block | null => {
     const b = was.get(id) ?? null;
     const m = mine?.get(id) ?? null;
     const t = theirs.get(id) ?? null;
-    if (!mine || same(b, m)) return t;
-    if (same(b, t) || same(m, t)) return m;
+    if (!mine || same(b, m) || same(m, t)) return t;
+    if (same(b, t)) return m;
     if (keep === "theirs" && !clash.some((c) => c.id === id))
       clash.push({ id, mine: m, theirs: t });
     return keep === "mine" ? m : t;
@@ -66,12 +104,16 @@ export function rebase(base: Page, change: Change, fresh: Page): Rebased {
       const x = pick(b.id, keep);
       if (x) out.push(x);
     }
-    // The person's lines the other writer's page does not hold: added
-    // by them, or taken out by the other writer.
+    // The person's lines that do not stand where the other's page has
+    // them, each after the nearest line above it in the person's order:
+    // the lines they moved, and those the other's page does not hold,
+    // which the person added or the other writer took out.
     const order = change.blocks ?? [];
     order.forEach((b, i) => {
-      if (theirs.has(b.id)) return;
+      if (theirs.has(b.id) && !moved.has(b.id)) return;
       const x = pick(b.id, keep);
+      const now = out.findIndex((y) => y.id === b.id);
+      if (now >= 0) out.splice(now, 1);
       if (!x) return;
       let at = 0;
       for (let j = i - 1; j >= 0; j--) {
@@ -97,7 +139,7 @@ export function rebase(base: Page, change: Change, fresh: Page): Rebased {
     }
     if (change.blocks) {
       const blocks = merge(keep);
-      if (stable(blocks) !== stable(fresh.blocks)) out.blocks = blocks;
+      if (!sameLines(blocks, fresh.blocks)) out.blocks = blocks;
     }
     return out;
   };

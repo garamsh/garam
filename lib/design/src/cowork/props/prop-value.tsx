@@ -1,9 +1,10 @@
 import { CheckIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -17,7 +18,8 @@ import {
   STATUSES,
   type Value,
 } from "../port/model";
-import { isSpan } from "./kinds";
+import type { Named } from "../port/port";
+import { isSpan, peopleOf } from "./kinds";
 import { optionTone, STATUS_DOT, ValueText } from "./value-text";
 
 const cell =
@@ -73,6 +75,10 @@ export function PropValue({
       )}
     </>
   );
+
+  // Nothing here knows how to write it, so nothing here may clear it.
+  if (def.kind === "unknown")
+    return <span className="px-1.5 text-sm">{shown}</span>;
 
   if (def.kind === "checkbox")
     return (
@@ -168,6 +174,10 @@ export function PropValue({
               <PersonChip id={p.id} />
             </DropdownMenuItem>
           ))}
+        {def.kind === "people" && (
+          <PeopleOptions value={peopleOf(value)} set={set} />
+        )}
+        {def.kind === "relation" && <PageOptions def={def} set={set} />}
         {def.kind === "select" && (
           <SelectOptions def={def} set={set} addOption={addOption} />
         )}
@@ -184,6 +194,84 @@ export function PropValue({
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+// Everyone a page may name, each ticked in or out while the menu stays
+// open; someone named who is no longer among them can still go.
+function PeopleOptions({
+  value,
+  set,
+}: {
+  value: string[];
+  set: (v: Value) => void;
+}) {
+  const { people } = useEnv();
+  const gone = value.filter((id) => !people.some((p) => p.id === id));
+  return [...people.map((p) => p.id), ...gone].map((id) => {
+    const on = value.includes(id);
+    return (
+      <DropdownMenuCheckboxItem
+        key={id}
+        checked={on}
+        onSelect={(e) => e.preventDefault()}
+        onCheckedChange={() => {
+          const next = on ? value.filter((x) => x !== id) : [...value, id];
+          set(next.length ? next : null);
+        }}
+      >
+        <PersonChip id={id} />
+      </DropdownMenuCheckboxItem>
+    );
+  });
+}
+
+// The pages a relation may name, found by the app as a title is typed.
+function PageOptions({ def, set }: { def: PropDef; set: (v: Value) => void }) {
+  const { t, find } = useEnv();
+  const [typed, setTyped] = useState("");
+  const [found, setFound] = useState<Named[]>([]);
+  useEffect(() => {
+    let current = true;
+    find?.findPages?.(typed).then(
+      (pages) => {
+        if (current) setFound(pages);
+      },
+      () => {
+        if (current) setFound([]);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [find, typed]);
+  if (!find?.findPages) return null;
+  return (
+    <>
+      <input
+        autoFocus
+        value={typed}
+        placeholder={t("linkTo")}
+        aria-label={def.name}
+        onChange={(e) => setTyped(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowDown" && e.key !== "Escape") e.stopPropagation();
+        }}
+        className="mb-1 h-8 w-full rounded-md bg-muted/60 px-2 text-sm outline-none"
+      />
+      {found.map((p) => (
+        <DropdownMenuItem key={p.id} onSelect={() => set(p.id)}>
+          <span className="min-w-0 flex-1 truncate">
+            {p.name || t("untitled")}
+          </span>
+          {p.where && (
+            <span className="truncate text-xs text-muted-foreground">
+              {p.where}
+            </span>
+          )}
+        </DropdownMenuItem>
+      ))}
+    </>
   );
 }
 

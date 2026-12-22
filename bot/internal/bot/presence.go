@@ -32,10 +32,9 @@ type presence struct {
 	logger  *slog.Logger
 }
 
-// run reports until ctx ends: at once where the state changes, and every presenceEvery. A garam that
-// answers working with 400 is told online in its place until the process starts again. Any other refusal
-// is logged as it first comes and asked again: a garam that does not serve the route to a bot's token
-// answers 401 or 404, which says nothing against the token, so its source is not told of it.
+// run reports until ctx ends: at once where the state changes, and every presenceEvery. A working
+// answered 400 is told online until the process starts again. Any other refusal is logged once and asked
+// again, never of the token: a garam that does not serve the route to a bot's token answers 401 or 404.
 func (p *presence) run(ctx context.Context) {
 	var told, failure string
 	var at time.Time

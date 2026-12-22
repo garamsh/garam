@@ -4517,7 +4517,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+         * Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.
          * @description The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
          *     `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
          *     garam does not serve this yet, and a garam of before answers 404.
@@ -4650,7 +4650,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Have the bot start again on a stopped errand.
+         * Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
          * @description The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
          *     garam does not serve this yet, and a garam of before answers 404.
          */

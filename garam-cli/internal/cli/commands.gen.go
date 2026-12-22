@@ -2904,7 +2904,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "assignTaskToMyBot", Method: "PUT", Path: "/v1/orgs/{org}/cowork/tasks/{page}/errand",
-		Words: []string{"cowork", "tasks", "errand"}, Verb: "assign", Short: "Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.",
+		Words: []string{"cowork", "tasks", "errand"}, Verb: "assign", Short: "Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.",
 		Args: []string{"page"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "id", In: "body", Kind: "string", Required: true, Help: "Names this press, drawn by the caller."},
@@ -2928,7 +2928,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "restartMyErrand", Method: "POST", Path: "/v1/me/errands/{errand}/restart",
-		Words: []string{"me", "errands"}, Verb: "restart", Short: "Have the bot start again on a stopped errand.",
+		Words: []string{"me", "errands"}, Verb: "restart", Short: "Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.",
 		Args: []string{"errand"}, FromOrg: false,
 		Fields: []apiField{
 			{Name: "run", In: "body", Kind: "integer", Required: true, Help: "The number of the run that stopped, as `CoworkErrand.run` has it."},

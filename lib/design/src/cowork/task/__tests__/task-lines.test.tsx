@@ -11,6 +11,7 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expectTouchSized, makePage, mount } from "../../../testing/cowork";
+import { commentEnv } from "../../../testing/cowork-comments";
 import {
   makeQuestion,
   makeTask,
@@ -309,6 +310,82 @@ describe("a task's window", () => {
     await userEvent.click(await line(/Task t1/));
     await userEvent.click(button("task.openPage"));
     expect(tasks.port.openTask).toHaveBeenCalledWith("t1");
+  });
+
+  it("takes a reply where the app has comments, and none beside a question to answer", async () => {
+    const comments = commentEnv();
+    show("[](node:t1)", taskEnv({ tasks: [makeTask("t1")] }), {
+      env: { comments },
+    });
+    await userEvent.click(await line(/Task t1/));
+    const box = await screen.findByRole("textbox", { name: "comment.reply" });
+    box.textContent = "On it";
+    fireEvent.input(box);
+    await userEvent.click(button("comment.send"));
+    expect(comments.port.addComment).toHaveBeenCalledWith("t1", {
+      body: "On it",
+    });
+    expect(await within(shown()!).findByText("On it")).toBeVisible();
+    cleanup();
+    const asked = taskEnv({
+      tasks: [makeTask("t2")],
+      questions: [makeQuestion("q9")],
+    });
+    show("[](node:t2)", asked, { env: { comments } });
+    await userEvent.click(await line(/Task t2/));
+    await screen.findByRole("textbox", { name: "question.otherwise" });
+    expect(screen.queryByRole("textbox", { name: "comment.reply" })).toBeNull();
+  });
+
+  it.each([
+    ["may only view its page", async () => "view" as const],
+    ["may not open its page", async () => null],
+    [
+      "is not known to have a role there",
+      async () => {
+        throw new TypeError("offline");
+      },
+    ],
+  ])("takes no reply from someone who %s", async (_, role) => {
+    const comments = commentEnv();
+    comments.port.roleOn.mockImplementation(role);
+    show("[](node:t1)", taskEnv({ tasks: [makeTask("t1")] }), {
+      env: { comments },
+    });
+    await userEvent.click(await line(/Task t1/));
+    await screen.findByText("How it begins");
+    await waitFor(() =>
+      expect(comments.port.roleOn).toHaveBeenCalledWith("t1"),
+    );
+    await act(async () => {});
+    expect(screen.queryByRole("textbox", { name: "comment.reply" })).toBeNull();
+  });
+
+  it("goes back to the conversation it was made from, where that can be read", async () => {
+    const comments = commentEnv();
+    const made = makeTask("t1", { origin: "comment/plan/c-1" });
+    show("[](node:t1)", taskEnv({ tasks: [made] }), { env: { comments } });
+    await userEvent.click(await line(/Task t1/));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "comment.openOrigin" }),
+    );
+    expect(comments.port.openComment).toHaveBeenCalledWith("plan", "c-1");
+    expect(shown()).toBeNull();
+    cleanup();
+    const shut = taskEnv({ tasks: [made] });
+    const read = shut.port.getPage.getMockImplementation()!;
+    shut.port.getPage.mockImplementation(async (id) => {
+      if (id === "plan") throw Object.assign(new Error("no"), { status: 403 });
+      return read(id);
+    });
+    show("[](node:t1)", shut, { env: { comments } });
+    await userEvent.click(await line(/Task t1/));
+    await screen.findByText("How it begins");
+    await act(async () => {});
+    expect(shut.port.getPage).toHaveBeenCalledWith("plan");
+    expect(
+      screen.queryByRole("button", { name: "comment.openOrigin" }),
+    ).toBeNull();
   });
 
   it("closes where its line is pressed again", async () => {

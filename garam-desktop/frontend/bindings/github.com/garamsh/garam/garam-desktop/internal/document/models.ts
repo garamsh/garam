@@ -565,6 +565,23 @@ export enum ShareRole {
 };
 
 /**
+ * TaskButton is an answer a question offers.
+ */
+export interface TaskButton {
+    "label": string;
+    "kind": cowork$0.ButtonKind;
+    "note"?: string;
+}
+
+/**
+ * TaskQuestionDraft is a question as it is sent.
+ */
+export interface TaskQuestionDraft {
+    "text": string;
+    "buttons"?: TaskButton[] | null;
+}
+
+/**
  * Todo is what a to-do node says of itself.
  */
 export interface Todo {

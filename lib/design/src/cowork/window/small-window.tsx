@@ -14,7 +14,10 @@ export interface Opener {
   // The element that was pressed, or that holds the words.
   element: HTMLElement;
   // The words, where it was opened from some and not the whole element.
-  words?: Range;
+  words?: Pick<Range, "getBoundingClientRect">;
+  // What takes the focus when the window closes, where the element
+  // cannot.
+  back?: HTMLElement;
 }
 
 const isComposing = (e: KeyboardEvent) => e.isComposing || e.keyCode === 229;
@@ -40,7 +43,9 @@ export function SmallWindow({
 }) {
   const { t } = useT();
   const fills = useIsMobile();
-  const [restoreFocus] = useState(() => holdFocus(() => opener.element));
+  const [restoreFocus] = useState(() =>
+    holdFocus(() => opener.back ?? opener.element),
+  );
 
   const { element, words } = opener;
   // Puts the window in its place once it is drawn, a turn after this
@@ -98,7 +103,9 @@ export function SmallWindow({
             // open under the box being written in.
             if (
               isComposing(e) ||
-              from?.closest("[role=combobox][aria-expanded=true]")
+              from?.closest(
+                "[role=combobox][aria-expanded=true], [data-list-open]",
+              )
             )
               e.preventDefault();
           }}

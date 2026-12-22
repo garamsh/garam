@@ -54,6 +54,8 @@ type Store struct {
 	// kids are the IDs of the pages in each page by its ID, the top by
 	// "", read from pages and made again after a change.
 	kids map[string][]string
+	// purging is told of the pages a delete for good is about to take.
+	purging func(ctx context.Context, ids []string) error
 }
 
 var _ document.NodeStore = (*Store)(nil)
@@ -486,11 +488,17 @@ func (s *Store) taken(parent, name, mine string) (bool, error) {
 	return false, nil
 }
 
-// remove deletes cur, what it holds and every file of each.
-func (s *Store) remove(cur document.Node) error {
+// remove deletes cur, what it holds and every file of each, once what
+// is kept of them elsewhere is gone (OnPurge).
+func (s *Store) remove(ctx context.Context, cur document.Node) error {
 	ids := []string{cur.ID}
 	for i := 0; i < len(ids); i++ {
 		ids = append(ids, s.childIDs(ids[i])...)
+	}
+	if s.purging != nil {
+		if err := s.purging(ctx, ids); err != nil {
+			return err
+		}
 	}
 	for _, id := range ids {
 		if err := s.vault.Remove(id); err != nil {

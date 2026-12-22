@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useEnv } from "../env/env";
 import type { TaskDraft } from "../port/model";
 import { useWriter } from "../window/unsent";
-import { doneSending, useRefused, useSending } from "./sending";
+import { doneSending, useRefused, useSending } from "../window/sending";
 
 // The tasks being written on a page. They are the person's alone: the
 // app keeps them on this device, and the page's lines hold none of them

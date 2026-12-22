@@ -6,21 +6,21 @@ import { CheckTasks } from "./CheckTasks";
 
 afterEach(cleanup);
 
-function show(send: (to: string, body: string) => Promise<void>) {
-  render(<CheckTasks core={{ send }} to="reviewer" />);
+function show(checkTasks: (to: string, body: string) => Promise<void>) {
+  render(<CheckTasks core={{ checkTasks }} to="reviewer" />);
 }
 
 const press = () =>
   userEvent.click(screen.getByRole("button", { name: "Check tasks now" }));
 
-test("sends the bot the owner's chat that asks it to look at its tasks", async () => {
-  const send = vi.fn(async (_to: string, _body: string) => {});
-  show(send);
+test("asks the bot to look at its tasks, by no send of the owner's words", async () => {
+  const check = vi.fn(async (_to: string, _body: string) => {});
+  show(check);
 
   await press();
 
-  expect(send).toHaveBeenCalledTimes(1);
-  const [to, body] = send.mock.calls[0];
+  expect(check).toHaveBeenCalledTimes(1);
+  const [to, body] = check.mock.calls[0];
   expect(to).toBe("reviewer");
   expect(body).toContain("tasks");
   expect((await screen.findByRole("status")).textContent).toBe(

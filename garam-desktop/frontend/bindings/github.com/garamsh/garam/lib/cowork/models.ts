@@ -6,6 +6,24 @@
 import * as json$0 from "../../../../../encoding/json/models.js";
 
 /**
+ * ButtonKind is how much a button stands out. Its colour is the
+ * screen's to choose.
+ */
+export enum ButtonKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The kinds of button.
+     */
+    ButtonPrimary = "primary",
+    ButtonDefault = "default",
+    ButtonDanger = "danger",
+};
+
+/**
  * Color is the colour of a select option.
  */
 export enum Color {
@@ -150,6 +168,60 @@ export enum Layout {
     LayoutTable = "table",
     LayoutBoard = "board",
     LayoutCalendar = "calendar",
+};
+
+/**
+ * Move is one step a party takes on a task.
+ */
+export enum Move {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The moves.
+     *
+     * MoveAssign gives the task to someone, who has not taken it up.
+     */
+    MoveAssign = "assign",
+
+    /**
+     * MoveTake is the assignee starting on it.
+     */
+    MoveTake = "take",
+
+    /**
+     * MoveProgress is the assignee saying how it goes.
+     */
+    MoveProgress = "progress",
+
+    /**
+     * MoveWait is the assignee waiting on something outside.
+     */
+    MoveWait = "wait",
+
+    /**
+     * MoveAsk is the assignee needing someone's answer to go on. Its
+     * keeper takes back the questions a later change leaves behind, as
+     * [Task.Withdraws] says.
+     */
+    MoveAsk = "ask",
+
+    /**
+     * MoveReturn is the assignee giving it back, with the reason.
+     */
+    MoveReturn = "return",
+
+    /**
+     * MoveFinish is the task being done.
+     */
+    MoveFinish = "finish",
+
+    /**
+     * MoveReopen is a task that was done being delivered again.
+     */
+    MoveReopen = "reopen",
 };
 
 /**

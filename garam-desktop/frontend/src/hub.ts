@@ -122,6 +122,11 @@ export const hubCore = {
   send: async (bot: string, body: string) => {
     await MessageService.SendMessage(bot, body);
   },
+  // Has bot, named as send names it, look at its tasks now, by the
+  // screen's fixed instruction, which is none of the owner's own words.
+  checkTasks: async (bot: string, instruction: string) => {
+    await MessageService.CheckTasks(bot, instruction);
+  },
   // The bots org placed on its clusters that the person may chat with,
   // each with where it runs. This PC's bots are participants instead.
   chatBots: async (org: string) => (await MessageService.ChatBots(org)) ?? [],

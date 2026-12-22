@@ -31,6 +31,8 @@ export function PageHeader({
   chats,
   chatOpen,
   toggleChat,
+  chatLabel,
+  chatButton,
   shareLabel,
   openShare,
   shareButton,
@@ -52,6 +54,9 @@ export function PageHeader({
   chats: number;
   chatOpen: boolean;
   toggleChat: () => void;
+  // What the bubble opens, where it is not the page's conversation.
+  chatLabel?: string;
+  chatButton?: Ref<HTMLButtonElement>;
   // Who the page's grants reach, in a word.
   shareLabel: string;
   openShare: () => void;
@@ -137,14 +142,15 @@ export function PageHeader({
       <Button
         variant="ghost"
         size="sm"
+        ref={chatButton}
         aria-pressed={chatOpen}
         onClick={toggleChat}
-        title={t("chat.aboutPage")}
+        title={chatLabel ?? t("chat.aboutPage")}
         className={cn("gap-1.5 touch:h-11", chatOpen && "bg-muted")}
       >
         <MessageCircleIcon className="size-4" />
         <span className="tabular-nums">{chats || ""}</span>
-        <span className="sr-only">{t("chat.aboutPage")}</span>
+        <span className="sr-only">{chatLabel ?? t("chat.aboutPage")}</span>
       </Button>
       <Button
         variant="ghost"

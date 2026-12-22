@@ -28,6 +28,7 @@ import { FormatBubble } from "../editor/format-bubble";
 import { useReferences } from "../editor/reference-menu";
 import { SlashMenu, type SlashChoice } from "../editor/slash-menu";
 import { typing, useTyping } from "../editor/typing";
+import { type FromComment, useCommentLink } from "../comments/context";
 import { useEnv } from "../env/env";
 import { fileBlock } from "../media/media";
 import type { Block, Page, TaskDraft, ViewType } from "../port/model";
@@ -35,7 +36,7 @@ import { codeOf, refusalOf } from "../port/port";
 import { cut, MAX_TITLE, taskOf } from "../task/draft";
 import { QuestionCard } from "../task/question";
 import { DraftLine, TaskLine } from "../task/task-line";
-import { refuseSending, sentAs, takeToSend } from "../task/sending";
+import { refuseSending, sentAs, takeToSend } from "../window/sending";
 import { useDrafts } from "../task/use-drafts";
 import { useOpened } from "../task/use-opened";
 import { usePageTasks } from "../task/use-page-tasks";
@@ -87,7 +88,8 @@ export function Blocks({
   actions: BlocksActions;
   botActions: BotBlockActions;
 }) {
-  const { t, viewer, omit, tasks: taskEnv, marks } = useEnv();
+  const { t, viewer, omit, tasks: taskEnv, marks, comments } = useEnv();
+  const link = useCommentLink();
   const ty = useTyping();
   const refs = useRef(new Map<string, HTMLDivElement | null>());
   const focusNext = useRef<{ id: string; at: number | "start" | "end" } | null>(
@@ -217,7 +219,7 @@ export function Blocks({
     text: plain(b.text),
     at: blocks.findIndex((x) => x.id === b.id),
   });
-  const beginTask = (after: Block, title: string) => {
+  const beginTask = (after: Block, title: string, origin?: string) => {
     if (!drafts.writer) return;
     const draft: TaskDraft = {
       id: newId("task"),
@@ -228,6 +230,7 @@ export function Blocks({
       assignee: viewer,
       text: "",
       buttons: [],
+      ...(origin && { origin }),
     };
     drafts.keep(draft);
     setOpened(draft.id);
@@ -238,6 +241,21 @@ export function Blocks({
     const after = latest.current.find((b) => b.id === id);
     if (after) beginTask(after, words);
   };
+  // One begun from a comment stands under the comment's words, or at the
+  // end where it is about the page.
+  const taskOfComment = useRef<(from: FromComment) => void>(() => {});
+  useLayoutEffect(() => {
+    taskOfComment.current = ({ title, origin, block: id }) => {
+      const after = blocks.find((b) => b.id === id) ?? blocks.at(-1);
+      if (after) beginTask(after, title, origin);
+    };
+  });
+  const takeTasks = link?.takeTasks;
+  useEffect(() => {
+    if (readOnly || !takeTasks) return;
+    takeTasks((from) => taskOfComment.current(from));
+    return () => takeTasks(null);
+  }, [readOnly, takeTasks]);
   // Puts the line of the task a draft was sent as where the draft stood.
   const settleDraft = (draft: TaskDraft, ref: string) => {
     const after = standsAfter(draft, latest.current);
@@ -897,12 +915,17 @@ export function Blocks({
           {taskEnv.t("task.unread")}
         </p>
       )}
-      {(taskEnv || marks) && !readOnly && (
+      {(link?.begin || (!readOnly && (taskEnv || marks))) && (
         <FormatBubble
           {...marks}
           task={
             taskEnv && drafts.writer
               ? { label: taskEnv.t("task.make"), make: taskOfWords }
+              : undefined
+          }
+          comment={
+            comments && link?.begin
+              ? { label: comments.t("comment.make"), begin: link.begin }
               : undefined
           }
         />

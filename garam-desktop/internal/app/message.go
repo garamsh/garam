@@ -6,6 +6,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -21,6 +22,7 @@ type MessageService struct {
 	messages message.Service
 	opens    Opens
 	cluster  ClusterChat
+	held     *bottool.HeldTasks
 }
 
 // ClusterChat is the signed-in person's chat with the bots their
@@ -48,6 +50,14 @@ var ErrClusterBotFiles = errorx.New(errorx.KindInvalidArgument, "a chat to a bot
 // a method so the page's bindings do not carry it.
 func WithClusterChat(s *MessageService, chat ClusterChat) *MessageService {
 	s.cluster = chat
+	return s
+}
+
+// WithHeldTasks has s answer and decide the tasks held waits for the
+// owner with. It is a function rather than a method so the page's
+// bindings do not carry it.
+func WithHeldTasks(s *MessageService, held *bottool.HeldTasks) *MessageService {
+	s.held = held
 	return s
 }
 
@@ -132,6 +142,20 @@ func (s *MessageService) SendMessage(ctx context.Context, bot, body string) (mes
 	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body})
 }
 
+// CheckTasks has the bot look at its tasks now, by instruction, the
+// screen's fixed words: a chat as SendMessage sends, but none the owner
+// wrote themselves (message.Draft.Own). What the bot reads for it is
+// what others gave it, so a task it gives another in it is held as one
+// from any other task is.
+func (s *MessageService) CheckTasks(ctx context.Context, bot, instruction string) (message.Message, error) {
+	if org, ok := clusterBot(bot); ok {
+		return s.sendCluster(ctx, org, bot, instruction)
+	}
+	return s.messages.Send(ctx, message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot, Body: instruction,
+	})
+}
+
 // SendMessageWithFiles keeps the owner's chat to the bot with the
 // files attached to it. The core keeps their bytes.
 func (s *MessageService) SendMessageWithFiles(
@@ -165,7 +189,9 @@ func (s *MessageService) SendMail(
 }
 
 func (s *MessageService) send(ctx context.Context, draft message.Draft) (message.Message, error) {
-	draft.Sender = participant.OwnerID
+	// This is the one sender of what the owner wrote themselves: whatever
+	// else sends as the owner leaves Own unset.
+	draft.Sender, draft.Own = participant.OwnerID, true
 	return s.messages.Send(ctx, draft)
 }
 
@@ -273,6 +299,36 @@ func (s *MessageService) RefuseMessage(ctx context.Context, id string) error {
 	return s.messages.Refuse(ctx, id)
 }
 
+// HeldTasks answers what bots give or ask others in tasks that waits
+// for the owner, the oldest first.
+func (s *MessageService) HeldTasks(ctx context.Context) ([]bottool.HeldTask, error) {
+	if s.held == nil {
+		return []bottool.HeldTask{}, nil
+	}
+	return s.held.List(ctx)
+}
+
+// ApproveTask does the held task as its bot wrote it, once, and where
+// forGood lets the bot's tasks and mail to its scope go from now on.
+// One that can no longer be done is dropped, and the error says why. One
+// that may have been done or not is never done again, and waits as
+// unknown for RefuseTask.
+func (s *MessageService) ApproveTask(ctx context.Context, id string, forGood bool) error {
+	if s.held == nil {
+		return bottool.ErrNotHeld
+	}
+	return s.held.Approve(ctx, id, forGood)
+}
+
+// RefuseTask drops the held task, which nobody is given, or one that is
+// unknown.
+func (s *MessageService) RefuseTask(ctx context.Context, id string) error {
+	if s.held == nil {
+		return bottool.ErrNotHeld
+	}
+	return s.held.Refuse(ctx, id)
+}
+
 // GrantRequests answers the grant requests waiting for the owner.
 func (s *MessageService) GrantRequests(ctx context.Context) ([]message.Request, error) {
 	return s.messages.Requests(ctx)
@@ -288,14 +344,13 @@ func (s *MessageService) RefuseGrantRequest(ctx context.Context, id string) erro
 	return s.messages.Decline(ctx, id)
 }
 
-// OwnerAsks answers the choices bots asked the owner that wait for an
-// answer, the oldest first.
+// OwnerAsks answers the applications bots asked the owner to send that
+// wait for an answer, the oldest first.
 func (s *MessageService) OwnerAsks(ctx context.Context) ([]message.Ask, error) {
 	return s.messages.Asks(ctx)
 }
 
-// AnswerOwnerAsk answers the ask with one of its choices. Retry gives
-// the bot its task again; reply is the page's to open the chat for.
+// AnswerOwnerAsk answers the ask with one of its choices.
 func (s *MessageService) AnswerOwnerAsk(ctx context.Context, id string, choice message.Choice) (message.Ask, error) {
 	return s.messages.AnswerAsk(ctx, id, choice)
 }

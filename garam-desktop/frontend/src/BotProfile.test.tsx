@@ -281,14 +281,14 @@ test("shows the bot's engine", async () => {
 
 test("asks the bot to check its tasks from its profile", async () => {
   const core = fake(busy);
-  const send = vi.spyOn(core, "send");
+  const check = vi.spyOn(core, "checkTasks");
   await openBot(core);
 
   await userEvent.click(
     screen.getByRole("button", { name: "Check tasks now" }),
   );
 
-  expect(send).toHaveBeenCalledWith(
+  expect(check).toHaveBeenCalledWith(
     "reviewer",
     expect.stringContaining("Look at your tasks"),
   );

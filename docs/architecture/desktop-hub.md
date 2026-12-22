@@ -74,17 +74,17 @@ The app around them is [desktop-app.md](./desktop-app.md).
   it from a bot whose Bot the owner deleted.
 - `internal/message/` holds chat and mail from any participant to any
   other, a group's going to its lead, each person's and bot's inbox,
-  held messages, grant requests, the choices a bot asks the owner
-  (ADR 0281), the task each chat to a bot becomes and
-  the bot's reply, with its SQLite code in `sqlite/` and its daemon code
-  in `daemon/`. It answers the chat between any two participants and
-  every chat one takes part in, latest first, and the mail one
-  exchanged, sent and received, its Inbox threads (ADR 0289). A bot has one
-  chat with the owner (ADR 0265, which supersedes ADR 0230's topic
-  conversations; migration 0039 folded the topics kept into it), and a
-  bot's `send_chat` answers it. `internal/app/` binds
-  sending, conversations, the inbox, held messages, grant requests and
-  the settings to the page.
+  held messages, grant requests, the applications to register a bot asks
+  the owner to send (`register_applications`, ADR 0335), the task each
+  chat to a bot becomes and the bot's reply, with its SQLite code in
+  `sqlite/` and its daemon code in `daemon/`. It answers the chat
+  between any two participants and every chat one takes part in, latest
+  first, and the mail one exchanged, sent and received, its Inbox
+  threads (ADR 0289). A bot has one chat with the owner (ADR 0265, which
+  supersedes ADR 0230's topic conversations; migration 0039 folded the
+  topics kept into it), and a bot's `send_chat` answers it.
+  `internal/app/` binds sending, conversations, the inbox, held
+  messages, grant requests and the settings to the page.
 - The owner's chat carries up to 10 files, each up to 10 MiB and all up
   to 25 MiB (`MessageService.SendMessageWithFiles`). The hub keeps each
   file's name, type and bytes in `message_files` with the message; an
@@ -107,7 +107,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   was given or else its oldest pending one: what it sends, a reply
   included, is in that task's wake chain one step deeper, and a send
   naming no such task is refused, so no chain starts again at depth 0. A refused message is kept; a held or refused mail counts
-  against the sender's hourly limit. Approving a held chat to a bot
+  against the sender's hourly limit, and so does what the bot sends
+  others in tasks (`task_sends`). Approving a held chat to a bot
   asks `Check` for the wake again.
 - A task's result is not a send: no `Check` decides it, and it counts as
   neither a mail nor the one reply to the message that woke the bot. To
@@ -479,10 +480,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `list_versions`, `undo_version`, `read_canvas`, `export_canvas_page`,
   `list_products`, `read_product`, `list_items`, `read_item`,
   `create_item`, `change_item`, `hand_on_item` and `finish_item`, and
-  the Cowork's fifteen (`find_in_cowork`, `read_node`, `create_page`,
-  `edit_node`, `schedule_meeting`, `add_todo`, `assign_todo`,
-  `finish_todo`, `write_meeting_notes`, `post_in_room`, `recall`,
-  `read_memory`, `remember`, `revise_memory` and `forget`; the list is
+  the Cowork's twelve (`find_in_cowork`, `read_node`, `create_page`,
+  `edit_node`, `schedule_meeting`, `write_meeting_notes`,
+  `post_in_room`, `recall`, `read_memory`, `remember`, `revise_memory`
+  and `forget`) and its nine of tasks (`list_tasks`, `read_task`,
+  `give_task`, `take_task`, `update_task`, `ask_about_task`,
+  `answer_task`, `return_task` and `finish_task`; the list is
   [bots.md](./bots.md)'s). The sender is the Bot the call came
   from and the task the daemon names, never an argument, and each send
   goes through the same `Send` as the owner's, so a bot reads why one
@@ -541,9 +544,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the daemon, the list, the arguments or the answer by the hub's doing.
   `list_connectors` tells a bot which connectors it is given, and
   `ask_for_connector` asks the owner for one it is not, refused with
-  `needs-grant` until the owner gives it. `ask_owner` keeps a question
-  with the choices retry, leave and reply for the owner to answer
-  (ADR 0281).
+  `needs-grant` until the owner gives it. `ask_owner` puts a question
+  with buttons of the bot's words to the owner in a task of the personal
+  Cowork, the one the bot names or a new one it asked for (ADR 0377
+  decision 15), named by its title or the question's start. The same
+  question and buttons, while they wait for the owner, are answered with
+  the task they wait in and not asked again.
 - The hub keeps no products, processes, items or orders. They live on the
   platform and a registered bot works them through `internal/bottool/`'s
   `Board`, which `internal/account/` implements with the platform SDK
@@ -559,7 +565,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   process flow and item page are removed.
 - `internal/participant/` lists the groups, by identifier, and
   `internal/app/` binds listing and creating them to the page.
-- `internal/boundary/` holds the import rules of decision 2.
+- `internal/boundary/` holds the import rules of decision 2, with one
+  package of `bot/api` let through, `tasktool`, and the test that it
+  imports the standard library alone
+  ([ADR 0381](./adr/0381-the-two-paths-of-the-desktop-and-its-hub-may-import-one-package-of-bot-api-the-task-tools-which-uses-the-standard-library-alone.md)).
 
 ## Participants
 
@@ -733,18 +742,16 @@ hub decides is how a bot reaches them:
   `bottool.PersonalCowork` over the disk store, as its participant, on
   every node but the trash's and another bot's memory; a registered bot
   its organization's through `account.BotCowork`, with a delegated token,
-  as the board is. A to-do a bot writes keeps its assignee
-  accountable, the bot itself where it names no assignee. Each bot
+  as the board is. Each bot
   keeps its own drawer `.memory/<participant id>` on this PC
   (`.memory/<slug>` on the
-  platform), which only it writes and the owner reads. A bot's write in
-  the personal Cowork that newly mentions or names a bot of this PC
-  wakes it by a chat from the writer in its task (ADR 0295); the
-  owner's write wakes none (ADR 0377). `MeetingWakes` sweeps the tree
-  every 30 seconds and wakes the bots a meeting names when it starts,
-  by the owner's chat as an automation fires, only those
-  `place.Client.RunsUnattended` answers run on an API key then
-  (ADR 0377); the platform wakes its own.
+  platform), which only it writes and the owner reads. No write wakes a
+  bot it mentions or names (ADR 0377 decision 12). `MeetingWakes` sweeps
+  the tree every 30 seconds and wakes the bots a meeting names when it
+  starts, by a chat sent as the owner and not marked as the owner's
+  own, only those
+  `place.Client.RunsUnattended` answers run on an API key then (ADR
+  0377); the platform wakes its own.
 - **The personal Cowork keeps tasks** (`document.TaskService`, ADR
   0377 decision 18), by `lib/cowork`'s `Task` and `Question` with
   participant IDs. A page's moves, questions, answers, each
@@ -759,16 +766,70 @@ hub decides is how a bot reaches them:
   ([ADR 0380](./adr/0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)),
   a page keeps its latest 200 moves, and a to-do's fields read before
   the node changed are refused as a conflict. `Hub.Tasks` holds the
-  service and sends the page a move changes to the screens; no tool and
-  no screen calls it yet.
+  service and sends the page a move changes to the screens.
+- **A bot works tasks through the nine tools of `bot/api/tasktool`**
+  (ADR 0377 decisions 5 and 13), which holds their names, schemas, calls
+  and the form of an answer, so that a cluster's connector serves the
+  same ones. `bottool.PersonalTasks` answers them from
+  `document.TaskService` and `account.BotTasks` from the platform, with
+  a delegated token for `iam:document.read` to list, read and answer,
+  `iam:document.write` for the rest, and `iam:message.send` beside it
+  where a task goes to anyone but the bot. What others wrote is in an
+  answer only under `material`, quoted, with its writer's standing.
+  `read_node` quotes every line of a body, those of the nodes it follows
+  too, and puts a page's questions and answers after their lines outside
+  the quote, so nothing written in a body reads as an answer. A refusal
+  of the platform's is told in the app's words where its code is known,
+  and otherwise by its status with the platform's words on one quoted
+  line.
+  - A write names the task's last move as the bot read it, `over`, and
+    one that is stale is refused with the word to read it again. The
+    platform's answer route takes no move, so `account.BotTasks` reads
+    the task before it answers.
+  - The hub, never an argument, says a task is for the owner: where the
+    call's task is a chat the owner wrote themselves
+    (`message.Service.OwnersChat`). Only `MessageService`, which the
+    page calls, marks a message so (`Message.Own`): an automation's
+    firing, a meeting's start, the fixed words of Check tasks now
+    (`MessageService.CheckTasks`) and whatever else sends as the owner
+    is not, and neither is a message of a release before the mark.
+  - From any other task, giving a task to another, or asking someone the
+    task does not name, passes the check of a mail to them
+    (`ReachInTask`), a registered bot's as mail to its organization. A
+    question to whom the task names, a note, a return and an answer
+    reply to who is in the task already and are not checked. Each one
+    checked, and in the owner's chat each one sent, counts to the hourly
+    limit of mail, the owner's among them, and one over it is refused.
+  - What the check would hold as mail waits for the owner as the bot
+    wrote it (`bottool.HeldTasks`): to whom, the task's title, its
+    page's body and the question. `MessageService` lists what waits
+    (`HeldTasks`), does one once, or with the grant of the bot's mail to
+    them for good, as a held mail has (`ApproveTask`), and drops it
+    (`RefuseTask`). That grant is one to the recipient in the owner's
+    Cowork and to anyone of the organization in an organization's, which
+    a held task's `scope` says. An approved one is asked for by the bot.
+    One whose task moved, whose page says anything but what the owner
+    was shown, whose page is in the trash, whose page or recipient is
+    gone, or that the Cowork refuses is dropped with the reason, and one
+    that failed for now still waits. A page of the personal Cowork
+    deleted for good takes what waits on it and under it along.
+  - The version of the page is a condition of the personal Cowork's
+    move, under one lock. The platform's move takes the task's last move
+    and no version, so `account.BotTasks` reads the page right before it
+    and an edit between the two is not seen.
+  - An approval is kept as `running` before anything is done, and gives
+    one task at most. A held task's ID is its new page's or its move's
+    in the personal Cowork, which so says whether one that was cut short
+    was done. The platform takes no such key: where its answer was lost,
+    or the app closed in it, the held task is `unknown`, which no
+    approval sends again and the owner drops once they have looked.
+  - Held tasks are kept sealed with the personal Cowork's files (ADR
+    0371), and in memory where the Cowork is. The Inbox does not show
+    them yet.
+  - A bot registered with an organization is given no task of the
+    personal Cowork, which it could not see.
 - **Tasks in the Inbox are decided and not built**
   ([ADR 0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
-  The wake on a bot's mention or assignment above goes with them: a
-  bot looks at its tasks when its owner says so. Nine task tools
-  take the place of `add_todo`, `assign_todo` and `finish_todo`, and
-  `ask_owner` asks in a task with buttons of the bot's words, so
-  `owner_asks` goes and an application to register keeps a table of
-  its own.
 - **A bot in a page's conversations is decided and not built**
   ([ADR 0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
   It is mentioned and answered as a person is, finds the notice when it

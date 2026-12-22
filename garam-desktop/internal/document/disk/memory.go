@@ -142,7 +142,7 @@ func (s *Store) ChangeMemory(_ context.Context, bot, id string, c document.NodeC
 
 // Forget implements document.MemoryStore: the node's files, what it
 // holds and the history of each go.
-func (s *Store) Forget(_ context.Context, bot, id string) error {
+func (s *Store) Forget(ctx context.Context, bot, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cur, err := s.memoryNode(bot, id)
@@ -152,7 +152,7 @@ func (s *Store) Forget(_ context.Context, bot, id string) error {
 	if cur.Path == document.MemoryOf(bot) {
 		return document.ErrReserved
 	}
-	return s.remove(cur)
+	return s.remove(ctx, cur)
 }
 
 // Backlinks implements document.NodeStore.

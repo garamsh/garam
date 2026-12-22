@@ -94,8 +94,6 @@ export const shellEn = {
   "error.message.daemon_unreachable":
     "This PC’s daemon can’t be asked now. Check that the garam bot service is running, then try again.",
   "error.message.gone": "The daemon has no such bot or message.",
-  "error.message.ask_task_gone":
-    "The task is no longer the one in hand, so it can’t be tried again. The ask stays open.",
   "error.message.refused": "The daemon refuses the message.",
   "error.place.unreachable": "The garam bot service on this PC isn’t running.",
   "error.place.not_admitted": "This account can’t use the garam bot service.",
@@ -168,6 +166,16 @@ export const shellEn = {
   "error.cowork.server_property":
     "Who a task waits on, who asked for it and what it came from change by the task's own steps only.",
   "error.cowork.task_moved": "The task has moved since you read it.",
+  "error.held_task.unknown": "This task is no longer held.",
+  "error.held_task.moved":
+    "The task or its page has changed since the bot wrote this, so it wasn’t sent.",
+  "error.held_task.nobody":
+    "The bot, or who it was for, is no longer there, so it wasn’t sent.",
+  "error.held_task.no_page":
+    "The task’s page is gone or in the trash, so it wasn’t sent.",
+  "error.held_task.unsure":
+    "It isn’t known whether this was sent. Look in Cowork, then delete it, and have the bot write it again if it wasn’t.",
+  "error.held_task.refused": "Cowork doesn’t take this, so it wasn’t sent.",
   "error.cowork.answered": "This question already has an answer.",
   "error.cowork.question_withdrawn": "This question was taken back.",
   "error.cowork.not_assignee":
@@ -177,6 +185,8 @@ export const shellEn = {
   "error.cowork.property":
     "A value belongs to one of the drawer's fields and holds what that field takes.",
   "error.cowork.query": "Search for 1 to 200 characters.",
+  "error.cowork.trashed":
+    "A page in the trash is restored before it is changed.",
   "error.cowork.reserved":
     "The trash and the bots' memory are kept by garam. Restore an item from the trash before you change it.",
   "error.cowork.unknown": "There is no such item.",

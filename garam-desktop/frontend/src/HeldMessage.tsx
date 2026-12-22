@@ -119,16 +119,23 @@ export function HeldTaskRequest({
   core,
   held,
   bot,
-  to,
+  to: name,
+  noName,
+  left,
   said,
   done,
   leave,
 }: {
   core: HubCore;
   held: HeldTask;
-  // The names of the bot and of whom it is for.
+  // The names of the bot and of whom it is for, the latter absent while
+  // it is not read: nobody approves a task to they know not whom.
   bot: string;
-  to: string;
+  to?: string;
+  // What stands for them without a name, and whether they have left the
+  // organization, which approves nothing either.
+  noName: string;
+  left: boolean;
   said: (words?: string) => void;
   done: () => void;
   leave: () => void;
@@ -136,19 +143,29 @@ export function HeldTaskRequest({
   const t = useT();
   const [, decided] = useState(0);
   const busy = deciding.has(held.id);
+  const to = name ?? noName;
+  const unsendable = !name || left;
 
   const decide = (failed: Word, call: () => Promise<void>) => {
     if (deciding.has(held.id)) return;
     deciding.add(held.id);
     decided((n) => n + 1);
     said(undefined);
+    // Said above the list, so it names its task.
+    const say = (words: string) =>
+      said(
+        t("heldTask.said", {
+          title: held.title || t("inbox.untitled"),
+          words,
+        }),
+      );
     answeredInTime(call())
       .catch((error: unknown) => {
         if (error instanceof Error && "status" in error && error.status === 0)
-          said(t("heldTask.noAnswer"));
+          say(t("heldTask.noAnswer"));
         else if (codeOf(error)?.code.startsWith("held_task."))
-          said(message(error, t));
-        else said(t(failed, { reason: message(error, t) }));
+          say(message(error, t));
+        else say(t(failed, { reason: message(error, t) }));
       })
       .finally(() => {
         deciding.delete(held.id);
@@ -196,10 +213,14 @@ export function HeldTaskRequest({
           drop("heldTask.delete")
         ) : held.state === TaskState.TaskHeld ? (
           <>
-            <Button disabled={busy} onClick={approve(false)}>
+            <Button disabled={busy || unsendable} onClick={approve(false)}>
               {t("heldTask.approve")}
             </Button>
-            <Button variant="outline" disabled={busy} onClick={approve(true)}>
+            <Button
+              variant="outline"
+              disabled={busy || unsendable}
+              onClick={approve(true)}
+            >
               {held.scope === TaskScope.ScopeOrganization
                 ? t("heldTask.alwaysOrganization")
                 : t("heldTask.alwaysRecipient", { to })}
@@ -212,6 +233,11 @@ export function HeldTaskRequest({
         ) : undefined
       }
     >
+      {unsendable && held.state === TaskState.TaskHeld && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t(left ? "heldTask.leftNote" : "heldTask.unnamedNote")}
+        </p>
+      )}
       {held.due && (
         <p className="text-sm text-muted-foreground">
           {t("heldTask.due", { due: held.due })}

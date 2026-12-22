@@ -185,6 +185,8 @@ function Screens({ core }: { core: Core }) {
   // Who is signed in, absent until the core could read it.
   const [person, setPerson] = useState<Person>();
   const [personFailure, setPersonFailure] = useState<string>();
+  // The times the person asked to read the account again.
+  const [personAsked, setPersonAsked] = useState(0);
   // Whether the page has already asked the system to admit this
   // account, which it does at most once for the run.
   const admitAsked = useRef(false);
@@ -373,7 +375,7 @@ function Screens({ core }: { core: Core }) {
       setPerson(undefined);
       setPersonFailure(undefined);
     };
-  }, [core, signedIn]);
+  }, [core, signedIn, personAsked]);
 
   // No account is signed in, so none's language is this PC's.
   useEffect(() => {
@@ -1065,6 +1067,8 @@ function Screens({ core }: { core: Core }) {
                   opening={opening}
                   openLink={core.openLink}
                   account={person?.id}
+                  accountFailure={personFailure}
+                  readAccount={() => setPersonAsked((n) => n + 1)}
                 />
               ) : shown === "home" && org && joined ? (
                 <OrgHome

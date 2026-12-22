@@ -37,6 +37,7 @@ import { TypePicker } from "./CoworkPicker";
 import { coworkPort, type Port } from "./coworkPort";
 import { useLanguage, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
+import { RowsLoading } from "./Loading";
 import type { Word } from "./messages.en";
 import { message } from "./message";
 import { Toast, type Undoable } from "./Toast";
@@ -109,6 +110,19 @@ export const accountNow = (core: Pick<Core, "me">) =>
     new Promise<undefined>((done) => setTimeout(done, ACCOUNT_WAIT)),
   ]);
 
+// Writes what the person's own space holds unkept, and says whether all
+// of it is kept now.
+export const keepOwnCowork = async (core: CoworkCore) => {
+  const own = keptOn(core).get("");
+  return own ? keepAll(own.port) : true;
+};
+
+// Whether an organization's Cowork holds writing that is not kept.
+export const organizationsHold = (core: CoworkCore) =>
+  [...keptOn(core).values()].some(
+    (one) => one.account !== "" && holdsAny(one.port),
+  );
+
 // Writes what Cowork still holds unkept of `account`, and of the
 // person's own space unless only the organizations' are asked for, and
 // says whether all of it is kept. Another account's is never written
@@ -166,12 +180,31 @@ const OWNER = "owner";
 type CoworkProps = Omit<Parameters<typeof SpaceCowork>[0], "owner"> & {
   // The signed-in account, absent until the core says who it is.
   account?: string;
+  // Why the core could not say, and asks it again.
+  accountFailure?: string;
+  readAccount?: () => void;
 };
 
 // A space's Cowork. An organization's waits until it is known whose it
 // is, so that nothing one account left is shown to another.
-export function Cowork({ account, ...props }: CoworkProps) {
-  if (props.space && !account) return null;
+export function Cowork({
+  account,
+  accountFailure,
+  readAccount,
+  ...props
+}: CoworkProps) {
+  const t = useT();
+  if (props.space && !account)
+    return accountFailure ? (
+      <div className="flex flex-col items-start gap-3 p-6">
+        <p role="alert" className="text-sm text-muted-foreground">
+          {accountFailure}
+        </p>
+        <Button onClick={readAccount}>{t("shell.tryAgain")}</Button>
+      </div>
+    ) : (
+      <RowsLoading />
+    );
   const owner = props.space ? account! : "";
   return <SpaceCowork key={owner} owner={owner} {...props} />;
 }

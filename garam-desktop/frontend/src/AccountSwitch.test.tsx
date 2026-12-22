@@ -236,3 +236,52 @@ test("writing no later try will keep is shown to be copied and can be given up",
   // Nothing else is unkept, so the app goes on closing.
   await waitFor(() => expect(close).toHaveBeenCalled());
 });
+
+test("closing with nothing of an organization's unsaved asks nobody who is signed in", async () => {
+  const mine = offline("pc");
+  let ask = (_: boolean) => {};
+  const close = vi.fn(async () => {});
+  const me = vi.fn(async () => person("grn:user:a"));
+  const core = stubCore({
+    coworkSpace: () => mine.space,
+    me,
+    onClosing: (to) => {
+      ask = to;
+      return () => {};
+    },
+    close,
+  });
+  render(screenOf(core, "", ""));
+  await openReadme();
+  await write("My words");
+  mine.online();
+  render(<CloseGuard core={core} />);
+
+  await act(() => ask(false));
+
+  await waitFor(() => expect(close).toHaveBeenCalled());
+  expect(mine.name()).toBe("My words");
+  expect(me).not.toHaveBeenCalled();
+});
+
+test("an organization's Cowork shows that the account is being read, and offers to read it again", async () => {
+  const again = vi.fn();
+  const shown = (failure?: string) => (
+    <Cowork
+      core={stubCore()}
+      space="o1"
+      title="Acme"
+      openLink={() => {}}
+      accountFailure={failure}
+      readAccount={again}
+    />
+  );
+  const { rerender } = render(shown());
+  expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
+
+  rerender(shown("Could not read"));
+
+  expect(screen.getByRole("alert").textContent).toBe("Could not read");
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(again).toHaveBeenCalled();
+});

@@ -40,8 +40,8 @@ const names = (id: string) => id;
 test("the inbox is in Korean", async () => {
   korean(<Inbox core={core} />);
 
-  expect(await screen.findByRole("tab", { name: "메시지" })).toBeTruthy();
-  expect(screen.getByRole("tab", { name: "알림" })).toBeTruthy();
+  expect(await screen.findByRole("tab", { name: "알림" })).toBeTruthy();
+  expect(screen.getByRole("list", { name: "메시지" })).toBeTruthy();
   expect(await screen.findByText("아직 메시지가 없습니다.")).toBeTruthy();
   // With nothing to choose, the pane beside the list stays blank.
   expect(screen.queryByText("메시지를 고르세요")).toBeNull();

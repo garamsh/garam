@@ -534,6 +534,13 @@ function MeetingPanel({
           </div>
         ))}
       </dl>
+      {[...members, ...people.filter((p) => p.id === meeting.noteTaker)].some(
+        (m) => m.bot,
+      ) && (
+        <p className="text-xs text-muted-foreground">
+          {t("cowork.room.botNotWoken")}
+        </p>
+      )}
       {page.failure && (
         <p role="alert" className="text-xs text-danger">
           {t("cowork.readFailed", { reason: page.failure })}

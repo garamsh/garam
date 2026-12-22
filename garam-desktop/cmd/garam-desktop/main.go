@@ -97,7 +97,8 @@ func main() {
 	// What a start missed is taken up now, and what a sign-in comes
 	// after, by the account service below.
 	go personalBots.Retry(context.Background())
-	hooks := app.AccountHooks{SignedIn: personalBots.Retry}
+	unsent := cowork.Unsent()
+	hooks := app.AccountHooks{SignedIn: personalBots.Retry, Known: unsent.KeepFor}
 	if hub.Apps != nil {
 		hooks.Disconnected = hub.Apps.Unbind
 	}
@@ -149,6 +150,8 @@ func main() {
 			application.NewService(app.NewDocumentService(hub.Documents)),
 			application.NewService(coworkNodes),
 			application.NewService(app.NewCoworkPageService(cowork, signedIn, coworkNodes)),
+			application.NewService(app.NewCoworkTaskService(hub.Tasks, signedIn)),
+			application.NewService(app.NewCoworkUnsentService(unsent)),
 			application.NewService(shares),
 			application.NewService(app.NewCoworkCommentService(shares)),
 			application.NewService(&coworkShares{sync: shareSync}),

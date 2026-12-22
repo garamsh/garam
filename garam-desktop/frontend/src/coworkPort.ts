@@ -107,6 +107,18 @@ const valuesOf = (stored: StoredPage): Record<string, Value> =>
     ]),
   );
 
+// A page with an assignee is a task (ADR-0377), which the tree and the
+// search for a page leave out.
+export const isTask = (page: Pick<Page, "values">) => !!page.values.assignee;
+
+// The pages that are neither a task nor under one.
+export const withoutTasks = (pages: Page[]) => {
+  const under = new Map(pages.map((page) => [page.id, page]));
+  const ofTask = (page: Page | undefined): boolean =>
+    !!page && (isTask(page) || ofTask(under.get(page.parent ?? "")));
+  return pages.filter((page) => !ofTask(page));
+};
+
 export interface Port extends CoworkPort {
   // Every page outside the trash, or in it, without its lines.
   all: (trashed?: boolean) => Promise<Page[]>;
@@ -250,7 +262,9 @@ export function coworkPort(
   return {
     all,
     findPages: async (query) => {
-      const open = [...held.values()].filter((p) => !p.trashedAt && p.title);
+      const open = [...held.values()].filter(
+        (p) => !p.trashedAt && p.title && !p.properties?.assignee,
+      );
       return open
         .filter((p) => has(p.title, query))
         .map((p) => {
@@ -283,9 +297,10 @@ export function coworkPort(
     },
     listPages: async (parent, options) => {
       const pages = await all(options?.trashed);
+      const asked = options?.withoutTasks ? withoutTasks(pages) : pages;
       return options?.trashed
-        ? pages
-        : pages.filter((p) => p.parent === parent);
+        ? asked
+        : asked.filter((p) => p.parent === parent);
     },
     getPage,
     createPage: async (parent, after) =>

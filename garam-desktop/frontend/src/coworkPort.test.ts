@@ -153,3 +153,22 @@ test("a page not saved yet has nobody it is shared with, and no other failure sa
   space.sharing = refused(500);
   await expect(p.listShares("n-")).rejects.toThrow("refused");
 });
+
+test("a page that is a task is left out of the pages offered to # and listed without tasks", async () => {
+  const space = fakeCowork([
+    coworkNode("Plan", NodeType.NodePage),
+    coworkNode("Plan the launch", NodeType.NodeTodo, {
+      properties: { assignee: "owner" },
+    }),
+    coworkNode("Plan the launch/Checklist"),
+  ]);
+  const p = port(space);
+  await p.all();
+  expect(
+    await p.listPages("n-Plan_the_launch", { withoutTasks: true }),
+  ).toEqual([]);
+
+  expect(await p.findPages("plan")).toEqual([{ id: "n-Plan", name: "Plan" }]);
+  const listed = await p.listPages(null, { withoutTasks: true });
+  expect(listed.map((one) => one.id)).toEqual(["n-Plan"]);
+});

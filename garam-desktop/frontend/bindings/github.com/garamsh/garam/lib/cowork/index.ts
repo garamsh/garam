@@ -10,7 +10,9 @@ export {
     Move,
     Operator,
     PageKind,
-    PropertyID
+    PropertyID,
+    Stage,
+    Status
 } from "./models.js";
 
 export type {

@@ -137,12 +137,40 @@ header with the status and where the bot runs, the bot's name as a
 button that opens its profile beside the chat (ADR-0365), and a menu to
 its chats with other bots; its composer takes
 files, sent with the message through `sendWithFiles`, and a Chat or Mail
-choice. Inbox is a pane, beside the message opened, of a mailbox choice (the owner's own, or one
-bot's, read only: opening it marks nothing read and offers no reply),
-the filters All, Needs you and Mail, and the rows of the applications to
-register a bot asks to send (ADR-0335), grant requests,
-held mails and mails; the screen shows the one opened. A held mail is
-allowed once, allowed for good between its two, denied, or left.
+choice. A message's menu makes a task from it
+([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)):
+the draft is kept on this PC until it is sent, and the task is drawn
+under the message as a card that opens the shared small window. A
+personal task names the message as its `origin` and is found by it
+again; an organization's gets none, since only this PC keeps the message,
+so this PC keeps the message and the page's ID, never a title, with what
+is unsent. A card in sight that the list does not read is read again as
+the screen polls: one the person may no longer open shows no title, one
+made a moment ago included.
+Inbox is the list beside what is opened from it, under two tabs, Tasks
+and Notifications. Tasks holds the personal space's and the
+organizations' tasks of the person in one list by stage, done ones folded
+at the end, and a task unfolds beside the list with the shared question
+part; where the organizations cannot be read the personal tasks are
+listed, the screen says so, and a task already open stays open. The
+Inbox's row of the menu counts the tasks that are the person's turn, read
+again as one is answered or moved.
+Notifications holds what needs the person
+(the applications to register a bot that a bot asks to send, ADR-0335,
+grant requests, held mails, held tasks), then the
+notices, each naming its kind and marked read where it is kept, then the
+messages; a held mail is allowed once, allowed for good
+between its two, denied, or left. A held task
+([desktop-hub.md](./desktop-hub.md)) is drawn by the same part, its words
+as text: approved, approved for good as wide as its scope says, refused
+or left; one being done has no buttons, and one that may have been made
+is only deleted. What came of a decision is said above the list, since a
+dropped task leaves it, and a second press is not taken while one is
+out. One for a member of an organization not yet named is not
+approved, and the members are read again, after 2 seconds and then twice
+as long each time, up to a minute. One for a member who has left says so,
+is not approved, and has the members read once a minute. A bot's mailbox, chosen at the head,
+is read only: opening it marks nothing read and offers no reply.
 Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md),
 [ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)),
@@ -156,6 +184,20 @@ trash. The screen opens on the person's schedule and to-dos (every one
 of the personal space, and in an organization the ones they attend, are
 assigned or answer for,
 [ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)).
+A space's tasks reach the shared screens through one port of the core's,
+of one shape for both spaces: the personal tasks from this PC's pages, an
+organization's through the public API, each call ended within a bound
+time and answered with status 0 past it, when the call is cancelled, and
+a refusal with the status and code the server gave. A task asked for that
+got no answer may have been made, and its draft says so. A page search
+leaves tasks out, and a listing without tasks leaves out the pages under
+them too. A task and a reply not yet sent, and the cards of a chat, are
+kept on this PC by organization, sealed as the personal Cowork's pages
+are and held in memory alone where there is no keychain. The
+organizations' are a record of their own, thrown away where it does not
+open, which does not keep the person from being known. Leaving an
+account forgets what was kept of its organizations, as does another
+account signing in after a session lapsed; the personal space's stay.
 The parts the shared screens do not have stay the desktop's: rooms and
 meetings, a schedule's or a to-do's fields and runs, comments, pins,
 backlinks, the bots' memory, canvases, export and publishing. The view
@@ -717,6 +759,8 @@ keyring, and calls the connectors' servers itself.
   person and the bots they run. The room screen draws the talk and,
   beside it, the meeting on now, whose page holds the notes
   ([ADR-0293](./adr/0293-a-cowork-chat-room-holds-people-and-bots-and-its-meetings-keep-their-notes-in-a-meeting-page-whose-action-items-are-to-dos.md)).
+  A meeting wakes no bot signed in with a subscription, and the meeting's
+  screen says so in one line where a bot attends.
 - A page's body is written in `lib/design`'s line editor and saved
   whole over the version it was read at. There, and in the one textarea
   a room's composer and a meeting's notes are edited in, `#` links a

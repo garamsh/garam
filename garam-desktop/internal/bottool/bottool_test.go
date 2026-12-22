@@ -30,6 +30,8 @@ type messages struct {
 	kept   sync.Mutex
 	drafts []message.Draft
 	refuse error
+	// allowFails is what keeping a grant for good answers.
+	allowFails error
 	// given holds the connectors each bot is given.
 	given map[string][]string
 	// checked holds each call checked, as bot and connector.
@@ -54,7 +56,7 @@ type messages struct {
 
 func (m *messages) allow(_ context.Context, bot, to string) error {
 	m.allowed = append(m.allowed, [2]string{bot, to})
-	return nil
+	return m.allowFails
 }
 
 func (m *messages) OwnersChat(_ context.Context, _, task string) (bool, error) {

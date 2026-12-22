@@ -50,7 +50,9 @@ export function StandingMark({ standing }: { standing?: Standing }) {
 // not repeat a color on every row.
 function OrgName({ name }: { name: string }) {
   return (
-    <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
+    // It gives way before what stands beside it, keeping its initial and
+    // a few letters.
+    <span className="flex min-w-16 shrink-999 items-center gap-1 text-muted-foreground">
       <span
         aria-hidden
         className="flex size-4 shrink-0 items-center justify-center rounded bg-muted text-xs leading-none font-semibold uppercase"
@@ -71,7 +73,13 @@ export function Affiliation({
   note?: string;
 }) {
   if (organization) return <OrgName name={organization} />;
-  return note && <span className="truncate text-muted-foreground">{note}</span>;
+  return (
+    note && (
+      <span className="min-w-16 shrink-999 truncate text-muted-foreground">
+        {note}
+      </span>
+    )
+  );
 }
 
 // The head of what is opened: who it is from, and under the name their

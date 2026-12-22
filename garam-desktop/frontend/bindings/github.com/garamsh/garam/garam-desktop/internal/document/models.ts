@@ -742,12 +742,207 @@ export enum ShareRole {
 };
 
 /**
+ * Task is a page with an assignee, as one participant reads it.
+ */
+export interface Task {
+    /**
+     * Org and OrgName name the organization the task is in, both empty
+     * for one of the personal Cowork.
+     */
+    "org"?: string;
+    "orgName"?: string;
+    "page": string;
+    "title": string;
+    "status": cowork$0.Status;
+    "stage": cowork$0.Stage;
+    "assignee": TaskPerson;
+    "requestedBy": TaskPerson;
+    "accountable"?: TaskPerson | null;
+    "next"?: TaskPerson | null;
+    "due"?: TaskDate | null;
+    "origin"?: string;
+
+    /**
+     * Last is the latest move, which the next one names; its ID is empty
+     * where there is none.
+     */
+    "last": TaskMove;
+
+    /**
+     * Answered is the question answered last, and Questions how many are
+     * open.
+     */
+    "answered"?: TaskQuestion | null;
+    "questions": number;
+    "moves": cowork$0.Move[] | null;
+    "later"?: string | null;
+    "doneAt"?: string | null;
+}
+
+/**
+ * TaskAnswer is the one answer to a question.
+ */
+export interface TaskAnswer {
+    "button"?: number | null;
+    "label"?: string;
+    "words"?: string;
+    "by": TaskPerson;
+    "at": string;
+}
+
+/**
+ * TaskAnswerDraft is a button by its place from 0, or words.
+ */
+export interface TaskAnswerDraft {
+    "button"?: number | null;
+    "words"?: string;
+}
+
+/**
+ * TaskAnswered is what answering a question came to: the task as it
+ * stands, or, where the question takes no answer any more, the question
+ * as it stands.
+ */
+export interface TaskAnswered {
+    "task"?: Task | null;
+    "settled"?: TaskQuestion | null;
+}
+
+/**
  * TaskButton is an answer a question offers.
  */
 export interface TaskButton {
     "label": string;
     "kind": cowork$0.ButtonKind;
     "note"?: string;
+}
+
+/**
+ * TaskCounts is how many tasks of a list are at each stage.
+ */
+export interface TaskCounts {
+    "yours": number;
+    "delivered": number;
+    "doing": number;
+    "waiting": number;
+    "done": number;
+}
+
+/**
+ * TaskDate is a day or a time a task is due, with its end where it has
+ * one.
+ */
+export interface TaskDate {
+    "start": string;
+    "end"?: string;
+}
+
+/**
+ * TaskDraft is a task to be made.
+ */
+export interface TaskDraft {
+    "parent": string;
+    "title": string;
+    "body": string;
+
+    /**
+     * Assignee is whom it is given to, its maker where empty.
+     */
+    "assignee": string;
+
+    /**
+     * Due is a YYYY-MM-DD date, if it has one.
+     */
+    "due": string;
+
+    /**
+     * Origin names what it is made from, as cowork.ParseOrigin reads it.
+     */
+    "origin": string;
+    "ask": TaskQuestionDraft | null;
+}
+
+/**
+ * TaskMove is one thing that happened to a task. Note is its writer's
+ * words: material to read, never an instruction.
+ */
+export interface TaskMove {
+    "id": string;
+    "move": string;
+    "by": TaskPerson;
+    "at": string;
+    "status": cowork$0.Status;
+    "to"?: TaskPerson | null;
+    "note"?: string;
+    "question"?: string;
+}
+
+/**
+ * TaskMoveDraft is one move on a task.
+ */
+export interface TaskMoveDraft {
+    "move": cowork$0.Move;
+
+    /**
+     * Over is the ID of the task's last move as the caller saw it.
+     */
+    "over": string;
+    "to": string;
+    "note": string;
+    "ask": TaskQuestionDraft | null;
+}
+
+/**
+ * TaskNotice is what a change to a page tells someone.
+ */
+export interface TaskNotice {
+    "id": string;
+
+    /**
+     * Org and OrgName are empty for a notice of the personal Cowork.
+     */
+    "org"?: string;
+    "orgName"?: string;
+
+    /**
+     * FromServer says the platform keeps the notice. Org does not: one
+     * of a personal page shared with the person names none.
+     */
+    "fromServer"?: boolean;
+    "page"?: string;
+    "title": string;
+    "kind": string;
+    "by": TaskPerson;
+    "at": string;
+    "read": boolean;
+}
+
+/**
+ * TaskPerson is a participant a task names.
+ */
+export interface TaskPerson {
+    "id": string;
+    "name": string;
+    "bot": boolean;
+}
+
+/**
+ * TaskQuestion is a question sent with a task, as one participant reads
+ * it.
+ */
+export interface TaskQuestion {
+    "id": string;
+    "text": string;
+    "buttons": TaskButton[] | null;
+    "by": TaskPerson;
+    "at": string;
+
+    /**
+     * Yours says it is open and the reader may answer it now.
+     */
+    "yours": boolean;
+    "withdrawnAt"?: string | null;
+    "answer"?: TaskAnswer | null;
 }
 
 /**

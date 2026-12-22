@@ -1,0 +1,214 @@
+package disk
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"maps"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/garamsh/garam/garam-desktop/internal/document/page"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// Unsent keeps, on this PC, what the person has written of a task or of
+// a reply and not sent, and which tasks of an organization a message of
+// a chat was made into (ADR-0377), apart for each space: the
+// organization's slug, empty for the person's own. It is a person's, so
+// it is sealed with the Cowork's other files (ADR-0371), and stays in
+// memory alone where they do.
+type Unsent struct {
+	vault *page.Vault
+	mu    sync.Mutex
+}
+
+// The sealed records they are kept in. The organizations' are the
+// account's and have a record of their own, so that one which does not
+// open is thrown away without touching the person's own.
+const (
+	ownBlob  = "unsent"
+	orgsBlob = "unsent-organizations"
+)
+
+func blobOf(space string) string {
+	if space == "" {
+		return ownBlob
+	}
+	return orgsBlob
+}
+
+// Unsent answers what is kept unsent beside this Cowork's pages.
+func (s *Store) Unsent() *Unsent { return &Unsent{vault: s.vault} }
+
+// unsent is the record, keyed inside it since a reply's key holds
+// spaces and slashes and names no file.
+type unsent struct {
+	// Account is whose the organizations' records are.
+	Account string `json:"account,omitempty"`
+	// Cards are the IDs of the pages made from each message, and nothing
+	// else of them: a title is read as the card is drawn.
+	Cards   map[string][]string    `json:"cards"`
+	Drafts  map[string]unsentDraft `json:"drafts"`
+	Replies map[string]string      `json:"replies"`
+}
+
+type unsentDraft struct {
+	Space string          `json:"space"`
+	Page  string          `json:"page"`
+	Draft json.RawMessage `json:"draft"`
+}
+
+// inSpace keys what is kept of id in the space, which holds no slash.
+func inSpace(space, id string) string { return space + "/" + id }
+
+func (u *Unsent) change(space string, change func(*unsent)) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	all, err := u.read(space)
+	if err != nil {
+		return err
+	}
+	change(&all)
+	return u.write(blobOf(space), all)
+}
+
+func (u *Unsent) write(blob string, all unsent) error {
+	data, err := json.Marshal(all)
+	if err != nil {
+		return errorx.Wrap(err, "keep what is unsent")
+	}
+	return u.vault.PutBlob(blob, data)
+}
+
+func nothingUnsent() unsent {
+	return unsent{
+		Cards: map[string][]string{}, Drafts: map[string]unsentDraft{}, Replies: map[string]string{},
+	}
+}
+
+// read opens the record the space is kept in.
+func (u *Unsent) read(space string) (unsent, error) {
+	all := nothingUnsent()
+	data, err := u.vault.Blob(blobOf(space))
+	if errors.Is(err, fs.ErrNotExist) {
+		return all, nil
+	}
+	if err != nil {
+		return unsent{}, err
+	}
+	if err := json.Unmarshal(data, &all); err != nil {
+		return unsent{}, errorx.Wrap(err, "read what is unsent")
+	}
+	return all, nil
+}
+
+// Drafts answers the tasks being written on the page, whole.
+func (u *Unsent) Drafts(space, page string) ([]json.RawMessage, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	all, err := u.read(space)
+	if err != nil {
+		return nil, err
+	}
+	out := []json.RawMessage{}
+	for _, key := range slices.Sorted(maps.Keys(all.Drafts)) {
+		if d := all.Drafts[key]; d.Space == space && d.Page == page {
+			out = append(out, d.Draft)
+		}
+	}
+	return out, nil
+}
+
+// KeepDraft keeps the task being written as id on the page.
+func (u *Unsent) KeepDraft(space, id, page string, draft json.RawMessage) error {
+	return u.change(space, func(all *unsent) {
+		all.Drafts[inSpace(space, id)] = unsentDraft{Space: space, Page: page, Draft: draft}
+	})
+}
+
+// DropDraft forgets the task being written as id.
+func (u *Unsent) DropDraft(space, id string) error {
+	return u.change(space, func(all *unsent) { delete(all.Drafts, inSpace(space, id)) })
+}
+
+// Reply answers the unsent reply kept under key, empty where none is.
+func (u *Unsent) Reply(space, key string) (string, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	all, err := u.read(space)
+	if err != nil {
+		return "", err
+	}
+	return all.Replies[inSpace(space, key)], nil
+}
+
+// KeepReply keeps text as the unsent reply under key.
+func (u *Unsent) KeepReply(space, key, text string) error {
+	return u.change(space, func(all *unsent) { all.Replies[inSpace(space, key)] = text })
+}
+
+// DropReply forgets the unsent reply under key.
+func (u *Unsent) DropReply(space, key string) error {
+	return u.change(space, func(all *unsent) { delete(all.Replies, inSpace(space, key)) })
+}
+
+// Cards answers the pages made from each message of the space's chats,
+// by the message's ID.
+func (u *Unsent) Cards(space string) (map[string][]string, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	all, err := u.read(space)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for key, pages := range all.Cards {
+		if message, ok := strings.CutPrefix(key, inSpace(space, "")); ok {
+			out[message] = pages
+		}
+	}
+	return out, nil
+}
+
+// KeepCard keeps that page was made from the message.
+func (u *Unsent) KeepCard(space, message, page string) error {
+	return u.change(space, func(all *unsent) {
+		key := inSpace(space, message)
+		if !slices.Contains(all.Cards[key], page) {
+			all.Cards[key] = append(all.Cards[key], page)
+		}
+	})
+}
+
+// KeepFor keeps the organizations' records for account: those another
+// account left, as where its session lapsed, are forgotten first, and
+// so is a record that does not open.
+func (u *Unsent) KeepFor(account string) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	// Any organization's slug names the one record they share.
+	all, err := u.read("any")
+	if err != nil {
+		slog.Error("what is unsent of the organizations does not open and is thrown away", "error", err)
+		all = nothingUnsent()
+	} else if all.Account != "" && all.Account != account {
+		all = nothingUnsent()
+	}
+	all.Account = account
+	if err := u.write(orgsBlob, all); err != nil {
+		// Another account's records must not stay to be read.
+		return errors.Join(err, u.vault.RemoveBlob(orgsBlob))
+	}
+	return nil
+}
+
+// ForgetOrganizations forgets what is kept of every organization, which
+// is the account's, and keeps the person's own space.
+func (u *Unsent) ForgetOrganizations() error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.vault.RemoveBlob(orgsBlob)
+}

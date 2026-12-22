@@ -18,14 +18,18 @@ var ErrShown = errors.New("a workspace still runs on the folder")
 // Shown answers ErrShown where a process of this account's still runs in a workspace that was started
 // with folder as its engine's whole folder, as a place without Config.Logins starts one, by whichever
 // daemon. Such a workspace writes there until it ends, after a rename too. It answers another error
-// where a process of the account cannot be asked, and what runs there is then not known. folder and
-// what it is in are no links.
+// where a process of the account cannot be asked, and what runs there is then not known. folder is no
+// link; one it lies in may be, and is followed as the kernel names a mount.
 func Shown(harness, folder string) error {
 	login := Profiles[harness].Login
 	if login == "" {
 		return nil
 	}
 	if there, err := isFolder(folder); err != nil || !there {
+		return err
+	}
+	folder, err := filepath.EvalSymlinks(folder)
+	if err != nil {
 		return err
 	}
 	own, err := mounts("/proc/self/mountinfo")
@@ -108,7 +112,7 @@ func unescape(path string) string {
 }
 
 // origin is the device and the folder in it that path is, seen through the mounts: the last mount at
-// the longest path it lies in.
+// the longest path it lies in. A mount's path has no link in it, and nor has path.
 func origin(all []mount, path string) (mount, bool) {
 	var in mount
 	for _, m := range all {

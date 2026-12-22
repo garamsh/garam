@@ -76,7 +76,8 @@ type Config struct {
 	// <harness>/<account>, and turns the place to them (bot ADR 0109): a workspace sees its engine
 	// folder and HOME, its own alone, and the login folder of the account its LabelAccount label
 	// names. A workspace whose label names none has no login, and LoginDir and ClaudeAccounts are
-	// not bound. Empty, a workspace's engine folder is the person's own.
+	// not bound. New refuses it with ErrFollowsLinks on a host that cannot keep the logins safe from
+	// a workspace's links. Empty, a workspace's engine folder is the person's own.
 	Logins string
 	// Engines are the other harnesses' adapters, by the harness a spec's HarnessLabel names, each
 	// with the person's login folder for that engine where there is one (bot ADR 0099). A spec with no label is
@@ -187,6 +188,11 @@ func New(cfg Config) (*Provider, error) {
 	p := &Provider{cfg: cfg, bubblewrap: box, log: cfg.Logger, live: map[v1alpha1.Name]*process{}}
 	if cfg.Unsandboxed {
 		p.log.Warn("developer mode: workspaces run on the host with no sandbox, its files and network open to them")
+	}
+	if cfg.Logins != "" {
+		if err := p.checkFollowsNoLink(); err != nil {
+			return nil, err
+		}
 	}
 	if err := p.resume(); err != nil {
 		return nil, err

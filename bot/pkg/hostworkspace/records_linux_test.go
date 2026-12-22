@@ -342,6 +342,26 @@ func TestSetAside_AFolderMadeAgainAfterItWasSetAsideIsRefusedAndKept(t *testing.
 	}
 }
 
+func TestSetAside_AnAccountsEmptyLoginFolderIsNoSignThatItWasSetAside(t *testing.T) {
+	requireSandbox(t)
+	for name, below := range map[string]string{"empty": "", "with the empty folder of a login": "login"} {
+		t.Run(name, func(t *testing.T) {
+			o := anOwner(t)
+			p := newTestProvider(t, loginsConfig(t, o))
+			state := filepath.Dir(p.cfg.StateDir)
+			folder, aside := filepath.Join(state, "claude-accounts", "0a1b"), filepath.Join(state, "set-aside", "0a1b")
+			aClaudeFolder(t, o, folder)
+			place := filepath.Join(p.cfg.Logins, ClaudeHarness, "0a1b")
+			require.NoError(t, os.MkdirAll(filepath.Join(place, below), 0o700))
+			login := filesOf(t, folder)[".credentials.json"]
+
+			require.NoError(t, p.SetAside(t.Context(), "0a1b", folder, aside))
+			assert.Equal(t, map[string]string{"login/.credentials.json": login}, filesOf(t, place))
+			assert.Equal(t, "one", filesOf(t, aside)["projects/-workspace-tasks-1/s.jsonl"])
+		})
+	}
+}
+
 func TestSetAside_ALoginMadeAgainBesideTheAccountsStaysWhereItIs(t *testing.T) {
 	requireSandbox(t)
 	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
@@ -468,6 +488,14 @@ func TestSetAside_WaitsForTheWorkspacesOfBeforeOnTheFolder(t *testing.T) {
 	assert.Equal(t, before, filesOf(t, folder))
 	require.NoDirExists(t, aside)
 	require.NoError(t, Shown(ClaudeHarness, filepath.Join(o.dir, ".claude")), "a folder no workspace is on")
+
+	// The folder named through a link to one it lies in, as where /home is a link to /var/home.
+	linked := filepath.Join(t.TempDir(), "home")
+	require.NoError(t, os.Symlink(state, linked))
+	through := filepath.Join(linked, "claude accounts", "0a1b")
+	require.ErrorIs(t, Shown(ClaudeHarness, through), ErrShown)
+	require.ErrorIs(t, p.SetAside(t.Context(), "0a1b", through, filepath.Join(linked, "set-aside", "0a1b")), ErrShown)
+	assert.Equal(t, before, filesOf(t, folder))
 
 	// Cut short, the folder has another name, and the workspace goes on writing in it.
 	moving := filepath.Join(p.cfg.Logins, movingFolder, "0a1b", "login")

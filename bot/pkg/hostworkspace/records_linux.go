@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
@@ -70,7 +71,7 @@ func (p *Provider) SetAside(ctx context.Context, account, folder, aside string) 
 	if there, err := isFolder(folder); err != nil {
 		return err
 	} else if there {
-		if kept, err := isFolder(place); err != nil {
+		if kept, err := holdsAny(place, login.Folder); err != nil {
 			return err
 		} else if kept {
 			return fmt.Errorf("%w: %s is there beside the account's login folder", ErrLeftBehind, folder)
@@ -129,6 +130,21 @@ func holdsLoginAlone(dir, file string) error {
 	}
 
 	return nil
+}
+
+// holdsAny reports whether the account's login folder at place holds anything. The empty folder below
+// it that a login goes in is nothing, and is removed: the call follows no link a workspace left there.
+func holdsAny(place, folder string) (bool, error) {
+	if there, err := isFolder(place); err != nil || !there {
+		return false, err
+	}
+	err := syscall.Rmdir(filepath.Join(place, folder))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return true, nil
+	}
+	all, err := os.ReadDir(place)
+
+	return len(all) > 0, err
 }
 
 // isFolder reports whether a folder, and no link, is at path; anything else there is an error.

@@ -24,6 +24,8 @@ func (p *Provider) launch(v1alpha1.Name, v1alpha1.Spec) (*process, error) {
 	return nil, supported()
 }
 
+func (p *Provider) checkFollowsNoLink() error { return supported() }
+
 // LoginFile refuses: the host sandbox runs on Linux alone.
 func (p *Provider) LoginFile(context.Context, string, string) (LoginFile, error) {
 	return LoginFile{}, supported()

@@ -829,3 +829,46 @@ func foldersOf(dir string) ([]string, error) {
 
 	return names, err
 }
+
+// TestLogins_AHostThatFollowsLinksInALoginFolderIsRefused has a bubblewrap that drops the mount's
+// flag, which is what a kernel older than Linux 5.10 leaves of it.
+func TestLogins_AHostThatFollowsLinksInALoginFolderIsRefused(t *testing.T) {
+	requireSandbox(t)
+	real, err := lookBwrap("")
+	require.NoError(t, err)
+	self, err := os.Executable()
+	require.NoError(t, err)
+	dropping := filepath.Join(t.TempDir(), "bwrap")
+	require.NoError(t, os.WriteFile(dropping, []byte("#!/bin/sh\nexec '"+self+"' follow-links '"+real+"' \"$@\"\n"), 0o700)) //nolint:gosec // a program
+
+	cfg := loginsConfig(t, anOwner(t))
+	cfg.Bwrap = dropping
+	_, err = New(cfg)
+	require.ErrorIs(t, err, ErrFollowsLinks)
+	require.ErrorContains(t, err, "the kernel would follow a link")
+	left, err := filepath.Glob(filepath.Join(cfg.RuntimeDir, "links-*"))
+	require.NoError(t, err)
+	assert.Empty(t, left)
+
+	cfg.Bwrap = "/bin/false"
+	_, err = New(cfg)
+	require.Error(t, err)
+	require.NotErrorIs(t, err, ErrFollowsLinks, "a sandbox that is not built at all")
+
+	// A place without login folders asks nothing of it.
+	cfg.Logins, cfg.Bwrap = "", dropping
+	p, err := New(cfg)
+	require.NoError(t, err)
+	require.NoError(t, p.Close())
+
+	// A start and an engine's command refuse it too, before anything of theirs runs.
+	good := loginsConfig(t, anOwner(t))
+	p = newTestProvider(t, good)
+	p.bubblewrap.path = dropping
+	var said, wrong strings.Builder
+	code, err := p.RunEngine(t.Context(), EngineCommand{Harness: "codex", Account: "default", Args: []string{"-c", "echo ran"}, Stdout: &said, Stderr: &wrong})
+	require.NoError(t, err)
+	assert.NotZero(t, code)
+	assert.Empty(t, said.String())
+	assert.Contains(t, wrong.String(), "the kernel would follow a link")
+}

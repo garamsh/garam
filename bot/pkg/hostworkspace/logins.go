@@ -38,6 +38,11 @@ type LoginFile = guest.LoginFile
 // Record is a record an engine kept of a workspace's runs in one working folder.
 type Record = guest.Record
 
+// ErrFollowsLinks is a host where a sandbox cannot be kept from following a link in a login folder, so
+// that a place there has none (Config.Logins): its kernel is older than Linux 5.10, or its bubblewrap
+// or a security module does not keep the mount's flag.
+var ErrFollowsLinks = errors.New("this PC cannot keep a workspace from following links in a login folder, which takes Linux 5.10 or later")
+
 // RecordWorkdir is how a Record of the engine names the working folder dir. Two folders may have one
 // name.
 func RecordWorkdir(harness, dir string) string {

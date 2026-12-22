@@ -137,6 +137,45 @@ func (p *Provider) prepare(ctx context.Context, binds []string, req guest.Prepar
 	return answer, nil
 }
 
+// checkFollowsNoLink refuses a place whose sandbox does not keep the kernel from following a link in a
+// login folder, with ErrFollowsLinks. Found at a start alone, it would read as an engine's own exit.
+func (p *Provider) checkFollowsNoLink() error {
+	ctx, cancel := context.WithTimeout(context.Background(), readyTimeout)
+	defer cancel()
+	dir, err := os.MkdirTemp(p.cfg.RuntimeDir, "links-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(dir)
+	spec := sandboxSpec{
+		hostname: checkHostname,
+		home:     "/tmp",
+		folders:  []string{"--tmpfs", "/tmp", "--tmpfs", "/run"},
+		workdir:  "/tmp",
+		stage:    []string{"run", "--workdir", "/tmp"},
+		writable: []string{"/tmp"},
+		argv:     []string{"true"},
+	}
+	run := func(login string) error {
+		spec.login = login
+		stderr := &bounded{left: maxLine}
+		code, err := p.bubblewrap.once(ctx, spec, streams{err: stderr})
+		if err == nil && code != 0 {
+			err = fmt.Errorf("exit %d: %s", code, strings.TrimSpace(stderr.String()))
+		}
+
+		return err
+	}
+	if err := run(""); err != nil {
+		return fmt.Errorf("hostworkspace: the sandbox of a login: %w", err)
+	}
+	if err := run(dir); err != nil {
+		return fmt.Errorf("%w: %w", ErrFollowsLinks, err)
+	}
+
+	return nil
+}
+
 // folderCommand runs one of the guest helper's folder commands in a sandbox that shows the folders of
 // binds and no other, reaches no network, and writes in those folders alone.
 func (p *Provider) folderCommand(ctx context.Context, name string, binds []string, request, answer any) error {

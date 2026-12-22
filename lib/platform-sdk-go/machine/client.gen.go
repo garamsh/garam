@@ -117,15 +117,18 @@ func (e BotEnrollmentBindingPlacement) Valid() bool {
 
 // Defines values for BotPresenceReportStatus.
 const (
-	Away    BotPresenceReportStatus = "away"
-	Offline BotPresenceReportStatus = "offline"
-	Online  BotPresenceReportStatus = "online"
+	Away               BotPresenceReportStatus = "away"
+	BotPresenceWorking BotPresenceReportStatus = "working"
+	Offline            BotPresenceReportStatus = "offline"
+	Online             BotPresenceReportStatus = "online"
 )
 
 // Valid indicates whether the value is a known member of the BotPresenceReportStatus enum.
 func (e BotPresenceReportStatus) Valid() bool {
 	switch e {
 	case Away:
+		return true
+	case BotPresenceWorking:
 		return true
 	case Offline:
 		return true
@@ -797,11 +800,16 @@ type BotEnrollmentReplacement struct {
 // BotPresenceReport One bot's account of whether it is here, at the epoch its assignment is on.
 type BotPresenceReport struct {
 	// Epoch The epoch the reporter believes the assignment is on, as in `RuntimeStateReport`.
-	Epoch  int                     `json:"epoch"`
+	Epoch int `json:"epoch"`
+
+	// Page The ID of the Cowork page it is working on, with `working` alone. It is kept only where it is a page of the bot's organization, and told only to who may read it.
+	Page *string `json:"page,omitempty"`
+
+	// Status `working` is a bot that has a turn or a run in hand and waits for no person; one that waits is `online`.
 	Status BotPresenceReportStatus `json:"status"`
 }
 
-// BotPresenceReportStatus defines model for BotPresenceReport.Status.
+// BotPresenceReportStatus `working` is a bot that has a turn or a run in hand and waits for no person; one that waits is `online`.
 type BotPresenceReportStatus string
 
 // BoundAssignment Where the bot ran when an operation on it was authorized. Present for `iam:bot.configure`, `iam:bot.recover`, `iam:bot.execution-read` and `iam:bot.replace` only.
@@ -1777,9 +1785,9 @@ type ClientInterface interface {
 	// Corresponds with POST /bots/{bot}/mailbox/ack (the `AckBotMailbox` operationId).
 	AckBotMailbox(ctx context.Context, botGrn BotGrn, params *AckBotMailboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReportBotPresenceWithBody Report whether a bot is online, away or offline.
+	// ReportBotPresenceWithBody Report whether a bot is online, at work, away or offline.
 	//
-	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). Every change is kept, so a bot reports when it takes up work and when it lays it down as well as every 30 seconds between (garam-server ADR-0395 decision 3). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
 	// The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
 	//
 	// Takes any type of body and a specified content type.
@@ -1787,9 +1795,9 @@ type ClientInterface interface {
 	// Corresponds with PUT /bots/{bot}/presence (the `ReportBotPresence` operationId).
 	ReportBotPresenceWithBody(ctx context.Context, botGrn BotGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReportBotPresence Report whether a bot is online, away or offline.
+	// ReportBotPresence Report whether a bot is online, at work, away or offline.
 	//
-	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). Every change is kept, so a bot reports when it takes up work and when it lays it down as well as every 30 seconds between (garam-server ADR-0395 decision 3). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
 	// The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
 	//
 	// Takes a body of the `application/json` content type.
@@ -2526,9 +2534,9 @@ func (c *Client) AckBotMailbox(ctx context.Context, botGrn BotGrn, params *AckBo
 	return c.Client.Do(req)
 }
 
-// ReportBotPresenceWithBody Report whether a bot is online, away or offline.
+// ReportBotPresenceWithBody Report whether a bot is online, at work, away or offline.
 //
-// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). Every change is kept, so a bot reports when it takes up work and when it lays it down as well as every 30 seconds between (garam-server ADR-0395 decision 3). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
 // The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
 //
 // Takes any type of body and a specified content type.
@@ -2546,9 +2554,9 @@ func (c *Client) ReportBotPresenceWithBody(ctx context.Context, botGrn BotGrn, c
 	return c.Client.Do(req)
 }
 
-// ReportBotPresence Report whether a bot is online, away or offline.
+// ReportBotPresence Report whether a bot is online, at work, away or offline.
 //
-// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). Every change is kept, so a bot reports when it takes up work and when it lays it down as well as every 30 seconds between (garam-server ADR-0395 decision 3). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
 // The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
 //
 // Takes a body of the `application/json` content type.
@@ -4912,9 +4920,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /bots/{bot}/mailbox/ack (the `AckBotMailbox` operationId).
 	AckBotMailboxWithResponse(ctx context.Context, botGrn BotGrn, params *AckBotMailboxParams, reqEditors ...RequestEditorFn) (*AckBotMailboxResponse, error)
 
-	// ReportBotPresenceWithBodyWithResponse Report whether a bot is online, away or offline.
+	// ReportBotPresenceWithBodyWithResponse Report whether a bot is online, at work, away or offline.
 	//
-	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). Every change is kept, so a bot reports when it takes up work and when it lays it down as well as every 30 seconds between (garam-server ADR-0395 decision 3). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
 	// The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4922,9 +4930,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /bots/{bot}/presence (the `ReportBotPresence` operationId).
 	ReportBotPresenceWithBodyWithResponse(ctx context.Context, botGrn BotGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportBotPresenceResponse, error)
 
-	// ReportBotPresenceWithResponse Report whether a bot is online, away or offline.
+	// ReportBotPresenceWithResponse Report whether a bot is online, at work, away or offline.
 	//
-	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+	// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). Every change is kept, so a bot reports when it takes up work and when it lays it down as well as every 30 seconds between (garam-server ADR-0395 decision 3). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
 	// The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -8400,9 +8408,9 @@ func (c *ClientWithResponses) AckBotMailboxWithResponse(ctx context.Context, bot
 	return ParseAckBotMailboxResponse(rsp)
 }
 
-// ReportBotPresenceWithBodyWithResponse Report whether a bot is online, away or offline.
+// ReportBotPresenceWithBodyWithResponse Report whether a bot is online, at work, away or offline.
 //
-// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). Every change is kept, so a bot reports when it takes up work and when it lays it down as well as every 30 seconds between (garam-server ADR-0395 decision 3). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
 // The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -8416,9 +8424,9 @@ func (c *ClientWithResponses) ReportBotPresenceWithBodyWithResponse(ctx context.
 	return ParseReportBotPresenceResponse(rsp)
 }
 
-// ReportBotPresenceWithResponse Report whether a bot is online, away or offline.
+// ReportBotPresenceWithResponse Report whether a bot is online, at work, away or offline.
 //
-// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's People reads, the same 90 seconds a report holds and the same write floor (ADR-0278 decision 1). A report that comes sooner than the floor is accepted and changes nothing, and a bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
+// The bot's own report that it is here (ADR-0280), as a member reports for themselves and a registered bot for itself: the same store the organization's screens read and the same 90 seconds a report holds (ADR-0278 decision 1). Every change is kept, so a bot reports when it takes up work and when it lays it down as well as every 30 seconds between (garam-server ADR-0395 decision 3). A bot that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState` whose last report stands until another replaces it.
 // The caller reports for the bot it authenticates as and is refused every other one. The report carries the epoch and is admitted against the current activation and credential lineage in the transaction of its own write, with the refusals `reportRuntimeState` states: a stale epoch is `failed_precondition`, a missing execution token 401, one that is not current 403, and a bot access token outside the bot's lineage, epoch or dates 409.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).

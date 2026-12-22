@@ -726,7 +726,7 @@ var apiOperations = []apiOperation{
 		ID: "listPersonalBots", Method: "GET", Path: "/v1/me/bots",
 		Words: []string{"me", "bots"}, Verb: "list", Short: "List the signed-in person's personal bots.",
 		Args: []string(nil), FromOrg: false,
-		Columns: []string{"grn", "name", "createdAt", "switchedOffAt"},
+		Columns: []string{"grn", "name", "createdAt", "switchedOffAt", "status"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListPersonalBotsRequest(server)
@@ -740,7 +740,7 @@ var apiOperations = []apiOperation{
 			{Name: "name", In: "body", Kind: "string", Required: true, Help: "What the person calls the bot."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "createdAt", "switchedOffAt"},
+		Columns:  []string{"grn", "name", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewDeclarePersonalBotRequestWithBody(server, contentType, body)
 		},
@@ -757,7 +757,7 @@ var apiOperations = []apiOperation{
 		ID: "switchOffPersonalBot", Method: "PUT", Path: "/v1/me/bots/{bot}/switch-off",
 		Words: []string{"me", "bots"}, Verb: "switch-off", Short: "Switch one of the signed-in person's personal bots off.",
 		Args: []string{"bot"}, FromOrg: false,
-		Columns: []string{"grn", "name", "createdAt", "switchedOffAt"},
+		Columns: []string{"grn", "name", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSwitchOffPersonalBotRequest(server, path[0])
 		},
@@ -766,7 +766,7 @@ var apiOperations = []apiOperation{
 		ID: "switchOnPersonalBot", Method: "DELETE", Path: "/v1/me/bots/{bot}/switch-off",
 		Words: []string{"me", "bots"}, Verb: "switch-on", Short: "Switch one of the signed-in person's personal bots on again.",
 		Args: []string{"bot"}, FromOrg: false,
-		Columns: []string{"grn", "name", "createdAt", "switchedOffAt"},
+		Columns: []string{"grn", "name", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSwitchOnPersonalBotRequest(server, path[0])
 		},
@@ -1017,7 +1017,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"registered-bots", "presence"}, Verb: "report", Short: "Report that a registered bot is online, away or offline. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
-			{Name: "status", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "status", In: "body", Kind: "string", Required: true, Help: "`working` is a bot's alone: it has a task in hand and waits for nobody."},
 		},
 		BodyType: "application/json",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -3449,10 +3449,13 @@ var apiOperations = []apiOperation{
 		ID: "listPresence", Method: "GET", Path: "/v1/orgs/{org}/presence",
 		Words: []string{"presence"}, Verb: "list", Short: "Who of the organization is online. Requires `iam:presence.read`.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"who", "status", "seenAt"},
+		Fields: []apiField{
+			{Name: "states", In: "query", Kind: "strings", Required: false, Help: "The statuses the caller knows beside `online`, `away` and `offline`."},
+		},
+		Columns: []string{"who", "status", "seenAt", "since", "work.page", "work.title"},
 		Rows:    "entries",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewListPresenceRequest(server, path[0])
+			return sdk.NewListPresenceRequest(server, path[0], nil)
 		},
 	},
 	{
@@ -3460,7 +3463,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"presence"}, Verb: "report", Short: "Report a participant's status. Requires `iam:presence.report`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
-			{Name: "status", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "status", In: "body", Kind: "string", Required: true, Help: "`working` is a bot's alone: it has a task in hand and waits for nobody."},
 			{Name: "who", In: "body", Kind: "string", Required: false, Help: "The GRN of an active registered bot the caller owns; absent for the caller."},
 		},
 		BodyType: "application/json",

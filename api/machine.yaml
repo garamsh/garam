@@ -629,15 +629,15 @@ paths:
           executionHeader: []
         - machineToken: []
         - machineBearer: []
-      summary: Report whether a bot is online, away or offline.
+      summary: Report whether a bot is online, at work, away or offline.
       description: >-
         The bot's own report that it is here (ADR-0280), as a member
         reports for themselves and a registered bot for itself: the same
-        store the organization's People reads, the same 90 seconds a
-        report holds and the same write floor (ADR-0278 decision 1). A
-        report that comes sooner than the floor is accepted and changes
-        nothing, and a bot that stops reporting reads offline once
-        90 seconds pass, which is the difference from `reportRuntimeState`
+        store the organization's screens read and the same 90 seconds a
+        report holds (ADR-0278 decision 1). Every change is kept, so a bot
+        reports when it takes up work and when it lays it down as well as
+        every 30 seconds between (garam-server ADR-0395 decision 3). A bot
+        that stops reporting reads offline once 90 seconds pass, which is the difference from `reportRuntimeState`
         whose last report stands until another replaces it.
 
         The caller reports for the bot it authenticates as and is
@@ -658,7 +658,7 @@ paths:
               $ref: '#/components/schemas/BotPresenceReport'
       responses:
         '204':
-          description: Recorded, or turned away by the write floor.
+          description: Recorded.
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -2394,7 +2394,17 @@ components:
           description: The epoch the reporter believes the assignment is on, as in `RuntimeStateReport`.
         status:
           type: string
-          enum: [online, away, offline]
+          enum: [online, away, offline, working]
+          x-enum-varnames: [Online, Away, Offline, BotPresenceWorking]
+          description: >-
+            `working` is a bot that has a turn or a run in hand and waits
+            for no person; one that waits is `online`.
+        page:
+          type: string
+          description: >-
+            The ID of the Cowork page it is working on, with `working`
+            alone. It is kept only where it is a page of the bot's
+            organization, and told only to who may read it.
     TokenExchange:
       type: object
       description: >-

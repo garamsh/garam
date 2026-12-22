@@ -3216,7 +3216,10 @@ paths:
         The bots the person declared under `root` with
         `declarePersonalBot`, oldest first, at most 50. A personal bot
         is the person's own and no organization's (garam-server
-        ADR-0362 decision 1).
+        ADR-0362 decision 1). `status` is what the PC that runs it said
+        by `reportMyRunner`, all it does for anyone counted, `offline`
+        where none did in the last 90 seconds; it is told to the owner
+        alone, and is absent until garam serves that route.
       responses:
         '200':
           description: The person's personal bots.
@@ -3411,6 +3414,55 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/runner:
+    put:
+      operationId: reportMyRunner
+      tags: [presence]
+      summary: Tell what the bots of the caller's PC are doing.
+      description: >-
+        One request for every bot of a PC, sent at most once in 2 seconds
+        while something changes and every 30 seconds to say that the PC
+        is still there. The PC is the session's device. garam holds what
+        it said for 90 seconds after its last request, whatever that one
+        carried, so a PC that loses power leaves no bot at work.
+
+
+        The PC counts its changes in `revision`. A request with `changes`
+        is the one after the revision garam holds: garam keeps the changes
+        and holds the new revision. The same request sent again changes
+        nothing. Any other revision is not kept. The answer always has the
+        revision garam holds, and where that is not the one the PC sent,
+        the PC sends every bot with `all`, which replaces all that garam
+        had of it. It does so when it starts, too. `all` with no bots is a
+        PC that is quitting: its bots are offline at once.
+
+
+        Of a bot registered with an organization the PC says what it does
+        in that organization's workspace alone, and never what it does for
+        its owner or for another organization. The caller must own a
+        personal bot, and hold `iam:bot.pc-host` on a registered one. A bot
+        that fails this is named in `refused` and the rest is kept
+        (ADR-0398 decision 6, garam-server ADR-0395 decision 2). garam does
+        not serve this yet.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunnerReport'
+      responses:
+        '200':
+          description: What garam holds of the PC.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunnerState'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -4007,10 +4059,9 @@ paths:
       description: >-
         The bot reports for itself while it runs on its owner's PC
         (ADR-0279), as a member reports for themselves with
-        `reportPresence`: the same store, the same 90 seconds a report
-        holds and the same write floor (ADR-0278 decision 1). A report
-        that comes sooner than the floor is accepted and changes
-        nothing. A registration that is not active is not found, so a
+        `reportPresence`: the same store and the same 90 seconds a report
+        holds (ADR-0278 decision 1), and `working` is refused here with 400
+        too. A desktop that tells its bots together uses `reportMyRunner`. A registration that is not active is not found, so a
         credential that outlived it reports nothing. A session never
         reports here (ADR-0255 decision 2).
       parameters:
@@ -4026,7 +4077,7 @@ paths:
               $ref: '#/components/schemas/BotPresenceReport'
       responses:
         '204':
-          description: Recorded, or turned away by the write floor.
+          description: Recorded.
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -11624,8 +11675,30 @@ paths:
         seconds counts as `offline`, and a participant that never reported is
         not listed, which is also offline. Another organization's participants
         are never listed (ADR-0278).
+
+
+        An entry is left out, with no sign of it, where the caller may not
+        read who it is of: `iam:org.member-list` on the organization for a
+        person, `iam:bot.read` on a bot. A person's own bot is in no
+        organization's list; `listPersonalBots` has its status. A bot at
+        work is told as `online` unless `states` asks for `working`, since
+        a client of before refuses a word it does not know (ADR-0398,
+        garam-server ADR-0395).
       parameters:
         - $ref: '#/components/parameters/org'
+        - name: states
+          in: query
+          description: >-
+            The statuses the caller knows beside `online`, `away` and
+            `offline`. With `working`, a bot at work is told as that and
+            its entry may have `work`.
+          schema:
+            type: array
+            maxItems: 1
+            items:
+              type: string
+              enum: [working]
+              x-enum-varnames: [PresenceStateWorking]
       responses:
         '200':
           description: The statuses.
@@ -11648,7 +11721,8 @@ paths:
       description: >-
         Reports the caller's own status, or with `who` that of an active
         registered bot the caller owns. A report holds for 90 seconds, so a
-        client reports about every 45. Reporting for anyone else, a bot that
+        client reports about every 45. A PC tells what its bots do by
+        `reportMyRunner`, so `working` is refused here with 400. Reporting for anyone else, a bot that
         is not the caller's, or a participant of another organization answers
         404 alike (ADR-0278).
       parameters:
@@ -11664,6 +11738,44 @@ paths:
           description: Reported.
         '400':
           $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/presence/stream:
+    get:
+      operationId: streamPresence
+      tags: [presence]
+      summary: Follow who of the organization is online or at work. Requires `iam:presence.read`.
+      description: >-
+        A `text/event-stream` that begins with one `list` event, a
+        `PresenceList` as `listPresence` answers it with
+        `states=working`, and then sends a `change` event, a
+        `PresenceChange`, holding the entries that changed since,
+        gathered for one second. A participant that was not heard from for
+        90 seconds is such a change. garam writes a comment line every 30
+        seconds besides, so a caller can tell a quiet stream from one that
+        is cut: one that hears nothing for 90 seconds shows no status. A
+        caller that opens it again begins with a new list.
+
+
+        Who may be told of whom is asked when the stream opens and again
+        each minute. An entry the caller may no longer read is named in
+        `gone`, and the stream ends where `iam:presence.read` itself is
+        refused (garam-server ADR-0395). garam does not serve this yet.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The stream, for as long as the caller holds it.
+          content:
+            text/event-stream:
+              schema:
+                type: string
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -15846,6 +15958,8 @@ components:
           description: >-
             When the bot was switched off (`switchOffPersonalBot`).
             Omitted while it is on.
+        status:
+          $ref: '#/components/schemas/PresenceStatus'
     PersonalBotList:
       type: object
       required: [bots]
@@ -17483,7 +17597,22 @@ components:
           description: The cover is read at the product's image path.
     PresenceStatus:
       type: string
-      enum: [online, away, offline]
+      description: >-
+        `working` is a bot's alone: it has a task in hand and waits for
+        nobody. A bot that waits for a person is `online`.
+      enum: [online, away, offline, working]
+      x-enum-varnames: [Online, Away, Offline, PresenceWorking]
+    PresenceWork:
+      type: object
+      description: The page a bot is working on, to a caller who may read that page.
+      required: [page, title]
+      properties:
+        page:
+          type: string
+          description: The page's ID.
+        title:
+          type: string
+          maxLength: 100
     PresenceEntry:
       type: object
       required: [who, status, seenAt]
@@ -17497,6 +17626,12 @@ components:
           type: string
           format: date-time
           description: When the participant last reported.
+        since:
+          type: string
+          format: date-time
+          description: Since when the status holds.
+        work:
+          $ref: '#/components/schemas/PresenceWork'
     PresenceList:
       type: object
       required: [entries]
@@ -17505,6 +17640,84 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PresenceEntry'
+    PresenceChange:
+      type: object
+      description: What changed of an organization's statuses, as `streamPresence` sends it.
+      required: [entries, gone]
+      properties:
+        entries:
+          type: array
+          description: Each replaces the entry of the same `who`.
+          items:
+            $ref: '#/components/schemas/PresenceEntry'
+        gone:
+          type: array
+          description: >-
+            The GRNs of those to be shown no longer: who left, and whom
+            the caller may no longer read, which nothing tells apart.
+          items:
+            type: string
+    RunnerBot:
+      type: object
+      description: What a bot of the PC is doing.
+      required: [bot, status]
+      properties:
+        bot:
+          type: string
+          description: >-
+            The bot's GRN. A registered bot's names the organization whose
+            workspace this is of; a personal bot's is under `root`, and is
+            told to its owner alone.
+        status:
+          $ref: '#/components/schemas/PresenceStatus'
+        page:
+          type: string
+          description: >-
+            The ID of the Cowork page it is working on, with `working`
+            alone. It is kept only where it is a page of the bot's
+            organization. No other word of the work is sent.
+    RunnerReport:
+      type: object
+      required: [revision]
+      properties:
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: >-
+            The PC's count of its changes: with `changes`, the count these
+            make it; without, the one it is at.
+        changes:
+          type: array
+          maxItems: 1000
+          description: The bots that changed, or with `all` every bot the PC runs.
+          items:
+            $ref: '#/components/schemas/RunnerBot'
+        all:
+          type: boolean
+          default: false
+          description: >-
+            True where `changes` is every bot of the PC. A bot that is not
+            among them is no longer run there.
+    RunnerState:
+      type: object
+      required: [revision, refused, errands]
+      properties:
+        revision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The revision garam holds of the PC; 0 where it holds none.
+        refused:
+          type: array
+          description: The GRNs of the bots the caller may not report for, whose entries were not kept.
+          items:
+            type: string
+        errands:
+          type: boolean
+          description: >-
+            True where a task that the caller gave to a bot of this PC
+            waits to be taken. garam gives none yet, and answers false.
     PresenceReport:
       type: object
       required: [status]

@@ -78,8 +78,9 @@ change app/main.go
 has '  app: changed (app/main.go)'
 has 'affected: 1 of 4 modules'
 has 'affected: ci=["app"] suites=[] written to '"$scratch/github-output"
-printf 'ci=["app"]\nsuites=[]\n' | cmp -s - "$scratch/github-output" \
-	|| fail "the output file holds other lines than ci=[\"app\"] and suites=[]: $(cat "$scratch/github-output")"
+has 'affected: no package — no packaging input changed'
+printf 'ci=["app"]\nsuites=[]\npackage=false\n' | cmp -s - "$scratch/github-output" \
+	|| fail "the output file holds other lines than ci=[\"app\"], suites=[] and package=false: $(cat "$scratch/github-output")"
 
 cases=$((cases + 1))
 change lib/lib.go
@@ -126,6 +127,19 @@ change docs/README.md
 	|| fail "the script failed on AFFECTED_EVERY: $(cat "$out")"
 has '  app: a promotion into main'
 has 'affected: 4 of 4 modules'
+has 'affected: package — a promotion into main'
+
+# A packaging input packages; a source file alone does not (ADR-0392).
+# The input under bot/ selects no module and packages all the same.
+cases=$((cases + 1))
+change lib/go.mod
+has 'affected: package — changed (lib/go.mod)'
+
+cases=$((cases + 1))
+mkdir -p "$repo/bot/packaging"
+change bot/packaging/unit.service
+has 'affected: 0 of 4 modules'
+has 'affected: package — changed (bot/packaging/unit.service)'
 
 # A workspace module the table leaves out fails rather than going
 # unselected; the control above is the same tree with it listed.

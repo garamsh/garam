@@ -13,3 +13,7 @@ UBUNTU_TEST_IMAGE := $(TEST_IMAGE_REGISTRY)/ubuntu:24.04@sha256:541f4bc68ba6724c
 ARCH_TEST_IMAGE := $(TEST_IMAGE_REGISTRY)/archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
 DEBIAN_TEST_IMAGE := $(TEST_IMAGE_REGISTRY)/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 FEDORA_TEST_IMAGE := $(TEST_IMAGE_REGISTRY)/fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
+
+# dnf leaves a mirror that sends under 500 kB/s for 15 seconds for the
+# next one; one slow mirror has held an install for over 20 minutes.
+DNF_NET := --setopt=minrate=500k --setopt=timeout=15

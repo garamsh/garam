@@ -81,6 +81,10 @@ jobs:
           # go.mod's go directive owns the toolchain version; a second
           # copy here is the shape #633 records.
           go-version-file: bot/go.mod
+          cache: false
+      - uses: ./.github/actions/restore-cache
+        with:
+          name: go-bot
       - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
           setup_only: true
@@ -199,6 +203,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: bot/go.mod
+          cache: false
       # Build-only smoke check of the platform images (ADR 0017);
       # nothing is pushed.
       - run: make build-images REVISION="$GITHUB_SHA"
@@ -220,6 +225,10 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: bot/go.mod
+          cache: false
+      - uses: ./.github/actions/restore-cache
+        with:
+          name: go-bot
       - run: make test-acp-engines
 
   operator-checks:

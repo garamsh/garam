@@ -888,7 +888,8 @@ keyring, and calls the connectors' servers itself.
 
 A `.deb`, an `.rpm`, an Arch package and an AppImage for x86-64,
 built by `make -C garam-desktop package` from one `production` build
-of the core. CI runs it on a pull request that selects the app,
+of the core. CI runs it on a pull request that changes a packaging
+input and on every promotion (ADR-0392),
 installs the `.deb` on the runner, the `.rpm` in a Fedora container and
 the Arch package in an Arch container, and uploads nothing. The files
 are not signed: these are pull-request test builds, while the `garam`

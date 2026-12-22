@@ -15,8 +15,14 @@
 # a promotion into the branch releases are cut from runs them all.
 # AFFECTED_OUTPUT, when set, names a file the selection is appended to
 # as `ci=` and `suites=` lines, each a JSON list of the selected
-# modules defining that verb, in the form GitHub Actions reads from
-# $GITHUB_OUTPUT.
+# modules defining that verb, and a `package=` line, true or false, in
+# the form GitHub Actions reads from $GITHUB_OUTPUT.
+#
+# `package` says whether the change touches a packaging input, a file
+# that decides what a package holds or how it installs (ADR-0392). The
+# Go and TypeScript sources are not one: each module's gate compiles
+# them, and a promotion, where AFFECTED_EVERY is set, packages whatever
+# changed.
 
 set -eu
 
@@ -110,8 +116,24 @@ root_file() {
 	return 1
 }
 
+# A packaging input. A `*` of `case` matches across folders.
+package_input() {
+	case $1 in
+	packaging/* | garam-desktop/packaging/* | bot/packaging/*) return 0 ;;
+	Makefile | garam-desktop/Makefile | tooling/make/*) return 0 ;;
+	go.work | go.work.sum | *go.mod | *go.sum) return 0 ;;
+	*package.json | pnpm-lock.yaml | pnpm-workspace.yaml | .nvmrc) return 0 ;;
+	garam-desktop/frontend/vite.config.* | garam-desktop/engine/build.mjs) return 0 ;;
+	tooling/release* | tooling/repo-publish.sh) return 0 ;;
+	tooling/ci/affected.sh | tooling/ci/apt-install.sh | tooling/ci/cache-key.sh) return 0 ;;
+	.github/workflows/ci.yml | .github/workflows/release.yml | .github/actions/*) return 0 ;;
+	esac
+	return 1
+}
+
 # selected holds "module<TAB>reason" lines, in the order chosen.
 selected=''
+package=''
 tab="$(printf '\t')"
 is_selected() { printf '%s\n' "$selected" | cut -f1 | grep -qxF "$1"; }
 select_module() { is_selected "$1" || selected="$selected$1$tab$2
@@ -120,6 +142,7 @@ select_module() { is_selected "$1" || selected="$selected$1$tab$2
 if test -n "${AFFECTED_EVERY:-}"; then
 	for m in $modules; do select_module "$m" "$AFFECTED_EVERY"; done
 	echo "affected: every module — $AFFECTED_EVERY"
+	package=$AFFECTED_EVERY
 else
 	mergebase="$(git merge-base "$base" HEAD)" || fail "git found no merge base of $base and HEAD"
 	files="$(git diff --name-only "$mergebase" --)"
@@ -127,6 +150,7 @@ else
 	echo "affected: $nfiles files changed since $base (merge base $(printf '%.12s' "$mergebase")), read by git diff against the working tree"
 	outside=''
 	for f in $files; do
+		if test -z "$package" && package_input "$f"; then package="changed ($f)"; fi
 		if root_file "$f"; then
 			for m in $modules; do select_module "$m" "root file $f"; done
 			continue
@@ -174,7 +198,15 @@ for m in $modules; do
 	grep -q '^suites:' "$m/Makefile" && suites="$suites,\"$m\""
 done
 
+packaged=false
+if test -n "$package"; then
+	packaged=true
+	echo "affected: package — $package"
+else
+	echo 'affected: no package — no packaging input changed'
+fi
+
 if test -n "${AFFECTED_OUTPUT:-}"; then
-	printf 'ci=[%s]\nsuites=[%s]\n' "${ci#,}" "${suites#,}" >> "$AFFECTED_OUTPUT"
+	printf 'ci=[%s]\nsuites=[%s]\npackage=%s\n' "${ci#,}" "${suites#,}" "$packaged" >> "$AFFECTED_OUTPUT"
 	echo "affected: ci=[${ci#,}] suites=[${suites#,}] written to $AFFECTED_OUTPUT"
 fi

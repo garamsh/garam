@@ -1,0 +1,88 @@
+name: cache
+
+# Saves the caches ci.yml and bot-ci.yml restore (ADR-0392). A cache a
+# pull request saves is read by that pull request alone, and one saved
+# on dev, the default branch, is read by every pull request; so dev
+# saves them and the others only restore. The pull_request trigger is
+# for a change to the caching itself, which saves where only that pull
+# request reads and so measures itself.
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+    paths:
+      - .github/workflows/cache.yml
+      - .github/actions/restore-cache/action.yml
+      - tooling/ci/cache-key.sh
+      - tooling/ci/warm.sh
+
+permissions: read-all
+
+# A run waits for the one before it, and a newer push replaces the one
+# waiting; none is stopped while it saves.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  root:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: tooling/record-runner-image.sh
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tooling/go.mod
+          cache: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          package-json-file: package.json
+          install: false
+          node-version-file: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - id: go
+        uses: ./.github/actions/restore-cache
+        with:
+          name: go-root
+      - id: pnpm
+        uses: ./.github/actions/restore-cache
+        with:
+          name: pnpm
+      - if: steps.go.outputs.cache-hit != 'true' || steps.pnpm.outputs.cache-hit != 'true'
+        run: tooling/ci/warm.sh root
+      - if: ${{ !cancelled() && steps.go.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.go.outputs.path }}
+          key: ${{ steps.go.outputs.key }}
+      - if: ${{ !cancelled() && steps.pnpm.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm.outputs.path }}
+          key: ${{ steps.pnpm.outputs.key }}
+
+  bot:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: tooling/record-runner-image.sh
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: bot/go.mod
+          cache: false
+      - id: go
+        uses: ./.github/actions/restore-cache
+        with:
+          name: go-bot
+      - if: steps.go.outputs.cache-hit != 'true'
+        run: tooling/ci/warm.sh bot
+      - if: ${{ !cancelled() && steps.go.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.go.outputs.path }}
+          key: ${{ steps.go.outputs.key }}

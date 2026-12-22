@@ -263,7 +263,9 @@ workflows that build and test them (ADR-0334).
 
 - `.github/workflows/ci.yml` and `.github/workflows/bot-ci.yml`
   trigger on `pull_request` into `main`, `dev` or a `goal/**` branch
-  and on nothing else. `.github/workflows/release.yml` triggers on a
+  and on nothing else. `.github/workflows/cache.yml` triggers on a
+  push to `dev`, and on a pull request into `dev` that changes the
+  caching itself. `.github/workflows/release.yml` triggers on a
   `v*` tag (ADR-0039); `bot-release.yml` on a `bot/v*` tag and
   `operator-release.yml` on a `bot/operator/v*` tag.
   `operator-checks.yml` and `operator-test-e2e.yml` run only when
@@ -278,11 +280,16 @@ workflows that build and test them (ADR-0334).
   table `tooling/ci/modules`). One `ci (<module>)` job runs
   `make -C <module> ci` for each selected module, and
   `desktop-package` and `bundle-package` build and install-test the
-  packages when `garam-desktop` is selected. `ci-ok` needs all of them
-  and fails when one failed, was cancelled, or was skipped while
-  modules were selected for it. A promotion into `main` selects every
-  module. Requiring `ci-ok` is a repository setting and so the
-  account owner's.
+  packages when the change touches a packaging input, which the same
+  script names. `ci-ok` needs all of them and fails when one failed,
+  was cancelled, or was skipped while selected. A promotion into `main`
+  selects every module and packages. Requiring `ci-ok` is a repository
+  setting and so the account owner's
+  ([ADR-0392](./adr/0392-a-pull-request-packages-only-where-it-touches-a-packaging-input-and-the-pipelines-caches-are-saved-on-dev-alone.md)).
+- **Caches are saved on `dev` and restored elsewhere (ADR-0392).**
+  `.github/workflows/cache.yml` runs on a push to `dev` and saves the
+  Go caches and the pnpm store that `ci.yml` and `bot-ci.yml` restore.
+  `tooling/ci/cache-key.sh` names their folders and keys.
 - **A superseded run is cancelled; a release run is not.** `ci.yml` and
   `bot-ci.yml` each declare a concurrency group keyed on
   `github.workflow` and `github.ref` — under their one trigger that ref
@@ -2853,3 +2860,8 @@ ADRs:
   gives no key, says so with a button that asks again, and holds nothing
   in memory as if kept; supersedes 0371 decision 4, and what 0377 and
   0379 say of holding it in memory, in part; accepted
+- [0392](./adr/0392-a-pull-request-packages-only-where-it-touches-a-packaging-input-and-the-pipelines-caches-are-saved-on-dev-alone.md)
+  — a pull request into `dev` packages only where it changes a
+  packaging input, a promotion always; the pipeline's caches are saved
+  on `dev` alone and restored elsewhere; a package download on a runner
+  is bounded; accepted

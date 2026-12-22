@@ -36,6 +36,11 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: bot/operator/go.mod
+          cache: false
+
+      - uses: ./.github/actions/restore-cache
+        with:
+          name: go-bot
 
       # `make test-e2e` installs kind itself, at the version the Makefile pins, so
       # this job holds no kind version of its own. helm/kind-action would put that

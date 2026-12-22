@@ -69,7 +69,7 @@ export function taskEnv(
     readTaskDrafts: vi.fn(async () => drafts),
     keepTaskDraft: vi.fn(async () => {}),
     dropTaskDraft: vi.fn(async () => {}),
-    readReply: vi.fn(async (about: string) => replies[about] ?? ""),
+    readReply: vi.fn(async (key: string) => replies[key] ?? ""),
     keepReply: vi.fn(async () => {}),
     dropReply: vi.fn(async () => {}),
     getPage: vi.fn(async (id: string) =>

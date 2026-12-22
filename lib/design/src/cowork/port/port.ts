@@ -28,9 +28,19 @@ export interface Days {
   to: string;
 }
 
+// Where an app keeps what is written and not sent: on this device, and
+// told to nobody. `key` names whoever wrote it and their organization
+// beside what it is about, so one account is never given another's. The
+// app empties it as the person signs out.
+export interface ReplyStore {
+  readReply(key: string): Promise<string>;
+  keepReply(key: string, text: string): Promise<void>;
+  dropReply(key: string): Promise<void>;
+}
+
 // What the screens of tasks (ADR-0377) reach. An app that has them gives
 // them all, in `CoworkEnv.tasks` too; one that does not draws no task.
-export interface TaskPort {
+export interface TaskPort extends ReplyStore {
   // The tasks the page's body names. One the person may not read is
   // left out, and its line drawn as a page they may not open.
   listPageTasks(page: string): Promise<Task[]>;
@@ -51,14 +61,11 @@ export interface TaskPort {
   // Goes to the task's page.
   openTask(page: string): void;
 
-  // The tasks being written on a page, and the replies not sent yet:
-  // kept on this device and told to nobody.
+  // The tasks being written on a page: kept on this device, told to
+  // nobody and emptied as the person signs out.
   readTaskDrafts(page: string): Promise<TaskDraft[]>;
   keepTaskDraft(draft: TaskDraft): Promise<void>;
   dropTaskDraft(id: string): Promise<void>;
-  readReply(about: string): Promise<string>;
-  keepReply(about: string, text: string): Promise<void>;
-  dropReply(about: string): Promise<void>;
 }
 
 // The one door the shared Cowork screens reach their data through

@@ -17,6 +17,7 @@ export const env: CoworkEnv = {
       : word,
   lang: "en",
   viewer: "me",
+  signedIn: { person: "me", org: "team" },
   people: [
     { id: "me", name: "Me", bot: false },
     { id: "minji", name: "Minji", bot: false },

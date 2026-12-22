@@ -2,7 +2,8 @@ import { type KeyboardEvent, useRef, useState } from "react";
 
 import { Button } from "../../ui/button";
 import { Textarea } from "../../ui/textarea";
-import { type UnsentStore, useUnsent } from "./unsent";
+import type { ReplyStore } from "../port/port";
+import { useUnsent } from "./unsent";
 
 // A box to write something short in and send it: Enter sends, Shift and
 // Enter starts a line. What it holds stays there until it is sent, also
@@ -16,7 +17,7 @@ export function Composer({
   send,
 }: {
   about: string;
-  store?: UnsentStore;
+  store?: ReplyStore;
   label: string;
   sendLabel: string;
   // Why the text cannot be sent, where it cannot.

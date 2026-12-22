@@ -43,6 +43,11 @@ export interface CoworkEnv {
   lang: Lang;
   // The person's own ID.
   viewer: string;
+  // The account that is signed in and the organization shown, which is
+  // empty for a person's own Cowork: what is written and not sent is
+  // kept by the two. `viewer` may be the same for two accounts. Absent
+  // while the app does not know them yet: nothing is kept or shown then.
+  signedIn?: { person: string; org: string };
   people: Person[];
   teams: Team[];
   design?: Design;

@@ -9,6 +9,7 @@ const button = (label: string, kind: TaskButton["kind"] = "default") => ({
 });
 const draft = (over: Partial<TaskDraft> = {}): TaskDraft => ({
   id: "d",
+  writer: "me team",
   page: "pg",
   after: { id: "a", text: "" },
   title: "Deploy",

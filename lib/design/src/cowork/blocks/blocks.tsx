@@ -165,8 +165,10 @@ export function Blocks({
     ) ??
     lines.at(-1);
   const beginTask = (after: Block, title: string) => {
+    if (!drafts.writer) return;
     const draft: TaskDraft = {
       id: newId("task"),
+      writer: drafts.writer,
       page: page.id,
       after: { id: after.id, text: plain(after.text) },
       title: cut(title.replace(/\s+/g, " ").trim(), MAX_TITLE),
@@ -827,7 +829,11 @@ export function Blocks({
       {(taskEnv || marks) && !readOnly && (
         <FormatBubble
           {...marks}
-          task={taskEnv && { label: taskEnv.t("task.make"), make: taskOfWords }}
+          task={
+            taskEnv && drafts.writer
+              ? { label: taskEnv.t("task.make"), make: taskOfWords }
+              : undefined
+          }
         />
       )}
       {references.menu}
@@ -838,7 +844,7 @@ export function Blocks({
           rect={slash.rect}
           chosen={slash.chosen}
           bot={bot}
-          task={taskEnv?.t("task.new")}
+          task={drafts.writer && taskEnv?.t("task.new")}
           t={t}
           choose={runSlash}
           close={() => setSlash(null)}

@@ -239,7 +239,7 @@ describe("a task's window", () => {
     await userEvent.click(button(/Task t1/));
     expect(await typed()).toHaveValue("not yet");
     expect(tasks.port.keepReply).toHaveBeenLastCalledWith(
-      "answer/q3",
+      "me team answer/q3",
       "not yet",
     );
   });
@@ -390,6 +390,7 @@ describe("a new task", () => {
   it("is there again after the app was closed, after the line that says the same", async () => {
     const draft: TaskDraft = {
       id: "kept",
+      writer: "me team",
       page: "pg",
       after: { id: "an ID of before", text: "first" },
       title: "Kept",
@@ -434,6 +435,36 @@ describe("a new task", () => {
       expect(again.port.dropTaskDraft).toHaveBeenCalledWith(kept.id),
     );
     expect(setBlocks).toHaveBeenCalledTimes(1);
+  });
+
+  it("is shown to nobody else who signs in here", async () => {
+    const draft: TaskDraft = {
+      id: "theirs",
+      writer: "me team",
+      page: "pg",
+      after: { id: "a", text: "first" },
+      title: "Secret",
+      assignee: "me",
+      text: "",
+      buttons: [],
+    };
+    const tasks = taskEnv({
+      drafts: [draft, { ...draft, id: "s", sent: "x" }],
+    });
+    show("first", tasks, {
+      env: { signedIn: { person: "other", org: "team" } },
+    });
+    await waitFor(() => expect(tasks.port.readTaskDrafts).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByText("Secret")).toBeNull();
+    expect(setBlocks).not.toHaveBeenCalled();
+    expect(tasks.port.dropTaskDraft).not.toHaveBeenCalled();
+  });
+
+  it("is not begun while nobody knows who writes", () => {
+    show("words", taskEnv(), { env: { signedIn: undefined } });
+    select(screen.getByText("words"), 0, 5);
+    expect(screen.queryByRole("button", { name: "task.make" })).toBeNull();
   });
 
   it("is not offered to someone who may only read", () => {

@@ -67,7 +67,7 @@ describe("a question", () => {
   it("does not send words past what an answer holds, and says why", async () => {
     const { port } = card(
       makeQuestion("q-long"),
-      taskEnv({ replies: { "answer/q-long": "가".repeat(2001) } }),
+      taskEnv({ replies: { "me team answer/q-long": "가".repeat(2001) } }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "question.tooLong",

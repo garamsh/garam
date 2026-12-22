@@ -310,6 +310,9 @@ export interface NewTask {
 // alone, until it is sent.
 export interface TaskDraft {
   id: string;
+  // Who writes it and in which organization: it is shown to nobody else
+  // who signs in on this device.
+  writer: string;
   // The page it is written on, and the line it stands after there. A
   // body read again may give that line another ID, and its text then
   // tells it.

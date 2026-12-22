@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useEnv } from "../env/env";
 import type { TaskDraft } from "../port/model";
+import { useWriter } from "../window/unsent";
 
 // The tasks being written on a page. They are the person's alone: the
 // app keeps them on this device, and the page's lines hold none of them
 // until one is sent.
 export function useDrafts(page: string) {
   const port = useEnv().tasks?.port;
+  const writer = useWriter();
   const [held, setHeld] = useState<TaskDraft[]>([]);
   // Those sent or thrown away here, which a slower read may still hold.
   const gone = useRef(new Set<string>());
@@ -57,5 +59,11 @@ export function useDrafts(page: string) {
     },
     [port, inTurn],
   );
-  return { drafts: held.filter((d) => d.page === page), keep, drop };
+  return {
+    // Those of someone else who was signed in here are not shown.
+    drafts: held.filter((d) => d.page === page && d.writer === writer),
+    writer,
+    keep,
+    drop,
+  };
 }

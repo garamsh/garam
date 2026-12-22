@@ -3,7 +3,9 @@
 > Status: accepted; amended by
 > [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
 > (an application to register is kept in a table of its own, not as an
-> ask of ADR-0281)
+> ask of ADR-0281);
+> decisions 1, 3 and 5 superseded by
+> [ADR-0394](./0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
 > Date: 2026-12-17
 
 The owner's decision of 2026-12-16 (sauce), recorded on #2794. It

@@ -20,5 +20,9 @@ const CLUSTER_BOT = /^grn:[^/]+\/iam\/bot\/./;
 export const botChats = (read: OrgChats | undefined): OrgChat[] =>
   (read?.chats ?? []).filter((one) => !one.group && CLUSTER_BOT.test(one.with));
 
+// How long after one answer the organizations are asked again, of their
+// chats and of who is there: what is said or read here asks at once.
+export const ORG_REFRESH_MS = 30_000;
+
 export const latestChat = (a: OrgChat, b: OrgChat) =>
   Date.parse(b.lastAt as string) - Date.parse(a.lastAt as string);

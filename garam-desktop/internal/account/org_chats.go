@@ -1,9 +1,12 @@
 package account
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
+	"slices"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -45,6 +48,14 @@ func orgChat(org, with string, group bool, unread int, last *platformsdk.ChatMes
 	return out
 }
 
+// orgChatsAtOnce is how many organizations are read at the same time,
+// and orgChatsWait how long each may take, under what the screen waits
+// for the whole list.
+const (
+	orgChatsAtOnce = 8
+	orgChatsWait   = 10 * time.Second
+)
+
 // MyOrgChats reads the person's conversations in every organization, or
 // in only alone where it names one. A garam that does not serve that
 // list answers 404, and each of orgs, or only, is then read by itself,
@@ -65,7 +76,7 @@ func (c *Client) MyOrgChats(ctx context.Context, only string, orgs []string) (Or
 			if only != "" {
 				orgs = []string{only}
 			}
-			return chatsOfEach(ctx, api, orgs)
+			return chatsOfEach(ctx, api, orgs, cmp.Or(c.limit, orgChatsWait)), nil
 		}
 		if resp.JSON200 == nil {
 			return OrgChats{}, refusal(resp.HTTPResponse, resp.Body)
@@ -86,27 +97,36 @@ func (c *Client) MyOrgChats(ctx context.Context, only string, orgs []string) (Or
 	}
 }
 
-// chatsOfEach reads the conversations of each organization by itself.
-// One that cannot be read keeps nothing of the others back, and an error
-// is answered only where every one failed.
+// chatsOfEach reads the conversations of each organization by itself,
+// several at a time and each within wait. One that cannot be read is
+// said as slow or unavailable and keeps nothing of the others back, so
+// where every one failed each can still be asked again.
 func chatsOfEach(
-	ctx context.Context, api *platformsdk.ClientWithResponses, orgs []string,
-) (OrgChats, error) {
-	out := OrgChats{Chats: []OrgChat{}}
-	var failed []error
-	for _, org := range orgs {
-		chats, err := orgChatsOf(ctx, api, org)
-		state := orgRead
-		if err != nil {
-			failed, state = append(failed, err), "unavailable"
-		}
-		out.Chats = append(out.Chats, chats...)
-		out.Orgs = append(out.Orgs, document.OrgRead{Org: org, State: state})
+	ctx context.Context, api *platformsdk.ClientWithResponses, orgs []string, wait time.Duration,
+) OrgChats {
+	chats := make([][]OrgChat, len(orgs))
+	reads := make([]document.OrgRead, len(orgs))
+	turns := make(chan struct{}, orgChatsAtOnce)
+	var all sync.WaitGroup
+	for i, org := range orgs {
+		all.Go(func() {
+			turns <- struct{}{}
+			defer func() { <-turns }()
+			readCtx, cancel := context.WithTimeout(ctx, wait)
+			defer cancel()
+			got, err := orgChatsOf(readCtx, api, org)
+			state := orgRead
+			switch {
+			case errors.Is(readCtx.Err(), context.DeadlineExceeded) && err != nil:
+				state = "slow"
+			case err != nil:
+				state = "unavailable"
+			}
+			chats[i], reads[i] = got, document.OrgRead{Org: org, State: state}
+		})
 	}
-	if len(orgs) > 0 && len(failed) == len(orgs) {
-		return OrgChats{}, errors.Join(failed...)
-	}
-	return out, nil
+	all.Wait()
+	return OrgChats{Chats: append([]OrgChat{}, slices.Concat(chats...)...), Orgs: reads}
 }
 
 func orgChatsOf(ctx context.Context, api *platformsdk.ClientWithResponses, org string) ([]OrgChat, error) {

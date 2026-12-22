@@ -82,25 +82,37 @@ export function useHeldCount(
 // Sent as an open chat is read, so the mark beside Chat is read again.
 export const CHAT_READ = "garam:chat-read";
 
-// How many chat messages the owner has not read, in every chat of this
-// PC and of the organizations, whose ids orgs joins with spaces. An
-// organization that does not answer adds nothing.
+// How many chat messages the owner has not read, in the chats the list
+// of them opens: with this PC's bots and with the bots on the clusters of
+// the organizations, whose ids orgs joins with spaces. An organization
+// that does not answer adds nothing.
 export function useUnreadChats(
-  core: Pick<HubCore, "conversations" | "orgChats">,
+  core: Pick<
+    HubCore,
+    "conversations" | "orgChats" | "participants" | "chatBots"
+  >,
   shown: string | undefined,
   orgs: string,
 ) {
   const read = useCallback(async () => {
-    const [here, there] = await Promise.all([
+    const ids = orgs ? orgs.split(" ") : [];
+    const [here, there, participants, placed] = await Promise.all([
       answeredInTime(core.conversations(OWNER)),
       orgs
-        ? answeredInTime(core.orgChats(orgs.split(" "))).catch(() => undefined)
+        ? answeredInTime(core.orgChats(ids)).catch(() => undefined)
         : undefined,
+      answeredInTime(core.participants()),
+      Promise.all(
+        ids.map((org) => answeredInTime(core.chatBots(org)).catch(() => [])),
+      ),
     ]);
-    return [...here, ...botChats(there)].reduce(
-      (sum, one) => sum + one.unread,
-      0,
-    );
+    const opens = new Set([
+      ...participants.filter((one) => one.kind === "bot").map((one) => one.id),
+      ...placed.flat().map((one) => one.grn),
+    ]);
+    return [...here, ...botChats(there)]
+      .filter((one) => opens.has(one.with))
+      .reduce((sum, one) => sum + one.unread, 0);
   }, [core, orgs]);
   return useMenuCount(read, shown, CHAT_READ);
 }

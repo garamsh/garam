@@ -111,7 +111,7 @@ export function ChatList({
                   ) : (
                     <span
                       aria-hidden
-                      className="flex size-3.5 shrink-0 items-center justify-center rounded-sm bg-muted text-badge font-semibold"
+                      className="flex size-3.5 shrink-0 items-center justify-center rounded-sm bg-foreground/14 text-badge font-semibold"
                     >
                       {[...t("shell.you")][0]}
                     </span>

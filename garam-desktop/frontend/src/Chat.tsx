@@ -29,7 +29,13 @@ import { MessagesLoading } from "./Loading";
 import { message } from "./message";
 import { NewChat } from "./NewChat";
 import { filled, useKept, useOrgsAlone } from "./orgAlone";
-import { botChats, latestChat, type OrgChats } from "./orgChats";
+import {
+  botChats,
+  latestChat,
+  ORG_REFRESH_MS,
+  type OrgChats,
+} from "./orgChats";
+import { useOrgPresence } from "./orgPresence";
 import { OrgUnread } from "./OrgFilter";
 import { unreadOrg } from "./orgReads";
 import { PlacedStatus } from "./PlacedStatus";
@@ -340,19 +346,22 @@ export function Chat({
   );
   // The chats kept by the platform, of every organization in one read;
   // one it could not read is asked again by itself (ADR-0398).
+  // Which organizations an answer was read for goes with it.
   const readOrgChats = useCallback(
-    async (): Promise<OrgChats> =>
-      asked
-        ? answeredInTime(core.orgChats(asked.split(" ")))
-        : { chats: [], orgs: [] },
+    async (): Promise<OrgChats & { asked: string }> => ({
+      ...(asked
+        ? await answeredInTime(core.orgChats(asked.split(" ")))
+        : { chats: [], orgs: [] }),
+      asked,
+    }),
     [core, asked],
   );
-  const orgChats = usePolled(readOrgChats);
+  const orgChats = usePolled(readOrgChats, ORG_REFRESH_MS);
   const readOne = useCallback(
     (org: string) => answeredInTime(core.chatsOfOrg(org)),
     [core],
   );
-  const alone = useOrgsAlone(readOne);
+  const alone = useOrgsAlone(readOne, ORG_REFRESH_MS);
   useKept(alone.keep, orgChats.data?.orgs ?? []);
   const placedChats = useMemo(
     () =>
@@ -389,20 +398,7 @@ export function Chat({
       ]),
     [unread, placedChats],
   );
-  // What the members and bots of each organization last reported; one
-  // that does not answer draws no mark.
-  const readPresence = useCallback(
-    async () =>
-      (
-        await Promise.all(
-          (asked ? asked.split(" ") : []).map((org) =>
-            answeredInTime(core.presence(org)).catch(() => []),
-          ),
-        )
-      ).flat(),
-    [core, asked],
-  );
-  const presence = usePolled(readPresence);
+  const presence = useOrgPresence(core, asked, ORG_REFRESH_MS);
   const chats = useMemo(() => {
     const had = [...recent.keys()]
       .map((id) => bots?.find((one) => one.id === id))
@@ -419,9 +415,7 @@ export function Chat({
   const placeRead =
     !listing.failure && listing.data?.state === ListingState.ListingRead;
   const rows = useMemo(() => {
-    const reported = new Map(
-      (presence.data ?? []).map((one) => [one.who, one.status] as const),
-    );
+    const chatOf = new Map(placedChats.map((one) => [one.with, one] as const));
     const here = new Map(
       (listing.data?.bots ?? []).map((one) => [one.name, one] as const),
     );
@@ -430,12 +424,16 @@ export function Chat({
         const at = recent.get(one.id);
         const placed = onCluster.get(one.id);
         if (placed) {
-          const chat = placedChats.find((each) => each.with === one.id);
+          const chat = chatOf.get(one.id);
+          // A bot an organization that was read says nothing of is off.
+          const standing = presence.get(placed.organization);
           return [
             one.id,
             {
               at,
-              status: STATUSES.find((s) => s === reported.get(one.id)),
+              status:
+                standing &&
+                (STATUSES.find((s) => s === standing.get(one.id)) ?? "offline"),
               org: organizations.find((o) => o.id === placed.organization),
               teams: chat?.teams ?? [],
               moreTeams: chat?.moreTeams,
@@ -465,7 +463,7 @@ export function Chat({
     recent,
     onCluster,
     placedChats,
-    presence.data,
+    presence,
     organizations,
     listing.data,
     placeRead,
@@ -475,12 +473,26 @@ export function Chat({
   // there is none yet.
   useEffect(() => {
     if (open || opened || !bots || !chatsRead.data) return;
+    // Which chat is the latest is not known until the organizations'
+    // were answered or could not be, and one shown is marked read.
+    if (orgChats.data?.asked !== asked && !orgChats.failure) return;
     // The latest chat may be with a bot still to be answered for.
     const latest = recent.keys().next().value;
     if (latest && pending && !bots.some((one) => one.id === latest)) return;
     const first = chats[0] ?? bots[0];
     if (first) setOpen(first);
-  }, [open, opened, bots, chatsRead.data, recent, chats, pending]);
+  }, [
+    open,
+    opened,
+    bots,
+    chatsRead.data,
+    recent,
+    chats,
+    pending,
+    asked,
+    orgChats.data,
+    orgChats.failure,
+  ]);
   useEffect(() => {
     if (!opened || !bots || acted.current === opened) return;
     const other = bots.find((one) => one.id === opened.participant);
@@ -549,6 +561,7 @@ export function Chat({
           sent={() => {
             chatsRead.refresh();
             orgChats.refresh();
+            alone.refresh();
           }}
           tasks={
             cowork?.tasks &&
@@ -684,7 +697,8 @@ export function Chat({
                 size="sm"
                 onClick={() => {
                   readCluster(one.id);
-                  alone.retry(one.id);
+                  if (orgsUnread.some((unread) => unread.org === one.id))
+                    alone.retry(one.id);
                 }}
               >
                 {t("chat.tryAgain")}
@@ -692,9 +706,14 @@ export function Chat({
             </div>
           ))}
           {orgChats.failure && (
-            <p role="alert" className="px-7 pt-3 text-xs text-danger">
-              {t("chat.chatsFailed", { reason: orgChats.failure })}
-            </p>
+            <div className="flex items-center gap-2 px-7 pt-3">
+              <p role="alert" className="text-xs text-danger">
+                {t("chat.chatsFailed", { reason: orgChats.failure })}
+              </p>
+              <Button variant="outline" size="sm" onClick={orgChats.refresh}>
+                {t("chat.tryAgain")}
+              </Button>
+            </div>
           )}
           {orgsUnread
             .filter((one) => !failed.some((each) => each.id === one.org))

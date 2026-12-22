@@ -3,9 +3,12 @@ package account_test
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/account"
 )
 
 const kai = "grn:acme/iam/bot/kai"
@@ -82,8 +85,41 @@ func TestMyOrgChats_ReadsEachOrganizationWhereThePlatformHasNoListOfAll(t *testi
 	require.NoError(t, err)
 	require.Len(t, one.Orgs, 1)
 
-	_, err = c.MyOrgChats(t.Context(), "bolt", nil)
-	require.Error(t, err, "where every organization read failed there is no list")
+	none, err := c.MyOrgChats(t.Context(), "bolt", nil)
+	require.NoError(t, err)
+	assert.Empty(t, none.Chats)
+	require.Len(t, none.Orgs, 1, "a failed organization is named, to be asked again")
+	assert.Equal(t, "unavailable", none.Orgs[0].State)
+}
+
+func TestMyOrgChats_SaysAnOrganizationThatDoesNotAnswerInTimeIsSlow(t *testing.T) {
+	f := newFake()
+	release := make(chan struct{})
+	f.extra = func(w http.ResponseWriter, _ *http.Request, path string) bool {
+		switch path {
+		case "/v1/me/chats":
+			return answer(w, 404, map[string]any{"error": "not found"})
+		case "/v1/orgs/acme/chat":
+			return answer(w, 200, map[string]any{"conversations": []any{
+				map[string]any{"with": kai, "group": false, "unread": 0, "last": said("hi")},
+			}})
+		case "/v1/orgs/bolt/chat":
+			<-release
+			return true
+		}
+		return false
+	}
+	c, _ := signedIn(t, f)
+	t.Cleanup(func() { close(release) })
+	account.SetCallLimit(c, 200*time.Millisecond)
+
+	got, err := c.MyOrgChats(t.Context(), "", []string{"bolt", "acme"})
+
+	require.NoError(t, err)
+	require.Len(t, got.Chats, 1)
+	require.Len(t, got.Orgs, 2)
+	assert.Equal(t, "slow", got.Orgs[0].State)
+	assert.Equal(t, "read", got.Orgs[1].State)
 }
 
 func TestReadChat_MarksTheChatReadUpToTheMessage(t *testing.T) {

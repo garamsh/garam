@@ -1870,11 +1870,64 @@ test("says an organization whose chats were not read, and reads it alone again",
   );
 });
 
+test("draws a bot an organization says nothing of as offline", async () => {
+  acmeChats({
+    orgChats: async () => ({ chats: [clusterChat] }),
+    presence: async () => [],
+    conversation: async () => [entry({ id: "m9" })],
+  });
+  const list = await rowsOf(2);
+
+  expect(
+    await within(list.children[0] as HTMLElement).findByRole("img", {
+      name: "Offline",
+    }),
+  ).toBeDefined();
+});
+
+test("opens no chat before the organizations answered which is the latest", async () => {
+  let answer = (_: { chats: (typeof clusterChat)[] }) => {};
+  const markChatRead = vi.fn(async () => {});
+  acmeChats({
+    orgChats: () => new Promise((done) => (answer = done)),
+    conversation: async () => [entry({ id: "m9" })],
+    markChatRead,
+  });
+  await rowsOf(1);
+  expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+
+  await act(async () => answer({ chats: [clusterChat] }));
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Cleo" }),
+  ).toBeDefined();
+  expect(markChatRead).not.toHaveBeenCalled();
+});
+
+test("offers to read the chats again where none could be read", async () => {
+  const orgChats = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("down"))
+    .mockResolvedValue({ chats: [clusterChat] });
+  acmeChats({ orgChats });
+
+  const alert = await screen.findByRole("alert");
+  fireEvent.click(
+    within(alert.parentElement!).getByRole("button", { name: "Try again" }),
+  );
+
+  await rowsOf(2);
+});
+
 test("counts the unread of this PC's chats and of the organizations' bots together", async () => {
   const core = hubOf({
     conversations: async () =>
       (await said("ada")("owner")).map((one) => ({ ...one, unread: 2 })),
-    orgChats: async () => ({ chats: [clusterChat] }),
+    chatBots: async () => [placed],
+    // A bot no longer offered has no chat to open, so none to count.
+    orgChats: async () => ({
+      chats: [clusterChat, { ...clusterChat, with: "grn:acme/iam/bot/gone" }],
+    }),
   });
   const { result } = renderHook(() => useUnreadChats(core, undefined, "acme"));
 

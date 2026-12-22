@@ -20,6 +20,7 @@ import {
   SettingsIcon,
   Trash2Icon,
   UserIcon,
+  ZapIcon,
 } from "lucide-react";
 import { Skeleton } from "@garam/design/ui/skeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,7 +37,10 @@ import {
   strandedCowork,
   type Written,
 } from "./Cowork";
+import { VIEW_KEYS, VIEWS } from "@garam/design/cowork/editor/keys";
+import type { ViewType } from "@garam/design/cowork/port/model";
 import { Chat } from "./Chat";
+import type { OfferViews } from "./CoworkPageScreen";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { BotList } from "./BotList";
 import { BotProfile, ClusterProfile } from "./BotProfile";
@@ -654,6 +658,12 @@ function Screens({ core }: { core: Core }) {
   // screens.
   const [newOpen, setNewOpen] = useState(false);
   const [commandsOpen, setCommandsOpen] = useState(false);
+  // How the open Cowork page shows its pages another way.
+  const [showView, setShowView] = useState<(view: ViewType) => void>();
+  const offerViews = useCallback<OfferViews>(
+    (show) => setShowView(() => show),
+    [],
+  );
   const menus = menuOf(space, admin);
   const more = menus.filter(
     (menu) => !openTabs.some((tab) => tabKey(tab) === tabKey({ space, menu })),
@@ -733,6 +743,16 @@ function Screens({ core }: { core: Core }) {
         setOpening({ id: page.id });
       },
     })),
+    ...(shownTab?.menu === "cowork" && showView ? VIEWS : []).map(
+      (view, i): Command => ({
+        key: `view:${view}`,
+        label: t("commands.viewAs", { view: t(`cowork.ui.view.${view}`) }),
+        group: "view",
+        icon: <ZapIcon />,
+        keys: VIEW_KEYS[i],
+        run: () => showView?.(view),
+      }),
+    ),
     ...(state.read?.bots ?? []).map((bot): Command => ({
       key: `bot:${bot.name}`,
       label: bot.name,
@@ -1143,6 +1163,7 @@ function Screens({ core }: { core: Core }) {
                   }
                   opening={opening}
                   openLink={core.openLink}
+                  offerViews={offerViews}
                   account={person?.id}
                   accountFailure={personFailure && t("shell.readPersonFailed")}
                   readAccount={() => setPersonAsked((n) => n + 1)}

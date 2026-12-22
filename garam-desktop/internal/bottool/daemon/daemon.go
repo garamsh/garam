@@ -1,7 +1,8 @@
 // Package daemon carries the hub's tools over interface 12 release
 // 0.6.0: it puts each bot's list on its hub entry, takes the bots'
 // calls of them and answers each (bot ADR 0061, ADR-0219 decision 8,
-// ADR-0223).
+// ADR-0223). Each list carries who the bot is, which a daemon of
+// release 0.27.0 tells its harness (ADR-0386).
 package daemon
 
 import (
@@ -9,10 +10,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/tasktool"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -33,8 +36,9 @@ const (
 const republishEvery = time.Minute
 
 // checkEvery is how often the server reads which connectors each bot
-// is given, and puts the lists again where it changed, so that a bot's
-// next task lists a connector given to it a moment before.
+// is given and what each participant is named, and puts the lists again
+// where either changed, so that a bot's next task lists a connector
+// given to it, and is told a name or role changed, a moment before.
 const checkEvery = 2 * time.Second
 
 // Client is the daemon's routes the server uses. place.Client is it.
@@ -70,11 +74,18 @@ func New(tools bottool.Service, participants Participants, client Client, sleep 
 	}
 }
 
-// published is how putting the lists ended: the connectors each bot was
-// given, which the lists followed, and what failed.
+// published is how putting the lists ended: what the lists followed,
+// and what failed.
 type published struct {
+	followed followed
+	err      error
+}
+
+// followed is what a putting of the lists read: the connectors each bot
+// was given and the participants' names and roles.
+type followed struct {
 	given bottool.Given
-	err   error
+	named string
 }
 
 // Run serves until ctx ends: it keeps a poll of calls waiting and
@@ -92,18 +103,18 @@ func (s *Server) Run(ctx context.Context, failed func(error)) {
 	publishing, stale := false, false
 	// due is when the lists are put next; the zero time is now.
 	var due, checked time.Time
-	var given bottool.Given
+	var last followed
 	for ctx.Err() == nil {
 		select {
 		case p := <-done:
 			publishing = false
-			due, given = s.settle(ctx, p, failed)
+			due, last = s.settle(ctx, p, failed)
 			if stale {
 				due, stale = time.Time{}, false
 			}
 		default:
 		}
-		if !publishing && s.due(ctx, due, &checked, given, failed) {
+		if !publishing && s.due(ctx, due, &checked, last, failed) {
 			publishing = true
 			running.Go(func() { done <- s.publish(ctx) })
 		}
@@ -134,24 +145,24 @@ func (s *Server) Run(ctx context.Context, failed func(error)) {
 	}
 }
 
-// settle answers when the lists are put next, after p, and the
-// connectors they followed, reporting what failed but a daemon that
-// cannot serve them now.
-func (s *Server) settle(ctx context.Context, p published, failed func(error)) (time.Time, bottool.Given) {
+// settle answers when the lists are put next, after p, and what they
+// followed, reporting what failed but a daemon that cannot serve them
+// now.
+func (s *Server) settle(ctx context.Context, p published, failed func(error)) (time.Time, followed) {
 	if wait, waits := pause(p.err); waits {
-		return time.Now().Add(wait), p.given
+		return time.Now().Add(wait), p.followed
 	}
 	if p.err != nil && ctx.Err() == nil {
 		failed(p.err)
 	}
-	return time.Now().Add(s.republish), p.given
+	return time.Now().Add(s.republish), p.followed
 }
 
 // due reports whether the lists are to be put now: their time has come,
-// or the connectors a bot is given, read where checked is s.check ago,
-// are no longer those they followed.
+// or the connectors a bot is given or a participant's name or role,
+// read where checked is s.check ago, are no longer those they followed.
 func (s *Server) due(
-	ctx context.Context, due time.Time, checked *time.Time, given bottool.Given, failed func(error),
+	ctx context.Context, due time.Time, checked *time.Time, last followed, failed func(error),
 ) bool {
 	if !time.Now().Before(due) {
 		return true
@@ -167,7 +178,14 @@ func (s *Server) due(
 		}
 		return false
 	}
-	return !now.Equal(given)
+	all, err := s.participants.List(ctx)
+	if err != nil {
+		if ctx.Err() == nil {
+			failed(fmt.Errorf("read the participants: %w", err))
+		}
+		return false
+	}
+	return !now.Equal(last.given) || named(all) != last.named
 }
 
 // pause says how long to wait for a daemon that cannot serve the tools
@@ -199,13 +217,14 @@ func (s *Server) publish(ctx context.Context) published {
 	if err != nil {
 		return published{err: err}
 	}
-	p := published{given: lists.Given()}
+	p := published{followed: followed{given: lists.Given(), named: named(all)}}
 	failures := []error{lists.Unlisted()}
 	for _, b := range all {
 		if b.Kind != participant.KindBot {
 			continue
 		}
 		list, left := fit(lists.For(b.ID))
+		list.Instructions = instructions(b, ownerName(all), list.Tools)
 		if left > 0 {
 			failures = append(failures, fmt.Errorf(
 				"%s's tool list leaves out %d tools the daemon does not take: a name or a schema it refuses, "+
@@ -225,6 +244,38 @@ func (s *Server) publish(ctx context.Context) published {
 	}
 	p.err = errors.Join(failures...)
 	return p
+}
+
+// instructions is who b is, whose it is and the tools listed, for its
+// harness (ADR-0386).
+func instructions(b participant.Participant, owner string, listed []v1alpha1.Tool) string {
+	names := make([]string, 0, len(listed))
+	for _, t := range listed {
+		names = append(names, t.Name)
+	}
+	return tasktool.Instructions(tasktool.Identity{
+		Name: b.Name, Role: b.Role, Owner: owner, RunsOn: tasktool.ThisPC,
+	}, names)
+}
+
+// ownerName is the name of the owner among all.
+func ownerName(all []participant.Participant) string {
+	for _, p := range all {
+		if p.ID == participant.OwnerID {
+			return p.Name
+		}
+	}
+	return ""
+}
+
+// named is every value of all the instructions name, so a change of
+// one is put at once.
+func named(all []participant.Participant) string {
+	var b strings.Builder
+	for _, p := range all {
+		fmt.Fprintf(&b, "%q%q%q", p.ID, p.Name, p.Role)
+	}
+	return b.String()
 }
 
 // put puts list on the bot's hub entry, declaring the entry where the

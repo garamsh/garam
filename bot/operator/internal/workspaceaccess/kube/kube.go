@@ -106,6 +106,7 @@ func (b Bots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess
 	}
 	declared := workspaceaccess.Declared{
 		UID: string(read.UID), Harness: read.Spec.Agent.Harness, Accounts: read.Spec.Agent.Accounts, PaidKeys: read.Spec.Agent.PaidKeys,
+		Role:        read.Spec.Persona.Role,
 		Attachments: map[string]workspaceaccess.Attachment{},
 	}
 	for _, attachment := range read.Spec.Workspaces {
@@ -113,9 +114,6 @@ func (b Bots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess
 	}
 	for _, tool := range read.Spec.Permissions.Tools {
 		declared.Tools = append(declared.Tools, tool.Name)
-		if tool.SecretRef == "" && tool.Federated == nil {
-			declared.ControllerTools = append(declared.ControllerTools, tool.Name)
-		}
 	}
 	for _, service := range read.Spec.Permissions.Services {
 		declared.Services = append(declared.Services, service.Name)

@@ -208,6 +208,13 @@ func (s *Target) SetTrustPolicy(t *testing.T, cluster string, policy map[string]
 	s.Fix(t, "trust-policy", cluster, file)
 }
 
+// SetPlace has the server call the organization of cluster organization and the record name (DECL-20),
+// through the fixture's place.
+func (s *Target) SetPlace(t *testing.T, cluster, organization, name string) {
+	t.Helper()
+	s.Fix(t, "place", cluster, organization, name)
+}
+
 // KeepConnection has the organization of cluster keep the app connection connection describes, a
 // ConnectionFile of the fixture's connection subcommand.
 func (s *Target) KeepConnection(t *testing.T, cluster string, connection map[string]any) {
@@ -350,6 +357,8 @@ type Page struct {
 	} `json:"changes"`
 	// TrustPolicy is the organization's trusted signers (DECL-17), absent where it keeps none.
 	TrustPolicy map[string]any `json:"trustPolicy"`
+	// Place names the organization and the record (DECL-20), absent where neither has a name.
+	Place map[string]any `json:"place"`
 }
 
 // Page reads the answer as a DeclarationPage, requiring a 200.

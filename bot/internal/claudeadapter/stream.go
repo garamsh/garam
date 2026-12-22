@@ -1,8 +1,13 @@
 package claudeadapter
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"strings"
 	"unicode"
 
@@ -46,43 +51,105 @@ type outcome struct {
 
 // readStream turns the harness's output into events, calling emit for each in order, until the
 // stream ends. A line of a type the adapter does not read is skipped: the stream is the harness's,
-// and carries more than the interface reports. Output that is not JSON ends the reading.
-func readStream(r io.Reader, emit func(v1alpha1.Event)) outcome {
-	var end outcome
-	dec := json.NewDecoder(r)
+// and carries more than the interface reports. A line that cannot be read is skipped and logged by
+// its length and what is wrong with it, never by its words, and the lines after it are read.
+func readStream(r io.Reader, log *slog.Logger, emit func(v1alpha1.Event)) outcome {
+	var s stream
+	lines := bufio.NewReader(r)
 	for {
-		var line streamLine
-		if err := dec.Decode(&line); err != nil {
-			// A syntax error leaves the decoder unable to resynchronise, so the rest is read and
-			// dropped: the harness must not block on a pipe nobody reads.
-			_, _ = io.Copy(io.Discard, r)
-
-			return end
+		raw, err := lines.ReadBytes('\n')
+		if len(bytes.TrimSpace(raw)) > 0 {
+			if unread := s.read(raw, emit); unread != nil {
+				s.skipped = true
+				log.Warn("a line of the harness's output could not be read and was skipped", "bytes", len(raw), "error", wordless(unread))
+			}
 		}
-		switch line.Type {
-		case "assistant", "user":
-			for _, b := range blocks(line.Message.Content) {
-				if e, ok := b.event(line.Type); ok {
-					e.Parent = line.ParentToolUseID
-					emit(e)
-				}
+		if err != nil {
+			if !errors.Is(err, io.EOF) {
+				log.Warn("the harness's output broke off", "error", err)
 			}
-		case "result":
-			end = outcome{Seen: true, Outcome: v1alpha1.OutcomeCompleted}
-			if line.IsError || line.Subtype != "success" {
-				end.Outcome, end.Reason = v1alpha1.OutcomeFailed, failure(line)
-			}
+
+			return s.end
 		}
 	}
 }
 
-func blocks(raw json.RawMessage) []block {
-	var bs []block
-	if err := json.Unmarshal(raw, &bs); err != nil {
+// stream is what was read of one run's output.
+type stream struct {
+	end outcome
+	// said is the harness's own last text, not a subagent's, and skipped whether a line after it was
+	// not read.
+	said    string
+	skipped bool
+}
+
+// read reads one line and emits its events.
+func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
+	// The type is read alone first: a line of another type may give a field of streamLine another
+	// shape.
+	var kind struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(raw, &kind); err != nil {
+		return err
+	}
+	if kind.Type != "assistant" && kind.Type != "user" && kind.Type != "result" {
 		return nil
 	}
+	var line streamLine
+	if err := json.Unmarshal(raw, &line); err != nil {
+		return err
+	}
+	if line.Type == "result" {
+		s.end = outcome{Seen: true, Outcome: v1alpha1.OutcomeCompleted}
+		if line.IsError || line.Subtype != "success" {
+			s.end.Outcome, s.end.Reason = v1alpha1.OutcomeFailed, failure(line)
+		} else if s.skipped && line.Result != "" && line.Result != s.said {
+			// The line that said the answer may be the one skipped, and the result repeats it.
+			emit(v1alpha1.Event{Type: v1alpha1.EventMessage, Text: line.Result})
+		}
 
-	return bs
+		return nil
+	}
+	bs, err := blocks(line.Message.Content)
+	if err != nil {
+		return err
+	}
+	for _, b := range bs {
+		if e, ok := b.event(line.Type); ok {
+			e.Parent = line.ParentToolUseID
+			if e.Type == v1alpha1.EventMessage && e.Parent == "" {
+				s.said, s.skipped = e.Text, false
+			}
+			emit(e)
+		}
+	}
+
+	return nil
+}
+
+// wordless is err without the value a type error quotes from the line.
+func wordless(err error) error {
+	var mismatch *json.UnmarshalTypeError
+	if !errors.As(err, &mismatch) {
+		return err
+	}
+	shape, _, _ := strings.Cut(mismatch.Value, " ")
+
+	return fmt.Errorf("the field %q holds a %s", mismatch.Field, shape)
+}
+
+// blocks reads a line's content; a string, which replays a prompt, and no content hold no block.
+func blocks(raw json.RawMessage) ([]block, error) {
+	if raw = bytes.TrimSpace(raw); len(raw) == 0 || raw[0] == '"' {
+		return nil, nil
+	}
+	var bs []block
+	if err := json.Unmarshal(raw, &bs); err != nil {
+		return nil, err
+	}
+
+	return bs, nil
 }
 
 // event is the interface's event for a block, without its sequence number or task.

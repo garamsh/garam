@@ -34,6 +34,19 @@ func (g controllerSink) ControllerTools(_ context.Context, bot toolproxy.Bot, to
 	return list, err
 }
 
+// ControllerInstructions implements toolproxy.Instructed with what the owner's client gave with the list
+// (TOOLS-6).
+func (g controllerSink) ControllerInstructions(_ context.Context, bot toolproxy.Bot, tool string) (string, error) {
+	if err := g.held(bot); err != nil {
+		return "", err
+	}
+	list, err := g.svc.ToolList(bot.Name, tool)
+	if errors.Is(err, ErrNotFound) {
+		return "", nil
+	}
+	return list.Instructions, err
+}
+
 func (g controllerSink) CallControllerTool(ctx context.Context, bot toolproxy.Bot, tool, name string, arguments json.RawMessage) (v1alpha1.ToolAnswer, error) {
 	if err := g.held(bot); err != nil {
 		return v1alpha1.ToolAnswer{}, err

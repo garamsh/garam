@@ -220,8 +220,8 @@ export enum PropertyID {
 
     /**
      * The built-in properties every page has without a sheet defining
-     * them (ADR-0356 decision 2). They are what a page's header sets and
-     * the only ones the "my" lists and the wakes read.
+     * them (ADR-0356 decision 2): what a page's header sets and the "my"
+     * lists and the wakes read, and what a task keeps beside them (ADR-0377).
      */
     PropertyTitle = "title",
     PropertyStatus = "status",
@@ -231,6 +231,23 @@ export enum PropertyID {
     PropertyWhen = "when",
     PropertyAttendees = "attendees",
     PropertyRoom = "room",
+
+    /**
+     * PropertyNext is whoever a task in review waits on.
+     */
+    PropertyNext = "next",
+
+    /**
+     * PropertyRequestedBy is whoever first gave a task to someone.
+     */
+    PropertyRequestedBy = "requested_by",
+
+    /**
+     * PropertyOrigin names what a task was made from, as [ParseOrigin]
+     * reads it. A task's moves alone write it, PropertyNext and
+     * PropertyRequestedBy: its keeper refuses them in any other write.
+     */
+    PropertyOrigin = "origin",
 };
 
 /**

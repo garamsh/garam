@@ -18,10 +18,12 @@ var ErrStalePage = errorx.NewWithCode(errorx.KindAlreadyExists, "cowork.stale", 
 
 // CoworkPage is one page.
 type CoworkPage struct {
-	ID         string                     `json:"id"`
-	Parent     string                     `json:"parent,omitempty"`
-	Title      string                     `json:"title"`
-	Body       string                     `json:"body,omitempty"`
+	ID     string `json:"id"`
+	Parent string `json:"parent,omitempty"`
+	Title  string `json:"title"`
+	// Body is nil where the answer carries none, as a list's does; a
+	// page answered whole says an empty one.
+	Body       *string                    `json:"body,omitempty"`
 	Kind       cowork.PageKind            `json:"kind"`
 	Properties map[string]json.RawMessage `json:"properties"`
 	Sheet      cowork.Sheet               `json:"sheet"`
@@ -52,6 +54,6 @@ type CoworkPageVersion struct {
 	Authors    []string                   `json:"authors"`
 	Name       string                     `json:"name,omitempty"`
 	Title      string                     `json:"title"`
-	Body       string                     `json:"body,omitempty"`
+	Body       *string                    `json:"body,omitempty"`
 	Properties map[string]json.RawMessage `json:"properties"`
 }

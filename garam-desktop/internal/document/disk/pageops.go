@@ -73,7 +73,7 @@ func (s *Store) coworkPage(p page.Page, body bool) document.CoworkPage {
 		out.Parent = p.Parent
 	}
 	if body {
-		out.Body = p.Body
+		out.Body = &p.Body
 	}
 	return out
 }

@@ -38,7 +38,12 @@ export interface CoworkPage {
     "id": string;
     "parent"?: string;
     "title": string;
-    "body"?: string;
+
+    /**
+     * Body is nil where the answer carries none, as a list's does; a
+     * page answered whole says an empty one.
+     */
+    "body"?: string | null;
     "kind": cowork$0.PageKind;
     "properties": { [_ in string]?: json$0.RawMessage } | null;
     "sheet": cowork$0.Sheet;
@@ -79,7 +84,7 @@ export interface CoworkPageVersion {
     "authors": string[] | null;
     "name"?: string;
     "title": string;
-    "body"?: string;
+    "body"?: string | null;
     "properties": { [_ in string]?: json$0.RawMessage } | null;
 }
 

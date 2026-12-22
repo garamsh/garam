@@ -48,7 +48,7 @@ func TestChangePage_RefusesAVersionThatIsNotTheLatest(t *testing.T) {
 	assert.ErrorIs(t, err, document.ErrStalePage)
 	now, err := s.Page(t.Context(), p.ID)
 	require.NoError(t, err)
-	assert.Equal(t, "one", now.Body)
+	assert.Equal(t, "one", *now.Body)
 }
 
 func TestMovePage_OrdersSiblingsAndRefusesItself(t *testing.T) {
@@ -123,7 +123,7 @@ func TestRevertPage_BringsBackANamedVersionAsANewOne(t *testing.T) {
 	back, err := s.RevertPage(t.Context(), "owner", p.ID, first.Version, false)
 
 	require.NoError(t, err)
-	assert.Equal(t, "first", back.Body)
+	assert.Equal(t, "first", *back.Body)
 	versions, err := s.PageVersions(t.Context(), p.ID)
 	require.NoError(t, err)
 	require.Len(t, versions, back.Version)
@@ -145,4 +145,32 @@ func TestTakeBackPage_LeavesWhatAnotherChangedLater(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "kept", back.Title)
 	assert.Empty(t, back.Body)
+}
+
+// A screen reads an answer with no body as one that does not say, so a
+// page answered whole says its empty body.
+func TestCoworkPage_AnsweredWholeSaysAnEmptyBody(t *testing.T) {
+	s, _ := open(t)
+	p := createPage(t, s, "", "", "a")
+	first := p.Version
+	p, err := s.ChangePage(t.Context(), "owner", p.ID, document.CoworkPageEdit{Body: ptr("written"), Version: p.Version})
+	require.NoError(t, err)
+
+	reverted, err := s.RevertPage(t.Context(), "owner", p.ID, first, false)
+	require.NoError(t, err)
+	valued, err := s.SetPageValues(t.Context(), "owner", p.ID, map[string]json.RawMessage{"assignee": json.RawMessage(`"owner"`)})
+	require.NoError(t, err)
+	listed, err := s.Pages(t.Context(), false)
+	require.NoError(t, err)
+	versions, err := s.PageVersions(t.Context(), p.ID)
+	require.NoError(t, err)
+
+	for _, whole := range []any{reverted, valued, versions[0]} {
+		data, err := json.Marshal(whole)
+		require.NoError(t, err)
+		assert.Contains(t, string(data), `"body":""`)
+	}
+	data, err := json.Marshal(listed)
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), `"body"`, "a list comes without bodies")
 }

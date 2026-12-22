@@ -149,6 +149,8 @@ func main() {
 			application.NewService(app.NewDocumentService(hub.Documents)),
 			application.NewService(coworkNodes),
 			application.NewService(app.NewCoworkPageService(cowork, signedIn, coworkNodes)),
+			application.NewService(app.NewCoworkTaskService(hub.Tasks, signedIn)),
+			application.NewService(app.NewCoworkUnsentService(cowork.Unsent())),
 			application.NewService(shares),
 			application.NewService(&coworkShares{sync: shareSync}),
 			application.NewService(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {

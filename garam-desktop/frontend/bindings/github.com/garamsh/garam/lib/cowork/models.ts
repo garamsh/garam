@@ -6,6 +6,24 @@
 import * as json$0 from "../../../../../encoding/json/models.js";
 
 /**
+ * ButtonKind is how much a button stands out. Its colour is the
+ * screen's to choose.
+ */
+export enum ButtonKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The kinds of button.
+     */
+    ButtonPrimary = "primary",
+    ButtonDefault = "default",
+    ButtonDanger = "danger",
+};
+
+/**
  * Color is the colour of a select option.
  */
 export enum Color {
@@ -153,6 +171,60 @@ export enum Layout {
 };
 
 /**
+ * Move is one step a party takes on a task.
+ */
+export enum Move {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The moves.
+     *
+     * MoveAssign gives the task to someone, who has not taken it up.
+     */
+    MoveAssign = "assign",
+
+    /**
+     * MoveTake is the assignee starting on it.
+     */
+    MoveTake = "take",
+
+    /**
+     * MoveProgress is the assignee saying how it goes.
+     */
+    MoveProgress = "progress",
+
+    /**
+     * MoveWait is the assignee waiting on something outside.
+     */
+    MoveWait = "wait",
+
+    /**
+     * MoveAsk is the assignee needing someone's answer to go on. Its
+     * keeper takes back the questions a later change leaves behind, as
+     * [Task.Withdraws] says.
+     */
+    MoveAsk = "ask",
+
+    /**
+     * MoveReturn is the assignee giving it back, with the reason.
+     */
+    MoveReturn = "return",
+
+    /**
+     * MoveFinish is the task being done.
+     */
+    MoveFinish = "finish",
+
+    /**
+     * MoveReopen is a task that was done being delivered again.
+     */
+    MoveReopen = "reopen",
+};
+
+/**
  * Operator is how a condition compares a property with its value.
  */
 export enum Operator {
@@ -268,6 +340,66 @@ export interface SortKey {
     "property": PropertyID;
     "direction": Direction;
 }
+
+/**
+ * Stage is where a task stands for whoever looks at it: the five words
+ * the Inbox groups by. It is worked out from the page's values and kept
+ * nowhere.
+ */
+export enum Stage {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The stages, in the order the Inbox lists them.
+     *
+     * StageYours is a task whose turn is the viewer's.
+     */
+    StageYours = "yours",
+
+    /**
+     * StageDelivered is a task its assignee has not taken up.
+     */
+    StageDelivered = "delivered",
+
+    /**
+     * StageDoing is a task being done.
+     */
+    StageDoing = "doing",
+
+    /**
+     * StageWaiting is a task waiting on something or on someone else.
+     */
+    StageWaiting = "waiting",
+
+    /**
+     * StageDone is a task that is done.
+     */
+    StageDone = "done",
+};
+
+/**
+ * Status is the value of a status property.
+ */
+export enum Status {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The statuses, in their order. Waiting waits on something outside,
+     * and review on a person: a bot's item set to review tells its owner
+     * (ADR-0363 decision 10).
+     */
+    StatusPlanned = "planned",
+    StatusDoing = "doing",
+    StatusWaiting = "waiting",
+    StatusReview = "review",
+    StatusDone = "done",
+};
 
 /**
  * View is one way a page shows its children, kept on its sheet.

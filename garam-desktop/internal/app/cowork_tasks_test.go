@@ -1,0 +1,171 @@
+package app_test
+
+import (
+	"context"
+	"net/http"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/cowork"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+type ownerAndBots struct{}
+
+func (ownerAndBots) Resolve(_ context.Context, id string) (participant.Participant, error) {
+	kind := participant.KindBot
+	if id == participant.OwnerID {
+		kind = participant.KindPerson
+	}
+	return participant.Participant{ID: id, Kind: kind, Name: id}, nil
+}
+
+// orgTasks answers the organizations' lists with what it holds, or with
+// err, and notes the notices read. A call on one task is not expected.
+type orgTasks struct {
+	app.OrgTasks
+	list    document.TaskList
+	notices []document.TaskNotice
+	err     error
+	read    []string
+}
+
+func (o *orgTasks) MyOrgTasks(context.Context) (document.TaskList, error) { return o.list, o.err }
+
+func (o *orgTasks) MyOrgNotices(context.Context) ([]document.TaskNotice, error) {
+	return o.notices, o.err
+}
+
+func (o *orgTasks) ReadOrgNotice(_ context.Context, id string) error {
+	o.read = append(o.read, id)
+	return nil
+}
+
+func ownTasks(t *testing.T) *document.TaskService {
+	t.Helper()
+	at := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	now := func() time.Time { at = at.Add(time.Second); return at }
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, now)
+	require.NoError(t, err)
+	return document.NewTaskService(store, ownerAndBots{}, nil, now)
+}
+
+// askedOfOwner is a task a bot gave the owner with one question.
+func askedOfOwner(t *testing.T, own *document.TaskService) (document.Task, string) {
+	t.Helper()
+	task, err := own.Give(t.Context(), "bot", document.TaskDraft{
+		Title: "pick", Assignee: participant.OwnerID,
+		Ask: &document.TaskQuestionDraft{Text: "which?", Buttons: []document.TaskButton{{Label: "a", Kind: cowork.ButtonDefault}}},
+	})
+	require.NoError(t, err)
+	questions, err := own.Questions(t.Context(), participant.OwnerID, task.Page)
+	require.NoError(t, err)
+	require.Len(t, questions, 1)
+	return task, questions[0].ID
+}
+
+func TestCoworkTaskService_AQuestionTakesOneAnswerAndTheSecondIsToldTheFirst(t *testing.T) {
+	own := ownTasks(t)
+	task, question := askedOfOwner(t, own)
+	s := app.NewCoworkTaskService(own, &orgTasks{})
+
+	first, err := s.Answer(t.Context(), "", task.Page, question, document.TaskAnswerDraft{Words: "a"})
+	require.NoError(t, err)
+	second, err := s.Answer(t.Context(), "", task.Page, question, document.TaskAnswerDraft{Words: "b"})
+	require.NoError(t, err)
+
+	require.NotNil(t, first.Task)
+	require.NotNil(t, second.Settled)
+	require.NotNil(t, second.Settled.Answer)
+	assert.Equal(t, "a", second.Settled.Answer.Words)
+}
+
+func TestCoworkTaskService_ARefusalOfThePersonsOwnCarriesTheStatusTheAPIWouldAnswer(t *testing.T) {
+	s := app.NewCoworkTaskService(ownTasks(t), &orgTasks{})
+
+	_, err := s.Task(t.Context(), "", "gone")
+
+	var refused *document.Refused
+	require.ErrorAs(t, err, &refused)
+	assert.Equal(t, http.StatusNotFound, refused.Status)
+}
+
+func TestCoworkTaskService_InboxListsBothSpacesByStageAndSumsTheCounts(t *testing.T) {
+	own := ownTasks(t)
+	task, _ := askedOfOwner(t, own)
+	orgs := &orgTasks{list: document.TaskList{
+		Tasks:  []document.Task{{Org: "acme", Page: "w", Stage: cowork.StageWaiting}},
+		Counts: document.TaskCounts{Yours: 2, Waiting: 1},
+	}}
+
+	got, err := app.NewCoworkTaskService(own, orgs).Inbox(t.Context())
+
+	require.NoError(t, err)
+	require.Len(t, got.Tasks, 2)
+	assert.Equal(t, []string{task.Page, "w"}, []string{got.Tasks[0].Page, got.Tasks[1].Page})
+	assert.Equal(t, 3, got.Counts.Yours)
+	assert.False(t, got.OrgsUnread)
+}
+
+func TestCoworkTaskService_InboxShowsThePersonalPartWhenTheOrganizationsCannotBeRead(t *testing.T) {
+	cases := map[string]struct {
+		err    error
+		unread bool
+	}{
+		"offline":    {errorx.New(errorx.KindUnavailable, "no network"), true},
+		"no routes":  {&document.Refused{Status: http.StatusNotFound, Err: errorx.New(errorx.KindNotFound, "no route")}, true},
+		"signed out": {errorx.New(errorx.KindUnauthenticated, "signed out"), false},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			own := ownTasks(t)
+			askedOfOwner(t, own)
+
+			got, err := app.NewCoworkTaskService(own, &orgTasks{err: c.err}).Inbox(t.Context())
+
+			require.NoError(t, err)
+			assert.Len(t, got.Tasks, 1)
+			assert.Equal(t, c.unread, got.OrgsUnread)
+		})
+	}
+}
+
+func TestCoworkTaskService_ANoticeIsReadWhereItIsKept(t *testing.T) {
+	own := ownTasks(t)
+	orgs := &orgTasks{notices: []document.TaskNotice{{ID: "n1", Org: "acme", At: time.Now()}}}
+	s := app.NewCoworkTaskService(own, orgs)
+
+	got, err := s.Notices(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, s.ReadNotice(t.Context(), "acme", "n1"))
+
+	require.Len(t, got.Notices, 1)
+	assert.Equal(t, []string{"n1"}, orgs.read)
+}
+
+func TestCoworkTaskService_APCThatKeepsNoCoworkRefusesAPersonalTask(t *testing.T) {
+	s := app.NewCoworkTaskService(nil, &orgTasks{})
+
+	_, err := s.Create(t.Context(), "", document.TaskDraft{Title: "x"})
+
+	assert.Equal(t, errorx.KindUnimplemented, errorx.KindOf(err))
+}
+
+func TestCoworkUnsentService_RefusesADraftThatNamesNoPage(t *testing.T) {
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	s := app.NewCoworkUnsentService(store.Unsent())
+
+	err = s.KeepDraft("", []byte(`{"id":"d"}`))
+
+	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err))
+}

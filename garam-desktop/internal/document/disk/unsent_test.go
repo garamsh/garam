@@ -1,0 +1,86 @@
+package disk_test
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestUnsent_IsKeptApartForEachSpaceAndReadBackAfterReopening(t *testing.T) {
+	s, root := open(t)
+	u := s.Unsent()
+	require.NoError(t, u.KeepDraft("", "d1", "p", json.RawMessage(`{"id":"d1"}`)))
+	require.NoError(t, u.KeepDraft("acme", "d1", "p", json.RawMessage(`{"id":"d1","title":"theirs"}`)))
+	require.NoError(t, u.KeepReply("acme", "task p/1 a question", "on my way"))
+
+	again := reopen(t, root).Unsent()
+
+	own, err := again.Drafts("", "p")
+	require.NoError(t, err)
+	assert.Equal(t, []json.RawMessage{json.RawMessage(`{"id":"d1"}`)}, own)
+	reply, err := again.Reply("acme", "task p/1 a question")
+	require.NoError(t, err)
+	assert.Equal(t, "on my way", reply)
+	none, err := again.Reply("", "task p/1 a question")
+	require.NoError(t, err)
+	assert.Empty(t, none)
+}
+
+func TestUnsent_IsSealedOnDisk(t *testing.T) {
+	s, root := open(t)
+	require.NoError(t, s.Unsent().KeepReply("acme", "k", "a secret plan"))
+
+	require.NoError(t, filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		assert.NotContains(t, string(data), "a secret plan", path)
+		return err
+	}))
+}
+
+func TestUnsent_ForgettingOrganizationsKeepsThePersonsOwn(t *testing.T) {
+	s, _ := open(t)
+	u := s.Unsent()
+	require.NoError(t, u.KeepDraft("", "d1", "p", json.RawMessage(`{}`)))
+	require.NoError(t, u.KeepDraft("acme", "d2", "p", json.RawMessage(`{}`)))
+	require.NoError(t, u.KeepReply("", "a/b c", "mine"))
+	require.NoError(t, u.KeepReply("acme", "a/b c", "theirs"))
+
+	require.NoError(t, u.ForgetOrganizations())
+
+	own, err := u.Drafts("", "p")
+	require.NoError(t, err)
+	assert.Len(t, own, 1)
+	theirs, err := u.Drafts("acme", "p")
+	require.NoError(t, err)
+	assert.Empty(t, theirs)
+	mine, err := u.Reply("", "a/b c")
+	require.NoError(t, err)
+	assert.Equal(t, "mine", mine)
+	gone, err := u.Reply("acme", "a/b c")
+	require.NoError(t, err)
+	assert.Empty(t, gone)
+}
+
+func TestUnsent_DropForgetsOne(t *testing.T) {
+	s, _ := open(t)
+	u := s.Unsent()
+	require.NoError(t, u.KeepDraft("", "d1", "p", json.RawMessage(`{}`)))
+	require.NoError(t, u.KeepReply("", "k", "text"))
+
+	require.NoError(t, u.DropDraft("", "d1"))
+	require.NoError(t, u.DropReply("", "k"))
+
+	drafts, err := u.Drafts("", "p")
+	require.NoError(t, err)
+	assert.Empty(t, drafts)
+	reply, err := u.Reply("", "k")
+	require.NoError(t, err)
+	assert.Empty(t, reply)
+}

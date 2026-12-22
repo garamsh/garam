@@ -865,6 +865,29 @@ export interface StopAnswer {
 }
 
 /**
+ * TaskInbox is the tasks that name the person, of every space, in the
+ * order they are listed (ADR-0377 decision 18).
+ */
+export interface TaskInbox {
+    "tasks": document$0.Task[] | null;
+    "counts": document$0.TaskCounts;
+
+    /**
+     * OrgsUnread says the organizations' part could not be read, so the
+     * list holds the personal tasks alone.
+     */
+    "orgsUnread": boolean;
+}
+
+/**
+ * TaskNoticeInbox is what changes tell the person, of every space.
+ */
+export interface TaskNoticeInbox {
+    "notices": document$0.TaskNotice[] | null;
+    "orgsUnread": boolean;
+}
+
+/**
  * Update is what a check found.
  */
 export interface Update {

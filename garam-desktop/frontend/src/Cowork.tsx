@@ -35,7 +35,7 @@ import { AgendaCards } from "./CoworkAgenda";
 import { Memory, Trash } from "./CoworkDesk";
 import { follows, PageScreen } from "./CoworkPageScreen";
 import { TypePicker } from "./CoworkPicker";
-import { coworkPort, type Port } from "./coworkPort";
+import { coworkPort, isTask, type Port } from "./coworkPort";
 import { useLanguage, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { RowsLoading } from "./Loading";
@@ -44,6 +44,7 @@ import { message } from "./message";
 import { Toast, type Undoable } from "./Toast";
 import type { Core } from "./place";
 import { useRead } from "./useRead";
+import { useTaskEnv } from "./useTaskEnv";
 
 type Place =
   | { at: "home" }
@@ -168,9 +169,11 @@ export const strandedCowork = (
 // Forgets what the organizations' Cowork holds: nobody is signed in to
 // write it.
 export const dropCowork = (core: CoworkCore) => {
-  // The shared screens hold what was typed and not sent; this app keeps
-  // none of it anywhere else.
+  // What was typed and not sent is held by the shared screens and kept
+  // on this PC by the core. One the core could not forget is shown to
+  // nobody else: it is kept by the account that wrote it.
   forgetUnsent();
+  void core.tasks?.forgetUnsent().catch(() => undefined);
   for (const [key, one] of keptOn(core))
     if (one.account !== "") {
       dropAll(one.port);
@@ -338,6 +341,10 @@ function SpaceCowork({
   const pinned = (pins.data ?? []).flatMap((id) =>
     pages[id] ? [pages[id]] : [],
   );
+  // The tree and the choice of a page to link leave tasks out.
+  const plain = Object.fromEntries(
+    Object.entries(pages).filter(([, p]) => !isTask(p)),
+  );
   // The node TypePicker makes a room, a schedule or a to-do in.
   const into = currentNode?.path ?? "";
 
@@ -356,6 +363,11 @@ function SpaceCowork({
         name: r.org ? `${r.name} · ${r.org}` : r.name,
         bot: r.bot,
       });
+  // One port for the space's life: the shared screens read it again as
+  // it changes.
+  const open = useRef<(page: string) => void>(() => {});
+  open.current = go;
+  const tasks = useTaskEnv(core, space, open, port.getPage);
   const env: CoworkEnv = {
     // Only what a browser or a mail program takes leaves the app.
     openExternal: (url) => {
@@ -373,6 +385,7 @@ function SpaceCowork({
     viewer,
     // What is typed and not sent is kept by these two.
     signedIn: { person: owner || OWNER, org: space },
+    tasks,
     people: [...named.values()],
     teams: [],
     find: port,
@@ -453,7 +466,7 @@ function SpaceCowork({
             </section>
           )}
           <PageTree
-            pages={pages}
+            pages={plain}
             current={current}
             roleOn={(p) => (port.stored(p.id)?.role as never) ?? null}
             rules={{ owner: space === "" ? OWNER : "", orgDefault: "edit" }}
@@ -588,7 +601,7 @@ function SpaceCowork({
       <Palette
         pages={{
           ...Object.fromEntries(trashedPages.map((p) => [p.id, p])),
-          ...pages,
+          ...(palette?.pick ? plain : pages),
         }}
         open={!!palette}
         picking={!!palette?.pick}

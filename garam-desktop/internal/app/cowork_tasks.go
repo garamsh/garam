@@ -1,0 +1,286 @@
+package app
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/cowork"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// OrgTasks is the organizations' tasks as the signed-in person reads and
+// moves them.
+type OrgTasks interface {
+	OrgPageTasks(ctx context.Context, org, page string) ([]document.Task, error)
+	OrgTask(ctx context.Context, org, page string) (document.Task, error)
+	OrgQuestions(ctx context.Context, org, page string) ([]document.TaskQuestion, error)
+	OrgCreateTask(ctx context.Context, org string, d document.TaskDraft) (document.Task, error)
+	OrgMoveTask(ctx context.Context, org, page string, d document.TaskMoveDraft) (document.Task, error)
+	OrgAnswer(ctx context.Context, org, page, question string, d document.TaskAnswerDraft) (document.TaskAnswered, error)
+	OrgWithdraw(ctx context.Context, org, page, question string) (document.Task, error)
+	MyOrgTasks(ctx context.Context) (document.TaskList, error)
+	MyOrgDoneTasks(ctx context.Context) ([]document.Task, error)
+	MyOrgNotices(ctx context.Context) ([]document.TaskNotice, error)
+	ReadOrgNotice(ctx context.Context, id string) error
+}
+
+// orgListWait bounds how long a list waits for the organizations before
+// it answers the personal part alone.
+const orgListWait = 10 * time.Second
+
+// errNoCowork refuses a task of the personal Cowork on a PC that keeps
+// none.
+var errNoCowork = errorx.New(errorx.KindUnimplemented, "this PC keeps no Cowork")
+
+// CoworkTaskService is what the page's task port and Inbox call: the
+// tasks of the person's own space, whose ID is empty, or of an
+// organization. The person is the owner in their own space.
+type CoworkTaskService struct {
+	own  *document.TaskService
+	orgs OrgTasks
+}
+
+// NewCoworkTaskService returns the service over both spaces' tasks. own
+// is nil on a PC that keeps no Cowork.
+func NewCoworkTaskService(own *document.TaskService, orgs OrgTasks) *CoworkTaskService {
+	return &CoworkTaskService{own: own, orgs: orgs}
+}
+
+// TaskInbox is the tasks that name the person, of every space, in the
+// order they are listed (ADR-0377 decision 18).
+type TaskInbox struct {
+	Tasks  []document.Task     `json:"tasks"`
+	Counts document.TaskCounts `json:"counts"`
+	// OrgsUnread says the organizations' part could not be read, so the
+	// list holds the personal tasks alone.
+	OrgsUnread bool `json:"orgsUnread"`
+}
+
+// TaskNoticeInbox is what changes tell the person, of every space.
+type TaskNoticeInbox struct {
+	Notices    []document.TaskNotice `json:"notices"`
+	OrgsUnread bool                  `json:"orgsUnread"`
+}
+
+// refusedOwn gives a refusal of the personal Cowork the status the
+// platform answers it with.
+func refusedOwn(err error) error {
+	var status int
+	switch errorx.KindOf(err) {
+	case errorx.KindInvalidArgument:
+		status = http.StatusBadRequest
+	case errorx.KindPermissionDenied:
+		status = http.StatusForbidden
+	case errorx.KindNotFound:
+		status = http.StatusNotFound
+	case errorx.KindAlreadyExists, errorx.KindFailedPrecondition:
+		status = http.StatusConflict
+	default:
+		return err
+	}
+	return &document.Refused{Status: status, Err: err}
+}
+
+// mine runs a call on the personal Cowork's tasks.
+func mine[T any](s *CoworkTaskService, call func(*document.TaskService) (T, error)) (T, error) {
+	if s.own == nil {
+		var none T
+		return none, errNoCowork
+	}
+	out, err := call(s.own)
+	if err != nil {
+		return out, refusedOwn(err)
+	}
+	return out, nil
+}
+
+// PageTasks answers the tasks the body of the page draws a line for.
+func (s *CoworkTaskService) PageTasks(ctx context.Context, space, page string) ([]document.Task, error) {
+	if space != "" {
+		return s.orgs.OrgPageTasks(ctx, space, page)
+	}
+	return mine(s, func(own *document.TaskService) ([]document.Task, error) {
+		return own.PageTasks(ctx, participant.OwnerID, page)
+	})
+}
+
+// Task answers the task at page.
+func (s *CoworkTaskService) Task(ctx context.Context, space, page string) (document.Task, error) {
+	if space != "" {
+		return s.orgs.OrgTask(ctx, space, page)
+	}
+	return mine(s, func(own *document.TaskService) (document.Task, error) {
+		return own.Task(ctx, participant.OwnerID, page)
+	})
+}
+
+// Questions answers every question of the page.
+func (s *CoworkTaskService) Questions(ctx context.Context, space, page string) ([]document.TaskQuestion, error) {
+	if space != "" {
+		return s.orgs.OrgQuestions(ctx, space, page)
+	}
+	return mine(s, func(own *document.TaskService) ([]document.TaskQuestion, error) {
+		return own.Questions(ctx, participant.OwnerID, page)
+	})
+}
+
+// Create makes a task.
+func (s *CoworkTaskService) Create(ctx context.Context, space string, d document.TaskDraft) (document.Task, error) {
+	if space != "" {
+		return s.orgs.OrgCreateTask(ctx, space, d)
+	}
+	return mine(s, func(own *document.TaskService) (document.Task, error) {
+		return own.Give(ctx, participant.OwnerID, d)
+	})
+}
+
+// Move makes one move on the task at page.
+func (s *CoworkTaskService) Move(ctx context.Context, space, page string, d document.TaskMoveDraft) (document.Task, error) {
+	if space != "" {
+		return s.orgs.OrgMoveTask(ctx, space, page, d)
+	}
+	return mine(s, func(own *document.TaskService) (document.Task, error) {
+		return own.Move(ctx, participant.OwnerID, page, d)
+	})
+}
+
+// Answer answers a question. One that takes no answer any more is
+// answered as it stands. It runs nothing and wakes no bot.
+func (s *CoworkTaskService) Answer(ctx context.Context, space, page, question string, d document.TaskAnswerDraft) (document.TaskAnswered, error) {
+	if space != "" {
+		return s.orgs.OrgAnswer(ctx, space, page, question, d)
+	}
+	return mine(s, func(own *document.TaskService) (document.TaskAnswered, error) {
+		standing, err := own.Answer(ctx, participant.OwnerID, page, question, d)
+		if errors.Is(err, document.ErrAnswered) || errors.Is(err, document.ErrQuestionWithdrawn) {
+			return document.TaskAnswered{Settled: &standing}, nil
+		}
+		if err != nil {
+			return document.TaskAnswered{}, err
+		}
+		task, err := own.Task(ctx, participant.OwnerID, page)
+		return document.TaskAnswered{Task: &task}, err
+	})
+}
+
+// Withdraw takes back a question the person asked.
+func (s *CoworkTaskService) Withdraw(ctx context.Context, space, page, question string) (document.Task, error) {
+	if space != "" {
+		return s.orgs.OrgWithdraw(ctx, space, page, question)
+	}
+	return mine(s, func(own *document.TaskService) (document.Task, error) {
+		return own.Withdraw(ctx, participant.OwnerID, page, question)
+	})
+}
+
+// orgsUnread says whether a failed read of the organizations leaves
+// their part unread. Signed out, there is no organization to read.
+func orgsUnread(err error) bool {
+	return err != nil && errorx.KindOf(err) != errorx.KindUnauthenticated
+}
+
+// Inbox answers the open tasks that name the person.
+func (s *CoworkTaskService) Inbox(ctx context.Context) (TaskInbox, error) {
+	own := document.TaskList{}
+	if s.own != nil {
+		var err error
+		if own, err = s.own.Tasks(ctx, participant.OwnerID); err != nil {
+			return TaskInbox{}, refusedOwn(err)
+		}
+	}
+	waiting, cancel := context.WithTimeout(ctx, orgListWait)
+	defer cancel()
+	orgs, err := s.orgs.MyOrgTasks(waiting)
+	if err != nil {
+		orgs = document.TaskList{}
+	}
+	out := TaskInbox{
+		Tasks:      append(append([]document.Task{}, own.Tasks...), orgs.Tasks...),
+		OrgsUnread: orgsUnread(err),
+		Counts: document.TaskCounts{
+			Yours:     own.Counts.Yours + orgs.Counts.Yours,
+			Delivered: own.Counts.Delivered + orgs.Counts.Delivered,
+			Doing:     own.Counts.Doing + orgs.Counts.Doing,
+			Waiting:   own.Counts.Waiting + orgs.Counts.Waiting,
+			Done:      own.Counts.Done + orgs.Counts.Done,
+		},
+	}
+	slices.SortStableFunc(out.Tasks, func(a, b document.Task) int {
+		return cmp.Or(
+			cmp.Compare(slices.Index(cowork.Stages, a.Stage), slices.Index(cowork.Stages, b.Stage)),
+			b.Last.At.Compare(a.Last.At), strings.Compare(a.Page, b.Page))
+	})
+	return out, nil
+}
+
+// Done answers the done tasks that name the person, the latest done
+// first.
+func (s *CoworkTaskService) Done(ctx context.Context) (TaskInbox, error) {
+	var own []document.Task
+	if s.own != nil {
+		var err error
+		if own, err = s.own.DoneTasks(ctx, participant.OwnerID); err != nil {
+			return TaskInbox{}, refusedOwn(err)
+		}
+	}
+	waiting, cancel := context.WithTimeout(ctx, orgListWait)
+	defer cancel()
+	orgs, err := s.orgs.MyOrgDoneTasks(waiting)
+	if err != nil {
+		orgs = nil
+	}
+	out := TaskInbox{Tasks: append(append([]document.Task{}, own...), orgs...), OrgsUnread: orgsUnread(err)}
+	at := func(t document.Task) time.Time {
+		if t.DoneAt == nil {
+			return time.Time{}
+		}
+		return *t.DoneAt
+	}
+	slices.SortStableFunc(out.Tasks, func(a, b document.Task) int {
+		return cmp.Or(at(b).Compare(at(a)), strings.Compare(a.Page, b.Page))
+	})
+	return out, nil
+}
+
+// Notices answers what changes tell the person, the latest first.
+func (s *CoworkTaskService) Notices(ctx context.Context) (TaskNoticeInbox, error) {
+	var own []document.TaskNotice
+	if s.own != nil {
+		var err error
+		if own, err = s.own.Notices(ctx, participant.OwnerID); err != nil {
+			return TaskNoticeInbox{}, refusedOwn(err)
+		}
+	}
+	waiting, cancel := context.WithTimeout(ctx, orgListWait)
+	defer cancel()
+	orgs, err := s.orgs.MyOrgNotices(waiting)
+	if err != nil {
+		orgs = nil
+	}
+	out := TaskNoticeInbox{
+		Notices: append(append([]document.TaskNotice{}, own...), orgs...), OrgsUnread: orgsUnread(err),
+	}
+	slices.SortStableFunc(out.Notices, func(a, b document.TaskNotice) int {
+		return cmp.Or(b.At.Compare(a.At), strings.Compare(a.ID, b.ID))
+	})
+	return out, nil
+}
+
+// ReadNotice marks a notice read; org is empty for one of the personal
+// Cowork.
+func (s *CoworkTaskService) ReadNotice(ctx context.Context, org, id string) error {
+	if org != "" {
+		return s.orgs.ReadOrgNotice(ctx, id)
+	}
+	_, err := mine(s, func(own *document.TaskService) (struct{}, error) {
+		return struct{}{}, own.ReadNotices(ctx, participant.OwnerID, []string{id}, "")
+	})
+	return err
+}

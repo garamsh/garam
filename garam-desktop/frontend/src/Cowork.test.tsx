@@ -22,6 +22,7 @@ import {
 import { LanguageProvider } from "./i18n";
 import { stubCore } from "./stubCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
+import { taskCalls } from "./tasks";
 
 afterEach(() => {
   cleanup();
@@ -456,9 +457,15 @@ test("a to-do changed under its screen is read again and saved over that", async
 });
 
 test("leaving the account drops what was typed there and not sent", () => {
-  dropCowork({ coworkSpace: () => fakeCowork([]) });
+  const forget = vi.fn(() => Promise.resolve());
+
+  dropCowork({
+    coworkSpace: () => fakeCowork([]),
+    tasks: { ...taskCalls, forgetUnsent: forget },
+  });
 
   expect(forgetUnsent).toHaveBeenCalled();
+  expect(forget).toHaveBeenCalled();
 });
 
 test("a schedule's attendees and room are changed on its screen", async () => {

@@ -12,6 +12,8 @@ import * as CoworkPageService from "./coworkpageservice.js";
 import * as CoworkRoomService from "./coworkroomservice.js";
 import * as CoworkService from "./coworkservice.js";
 import * as CoworkShareService from "./coworkshareservice.js";
+import * as CoworkTaskService from "./coworktaskservice.js";
+import * as CoworkUnsentService from "./coworkunsentservice.js";
 import * as DaemonService from "./daemonservice.js";
 import * as DocumentAskService from "./documentaskservice.js";
 import * as DocumentService from "./documentservice.js";
@@ -48,6 +50,8 @@ export {
     CoworkRoomService,
     CoworkService,
     CoworkShareService,
+    CoworkTaskService,
+    CoworkUnsentService,
     DaemonService,
     DocumentAskService,
     DocumentService,
@@ -115,5 +119,7 @@ export type {
     SecretAnswer,
     Sender,
     StopAnswer,
+    TaskInbox,
+    TaskNoticeInbox,
     Update
 } from "./models.js";

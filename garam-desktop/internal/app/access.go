@@ -16,8 +16,8 @@ const NoticeEvent = "botaccess:notice"
 // EndedEvent is the event the page shows that a registration ended on.
 const EndedEvent = "registeredbot:ended"
 
-// EndedNotice is what the page says of an ended registration: the bot is
-// gone from this PC and what it built belongs to the organization.
+// EndedNotice is what the page says of an ended registration, whoever
+// ended it: the bot is paused and stays on this PC.
 type EndedNotice struct {
 	Organization string `json:"organization"`
 	Name         string `json:"name"`

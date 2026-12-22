@@ -20,15 +20,19 @@ type Hub interface {
 	Contain(ctx context.Context, bot string) error
 	// Untag takes the tag away; the bot, its chats and its memory stay.
 	Untag(ctx context.Context, organization, bot string) error
-	// Remove stops the bot at once and deletes it from this PC, so it
-	// can no longer run. Its chats and mail stay as the record.
+	// Halt stops the bot at once. The bot stays, for its owner to start
+	// or delete.
+	Halt(ctx context.Context, bot string) error
+	// Release lifts what the organization had placed on the bot.
+	Release(ctx context.Context, bot string) error
+	// Remove deletes a bot just made whose registration could not keep
+	// it, so that no record-less bot is left.
 	Remove(ctx context.Context, bot string) error
 	// Isolation says how bot is isolated on this PC now, isolated or
 	// on_this_pc.
 	Isolation(ctx context.Context, bot string) (string, error)
 	// Ended tells the owner that the registration of the bot named name
-	// with organization ended and the bot is gone, and that what it
-	// built belongs to the organization.
+	// with organization ended.
 	Ended(ctx context.Context, organization, name string)
 	// Correspondent answers the participant that stands for the
 	// organization's members in bot's inbox, kept if it is not.

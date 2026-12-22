@@ -32,8 +32,7 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 		return err
 	}
 	// Asked before the tools are read, so a read that lands between the two is not missed.
-	unread := t.place.Controllers != nil && len(c.declared.ControllerTools) > 0 &&
-		t.place.Controllers.Unread(ctx, c.bot, c.declared.UID, c.declared.ControllerTools)
+	unread := t.place.Controllers != nil && t.place.Controllers.Unread(ctx, c.bot, c.declared.UID)
 	tools, err := s.toolsOf(ctx, c, t)
 	if err != nil {
 		return err

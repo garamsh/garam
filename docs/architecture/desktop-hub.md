@@ -804,7 +804,11 @@ hub decides is how a bot reaches them:
 - **A bot works tasks through the nine tools of `bot/api/tasktool`**
   (ADR 0377 decisions 5 and 13), which holds their names, schemas, calls
   and the form of an answer, so that a cluster's connector serves the
-  same ones. `bottool.PersonalTasks` answers them from
+  same ones. The list the desktop puts on each bot's `hub` carries the
+  same package's words on who the bot is, and is put again where a name
+  or a role changes
+  ([ADR 0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)).
+  `bottool.PersonalTasks` answers them from
   `document.TaskService` and `account.BotTasks` from the platform, with
   a delegated token for `iam:document.read` to list, read and answer,
   `iam:document.write` for the rest, and `iam:message.send` beside it
@@ -1009,9 +1013,25 @@ hub decides is how a bot reaches them:
   `RegisteredBots` speaks to garam, with the owner's session for the
   handshake (and for telling the organization how the bot is isolated
   when that changes) and the bot's delegated token for mail and the trace.
-  Ending a registration, by either side, removes the bot from this PC
-  and tells the owner on screen (`registeredbot:ended`); it never
-  becomes a personal bot, and what it built belongs to the organization.
+  Ending a registration, by either side or by leaving the
+  organization, deletes nothing (part of ADR-0394 decision 14,
+  [#3331](https://github.com/garamsh/garam/pull/3331)). The bot is
+  stopped, its app connections, tool forbid and egress narrowing are
+  lifted, and it stays on this PC with its memory, files and chats until
+  its owner deletes it; its owner alone talks with it, and it never
+  becomes a personal bot. It is stopped once (`halted`): while a later
+  step of the end fails and is repeated, a bot its owner started again
+  runs on. A sync, an end and a leave run one at a time, and each round
+  of the egress narrowing lifts what an ended bot still carries, so one
+  that finished after the end does not stay. The screen tells the owner
+  (`registeredbot:ended`) and the bot list marks it as disconnected from
+  the organization; neither says who ended it, which no answer tells.
+  Only an answer that says the registration ended does this: a read
+  that answers `ended`, or a 410 whose body says
+  `registration_state: "ended"`. Any other answer, a 404 included,
+  changes nothing. An ended registration is not read again, so the part
+  of the decision that connects a bot again on a later answer is not
+  built.
   A registered bot is served the messaging, board and Cowork tools alone
   (`bottool.Restricted`, a required argument of `bottool.NewService`; its list holds those tools alone).
 - A registered bot uses its organization's app connections through

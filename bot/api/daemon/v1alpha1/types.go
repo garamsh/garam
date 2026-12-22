@@ -350,6 +350,9 @@ type Tool struct {
 // ToolList is the body of a tool list's PUT and its answer (TOOLS-1, TOOLS-3).
 type ToolList struct {
 	Tools []Tool `json:"tools"`
+	// Instructions is what the Bot's harness is told of the entry, as its MCP server's instructions
+	// (TOOLS-6). Since 0.27.0.
+	Instructions string `json:"instructions,omitempty"`
 }
 
 // ToolCall is one call a Bot's harness made, held for the client (CALL-1).

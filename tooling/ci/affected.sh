@@ -15,8 +15,13 @@
 # a promotion into the branch releases are cut from runs them all.
 # AFFECTED_OUTPUT, when set, names a file the selection is appended to
 # as `ci=` and `suites=` lines, each a JSON list of the selected
-# modules defining that verb, in the form GitHub Actions reads from
-# $GITHUB_OUTPUT.
+# modules defining that verb, and a `package=` line, true or false, in
+# the form GitHub Actions reads from $GITHUB_OUTPUT.
+#
+# `package` says whether the package jobs have to run (ADR-0392). They
+# run unless every changed file is one known to reach no package:
+# documents, tests and test data. A file not known to be one of those
+# counts as an input. AFFECTED_EVERY packages whatever changed.
 
 set -eu
 
@@ -110,8 +115,20 @@ root_file() {
 	return 1
 }
 
+# What no package is built from or checked by. A `*` of `case` matches
+# across folders.
+reaches_no_package() {
+	case $1 in
+	docs/* | *.md) return 0 ;;
+	*_test.go | *.test.ts | *.test.tsx) return 0 ;;
+	testdata/* | */testdata/*) return 0 ;;
+	esac
+	return 1
+}
+
 # selected holds "module<TAB>reason" lines, in the order chosen.
 selected=''
+package=''
 tab="$(printf '\t')"
 is_selected() { printf '%s\n' "$selected" | cut -f1 | grep -qxF "$1"; }
 select_module() { is_selected "$1" || selected="$selected$1$tab$2
@@ -120,13 +137,15 @@ select_module() { is_selected "$1" || selected="$selected$1$tab$2
 if test -n "${AFFECTED_EVERY:-}"; then
 	for m in $modules; do select_module "$m" "$AFFECTED_EVERY"; done
 	echo "affected: every module — $AFFECTED_EVERY"
+	package=$AFFECTED_EVERY
 else
 	mergebase="$(git merge-base "$base" HEAD)" || fail "git found no merge base of $base and HEAD"
-	files="$(git diff --name-only "$mergebase" --)"
+	files="$(git diff --name-only --no-renames "$mergebase" --)"
 	nfiles="$(printf '%s' "$files" | grep -c '' || true)"
 	echo "affected: $nfiles files changed since $base (merge base $(printf '%.12s' "$mergebase")), read by git diff against the working tree"
 	outside=''
 	for f in $files; do
+		if test -z "$package" && ! reaches_no_package "$f"; then package="changed ($f)"; fi
 		if root_file "$f"; then
 			for m in $modules; do select_module "$m" "root file $f"; done
 			continue
@@ -143,9 +162,15 @@ else
 		m="$(module_of "$f")"
 		if test -n "$m"; then
 			select_module "$m" "changed ($f)"
-		else
-			outside="$outside $f"
+			continue
 		fi
+		# Outside every module, only documents and bot/, which has its
+		# own workflows, are known to need none here. Any other file
+		# selects them all.
+		case $f in
+		docs/* | *.md | bot/*) outside="$outside $f" ;;
+		*) for n in $modules; do select_module "$n" "unknown file $f"; done ;;
+		esac
 	done
 	test -z "$outside" || echo "affected: in no module, so selecting none:$outside"
 
@@ -174,7 +199,15 @@ for m in $modules; do
 	grep -q '^suites:' "$m/Makefile" && suites="$suites,\"$m\""
 done
 
+packaged=false
+if test -n "$package"; then
+	packaged=true
+	echo "affected: package — $package"
+else
+	echo 'affected: no package — only documents, tests or test data changed'
+fi
+
 if test -n "${AFFECTED_OUTPUT:-}"; then
-	printf 'ci=[%s]\nsuites=[%s]\n' "${ci#,}" "${suites#,}" >> "$AFFECTED_OUTPUT"
+	printf 'ci=[%s]\nsuites=[%s]\npackage=%s\n' "${ci#,}" "${suites#,}" "$packaged" >> "$AFFECTED_OUTPUT"
 	echo "affected: ci=[${ci#,}] suites=[${suites#,}] written to $AFFECTED_OUTPUT"
 fi

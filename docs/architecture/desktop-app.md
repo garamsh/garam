@@ -774,7 +774,7 @@ keyring, and calls the connectors' servers itself.
   per-page key derived from a 32-byte space key that the Secret Service
   keychain holds as `cowork-space-key/1`, the page ID, column and number
   bound in) in a file named by its ID alone: a page, each of its
-  versions, a file node's bytes, a chat room's log, the share state
+  versions, a file's pieces, a chat room's log, the share state
   and the tasks held for the owner.
   No title, body, property or link is in a file or a file name. At the
   first start the markdown tree of ADR-0290 is read, sealed, read back
@@ -796,14 +796,29 @@ keyring, and calls the connectors' servers itself.
   those onto IDs is unbuilt
   ([ADR-0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md),
   which supersedes ADR-0290).
-- The core serves a Cowork file's bytes on its own port of `127.0.0.1`
+- A file page's screens reach its bytes through one `FilePort`, which
+  the desktop answers with bound calls and addresses of the core's own
+  port ([ADR-0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)).
+  The personal space keeps a file of up to 500 MiB beside its pages, in
+  pieces of 4 MiB sealed under a key of the file's own, which the page
+  holds; a version names the file it had, and a `<id>.file.cw` of an
+  earlier release is read as it is until the file is replaced. An upload
+  is refused where the disk has no room for it, one nothing was sent to
+  for 24 hours is removed, and the next start removes what a stopped
+  run left unfinished. A locked Cowork reads and writes no file. An organization's files stay on garam, and
+  the core relays their parts and ranges with the person's session. A
+  shared personal page's copy gets no file: the line names it as a file
+  on the owner's PC.
+- The core serves those bytes on its own port of `127.0.0.1`
   (`internal/fileserve`), an origin that is not the app's, at unguessable
-  addresses: one to read by range, open to the app's origin alone; one
-  to draw an HTML or SVG file, whose answer carries a policy that lets
-  its script run and reach no address; one to take a file's bytes. A
-  frame of the app reaches no bound call: a runtime call needs a key
-  the core hands the top page as it loads, and the page's `frame-src`
-  is the file port alone. No screen mints an address yet.
+  addresses that lapse: one to read by range, open to the app's origin
+  alone; one to draw an HTML or SVG file, whose answer carries a policy
+  that lets its script run and reach no address; one to take a part's
+  bytes, one `PUT` at a time. Signing out ends every address of the
+  organizations, and a file that is deleted, locked or no longer shared
+  answers no more. A frame of the app reaches no bound call: a runtime
+  call needs a key the core hands the top page as it loads, and the
+  page's `frame-src` is the file port alone.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
   lines in the file `a/b` beside its node file; its members are the
   person and the bots they run. The room screen draws the talk and,

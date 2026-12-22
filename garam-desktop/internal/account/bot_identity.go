@@ -134,7 +134,7 @@ func (p RegisteredBots) DeletePersonalBot(ctx context.Context, grn string) error
 	if err != nil {
 		return err
 	}
-	deleted, err := api.DeletePersonalBotWithResponse(ctx, slug)
+	deleted, err := api.DeletePersonalBotWithResponse(ctx, slug, nil)
 	if err != nil {
 		return errorx.Wrap(err, "delete the personal bot", errorx.KindUnavailable)
 	}

@@ -169,6 +169,8 @@ From here, bots your organization places on this cluster in garam appear as `Bot
      --namespace garam-system --values values.yaml --wait
    ```
 
+Changing `workspaces.agentSandbox.dataVolume` moves no files. A Sandbox made under the old value keeps running, and an acquire that would replace its workload is refused, so copy its files out, delete the Sandbox and copy them into the new one.
+
 Where `workspaces.agentSandbox.dataVolume` is `none`, an upgrade that changes the workspace image or the workspace helper image empties each bot's `/workspace`. On mvmd, set `dataVolume` to `none` rather than `claim`: mvmd ignores a PersistentVolumeClaim with no error (garamsh/mica#833), so the files are written to the VM's disk and go with the VM.
 
 The cluster keeps its key: the chart never rewrites the identity Secret. The connector is replaced, not rolled, so the live tunnel drops for a moment while bots keep running.

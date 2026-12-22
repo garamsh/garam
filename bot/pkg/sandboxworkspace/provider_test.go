@@ -2,6 +2,7 @@ package sandboxworkspace
 
 import (
 	"errors"
+	"fmt"
 	"net/netip"
 	"strings"
 	"testing"
@@ -380,6 +381,36 @@ func TestCreate_ReplacesTheWorkloadThroughASuspendAndKeepsTheClaim(t *testing.T)
 	sandbox := f.sandbox(t, "ws")
 	assert.Equal(t, modeRunning, modeOf(sandbox))
 	assert.Equal(t, map[string]string{"bot.garam.sh/owner": "u2", labelWorkspace: "ws"}, sandbox.GetLabels())
+}
+
+func TestCreate_AReplaceAcrossDataVolumesIsRefusedAndTheSandboxIsLeftAsItIs(t *testing.T) {
+	next := testSpec()
+	next.Image = "registry.example/next@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+	for _, tc := range []struct{ made, set DataVolume }{
+		{made: DataVolumeNone, set: DataVolumeClaim},
+		{made: DataVolumeClaim, set: DataVolumeNone},
+	} {
+		p, f := newTestProvider(t)
+		p.cfg.DataVolume = tc.made
+		_, _, err := p.Create(t.Context(), "ws", testSpec())
+		require.NoError(t, err)
+		before, pod := f.sandbox(t, "ws"), f.pods["ws"]
+		p.cfg.DataVolume = tc.set
+
+		_, _, err = p.Create(t.Context(), "ws", testSpec())
+		require.NoError(t, err, "%s to %s: the same spec is the same workspace, which keeps running", tc.made, tc.set)
+		_, _, err = p.Create(t.Context(), "ws", next)
+		require.ErrorIs(t, err, v1alpha1.ErrUnsupported, "%s to %s", tc.made, tc.set)
+		assert.ErrorContains(t, err, fmt.Sprintf("set data volume %q back", tc.made))
+		assert.Equal(t, before, f.sandbox(t, "ws"), "%s to %s: the Sandbox is not written", tc.made, tc.set)
+		assert.Same(t, pod, f.pods["ws"], "%s to %s: its Pod is not ended", tc.made, tc.set)
+
+		// Control: with the data volume set back, the same spec replaces the workload.
+		p.cfg.DataVolume = tc.made
+		_, _, err = p.Create(t.Context(), "ws", next)
+		require.NoError(t, err)
+		assert.Equal(t, next.Image, f.pods["ws"].image)
+	}
 }
 
 // The claim is collected with its Sandbox, so what keeps a workspace's files is that nothing but

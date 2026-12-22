@@ -144,5 +144,6 @@ export type Word =
   | "lineUnit"
   | "undo"
   | "historyNone"
+  | "errand.wrote"
   | `history.${"new" | "changed" | "gone" | "restored" | "for" | "fold" | "unfold" | "working" | "name" | "namePlaceholder" | "restoreTree" | "revertAuthor" | "restoredToast" | "revertedToast"}`
   | "restoreVersion";

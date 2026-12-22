@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -75,20 +76,21 @@ type identity struct {
 	// off holds the GRNs switched off and removed the GRNs deleted.
 	off     map[string]bool
 	removed []string
+	// unnamed are the names whose record names no PC, as one of before.
+	unnamed map[string]bool
 	failOn  string
+	// keeps is why garam deletes no record though it is reached.
+	keeps error
+	// second are the records garam holds beside held, and readsNoPC is a
+	// garam that says whose PC no record is of.
+	second    []account.PersonalBot
+	readsNoPC bool
 	// down is why garam is not reached or the person is signed out: every
 	// call to garam answers it. serial gives each declaration a GRN of
 	// its own, as garam does.
 	down     error
 	serial   int
 	exchange func() (account.BotToken, error)
-}
-
-func (i *identity) PersonalBotGRNs(context.Context) (map[string]string, error) {
-	if i.down != nil {
-		return nil, i.down
-	}
-	return i.held, nil
 }
 
 func (i *identity) DeclarePersonalBot(_ context.Context, name string) (string, error) {
@@ -99,6 +101,10 @@ func (i *identity) DeclarePersonalBot(_ context.Context, name string) (string, e
 		return "", errors.New("garam.sh did not answer")
 	}
 	i.declared = append(i.declared, name)
+	delete(i.unnamed, name)
+	if held, ok := i.held[name]; ok {
+		return held, nil
+	}
 	i.held[name] = "grn:root/iam/bot/" + name
 	if i.serial > 0 {
 		i.serial++
@@ -113,16 +119,28 @@ func (i *identity) PersonalBots(context.Context) ([]account.PersonalBot, error) 
 	}
 	var bots []account.PersonalBot
 	for _, name := range slices.Sorted(maps.Keys(i.held)) {
-		bots = append(bots, account.PersonalBot{Name: name, GRN: i.held[name], Off: i.off[i.held[name]]})
+		b := account.PersonalBot{Name: name, GRN: i.held[name], Off: i.off[i.held[name]], PC: "this-pc"}
+		if i.unnamed[name] {
+			b.PC = ""
+		}
+		bots = append(bots, b)
 	}
 	return bots, nil
 }
 
+func (i *identity) PersonalBotRecords(ctx context.Context) ([]account.PersonalBot, error) {
+	bots, err := i.PersonalBots(ctx)
+	return append(bots, i.second...), err
+}
+
+func (i *identity) ReadsNoPC() bool { return i.readsNoPC }
+
 func (i *identity) DeletePersonalBot(_ context.Context, grn string) error {
-	if i.down != nil {
-		return i.down
+	if err := cmp.Or(i.down, i.keeps); err != nil {
+		return err
 	}
 	i.removed = append(i.removed, grn)
+	i.second = slices.DeleteFunc(i.second, func(b account.PersonalBot) bool { return b.GRN == grn })
 	for name, held := range i.held {
 		if held == grn {
 			delete(i.held, name)
@@ -175,6 +193,26 @@ func TestPersonalBots_DeclareHoldsEachOneGaramHoldsNoneForAndOneFailingLeavesThe
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `"bad"`)
 	assert.Equal(t, []string{"good"}, i.declared, "pat is held already, bad failed and good is declared")
+}
+
+func TestPersonalBots_DeclareNamesThisPCOnARecordThatNamesNoneAndLeavesTheOthers(t *testing.T) {
+	i := &identity{held: map[string]string{"pat": "grn:root/iam/bot/p1", "kim": "grn:root/iam/bot/k1"}, unnamed: map[string]bool{"pat": true}}
+	p := personalOf(i, place.Bot{Name: "pat"}, place.Bot{Name: "kim"})
+
+	require.NoError(t, p.Declare(t.Context()))
+	require.NoError(t, p.Declare(t.Context()))
+
+	assert.Equal(t, []string{"pat"}, i.declared, "once, and never the one that names this PC")
+	assert.Equal(t, "grn:root/iam/bot/p1", i.held["pat"], "the bot keeps its GRN")
+}
+
+func TestPersonalBots_DeclareAsksAGaramThatReadsNoPCForNoBotItHolds(t *testing.T) {
+	i := &identity{held: map[string]string{"pat": "grn:root/iam/bot/p1"}, unnamed: map[string]bool{"pat": true}, readsNoPC: true}
+	p := personalOf(i, place.Bot{Name: "pat"}, place.Bot{Name: "new"})
+
+	require.NoError(t, p.Declare(t.Context()))
+
+	assert.Equal(t, []string{"new"}, i.declared, "the one it holds none for alone")
 }
 
 func TestPersonalBots_LeavesOutTwoBotsOfOneGRNAndKeepsTheOthersApart(t *testing.T) {

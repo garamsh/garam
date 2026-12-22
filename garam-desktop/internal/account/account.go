@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
@@ -72,6 +73,8 @@ type Client struct {
 	// limit is how long one call about a page's sharing or comments, or
 	// one organization's chats, may take; zero is each one's own.
 	limit time.Duration
+	// readsNoPC is what RegisteredBots.ReadsNoPC answers.
+	readsNoPC atomic.Bool
 }
 
 // callLimit bounds a call about a page's sharing or comments, which

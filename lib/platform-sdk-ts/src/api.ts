@@ -3235,7 +3235,7 @@ export interface paths {
         };
         /**
          * Download a file node's file. Requires `iam:document.read`.
-         * @description The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
+         * @description The file is sent as an attachment under the file's name, the page's title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer. `Content-Type` is the type checked from the file's bytes for a picture, a PDF, a sound and a video, and `application/octet-stream` for anything else, HTML and SVG among them. A single `Range` is answered with 206; several ranges in one request are answered with the whole file, as RFC 9110 allows. A page of a bot's memory is reached by that bot and by who may watch it, and is unknown to everyone else. Where the file's store is not answering it is 503 `cowork.files_unavailable`. A person or a bot takes 4 files at once, and an organization half of the 16 one process sends; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A download garam cannot complete ends short of its `Content-Length` (ADR-0387).
          */
         get: operations["getCoworkFile"];
         /**
@@ -3817,7 +3817,7 @@ export interface paths {
          * Start sending a file in parts. Requires `iam:document.write` on the page the file goes to.
          * @description Names the file, its exact size, and either the page it goes under, as a new page of kind `file`, or the page and the version it replaces. Reserves the room for the whole file and answers the upload, the size of its parts and when it lapses, 24 hours after its last part. Only who started an upload continues it. A new page is made when the upload finishes, so none is left empty.
          *
-         *     Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest.
+         *     Refused with 409 `cowork.files_unconfigured` where garam has no file store, 413 `cowork.file_size` with `limit` for a file past the most one holds, 429 `cowork.files_full` with `left`, `returning` and `returnsAt` where the organization's files have no room, 400 `cowork.not_file` for replacing a page of another kind, and 409 for a version that is not the latest. A draft that names both a page and a parent, or a version without its page, is 400 `cowork.upload_target`, and a size below 0 is 400 `cowork.upload_size`. A person or a bot has at most 20 uploads open in an organization, past which it is 429 `cowork.uploads`; their unfinished uploads reserve at most a quarter of the room of its files, one file larger than that excepted, past which it is 429 `cowork.uploads_room`.
          *
          *     A bot has 60 writes a minute, and an upload is one of them, counted here; its parts, its finish and its cancel are not counted (ADR-0387).
          */
@@ -3843,8 +3843,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Give an upload up. Requires `iam:document.write` on the page the file goes to.
-         * @description Deletes what was sent and gives the room back. An upload that is unknown, or was started by someone else, is 404 `cowork.upload_unknown` (ADR-0387).
+         * Give an upload up.
+         * @description Deletes what was sent and gives the room back. Whoever started the upload may, even where the page it goes to is closed to them or gone, and so may an owner or an admin of the organization. An upload that is unknown, or is another's to someone who is neither, is 404 `cowork.upload_unknown` (ADR-0387).
          */
         delete: operations["cancelCoworkUpload"];
         options?: never;
@@ -3862,7 +3862,7 @@ export interface paths {
         get?: never;
         /**
          * Send one part of a file. Requires `iam:document.write` on the page the file goes to.
-         * @description The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A store that is not answering is 503 `cowork.files_unavailable`, and past the number of parts it holds at once garam answers 503 with `Retry-After` (ADR-0387).
+         * @description The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `cowork.upload_part`; an unknown upload is 404 `cowork.upload_unknown`. A part that is already being sent is 409 `cowork.upload_part_busy`. A person or a bot has 4 parts or files under way at once, and an organization half of the 16 one process takes; past a share it is 429 `cowork.pieces_held`, and past the 16 it is 503, both with `Retry-After`. A store that is not answering is 503 `cowork.files_unavailable` (ADR-0387).
          */
         put: operations["putCoworkUploadPart"];
         post?: never;
@@ -3883,7 +3883,7 @@ export interface paths {
         put?: never;
         /**
          * Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
-         * @description Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable` (ADR-0387).
+         * @description Once every part is there, makes the page of kind `file`, or the new version of the page the upload replaces, and answers it. The file's type is decided from its bytes. Asked again, it answers the same page. A part that is missing is 409 `cowork.upload_incomplete`, a version that is no longer the latest 409, an unknown upload 404 `cowork.upload_unknown`, and a store that is not answering 503 `cowork.files_unavailable`. It takes a place as a part does, and is refused as one is past them (ADR-0387).
          */
         post: operations["finishCoworkUpload"];
         delete?: never;
@@ -4214,7 +4214,7 @@ export interface paths {
         get?: never;
         /**
          * Keep a file in a page of kind file. Requires `iam:document.write`.
-         * @description The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363).
+         * @description The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363). It takes a place as a part of `putCoworkUploadPart` does, and past a share is 429 `cowork.pieces_held` with `Retry-After`.
          */
         put: operations["putCoworkPageFile"];
         post?: never;
@@ -16151,6 +16151,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             416: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -17432,6 +17433,8 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -17462,6 +17465,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

@@ -7271,7 +7271,11 @@ paths:
         request are answered with the whole file, as RFC 9110 allows.
         A page of a bot's memory is reached by that bot and by who may
         watch it, and is unknown to everyone else. Where the file's store
-        is not answering it is 503 `cowork.files_unavailable` (ADR-0387).
+        is not answering it is 503 `cowork.files_unavailable`. A person or a
+        bot takes 4 files at once, and an organization half of the 16 one
+        process sends; past a share it is 429 `cowork.pieces_held`, and past
+        the 16 it is 503, both with `Retry-After`. A download garam cannot
+        complete ends short of its `Content-Length` (ADR-0387).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkNode'
@@ -7328,6 +7332,8 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
         '416':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -8617,7 +8623,14 @@ paths:
         the most one holds, 429 `cowork.files_full` with `left`,
         `returning` and `returnsAt` where the organization's files have no
         room, 400 `cowork.not_file` for replacing a page of another kind,
-        and 409 for a version that is not the latest.
+        and 409 for a version that is not the latest. A draft that names
+        both a page and a parent, or a version without its page, is 400
+        `cowork.upload_target`, and a size below 0 is 400
+        `cowork.upload_size`. A person or a bot has at most 20 uploads open
+        in an organization, past which it is 429 `cowork.uploads`; their
+        unfinished uploads reserve at most a quarter of the room of its
+        files, one file larger than that excepted, past which it is 429
+        `cowork.uploads_room`.
 
 
         A bot has 60 writes a minute, and an upload is one of them,
@@ -8692,11 +8705,13 @@ paths:
         - sessionCookie: []
         - sessionBearer: []
         - registeredBotCredential: []
-      summary: Give an upload up. Requires `iam:document.write` on the page the file goes to.
+      summary: Give an upload up.
       description: >-
-        Deletes what was sent and gives the room back. An upload that is
-        unknown, or was started by someone else, is 404
-        `cowork.upload_unknown` (ADR-0387).
+        Deletes what was sent and gives the room back. Whoever started the
+        upload may, even where the page it goes to is closed to them or
+        gone, and so may an owner or an admin of the organization. An
+        upload that is unknown, or is another's to someone who is neither,
+        is 404 `cowork.upload_unknown` (ADR-0387).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkUpload'
@@ -8725,10 +8740,13 @@ paths:
         part what is left of the file. Parts are numbered from 0, and
         sending a part again replaces it. A number the file does not have,
         or a body of another length, is 400 `cowork.upload_part`; an
-        unknown upload is 404 `cowork.upload_unknown`. A store that is not
-        answering is 503 `cowork.files_unavailable`, and past the number
-        of parts it holds at once garam answers 503 with `Retry-After`
-        (ADR-0387).
+        unknown upload is 404 `cowork.upload_unknown`. A part that is
+        already being sent is 409 `cowork.upload_part_busy`. A person or a
+        bot has 4 parts or files under way at once, and an organization
+        half of the 16 one process takes; past a share it is 429
+        `cowork.pieces_held`, and past the 16 it is 503, both with
+        `Retry-After`. A store that is not answering is 503
+        `cowork.files_unavailable` (ADR-0387).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkUpload'
@@ -8757,6 +8775,10 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/cowork/uploads/{upload}/finish:
@@ -8775,7 +8797,8 @@ paths:
         page. A part that is missing is 409 `cowork.upload_incomplete`, a
         version that is no longer the latest 409, an unknown upload 404
         `cowork.upload_unknown`, and a store that is not answering 503
-        `cowork.files_unavailable` (ADR-0387).
+        `cowork.files_unavailable`. It takes a place as a part does, and is
+        refused as one is past them (ADR-0387).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkUpload'
@@ -8793,6 +8816,8 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
         '409':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -9561,7 +9586,9 @@ paths:
         replaces the file the page held and is a version. Its media type is
         read from the page's title. A page of another kind is refused with
         400 `cowork.not_file`, and a file written over a version that is
-        not the latest is 409 (ADR-0363).
+        not the latest is 409 (ADR-0363). It takes a place as a part of
+        `putCoworkUploadPart` does, and past a share is 429
+        `cowork.pieces_held` with `Retry-After`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'

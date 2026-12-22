@@ -63,6 +63,13 @@ bytes are kept, sealed, counted and deleted.
    last part. `putCoworkPageFile` stays for a file of up to 8 MiB. Parts
    are numbered from 0, and an empty file has none.
 
+   Finishing over a page takes the upload although the page's version
+   has moved since it started, as long as the page's file is the one it
+   had at the version named: a new title or a move loses nobody an
+   upload. Where the file itself changed it is refused. A new page whose
+   parent is in the trash or gone is refused too, and what was sent is
+   kept until the upload lapses.
+
    The name given at the start is the file's own, kept sealed with it.
    It picks among the text formats (decision 4) and is what a download
    is saved as. A new page takes it as its title. A replaced page's

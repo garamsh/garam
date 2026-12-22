@@ -369,7 +369,7 @@ export const shellEn = {
   "error.document.canvas_line":
     "Line {line} of this canvas is not a page or an element that can be kept.",
   "error.session.proof_refused":
-    "garam.sh refused this PC's sign-in. Check that the PC's clock is right and that the app is the latest version, then sign in again.",
+    "garam.sh refused this PC's sign-in. Check that the PC's clock is right and that the app is the latest version, then try again.",
   "error.document.image_id":
     "An image’s id is 1 to 64 letters, digits, - or _.",
   "error.document.image_mime": "An image is a png, jpeg, gif or webp.",

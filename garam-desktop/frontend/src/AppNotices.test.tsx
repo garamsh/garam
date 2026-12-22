@@ -81,6 +81,47 @@ test("a dismissed retried failure stays away until it has recovered and failed a
   expect(screen.getByRole("alert")).toBeDefined();
 });
 
+test("a dismissed failure stays away across a screen that says it itself", () => {
+  vi.useFakeTimers();
+  const view = render(<AppNotices {...nothing} personFailure="offline" />);
+  act(() => vi.advanceTimersByTime(QUIET_MS));
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+  view.rerender(<AppNotices {...nothing} personFailure="offline" personSaid />);
+  view.rerender(<AppNotices {...nothing} personFailure="offline" />);
+  act(() => vi.advanceTimersByTime(QUIET_MS));
+
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a dismissed trouble is said again once what is wrong differs", async () => {
+  vi.useFakeTimers();
+  let trouble = {
+    organization: "acme-id",
+    name: "Scout",
+    failures: 2,
+    full: false,
+    error: "offline",
+  };
+  const core = { ...quietCore, accessTrouble: async () => [trouble] };
+  render(<AppNotices {...nothing} core={core} />);
+  const read = () => act(() => vi.advanceTimersByTimeAsync(30_000));
+  await read();
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+  await read();
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  trouble = { ...trouble, full: true };
+  await read();
+  expect(screen.getByRole("alert")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+  trouble = { ...trouble, error: "refused" };
+  await read();
+  expect(screen.getByRole("alert")).toBeDefined();
+});
+
 test("several problems are one line with the rest behind a count", () => {
   render(
     <AppNotices

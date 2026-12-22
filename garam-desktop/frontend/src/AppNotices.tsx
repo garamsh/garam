@@ -43,6 +43,7 @@ export function AppNotices({
   account,
   dismissAccount,
   personFailure,
+  personSaid = false,
   undo,
   dismissUndo,
   keyringLocked,
@@ -52,9 +53,11 @@ export function AppNotices({
   organizations: ReadonlyMap<string, string>;
   account?: AccountFailure;
   dismissAccount: () => void;
-  // Why the account could not be read. Absent where the screen shown
-  // says it itself.
+  // Why the account could not be read.
   personFailure?: string;
+  // The screen shown says that itself. The failure is still held, so
+  // one dismissed stays dismissed.
+  personSaid?: boolean;
   undo?: { name: string; reason: string };
   dismissUndo: () => void;
   keyringLocked: boolean;
@@ -111,8 +114,9 @@ export function AppNotices({
   const signInLasting = useLasting(signInUnread && !keyringLocked);
   const personLasting = useLasting(personFailure !== undefined);
 
+  // A dismissed one is said again once what is wrong with it differs.
   const troubleKey = (one: AccessTrouble) =>
-    `trouble:${one.organization}/${one.name}`;
+    `trouble:${one.organization}/${one.name}/${one.full}/${one.error}`;
   const failing = [
     ...(signInUnread ? ["sign-in"] : []),
     ...(personFailure !== undefined ? ["person"] : []),
@@ -139,7 +143,7 @@ export function AppNotices({
       detail: account.reason,
       dismiss: hide("sign-in"),
     });
-  if (personLasting)
+  if (personLasting && !personSaid)
     problems.push({
       key: "person",
       tone: "problem",

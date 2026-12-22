@@ -973,7 +973,8 @@ function Screens({ core }: { core: Core }) {
                 organizations={orgNames}
                 account={accountFailure}
                 dismissAccount={() => setAccountFailure(undefined)}
-                personFailure={shown === "cowork" ? undefined : personFailure}
+                personFailure={personFailure}
+                personSaid={shown === "cowork"}
                 undo={undoFailure}
                 dismissUndo={() => setUndoFailure(undefined)}
                 keyringLocked={keyringLocked}

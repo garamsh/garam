@@ -75,6 +75,13 @@ type Object struct {
 	Status        map[string]any
 }
 
+// Names are what garam calls the record's organization and the record, each empty where it names none
+// (DECL-20). A person wrote them.
+type Names struct {
+	Organization string `json:"organization"`
+	Cluster      string `json:"cluster"`
+}
+
 // Status is what the last pass found: what a report is built from.
 type Status struct {
 	// ObservedAt is when the pass read the cluster.

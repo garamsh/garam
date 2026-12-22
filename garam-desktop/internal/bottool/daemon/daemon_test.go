@@ -586,3 +586,46 @@ func (joined) Joined(context.Context) ([]string, error) { return []string{"acme"
 // never restricts no bot: these tests are of the daemon's carrying, and
 // the restriction has its own.
 func never(context.Context, string) (bool, error) { return false, nil }
+
+// The list the server puts tells the bot who it is (ADR-0386), and a change of its role is put again.
+func TestServer_TellsEachBotWhoItIsAndFollowsItsRole(t *testing.T) {
+	h := placeHub(t, "mira")
+	h.check = 20 * time.Millisecond
+	h.run(t, time.Hour)
+	said := func() string {
+		list, ok := h.list(t, "mira")
+		if !ok {
+			return ""
+		}
+		return list.Instructions
+	}
+	require.Eventually(t, func() bool { return said() != "" }, 5*time.Second, 10*time.Millisecond)
+	for _, value := range []string{`"mira"`, `"Writer"`, `"Ada"`, `"this PC"`, bottool.ListParticipants, "makes a new bot"} {
+		assert.Contains(t, said(), value)
+	}
+	assert.NotContains(t, said(), h.socket)
+
+	_, err := h.db.ExecContext(t.Context(), "UPDATE participants SET role = 'Editor' WHERE id = 'mira'")
+	require.NoError(t, err)
+
+	require.Eventually(t, func() bool { return strings.Contains(said(), `"Editor"`) }, 5*time.Second, 10*time.Millisecond)
+}
+
+// list is the tool list the daemon holds of the bot name, and false while it holds none.
+func (h *hub) list(t *testing.T, name string) (v1alpha1.ToolList, bool) {
+	t.Helper()
+	client := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", h.socket)
+		},
+	}}
+	response, err := client.Get("http://daemon" + v1alpha1.Prefix + "/objects/Bot/" + name + "/tools/" + bottool.Entry)
+	require.NoError(t, err)
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode != http.StatusOK {
+		return v1alpha1.ToolList{}, false
+	}
+	var list v1alpha1.ToolList
+	require.NoError(t, json.NewDecoder(response.Body).Decode(&list))
+	return list, true
+}

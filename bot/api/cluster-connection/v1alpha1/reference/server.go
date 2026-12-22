@@ -88,6 +88,8 @@ type cluster struct {
 	// trustPolicy is the trusted signers the record's organization keeps (DECL-17), nil where it keeps
 	// none. The reference server keeps it on the record, as it keeps nothing of an organization apart.
 	trustPolicy json.RawMessage
+	// place names the record and its organization (DECL-20), nil where neither has a name.
+	place *Place
 	// workloadIdentity is what the record's workload proves itself by (REG-9, WID-3), nil where it holds
 	// none.
 	workloadIdentity *connection.WorkloadIdentity

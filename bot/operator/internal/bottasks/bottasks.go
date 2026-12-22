@@ -20,8 +20,8 @@ import (
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
-// Tool is the name of the Bot's controller-mode entry the task tools are served as, the name the desktop
-// serves them by.
+// Tool is the name of the controller-mode entry the task tools are served as, the name the desktop
+// serves them by. Every declared Bot is served it, whether or not it declares it (garam ADR-0386).
 const Tool = "hub"
 
 const (
@@ -38,8 +38,8 @@ type Delegator interface {
 
 // Bots answers the Bot of a name as this cluster holds it now.
 type Bots interface {
-	// Bot answers false for a Bot that is gone, is not one this record applied from a declaration it holds,
-	// or declares no controller-mode entry named Tool.
+	// Bot answers false for a Bot that is gone, or is not one this record applied from a declaration it
+	// holds.
 	Bot(ctx context.Context, bot toolproxy.Bot) (Bot, bool, error)
 }
 
@@ -47,6 +47,13 @@ type Bots interface {
 type Bot struct {
 	// GRN names the bot at garam, grn:<org>/iam/bot/<id>.
 	GRN string
+	// Name and Role are the Bot's, as it is declared now.
+	Name string
+	Role string
+	// Organization and Cluster are what garam calls the record's organization and the record, empty where
+	// its server names none.
+	Organization string
+	Cluster      string
 }
 
 // Config is what a Service serves under.

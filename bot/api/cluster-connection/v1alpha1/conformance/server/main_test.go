@@ -103,6 +103,7 @@ var tests = []suite.Test{
 	{Name: "server/declarations/carries-organizations-trust-policy", Run: carriesOrganizationsTrustPolicy},
 	{Name: "server/declarations/carries-writing-requests-traceparent", Run: carriesWritingRequestsTraceparent},
 	{Name: "server/declarations/carries-resource-grn", Run: carriesResourceGRN},
+	{Name: "server/declarations/carries-place-names", Run: carriesPlaceNames},
 	{Name: "server/connection-tokens/issues-for-allowed-bot", Run: issuesForAllowedBot},
 	{Name: "server/connection-tokens/refuses-bot-not-allowed", Run: refusesBotNotAllowed},
 	{Name: "server/connection-tokens/refuses-bot-not-placed-on-record", Run: refusesBotNotPlacedOnRecord},

@@ -81,7 +81,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/messages/takes-files-past-the-body-limit-and-answers-none-of-them` | MSG-10: a message with two files, one of 2 MiB, so a body past T-7's 1 MiB, is 201, and neither its `PUT`'s answer, its `GET` nor the Bot's object holds a file's content. That the daemon keeps them readable by its account alone, across a restart and until the task is done, is the daemon's own tests' |
 | `server/messages/answers-when-its-task-began` | MSG-11: a message answers no `startedAt` until its task begins, then the time it began, which a task that begins again and the message's end leave as it was |
 | `server/messages/refuses-files-it-cannot-take` | MSG-10: an empty name, `..`, a slash, a backslash, a control byte, a name past 255 bytes, a repeated name, a type with a newline, too many files, a file past its bound and files past the bound in all are each 400 `invalid` naming no content, and the message is not held |
-| `server/tools/keeps-a-bots-tool-list` | TOOLS-1, TOOLS-3, TOOLS-4: kept across a restart, dropped with the Bot |
+| `server/tools/keeps-a-bots-tool-list` | TOOLS-1, TOOLS-3, TOOLS-4, TOOLS-6: kept across a restart, dropped with the Bot |
 | `server/tools/refuses-a-list-it-cannot-take` | TOOLS-2: a Bot that does not exist, an entry with a `server`, a broken list |
 | `server/tools/are-the-place-owners-alone` | TOOLS-5 |
 | `server/tools/delivers-a-call-once-and-takes-its-answer` | CALL-1, CALL-2, CALL-3, CALL-4, CALL-5, its 404 before a poll takes the call and after the answer |

@@ -13,7 +13,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"slices"
 	"sync/atomic"
 	"time"
 
@@ -42,7 +41,7 @@ const (
 // errBotsNotRead is a Bot asked for before the declarations were read since this start.
 var errBotsNotRead = errors.New("the cluster's declarations are not read yet")
 
-// hubBots answers the task tools the declared Bots that declare them.
+// hubBots answers the task tools the Bots this record applied from its declarations.
 type hubBots struct {
 	record       string
 	declarations declaration.Service
@@ -51,8 +50,8 @@ type hubBots struct {
 
 var _ bottasks.Bots = hubBots{}
 
-// Bot implements bottasks.Bots: the Bot of bot's namespace, name and uid, where it declares the
-// controller-mode entry and this record applied it from a declaration it holds now.
+// Bot implements bottasks.Bots: the Bot of bot's namespace, name and uid, where this record applied it
+// from a declaration it holds now.
 func (h hubBots) Bot(ctx context.Context, bot toolproxy.Bot) (bottasks.Bot, bool, error) {
 	if _, read := h.declarations.Status(); !read {
 		return bottasks.Bot{}, false, errBotsNotRead
@@ -62,7 +61,7 @@ func (h hubBots) Bot(ctx context.Context, bot toolproxy.Bot) (bottasks.Bot, bool
 		return bottasks.Bot{}, false, nil
 	}
 	declared, ok, err := h.bots.Bot(ctx, workspaceaccess.Bot{Namespace: bot.Namespace, Name: bot.Name})
-	if err != nil || !ok || declared.UID != bot.UID || !slices.Contains(declared.ControllerTools, bottasks.Tool) {
+	if err != nil || !ok || declared.UID != bot.UID {
 		return bottasks.Bot{}, false, err
 	}
 	grn := applied.GRN
@@ -73,7 +72,11 @@ func (h hubBots) Bot(ctx context.Context, bot toolproxy.Bot) (bottasks.Bot, bool
 		}
 		grn = string(made)
 	}
-	return bottasks.Bot{GRN: grn}, true, nil
+	names := h.declarations.Names()
+	return bottasks.Bot{
+		GRN: grn, Name: bot.Name, Role: declared.Role,
+		Organization: names.Organization, Cluster: names.Cluster,
+	}, true, nil
 }
 
 // taskTools is the connector's controller-mode tools: what interface 7 answers of them, and the surface
@@ -109,12 +112,19 @@ func (t *taskTools) bind(cfg bottasks.Config, log *slog.Logger) error {
 	return nil
 }
 
+// Reserved implements workspaceaccess.ControllerIssuer: while the task tools are bound, their entry's
+// name is garam's, so no declared server of that name is reached in its place.
+func (t *taskTools) Reserved() []string {
+	if t.controller == nil {
+		return nil
+	}
+	return []string{bottasks.Tool}
+}
+
 // Served implements workspaceaccess.ControllerIssuer. A Bot the cluster's declarations are not yet read
 // for is served none, so its other tools are answered meanwhile.
-func (t *taskTools) Served(
-	ctx context.Context, bot workspaceaccess.Bot, uid string, declared []string,
-) ([]string, error) {
-	if t.controller == nil || !slices.Contains(declared, bottasks.Tool) {
+func (t *taskTools) Served(ctx context.Context, bot workspaceaccess.Bot, uid string) ([]string, error) {
+	if t.controller == nil {
 		return nil, nil
 	}
 	_, ok, err := t.bots.Bot(ctx, toolproxy.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: uid})
@@ -129,8 +139,8 @@ func (t *taskTools) Served(
 }
 
 // Unread implements workspaceaccess.ControllerIssuer.
-func (t *taskTools) Unread(ctx context.Context, bot workspaceaccess.Bot, uid string, declared []string) bool {
-	if t.controller == nil || !slices.Contains(declared, bottasks.Tool) {
+func (t *taskTools) Unread(ctx context.Context, bot workspaceaccess.Bot, uid string) bool {
+	if t.controller == nil {
 		return false
 	}
 	if last := t.unread.Load(); last != 0 && time.Since(time.Unix(0, last)) < unreadSettle {
@@ -215,4 +225,31 @@ func taskClient(rootFile string) (*http.Client, error) {
 		Timeout: requestTimeout, Transport: transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}, nil
+}
+
+// announceEvery is how often announceDefaultTools looks again.
+const announceEvery = 2 * time.Second
+
+// announceDefaultTools publishes to store the name of the entry every declared Bot is served, once the
+// declarations are read and so the entry can be answered. The manager then replaces each running Pod that
+// has not taken it up (garam ADR-0386). It ends with ctx, or once published.
+func announceDefaultTools(ctx context.Context, declarations declaration.Service, store bottoken.TrustStore,
+	log *slog.Logger,
+) error {
+	ticker := time.NewTicker(announceEvery)
+	defer ticker.Stop()
+	for {
+		if _, read := declarations.Status(); read {
+			err := store.Publish(ctx, []byte(bottasks.Tool))
+			if err == nil {
+				return nil
+			}
+			log.Warn("the tools every Bot is served are not announced yet", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
 }

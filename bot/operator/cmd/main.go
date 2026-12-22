@@ -320,6 +320,10 @@ type botOptions struct {
 // trustKey is the key of the connector's trust ConfigMap its serving certificates are published under.
 const trustKey = "ca.crt"
 
+// defaultToolsKey is the key of the same ConfigMap under which the connector names the tools it serves
+// every declared Bot, as cmd/connector writes it.
+const defaultToolsKey = "default-tools"
+
 // cacheOptions is what the manager caches. It reads one Lease of a namespace, its claim. Where
 // watch-namespaces is set, it caches those namespaces alone, and the connector's trust ConfigMap in the
 // release namespace, so each program's Roles name all it reads (ADR 0091 decision 1).
@@ -387,6 +391,7 @@ func setupBots(mgr ctrl.Manager, bots botOptions) error {
 		TrustNamespace:    bots.releaseNamespace,
 		TrustConfigMap:    bots.trustConfigMap,
 		TrustKey:          trustKey,
+		DefaultToolsKey:   defaultToolsKey,
 		ConnectorURL:      bots.connectorURL,
 		Audience:          bots.audience,
 		WorkspaceAudience: bots.workspaceAudience,

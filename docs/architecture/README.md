@@ -2849,7 +2849,7 @@ ADRs:
   nine tools, which its connector serves with a delegated token bound to
   its own key, the workspace holding a ten-minute tool token relayed by
   the tool proxy; supersedes 0377 decision 11 in part; accepted, the
-  server's rule not built
+  server's rule not built; superseded in part by 0386
 - [0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
   — the `.deb` attaches an AppArmor profile to `/usr/bin/garam-desktop`
   that allows user namespaces and confines nothing, so the app's
@@ -2860,6 +2860,11 @@ ADRs:
   gives no key, says so with a button that asks again, and holds nothing
   in memory as if kept; supersedes 0371 decision 4, and what 0377 and
   0379 say of holding it in memory, in part; accepted
+- [0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)
+  — every bot of a connected cluster is served `hub`, declared or not, a
+  running Pod replaced once to take it up, and garam tells every bot who
+  it is as that server's instructions; supersedes 0383 decision 2 in
+  part; accepted
 - [0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)
   — a Cowork page of kind `file` keeps a file of any kind, sent in parts
   of 4 MiB and read by range, and a body only links it; one registry in

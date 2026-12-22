@@ -298,6 +298,17 @@ components:
           description: >-
             The organization's trusted signers for its clusters (DECL-17, release 0.11.0). Absent where the organization
             keeps none; a client then changes nothing on its cluster.
+        place:
+          $ref: "#/components/schemas/Place"
+          description: >-
+            What the server calls the record's organization and the record (DECL-20, release 0.19.0). Absent from a server
+            of 0.18.0 or earlier; a client then names neither.
+    Place:
+      type: object
+      description: The names a person gave the record's organization and the record. It holds no secret and no address.
+      properties:
+        organization: { type: string, maxLength: 256 }
+        cluster: { type: string, maxLength: 256 }
     TrustPolicySpec:
       type: object
       description: >-

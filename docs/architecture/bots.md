@@ -192,12 +192,22 @@ How garam-server stores, wakes and judges these is garam-server's
   `getBotUsage` answers the month's notices. No default cluster
   exists to stop one ([ADR-0350](./adr/0350-garam-ships-no-default-bot-cluster-and-no-connector-module.md)).
 - **A bot declared on a cluster works tasks** by the nine task tools
-  below, declared as its controller-mode tool `hub`. Its connector
+  below, served as the controller-mode tool `hub` to every bot a
+  connected cluster's connector applied, declared or not
+  ([ADR-0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)).
+  A declared tool of that name with its own server is not reached there,
+  and a running Pod is replaced once to take it up. Its connector
   serves them with a delegated token bound to the connector's key, and
   the workspace holds a ten-minute tool token the place's tool proxy
   relays; it is bound by IAM and thirty sends an hour, with no hold
   ([ADR-0383](./adr/0383-a-bot-declared-on-a-cluster-works-tasks-through-its-places-connector-which-holds-its-garam-token-and-gives-the-workspace-a-tool-token.md)).
   garam's rule that admits such a bot is not built (garam-server#166).
+- **Every bot is told who it is** as the instructions of its `hub` MCP
+  server: name, role, organization, owner, where it runs, its garam
+  tools, and that it makes no bot. `bot/api/tasktool` words it, a
+  cluster's connector and a PC's desktop give it, and it is apart from
+  the bot's own instructions
+  ([ADR-0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)).
 - **A bot works in Cowork through twenty-one hub tools**, a bot of the
   owner's in the personal Cowork on its PC as a participant, a bot
   registered with an organization in that organization's Cowork as

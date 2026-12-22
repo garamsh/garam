@@ -128,6 +128,7 @@ A record's workload identity is what the client's workload proves itself by, bes
   - A client whose `trustPolicyAccess` is `write` (REP-13), and that does not report only (DECL-15), MUST make its cluster's `TrustPolicy` named `default` hold the latest one it received, creating it where the cluster holds none. Any other client MUST NOT write a `TrustPolicy`. An answer without the member changes nothing on the cluster: a client leaves the cluster's policy as it stands, so the organization's clearing its setting hands the policy back to the cluster's administrator.
 
 - **DECL-19.** A change that applies carries `grn`, the GRN of the declared resource, `grn:<org>/iam/<kind, lower case>/<identifier>` with `<org>` its own record's organization (release 0.18.0). A Bot's `grn` is the Bot's GRN, and its identifier is the server's to give: where the organization names no Bot, the server draws it, and where the organization gave a declaration identifier, the identifier of `id` stays that declaration's alias and the `grn` is the one the Bot is known by. A client that reads `grn` MUST use it, in place of the GRN DECL-11 builds from `id`, as `bot.garam.sh/source` and as the Bot's GRN wherever it names the Bot to the server or to a gateway (CTOK-3). A client that reads a change without it, an earlier server's, builds the GRN from `id`, as DECL-11 says. It MUST refuse, reporting `invalid`, a `grn` of another kind or organization, or one that does not read as a GRN.
+- **DECL-20.** An answer MAY carry `place`, what the server calls the record's organization (`organization`) and the record (`cluster`), each at most 256 characters, so that a client can tell its Bots where they are. A server leaves out a name it has none of, and a member never holds a secret, an address or an email (DECL-8). A client MUST treat each as display data a person wrote, and MUST NOT act on it. The latest answer carries the whole of it (release 0.19.0).
 ## Namespace claims
 
 - **CLAIM-1.** A namespace's claim is a `coordination.k8s.io` Lease named `garam-connector-claim` in it. Its `holderIdentity` names one release of the client, as `<release-namespace>/<release-name>`, the identity the client is configured with. The claim is created and deleted by whatever installs the client: the connector chart renders it, so `helm uninstall` removes it. It has no duration and never expires.
@@ -170,7 +171,11 @@ The client is its cluster's token broker: the egress gateway (garamsh/sluice) as
 - **REP-8.** The server MUST ignore an outcome or an object that names a declaration identifier not placed on the reporting record. It records nothing of either.
 - **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 and REP-15 are the exceptions.
 
-REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, DECL-18 of release 0.14.0, CTOK-1 to CTOK-6 of release 0.15.0, REP-16 of release 0.16.0, and REG-9 and WID-1 to WID-5 of release 0.17.0, and CTOK-7, CTOK-8 and DECL-19 of release 0.18.0.
+REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, DECL-18 of release 0.14.0, CTOK-1 to CTOK-6 of release 0.15.0, REP-16 of release 0.16.0, and REG-9 and WID-1 to WID-5 of release 0.17.0, CTOK-7, CTOK-8 and DECL-19 of release 0.18.0, and DECL-20 of release 0.19.0.
+
+Release 0.19.0 (garam ADR-0386):
+
+- **DECL-20, an added member.** An answer may carry `place`. A client of 0.18.0 or earlier ignores it (T-4), and a client of 0.19.0 reads an answer without it, an earlier server's, as naming neither.
 
 Release 0.18.0 (garamsh/garam bot ADR 0107, garam ADR-0367):
 

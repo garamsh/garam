@@ -250,8 +250,12 @@ jobs:
   # touch what it checks, and fails on a failure or a cancellation. A
   # `changes` that failed fails it, since its dependents then skip with
   # no reason a skip is allowed for.
+  #
+  # A cancelled run ends it as cancelled, which is not a pass. always()
+  # would have it wait for a runner first, and the run that replaces
+  # this one waits for that.
   bot-ok:
-    if: always() && github.event.action != 'closed'
+    if: ${{ !cancelled() && github.event.action != 'closed' }}
     needs: [changes, browser-source, ci, toolchain, privileged, docker, acp-engines, operator-checks, operator-e2e]
     runs-on: ubuntu-24.04
     steps:

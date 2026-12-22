@@ -1,0 +1,368 @@
+# Desktop update
+
+How an installed garam moves to a newer version on a person's PC while
+its bots go on working: where versions are kept, who starts which, what
+keeps a bot running while the daemon is replaced, and how a version that
+does not start is undone.
+
+**Not built.** What an installed garam does today is
+[desktop-app.md](./desktop-app.md) §Packaging: the app says a newer
+version exists, a package manager installs it, and the package's
+postinstall restarts each person's daemon, which ends every bot's
+workspace. Each section below describes what
+[ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
+decides, in the present tense of the finished design.
+
+## Contents
+- The parts and how long each lives
+- A bot's runner
+- What the runner keeps closed
+- Taking runners over
+- What a bot is served while something is replaced
+- Versions on disk and the launcher
+- What is downloaded and what is checked
+- The button
+- A version that does not start
+- Data written by a newer version
+- Packages and the system part
+- Several people on one PC
+- How it is verified
+- Open questions
+- Decisions this rests on
+
+## The parts and how long each lives
+
+| Part | Unit | Ends when |
+|---|---|---|
+| Launcher | none; it becomes the program it starts | at once |
+| App: window and hub core | the person's session | the person quits, or a new version has taken over |
+| Daemon and its host child | `garam-bot-daemon.service` | it is restarted, at every update |
+| Runner, one per bot | `garam-bot-runner@<id>.service`, slice `garam-bots.slice` | the bot stops, or it moves to a new version while idle |
+| Egress keeper, over `sluice` | `garam-egress@<generation>.service` | the person quits the app, or a new generation has taken over |
+
+All are units of the person's own `systemd --user` manager, installed by
+the package. A sign-out without lingering, a shutdown and a reboot end
+all of them, as they end the daemon today. At the next start the daemon
+starts each bot that is meant to run, and an unfinished message, which
+is still in the bot's inbox on disk, is given again.
+
+## A bot's runner
+
+`garam-bot workspace-runner` runs one bot's workspace. It holds what
+`pkg/hostworkspace` holds in the daemon's process now:
+
+- the sandbox's process, started with the same bubblewrap arguments,
+  Landlock and parent-death signal;
+- the bot's egress proxy and the rules it is held to;
+- the bot's tool sockets, which it relays to the daemon;
+- the pipes of the bot's browser, when it has a screen target.
+
+The daemon holds none of these. It asks the user manager to start the
+unit, connects to the runner's control socket and hands the workspace's
+spec over it. The spec is in no unit property, argument or environment
+variable.
+
+- **The answer being written is not in the daemon.** The adapter in the
+  sandbox keeps the session's events, numbered from 1, for as long as
+  the session lasts, and does not run a task it already has a second
+  time (`bot/api/agent/v1alpha1`). A new host child reads from event 1
+  and so has everything the old one read or missed.
+- **The log** is the workspace's `log` file, as now. The runner starts
+  it anew at 4 MiB while it runs and keeps one earlier file.
+- **Stopping a bot** goes from the daemon to the runner to the helper:
+  SIGTERM, the grace, SIGKILL. Where the runner does not answer, the
+  daemon stops its unit, which ends every process in its control group.
+- **Stopping all bots by hand** is
+  `systemctl --user stop garam-bots.slice`. Stopping the daemon alone
+  ends them through the lease below.
+
+## What the runner keeps closed
+
+`--die-with-parent` and the parent-death signal gave three things. Each
+has a holder:
+
+| What it gave | What gives it now |
+|---|---|
+| No process of a sandbox outlives its supervisor | The chain is the same with the runner at its top, and `KillMode=control-group` on the runner's unit ends what the chain would miss |
+| No bot works where nobody can stop it or change its rules | The lease: the daemon holds one connection open to each runner. Two minutes after it closes with no daemon back, the runner saves what was not read and ends |
+| A stopped daemon leaves nothing open to the network | The runner's proxy ends with it, and no rule is widened without a daemon |
+
+- **The two minutes** are longer than a failed start and its fallback
+  and are the one interval in which a bot works with no daemon. It works
+  under the rules last in force and is given no new task. The clock is
+  the monotonic one, so a PC that slept does not end its bots on waking.
+- **What is saved** is the session's events, in the workspace's folder,
+  mode 0600, read by the next daemon before it gives the message again:
+  a task that finished meanwhile is not run twice.
+- **The unit carries the daemon's hardening**, line for line:
+  `NoNewPrivileges`, the system call, address family and namespace
+  filters. A check in `bot/` fails when the two units differ in them.
+- **The runner's folder** is `$XDG_RUNTIME_DIR/garam-bot-runners/<id>/`,
+  0700. The control socket takes the person's own uid alone, by peer
+        credentials, as the daemon's does. It is among the folders no
+        workspace may be shown (`otherPrincipalsPath`), and it is not
+        under the daemon's `RuntimeDirectory`, which systemd removes at
+        each restart.
+- **A narrower rule applies at once.** The daemon sends the runner a
+  host taken away, and open connections to it are closed. Everything
+  else that changes a workspace waits until the bot is idle.
+- **Developer mode turned off ends every runner at once**, busy or not,
+  because a runner started under it has no sandbox.
+
+## Taking runners over
+
+A starting daemon lists the runners' folders and connects to each before
+it says it is ready.
+
+- **The protocol has a number.** A runner answers `GET /version` with
+  its protocol and its garam version. A daemon speaks its own protocol
+  and the one before it. Within one number, members are only added.
+- **A bot moves when it is idle.** Once a taken-over bot has no task,
+  the daemon stops its runner and starts one of its own version. A
+  runner is therefore at most one long task behind.
+- **An update that would strand a runner waits.** The new version's
+  manifest names the protocols it speaks. Where a runner speaks none of
+  them, the running daemon stays the only daemon, sets the bots' drain
+  flag so that each ends the task in hand, keeps new messages in their
+  inboxes, and then lets the new one start. No task is cut; new ones
+  start late, and the app says which bot it waits for.
+- **There is never a second daemon.** Two would write one state folder,
+  one set of message records and one socket.
+
+Four things the code does now would end a running task at a takeover,
+and each changes with it:
+
+- `Workspace.acquire` resolves a bot's hosts again, and a different
+  answer replaces the workspace. For a bot with a task in hand the
+  daemon keeps the workspace and applies the difference later.
+- `Driver.open` deletes a session whose spec differs. A session with a
+  running task is read to its end first.
+- `Driver.Run` reports the task in hand as cancelled when it ends. A
+  host child ended for a takeover reports nothing.
+- `Driver` holds the attempt of a task run again in memory. The message
+  record keeps it.
+
+## What a bot is served while something is replaced
+
+| What it uses | While the daemon is replaced | While the app is replaced |
+|---|---|---|
+| The model over a subscription | runner's proxy; not touched | not touched |
+| The model over an API key, and hosts with a secret | `sluice` under its keeper; not touched | not touched |
+| A token `sluice` asks the app for | not touched | the keeper holds the request until the new core connects |
+| A tool of the hub | the runner holds the call until the daemon has written the bot's tool token again | the daemon holds a call nobody has taken, for 60 seconds in a handover instead of 5 |
+| The adapter's own token | written again by the new host child | not touched |
+
+- **No call is lost in hand.** Before either is replaced it takes no new
+  call and finishes those it has. A tool call ends within two minutes by
+  its own deadline, so the wait is bounded; the window stays usable
+  during it.
+- **`sluice` changes only when its program does.** Its control API holds
+  within one release, so a new release starts beside the old one with a
+  folder of its own, the runners send new connections to it, and the old
+  one ends when its last connection has.
+- **A sign-in to an engine in progress** delays the daemon's replacement
+  until it ends.
+
+## Versions on disk and the launcher
+
+- **The person's versions** are
+  `$XDG_DATA_HOME/garam/versions/<version>/`, folders 0700 and files
+  0500, holding the app, `garam-bot`, both adapters and `sluice`.
+- **The package's version** is in `/usr/lib/garam/<part>` as root's.
+- **`/usr/bin/garam-desktop` and `/usr/bin/garam-bot` are the
+  launcher**, one small static program the package installs. It picks
+  the version, checks it, and executes it in its own place. The units,
+  the desktop entry and the AppArmor profile go on naming these paths.
+- **It picks the newest** of the package's version and the person's
+  versions that are not refused. A package version that went down is an
+  administrator's choice: the person's versions above it are set aside
+  until the person updates again.
+- **It checks before each start** the version's signed manifest and the
+  SHA-256 of every file of it, and passes over a version that fails.
+- **What is kept** is the version in use, the one before it, and any
+  that a runner or keeper still runs from. Each holds a shared lock on
+  its version's folder, and the cleaner takes only what it can lock.
+- **A bot cannot write there.** Its sandbox shows no home folder. The
+  provider refuses a bind that would, as it does for other bots'
+  folders, and binds the version's adapters read-only. In developer mode
+  a bot can write anywhere the person can, and the launcher's check is
+  what stands.
+
+## What is downloaded and what is checked
+
+A release tag publishes, beside the packages and under the same
+immutable `garam/<version>/` path, one archive of the version's files
+and `update.json` with a detached signature by the packages key.
+`update.json` names the version, each file's size and SHA-256, the
+archive's, the runner protocols it speaks, the system part it needs, and
+whether it closes a hole that must not wait for running tasks. That last
+one ends the tasks, after the app has said so.
+
+- **Today's signatures do not reach the app.** The `.deb`, `.rpm` and
+  Arch signatures and the repositories' are checked by a package manager
+  or by hand. The app reads `index.json`, which is not signed, and only
+  compares versions.
+- **The key** is the one the package installs at
+  `/usr/share/garam/packages-key.asc`, root's, so nothing in the
+  person's folder decides what is trusted. The daemon checks the browser
+  target's pin against the same file (`bot/pkg/browserpin`).
+- **An older version is refused.** `index.json` only names a candidate.
+  The signed version must equal the one asked for, and be above both the
+  running one and the highest the person has run. Going back is the
+  launcher's alone, to a version it recorded, or an administrator's
+  through the package manager.
+- **A download cut short** continues from its partial file and is hashed
+  whole. Nothing is unpacked before the hash holds; unpacking is into a
+  hidden folder that is synced and then renamed.
+- **A full disk** is asked about first: the download starts only with
+  three times the unpacked size free. A write that fails removes what it
+  wrote and leaves the running version alone.
+- **A home that runs no programs,** mounted `noexec` or refused by a
+  policy such as fapolicyd's, is found by running the new version's
+  self-check before the button is shown. There the app offers the
+  package's update instead and says why.
+
+## The button
+
+The download is in the background and says nothing until it is ready.
+Then the bar shows **Update** and nothing else changes until it is
+pressed.
+
+1. The app stops taking tool calls and messages and finishes those in
+   hand. The page writes what it holds, as at a close.
+2. It gives its view to a socket only the new process can read: the
+   space, the tabs, the scroll, what is typed and not sent, the open
+   dialogs. Nothing of it is written to disk, because a personal page's
+   words are not.
+3. It closes the hub's database and starts the new version, and its own
+   window stays up meanwhile.
+4. The new version copies the database, migrates it, opens its window on
+   the same view and confirms. Then the old one exits, and only then
+   does the new core begin to deliver, share and fire automations.
+5. The new version asks the user manager to restart the daemon.
+
+The app and the daemon are replaced one after the other, and each works
+with the other's previous version, as interface 12's releases already
+let them.
+
+## A version that does not start
+
+The launcher keeps `current`, `previous`, `pending` and the number of
+starts, for the app and the daemon apart.
+
+- **App:** no confirmation within 20 seconds, or an exit, and the old
+  process, still there, ends the new one, puts the database's copy back
+  and starts its own version on the same view.
+- **Daemon:** it is a `Type=notify` unit that is ready once it has taken
+  the runners over and answers its socket. A start that is not ready in
+  30 seconds is ended by systemd. At the third start of a pending
+  version the launcher takes the previous one. The runners' lease
+  outlasts this.
+- **PC lost power between the two:** the next start counts as one more
+  and ends the same way.
+- The refused version is not offered again; a later one is. The app says
+  in one line that it went back.
+
+## Data written by a newer version
+
+- **Before it confirms,** a new version works on a database it copied
+  first, and a fallback puts the copy back. Nothing has left the PC in
+  between, since the core's background work starts after the
+  confirmation.
+- **After it,** nothing goes back by itself.
+- **A form changes over two releases.** The first reads both forms and
+  writes the old one; the second writes the new one. This binds the
+  hub's database, the Cowork's files, the daemon's `state.json` and its
+  message records. Without it a fallback of the daemon would drop
+  members it does not know.
+- An app that meets a database newer than itself refuses to open it, as
+  it does now (`store.ErrNewerSchema`), and the launcher's line names
+  the version that wrote it.
+
+## Packages and the system part
+
+- **The package keeps** the launcher, the units, the AppArmor profiles,
+  garam's copy of bubblewrap, the polkit actions, the key, and one whole
+  version, so that a first install works with no download.
+- **`apt`, `dnf` and `pacman` cut no bot.** The postinstall restarts
+  each person's daemon as now, and the runners are not in that unit. An
+  open app says a restart will bring the new version, and its button
+  does it.
+- **A package's version falls back too.** Before it is replaced the
+  package's preinstall links the installed version to
+  `/usr/lib/garam-previous/`, which costs no space until the files
+  differ.
+- **The system part has a number,** `/usr/share/garam/system-version`,
+  raised only when a unit, a profile, a polkit action, the launcher or a
+  library dependency changes. A version that needs a higher one asks for
+  the password once, through a polkit action whose text says what
+  changes. The root helper takes the package file, checks its signature
+  and that it is newer from a copy only root can write, and hands it to
+  the package manager.
+- **An administrator turns in-app updates off** in
+  `/etc/garam/update.conf`. The app then says updates come from the
+  administrator.
+- **Removing the package** stops the units of everyone signed in. What
+  is left in a person's folder is started by nothing.
+- **AppArmor.** No profile names a path in a home, since any program of
+  the person could put a file there and gain the user namespace. The
+  launcher's profile stays on the process across its exec, and the
+  launcher executes only what is signed.
+- **The first move to this design** cuts the bots once, because their
+  workspaces are still the old daemon's children. The release notes and
+  the app say so before it.
+
+## Several people on one PC
+
+- Each person has their own versions, launcher state, daemon, runners
+  and keeper, and one person's update changes nothing of another's.
+- A package upgrade changes the version of those whose own is older, and
+  restarts the daemon of each person signed in.
+- The system part only goes up and serves every version that asks for
+  its number or a lower one.
+
+## How it is verified
+
+By scripts, in fresh VMs with a test account of their own; no person is
+asked to try it. Each on Ubuntu 24.04 and 26.04, Debian 13, Fedora and
+Arch.
+
+- **Two bots across an update.** One writes a long answer from a
+  stand-in model that numbers its words, one runs a tool that numbers
+  its lines. Both logs are whole and in order after the button, after
+  the package manager, and after two updates in a row, with the
+  sandboxes' process IDs unchanged.
+- **A tool call in hand** at the press is answered once.
+- **Falling back:** a version whose window never opens, one whose daemon
+  exits, one whose daemon hangs, one whose migration fails. Both bots go
+  on in each.
+- **Nothing left open:** the runner killed, the daemon stopped past the
+  lease, the slice stopped, the package removed. No process of a sandbox
+  remains.
+- **Refusals:** a changed file, a changed manifest, another key, an
+  older version, a cut download, a full disk, a `noexec` home.
+- **The view:** the text typed and the tab shown are there after the
+  press, read through the web view's accessibility tree.
+
+## Open questions
+
+- Whether two processes of one app may hold WebKitGTK's data folder for
+  the seconds both windows exist. If not, the new window opens on its
+  view after the old one closes, a gap of the web view's start.
+- Whether `sluice` keeps its open connections when the same table is put
+  again. If not, the new core compares before it puts.
+
+## Decisions this rests on
+
+- [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
+  — the design above
+- [ADR-0220](./adr/0220-a-bots-work-runs-on-the-host-in-an-os-sandbox-by-default-and-a-container-or-a-microvm-is-a-choice.md)
+  — the host sandbox the runner holds
+- [ADR-0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)
+  — the key the manifest is signed with
+- [ADR-0361](./adr/0361-the-deb-attaches-an-apparmor-profile-to-its-own-copy-of-bubblewrap-so-the-daemons-sandbox-can-make-a-user-namespace-without-changing-any-other-programs-profile.md)
+  and
+  [ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
+  — the profiles whose paths stay
+- [ADR-0376](./adr/0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)
+  — the repositories a package upgrade comes from

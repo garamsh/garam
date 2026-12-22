@@ -10,15 +10,17 @@ export function usePartyName() {
   const name = useName();
   return (who: Party) => {
     const own = who.name || name(who.id);
-    // The word for "me" takes the name, for an app that shows both.
-    return who.id === viewer ? t("task.me", { name: own }) : own;
+    if (who.id !== viewer) return own;
+    // The word for "me" takes the name, for an app that shows both; an
+    // app may have none for the person.
+    return own ? t("task.me", { name: own }) : t("task.myself");
   };
 }
 
 export function PartyChip({ who, size }: { who: Party; size?: number }) {
   const called = usePartyName()(who);
   return (
-    <span className="inline-flex min-w-0 items-center gap-2">
+    <span className="inline-flex min-w-0 items-center gap-2.25">
       <Face id={who.id} called={called} size={size} />
       <span className="truncate">{called}</span>
     </span>

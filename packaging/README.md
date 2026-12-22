@@ -26,8 +26,10 @@ connector's `garam-connector`, which no release builds any more
   and Fedora containers that run no systemd, and checks that the bundle
   replaces them and writes its files.
 - None of these is part of `make ci`: `.github/workflows/ci.yml`'s
-  `bundle-package` job runs them on a pull request that selects the
-  app. A pull request uploads nothing; a release tag
+  `bundle-package` job runs them on every push to `dev`, on every
+  promotion and on a pull request that changes more than documents and
+  tests (ADR-0392). A pull request
+  uploads nothing; a release tag
   uploads the three to the release storage (ADR-0231).
 
 ## Install

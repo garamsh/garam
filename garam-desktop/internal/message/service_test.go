@@ -240,6 +240,34 @@ func TestConversations_ShowTheChatOfEachBotWithTheOwner(t *testing.T) {
 	assert.Equal(t, [][2]string{{participant.OwnerID, "hello"}}, h.conversations(t, "noor"))
 }
 
+func TestMarkChatRead_ReadsWhatOneBotChattedToTheOwner(t *testing.T) {
+	h := team(t)
+	first := h.send(t, "start")
+	second, err := h.ask(t, "noor", "hello")
+	require.NoError(t, err)
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", first.ID, v1alpha1.OutcomeDone, "done"))
+	require.NoError(t, h.api.FinishMessage("noor", second.ID, v1alpha1.OutcomeDone, "hi"))
+	h.deliver(t)
+	require.Equal(t, map[string]int{"mira": 1, "noor": 1}, h.unread(t))
+
+	require.NoError(t, h.MarkChatRead(t.Context(), participant.OwnerID, "mira"))
+
+	assert.Equal(t, map[string]int{"mira": 0, "noor": 1}, h.unread(t))
+}
+
+// unread is how many chats of each bot the owner has not read.
+func (h *hub) unread(t *testing.T) map[string]int {
+	t.Helper()
+	all, err := h.Conversations(t.Context(), participant.OwnerID)
+	require.NoError(t, err)
+	got := make(map[string]int, len(all))
+	for _, c := range all {
+		got[c.With] = c.Unread
+	}
+	return got
+}
+
 // between is the bodies of the chat between a and b.
 func (h *hub) between(t *testing.T, a, b string) []string {
 	t.Helper()
@@ -287,4 +315,33 @@ func TestReceive_KeepsTheMarkTheMessageServerPutOnTheMail(t *testing.T) {
 	assert.Equal(t, message.StandingUnknown, inbox[4].Standing)
 	h.deliver(t)
 	assert.Empty(t, h.said(t), "received mail wakes nobody")
+}
+
+func TestSend_AgainKeepsWhatTheOriginalWas(t *testing.T) {
+	h := team(t)
+	ctx := t.Context()
+	first, err := h.Service.Send(ctx, message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira",
+		Body: "report", Automation: "nightly",
+	})
+	require.NoError(t, err)
+
+	again, err := h.Service.Send(ctx, message.Draft{Sender: participant.OwnerID, Recipient: "mira", Again: first.ID})
+
+	require.NoError(t, err)
+	assert.NotEqual(t, first.ID, again.ID)
+	assert.Equal(t, first.ID, again.RepliedTo)
+	assert.Equal(t, "report", again.Body)
+	assert.Equal(t, "nightly", again.Automation, "its task may call no more than the first")
+	assert.False(t, again.Own, "the owner did not write what an automation sent")
+}
+
+func TestSend_AgainRefusesAMessageTheOwnerDidNotSendThatBot(t *testing.T) {
+	h := team(t)
+	first, err := h.post(t, message.KindChat, participant.OwnerID, "mira", "report", "")
+	require.NoError(t, err)
+
+	_, err = h.Service.Send(t.Context(), message.Draft{Sender: participant.OwnerID, Recipient: "noor", Again: first.ID})
+
+	assert.ErrorIs(t, err, message.ErrUnknown)
 }

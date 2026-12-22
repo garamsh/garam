@@ -156,6 +156,13 @@ export function HeldTasks(): $CancellablePromise<bottool$0.HeldTask[] | null> {
 }
 
 /**
+ * MarkChatRead marks read what with chatted to the owner.
+ */
+export function MarkChatRead($with: string): $CancellablePromise<void> {
+    return $Call.ByID(3366424741, $with);
+}
+
+/**
  * MarkRead marks one of the owner's mails read.
  */
 export function MarkRead(id: string): $CancellablePromise<void> {
@@ -206,6 +213,15 @@ export function RefuseMessage(id: string): $CancellablePromise<void> {
  */
 export function RefuseTask(id: string): $CancellablePromise<void> {
     return $Call.ByID(560609703, id);
+}
+
+/**
+ * SendAgain sends the owner's chat id to the bot once more, as a reply
+ * to it, so both the app and the console read the first as sent again.
+ * What an automation sent goes out as that automation's still.
+ */
+export function SendAgain(bot: string, id: string): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(3287273532, bot, id);
 }
 
 /**

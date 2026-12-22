@@ -2,6 +2,9 @@
 // its state, in English. Merged into `en` in messages.en.ts.
 export const botsEn = {
   "botList.none": "No bots on this PC yet",
+  "botList.left": "Disconnected from the organization",
+  "botList.leftLine":
+    "This bot’s connection to the organization has ended. Its memory, files and your chats stay on this PC. You can go on using it or delete it.",
   "bot.back": "Back",
 
   "state.working": "Working",
@@ -318,6 +321,8 @@ export const botsEn = {
     "garam still holds these deleted bots: {names}. It deletes them at the next sign-in.",
   "botSwitch.readFailed": "Couldn’t read the switch: {reason}",
   "botSwitch.failed": "Couldn’t switch it: {reason}",
+  "settings.memoryPages": "Memory pages",
+  "settings.memoryPagesNone": "This bot has no memory page",
   "settings.memoryNone": "Nothing remembered yet",
   "settings.memoryFailed": "Couldn’t read the memory: {reason}",
   "settings.restart": "Restart…",

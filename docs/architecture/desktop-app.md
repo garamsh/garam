@@ -16,6 +16,7 @@ to an organization as a place
 Each section below says which of its parts exist.
 
 ## Contents
+
 - What it is
 - The two paths
 - Signing the bots in to Claude
@@ -97,11 +98,16 @@ People and Admin, `NESTS`), placed there through a slot of the shell,
 and a click on that row folds it in or out; Inbox and the Store draw
 their list as a pane of the screen. A row's chevron shows on hover and
 on the row folded out; the row shown keeps a mark whether its list is
-folded in or out (ADR-0364 decision 6).
+folded in or out (ADR-0364 decision 6). Chat carries a
+dot while something is unread and its list is not out
+([ADR-0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)).
 Up and Down walk the rows, Right folds out and Left folds in. The
 palette finds the space's pages, the person's bots, an organization's
-people and the settings by name, and lists the menus and the tab
-commands; the keys alone choose and open one. Each screen opened keeps
+people and the settings by name, and lists the menus, the Cowork's
+commands and the tab commands; the keys alone choose and open one.
+Opened while the Cowork is shown it lists pages before a word is typed,
+each with the pages it is under
+([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)). Each screen opened keeps
 a tab in the tab bar, named by its space and menu, and closing the one
 shown opens its neighbour.
 A screen changes at once, and a dialog grows in over 120 ms unless the
@@ -128,16 +134,31 @@ chat with, named by the place each runs on as the console names them
 ([ADR-0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)); a chat with
 one shows no working dot, settings or notice of this PC and its composer
 takes no files. Chat lists, under its row of the menu, those
-the owner has a conversation with, as a row of the name, when the last
-message went and what it said, with a green dot on a bot at work; the +
-on its row finds anyone, bot or person, to start a chat
-with. There is one chat for each bot or person (the default thread), and
-the page offers no topics to open, rename or close. A conversation has a
-header with the status and where the bot runs, the bot's name as a
-button that opens its profile beside the chat (ADR-0365), and a menu to
-its chats with other bots; its composer takes
-files, sent with the message through `sendWithFiles`, and a Chat or Mail
-choice. A message's menu makes a task from it
+the owner has a conversation with, one line each of the face and the
+name, with a dot where a message is unread; the + on its row opens a
+dialog that finds a bot by name or place to start a chat with. There is
+one chat for each bot (the default thread), and the page offers no
+topics to open, rename or close. A conversation has a header with the
+status and where the bot runs, and the bot's name as a button that opens
+its profile beside the chat (ADR-0365). A bot's message carries its
+face, name and time, the owner's its time under the bubble, and each day
+opens with its date. What the bot did for a message is drawn with it: a
+line under it while it is in hand, and a folded line above the answer
+with how long it took and its steps. The starred chats are listed first,
+and the Bots list and table group the starred bots above the others
+(ADR-0391). Its composer takes files, sent with the message through
+`sendWithFiles`. Each message of the owner is judged by its own answer,
+whatever comes after it: one without shows a line under it, and Send
+again where it carried no file. A bot of this PC says so by the
+message's failed task. A cluster bot's message got none where garam's
+notice answers it or a reply passed it by for a later one; after five
+minutes otherwise there is no answer yet, and only the newest such
+message is offered to send again, since the others may be queued behind
+it. Send again names the message by its ID (`SendAgain`): the new one
+replies to it, which takes the mark off, and to a bot of this PC it
+keeps the original's body, automation and author, so an automation's
+allowed tools still hold.
+A message's menu makes a task from it
 ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)):
 the draft is kept on this PC until it is sent, and the task is drawn
 under the message as a card that opens the shared small window. A
@@ -189,10 +210,13 @@ properties that have a value and offers the others to add, and shows its
 collection where a page is inside it or someone put a view on it, not for
 the sheet every page is answered with. A file dropped or pasted on a
 page is not taken, and the page says so. Under its row of the
-menu are the label of where the space keeps it (this PC, or the
-organization's server), a new page, a new room, schedule, to-do or
-canvas, the pages pinned on this PC, the tree, the bots' memory and the
-trash. The screen opens on the person's schedule and to-dos (every one
+menu are the pages pinned on this PC and the tree. The row's + makes a
+page and its ⋯ goes to the home or the trash; a page's command menu
+(`/`) makes a chat room, a schedule or a canvas and asks a bot about
+the page; a bot's memory, its memory index and its `.memory/<bot>`
+pages, is read in that bot's settings
+([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)).
+The screen opens on the person's schedule and to-dos (every one
 of the personal space, and in an organization the ones they attend, are
 assigned or answer for,
 [ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)).
@@ -215,7 +239,7 @@ account forgets what was kept of its organizations, as does another
 account signing in after a session lapsed; the personal space's stay.
 The parts the shared screens do not have stay the desktop's: rooms and
 meetings, a schedule's or a to-do's fields and runs, comments, pins,
-backlinks, the bots' memory, canvases, export and publishing. The view
+backlinks, canvases, export and publishing. The view
 a person picks of a page's children is theirs until they make it the
 page's, which writes it first in the page's sheet; a list, which a sheet
 has no layout for, is kept on this PC.
@@ -541,6 +565,7 @@ leave the core as they are.
   create, the change, the delete, the stop, the start and the restart.
   Where the daemon is too old to stop after a task, the bound stop answers that as a
   value, which the page reads.
+
 - **The whole account:** `garam-desktop/internal/account/`, built: the
   client of garam's public API through `lib/platform-sdk-go/`, signed
   in as the issuer's native client `desktop` by the authorization code
@@ -900,8 +925,9 @@ keyring, and calls the connectors' servers itself.
   comment. A mention or a reply on a page of this PC is kept beside the
   conversations and listed in the Inbox with the tasks' notices, and
   pressing it, as one the platform sends, opens the conversation.
-- A page has Ask a bot in its header: the person picks a bot of this PC
-  and writes a question, and the page goes to the bot as a Markdown file
+- A page's command menu has Ask a bot, and the ⋯ of a page one may
+  only read has it instead: the person picks a bot of this PC and writes
+  a question, and the page goes to the bot as a Markdown file
   of their chat with it, which the rule table records as every send of
   that chat. A personal page goes to a personal bot alone. For an
   organization's page the app first asks the organization's server
@@ -930,7 +956,8 @@ keyring, and calls the connectors' servers itself.
 
 A `.deb`, an `.rpm`, an Arch package and an AppImage for x86-64,
 built by `make -C garam-desktop package` from one `production` build
-of the core. CI runs it on a pull request that selects the app,
+of the core. CI runs it on every push to `dev`, on every promotion and on a
+pull request that changes more than documents and tests (ADR-0392),
 installs the `.deb` on the runner, the `.rpm` in a Fedora container and
 the Arch package in an Arch container, and uploads nothing. The files
 are not signed: these are pull-request test builds, while the `garam`
@@ -1022,7 +1049,7 @@ update
   unable to say, not as off). Advanced switches it after a confirmation
   that says it opens every file and address of the daemon's account to
   each bot and restarts the daemon, through `pkexec garam-bot
-  developer-mode on|off` under a polkit action of its own, which asks
+developer-mode on|off` under a polkit action of its own, which asks
   for the person's password (garam-bot ADR 0078). The app reads the
   daemon again after the restart and says so where it still runs in
   developer mode because `daemon.env` gives the flag.
@@ -1101,6 +1128,9 @@ account's places and bots are is the platform's.
   — the one column, the tree menu folding the shown menu's list out,
   the desktop's four menus on top, the organization's home and the
   palette
+- [ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
+  — the Cowork's column holds pins and pages alone, and where the rest
+  is reached from
 - [ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)
   — the space menus, Documents opened from Cowork's column, and the one
   Lucide icon set

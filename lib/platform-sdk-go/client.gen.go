@@ -7450,6 +7450,9 @@ type ReportConnector struct {
 		// Release The lowest release of interface 1's v1alpha1 the definitions of the declared kinds carry. garam writes a Bot's `spec.plugins` and `spec.workspaceRestart` to the instance only where it is 0.15.0 or later.
 		Release string `json:"release"`
 	} `json:"definitions,omitempty"`
+
+	// Hub True where the connector gives every bot the garam tools, named in its declaration or not (cluster-connection REP-17). Absent from an earlier connector, whose bots have them only where their declaration names the tool `hub`.
+	Hub  *bool               `json:"hub,omitempty"`
 	Mode ReportConnectorMode `json:"mode"`
 
 	// Namespaces The namespaces the connector acts in.

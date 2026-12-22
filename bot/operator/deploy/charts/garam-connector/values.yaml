@@ -225,7 +225,8 @@ workspaces:
   # agent-sandbox's controller and that RuntimeClass on the cluster. Off until namespace is set, which
   # the chart then renders, labelled for this release and enforcing PodSecurity restricted, and gives
   # the connector the provider's rights there alone. It is never the release namespace, a watched one
-  # or workspaces.namespace. helm uninstall deletes it, and every Sandbox in it.
+  # or workspaces.namespace. helm uninstall keeps it, and every Sandbox in it, and so does an upgrade
+  # that empties or changes namespace (operator ADR 0129): delete it by hand to delete the bots' files.
   agentSandbox:
     namespace: ""
     # runtimeClass is the RuntimeClass every Sandbox's Pod names, required where namespace is set. garam
@@ -237,6 +238,11 @@ workspaces:
     # root disk its executor gives it, "none", which sizes it by the WorkspaceClass disk (bot ADR 0103).
     # Set "none" where the RuntimeClass takes no claim.
     dataVolume: claim
+    # storageClass is the StorageClass of each claim. Empty is the cluster's default. A claim is deleted
+    # with its Sandbox, so what the class's reclaimPolicy does then is what becomes of a deleted bot's
+    # files. Set only with dataVolume "claim": the connector refuses to start on a class with "none". A
+    # Sandbox keeps the class it was made with, so a change reaches new workspaces alone.
+    storageClass: ""
     # egressLLMURL is the LLM listener of the egress gateway its workspaces reach their model at, and
     # toolProxyURL the tool proxy they reach, both required where namespace is set, except toolProxyURL
     # where toolProxy is enabled, which then may be left empty: the workspaces use the chart's proxy, at

@@ -16,6 +16,7 @@ import type { CoworkEnv } from "../../env/env";
 import { fromMarkdown, toMarkdown } from "../../editor/markdown";
 import { uploadsOf } from "../../files/upload";
 import { typing } from "../../editor/typing";
+import type { SlashExtra } from "../../editor/slash-menu";
 import type { Block, Page } from "../../port/model";
 import { Blocks, type BlocksActions } from "../blocks";
 
@@ -784,5 +785,41 @@ describe("naming a page or a person in a line", () => {
     keep("", {});
     write("@m");
     expect(screen.queryByRole("listbox")).toBeNull();
+  });
+});
+
+describe("a line of the app's own in the command menu", () => {
+  it("runs it and takes the typed command out of the line", () => {
+    const run = vi.fn();
+    const a = actions();
+    mount(
+      <Blocks
+        page={makePage("pg", { blocks: [p("a", "")] })}
+        readOnly={false}
+        titleOf={() => undefined}
+        actions={a}
+        botActions={botActions()}
+        extras={[
+          {
+            id: "room",
+            label: "New chat room",
+            also: "",
+            icon: () => null,
+            group: "slash.links",
+            run,
+          } as unknown as SlashExtra,
+        ]}
+      />,
+    );
+    const el = line();
+    for (const typed of ["/", "/New chat"]) {
+      el.focus();
+      el.textContent = typed;
+      caretAt(el, typed.length);
+      fireEvent.input(el);
+    }
+    fireEvent.click(screen.getByRole("option", { name: /New chat room/ }));
+    expect(run).toHaveBeenCalledOnce();
+    expect(line().textContent).toBe("");
   });
 });

@@ -2,19 +2,34 @@ import type { shellEn } from "./messages.shell.en";
 
 // 화면을 둘러싼 창의 말입니다. messages.ko.ts에서 `ko`에 합칩니다.
 export const shellKo: Record<keyof typeof shellEn, string> = {
-  "shell.readSignInFailed": "로그인 상태를 읽지 못했습니다: {reason}",
-  "shell.readPersonFailed": "로그인한 사용자를 읽지 못했습니다: {reason}",
-  "shell.signOutFailed": "로그아웃하지 못했습니다: {reason}",
-  "shell.disconnectFailed": "이 기기를 끊지 못했습니다: {reason}",
+  "shell.readSignInFailed":
+    "이 PC의 로그인 상태를 읽지 못하고 있습니다. 계속 다시 시도하며, 그대로면 앱을 닫았다 다시 여세요.",
+  "shell.readPersonFailed":
+    "garam.sh에서 계정을 읽지 못하고 있습니다. 계속 다시 시도하며, 이 PC의 인터넷 연결을 확인해 주세요.",
+  "shell.signOutFailed": "아직 로그인되어 있습니다. 다시 로그아웃해 주세요.",
+  "shell.disconnectFailed":
+    "이 기기가 아직 연결되어 있습니다. 인터넷 연결을 확인하고 다시 끊어 주세요.",
+  "notice.details": "자세히",
+  "notice.more": "외 {count}건",
+  "notice.less": "접기",
   "shell.accessNotice":
     "내 봇이 {organization}에 등록된 봇의 받은 편지함을 열었습니다. 해당 조직에서 이 기록을 볼 수 있습니다.",
   "shell.accessNoticeDismiss": "닫기",
   "shell.registrationEnded":
-    "{organization}에서 {name}의 등록을 끝냈습니다. 이 봇은 이 PC에서 제거되었고, 봇이 만든 것은 {organization}의 것입니다.",
+    "{name}과(와) {organization}의 연결이 끝났습니다. 봇은 일시정지되었고, 기억과 파일, 내 대화는 이 PC에 남아 있습니다. 계속 쓰거나 지울 수 있습니다.",
+  "shell.accessNoticeUnnamed":
+    "내 봇이 어느 조직에 등록된 봇의 받은 편지함을 열었습니다. 그 조직에서 이 기록을 볼 수 있습니다.",
+  "shell.registrationEndedUnnamed":
+    "{name}과(와) 어느 조직의 연결이 끝났습니다. 봇은 일시정지되었고, 기억과 파일, 내 대화는 이 PC에 남아 있습니다. 계속 쓰거나 지울 수 있습니다.",
   "shell.accessTrouble":
-    "{organization}에 {name}을(를) 연 기록을 보내지 못했습니다. 연속 {failures}번 실패했습니다({error}). 기록은 남아 있고 다시 보냅니다.",
+    "{organization}에서 {name}을(를) 누가 열었는지 아직 볼 수 없습니다. 계속 다시 보내며 잃는 기록은 없습니다. 그대로면 인터넷 연결을 확인해 주세요.",
   "shell.accessTroubleFull":
-    "{organization}에 {name}을(를) 연 기록을 보내지 못했고 대기 목록이 가득 찼습니다({error}). 반복된 열람은 하나로 세며 잃는 기록은 없습니다.",
+    "{organization}에서 {name}을(를) 누가 열었는지 아직 볼 수 없고 대기 목록이 가득 찼습니다. 반복된 열람은 하나로 세며 잃는 기록은 없습니다. 인터넷 연결을 확인해 주세요.",
+  "shell.accessTroubleUnnamed":
+    "어느 조직에서 {name}을(를) 누가 열었는지 아직 볼 수 없습니다. 계속 다시 보내며 잃는 기록은 없습니다. 그대로면 인터넷 연결을 확인해 주세요.",
+  "shell.accessTroubleFullUnnamed":
+    "어느 조직에서 {name}을(를) 누가 열었는지 아직 볼 수 없고 대기 목록이 가득 찼습니다. 반복된 열람은 하나로 세며 잃는 기록은 없습니다. 인터넷 연결을 확인해 주세요.",
+  "shell.accessFailures": "연속 {count}번 보내지 못함",
   "shell.unsaved.title": "저장하지 못한 글이 있습니다",
   "shell.unsaved.about":
     "지금 garam을 닫으면 Cowork에 쓴 글 가운데 저장하지 못한 것이 사라집니다.",
@@ -25,7 +40,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.unsaved.signOut": "그래도 로그아웃",
   "shell.unsaved.signOutAbout":
     "로그아웃하면 조직 Cowork에 쓴 글 가운데 저장하지 못한 것이 사라집니다.",
-  "shell.undoFailed": "되돌리지 못했습니다: {reason}",
+  "shell.undoFailed":
+    "{name}이(가) 아직 멈춰 있습니다. 봇 화면에서 직접 시작해 주세요.",
   "shell.checkFailedTitle": "이 PC의 봇을 확인하지 못했습니다",
   "shell.checkFailedNow": "지금은 확인하지 못했습니다: {reason}",
   "shell.checking": "확인하는 중…",
@@ -83,6 +99,9 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "conversation.you": "나",
   "conversation.messageTo": "{name}에게 메시지",
   "conversation.send": "보내기",
+  "star.favorites": "즐겨찾기",
+  "star.starred": "별표 표시됨",
+  "star.others": "그 밖",
   "star.star": "별표",
   "markdown.copyCode": "코드 복사",
 
@@ -160,7 +179,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.cowork.room":
     "일정의 회의실은 휴지통 밖에 있는 이 Cowork의 채팅방이어야 합니다.",
   "error.cowork.todo":
-    "할 일은 예정, 진행 중, 대기, 확인 대기, 완료 중 하나이고, 마감은 날짜이며, 이 공간의 누군가가 맡습니다.",
+    "할 일은 예정, 진행 중, 기다리는 중, 사람 확인 필요, 완료 중 하나이고, 마감은 날짜이며, 이 공간의 누군가가 맡습니다.",
   "error.cowork.accountable": "할 일은 사람 또는 봇이 책임집니다.",
   "error.cowork.server_property":
     "태스크가 누구를 기다리는지, 누가 맡겼는지, 무엇에서 만들었는지는 태스크의 단계로만 바뀝니다.",
@@ -343,6 +362,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.product.unknown_item": "그런 항목이 없습니다.",
   "error.document.canvas_line":
     "이 캔버스의 {line}번째 줄은 보관할 수 있는 페이지나 요소가 아닙니다.",
+  "error.session.proof_refused":
+    "garam.sh가 이 PC의 로그인을 거절했습니다. PC 시계가 맞는지, 앱이 최신 버전인지 확인한 뒤 다시 해 보세요.",
   "error.document.image_id":
     "이미지 id는 영문자, 숫자, -, _로 1~64자여야 합니다.",
   "error.document.image_mime": "이미지는 png, jpeg, gif 또는 webp여야 합니다.",

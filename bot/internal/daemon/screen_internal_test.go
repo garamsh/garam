@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -531,4 +532,22 @@ func TestScreenCalls_TheConfirmationIsOfABotThatDeclaresATarget(t *testing.T) {
 	w := httptest.NewRecorder()
 	owner.ServeHTTP(w, r)
 	assert.Equal(t, http.StatusNotFound, w.Code, "a Bot the place does not hold")
+}
+
+// A socket closed as soon as it is made is gone when Close returns. One
+// processor keeps the serving goroutine from running first by chance.
+func TestListenOn_ClosingAtOnceRemovesTheSocket(t *testing.T) {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+	// A Unix socket's path is short, too short for t.TempDir on some hosts.
+	dir, err := os.MkdirTemp("", "listen")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket := filepath.Join(dir, "s")
+
+	for range 20 {
+		server, err := listenOn(socket, http.NotFoundHandler(), 0o600, nil)
+		require.NoError(t, err)
+		require.NoError(t, server.Close())
+		require.NoFileExists(t, socket)
+	}
 }

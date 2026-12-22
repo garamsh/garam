@@ -10,6 +10,7 @@ set -eu
 
 bundle=$1
 separate=/separate
+DNF_NET=${DNF_NET:-}
 
 fail() {
 	echo "install test: $*" >&2
@@ -29,7 +30,7 @@ for pkg in garam-desktop garam-connector garam-bot-daemon; do
 done
 
 # The bundle replaces them (ADR-0217): Obsoletes on rpm.
-dnf install -y -q --setopt=install_weak_deps=False "$bundle"
+dnf install -y -q --setopt=install_weak_deps=False $DNF_NET "$bundle"
 rpm -q garam >/dev/null || fail "garam did not install"
 for pkg in garam-desktop garam-connector garam-bot-daemon; do
 	rpm -q "$pkg" >/dev/null 2>&1 && fail "$pkg is still installed"
@@ -75,7 +76,7 @@ rpm -q --recommends garam | grep -qx gstreamer1-plugin-libav || fail "the video 
 # The bundle also installs where none of them is present.
 rpm -e garam
 [ ! -e /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] && [ ! -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is still enabled after the removal"
-dnf install -y -q --setopt=install_weak_deps=False "$bundle"
+dnf install -y -q --setopt=install_weak_deps=False $DNF_NET "$bundle"
 rpm -q garam >/dev/null || fail "the fresh install did not take"
 [ -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the fresh install did not enable the daemon"
 

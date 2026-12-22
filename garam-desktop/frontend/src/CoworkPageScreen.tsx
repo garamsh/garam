@@ -21,8 +21,9 @@ import type {
   Version,
   ViewType,
 } from "@garam/design/cowork/port/model";
-import { childrenOf } from "@garam/design/cowork/tree/tree";
-import { Button } from "@garam/design/ui/button";
+import { canEdit, childrenOf } from "@garam/design/cowork/tree/tree";
+import type { SlashExtra } from "@garam/design/cowork/editor/slash-menu";
+import { BotIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { CanvasImages } from "./canvasImages";
@@ -86,7 +87,17 @@ export interface PageScreenProps {
   openAt?: { comment: string };
   // What the page's list of comments left out.
   unread?: UnreadComments;
+  // The lines the space adds to the / menu.
+  extras: SlashExtra[];
+  // True for a page just made, whose title takes the focus once drawn.
+  focusTitle: boolean;
+  titleFocused: () => void;
+  // Offers the palette the way to show this page's pages another way,
+  // while the person may change the page.
+  offerViews?: OfferViews;
 }
+
+export type OfferViews = (show?: (view: ViewType) => void) => void;
 
 // Where a page stands among its siblings after a move before `before`,
 // last where null: the sibling it follows.
@@ -120,6 +131,10 @@ export function PageScreen({
   canvasImages,
   openAt,
   unread,
+  extras,
+  focusTitle,
+  titleFocused,
+  offerViews,
 }: PageScreenProps) {
   const t = useT();
   const name = useName();
@@ -175,8 +190,19 @@ export function PageScreen({
     // A drawer shows its collection before there is anything in it.
     ...(node?.type === NodeType.NodeDrawer && { collection: true }),
     ...(p.shares.length > 0 && { share: p.shares }),
+    ...(sharing?.publicLink && { publicLink: true }),
   };
   const all = page ? { ...pages, [id]: page } : pages;
+  const showView = useRef(shown.showView);
+  useEffect(() => {
+    showView.current = shown.showView;
+  });
+  const viewable = !!p.page && canEdit(p.role);
+  useEffect(() => {
+    if (!viewable) return;
+    offerViews?.((view) => showView.current(view));
+    return () => offerViews?.();
+  }, [viewable, offerViews]);
   // Whether this PC shares the page, which its own record says: the
   // sharing read from the platform is not there signed out or offline.
   const [record, setRecord] = useState<{ id: string; shared: boolean }>();
@@ -192,11 +218,6 @@ export function PageScreen({
   }, [cowork, id, version, sharing, p.shares.length, unshown, recovered]);
   const view = shown.view ?? "list";
   const inside = childrenOf(all, id);
-  // A page just made shows its title and its empty body alone.
-  const untouched =
-    inside.length === 0 &&
-    !!page?.blocks.every((b) => b.type === "p" && b.text === "");
-
   // A table or a board is filtered and ordered by the server.
   useEffect(() => {
     if (view === "list") return;
@@ -302,6 +323,13 @@ export function PageScreen({
         if (of === id) p.adopt(next);
       }),
     );
+
+  const drawn = !!page;
+  useEffect(() => {
+    if (!focusTitle || !drawn) return;
+    titleRef.current?.focus();
+    titleFocused();
+  }, [focusTitle, drawn]);
 
   if (p.fault)
     return (
@@ -497,6 +525,17 @@ export function PageScreen({
           sharingRead.refresh();
         }),
       ),
+    // Publishing is the sharing's public link (ADR-0299): the ⋯ holds
+    // the dialog with the link to copy.
+    ...(cowork.publish &&
+      node &&
+      shareable(node) &&
+      sharing && {
+        setPublicLink: (on: boolean) => {
+          const change = on ? cowork.publish : cowork.unpublish;
+          if (change) quietly(change(id).then(setWritten));
+        },
+      }),
     retrySave: () => void p.retry(),
     resolveSave: p.resolve,
     // The page's comments open their own list.
@@ -571,6 +610,13 @@ export function PageScreen({
     handTo: open,
   };
 
+  const ask =
+    node && askable(node) && cowork.askBot
+      ? () => {
+          setAsked(undefined);
+          setDialog("ask");
+        }
+      : undefined;
   const extra: MoreItem[] = [];
   if (node) {
     extra.push({
@@ -592,6 +638,9 @@ export function PageScreen({
         key: "u",
         run: () => setDialog("publish"),
       });
+    // A reader has no command menu to ask from, so the ⋯ holds it.
+    if (ask && !canEdit(p.role))
+      extra.push({ id: "ask", label: t("cowork.ask"), key: "a", run: ask });
   }
   return (
     <>
@@ -648,9 +697,7 @@ export function PageScreen({
         actions={actions}
         moreExtra={extra}
         restrictable={false}
-        shareNote={t(
-          cowork.storage === "pc" ? "cowork.shareCopy" : "cowork.shareOrg",
-        )}
+        shareNote={cowork.storage === "pc" ? t("cowork.shareCopy") : undefined}
         sharesUnread={
           p.sharesUnread ? () => quietly(p.readShares()) : undefined
         }
@@ -669,6 +716,21 @@ export function PageScreen({
           ) : (
             <Blocks
               page={{ ...page, blocks }}
+              extras={[
+                ...(ask
+                  ? [
+                      {
+                        id: "ask",
+                        label: t("cowork.ask"),
+                        also: "bot ai ask agent 봇",
+                        icon: BotIcon,
+                        group: "slash.bots" as const,
+                        run: ask,
+                      },
+                    ]
+                  : []),
+                ...extras,
+              ]}
               readOnly={readOnly}
               titleOf={(of) => all[of]?.title}
               actions={blockActions}
@@ -729,19 +791,6 @@ export function PageScreen({
             )}
             {node && (
               <Backlinks cowork={cowork} id={id} open={(n) => open(n.id)} />
-            )}
-            {node && !untouched && askable(node) && cowork.askBot && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="self-start"
-                onClick={() => {
-                  setAsked(undefined);
-                  setDialog("ask");
-                }}
-              >
-                {t("cowork.ask")}
-              </Button>
             )}
             {asked && (
               <p role="status" className="text-xs text-muted-foreground">

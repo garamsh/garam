@@ -159,6 +159,10 @@ type Draft struct {
 	// Own says the owner wrote the message themselves. Only the app's own
 	// screen sets it, and it holds for the owner's messages alone.
 	Own bool
+	// Again is the owner's chat to Recipient this one sends again: the
+	// new one takes that one's Body, Automation and Own and replies to
+	// it, whatever else the draft says of them.
+	Again string
 }
 
 // Mail is one mail of an inbox.
@@ -270,10 +274,12 @@ type ToolUse struct {
 }
 
 // Conversation is the chat a participant has with another: who that
-// is, and the last message either sent.
+// is, the last message either sent, and how many of the other's the
+// participant has not read.
 type Conversation struct {
-	With string  `json:"with"`
-	Last Message `json:"last"`
+	With   string  `json:"with"`
+	Last   Message `json:"last"`
+	Unread int     `json:"unread"`
 }
 
 // Result is how the daemon says a task stands.

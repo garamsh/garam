@@ -284,3 +284,21 @@ func carriesResourceGRN(t *testing.T) {
 	assert.Equal(t, again, page.Changes[0].ID)
 	assert.Equal(t, named, page.Changes[0].GRN, "DECL-19: a later change carries the same GRN")
 }
+
+// An answer carries what the server calls the organization and the record, the full set's and the
+// changes' alike, and none where neither has a name (DECL-20).
+func carriesPlaceNames(t *testing.T) {
+	record, bearer := target.Connect(t)
+	target.MustDeclare(t, record.Cluster, "", bot("a"))
+	cursor := lastCursor(target.FullSet(t, bearer))
+
+	target.SetPlace(t, record.Cluster, "Acme", "seoul")
+
+	want := map[string]any{"organization": "Acme", "cluster": "seoul"}
+	for _, page := range target.FullSet(t, bearer) {
+		assert.Equal(t, want, page.Place, "DECL-20: the full set carries it")
+	}
+	assert.Equal(t, want, target.Poll(t, bearer, cursor, 0).Page(t).Place, "DECL-20: a later answer carries it")
+	target.SetPlace(t, record.Cluster, "", "")
+	assert.Nil(t, target.Poll(t, bearer, cursor, 0).Page(t).Place, "DECL-20: left out where neither has a name")
+}

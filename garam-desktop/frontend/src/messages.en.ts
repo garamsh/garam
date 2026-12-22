@@ -35,6 +35,8 @@ export const en = {
   "shell.closeTab": "Close {name}",
   "shell.newTab": "New tab",
   "commands.title": "Commands",
+  "commands.viewAs": "View: {view}",
+  "commands.findInCowork": "Find, go, create…",
   "commands.find": "Find a page, bot, person or setting",
   "commands.found": "Found",
   "commands.none": "Nothing found",
@@ -44,7 +46,6 @@ export const en = {
   "commands.settings": "Settings",
   "commands.goTo": "Go to",
   "commands.closeTab": "Close tab",
-  "commands.open": "Open",
 
   "account.signIn": "Sign in",
   "account.account": "Account",
@@ -136,10 +137,6 @@ export const en = {
   "notifications.readFailed":
     "Couldn’t read the notification settings: {reason}",
   "notifications.changeFailed": "Couldn’t change the notifications: {reason}",
-  "conversation.activity": "Activity",
-  "conversation.usedTool": "{name} used {tool}",
-  "conversation.startedWorking": "{name} started working",
-  "conversation.answered": "{name}: {body}",
   "advanced.updates": "Updates",
   "advanced.checks": "Check garam.sh for a new version",
   "advanced.checking": "Checking…",

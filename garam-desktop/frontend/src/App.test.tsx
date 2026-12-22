@@ -77,6 +77,21 @@ const working = (summary: string) => ({
   finished: [],
 });
 
+// The core of a PC that joined Acme and works in no organization.
+const joinedAcme = {
+  organizations: async () => ({
+    ...(await stubOrganization.organizations()),
+    joined: [
+      {
+        id: "acme-id",
+        name: "Acme",
+        joinedAt: "2026-12-11T10:00:00Z",
+        registered: [],
+      },
+    ],
+  }),
+};
+
 const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   ...stubAccount,
   ...stubLogin,
@@ -448,12 +463,13 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
   ).toBeNull();
 });
 
-test("a registration that ended tells the owner the bot was removed and what it built is the organization's", async () => {
+test("a registration that ended tells the owner the bot stays on this PC", async () => {
   let ended: (r: { organization: string; name: string }) => void = () => {};
   render(
     <App
       core={{
         ...coreOf(async () => []),
+        ...joinedAcme,
         onRegistrationEnded: (told) => {
           ended = told;
           return () => {};
@@ -463,13 +479,13 @@ test("a registration that ended tells the owner the bot was removed and what it 
   );
   await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
 
-  act(() => ended({ organization: "Acme", name: "Scout" }));
+  act(() => ended({ organization: "acme-id", name: "Scout" }));
 
   const notice = await screen.findByRole("status");
-  expect(notice.textContent).toContain("Acme ended the registration of Scout");
-  expect(notice.textContent).toContain("belongs to Acme");
+  expect(notice.textContent).toContain("Scout’s connection to Acme has ended");
+  expect(notice.textContent).toContain("stay on this PC");
   fireEvent.click(within(notice).getByRole("button", { name: "Dismiss" }));
-  expect(screen.queryByText(/ended the registration/)).toBeNull();
+  expect(screen.queryByText(/connection to Acme has ended/)).toBeNull();
 });
 
 test("a registered bot whose organization is not told who opened it shows on the screen", async () => {
@@ -477,9 +493,10 @@ test("a registered bot whose organization is not told who opened it shows on the
     <App
       core={{
         ...coreOf(async () => []),
+        ...joinedAcme,
         accessTrouble: async () => [
           {
-            organization: "Acme",
+            organization: "acme-id",
             name: "Scout",
             failures: 3,
             full: false,
@@ -490,11 +507,13 @@ test("a registered bot whose organization is not told who opened it shows on the
     />,
   );
 
-  const alert = await screen.findByText(
-    /Acme has not been told who opened Scout/,
+  const alert = await screen.findByText(/Acme can’t see yet who opened Scout/);
+  const notice = alert.closest("[role=alert]")!;
+  const details = within(notice as HTMLElement).getByText("Details");
+  expect(details.closest("details")!.open).toBe(false);
+  expect(details.closest("details")!.textContent).toContain(
+    "Sending failed 3 times in a row · garam.sh does not answer",
   );
-  expect(alert.textContent).toContain("failed 3 times");
-  expect(alert.textContent).toContain("garam.sh does not answer");
 });
 
 // A prompt dismissed at start leaves no answer on who is signed in, and

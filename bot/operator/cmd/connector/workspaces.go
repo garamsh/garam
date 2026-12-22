@@ -53,6 +53,7 @@ type workspaceOptions struct {
 	sandboxRuntimeClass string
 	sandboxStopGrace    time.Duration
 	sandboxDataVolume   string
+	sandboxStorageClass string
 	sandboxEgressLLMURL string
 	sandboxToolProxyURL string
 	// sandboxEgressProxyURL is the egress gateway's forward proxy a Sandbox reaches the tool proxy
@@ -111,6 +112,9 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.sandboxDataVolume, "agent-sandbox-data-volume", string(sandboxworkspace.DataVolumeClaim),
 		"Whether a Sandbox's /workspace is a PersistentVolumeClaim of its own, claim, or the root disk its "+
 			"executor gives it, none (bot ADR 0103).")
+	fs.StringVar(&o.sandboxStorageClass, "agent-sandbox-storage-class", "",
+		"The StorageClass of the claim under a Sandbox's /workspace. Empty, the cluster's default. Refused with "+
+			"--agent-sandbox-data-volume=none. A Sandbox keeps the class it was made with.")
 	fs.StringVar(&o.sandboxEgressLLMURL, "agent-sandbox-egress-llm-url", "",
 		"The LLM listener of the egress gateway an agent-sandbox workspace reaches its model at (bot ADR 0096).")
 	fs.StringVar(&o.sandboxToolProxyURL, "agent-sandbox-tool-proxy-url", "",
@@ -272,7 +276,7 @@ func sandboxProvider(o workspaceOptions, env workspaceEnv) (workspace.Provider, 
 	provider, err := sandboxworkspace.New(sandboxworkspace.Config{
 		Rest: env.rest, Namespace: o.sandboxNamespace, HelperImage: o.helperImage,
 		RuntimeClass: o.sandboxRuntimeClass, StopGrace: o.sandboxStopGrace,
-		DataVolume: sandboxworkspace.DataVolume(o.sandboxDataVolume),
+		DataVolume: sandboxworkspace.DataVolume(o.sandboxDataVolume), StorageClass: o.sandboxStorageClass,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("build the agent-sandbox provider: %w", err)
@@ -327,6 +331,9 @@ func placesOf(
 	// of its audience is not sent to a proxy the chart does not run (ADR 0125).
 	if tools != nil && o.sandboxToolProxyURL == o.podToolProxyURL {
 		sandboxPlace.Tools, sandboxPlace.Controllers = tools, env.controllers
+	} else if tools != nil && env.log != nil {
+		env.log.Warn("the agent-sandbox place's tool proxy is not the chart's, so its Bots are given neither " +
+			"the tools they declare nor garam's")
 	}
 	if o.sandboxEgressProxyURL != "" {
 		host, err := gatewayHostOf(o.sandboxToolProxyURL)

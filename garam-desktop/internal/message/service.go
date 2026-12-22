@@ -72,6 +72,8 @@ type Service interface {
 	Exchanged(ctx context.Context, participant string) ([]Mail, error)
 	// MarkRead marks one mail of the participant's inbox read.
 	MarkRead(ctx context.Context, participant, id string) error
+	// MarkChatRead marks read what with chatted to the participant.
+	MarkChatRead(ctx context.Context, participant, with string) error
 
 	// Held answers the messages waiting for the owner.
 	Held(ctx context.Context) ([]Message, error)
@@ -172,6 +174,12 @@ func NewService(
 }
 
 func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
+	if d.Again != "" {
+		var err error
+		if d, err = s.again(ctx, d); err != nil {
+			return Message{}, err
+		}
+	}
 	action, err := action(d.Kind)
 	if err != nil {
 		return Message{}, err
@@ -223,6 +231,11 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if err != nil {
 		return Message{}, errorx.Wrap(err, fmt.Sprintf("check the %s to %q", d.Kind, recipient.ID))
 	}
+	// Set here, past place, which takes a reply to answer a message the
+	// sender received.
+	if d.Again != "" {
+		m.RepliedTo = d.Again
+	}
 	bot := ""
 	switch answer {
 	case permission.AnswerAllow:
@@ -233,6 +246,27 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 		return Message{}, errorx.Wrap(ErrDenied, fmt.Sprintf("send the %s to %q", d.Kind, recipient.ID))
 	}
 	return m, s.repository.Add(ctx, m, bot)
+}
+
+// again answers d as the draft that sends the message d.Again once
+// more.
+func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
+	first, err := s.repository.Message(ctx, d.Again)
+	if err != nil {
+		return Draft{}, err
+	}
+	if d.Sender != participant.OwnerID || first.Sender != d.Sender ||
+		first.Kind != KindChat || first.Recipient != d.Recipient {
+		return Draft{}, errorx.Wrap(ErrUnknown, fmt.Sprintf("send %q again", d.Again))
+	}
+	to := first.Recipient
+	if first.Group != "" {
+		to = first.Group
+	}
+	return Draft{
+		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
+		Automation: first.Automation, Own: first.Own, Again: d.Again,
+	}, nil
 }
 
 // Fits implements Service. The room kept is for the longest sender and
@@ -363,6 +397,10 @@ func (s *service) MarkRead(ctx context.Context, participant, id string) error {
 		err = ErrUnknown
 	}
 	return err
+}
+
+func (s *service) MarkChatRead(ctx context.Context, participant, with string) error {
+	return s.repository.ReadChat(ctx, participant, with)
 }
 
 // message is a new Message, sent and starting its own chain. Its ID is

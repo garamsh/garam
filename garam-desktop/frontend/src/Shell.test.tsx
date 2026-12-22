@@ -424,7 +424,8 @@ const searched = () =>
     members: async () =>
       [{ id: "u2", name: "Rowan Kim", role: "member", you: false }] as never,
   });
-const palette = () => screen.getByRole("dialog", { name: /Find a page/ });
+const palette = () =>
+  screen.getByRole("dialog", { name: /Find a page|Find, go, create/ });
 const typeIn = (text: string) =>
   fireEvent.change(within(palette()).getByRole("combobox"), {
     target: { value: text },
@@ -447,6 +448,12 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
     ["Products", "false"],
     ["People", "false"],
     ["Admin", "false"],
+    ["HomeCowork", "false"],
+    ["New pageCowork", "false"],
+    ["New chat roomCowork", "false"],
+    ["New scheduleCowork", "false"],
+    ["New canvasCowork", "false"],
+    ["TrashCowork", "false"],
     ["New tabCtrl+T", "false"],
     ["Close tabCtrl+W", "false"],
   ]);
@@ -481,6 +488,7 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
       ["ProfileSettings", "false"],
       ["Groups and leadsAdmin", "false"],
       ["Products", "false"],
+      ["New chat roomCowork", "false"],
     ]);
   });
   // A drawer is no page, so it is not found as one.
@@ -506,7 +514,7 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
   expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-  await screen.findByRole("dialog", { name: /Find a page/ });
+  await screen.findByRole("dialog", { name: "Find, go, create…" });
   await vi.waitFor(() => {
     typeIn("rowan");
     expect(options()).toEqual([["Rowan KimPeople", "true"]]);
@@ -664,4 +672,121 @@ test("changes a screen on the next frame, with no fade", async () => {
     // @ts-expect-error jsdom has no animate of its own
     delete HTMLElement.prototype.animate;
   }
+});
+
+test("Cowork's row makes a page, and its menu goes home and to the trash", async () => {
+  await show(searched());
+  toMenu("Cowork");
+  const tree = () => within(spaceMenu()).findByRole("tree");
+  await tree();
+
+  fireEvent.click(screen.getByRole("button", { name: "New page" }));
+  await screen.findByRole("textbox", { name: "Title" });
+
+  const choose = async (name: string) => {
+    const [more] = within(spaceMenu()).getAllByRole("button", {
+      name: "More",
+    });
+    fireEvent.keyDown(more!, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name }));
+  };
+  await choose("Home");
+  expect(await screen.findByText("My schedule")).toBeDefined();
+  await choose("Trash");
+  expect(await screen.findByText("The trash is empty")).toBeDefined();
+});
+
+test("the search opened in Cowork lists pages before a word is typed", async () => {
+  await show(searched());
+  toMenu("Cowork");
+  await within(spaceMenu()).findByRole("tree");
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: "Find, go, create…" });
+
+  await vi.waitFor(() =>
+    expect(options()[0]?.[0]).toMatch(/^RoadmapCowork|^Roadmap/),
+  );
+});
+
+test("the search opened in Cowork says where a page is, under one name for its commands", async () => {
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      coworkSpace: () =>
+        fakeCowork([
+          coworkNode("Plans", NodeType.NodeDrawer),
+          coworkNode("Plans/Launch", NodeType.NodePage),
+        ]),
+    }),
+  );
+  toMenu("Cowork");
+  await within(spaceMenu()).findByRole("tree");
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: "Find, go, create…" });
+
+  await vi.waitFor(() =>
+    expect(options().map(([text]) => text)).toContain("LaunchPlans"),
+  );
+  expect(within(palette()).getAllByText("Commands")).toHaveLength(1);
+  expect(within(palette()).queryByText("Go to")).toBeNull();
+  expect(
+    document.querySelector('[data-slot="dialog-overlay"]')?.className,
+  ).toContain("flat-shade");
+});
+
+test("marks Chat's row while something is unread and its list is not out", async () => {
+  await show(
+    stubCore({
+      conversations: async () => [
+        {
+          with: "ada",
+          unread: 2,
+          last: {
+            id: "1",
+            kind: "chat",
+            sender: "ada",
+            recipient: "owner",
+            group: "",
+            body: "Hi",
+            repliedTo: "",
+            sentAt: "2026-12-11T10:00:00Z",
+            state: "sent",
+            task: "",
+          },
+        } as never,
+      ],
+    }),
+  );
+
+  // Leaving Chat takes its list away.
+  click("Inbox");
+
+  expect(
+    await within(spaceMenu()).findByRole("button", {
+      name: /^Chat ?2 unread$/,
+    }),
+  ).toBeDefined();
+});
+
+test("Ctrl+K on a Cowork page offers its views, and runs the one chosen", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  await show(searched());
+  toMenu("Cowork");
+  fireEvent.click(await screen.findByRole("treeitem", { name: /Roadmap/ }));
+  await screen.findByRole("textbox", { name: "Title" });
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find, go, create/ });
+  typeIn("view: table");
+  fireEvent.click(within(palette()).getByRole("option", { name: /Table/ }));
+
+  expect(await screen.findByRole("tab", { name: "Table" })).toBeTruthy();
 });

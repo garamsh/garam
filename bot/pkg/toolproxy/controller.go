@@ -39,6 +39,14 @@ type Sink interface {
 	CallControllerTool(ctx context.Context, bot Bot, tool, name string, arguments json.RawMessage) (daemon.ToolAnswer, error)
 }
 
+// Instructed is a Sink that also has words for the harness about an entry: the server's instructions
+// MCP's initialize answers (DMN-9).
+type Instructed interface {
+	// ControllerInstructions answers the instructions of bot's controller-mode entry tool, empty for none.
+	// It answers ErrUnknown as ControllerTools does.
+	ControllerInstructions(ctx context.Context, bot Bot, tool string) (string, error)
+}
+
 // ControllerConfig is what a Controller serves under.
 type ControllerConfig struct {
 	// Sink takes the calls.
@@ -193,14 +201,30 @@ func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) 
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, toolproxy.MaxRequestBody)
-	server := g.server(bot, name, list)
+	server := g.server(bot, name, list, g.instructions(r.Context(), bot, name))
 	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}).ServeHTTP(w, r)
 }
 
+// instructions is what an Instructed sink says of bot's entry tool, read for each request, so a change is
+// told from the harness's next initialize. A failure answers none: the tools are served without them.
+func (g *Controller) instructions(ctx context.Context, bot Bot, tool string) string {
+	sink, ok := g.cfg.Sink.(Instructed)
+	if !ok {
+		return ""
+	}
+	said, err := sink.ControllerInstructions(ctx, bot, tool)
+	if err != nil {
+		g.cfg.Log.Warn("the controller-mode entry's instructions could not be read", "bot", bot.Name, "tool", tool, "error", err)
+		return ""
+	}
+	return said
+}
+
 // server is the MCP server of one request: list's tools, each call handed to the sink as bot's.
-func (g *Controller) server(bot Bot, tool string, list []daemon.Tool) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "garam-tools", Version: "1"}, nil)
+func (g *Controller) server(bot Bot, tool string, list []daemon.Tool, instructions string) *mcp.Server {
+	server := mcp.NewServer(&mcp.Implementation{Name: "garam-tools", Version: "1"},
+		&mcp.ServerOptions{Instructions: instructions})
 	for _, t := range list {
 		offered := &mcp.Tool{Name: t.Name, Title: t.Title, Description: t.Description, InputSchema: t.InputSchema}
 		if len(t.Annotations) > 0 {

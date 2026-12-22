@@ -17,9 +17,12 @@ const (
 	StandingNone Standing = ""
 	// StandingActive is a bot whose registration is active.
 	StandingActive Standing = "active"
-	// StandingEnded is a bot whose registration ended; it is none of the
-	// owner's personal bots and is on its way off the PC.
+	// StandingEnded is a bot made for a registration and not yet
+	// contained, which sends and is sent nothing.
 	StandingEnded Standing = "ended"
+	// StandingLeft is a bot whose registration ended. It is its owner's
+	// to talk with, and no other bot or organization reaches it.
+	StandingLeft Standing = "left"
 )
 
 // Registrations answers a bot's standing, and for an active one the
@@ -39,7 +42,8 @@ func WithRegistrations(r Registrations) Option {
 // registered bot sends only to the participant standing for its
 // organization's members and is sent to only by that participant and
 // by the owner, whom the owner's rule lets send to any bot; a bot whose
-// registration ended sends and is sent nothing. The organization's own
+// registration ended sends to and is sent by its owner alone. The
+// organization's own
 // decision on what its members send is made by its server, where that
 // mail crosses (ADR-0255), so nothing here asks it, and no rule of an
 // organization reaches a second bot on this PC because the rule allows
@@ -59,6 +63,10 @@ func (s *service) registeredRefuses(ctx context.Context, from, to participant.Pa
 	switch {
 	case fromStanding == StandingEnded || toStanding == StandingEnded:
 		return true, nil
+	case fromStanding == StandingLeft:
+		return to.ID != participant.OwnerID, nil
+	case toStanding == StandingLeft:
+		return from.ID != participant.OwnerID, nil
 	case fromStanding == StandingActive:
 		return to.ID != fromChannel, nil
 	case toStanding == StandingActive:

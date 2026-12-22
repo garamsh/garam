@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import { sentWhen } from "./ChatList";
+import { sentWhen } from "./sentWhen";
 import {
   type CoworkCore,
   type CoworkNode,

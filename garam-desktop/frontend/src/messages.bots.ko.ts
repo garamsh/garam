@@ -4,6 +4,9 @@ import type { botsEn } from "./messages.bots.en";
 // its state, in Korean. Merged into `ko` in messages.ko.ts.
 export const botsKo: Record<keyof typeof botsEn, string> = {
   "botList.none": "이 PC에는 아직 봇이 없습니다",
+  "botList.left": "조직과 연결이 끝남",
+  "botList.leftLine":
+    "조직과 연결이 끝났습니다. 기억과 파일, 내 대화는 이 PC에 남아 있습니다. 계속 쓰거나 지울 수 있습니다.",
   "bot.back": "뒤로",
 
   "state.working": "작업 중",
@@ -321,6 +324,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "삭제한 봇을 garam이 아직 갖고 있습니다: {names}. 다음 로그인에 지웁니다.",
   "botSwitch.readFailed": "스위치를 읽지 못했습니다: {reason}",
   "botSwitch.failed": "바꾸지 못했습니다: {reason}",
+  "settings.memoryPages": "기억 페이지",
+  "settings.memoryPagesNone": "이 봇의 기억 페이지가 없습니다",
   "settings.memoryNone": "아직 기억한 것이 없습니다",
   "settings.memoryFailed": "기억을 읽지 못했습니다: {reason}",
   "settings.restart": "다시 시작…",

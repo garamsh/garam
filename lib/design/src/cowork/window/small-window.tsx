@@ -130,10 +130,10 @@ export function SmallWindow({
               restoreFocus();
           }}
           className={cn(
-            "fixed z-50 overflow-y-auto overscroll-contain bg-popover text-sm text-popover-foreground outline-none",
+            "fixed z-50 overflow-y-auto overscroll-contain bg-card text-sm text-card-foreground outline-none",
             fills
               ? "inset-0 p-4"
-              : "w-92 max-w-[calc(100vw-2rem)] rounded-xl border p-4 shadow-lg",
+              : "w-93 max-w-[calc(100vw-2rem)] rounded-2xl border border-edge p-4 shadow-lg",
           )}
         >
           <div className="flex flex-col gap-3">

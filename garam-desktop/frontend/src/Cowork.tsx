@@ -15,7 +15,6 @@ import type { Page } from "@garam/design/cowork/port/model";
 import { PageTree } from "@garam/design/cowork/tree/page-tree";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
 import { Button } from "@garam/design/ui/button";
-import { BrainIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { CanvasImages } from "./canvasImages";
@@ -27,8 +26,8 @@ import {
   depthOf,
 } from "./cowork";
 import { AgendaCards } from "./CoworkAgenda";
-import { Memory, Trash } from "./CoworkDesk";
-import { follows, PageScreen } from "./CoworkPageScreen";
+import { Trash } from "./CoworkDesk";
+import { follows, type OfferViews, PageScreen } from "./CoworkPageScreen";
 import { kindIcon, TypePicker } from "./CoworkPicker";
 import { coworkPort, type Port, withoutTasks } from "./coworkPort";
 import { useLanguage, useT } from "./i18n";
@@ -43,11 +42,7 @@ import type { UnreadComments } from "./comments";
 import { useCommentEnv } from "./useCommentEnv";
 import { useTaskEnv } from "./useTaskEnv";
 
-type Place =
-  | { at: "home" }
-  | { at: "page"; id: string }
-  | { at: "trash" }
-  | { at: "memory" };
+type Place = { at: "home" } | { at: "page"; id: string } | { at: "trash" };
 
 // What a space's Cowork keeps while its screen is down: the port, which
 // holds what was written and not yet kept, the place shown, opened again
@@ -61,7 +56,7 @@ interface Kept {
   // One for the space's life: the uploads under way are kept by it.
   files?: FilePort;
   place: Place;
-  opened?: { id: string; comment?: string };
+  opened?: CoworkOpening;
   // The person as the space names them, and the titles its lines name
   // pages by.
   viewer: string;
@@ -197,6 +192,26 @@ type CoworkProps = Omit<Parameters<typeof SpaceCowork>[0], "owner"> & {
   readAccount?: () => void;
 };
 
+export type CoworkOpening =
+  | { id: string; comment?: string }
+  | {
+      ask:
+        | "home"
+        | "trash"
+        | "page"
+        | "top"
+        | NodeType.NodeChatRoom
+        | NodeType.NodeSchedule
+        | NodeType.NodeCanvas;
+    };
+
+// What the / menu makes besides pages and blocks.
+const MADE = [
+  [NodeType.NodeChatRoom, "cowork.newRoom", "chat room 채팅 방"],
+  [NodeType.NodeSchedule, "cowork.newSchedule", "schedule event 일정"],
+  [NodeType.NodeCanvas, "cowork.newCanvas", "canvas draw 캔버스 그림"],
+] as const;
+
 // A space's Cowork. An organization's waits until it is known whose it
 // is, so that nothing one account left is shown to another.
 export function Cowork({
@@ -283,7 +298,9 @@ function SpaceCowork({
   canvasImages,
   opening,
   openLink,
+  offerViews,
 }: {
+  offerViews?: OfferViews;
   // The account an organization's Cowork is, empty for the person's.
   owner?: string;
   core: CoworkCore;
@@ -296,9 +313,10 @@ function SpaceCowork({
   // The images of a canvas node, which the hub keeps for a canvas that
   // was a document of this PC (ADR-0300); absent where none is kept.
   canvasImages?: (id: string) => CanvasImages;
-  // A node to open, as the search found it, or a page at a comment on
-  // it, as a notice named it: a new object each time.
-  opening?: { id: string; comment?: string };
+  // A node to open, as the search found it, a page at a comment on it,
+  // as a notice named it, or what the menu or the search asks Cowork
+  // to do: a new object each time.
+  opening?: CoworkOpening;
 }) {
   const t = useT();
   const { spoken } = useLanguage();
@@ -326,10 +344,12 @@ function SpaceCowork({
   );
   own.place = place;
   const [failure, setFailure] = useState<string>();
-  const [trashedPages, setTrashedPages] = useState<Page[]>([]);
+  // The choice of a page to link, while it is being made.
   const [palette, setPalette] = useState<{
-    pick?: (picked: string | { title: string }) => void;
+    pick: (picked: string | { title: string }) => void;
   }>();
+  // The page just made, whose title takes the focus.
+  const [made, setMade] = useState<string>();
   // The + is open, at the drawer's default type or the one asked for.
   const [adding, setAdding] = useState<{ type?: NodeType }>();
   const [gone, setGone] = useState<Undoable>();
@@ -375,7 +395,19 @@ function SpaceCowork({
   useEffect(() => {
     if (!opening || own.opened === opening) return;
     own.opened = opening;
-    go(opening.id, opening.comment);
+    if ("id" in opening) return go(opening.id, opening.comment);
+    switch (opening.ask) {
+      case "home":
+        return go(null);
+      case "trash":
+        return move({ at: "trash" });
+      case "page":
+        return void newPage(current);
+      case "top":
+        return void newPage(null);
+      default:
+        setAdding({ type: opening.ask });
+    }
   }, [opening]);
 
   const write = (work: Promise<unknown>) => {
@@ -388,18 +420,17 @@ function SpaceCowork({
     write(
       port
         .createPage(parent, follows(pages, parent, "", null) || undefined)
-        .then((made) => go(made.id)),
+        .then((page) => {
+          setMade(page.id);
+          go(page.id);
+        }),
     );
-  const openPalette = (pick?: (picked: string | { title: string }) => void) => {
+  const openPalette = (pick: (picked: string | { title: string }) => void) =>
     setPalette({ pick });
-    port.all(true).then(setTrashedPages, () => setTrashedPages([]));
-  };
 
   const nodes = tree.data ?? [];
   const current = place.at === "page" ? place.id : null;
   const currentNode = nodes.find((n) => n.id === current);
-  const role = current ? port.stored(current)?.role : undefined;
-  const readOnly = role === "view" || role === "comment";
   const pinned = (pins.data ?? []).flatMap((id) =>
     pages[id] ? [pages[id]] : [],
   );
@@ -479,49 +510,12 @@ function SpaceCowork({
   return (
     <CoworkProvider env={env}>
       <InColumn>
+        {/* Out to the column's edges: a tree row starts where the
+          menu's own rows do. */}
         <nav
           aria-label={title}
-          className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2"
+          className="-ml-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-1"
         >
-          <button
-            type="button"
-            onClick={() => go(null)}
-            className="truncate rounded px-2 py-1 text-left text-sm font-semibold hover:bg-muted"
-          >
-            {title}
-          </button>
-          <p className="px-2 text-xs text-muted-foreground">
-            {cowork.storage === "pc"
-              ? t("cowork.storedOnPc")
-              : t("cowork.storedOnServer", { organization: title })}
-          </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="justify-start"
-            onClick={() => openPalette()}
-          >
-            <SearchIcon aria-hidden />
-            {t("cowork.search")}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="justify-start"
-            onClick={() => void newPage(null)}
-          >
-            <PlusIcon aria-hidden />
-            {t("cowork.ui.newPage")}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="justify-start"
-            onClick={() => setAdding({})}
-          >
-            <PlusIcon aria-hidden />
-            {t("cowork.newOther")}
-          </Button>
           {pinned.length > 0 && (
             <section aria-label={t("cowork.pinned")}>
               <h2 className="px-2 text-xs text-muted-foreground">
@@ -566,26 +560,6 @@ function SpaceCowork({
               )
             }
           />
-          <div className="mt-auto flex flex-col pt-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="justify-start"
-              onClick={() => move({ at: "memory" })}
-            >
-              <BrainIcon aria-hidden />
-              {t("cowork.memory")}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="justify-start"
-              onClick={() => move({ at: "trash" })}
-            >
-              <Trash2Icon aria-hidden />
-              {t("cowork.trash")}
-            </Button>
-          </div>
         </nav>
       </InColumn>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -640,6 +614,17 @@ function SpaceCowork({
               })
             }
             pickPage={openPalette}
+            offerViews={offerViews}
+            focusTitle={made === place.id}
+            titleFocused={() => setMade(undefined)}
+            extras={MADE.map(([type, word, also]) => ({
+              id: type,
+              label: t(word),
+              also,
+              icon: kindIcon(type),
+              group: "slash.links" as const,
+              run: () => setAdding({ type }),
+            }))}
             shared={setSharing}
             openAt={openAt?.page === place.id ? openAt : undefined}
             unread={unread?.page === place.id ? unread : undefined}
@@ -656,10 +641,6 @@ function SpaceCowork({
                 changed();
               }}
             />
-          </div>
-        ) : place.at === "memory" ? (
-          <div className="px-9 py-8">
-            <Memory cowork={cowork} />
           </div>
         ) : (
           <div className="flex flex-col gap-6 px-9 py-8">
@@ -680,53 +661,13 @@ function SpaceCowork({
         )}
       </div>
       <Palette
-        pages={{
-          ...Object.fromEntries(trashedPages.map((p) => [p.id, p])),
-          ...(palette?.pick ? plain : pages),
-        }}
+        pages={plain}
         open={!!palette}
-        picking={!!palette?.pick}
+        picking
         close={() => setPalette(undefined)}
         go={go}
-        pick={(picked) => palette?.pick?.(picked)}
-        make={(name) =>
-          void write(
-            port.createPage(current).then(async (made) => {
-              await port.changePage(made.id, { title: name }, made.version);
-              go(made.id);
-            }),
-          )
-        }
-        restore={
-          readOnly ? undefined : (id) => void write(port.restorePage(id))
-        }
-        commands={[
-          {
-            id: "new",
-            label: t("cowork.ui.newPage"),
-            run: () => void newPage(current),
-          },
-          {
-            id: "room",
-            label: t("cowork.newRoom"),
-            run: () => setAdding({ type: NodeType.NodeChatRoom }),
-          },
-          {
-            id: "canvas",
-            label: t("cowork.newCanvas"),
-            run: () => setAdding({ type: NodeType.NodeCanvas }),
-          },
-          {
-            id: "trash",
-            label: t("cowork.trash"),
-            run: () => move({ at: "trash" }),
-          },
-          {
-            id: "memory",
-            label: t("cowork.memory"),
-            run: () => move({ at: "memory" }),
-          },
-        ]}
+        pick={(picked) => palette?.pick(picked)}
+        commands={[]}
       />
       {adding && (
         <TypePicker

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -974,4 +975,13 @@ func TestBounded_KeepsTheFirstBytesAndTakesAll(t *testing.T) {
 		assert.Equal(t, 3, n)
 	}
 	assert.Equal(t, "abca", b.String())
+
+	// As a command's output reaches it, and a string.
+	copied, written := &Bounded{Left: 4}, &Bounded{Left: 4}
+	_, err := io.Copy(copied, io.MultiReader(strings.NewReader("abc"), strings.NewReader("abc")))
+	require.NoError(t, err)
+	assert.Equal(t, "abca", copied.String())
+	_, err = io.WriteString(written, "abcabc")
+	require.NoError(t, err)
+	assert.Equal(t, "abca", string(written.Bytes()))
 }

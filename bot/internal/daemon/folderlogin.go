@@ -186,7 +186,33 @@ func (s *service) loginWaits(ctx context.Context, name, account string) string {
 		return needsSignIn
 	}
 
-	return guard.Check(ctx, harness, account, name)
+	if why := guard.Check(ctx, harness, account, name); why != "" {
+		return why
+	}
+
+	return s.restWaits(name, account)
+}
+
+// restWaits answers why the Bot does not run on the account though the login is good: the account rests.
+// A Bot that waited there for the engine's answer has moved on before. It is moved to the next account,
+// where it has one.
+func (s *service) restWaits(name, account string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bot, ok := s.botLocked(name)
+	if !ok {
+		return ""
+	}
+	list, err := s.opts.Accounts.List(bot.Spec.Agent.Harness)
+	if err != nil {
+		return "the accounts of the engine cannot be read"
+	}
+	if !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == account && a.State == accounts.StateResting }) {
+		return ""
+	}
+	s.moveBotLocked(bot)
+
+	return "the account rests"
 }
 
 func (s *service) neverSignedIn(harness, account string) bool {

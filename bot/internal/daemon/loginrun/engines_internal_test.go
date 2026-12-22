@@ -1,9 +1,14 @@
 package loginrun
 
 import (
+	"fmt"
+	"io"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
 // The lines are those of Claude Code 2.1.354. TestEngines_AGuardedLoginThatIsNotTheOwnersRunsNothing
@@ -20,4 +25,24 @@ func TestClaudeRefused_IsTheProvidersRefusalAlone(t *testing.T) {
 	} {
 		assert.Equal(t, refused, claudeRefused.MatchString("before\n"+line+"\nafter\n"), line)
 	}
+}
+
+// An engine whose settings a Bot wrote may write without end.
+func TestClaudeAnswer_KeepsABoundedPartOfWhatTheEngineWrites(t *testing.T) {
+	const refused = "[ERROR] OAuth refresh failed (expected): Request failed with status code 401\n"
+	flood := strings.Repeat("a line of the log\n", maxAnswer/16)
+	ask := func(before, after string) error {
+		_, err := claudeAnswer(func(stdout, stderr io.Writer) error {
+			_, err := fmt.Fprintf(stdout, `{"loggedIn":true,"authMethod":"claude.ai"}%s`, before)
+			if err != nil {
+				return err
+			}
+			_, err = io.WriteString(stderr, before+refused+after)
+			return err
+		})
+		return err
+	}
+	assert.ErrorIs(t, ask("", flood), daemon.ErrSignedOut, "what it wrote first is read")
+	assert.ErrorIs(t, ask("\n", ""), daemon.ErrSignedOut)
+	assert.ErrorIs(t, ask(strings.Repeat("\n", maxAnswer), ""), errUnnamed, "and nothing past the bound is kept")
 }

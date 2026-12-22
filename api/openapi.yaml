@@ -3704,6 +3704,45 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/ai:
+    put:
+      operationId: setBotAI
+      tags: [registration]
+      summary: Set which AI runs a registered bot. Requires being its owner.
+      description: >-
+        The desktop reports the engine and the model the bot runs on,
+        when they change. garam keeps it with the time it was told and
+        shows it as the PC's word: it cannot check it, and nothing is
+        decided by it. What the body omits, garam answers as not known.
+        Allowed while the registration is `requested` or `active`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotAIBody'
+      responses:
+        '200':
+          description: The registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBot'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots/{bot}/mail:
     post:
       operationId: sendRegisteredBotMail
@@ -14991,6 +15030,8 @@ components:
           $ref: '#/components/schemas/BotRuntimeState'
         assignment:
           $ref: '#/components/schemas/BotAssignment'
+        ai:
+          $ref: '#/components/schemas/BotAI'
         generation:
           type: string
           pattern: '^[0-9a-f]{32}$'
@@ -15778,6 +15819,63 @@ components:
       properties:
         isolation:
           $ref: '#/components/schemas/BotIsolation'
+    BotAIBody:
+      type: object
+      required: [engine]
+      properties:
+        engine:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The engine's identifier, as a bot's declaration names its harness.
+          example: claude-code
+        company:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            The company whose models the engine runs. Omitted where it
+            follows the engine's sign-in, which the PC does not read.
+          example: Anthropic
+        model:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The model, as the engine names it. Omitted where the engine chooses.
+          example: claude-opus-5-5
+    BotAI:
+      type: object
+      description: >-
+        Which AI runs a bot. It is shown, and nothing is decided by it.
+        A bot whose AI garam was not told carries none.
+      required: [engine, reportedBy]
+      properties:
+        engine:
+          type: string
+          description: The engine's identifier, as a bot's declaration names its harness.
+          example: claude-code
+        company:
+          type: string
+          description: The company whose models the engine runs. Omitted where it is not known.
+          example: Anthropic
+        model:
+          type: string
+          description: The model, as the engine names it. Omitted where the engine chooses.
+          example: claude-opus-5-5
+        reportedBy:
+          type: string
+          enum: [pc, declaration]
+          x-enum-varnames: [BotAIReportedByPC, BotAIReportedByDeclaration]
+          description: >-
+            `pc` is what the PC the bot runs on told garam, which garam
+            cannot check. `declaration` is read from the bot's
+            declaration and its model route.
+        reportedAt:
+          type: string
+          format: date-time
+          description: >-
+            When garam was told, by garam's clock. Omitted for
+            `declaration`, which is read as it stands.
     RegisteredBot:
       type: object
       required: [grn, name, state, owner, createdAt]
@@ -15791,6 +15889,8 @@ components:
           enum: [requested, active, ended]
         isolation:
           $ref: '#/components/schemas/BotIsolation'
+        ai:
+          $ref: '#/components/schemas/BotAI'
         notice:
           type: string
           description: >-
@@ -17688,6 +17788,8 @@ components:
         instanceName:
           type: string
           description: What the organization calls the instance.
+        ai:
+          $ref: '#/components/schemas/BotAI'
     ChatBotList:
       type: object
       required: [bots]

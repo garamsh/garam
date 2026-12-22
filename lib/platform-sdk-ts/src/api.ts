@@ -1661,6 +1661,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/registered-bots/{bot}/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set which AI runs a registered bot. Requires being its owner.
+         * @description The desktop reports the engine and the model the bot runs on, when they change. garam keeps it with the time it was told and shows it as the PC's word: it cannot check it, and nothing is decided by it. What the body omits, garam answers as not known. Allowed while the registration is `requested` or `active`.
+         */
+        put: operations["setBotAI"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/registered-bots/{bot}/mail": {
         parameters: {
             query?: never;
@@ -6690,6 +6710,7 @@ export interface components {
             provisioningState: components["schemas"]["BotProvisioningState"];
             runtimeState: components["schemas"]["BotRuntimeState"];
             assignment?: components["schemas"]["BotAssignment"];
+            ai?: components["schemas"]["BotAI"];
             /** @description The runtime generation garam last activated for the bot: the most recent activation's, whether it still admits the bot's writes or has since ended — deactivated, superseded, recovered or reassigned. Absent for a bot never activated (ADR-0078). */
             generation?: string;
             /** Format: date-time */
@@ -7132,12 +7153,58 @@ export interface components {
         BotIsolationBody: {
             isolation: components["schemas"]["BotIsolation"];
         };
+        BotAIBody: {
+            /**
+             * @description The engine's identifier, as a bot's declaration names its harness.
+             * @example claude-code
+             */
+            engine: string;
+            /**
+             * @description The company whose models the engine runs. Omitted where it follows the engine's sign-in, which the PC does not read.
+             * @example Anthropic
+             */
+            company?: string;
+            /**
+             * @description The model, as the engine names it. Omitted where the engine chooses.
+             * @example claude-opus-5-5
+             */
+            model?: string;
+        };
+        /** @description Which AI runs a bot. It is shown, and nothing is decided by it. A bot whose AI garam was not told carries none. */
+        BotAI: {
+            /**
+             * @description The engine's identifier, as a bot's declaration names its harness.
+             * @example claude-code
+             */
+            engine: string;
+            /**
+             * @description The company whose models the engine runs. Omitted where it is not known.
+             * @example Anthropic
+             */
+            company?: string;
+            /**
+             * @description The model, as the engine names it. Omitted where the engine chooses.
+             * @example claude-opus-5-5
+             */
+            model?: string;
+            /**
+             * @description `pc` is what the PC the bot runs on told garam, which garam cannot check. `declaration` is read from the bot's declaration and its model route.
+             * @enum {string}
+             */
+            reportedBy: "pc" | "declaration";
+            /**
+             * Format: date-time
+             * @description When garam was told, by garam's clock. Omitted for `declaration`, which is read as it stands.
+             */
+            reportedAt?: string;
+        };
         RegisteredBot: {
             grn: string;
             name: string;
             /** @enum {string} */
             state: "requested" | "active" | "ended";
             isolation?: components["schemas"]["BotIsolation"];
+            ai?: components["schemas"]["BotAI"];
             /** @description That the bot runs on its owner's PC, where the owner and their personal bot can open it. */
             notice?: string;
             /** @description The SOUL text. Only `getBotRegistration` answers it. */
@@ -8093,6 +8160,7 @@ export interface components {
             instance: string;
             /** @description What the organization calls the instance. */
             instanceName: string;
+            ai?: components["schemas"]["BotAI"];
         };
         ChatBotList: {
             bots: components["schemas"]["ChatBot"][];
@@ -12991,6 +13059,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BotIsolationBody"];
+            };
+        };
+        responses: {
+            /** @description The registration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredBot"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setBotAI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotAIBody"];
             };
         };
         responses: {

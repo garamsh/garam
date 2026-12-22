@@ -345,7 +345,8 @@ A bot is talked to in Chat alone
 ([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)).
 Its details are one profile panel (`BotProfile.tsx`), opened beside the
 chat by the bot's name in the Chat header and beside the table by a row
-of Bots: its look, name, state and where it runs; Chat, which opens its
+of Bots: its look, name, state, where it runs and which AI runs it, with
+who says so; Chat, which opens its
 chat; Check tasks now, which sends it a chat with a fixed instruction to
 look at its tasks, none of the owner's own words, so what it gives
 another then is held
@@ -391,17 +392,28 @@ Later, and its chat opens either way. Where the hub cannot be read, the
 app opens on Bots.
 
 Bots holds one table of the space's bots, and its "New bot" opens the
-card that makes one: a name, what the bot is for, an optional note,
-the Claude login and the bot's look; behind "More settings" are the
-sites it may reach and whether it keeps its files and memory. What it
-is for is the bot's role and, with the note, its SOUL. Creating it
-opens its chat. A row of the table has a checkbox, the name, the state
-and where it runs; the chosen bots of this PC start or pause together
-from a toolbar over the table, which names a bot it could not change
-with the reason. Each Bot shows one state, which
-`frontend/src/state.ts` picks from its stop flags, its activity and the
-daemon's `Available` condition. The
-page asks for the list again 5 seconds after each answer.
+card that makes one: a name, what the bot is for, an optional note, the
+Claude login and the bot's look; behind "More settings" are the sites it
+may reach and whether it keeps its files and memory. What it is for is
+the bot's role and, with the note, its SOUL. Creating it opens its chat.
+A row of the table has a checkbox, the name, the state the AI and where
+it runs; the chosen bots of this PC start or pause together from a
+toolbar over the table, which names a bot it could not change with the
+reason. Each Bot shows one state, which `frontend/src/state.ts` picks
+from its stop flags, its activity and the daemon's `Available`
+condition. The page asks for the list again 5 seconds after each answer.
+
+Which AI runs a bot is its company and its model
+(`frontend/src/botAI.ts`, ADR-0394 decision 19), in the table, the
+profile, the organization's People and beside a chat's Send. A bot of
+this PC says what it declares to the place, and its company is the
+engine catalog's. Where an organization holds it, its profile adds "As
+the PC reports", with when the organization was told where it was told
+exactly that. Any other bot says what garam answers: a company garam
+leaves out reads "not known", and the catalog does not fill it in. A bot
+with no model set says the engine's own. Where a bot runs is
+"Personal PC" or "Organization cluster", in words that hold for whoever
+reads them. How it is isolated is said only where this PC holds it.
 
 A row opens the Bot's profile: its state, its current task, and the
 tasks it finished in the daemon's last 24 hours with their outcomes and

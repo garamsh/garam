@@ -136,10 +136,6 @@ export const en = {
   "notifications.readFailed":
     "Couldn’t read the notification settings: {reason}",
   "notifications.changeFailed": "Couldn’t change the notifications: {reason}",
-  "conversation.activity": "Activity",
-  "conversation.usedTool": "{name} used {tool}",
-  "conversation.startedWorking": "{name} started working",
-  "conversation.answered": "{name}: {body}",
   "advanced.updates": "Updates",
   "advanced.checks": "Check garam.sh for a new version",
   "advanced.checking": "Checking…",

@@ -16,19 +16,15 @@ import {
   useState,
 } from "react";
 
+import { activity } from "./activity";
 import { ChatTasks, type ChatTasksProps, type MessageTasks } from "./ChatTasks";
-import {
-  type Entry,
-  EventKind,
-  type HubCore,
-  type Participant,
-  type Upload,
-} from "./hub";
+import { type Entry, type HubCore, type Participant, type Upload } from "./hub";
 import { HubAvatar } from "./HubAvatar";
-import { useFormat, useT } from "./i18n";
+import { useT } from "./i18n";
 import { MessagesLoading } from "./Loading";
 import { message } from "./message";
 import { StarButton } from "./StarButton";
+import { DoneActivity, LiveActivity } from "./TaskActivity";
 import { Transcript } from "./Transcript";
 import { usePolled } from "./usePolled";
 import { CHAT_READ } from "./waiting";
@@ -99,8 +95,6 @@ export function Conversation({
   tasks?: ChatTasksProps;
 }) {
   const t = useT();
-  const format = useFormat();
-  const names = (id: string) => (id === other.id ? other.name : id);
   const read = useCallback(() => core.conversation(other.id), [core, other.id]);
   const readEvents = useCallback(
     () => core.conversationEvents(other.id),
@@ -142,9 +136,6 @@ export function Conversation({
     );
   }, [core, other.id, count]);
 
-  const waiting = entries?.some(
-    (entry) => entry.task === "pending" || entry.task === "given",
-  );
   // A chat takes words, files or both.
   const sendable = Boolean(draft.trim() || files.length);
   const send = () => {
@@ -175,6 +166,9 @@ export function Conversation({
     );
   };
 
+  // Another bot's answer is said under its id, which is its name.
+  const nameOf = (id: string) => (id === other.id ? other.name : id);
+  const work = activity(entries ?? [], events ?? [], other.id);
   const transcript = (
     shownEntries: Entry[],
     of?: (entry: Entry) => MessageTasks,
@@ -186,6 +180,20 @@ export function Conversation({
       marked={shown?.message}
       markedRef={marked}
       tasks={of}
+      above={(entry) => {
+        const done = work.above.get(entry.id);
+        return done && <DoneActivity work={done} names={nameOf} />;
+      }}
+      below={(entry) => {
+        const at = work.below.get(entry.id);
+        if (!at) return null;
+        if (!("state" in at)) {
+          return <DoneActivity work={at} names={nameOf} />;
+        }
+        // What stops the bot is said above the message box instead.
+        if (at.state !== "working" && notice) return null;
+        return <LiveActivity work={at} name={other.name} names={nameOf} />;
+      }}
     />
   );
 
@@ -258,44 +266,6 @@ export function Conversation({
             ) : (
               transcript(entries)
             ))}
-          {events && events.length > 0 && (
-            <section>
-              <h2 className="sr-only">{t("conversation.activity")}</h2>
-              <ul
-                aria-label={t("conversation.activity")}
-                className="flex flex-col gap-1"
-              >
-                {events.map((event) => (
-                  <li key={event.id} className="text-xs text-muted-foreground">
-                    <time dateTime={event.at}>
-                      {format.time(event.at, {
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
-                    </time>{" "}
-                    {event.kind === EventKind.EventToolUse
-                      ? t("conversation.usedTool", {
-                          name: names(event.sender),
-                          tool: event.tool ?? "",
-                        })
-                      : event.kind === EventKind.EventWorkerStart
-                        ? t("conversation.startedWorking", {
-                            name: names(event.sender),
-                          })
-                        : t("conversation.answered", {
-                            name: names(event.sender),
-                            body: event.body ?? "",
-                          })}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {waiting && !notice && (
-            <p role="status" className="text-xs text-muted-foreground">
-              {t("conversation.waiting", { name: other.name })}
-            </p>
-          )}
           <div ref={end} />
         </div>
       </div>

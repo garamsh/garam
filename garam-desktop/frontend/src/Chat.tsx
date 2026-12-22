@@ -435,6 +435,7 @@ export function Chat({
     <>
       <ChatList
         chats={chats}
+        everyone={bots ?? []}
         unread={unread}
         open={open?.id}
         choose={choose}

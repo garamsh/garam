@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 
 import type { MessageTasks } from "./ChatTasks";
 import type { Entry } from "./hub";
@@ -18,6 +18,8 @@ export function Transcript({
   marked,
   markedRef,
   tasks,
+  above,
+  below,
 }: {
   entries: Entry[];
   left: string;
@@ -26,6 +28,9 @@ export function Transcript({
   markedRef?: Ref<HTMLLIElement>;
   // What is drawn of tasks for a message, where the app keeps tasks.
   tasks?: (entry: Entry) => MessageTasks;
+  // What is said of the bot's work before a message and after it.
+  above?: (entry: Entry) => ReactNode;
+  below?: (entry: Entry) => ReactNode;
 }) {
   const t = useT();
   const format = useFormat();
@@ -83,6 +88,7 @@ export function Transcript({
                     </span>
                   </p>
                 )}
+                {above?.(entry)}
                 <div
                   className={`text-sm ${theirs ? "w-full" : "rounded-composer rounded-br-sm bg-muted px-3 py-2"} ${isMarked ? "ring-2 ring-ring" : ""}`}
                 >
@@ -117,6 +123,7 @@ export function Transcript({
                 )}
               </div>
             </div>
+            {below?.(entry) && <div className="pl-10.5">{below(entry)}</div>}
           </li>
         );
       })}

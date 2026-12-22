@@ -17,6 +17,7 @@ import { PauseDialog } from "./PauseDialog";
 import { PlacedStatus } from "./PlacedStatus";
 import { type Bot, type Core, StopMode } from "./place";
 import { RestartDialog } from "./RestartDialog";
+import { StarButton } from "./StarButton";
 import { clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
 
@@ -135,8 +136,11 @@ function Top({
   name,
   state,
   where,
+  star,
   children,
 }: {
+  // Whether the bot can be starred; its avatar is its id.
+  star?: boolean;
   avatar: string;
   name: string;
   state: ReactNode;
@@ -152,7 +156,10 @@ function Top({
         {state}
         <PlaceTag where={where} />
       </p>
-      <div className="mt-2 flex flex-wrap justify-center gap-2">{children}</div>
+      <div className="mt-2 flex flex-wrap justify-center gap-2">
+        {children}
+        {star && <StarButton kind="bot" id={avatar} name={name} />}
+      </div>
     </div>
   );
 }
@@ -264,6 +271,7 @@ export function BotProfile({
   return (
     <Panel name={name} close={close}>
       <Top
+        star
         avatar={name}
         name={name}
         state={
@@ -406,6 +414,7 @@ export function ClusterProfile({
   return (
     <Panel name={bot.name} close={close}>
       <Top
+        star
         avatar={bot.grn}
         name={bot.name}
         where={bot.instanceName}

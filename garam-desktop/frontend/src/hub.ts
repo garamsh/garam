@@ -45,6 +45,7 @@ export { Status as AvailabilityStatus } from "../bindings/github.com/garamsh/gar
 export type Participant = participant.Participant;
 export type NewBot = participant.NewBot;
 export type Entry = message.Entry;
+export type Event = message.Event;
 export type FileInfo = message.FileInfo;
 // A file to attach to a chat message; data is the file's bytes as base64,
 // which is how the bindings carry bytes.

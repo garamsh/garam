@@ -1,8 +1,9 @@
 import { Button } from "@garam/design/ui/button";
 import { PauseIcon, PlayIcon } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { PlaceTag } from "./BotProfile";
+import { StarMark, useFavorites } from "./favorites";
 import { HubAvatar } from "./HubAvatar";
 import { useT } from "./i18n";
 import { InColumn } from "./ListColumn";
@@ -55,6 +56,16 @@ export function BotTable({
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [working, setWorking] = useState(false);
   const [failures, setFailures] = useState<string[]>([]);
+  const [favorites, others] = useFavorites("bot", rows);
+  // The starred first; with none, one group without a heading.
+  const groups = favorites.length
+    ? [
+        { label: t("star.favorites"), rows: favorites, starred: true },
+        ...(others.length
+          ? [{ label: t("star.others"), rows: others, starred: false }]
+          : []),
+      ]
+    : [{ label: undefined, rows, starred: false }];
   const pickable = rows.filter((row) => row.bot);
   // A bot no longer listed is no longer picked, so one deleted and
   // made again under its name comes back unpicked.
@@ -131,24 +142,36 @@ export function BotTable({
         {/* The table below opens the same profiles, so a row here is
             no second stop in the tab order. */}
         <nav aria-label={title} className="flex shrink-0 flex-col">
-          <ul className="flex flex-col gap-0.5">
-            {rows.map((row) => (
-              <li key={row.id}>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => choose(row.id)}
-                  aria-current={row.id === chosen || undefined}
-                  className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${row.id === chosen ? "bg-sidebar-accent font-medium" : ""}`}
-                >
-                  <HubAvatar id={row.avatar} size={20} />
-                  <span className="min-w-0 flex-1 truncate">{row.name}</span>
-                  {row.dot}
-                  <span className="sr-only">{row.word}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {groups.map((group) => (
+            <Fragment key={group.label ?? ""}>
+              {group.label && (
+                <p className="px-2 py-1 text-caption text-muted-foreground">
+                  {group.label}
+                </p>
+              )}
+              <ul aria-label={group.label} className="flex flex-col gap-0.5">
+                {group.rows.map((row) => (
+                  <li key={row.id}>
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => choose(row.id)}
+                      aria-current={row.id === chosen || undefined}
+                      className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${row.id === chosen ? "bg-sidebar-accent font-medium" : ""}`}
+                    >
+                      <HubAvatar id={row.avatar} size={20} />
+                      <span className="min-w-0 flex-1 truncate">
+                        {row.name}
+                      </span>
+                      {group.starred && <StarMark />}
+                      {row.dot}
+                      <span className="sr-only">{row.word}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Fragment>
+          ))}
         </nav>
       </InColumn>
       <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-8 py-7">
@@ -223,46 +246,60 @@ export function BotTable({
               <th className="px-3 font-medium">{t("bots.where")}</th>
             </tr>
           </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr
-                key={row.id}
-                className={`h-13 border-b ${row.id === chosen ? "bg-muted/50" : ""}`}
-              >
-                <td className="px-3">
-                  {row.bot && (
-                    <input
-                      type="checkbox"
-                      aria-label={t("bots.pick", { name: row.name })}
-                      checked={picked.has(row.id)}
-                      onChange={(event) => pick(row.id, event.target.checked)}
-                      className="size-4 accent-primary"
-                    />
-                  )}
-                </td>
-                <td className="px-3">
-                  <button
-                    type="button"
-                    onClick={() => choose(row.id)}
-                    aria-current={row.id === chosen || undefined}
-                    className="flex items-center gap-2.5 rounded-md py-1 pr-2 font-medium hover:underline"
+          {groups.map((group) => (
+            <tbody key={group.label ?? ""}>
+              {group.label && (
+                <tr className="border-b">
+                  <th
+                    colSpan={4}
+                    scope="colgroup"
+                    className="px-3 pt-4 pb-1 text-left text-caption font-medium text-muted-foreground"
                   >
-                    <HubAvatar id={row.avatar} size={32} />
-                    {row.name}
-                  </button>
-                </td>
-                <td className="px-3">
-                  <span className="flex items-center gap-1.5">
-                    {row.dot}
-                    {row.word}
-                  </span>
-                </td>
-                <td className="px-3">
-                  <PlaceTag where={row.where} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
+                    {group.label}
+                  </th>
+                </tr>
+              )}
+              {group.rows.map((row) => (
+                <tr
+                  key={row.id}
+                  className={`h-13 border-b ${row.id === chosen ? "bg-muted/50" : ""}`}
+                >
+                  <td className="px-3">
+                    {row.bot && (
+                      <input
+                        type="checkbox"
+                        aria-label={t("bots.pick", { name: row.name })}
+                        checked={picked.has(row.id)}
+                        onChange={(event) => pick(row.id, event.target.checked)}
+                        className="size-4 accent-primary"
+                      />
+                    )}
+                  </td>
+                  <td className="px-3">
+                    <button
+                      type="button"
+                      onClick={() => choose(row.id)}
+                      aria-current={row.id === chosen || undefined}
+                      className="flex items-center gap-2.5 rounded-md py-1 pr-2 font-medium hover:underline"
+                    >
+                      <HubAvatar id={row.avatar} size={32} />
+                      {row.name}
+                      {group.starred && <StarMark />}
+                    </button>
+                  </td>
+                  <td className="px-3">
+                    <span className="flex items-center gap-1.5">
+                      {row.dot}
+                      {row.word}
+                    </span>
+                  </td>
+                  <td className="px-3">
+                    <PlaceTag where={row.where} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
         </table>
       </div>
       {children}

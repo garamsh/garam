@@ -1185,9 +1185,13 @@ signs.
   personal bot again at each start and sign-in.
 - A declaration names the PC by an ID it drew once and keeps in the
   hub's database (`internal/store/pc.go`), and a PC binds, replaces and
-  deletes its own records alone (ADR-0398 decision 15). It takes a
-  record of the name that names no PC. The record keeps the name the PC
-  signed in with, to be shown to the owner and to decide nothing
+  deletes its own records alone (ADR-0398 decision 15). It takes the
+  oldest record of the name that names no PC, and deletes every such
+  record with the bot. A garam that answers a declaration with no PC is
+  one of before: it is asked for no second record of a name, and of
+  several of a deleted bot's name none is deleted there. The record
+  keeps the name the PC signed in with, to be shown to the owner and to
+  decide nothing
   ([ADR-0400](./adr/0400-a-personal-bots-record-answers-the-name-its-pc-signed-in-with-which-is-shown-and-decides-nothing.md)).
 - **Decided, not built:** a personal bot's token for garam's own routes
   names the errand it is for (ADR-0398 decision 13).

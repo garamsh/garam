@@ -29,6 +29,8 @@ type botIdentity interface {
 	ExchangeForBot(ctx context.Context, bot string, proofJWK json.RawMessage, audience string, scope []string) (account.BotToken, error)
 	DeclarePersonalBot(ctx context.Context, name string) (string, error)
 	PersonalBots(ctx context.Context) ([]account.PersonalBot, error)
+	PersonalBotRecords(ctx context.Context) ([]account.PersonalBot, error)
+	ReadsNoPC() bool
 	DeletePersonalBot(ctx context.Context, grn string) error
 	SwitchPersonalBot(ctx context.Context, grn string, on bool) (account.PersonalBot, error)
 }
@@ -134,8 +136,9 @@ func (p personalBots) held(ctx context.Context) (map[string]account.PersonalBot,
 }
 
 // Declare has garam hold each personal bot it holds none for on this
-// PC, and names this PC on a record that names none. One bot that
-// cannot be declared leaves the others declared; the error names each.
+// PC, and names this PC on a record that names none, unless garam is
+// one that reads no PC. One bot that cannot be declared leaves the
+// others declared; the error names each.
 func (p personalBots) Declare(ctx context.Context) error {
 	names, err := p.names(ctx)
 	if err != nil {
@@ -147,7 +150,8 @@ func (p personalBots) Declare(ctx context.Context) error {
 	}
 	var failed []error
 	for _, name := range names {
-		if held[name].PC != "" || p.removed.holds(name) {
+		record, ok := held[name]
+		if record.PC != "" || (ok && p.account.ReadsNoPC()) || p.removed.holds(name) {
 			continue
 		}
 		if _, err := p.account.DeclarePersonalBot(ctx, name); err != nil {

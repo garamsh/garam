@@ -55,6 +55,12 @@ func (g *garamBots) PersonalBots(context.Context) ([]account.PersonalBot, error)
 	return bots, nil
 }
 
+func (g *garamBots) PersonalBotRecords(ctx context.Context) ([]account.PersonalBot, error) {
+	return g.PersonalBots(ctx)
+}
+
+func (g *garamBots) ReadsNoPC() bool { return false }
+
 func (g *garamBots) DeletePersonalBot(_ context.Context, grn string) error {
 	if g.down != nil {
 		return g.down

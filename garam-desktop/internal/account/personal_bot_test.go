@@ -114,6 +114,9 @@ type recordHost struct {
 	bots   []map[string]any
 	before bool
 	serial int
+	// declared counts the declarations and stuck deletes nothing.
+	declared int
+	stuck    bool
 }
 
 func (h *recordHost) add(name, pc string) string {
@@ -136,6 +139,7 @@ func (h *recordHost) grns() []string {
 }
 
 func (h *recordHost) declare(name, pc string) (map[string]any, int) {
+	h.declared++
 	if h.before {
 		h.add(name, "")
 		return h.bots[len(h.bots)-1], http.StatusCreated
@@ -166,6 +170,10 @@ func (h *recordHost) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case http.MethodDelete:
 		slug := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
 		i := slices.IndexFunc(h.bots, func(b map[string]any) bool { return b["grn"] == "grn:root/iam/bot/"+slug })
+		if h.stuck {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		if pc := h.bots[i]["pc"]; pc != nil && pc != r.URL.Query().Get("pc") {
 			w.WriteHeader(http.StatusConflict)
 			_, _ = w.Write([]byte(`{"code":"bot.other_pc","message":"the bot is of another PC"}`))
@@ -237,4 +245,62 @@ func TestDeclarePersonalBot_LeavesNoSecondRecordAtAGaramThatReadsNoPC(t *testing
 
 	assert.Equal(t, first, again)
 	assert.Equal(t, []string{first}, host.grns())
+}
+
+func TestDeclarePersonalBot_KeepsTheOldestAtAGaramThatReadsNoPCThoughTheSecondIsNotDeleted(t *testing.T) {
+	host := &recordHost{before: true, stuck: true}
+	old, kim := host.add("pat", ""), host.add("kim", "")
+	bots := recordsOf(t, host)
+	assert.False(t, bots.ReadsNoPC(), "not known before an answer")
+
+	_, err := bots.DeclarePersonalBot(t.Context(), "pat")
+	require.Error(t, err, "the second record is still there")
+	assert.True(t, bots.ReadsNoPC())
+	for range 3 {
+		got, err := bots.DeclarePersonalBot(t.Context(), "pat")
+		require.NoError(t, err)
+		assert.Equal(t, old, got)
+	}
+	got, err := bots.DeclarePersonalBot(t.Context(), "kim")
+	require.NoError(t, err)
+	assert.Equal(t, kim, got)
+
+	assert.Equal(t, 1, host.declared, "what it holds is declared no second time")
+	listed, err := bots.PersonalBots(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []account.PersonalBot{{Name: "pat", GRN: old}, {Name: "kim", GRN: kim}}, listed, "the bot keeps the GRN its grants are of")
+	records, err := bots.PersonalBotRecords(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, records, 3, "a deletion reaches the second one too")
+}
+
+func TestDeclarePersonalBot_AnswersNoRecordOfAnotherPCWhereOneAnswerNamesNone(t *testing.T) {
+	host := &recordHost{before: true}
+	others := host.add("pat", otherPC)
+	bots := recordsOf(t, host)
+
+	got, err := bots.DeclarePersonalBot(t.Context(), "pat")
+	require.NoError(t, err)
+
+	assert.NotEqual(t, others, got, "what is switched by this GRN is not another PC's bot")
+	assert.Equal(t, []string{others, got}, host.grns())
+}
+
+func TestReadsNoPC_EndsWithTheFirstRecordThatNamesAPC(t *testing.T) {
+	host := &recordHost{before: true}
+	free := host.add("pat", "")
+	bots := recordsOf(t, host)
+	_, err := bots.DeclarePersonalBot(t.Context(), "pat")
+	require.NoError(t, err)
+	require.True(t, bots.ReadsNoPC())
+
+	host.before = false
+	host.add("far", otherPC)
+	_, err = bots.PersonalBots(t.Context())
+	require.NoError(t, err)
+	assert.False(t, bots.ReadsNoPC())
+	got, err := bots.DeclarePersonalBot(t.Context(), "pat")
+	require.NoError(t, err)
+	assert.Equal(t, free, got)
+	assert.Equal(t, thisPC, host.bots[0]["pc"], "the record takes this PC")
 }

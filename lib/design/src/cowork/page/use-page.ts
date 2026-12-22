@@ -147,7 +147,8 @@ export function usePage(port: CoworkPort, id: string) {
   const [pack, setPack] = useState<{
     id: string;
     role: Role | null;
-    shares: Grant[];
+    // Absent until they are read.
+    shares?: Grant[];
   } | null>(null);
   const [fault, setFault] = useState<{ id: string; error: Error } | null>(null);
   const [save, setSave] = useState<SaveState>("saved");
@@ -283,7 +284,10 @@ export function usePage(port: CoworkPort, id: string) {
     const s = opened(id);
     ses.current = s;
     const watch = { close: () => {} };
-    Promise.all([port.getPage(id), port.roleOn(id), port.listShares(id)])
+    // Sharing may be out of reach where the page is not: the page opens,
+    // and its grants stay unread.
+    const granted = port.listShares(id).catch(() => undefined);
+    Promise.all([port.getPage(id), port.roleOn(id), granted])
       .then(([p, r, sh]) => {
         if (ses.current !== s) return;
         setPack({ id, role: r, shares: sh });
@@ -412,23 +416,28 @@ export function usePage(port: CoworkPort, id: string) {
   // Who may reach the page changes at once on the screen, and the port
   // keeps it; where the port refuses, the screen shows what the server
   // holds.
+  const mine = pack?.id === id ? pack : null;
+  const granted = (shares: Grant[] | undefined) =>
+    setPack((p) => (p && p.id === id ? { ...p, shares } : p));
+  const readShares = async () => granted(await port.listShares(id));
   const share = async (grants: Grant[]) => {
-    const set = (shares: Grant[]) =>
-      setPack((p) => (p && p.id === id ? { ...p, shares } : p));
-    set(grants);
+    // A list written over grants nobody read would drop them.
+    if (!mine?.shares) throw new Error("the grants are not read");
+    granted(grants);
     try {
       await port.setShares(id, grants);
     } catch (e) {
-      set(await port.listShares(id));
+      granted(await port.listShares(id).catch(() => undefined));
       throw e;
     }
   };
 
-  const mine = pack?.id === id ? pack : null;
   return {
     page: page?.id === id ? page : null,
     role: mine?.role ?? null,
     shares: mine?.shares ?? [],
+    sharesUnread: !!mine && !mine.shares,
+    readShares,
     fault: fault?.id === id ? fault.error : null,
     share,
     save,

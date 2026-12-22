@@ -484,6 +484,9 @@ export function PageScreen({
         shareNote={t(
           cowork.storage === "pc" ? "cowork.shareCopy" : "cowork.shareOrg",
         )}
+        sharesUnread={
+          p.sharesUnread ? () => quietly(p.readShares()) : undefined
+        }
         body={(blocks, readOnly) =>
           stored?.kind === "canvas" ? (
             <CanvasBody

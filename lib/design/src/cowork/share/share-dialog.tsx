@@ -91,6 +91,7 @@ export function ShareDialog({
   setPublicLink,
   restrictable = true,
   note,
+  unread,
 }: {
   page: Page;
   // The pages the screen holds, which the page's grants are read from.
@@ -118,6 +119,9 @@ export function ShareDialog({
   restrictable?: boolean;
   // What the app says sharing does, under the title.
   note?: string;
+  // Present where the page's grants could not be read: it reads them
+  // again, and until then nothing here writes.
+  unread?: () => void;
 }) {
   const { t } = useT();
   const { teams, people } = useEnv();
@@ -127,7 +131,7 @@ export function ShareDialog({
   const own = from?.id === page.id;
   // Only a manager changes who reaches the page; anyone else reads the
   // list as words, with nothing that opens.
-  const manages = role === "manage";
+  const manages = role === "manage" && !unread;
   const restricted = !!from?.restricted;
   const parentTitle = (p: Page | null) => (p ? p.title || t("untitled") : "");
   const reach = below(pages, page.id);
@@ -168,7 +172,18 @@ export function ShareDialog({
           {note && <p className="text-xs text-muted-foreground">{note}</p>}
         </DialogHeader>
 
-        {manages ? (
+        {unread ? (
+          <p role="alert" className="flex items-center gap-2 text-sm">
+            <span className="flex-1 text-destructive">{t("share.unread")}</span>
+            <button
+              type="button"
+              onClick={unread}
+              className="h-8 rounded px-2 hover:bg-muted touch:h-11"
+            >
+              {t("save.retry")}
+            </button>
+          </p>
+        ) : manages ? (
           <div className="relative">
             <input
               value={query}

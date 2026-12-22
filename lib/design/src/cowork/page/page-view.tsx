@@ -103,6 +103,7 @@ export function PageView({
   moreExtra,
   restrictable,
   shareNote,
+  sharesUnread,
 }: {
   page: Page;
   // Every page the screen holds: the path above this one, its pages
@@ -145,6 +146,8 @@ export function PageView({
   restrictable?: boolean;
   // What the app says sharing does, in the Share dialog.
   shareNote?: string;
+  // Present where the page's grants could not be read; see ShareDialog.
+  sharesUnread?: () => void;
 }) {
   const { t } = useT();
   const { viewer } = useEnv();
@@ -252,7 +255,8 @@ export function PageView({
         chats={chats}
         chatOpen={chatOpen}
         toggleChat={actions.toggleChat}
-        shareLabel={shareSummary(t, access)}
+        // Unread grants say nothing of whom the page reaches.
+        shareLabel={sharesUnread ? t("share") : shareSummary(t, access)}
         openShare={() => setSharing(true)}
         shareButton={shareButton}
         more={more}
@@ -421,6 +425,7 @@ export function PageView({
         setPublicLink={actions.setPublicLink}
         restrictable={restrictable}
         note={shareNote}
+        unread={sharesUnread}
       />
       <MarkdownView
         blocks={page.blocks}

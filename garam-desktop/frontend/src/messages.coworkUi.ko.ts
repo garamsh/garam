@@ -85,6 +85,7 @@ export const coworkWordsKo: Record<Word, string> = {
   "share.about": "이 페이지를 볼 수 있는 대상",
   "share.add": "사람이나 봇 추가",
   "share.onlyManage": "관리 권한이 있어야 공유를 바꿀 수 있습니다.",
+  "share.unread": "공유 대상을 불러오지 못했어요.",
   "share.remove": "빼기",
   "share.restrictedHere": "여기 적힌 대상만",
   "share.org": "조직의 모두",

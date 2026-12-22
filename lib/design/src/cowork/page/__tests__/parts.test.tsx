@@ -398,6 +398,27 @@ describe("a page read through the port", () => {
     expect(result.current.shares).toEqual([{ who: "minji", role: "view" }]);
   });
 
+  it("opens the page where the grants cannot be read, and writes none until they are", async () => {
+    let reads = 0;
+    const { port } = portFor({
+      listShares: vi.fn(async () => {
+        if (!reads++) throw new Error("unreachable");
+        return [{ who: "minji", role: "view" as const }];
+      }),
+    });
+    const { result } = renderHook(() => usePage(port, "p"));
+    await waitFor(() => expect(result.current.page).toEqual(first));
+    expect(result.current.fault).toBeNull();
+    expect(result.current.sharesUnread).toBe(true);
+    await act(async () => {
+      await expect(result.current.share([])).rejects.toThrow();
+    });
+    expect(port.setShares).not.toHaveBeenCalled();
+    await act(() => result.current.readShares());
+    expect(result.current.sharesUnread).toBe(false);
+    expect(result.current.shares).toEqual([{ who: "minji", role: "view" }]);
+  });
+
   it("shows the grants changed at once", async () => {
     const { port } = portFor();
     const { result } = renderHook(() => usePage(port, "p"));

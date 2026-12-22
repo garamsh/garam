@@ -85,6 +85,7 @@ export const coworkWordsEn: Record<Word, string> = {
   "share.about": "Who may reach this page",
   "share.add": "Add people or bots",
   "share.onlyManage": "Only a manager changes who reaches this page.",
+  "share.unread": "Who this page is shared with could not be read.",
   "share.remove": "Remove",
   "share.restrictedHere": "Only those listed here",
   "share.org": "Everyone in the organization",

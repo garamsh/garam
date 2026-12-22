@@ -25,10 +25,10 @@ import {
   ChatRow,
   Compose,
   type Counterpart,
+  Affiliation,
   DetailHead,
   folded,
   InboxThread,
-  OrgName,
   StandingMark,
 } from "./InboxThread";
 import { InColumn } from "./ListColumn";
@@ -231,10 +231,16 @@ export function Inbox({
 
   // Who a row or a head is from. An organization is told from what the
   // PC holds alone: its correspondent, the registration of a bot, or the
-  // tag of a message. A sender the server did not find in the
-  // organization is shown with none of them, and a correspondent, which
-  // is named by its organization, without its name.
-  const from = (id: string, mail?: string, standing?: Standing) => {
+  // tag of a message. Where it holds none, a note says whose the sender
+  // is, or that the organization is not known; a bot waits for the
+  // registrations before it is called the reader's own. A sender the
+  // server did not find in the organization is shown with neither, and a
+  // correspondent, which is named by its organization, without its name.
+  const from = (
+    id: string,
+    mail?: string,
+    standing?: Standing,
+  ): { sender?: string; organization?: string; note?: string } => {
     const correspondent = id.startsWith(CORRESPONDENT);
     if (folded(standing)) {
       return { sender: correspondent ? undefined : names(id) };
@@ -251,7 +257,15 @@ export function Inbox({
       : mail
         ? tagNames(tags, mail, organizations).join(", ")
         : undefined;
-    return { sender: names(id), organization: organization || undefined };
+    if (organization) return { sender: names(id), organization };
+    const own = !registration && isBot(id);
+    const note =
+      id === OWNER
+        ? t("inbox.you")
+        : own
+          ? registered && t("inbox.myBot")
+          : t("inbox.unknownOrg");
+    return { sender: names(id), note };
   };
 
   const counterpart = (id: string): Counterpart => ({
@@ -277,7 +291,7 @@ export function Inbox({
             : one.answer.with;
   const noticeFrom = (one: Notice) => {
     const id = noticeSender(one);
-    const who: { sender?: string; organization?: string } =
+    const who: ReturnType<typeof from> =
       "orgMail" in one
         ? {
             sender: one.orgMail.senderName,
@@ -300,6 +314,7 @@ export function Inbox({
         avatar={<Avatar id={of.with} bot={isBot(of.with)} name={name} />}
         name={name}
         organization={who.sender ? who.organization : undefined}
+        note={who.note}
         standing={received?.standing}
       />
     );
@@ -308,18 +323,22 @@ export function Inbox({
   // Focus follows what is opened, into the screen's section.
   const pane = useRef<HTMLElement>(null);
   const opened = useRef(false);
+  // The pane draws its focus ring only where the keyboard moved focus
+  // there.
+  const [byPointer, setByPointer] = useState(false);
   useEffect(() => {
     if (opened.current) pane.current?.focus();
   }, [selected, composing]);
 
-  const open = (key: string) => {
+  const open = (key: string, pointer: boolean) => {
+    setByPointer(pointer);
     opened.current = true;
     setComposing(false);
     setSelected(key);
     setMarkFailure(undefined);
   };
-  const openThread = (thread: Thread) => {
-    open(`thread:${thread.with}`);
+  const openThread = (thread: Thread, pointer: boolean) => {
+    open(`thread:${thread.with}`, pointer);
     if (!mine) return;
     const unread = thread.mails.filter(
       (one) => one.sender !== OWNER && !one.read,
@@ -442,7 +461,7 @@ export function Inbox({
                   <li key={one.with}>
                     <Row
                       current={selected === `thread:${one.with}` && !composing}
-                      open={() => openThread(one)}
+                      open={(pointer) => openThread(one, pointer)}
                       avatar={
                         <Avatar
                           id={one.with}
@@ -459,7 +478,6 @@ export function Inbox({
                       }
                       {...who}
                       standing={received?.standing}
-                      reason={t("inbox.reasonMessage")}
                       sentAt={last.sentAt}
                       when={sentWhen(last.sentAt, new Date(), format)}
                       dot={one.unread > 0 ? t("inbox.unread") : undefined}
@@ -519,7 +537,7 @@ export function Inbox({
                     )}
                     <Row
                       current={selected === noticeKey(one) && !composing}
-                      open={() => open(noticeKey(one))}
+                      open={(pointer) => open(noticeKey(one), pointer)}
                       avatar={shownAs.avatar}
                       title={
                         "ask" in one
@@ -543,6 +561,7 @@ export function Inbox({
                       }
                       sender={shownAs.sender}
                       organization={shownAs.organization}
+                      note={shownAs.note}
                       reason={t(REASONS[reasonOf(one)])}
                       sentAt={at}
                       when={sentWhen(at, new Date(), format)}
@@ -609,7 +628,7 @@ export function Inbox({
         ref={pane}
         tabIndex={-1}
         aria-label={t("inbox.opened")}
-        className="flex min-h-0 flex-1 flex-col outline-none"
+        className={`flex min-h-0 flex-1 flex-col outline-none ${byPointer ? "focus-visible:ring-0" : ""}`}
         // Escape puts a new message away, as a dialog's would; not one
         // that cancels an input method's composition, nor one a popup
         // inside already took.
@@ -679,6 +698,7 @@ export function Inbox({
                   ? noticeFrom(notice).organization
                   : undefined
               }
+              note={noticeFrom(notice).note}
             />
             <div className="flex max-w-3xl flex-col gap-3 overflow-y-auto px-7 py-7">
               {"ask" in notice && (
@@ -736,8 +756,8 @@ export function Inbox({
 }
 
 // One row of the column: what it says and when; under that who sent it,
-// their organization or the mark that stands in its place, and why it
-// came. The organization's name gives way first where the row is narrow.
+// their organization or what stands in its place, and why it came, which
+// a plain message does not say. The organization's name gives way first where the row is narrow.
 function Row({
   current,
   open,
@@ -745,6 +765,7 @@ function Row({
   title,
   sender,
   organization,
+  note,
   standing,
   reason,
   sentAt,
@@ -752,13 +773,15 @@ function Row({
   dot,
 }: {
   current: boolean;
-  open: () => void;
+  // byPointer is false where the keyboard activated the row.
+  open: (byPointer: boolean) => void;
   avatar: React.ReactNode;
   title: string;
   sender?: string;
   organization?: string;
+  note?: string;
   standing?: Standing;
-  reason: string;
+  reason?: string;
   sentAt: string;
   when: string;
   dot?: string;
@@ -766,7 +789,7 @@ function Row({
   return (
     <button
       type="button"
-      onClick={open}
+      onClick={(event) => open(event.detail > 0)}
       aria-current={current || undefined}
       className="flex w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-muted/60 aria-[current]:bg-background aria-[current]:shadow-[inset_3px_0_0_var(--color-primary)]"
     >
@@ -801,11 +824,13 @@ function Row({
           {folded(standing) ? (
             <StandingMark standing={standing} />
           ) : (
-            organization && <OrgName name={organization} />
+            <Affiliation organization={organization} note={note} />
           )}
-          <span className="ml-auto shrink-0 text-muted-foreground">
-            {reason}
-          </span>
+          {reason && (
+            <span className="ml-auto shrink-0 text-muted-foreground">
+              {reason}
+            </span>
+          )}
         </span>
       </span>
     </button>

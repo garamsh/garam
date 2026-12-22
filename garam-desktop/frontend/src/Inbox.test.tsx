@@ -236,7 +236,7 @@ test("opens a bot's chat from its thread", async () => {
     await screen.findByRole("button", { name: /The report is ready/ }),
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Chat with Ada" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open chat with Ada" }));
 
   expect(openChat).toHaveBeenCalledWith("ada", "");
 });
@@ -369,7 +369,7 @@ test("shows a bot's Inbox read-only and records nothing as read", async () => {
   expect(markRead).not.toHaveBeenCalled();
   expect(screen.queryByRole("tab")).toBeNull();
   expect(screen.queryByLabelText(/Reply to/)).toBeNull();
-  expect(screen.queryByRole("button", { name: /Chat with/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Open chat with/ })).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Back to yours" }));
   expect(
@@ -412,7 +412,7 @@ test("pins what needs the owner above a bot's answer in Chat", async () => {
   );
 
   fireEvent.click(within(list).getByRole("button", { name: /Chat answer/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Chat with Bo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open chat with Bo" }));
   expect(openChat).toHaveBeenCalledWith("bo", "c9");
 });
 
@@ -1072,7 +1072,8 @@ test("a row and its head say the sender, the organization its registration names
   const row = await screen.findByRole("button", { name: /report is ready/ });
   await waitFor(() => expect(within(row).getByText("Acme")).toBeTruthy());
   expect(within(row).getByText("Ada")).toBeTruthy();
-  expect(within(row).getByText("Message")).toBeTruthy();
+  // A plain message says no reason.
+  expect(within(row).queryByText("Message")).toBeNull();
 
   fireEvent.click(row);
 
@@ -1145,4 +1146,44 @@ test("names a correspondent by its organization only when the server found it th
     .getByRole("region", { name: "Opened" })
     .querySelector("header") as HTMLElement;
   expect(head.textContent).not.toContain("Acme");
+});
+
+test.each([
+  ["ada", "My bot"],
+  ["someone", "Unknown organization"],
+])("says whose %s is, or that no organization is known", async (id, note) => {
+  render(
+    <Inbox
+      core={chatOf({
+        participants: async () => [
+          who("owner", Kind.KindPerson, "Sam"),
+          who("ada", Kind.KindBot, "Ada"),
+        ],
+        exchanged: async () => [mail({ sender: id, read: true })],
+      })}
+    />,
+  );
+  const list = await screen.findByRole("list", { name: "Messages" });
+  const row = await within(list).findByRole("button");
+  await waitFor(() => expect(within(row).getByText(note)).toBeTruthy());
+
+  fireEvent.click(row);
+
+  const head = screen
+    .getByRole("region", { name: "Opened" })
+    .querySelector("header") as HTMLElement;
+  expect(within(head).getByText(note)).toBeTruthy();
+});
+
+test("rings the opened pane for the keyboard and not for the pointer", async () => {
+  render(<Inbox core={chatOf({ exchanged: async () => [mail({})] })} />);
+  const row = await screen.findByRole("button", { name: /report is ready/ });
+  const pane = screen.getByRole("region", { name: "Opened" });
+
+  fireEvent.click(row, { detail: 1 });
+  expect(pane.classList).toContain("focus-visible:ring-0");
+
+  // Enter and Space click with no press count.
+  fireEvent.click(row, { detail: 0 });
+  expect(pane.classList).not.toContain("focus-visible:ring-0");
 });

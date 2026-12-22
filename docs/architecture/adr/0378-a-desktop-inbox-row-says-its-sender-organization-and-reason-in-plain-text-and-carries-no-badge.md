@@ -23,7 +23,9 @@ name any.
    message without a title is titled by the first line of its body, never
    by a summary. The second is the sender, the organization beside a
    grey initial, and the reason at the far end. A narrow row shortens the
-   organization's name first.
+   organization's name first. Where the PC knows no organization, the
+   place says "My bot" for a bot of this PC that is registered with
+   none, the reader's "You", and "Unknown organization" for the rest.
 2. **A row and a head carry no standing chip for a sender of the
    organization and no "Checks later".** That amends decision 4 of
    ADR-0289: the reply box alone says when a bot reads a message, and a
@@ -33,9 +35,10 @@ name any.
    organization", as text, and no organization name or icon. Its message
    still opens before it is read. A correspondent in this state is not
    named by its organization.
-4. **The reason comes from what the notification is** (a message, a
-   decision, a permission request, an approval, a chat answer,
-   organization mail) and never from the text of a message.
+4. **The reason comes from what the notification is** (a decision, a
+   permission request, an approval, a chat answer, organization mail) and
+   never from the text of a message. A plain message says none, since the
+   word would repeat on every row.
 5. **Organization mail is told by its reason**, not by a chip, which
    amends the tag of decision 1 of ADR-0308. Its sender and organization
    are the row's and the head's.

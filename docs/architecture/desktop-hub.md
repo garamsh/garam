@@ -151,8 +151,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   shows, on the owner's asking, the chat between its sender and its
   recipient. "Other inboxes on this PC" shows a bot's threads, where
   the owner writes nothing and marks nothing read. A row is two lines,
-  the title and time, then the sender, their organization and why it
-  came; no chip says a sender is of the organization, and one the server
+  the title and time, then the sender, their organization or whose bot it
+  is, and why it came unless it is a plain message; no chip says a sender
+  is of the organization, and one the server
   did not find there shows "Unverified" or "Outside your organization"
   and no organization
   ([ADR-0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)).

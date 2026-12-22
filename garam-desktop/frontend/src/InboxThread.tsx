@@ -48,7 +48,7 @@ export function StandingMark({ standing }: { standing?: Standing }) {
 
 // An organization by its initial and name, in gray so that a list does
 // not repeat a color on every row.
-export function OrgName({ name }: { name: string }) {
+function OrgName({ name }: { name: string }) {
   return (
     <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
       <span
@@ -62,17 +62,31 @@ export function OrgName({ name }: { name: string }) {
   );
 }
 
+// The organization of a sender, or the note that stands in its place.
+export function Affiliation({
+  organization,
+  note,
+}: {
+  organization?: string;
+  note?: string;
+}) {
+  if (organization) return <OrgName name={organization} />;
+  return note && <span className="truncate text-muted-foreground">{note}</span>;
+}
+
 // The head of what is opened: who it is from, and under the name their
-// organization or the mark that stands in its place.
+// organization or what stands in its place.
 export function DetailHead({
   avatar,
   name,
   organization,
+  note,
   standing,
 }: {
   avatar: React.ReactNode;
   name: string;
   organization?: string;
+  note?: string;
   standing?: Standing;
 }) {
   return (
@@ -83,7 +97,7 @@ export function DetailHead({
         {folded(standing) ? (
           <StandingMark standing={standing} />
         ) : (
-          organization && <OrgName name={organization} />
+          <Affiliation organization={organization} note={note} />
         )}
       </div>
     </header>

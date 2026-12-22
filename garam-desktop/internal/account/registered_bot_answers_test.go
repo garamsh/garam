@@ -63,6 +63,10 @@ func (h *touched) Ended(context.Context, string, string) { h.done = append(h.don
 
 func (h *touched) Isolation(context.Context, string) (string, error) { return "isolated", nil }
 
+func (h *touched) AI(context.Context, string) (registeredbot.AI, error) {
+	return registeredbot.AI{}, nil
+}
+
 // readingAnswer syncs one active registration against a garam that
 // answers the read of it with status and body, and against one that
 // drops the connection where status is 0.
@@ -166,4 +170,14 @@ func TestSync_AnEndTheServerIsSureOfDisconnectsTheBotAndKeepsIt(t *testing.T) {
 			assert.Len(t, hub.done, 4)
 		})
 	}
+}
+
+func TestSync_ReadsWhichAITheOrganizationWasToldOf(t *testing.T) {
+	const told = `"active","ai":{"engine":"codex","model":"gpt-9","reportedBy":"pc","reportedAt":"2026-12-23T09:00:00Z"}}`
+
+	repository, _, _, err := readingAnswer(t, 200, asJSON, record+told)
+
+	require.NoError(t, err)
+	assert.Equal(t, registeredbot.AI{Engine: "codex", Model: "gpt-9"}, repository.r.AI)
+	assert.True(t, time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC).Equal(repository.r.AIToldAt))
 }

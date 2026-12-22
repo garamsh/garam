@@ -12,6 +12,13 @@ export interface Engine {
     "name": string;
 
     /**
+     * Company is whose models the engine runs. Empty is an engine whose
+     * company follows what its owner signs in with, which garam does not
+     * read.
+     */
+    "company": string;
+
+    /**
      * Command is the program the engine runs as on the host.
      */
     "command": string;

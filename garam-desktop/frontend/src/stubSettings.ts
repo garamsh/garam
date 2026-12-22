@@ -38,6 +38,7 @@ export const botSettings = (
 const engine = (
   id: string,
   name: string,
+  company: string,
   command: string,
   installed: boolean,
   signIn = "",
@@ -46,6 +47,7 @@ const engine = (
 ): Engine => ({
   id,
   name,
+  company,
   command,
   installed,
   signIn: signIn
@@ -60,6 +62,7 @@ export const catalog: Engine[] = [
   engine(
     "claude-code",
     "Claude Code",
+    "Anthropic",
     "claude",
     true,
     "",
@@ -69,10 +72,12 @@ export const catalog: Engine[] = [
       { id: "claude-sonnet-5-5", name: "Sonnet 5.5" },
     ],
   ),
-  engine("codex", "Codex", "codex", true, "codex login", ["api.openai.com"]),
-  engine("opencode", "opencode", "opencode", false, "opencode auth login"),
-  engine("antigravity", "Antigravity", "agy", false, "agy"),
-  engine("pi", "pi", "pi", false, "pi"),
+  engine("codex", "Codex", "OpenAI", "codex", true, "codex login", [
+    "api.openai.com",
+  ]),
+  engine("opencode", "opencode", "", "opencode", false, "opencode auth login"),
+  engine("antigravity", "Antigravity", "Google", "agy", false, "agy"),
+  engine("pi", "pi", "", "pi", false, "pi"),
 ];
 
 export const stubSettings: Pick<

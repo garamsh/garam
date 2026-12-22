@@ -366,7 +366,7 @@ export function Inbox({
   const connectorName = (id: string) =>
     connectors?.find((one) => one.id === id)?.name ?? id;
   const calls = cowork?.tasks;
-  const tasks = useInboxTasks(calls);
+  const tasks = useInboxTasks(calls, cowork);
   const lock = useOwnLock(cowork);
   const pageNotices = usePolled(
     useCallback(() => (calls ? calls.notices() : noNotices()), [calls]),

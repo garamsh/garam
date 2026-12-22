@@ -684,6 +684,9 @@ func (r refused) Error() string     { return r.err.Error() }
 func (r refused) Kind() errorx.Kind { return r.err.Kind() }
 func (r refused) Unwrap() error     { return r.err }
 
+// codeUnsupported is the code of a route the server does not have.
+const codeUnsupported = "server.unsupported"
+
 // refusal reads a refusal the API answered, an RFC 9457 problem, into
 // an error carrying its kind and its detail.
 func refusal(resp *http.Response, body []byte) error {
@@ -693,7 +696,7 @@ func refusal(resp *http.Response, body []byte) error {
 		// read: it was reached, so it is not the outage the others are.
 		if resp.StatusCode == http.StatusNotFound {
 			return refused{
-				err: errorx.NewWithCode(errorx.KindUnknown, "server.unsupported",
+				err: errorx.NewWithCode(errorx.KindUnknown, codeUnsupported,
 					"the server does not have this yet", nil),
 				status: resp.StatusCode,
 			}

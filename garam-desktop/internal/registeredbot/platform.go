@@ -2,6 +2,7 @@ package registeredbot
 
 import (
 	"context"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 )
@@ -24,6 +25,9 @@ type Platform interface {
 	// SetIsolation tells the organization how the bot is isolated on
 	// this PC now, isolated or on_this_pc.
 	SetIsolation(ctx context.Context, org, slug, isolation string) error
+	// SetAI tells the organization what the bot runs on now, and answers
+	// when garam was told. A server without it is ErrUntold.
+	SetAI(ctx context.Context, org, slug string, ai AI) (time.Time, error)
 	// Mail lists the mail waiting for the bot, as the bot.
 	Mail(ctx context.Context, org, slug string) ([]Mail, error)
 	// Take takes the mail so that it is not listed again.

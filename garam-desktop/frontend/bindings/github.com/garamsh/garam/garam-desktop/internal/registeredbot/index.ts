@@ -6,5 +6,6 @@ export {
 } from "./models.js";
 
 export type {
+    AI,
     Registration
 } from "./models.js";

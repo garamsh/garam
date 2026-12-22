@@ -41,6 +41,12 @@
 # What each entry covers was read from github/docs at commit
 # 0dddeeb8cce75425f9ca0cdffd6a1cbd94926c07 and dependabot/dependabot-core
 # at commit 98786d7814bb4f7199ca3cdb08350b6180b82983.
+#
+# An entry that reaches several pins groups its updates into one pull
+# request a week, as the requirements of one go.mod edit adjacent lines
+# and conflict anyway, and each pull request costs a full run on runners
+# two repositories share. A bump that fails holds its group back until
+# it is ignored or fixed there.
 version: 2
 updates:
   # bot/build/*.Dockerfile, bot/operator/Dockerfile and
@@ -64,6 +70,10 @@ updates:
       - "/bot/operator/test/e2e/connector"
     schedule:
       interval: "weekly"
+    groups:
+      images:
+        patterns:
+          - "*"
 
   # The action pins in .github/workflows/, bot-ci.yml, bot-release.yml
   # and the operator-*.yml workflows among them.
@@ -84,6 +94,10 @@ updates:
     directories: ["/", "/.github/actions/*"]
     schedule:
       interval: "weekly"
+    groups:
+      actions:
+        patterns:
+          - "*"
 
   # tooling/go.mod's tool directives (ADR-0334): oapi-codegen, the one
   # generator, goimports and the two linter pins.
@@ -110,6 +124,10 @@ updates:
     directory: "/tooling"
     schedule:
       interval: "weekly"
+    groups:
+      go-modules:
+        patterns:
+          - "*"
     allow:
       - dependency-name: "github.com/oapi-codegen/oapi-codegen/v2"
       - dependency-name: "github.com/rhysd/actionlint"
@@ -132,6 +150,10 @@ updates:
       - "/garam-cli"
     schedule:
       interval: "weekly"
+    groups:
+      go-modules:
+        patterns:
+          - "*"
 
   # The three Go modules under bot/ (ADR-0218): bot/go.mod, which
   # covers cmd/, internal/ and pkg/, bot/api/go.mod, the public

@@ -30,6 +30,8 @@ const bot: Bot = {
   origin: Origin.OriginFile,
   revision: "",
   role: "",
+  harness: "claude-code",
+  model: "",
   stopped: false,
   stopping: false,
   available: { status: "True", reason: "Available", since: AT },

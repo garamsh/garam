@@ -2,10 +2,10 @@ import { createCn } from "cn/config";
 
 /**
  * Joins class names so a later Tailwind utility beats an earlier one.
- * The shadcn CLI writes its primitives against the `cn` package itself;
- * everything else imports it from here. The sizes named in globals.css
- * are declared as sizes: unnamed, `text-page` reads as a colour, and a
- * colour joined after it takes the size off the text.
+ * Every component imports it from here, a primitive the shadcn CLI
+ * writes against the `cn` package included, because the sizes named in
+ * globals.css are declared here: unnamed, `text-page` reads as a
+ * colour, and a colour joined after it takes the size off the text.
  */
 export const cn = createCn({
   extend: {
@@ -16,6 +16,8 @@ export const cn = createCn({
             "badge",
             "caption",
             "display",
+            "heading-1",
+            "heading-2",
             "lead",
             "name",
             "page",

@@ -43,10 +43,17 @@ no proof of a key to make.
    relay port alone, and no workspace reaches the connector.
 6. **A bot of an organization has no owner's chat to hold a send in.**
    What its organization and owner grant in IAM decides: giving a task
-   to another asks for `iam:message.send` beside `iam:document.write`
-   (ADR-0377 decision 13), and nothing is held or sent with `forOwner`.
-   It gives tasks and asks questions of someone new at most thirty times
-   an hour. A write whose outcome is unknown is not sent again.
+   to another, or asking someone who is not yet on the task, asks for
+   `iam:message.send` beside `iam:document.write` (ADR-0377 decision
+   13), and nothing is held or sent with `forOwner`. It does either at
+   most thirty times an hour. A PC's bot asks for the same scopes and
+   counts the same calls. A write whose outcome is unknown is not sent
+   again.
+7. **The connector calls the task routes at the issuer's address**, its
+   `garamAudience`: garam-server serves them beside the issuer, not on
+   the listener `garamURL` reaches, and verifies each proof against that
+   address. Where the two differ, the chart opens that address's egress
+   too.
 
 ## Rejected alternatives
 

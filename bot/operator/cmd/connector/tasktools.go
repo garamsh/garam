@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
@@ -33,6 +34,9 @@ const (
 	// toolWarming is how long after a start a token of the start before is answered to try again: a
 	// workspace obtains a new one once its Bot's credential is issued again, which may take that long.
 	toolWarming = 10 * time.Minute
+	// unreadSettle is how long after a Bot was answered no task tools for want of the declarations its
+	// calls are still taken for unread: the workspace read and the tokens call of one renewal are two.
+	unreadSettle = 30 * time.Second
 )
 
 // errBotsNotRead is a Bot asked for before the declarations were read since this start.
@@ -78,6 +82,9 @@ func (h hubBots) Bot(ctx context.Context, bot toolproxy.Bot) (bottasks.Bot, bool
 type taskTools struct {
 	bots       bottasks.Bots
 	controller *toolproxy.Controller
+	// unread is when a Bot was last answered no task tools for want of the declarations, in Unix
+	// nanoseconds.
+	unread atomic.Int64
 }
 
 var _ workspaceaccess.ControllerIssuer = (*taskTools)(nil)
@@ -113,11 +120,24 @@ func (t *taskTools) Served(
 	_, ok, err := t.bots.Bot(ctx, toolproxy.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: uid})
 	switch {
 	case errors.Is(err, errBotsNotRead):
+		t.unread.Store(time.Now().UnixNano())
 		return nil, nil
 	case err != nil || !ok:
 		return nil, err
 	}
 	return []string{bottasks.Tool}, nil
+}
+
+// Unread implements workspaceaccess.ControllerIssuer.
+func (t *taskTools) Unread(ctx context.Context, bot workspaceaccess.Bot, uid string, declared []string) bool {
+	if t.controller == nil || !slices.Contains(declared, bottasks.Tool) {
+		return false
+	}
+	if last := t.unread.Load(); last != 0 && time.Since(time.Unix(0, last)) < unreadSettle {
+		return true
+	}
+	_, _, err := t.bots.Bot(ctx, toolproxy.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: uid})
+	return errors.Is(err, errBotsNotRead)
 }
 
 // ControllerToken implements workspaceaccess.ControllerIssuer.

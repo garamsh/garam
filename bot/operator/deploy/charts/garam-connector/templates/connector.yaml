@@ -141,6 +141,12 @@ spec:
             - --pod-tool-catalog-namespace={{ $.Values.toolProxy.credentialsNamespace }}
             - --tool-proxy-credential-file=/var/run/secrets/garam-tool-proxy/token
             {{- if $garam }}
+            {{- /* A release tags its images alike, and an image of another release does not know the relay's flags. */}}
+            {{- $connectorTag := $.Values.images.connector | splitList "@" | first | splitList ":" | last }}
+            {{- $proxyTag := $.Values.images.toolProxy | splitList "@" | first | splitList ":" | last }}
+            {{- if and $proxyTag (ne $connectorTag $proxyTag) }}
+            {{- fail (printf "images.connector is tagged %q and images.toolProxy %q: the connector and the tool proxy are upgraded together, to the images of one release" $connectorTag $proxyTag) }}
+            {{- end }}
             - --tool-relay-address=:{{ include "garam-connector.toolRelayPort" $ }}
             {{- end }}
             {{- range $.Values.toolProxy.apiAudiences }}
@@ -419,6 +425,18 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+    {{- end }}
+    {{- if and $garam $tools (not .Values.proxy.url) }}
+    {{- /* The task routes are at garam's issuer identifier, which may be another address than garamURL's. */}}
+    {{- $apiPort := regexFind ":[0-9]+$" (urlParse $c.garamAudience).host | trimPrefix ":" | default "443" }}
+    {{- if or $c.garamAPIEgressCIDR (ne $apiPort "443") }}
+    - to:
+        - ipBlock:
+            cidr: {{ $c.garamAPIEgressCIDR | default $c.garamEgressCIDR }}
+      ports:
+        - protocol: TCP
+          port: {{ $apiPort }}
+    {{- end }}
     {{- end }}
     {{- if $tools }}
     - to:

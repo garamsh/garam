@@ -524,6 +524,11 @@ func TestChart_RefusesAnIncompleteToolProxy(t *testing.T) {
 			[]string{"--set=images.toolProxy=example.com/garam/bot/operator-tool-proxy:0123456789ab"},
 			"must be <repository>:<tag>@sha256:<digest>",
 		},
+		"beside a connector of another release": {
+			[]string{"--set=images.toolProxy=example.com/garam/bot/operator-tool-proxy:abcdefabcdef@sha256:" +
+				strings.Repeat("7", 64)},
+			"the connector and the tool proxy are upgraded together",
+		},
 		"without its namespace": {
 			[]string{"--set=toolProxy.namespace="},
 			"toolProxy.namespace is required",
@@ -795,5 +800,38 @@ func TestChart_OpensTheTaskToolsRelayFromTheProxyToTheConnectorAlone(t *testing.
 				t.Errorf("%s, NetworkPolicy %s opens the relay port", name, p.Name)
 			}
 		}
+	}
+}
+
+// The task routes are at garam's issuer identifier, which may be another address than garamURL's.
+func TestChart_OpensTheIssuersAddressWhereItIsNotTheOneGaramURLIsReachedAt(t *testing.T) {
+	egress := func(t *testing.T, values ...string) []string {
+		t.Helper()
+		var opened []string
+		on := render(t, append(slices.Clone(proxyValues), values...)...)
+		for _, rule := range policy(t, on, "connector").Spec.Egress {
+			for _, peer := range rule.To {
+				if peer.IPBlock == nil {
+					continue
+				}
+				for _, port := range rule.Ports {
+					opened = append(opened, fmt.Sprintf("%s:%d", peer.IPBlock.CIDR, port.Port.IntValue()))
+				}
+			}
+		}
+		return opened
+	}
+	narrowed := "--set=connector.garamEgressCIDR=192.0.2.1/32"
+
+	if got := egress(t, narrowed); slices.Contains(got, "192.0.2.2/32:443") {
+		t.Fatalf("control: the connector's egress = %v", got)
+	}
+	got := egress(t, narrowed, "--set=connector.garamAPIEgressCIDR=192.0.2.2/32")
+	if !slices.Contains(got, "192.0.2.2/32:443") || !slices.Contains(got, "192.0.2.1/32:443") {
+		t.Errorf("the connector's egress = %v, want garamURL's range and the issuer's", got)
+	}
+	got = egress(t, narrowed, "--set=connector.garamAudience=https://garam.example:8443/api")
+	if !slices.Contains(got, "192.0.2.1/32:8443") {
+		t.Errorf("the connector's egress = %v, want the issuer's port", got)
 	}
 }

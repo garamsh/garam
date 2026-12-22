@@ -108,7 +108,7 @@ connector:
     origin: <garam's machine origin>
 ```
 
-`garamAudience` is the audience of the token a bot's process presents to garam. The connector proves its own workload to garam by a projected ServiceAccount token whose audience defaults to `<garamMachine.origin>/oauth/token`, and registers that token's issuer and subject and the API server's service account keys for the cluster, so you write none of them. Where `garamMachine.origin` is unset, set `connector.workloadIdentity.audience` to garam's token endpoint. With SPIFFE instead, see `connector.workloadIdentity` in `values.yaml`.
+`garamAudience` is the audience of the token a bot's process presents to garam. With the tool proxy on it is also where the task tools of your bots are called, so the connector must reach its host: where no proxy is set and `garamEgressCIDR` is narrowed to `garamURL`'s address, set `connector.garamAPIEgressCIDR` to the issuer's. The connector proves its own workload to garam by a projected ServiceAccount token whose audience defaults to `<garamMachine.origin>/oauth/token`, and registers that token's issuer and subject and the API server's service account keys for the cluster, so you write none of them. Where `garamMachine.origin` is unset, set `connector.workloadIdentity.audience` to garam's token endpoint. With SPIFFE instead, see `connector.workloadIdentity` in `values.yaml`.
 
 Your bots need their workspaces too. Add the Pod workspaces, whose model calls go to your cluster's egress gateway (garam runs no model gateway, garam-bot ADR 0096), with the tool proxy, which holds your organization's model provider key so no workspace does, and the tool proxy, which holds your tools' credentials the same way:
 
@@ -162,7 +162,7 @@ From here, bots your organization places on this cluster in garam appear as `Bot
    kubectl apply --server-side --force-conflicts -f garam-connector/crds/
    ```
 
-3. Upgrade with the same values and the new image references, and with `connector.garamAudience` set where the release you come from lacks it. The connector, the manager and the runtime image of one release are upgraded together: a bot's runtime and its adapter of another release do not agree on the token they hand each other (bot ADR 0108), and the connector of the new release registers the cluster's workload identity with garam by itself, at its start.
+3. Upgrade with the same values and the new image references, and with `connector.garamAudience` set where the release you come from lacks it. The connector, the manager, the tool proxy and the runtime image of one release are upgraded together, the chart with them: an image of an earlier release does not start under the flags a later chart gives it, the chart refuses a connector and a tool proxy of different tags, a bot's runtime and its adapter of another release do not agree on the token they hand each other (bot ADR 0108), and the connector of the new release registers the cluster's workload identity with garam by itself, at its start.
 
    ```sh
    helm upgrade garam oci://registry.garam.sh/garam/charts/garam-connector --version <version> \

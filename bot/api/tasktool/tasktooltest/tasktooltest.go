@@ -27,7 +27,14 @@ const (
 	Bot  = "grn:" + Org + "/iam/bot/" + Slug
 )
 
-const kim = "grn:acme/iam/user/kim"
+// kim is whom the task of these examples names, and lee a member it does not.
+const (
+	kim = "grn:acme/iam/user/kim"
+	lee = "grn:acme/iam/user/lee"
+)
+
+// perHour is how many calls of a bot may reach someone new in an hour.
+const perHour = 30
 
 // Subject is an implementation under the examples, acting as Bot.
 type Subject struct {
@@ -158,6 +165,12 @@ var examples = []struct {
 		[]request{{moves, write, `{"move":"progress","over":"m2","note":"half"}`}}},
 	{"return", tasktool.ReturnTask, `{"id":"p","over":"m2","reason":"not mine"}`,
 		[]request{{moves, write, `{"move":"return","over":"m2","note":"not mine"}`}}},
+	{"ask_named", tasktool.AskAboutTask, `{"id":"p","over":"m2","question":"Now?","to":"` + kim + `"}`, []request{
+		{get, read, ""}, {moves, write, `{"move":"ask","over":"m2","to":"` + kim + `","ask":{"text":"Now?","buttons":[]}}`},
+	}},
+	{"ask_new", tasktool.AskAboutTask, `{"id":"p","over":"m2","question":"Now?","to":"` + lee + `"}`, []request{
+		{get, read, ""}, {moves, send, `{"move":"ask","over":"m2","to":"` + lee + `","ask":{"text":"Now?","buttons":[]}}`},
+	}},
 	{"finish", tasktool.FinishTask, `{"id":"p","over":"m2"}`, []request{{moves, write, `{"move":"finish","over":"m2"}`}}},
 	{"answer", tasktool.AnswerTask, `{"id":"p","over":"m2","question":"q","button":0}`, []request{
 		{get, read, ""}, {"POST " + page + "/questions/q/answer", read, `{"button":0}`},
@@ -291,5 +304,46 @@ func Run(t *testing.T, serve Serve) {
 				assert.Len(t, g.seen(), 1)
 			})
 		}
+	}
+}
+
+// RunLimit holds what counts to the hour's limit of a bot, and what does not: a task given to another and
+// a question to someone the task does not name reach someone new, and are what an implementation checks,
+// holds where its place has an owner to hold them for, and counts. serve builds the whole of the
+// implementation's path, its check included, and answers its call of a tool.
+func RunLimit(t *testing.T, serve func(t *testing.T, garam http.Handler) func(tool, arguments string) error) {
+	t.Helper()
+	g := &garam{}
+	call := serve(t, g)
+	written := func() (n int) {
+		for _, r := range g.seen() {
+			if strings.HasPrefix(r.route, http.MethodPost) {
+				n++
+			}
+		}
+		return n
+	}
+	reaching := []struct{ tool, arguments string }{
+		{tasktool.GiveTask, `{"to":"` + kim + `","title":"Ship"}`},
+		{tasktool.GiveTask, `{"to":"` + kim + `","id":"p","over":"m2"}`},
+		{tasktool.AskAboutTask, `{"id":"p","over":"m2","question":"Now?","to":"` + lee + `"}`},
+	}
+	for i := range perHour {
+		c := reaching[i%len(reaching)]
+		require.NoError(t, call(c.tool, c.arguments), "call %d, %s", i+1, c.tool)
+	}
+	require.Equal(t, perHour, written())
+
+	for _, c := range reaching {
+		require.Error(t, call(c.tool, c.arguments), "%s %s past the limit", c.tool, c.arguments)
+	}
+	assert.Equal(t, perHour, written(), "a call past the limit writes nothing")
+
+	for _, c := range []struct{ tool, arguments string }{
+		{tasktool.GiveTask, `{"to":"me","title":"Ship"}`},
+		{tasktool.TakeTask, `{"id":"p","over":"m2"}`},
+		{tasktool.AskAboutTask, `{"id":"p","over":"m2","question":"Now?","to":"` + kim + `"}`},
+	} {
+		require.NoError(t, call(c.tool, c.arguments), "%s reaches nobody new: %s", c.tool, c.arguments)
 	}
 }

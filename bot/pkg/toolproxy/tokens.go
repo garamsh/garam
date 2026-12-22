@@ -46,6 +46,21 @@ func (k *tokens) issue(bot Bot, tool string, now time.Time, life time.Duration) 
 	}).Serialize()
 }
 
+// formedAsToolToken is whether token has the form of the tokens issue signs, whoever signed it: what a
+// relay asks before it reads a call's body, its issuer alone holding the key (CTRL-4).
+func formedAsToolToken(token string) bool {
+	if token == "" || len(token) > maxToken {
+		return false
+	}
+	parsed, err := jwt.ParseSigned(token, []jose.SignatureAlgorithm{jose.ES256})
+	if err != nil {
+		return false
+	}
+	var claims tokenClaims
+	return parsed.UnsafeClaimsWithoutVerification(&claims) == nil &&
+		claims.Audience.Contains(tokenAudience) && claims.Subject != "" && claims.Tool != ""
+}
+
 // verify answers the bot and tool of token, where one of the keys signed it, it is of tokenAudience,
 // has not expired and lives at most an hour (CALL-2).
 func (k *tokens) verify(token string, now time.Time) (Bot, string, error) {

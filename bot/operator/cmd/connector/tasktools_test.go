@@ -91,11 +91,11 @@ func TestTaskTools_ServeTheHubEntryOfADeclaredBotAlone(t *testing.T) {
 	declarations, bots := declaredMira()
 	tasks := started(t, declarations, bots)
 	served := func(uid string) []string {
-		names, err := tasks.Served(t.Context(), mira, uid, []string{"hub", "mail"})
+		names, err := tasks.Served(t.Context(), mira, uid, []string{bottasks.Tool, "mail"})
 		require.NoError(t, err)
 		return names
 	}
-	assert.Equal(t, []string{"hub"}, served(brokerBotUID))
+	assert.Equal(t, []string{bottasks.Tool}, served(brokerBotUID))
 	assert.Empty(t, served("made-again"))
 
 	declarations.unread = true
@@ -126,7 +126,7 @@ func TestTaskTools_TakeATokenOfTheBotAtTheRelayedPathAndSurviveARestart(t *testi
 	answer := listed(t, tasks, path, token.Token)
 	require.Equal(t, http.StatusOK, answer.Code, answer.Body.String())
 	assert.Contains(t, answer.Body.String(), "list_tasks")
-	for _, other := range []string{"/", interface8.ControllerPath + "mail", interface8.ToolsPath + "hub"} {
+	for _, other := range []string{"/", interface8.ControllerPath + "mail", interface8.ToolsPath + bottasks.Tool} {
 		assert.Equal(t, http.StatusNotFound, listed(t, tasks, other, token.Token).Code, other)
 	}
 
@@ -140,4 +140,23 @@ func TestTaskTools_TakeATokenOfTheBotAtTheRelayedPathAndSurviveARestart(t *testi
 	delete(declarations.applied, brokerBot)
 	assert.Equal(t, http.StatusForbidden, listed(t, restarted, path, again.Token).Code,
 		"a token left of a Bot removed is refused at once")
+}
+
+// A Bot served nothing for want of the declarations is unread for the whole of its renewal, the tokens
+// call after the workspace read included.
+func TestTaskTools_SayABotTheyCannotYetReadIsUnread(t *testing.T) {
+	declarations, bots := declaredMira()
+	tasks := started(t, declarations, bots)
+	unread := func(declared ...string) bool { return tasks.Unread(t.Context(), mira, brokerBotUID, declared) }
+	assert.False(t, unread(bottasks.Tool))
+
+	declarations.unread = true
+	assert.True(t, unread(bottasks.Tool))
+	assert.False(t, unread("mail"), "a Bot with no task tools waits for nothing here")
+	_, err := tasks.Served(t.Context(), mira, brokerBotUID, []string{bottasks.Tool})
+	require.NoError(t, err)
+	declarations.unread = false
+	assert.True(t, unread(bottasks.Tool), "the read between the two calls of one renewal is not missed")
+
+	assert.False(t, started(t, declarations, bots).Unread(t.Context(), mira, brokerBotUID, []string{bottasks.Tool}))
 }

@@ -16,7 +16,7 @@ import (
 )
 
 // The scopes a call asks its token for: what its routes need and no more (garam root ADR-0377 decision 13).
-// message.send is beside write only where a task goes to someone else.
+// message.send is beside write only where a task or a question goes to someone new.
 const (
 	scopeRead  = "iam:document.read"
 	scopeWrite = "iam:document.write"

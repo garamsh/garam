@@ -274,9 +274,10 @@ func (t tasks) Read(ctx context.Context, id string) (tasktool.Page, error) {
 	return out, nil
 }
 
-// reaching counts a write to to, and answers the scope it needs: giving a task to another reaches them as a
-// message does. A bot of an organization has no owner's chat to hold it for approval in, so what it may
-// send is what the organization granted it, and how often is the hour's limit.
+// reaching counts a write that reaches to, and answers the scope it needs: a task given to another, or a
+// question to someone the task does not name, reaches them as a message does. A bot of an organization has
+// no owner's chat to hold it for approval in, so what it may send is what the organization granted it, and
+// how often is the hour's limit.
 func (t tasks) reaching(to string) ([]string, error) {
 	if to == "" || to == t.grn {
 		return []string{scopeWrite}, nil
@@ -341,8 +342,8 @@ func (t tasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (taskt
 		if read.Last.ID != d.Over {
 			return tasktool.Task{}, tasktool.ErrMoved
 		}
-		if d.To != t.grn && !slices.Contains(parties(read), d.To) {
-			if err := t.service.reach(t.grn); err != nil {
+		if !slices.Contains(parties(read), d.To) {
+			if scope, err = t.reaching(d.To); err != nil {
 				return tasktool.Task{}, err
 			}
 		}

@@ -118,6 +118,18 @@ func TestService_ActsAsTheDesktopDoes(t *testing.T) {
 	})
 }
 
+func TestService_CountsToTheHoursLimitWhatTheDesktopChecks(t *testing.T) {
+	tasktooltest.RunLimit(t, func(t *testing.T, garam http.Handler) func(tool, arguments string) error {
+		s := serve(t, garam, both(), &delegation{}, &clock{now: time.Now()})
+		tasks, err := s.TasksOf(tasktooltest.Bot)
+		require.NoError(t, err)
+		return func(tool, arguments string) error {
+			_, err := tasktool.Call(t.Context(), tasks, tool, json.RawMessage(arguments))
+			return err
+		}
+	})
+}
+
 func TestService_OffersTheTaskToolsToADeclaredBotAlone(t *testing.T) {
 	s := serve(t, http.NotFoundHandler(), both(), &delegation{}, &clock{now: time.Now()})
 

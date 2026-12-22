@@ -96,6 +96,10 @@ type PlaceTool struct {
 type ControllerIssuer interface {
 	// Served answers which of declared, the controller-mode entries of bot, it serves for that Bot now.
 	Served(ctx context.Context, bot Bot, uid string, declared []string) ([]string, error)
+	// Unread is whether it could not lately say which of declared it serves for bot, as before it has read
+	// the Bot since its start. The session's tokens then stand a short while, so the workspace asks again
+	// soon rather than at its next renewal.
+	Unread(ctx context.Context, bot Bot, uid string, declared []string) bool
 	// ControllerToken is a token of bot's entry tool, for it alone.
 	ControllerToken(ctx context.Context, bot Bot, uid, tool string) (access.Token, error)
 }

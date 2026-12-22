@@ -26,7 +26,9 @@ const movingFolder = "moving"
 // workspaces shared before (bot ADR 0109): the login file goes to the account's login folder and all
 // else to the folder aside, which no workspace is shown. No file is opened or deleted. Cut short, it
 // goes on where it stopped when it is called again, and once done it does nothing. No workspace runs
-// on the account while it works. The three folders are of one file system.
+// on the account while it works, and it refuses where one does. The three folders are of one file
+// system. Where folder is there again after it was set aside, as an older daemon makes it, it is
+// refused and left as it is, unless it holds a login alone and the account has no login folder.
 func (p *Provider) SetAside(ctx context.Context, account, folder, aside string) error {
 	if !accountID.MatchString(account) {
 		return fmt.Errorf("the account %q is not one this place keeps", account)
@@ -34,9 +36,36 @@ func (p *Provider) SetAside(ctx context.Context, account, folder, aside string) 
 	login := *Profiles[ClaudeHarness].Account
 	moving := filepath.Join(p.cfg.Logins, movingFolder, account)
 	place := filepath.Join(p.cfg.Logins, ClaudeHarness, account)
-	for _, dir := range []string{moving, filepath.Dir(aside)} {
+	for _, dir := range []string{moving, filepath.Dir(place), filepath.Dir(aside)} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return err
+		}
+	}
+	lock := p.accounts.of(ClaudeHarness + "/" + account)
+	lock.Lock()
+	defer lock.Unlock()
+	used, alone, err := lockLogin(ctx, place, false)
+	if err != nil {
+		return err
+	}
+	defer used.Close()
+	if !alone {
+		return fmt.Errorf("a workspace runs on the account %q, whose folder is not set aside then", account)
+	}
+	done, err := isFolder(aside)
+	if err != nil {
+		return err
+	}
+	if there, err := isFolder(folder); err != nil {
+		return err
+	} else if there {
+		if kept, err := isFolder(place); err != nil || kept {
+			return errors.Join(fmt.Errorf("%s is there beside the account's login folder", folder), err)
+		}
+		if done {
+			if err := holdsLoginAlone(folder, login.File); err != nil {
+				return err
+			}
 		}
 	}
 	// A folder is renamed by its name in a folder no workspace writes in, so no link is followed.
@@ -45,10 +74,6 @@ func (p *Provider) SetAside(ctx context.Context, account, folder, aside string) 
 	}
 	if there, err := isFolder(filepath.Join(moving, login.Folder)); err != nil || !there {
 		return errors.Join(err, removeEmpty(moving))
-	}
-	done, err := isFolder(aside)
-	if err != nil {
-		return err
 	}
 	if !done {
 		req := guest.SetAsideRequest{Path: movingMount, Folder: login.Folder, Aside: "aside", File: login.File}
@@ -60,6 +85,10 @@ func (p *Provider) SetAside(ctx context.Context, account, folder, aside string) 
 			return err
 		}
 	}
+	// The next start removes all else from the login folder.
+	if err := holdsLoginAlone(filepath.Join(moving, login.Folder), login.File); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(place, 0o700); err != nil {
 		return err
 	}
@@ -68,6 +97,25 @@ func (p *Provider) SetAside(ctx context.Context, account, folder, aside string) 
 	}
 
 	return removeEmpty(moving)
+}
+
+// holdsLoginAlone refuses a folder that holds anything but the login file. No workspace writes in the
+// folder dir is in, so dir is no link.
+func holdsLoginAlone(dir, file string) error {
+	if err := os.Chmod(dir, 0o700); err != nil { //nolint:gosec // a folder is searched by its owner
+		return err
+	}
+	all, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, entry := range all {
+		if entry.Name() != file || !entry.Type().IsRegular() {
+			return fmt.Errorf("%s holds more than a login, and what it held before is set aside already", dir)
+		}
+	}
+
+	return nil
 }
 
 // isFolder reports whether a folder, and no link, is at path; anything else there is an error.
@@ -109,48 +157,57 @@ func removeEmpty(dir string) error {
 
 // Records answers the records the engine keeps in folder, its whole folder, of the runs a workspace
 // had: those whose working folder is the workspace's or below it. Any other record is the person's
-// own and is not answered. The folder is shown read-only.
-func (p *Provider) Records(ctx context.Context, harness, folder string) ([]Record, error) {
+// own and is not answered. It answers too how many files and folders could not be read. The folder is
+// shown read-only.
+func (p *Provider) Records(ctx context.Context, harness, folder string) ([]Record, int, error) {
 	kind := Profiles[harness].Records
 	if kind == "" {
-		return nil, fmt.Errorf("the engine %q keeps no records that are told apart", harness)
+		return nil, 0, fmt.Errorf("the engine %q keeps no records that are told apart", harness)
 	}
 	if there, err := isFolder(folder); err != nil || !there {
-		return nil, err
+		return nil, 0, err
 	}
 	var answer guest.RecordsAnswer
 	req := guest.RecordsRequest{Path: recordMount, Kind: kind, Root: v1alpha1.DataPath}
 	if err := p.folderCommand(ctx, "records", []string{"--ro-bind", folder, recordMount}, req, &answer); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
-	return answer.Records, nil
+	return answer.Records, answer.Unread, nil
 }
 
 // CopyRecords puts the records at paths, of those Records answered of folder, in the engine folder of
-// the workspace, which need not be made yet and does not run, and answers how many files it put. The
-// records stay in folder, which is shown read-only. A file is put whole or not at all, and one the
-// workspace has already is left as it is, so a copy that was cut short is finished by another.
-func (p *Provider) CopyRecords(ctx context.Context, name v1alpha1.Name, harness, folder string, paths []string) (int, error) {
+// the workspace, which need not be made yet and does not run, and answers how many files it put and how
+// many files and folders it could not read. A path that is no Record's is refused. The records stay in
+// folder, which is shown read-only. A file is put whole or not at all, and one the workspace has
+// already is left as it is, so a copy that was cut short is finished by another.
+func (p *Provider) CopyRecords(ctx context.Context, name v1alpha1.Name, harness, folder string, paths []string) (files, unread int, err error) {
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {
-		return 0, err
+		return 0, 0, err
 	}
+	kind := Profiles[harness].Records
+	if kind == "" {
+		return 0, 0, fmt.Errorf("the engine %q keeps no records that are told apart", harness)
+	}
+	start := p.starts.of(string(name))
+	start.Lock()
+	defer start.Unlock()
 	p.mu.Lock()
 	proc := p.live[name]
 	p.mu.Unlock()
 	if proc != nil && proc.alive() {
-		return 0, fmt.Errorf("the workspace %s runs, and its engine's records are not copied then", name)
+		return 0, 0, fmt.Errorf("the workspace %s runs, and its engine's records are not copied then", name)
 	}
 	engine := p.layout(name, false).engine
 	if err := os.MkdirAll(engine, 0o700); err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	var answer guest.CopyAnswer
-	req := guest.CopyRequest{From: recordMount, To: readyEngine, Paths: paths}
+	req := guest.CopyRequest{From: recordMount, To: readyEngine, Kind: kind, Root: v1alpha1.DataPath, Paths: paths}
 	binds := []string{"--ro-bind", folder, recordMount, "--bind", engine, readyEngine}
 	if err := p.folderCommand(ctx, "copy-records", binds, req, &answer); err != nil {
-		return 0, fmt.Errorf("copy the %s records: %w", harness, err)
+		return 0, 0, fmt.Errorf("copy the %s records: %w", harness, err)
 	}
 
-	return answer.Files, nil
+	return answer.Files, answer.Unread, nil
 }

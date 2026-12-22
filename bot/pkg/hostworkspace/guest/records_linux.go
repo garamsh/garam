@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -55,21 +56,37 @@ func records(req RecordsRequest) (RecordsAnswer, error) {
 	answer := RecordsAnswer{Records: []Record{}}
 	err := readFolder(req.Path, func(root folder) error {
 		var err error
-		switch req.Kind {
-		case RecordsByFolder:
-			answer.Records, err = folderRecords(root, req.Root)
-		case RecordsByFile:
-			answer.Records, err = fileRecords(root, req.Root)
-		default:
-			err = fmt.Errorf("no kind of records %q", req.Kind)
-		}
+		answer.Records, err = recordsIn(root, req.Kind, req.Root, &answer.Unread)
 		return err
 	})
 
 	return answer, err
 }
 
-func folderRecords(root folder, workRoot string) ([]Record, error) {
+// recordsIn are the records of the kind in the engine's folder root, and counts in unread what its
+// owner may not read there: one such record keeps no other from being found.
+func recordsIn(root folder, kind, workRoot string, unread *int) ([]Record, error) {
+	switch kind {
+	case RecordsByFolder:
+		return folderRecords(root, workRoot, unread)
+	case RecordsByFile:
+		return fileRecords(root, workRoot, unread)
+	default:
+		return nil, fmt.Errorf("no kind of records %q", kind)
+	}
+}
+
+// skipped counts an error of access in unread and answers nil for it, and any other error as it is.
+func skipped(err error, unread *int) error {
+	if errors.Is(err, fs.ErrPermission) {
+		*unread++
+		return nil
+	}
+
+	return err
+}
+
+func folderRecords(root folder, workRoot string, unread *int) ([]Record, error) {
 	const projects = "projects"
 	found := []Record{}
 	if info, err := root.Lstat(projects); err != nil || !info.IsDir() {
@@ -77,16 +94,25 @@ func folderRecords(root folder, workRoot string) ([]Record, error) {
 	}
 	names, err := root.entries(projects)
 	if err != nil {
-		return nil, err
+		return found, skipped(err, unread)
 	}
 	of := FolderName(workRoot)
 	for _, name := range names {
 		path := filepath.Join(projects, name)
 		info, err := root.Lstat(path)
 		if err != nil {
-			return nil, err
+			if err := skipped(err, unread); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		if !info.IsDir() || name != of && !strings.HasPrefix(name, of+"-") {
+			continue
+		}
+		if _, err := root.entries(path); err != nil {
+			if err := skipped(err, unread); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		notes, err := holdsFiles(root, filepath.Join(path, notesFolder))
@@ -99,26 +125,27 @@ func folderRecords(root folder, workRoot string) ([]Record, error) {
 	return found, nil
 }
 
-// holdsFiles reports whether the folder at path is one and holds a file at any depth.
+// holdsFiles reports whether the folder at path is one and holds a file at any depth, or something
+// that cannot be read.
 func holdsFiles(root folder, path string) (bool, error) {
-	found := false
-	err := walk(root, path, func(string, fs.DirEntry) error {
+	found, unread := false, 0
+	err := walk(root, path, &unread, func(string, fs.DirEntry) error {
 		found = true
 		return fs.SkipAll
 	})
 
-	return found, err
+	return found || unread > 0, err
 }
 
-func fileRecords(root folder, workRoot string) ([]Record, error) {
+func fileRecords(root folder, workRoot string, unread *int) ([]Record, error) {
 	found := []Record{}
-	err := walk(root, "sessions", func(path string, entry fs.DirEntry) error {
+	err := walk(root, "sessions", unread, func(path string, entry fs.DirEntry) error {
 		if ok, err := filepath.Match("rollout-*.jsonl", entry.Name()); err != nil || !ok {
 			return err
 		}
 		workdir, err := workdirOf(root, path)
 		if err != nil {
-			return err
+			return skipped(err, unread)
 		}
 		if workdir == workRoot || strings.HasPrefix(workdir, workRoot+"/") {
 			found = append(found, Record{Path: path, Workdir: workdir})
@@ -157,12 +184,13 @@ func workdirOf(root folder, path string) (string, error) {
 }
 
 // walk calls each for the file at path, or for every regular file below the folder there, which may be
-// missing. It follows no link: neither at path nor on the way to it or below it.
-func walk(root folder, path string, each func(path string, entry fs.DirEntry) error) error {
+// missing. It follows no link: neither at path nor on the way to it or below it. A folder that cannot
+// be read is counted in unread and passed over.
+func walk(root folder, path string, unread *int, each func(path string, entry fs.DirEntry) error) error {
 	for part := path; part != "."; part = filepath.Dir(part) {
 		info, err := root.Lstat(part)
 		if err != nil {
-			return ignoreMissing(err)
+			return skipped(ignoreMissing(err), unread)
 		}
 		if !info.IsDir() && (part != path || !info.Mode().IsRegular()) {
 			return nil
@@ -170,8 +198,11 @@ func walk(root folder, path string, each func(path string, entry fs.DirEntry) er
 	}
 
 	return fs.WalkDir(root.FS(), path, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || !entry.Type().IsRegular() {
-			return err
+		if err != nil {
+			return skipped(err, unread)
+		}
+		if !entry.Type().IsRegular() {
+			return nil
 		}
 		return each(path, entry)
 	})
@@ -193,10 +224,20 @@ const copying = ".garam-copy"
 func copyRecords(req CopyRequest) (CopyAnswer, error) {
 	var answer CopyAnswer
 	err := readFolder(req.From, func(from folder) error {
+		// What cannot be read is counted once, as it is met on the way to a file that is asked for.
+		found, err := recordsIn(from, req.Kind, req.Root, new(int))
+		if err != nil {
+			return err
+		}
+		for _, path := range req.Paths {
+			if !slices.ContainsFunc(found, func(r Record) bool { return r.Path == path }) {
+				return fmt.Errorf("%s is no record of a workspace's run", path)
+			}
+		}
 		return inFolder(req.To, func(to folder) error {
 			for _, path := range req.Paths {
 				notes := filepath.Join(path, notesFolder) + "/"
-				err := copyFiles(from, to, path, func(file string) bool { return !strings.HasPrefix(file, notes) }, &answer.Files)
+				err := copyFiles(from, to, path, func(file string) bool { return !strings.HasPrefix(file, notes) }, &answer)
 				if err != nil {
 					return errors.Join(fmt.Errorf("%s: %w", path, err), ignoreMissing(to.Remove(copying)))
 				}
@@ -208,8 +249,8 @@ func copyRecords(req CopyRequest) (CopyAnswer, error) {
 	return answer, err
 }
 
-func copyFiles(from, to folder, path string, wanted func(string) bool, copied *int) error {
-	return walk(from, path, func(file string, _ fs.DirEntry) error {
+func copyFiles(from, to folder, path string, wanted func(string) bool, answer *CopyAnswer) error {
+	return walk(from, path, &answer.Unread, func(file string, _ fs.DirEntry) error {
 		if !wanted(file) {
 			return nil
 		}
@@ -223,20 +264,20 @@ func copyFiles(from, to folder, path string, wanted func(string) bool, copied *i
 		if _, err := to.Lstat(file); !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
-		if err := copyFile(from, to, file); err != nil {
+		source, err := from.Open(file)
+		if err != nil {
+			return skipped(err, &answer.Unread)
+		}
+		defer source.Close()
+		if err := copyFile(source, to, file); err != nil {
 			return err
 		}
-		*copied++
+		answer.Files++
 		return nil
 	})
 }
 
-func copyFile(from, to folder, path string) error {
-	source, err := from.Open(path)
-	if err != nil {
-		return err
-	}
-	defer source.Close()
+func copyFile(source *os.File, to folder, path string) error {
 	info, err := source.Stat()
 	if err != nil {
 		return err

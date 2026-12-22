@@ -35,6 +35,8 @@ type RecordsRequest struct {
 // RecordsAnswer is what records writes: the runs' records of the folder below the request's Root.
 type RecordsAnswer struct {
 	Records []Record `json:"records"`
+	// Unread is how many files and folders of the records could not be read, and so whose are not told.
+	Unread int `json:"unread,omitempty"`
 }
 
 // Record is one record an engine kept.
@@ -53,9 +55,12 @@ type Record struct {
 const notesFolder = "memory"
 
 // CopyRequest is what the "copy-records" command reads: the records of the folder From to put at the
-// same place in the folder To. A file To has already is left as it is.
+// same place in the folder To. A file To has already is left as it is. Kind and Root are those of the
+// RecordsRequest that answered Paths; a path that is none of its records is refused.
 type CopyRequest struct {
 	From  string   `json:"from"`
+	Kind  string   `json:"kind"`
+	Root  string   `json:"root"`
 	To    string   `json:"to"`
 	Paths []string `json:"paths"`
 }
@@ -63,6 +68,8 @@ type CopyRequest struct {
 // CopyAnswer is what copy-records writes: how many files it put in the folder.
 type CopyAnswer struct {
 	Files int `json:"files"`
+	// Unread is how many files and folders of the records could not be read. The others are put.
+	Unread int `json:"unread,omitempty"`
 }
 
 // FolderName is the name Claude Code gives the folder of a working folder's records: the path with

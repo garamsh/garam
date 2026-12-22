@@ -3,6 +3,7 @@ package cowork
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"unicode/utf8"
 )
 
@@ -93,6 +94,9 @@ type Sheet struct {
 	Properties []Definition `json:"properties"`
 	Views      []View       `json:"views"`
 	Template   string       `json:"template,omitempty"`
+	// Drawer marks the page a drawer (ADR-0388). A write that leaves it
+	// out says nothing of the mark: see [Sheet.Keep].
+	Drawer *bool `json:"drawer,omitempty"`
 }
 
 // NewSheet is the sheet of a page nobody has given one: no properties
@@ -106,6 +110,67 @@ func NewSheet() Sheet {
 			{ID: "calendar", Name: "calendar", Layout: LayoutCalendar, DateBy: PropertyWhen},
 		},
 	}
+}
+
+// NewDrawer is the sheet of a page made a drawer: the one [NewSheet]
+// makes, marked, with a list as its first view.
+func NewDrawer() Sheet {
+	marked := true
+	s := NewSheet()
+	s.Drawer = &marked
+	return s.AddList(nil)
+}
+
+// AddList is s as written over cur: where the write marks a page that
+// was not marked and s has no view of [LayoutList], one is put first
+// (ADR-0388 decision 1). A page already a drawer keeps the views s
+// says, so a list someone removed stays removed. A sheet full of views
+// is one over [MaxViews] with it, which [Sheet.Check] refuses.
+func (s Sheet) AddList(cur *Sheet) Sheet {
+	if !s.Marked() || cur != nil && cur.Marked() ||
+		slices.ContainsFunc(s.Views, func(v View) bool { return v.Layout == LayoutList }) {
+		return s
+	}
+	id := "list"
+	for n := 2; slices.ContainsFunc(s.Views, func(v View) bool { return v.ID == id }); n++ {
+		id = "list" + strconv.Itoa(n)
+	}
+	s.Views = slices.Insert(slices.Clone(s.Views), 0, View{ID: id, Name: "list", Layout: LayoutList})
+	return s
+}
+
+// Marked says the sheet marks its page a drawer.
+func (s Sheet) Marked() bool { return s.Drawer != nil && *s.Drawer }
+
+// Keep is s as written over cur: where s says nothing of the drawer
+// mark, cur's stays, so that a writer that does not know the field
+// cannot clear it. A nil cur is a page without a sheet.
+func (s Sheet) Keep(cur *Sheet) Sheet {
+	if s.Drawer == nil && cur != nil {
+		s.Drawer = cur.Drawer
+	}
+	return s
+}
+
+// IsDrawer says a page is drawn as a drawer: a page at the top whose
+// sheet marks it. A marked page under another is one page like any,
+// and a drawer again once it is back at the top. Screens and bots ask
+// this and nothing else.
+func IsDrawer(kind PageKind, parent string, sheet *Sheet) bool {
+	return kind == PageKindPage && parent == "" && sheet != nil && sheet.Marked()
+}
+
+// CheckDrawer refuses marking a page that may not be a drawer: one
+// under another, one of another kind, or one with a reserved name. A
+// page that already has the mark keeps it wherever it is.
+func CheckDrawer(kind PageKind, parent, reserved string, next Sheet, cur *Sheet) error {
+	if !next.Marked() || cur != nil && cur.Marked() {
+		return nil
+	}
+	if kind != PageKindPage || parent != "" || reserved != "" {
+		return ErrDrawer
+	}
+	return nil
 }
 
 // Definitions are what the children of a page with sheet s have: the

@@ -5,6 +5,7 @@ import {
   CheckSquareIcon,
   CircleArrowRightIcon,
   FilePlusIcon,
+  FileUpIcon,
   Heading1Icon,
   Heading2Icon,
   Heading3Icon,
@@ -33,6 +34,7 @@ export type SlashChoice =
   | { kind: "subpage"; title?: string }
   | { kind: "bot"; bot: string }
   | { kind: "task" }
+  | { kind: "file" }
   | { kind: "extra"; id: string; run: () => void };
 
 // A line the app adds for what a page's lines cannot make or ask here:
@@ -71,6 +73,7 @@ export type SlashWord =
   | "view.list"
   | "block.link"
   | "block.subpage"
+  | "block.file"
   | "commands"
   | "nothingFound";
 
@@ -206,6 +209,13 @@ const ITEMS: Item[] = [
     also: "page sub new 페이지",
     choice: { kind: "subpage" },
   },
+  {
+    group: "slash.links",
+    word: "block.file",
+    icon: FileUpIcon,
+    also: "file attach upload 파일 첨부",
+    choice: { kind: "file" },
+  },
 ];
 
 const sayOf = (item: Item, t: (word: SlashWord) => string) =>
@@ -229,6 +239,7 @@ export function SlashMenu({
   bot,
   task,
   omit,
+  files,
   extras,
   t,
   choose,
@@ -244,6 +255,8 @@ export function SlashMenu({
   task?: string;
   // The kinds of line not offered.
   omit?: BlockType[];
+  // Whether this page keeps files; where not, there is no such line.
+  files?: boolean;
   extras?: SlashExtra[];
   t: (word: SlashWord) => string;
   choose: (choice: SlashChoice) => void;
@@ -265,6 +278,7 @@ export function SlashMenu({
     const rest = ITEMS.filter(
       (item) =>
         (bot || item.choice.kind !== "bot") &&
+        (files || item.choice.kind !== "file") &&
         !(item.choice.kind === "block" && omit?.includes(item.choice.type)),
     ).map((item) =>
       item.choice.kind === "bot"
@@ -290,7 +304,7 @@ export function SlashMenu({
       ...rest.slice(at),
       ...added("slash.links"),
     ];
-  }, [bot, omit, task, extras]);
+  }, [bot, omit, files, task, extras]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return items;

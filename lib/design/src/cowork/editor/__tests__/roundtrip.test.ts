@@ -270,3 +270,30 @@ describe("the IDs of lines much like each other", () => {
     expect(next.map((b) => b.id)).toEqual(base.map((b) => b.id));
   });
 });
+
+describe("a file line of an older body", () => {
+  const old = "before\n[plan.pdf](file:block-7)\n[](file:x)\nafter";
+
+  it("is read as a name alone, and written back as it stood", () => {
+    const blocks = fromMarkdown(old, "me");
+    expect(blocks[1]).toMatchObject({
+      type: "file",
+      text: "",
+      file: { name: "plan.pdf" },
+    });
+    expect(toMarkdown(blocks, () => "")).toBe(old);
+  });
+});
+
+describe("a file line of a shared page's copy", () => {
+  const body = "[plan.pdf](file:pc:p-1)";
+
+  it("is a name on the owner's PC, and written back as it stood", () => {
+    const blocks = fromMarkdown(body, "me");
+    expect(blocks[0]).toMatchObject({
+      type: "file",
+      file: { name: "plan.pdf", onPC: true },
+    });
+    expect(toMarkdown(blocks, () => "")).toBe(body);
+  });
+});

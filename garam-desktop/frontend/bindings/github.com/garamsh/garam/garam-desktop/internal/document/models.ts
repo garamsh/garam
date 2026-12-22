@@ -197,6 +197,36 @@ export interface CommentsState {
 }
 
 /**
+ * CoworkFile is what a page's file is.
+ */
+export interface CoworkFile {
+    "page": string;
+    "name": string;
+    "type": string;
+    "size": number;
+    "version": number;
+}
+
+/**
+ * CoworkFileRoom is the room for files, in bytes.
+ */
+export interface CoworkFileRoom {
+    /**
+     * Usable is false where no file can be kept at all.
+     */
+    "usable": boolean;
+    "fileLimit": number;
+    "left": number;
+
+    /**
+     * Returning is what deleted files still take and will give back, and
+     * ReturnsAt, in milliseconds since 1970, when the first of it does.
+     */
+    "returning": number;
+    "returnsAt"?: number;
+}
+
+/**
  * CoworkPage is one page.
  */
 export interface CoworkPage {
@@ -256,6 +286,33 @@ export interface CoworkPageVersion {
     "title": string;
     "body"?: string | null;
     "properties": { [_ in string]?: json$0.RawMessage } | null;
+}
+
+/**
+ * CoworkUpload is a file on its way in.
+ */
+export interface CoworkUpload {
+    "id": string;
+    "size": number;
+    "partSize": number;
+
+    /**
+     * Parts are the numbers of the parts kept, from 0.
+     */
+    "parts": number[] | null;
+}
+
+/**
+ * CoworkUploadStart is a file about to be sent: a new page under
+ * Parent, or the next version of the file of Page, written over
+ * Version.
+ */
+export interface CoworkUploadStart {
+    "name": string;
+    "size": number;
+    "parent": string;
+    "page": string;
+    "version": number;
 }
 
 /**

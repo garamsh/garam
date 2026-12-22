@@ -11,11 +11,13 @@ import (
 
 var accepted = []string{
 	"0.1.0-dev.1", "0.1.0-dev.5", "0.1.0-dev.10", "0.1.0-dev.123", "0.1.0-rc.1", "0.1.0-rc.12", "0.1.0",
+	"0.1.1", "0.1.10", "0.1.1-dev.1", "0.1.12-rc.3",
 }
 
 // refused holds names one edit from an accepted one, and the forms the scheme replaced.
 var refused = []string{
-	"0.2.0", "1.0.0", "0.1.1", "0.0.1", "0.1",
+	"0.2.0", "1.0.0", "1.1.1", "0.2.1", "0.0.1", "0.1", "0.1.", "0.1.01", "0.1.x", "0.1.-1", "0.1.1.0",
+	"0.2.0-rc.1", "0.1.01-rc.1", "0.1.1\n",
 	"0.1.0-dev.0", "0.1.0-dev.01", "0.1.0-rc.0", "0.1.0-rc.01",
 	"0.1.0-dev", "0.1.0-dev.", "0.1.0-dev.-1", "0.1.0-dev.1.2",
 	"0.1.0-rc", "0.1.0-beta.1", "0.1.0-alpha.1", "0.1.0-DEV.1", "0.1.0-dev1",
@@ -44,7 +46,7 @@ func TestFromTag_RefusesEveryOtherTag(t *testing.T) {
 	for _, version := range refused {
 		_, err := releaseversion.FromTag("bot/operator/v" + version)
 		require.Error(t, err, "bot/operator/v%q", version)
-		assert.Contains(t, err.Error(), "ADR 0081")
+		assert.Contains(t, err.Error(), "ADR 0130")
 	}
 
 	// Controls: the accepted forms are refused without their bot/operator/v, with a bare v (the tag of the

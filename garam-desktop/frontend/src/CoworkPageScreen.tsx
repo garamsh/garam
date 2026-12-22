@@ -3,6 +3,7 @@ import { Collection } from "@garam/design/cowork/collection/collection";
 import type { CollectionActions } from "@garam/design/cowork/collection/actions";
 import { useShownView } from "@garam/design/cowork/collection/use-shown-view";
 import { useName } from "@garam/design/cowork/env/env";
+import { FilePage } from "@garam/design/cowork/files/file-page";
 import { History } from "@garam/design/cowork/history/history";
 import { useVersions } from "@garam/design/cowork/history/use-versions";
 import { LeaveDialog } from "@garam/design/cowork/page/leave-dialog";
@@ -710,6 +711,13 @@ export function PageScreen({
               images={canvasImages}
               changed={changed}
             />
+          ) : stored?.kind === "file" ? (
+            <FilePage
+              key={id}
+              page={id}
+              version={version}
+              readOnly={readOnly}
+            />
           ) : (
             <Blocks
               page={{ ...page, blocks }}
@@ -754,14 +762,9 @@ export function PageScreen({
         )}
         footer={
           <div className="mt-8 flex flex-col gap-4">
-            {node?.type === NodeType.NodeFile && (
+            {node?.type === NodeType.NodeFile && !node.file && (
               <p className="text-sm text-muted-foreground">
-                {node.file
-                  ? t("cowork.fileOf", {
-                      type: node.file.mediaType,
-                      size: `${Math.max(1, Math.round(node.file.bytes / 1024))} KB`,
-                    })
-                  : t("cowork.noFile")}
+                {t("cowork.noFile")}
               </p>
             )}
             {node && (

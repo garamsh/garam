@@ -155,6 +155,7 @@ describe("the tree of pages", () => {
       parent: null,
       before: "a",
       changesAccess: false,
+      drawerNested: false,
     });
     fireEvent.keyDown(row(/Beta/), { key: "ArrowRight", altKey: true });
     expect(move).toHaveBeenLastCalledWith({
@@ -162,6 +163,7 @@ describe("the tree of pages", () => {
       parent: "a",
       before: null,
       changesAccess: true,
+      drawerNested: false,
     });
   });
 
@@ -233,5 +235,75 @@ describe("the tree of pages", () => {
     const { container } =
       (tree({ current: "a1" }), { container: document.body });
     expectTouchSized(container);
+  });
+});
+
+describe("drawers in the tree", () => {
+  const held = byId(
+    makePage("p", { title: "Plain" }),
+    makePage("d", { title: "", drawer: true }),
+    makePage("f", { title: "Photo" }),
+    makePage("under", { parent: "p", title: "Under" }),
+  );
+  function drawers(role: Role = "edit") {
+    const calls = { newDrawer: vi.fn(), drawer: vi.fn(), move: vi.fn() };
+    mount(
+      <PageTree
+        pages={held}
+        current="under"
+        roleOn={() => role}
+        rules={{ owner: "me", orgDefault: "view" }}
+        onOpen={() => {}}
+        onNewPage={() => {}}
+        onMove={calls.move}
+        onNewDrawer={calls.newDrawer}
+        onDrawer={calls.drawer}
+        mayBeDrawer={(page) => page.id !== "f"}
+      />,
+    );
+    return calls;
+  }
+  const menu = async (name: RegExp) => {
+    fireEvent.keyDown(row(name), { key: "F10", shiftKey: true });
+    return screen.findByRole("menu");
+  };
+
+  it("makes a drawer by the button beside the heading", async () => {
+    const calls = drawers();
+    await userEvent.click(screen.getByRole("button", { name: "newDrawer" }));
+    expect(calls.newDrawer).toHaveBeenCalled();
+    expect(row(/untitledDrawer/)).toBeInTheDocument();
+  });
+
+  it("has no heading where the app makes none", () => {
+    tree();
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+
+  it("turns a top page into a drawer and back from the keyboard", async () => {
+    const calls = drawers();
+    let open = await menu(/Plain/);
+    await userEvent.click(within(open).getByText("makeDrawer"));
+    expect(calls.drawer).toHaveBeenLastCalledWith("p", true);
+    open = await menu(/untitledDrawer/);
+    await userEvent.click(within(open).getByText("makePage"));
+    expect(calls.drawer).toHaveBeenLastCalledWith("d", false);
+  });
+
+  it.each([/Under/, /Photo/])("offers %s no drawer", async (name) => {
+    drawers();
+    const open = await menu(name);
+    expect(within(open).queryByText("makeDrawer")).toBeNull();
+  });
+
+  it("says a drawer moved under a page is nested", () => {
+    const calls = drawers();
+    fireEvent.keyDown(row(/untitledDrawer/), {
+      key: "ArrowRight",
+      altKey: true,
+    });
+    expect(calls.move).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "d", parent: "p", drawerNested: true }),
+    );
   });
 });

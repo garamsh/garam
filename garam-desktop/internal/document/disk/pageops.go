@@ -514,9 +514,9 @@ func (s *Store) under(id string) []string {
 	}
 }
 
-// RevertPage takes a page back to a version: its title, body, values
-// and sheet, as a new version. With under set, the pages below go back
-// to that moment too; those made since go to the trash.
+// RevertPage takes a page back to a version: its title, body, values,
+// sheet and file, as a new version. With under set, the pages below go
+// back to that moment too; those made since go to the trash.
 func (s *Store) RevertPage(_ context.Context, editor, id string, version int, under bool) (document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -536,7 +536,7 @@ func (s *Store) RevertPage(_ context.Context, editor, id string, version int, un
 			return document.CoworkPage{}, err
 		}
 	}
-	p.Title, p.Body, p.Properties, p.Sheet = v.Title, v.Body, v.Properties, v.Sheet
+	p.Title, p.Body, p.Properties, p.Sheet, p.File = v.Title, v.Body, v.Properties, v.Sheet, v.File
 	return s.keepPage(editor, causeRevert, p)
 }
 
@@ -565,7 +565,7 @@ func (s *Store) revertUnder(editor, id string, at time.Time) error {
 			}
 			continue
 		}
-		p.Title, p.Body, p.Properties, p.Sheet, p.TrashedAt = was.Title, was.Body, was.Properties, was.Sheet, was.TrashedAt
+		p.Title, p.Body, p.Properties, p.Sheet, p.File, p.TrashedAt = was.Title, was.Body, was.Properties, was.Sheet, was.File, was.TrashedAt
 		if _, err := s.keepPage(editor, causeRevert, p); err != nil {
 			return err
 		}

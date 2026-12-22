@@ -577,6 +577,18 @@ func (s *Store) PutFile(_ context.Context, editor, id string, data []byte) (docu
 	if err := s.vault.PutFile(cur.ID, data); err != nil {
 		return document.Node{}, err
 	}
+	// The bytes are whole in "<id>.file.cw" again, so the page no longer
+	// names pieces; versions go on naming theirs.
+	if held := s.pages[cur.ID]; held.File != nil {
+		kept := held
+		held.File = nil
+		s.pages[cur.ID] = held
+		defer func() {
+			if p := s.pages[cur.ID]; p.File == nil {
+				s.pages[cur.ID] = kept
+			}
+		}()
+	}
 	media := mime.TypeByExtension(filepath.Ext(cur.Name))
 	if media == "" {
 		media = "application/octet-stream"
@@ -612,7 +624,7 @@ func (s *Store) File(_ context.Context, id string) (document.Node, []byte, error
 	if n.File == nil {
 		return document.Node{}, nil, document.ErrNoFile
 	}
-	data, err := s.vault.File(n.ID)
+	data, err := s.wholeFile(s.pages[n.ID])
 	if errors.Is(err, fs.ErrNotExist) {
 		return document.Node{}, nil, document.ErrNoFile
 	}

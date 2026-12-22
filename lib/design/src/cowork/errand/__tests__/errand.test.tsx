@@ -1,0 +1,188 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { AssignMenu } from "../assign-menu";
+import { ErrandLine } from "../line";
+import type { Errand, ErrandQuestion } from "../model";
+import { ErrandQuestionCard } from "../question-card";
+import type { ErrandT } from "../words";
+import { ErrandWrote } from "../wrote";
+
+// Each word is itself and what it was given.
+const t: ErrandT = (word, vars) =>
+  [word, ...Object.values(vars ?? {})].join(" ");
+const face = () => null;
+const bot = { id: "haru", name: "Haru" };
+const sam = { id: "sam", name: "Sam" };
+
+const asked = (more: Partial<ErrandQuestion>): ErrandQuestion => ({
+  id: "q",
+  kind: "question",
+  by: bot,
+  at: 0,
+  yours: true,
+  ...more,
+});
+
+const card = (question: ErrandQuestion, mine = true, chat?: () => void) => {
+  const answer = vi.fn();
+  render(
+    <ErrandQuestionCard
+      question={question}
+      mine={mine}
+      answer={answer}
+      chat={chat}
+      face={face}
+      t={t}
+    />,
+  );
+  return answer;
+};
+const press = (name: string) =>
+  userEvent.click(screen.getByRole("button", { name }));
+
+describe("an errand's question", () => {
+  it("sends the place of the bot's button", async () => {
+    const answer = card(
+      asked({
+        text: "Right?",
+        buttons: [
+          { label: "Yes", kind: "primary" },
+          { label: "No", kind: "default" },
+        ],
+      }),
+    );
+    await press("No");
+    expect(answer).toHaveBeenCalledWith({ button: 1 });
+  });
+
+  it("lets a page be read by garam's own button", async () => {
+    const answer = card(
+      asked({
+        kind: "read",
+        text: "May I read it?",
+        pages: [{ id: "p", title: "Prices" }],
+        readers: [{ kind: "organization" }, { kind: "team", name: "Sales" }],
+      }),
+    );
+    expect(screen.getByRole("listitem")).toHaveTextContent("Prices");
+    expect(
+      screen.getByText("errand.read.readers errand.read.organization, Sales"),
+    ).toBeInTheDocument();
+    await press("errand.read.let");
+    expect(answer).toHaveBeenCalledWith({ press: "let" });
+  });
+
+  it("can start over where the readers grew", async () => {
+    const answer = card(asked({ kind: "readers" }));
+    await press("errand.readers.startOver");
+    expect(answer).toHaveBeenCalledWith({ press: "start_over" });
+  });
+
+  it("tells another reader only that the owner was asked", () => {
+    card(
+      asked({
+        kind: "read",
+        text: "May I read it?",
+        yours: false,
+        pages: [{ id: "p", title: "Prices" }],
+      }),
+      false,
+    );
+    expect(screen.getByText("errand.askedOwner")).toBeInTheDocument();
+    expect(screen.queryByText("May I read it?")).toBeNull();
+    expect(screen.queryByText("Prices")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows what was handed back and goes on in the chat", async () => {
+    const chat = vi.fn();
+    card(
+      asked({
+        kind: "handed_back",
+        handedBack: { done: "21 lines", left: "Not the rate", why: "No shell" },
+      }),
+      true,
+      chat,
+    );
+    expect(screen.getByText("Not the rate")).toBeInTheDocument();
+    expect(screen.getByText("No shell")).toBeInTheDocument();
+    await press("errand.handedBack.chat Haru");
+    expect(chat).toHaveBeenCalled();
+  });
+
+  it("says to go on at the PC where no chat can be opened", () => {
+    card(
+      asked({
+        kind: "handed_back",
+        handedBack: { done: "", left: "All of it", why: "No shell" },
+      }),
+    );
+    expect(screen.getByText("errand.handedBack.onPc Haru")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows the answer it has and no button", () => {
+    card(asked({ kind: "read", answer: { by: sam, at: 0, press: "let" } }));
+    expect(screen.getByRole("status")).toHaveTextContent("errand.answered.let");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("what stands of an errand", () => {
+  const errand: Errand = { id: "e", bot, owner: sam, state: "stopped" };
+
+  it("offers its owner to start a stopped one again", async () => {
+    const restart = vi.fn();
+    render(<ErrandLine errand={errand} restart={restart} face={face} t={t} />);
+    await press("errand.restart");
+    expect(restart).toHaveBeenCalled();
+  });
+
+  it("names the bot and for whom it wrote", () => {
+    render(<ErrandWrote bot={bot} owner={sam} face={face} t={t} />);
+    expect(screen.getByText("Haru").parentElement).toHaveTextContent(
+      "errand.wrote Haru Sam",
+    );
+  });
+});
+
+describe("the button that gives a task away", () => {
+  const menu = (given?: string) => {
+    const pick = vi.fn();
+    render(
+      <AssignMenu
+        bots={[
+          {
+            id: "off",
+            name: "Off",
+            line: "",
+            status: "offline",
+            unavailable: { why: "off" },
+          },
+          { id: "haru", name: "Haru", line: "Laptop", status: "online" },
+        ]}
+        given={given}
+        pick={pick}
+        release={vi.fn()}
+        newBot={vi.fn()}
+        face={face}
+        t={t}
+      />,
+    );
+    return pick;
+  };
+
+  it("lists those that cannot be picked last and picks at once", async () => {
+    const pick = menu();
+    await press("assign.action");
+    const rows = screen.getAllByRole("option");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "HaruLaptop",
+      "Offassign.off",
+    ]);
+    await userEvent.click(rows[0]!);
+    expect(pick).toHaveBeenCalledWith("haru");
+  });
+});

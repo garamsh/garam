@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -47,4 +49,23 @@ func TestMyOrgMail_AnswersARefusal(t *testing.T) {
 	c, _ := signedIn(t, f)
 	_, err := c.MyOrgMail(t.Context(), "")
 	require.Error(t, err)
+}
+
+func TestMyOrgMail_SaysHowEachOrganizationWentWhereThePlatformDoes(t *testing.T) {
+	f := newFake()
+	f.extra = func(w http.ResponseWriter, _ *http.Request, path string) bool {
+		if path != "/v1/me/org-mail" {
+			return false
+		}
+		send(w, map[string]any{"mail": []any{}, "orgs": []map[string]any{
+			{"org": "acme", "name": "Acme", "state": "unavailable"},
+		}})
+		return true
+	}
+	c, _ := signedIn(t, f)
+
+	page, err := c.MyOrgMail(t.Context(), "")
+
+	require.NoError(t, err)
+	assert.Equal(t, []document.OrgRead{{Org: "acme", Name: "Acme", State: "unavailable"}}, page.Orgs)
 }

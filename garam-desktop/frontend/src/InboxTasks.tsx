@@ -179,6 +179,7 @@ export function TaskRows({
           title={task.title || t("inbox.untitled")}
           sender={name}
           organization={spaceName(task)}
+          org={task.org}
           reason={state}
           sentAt={at}
           when={at && sentWhen(at, new Date(), format)}

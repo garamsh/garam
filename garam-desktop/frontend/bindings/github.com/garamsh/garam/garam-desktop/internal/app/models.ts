@@ -877,6 +877,11 @@ export interface TaskInbox {
      * list holds the personal tasks alone.
      */
     "orgsUnread": boolean;
+
+    /**
+     * Orgs is how each organization went, where garam says.
+     */
+    "orgs"?: document$0.OrgRead[] | null;
 }
 
 /**
@@ -885,6 +890,7 @@ export interface TaskInbox {
 export interface TaskNoticeInbox {
     "notices": document$0.TaskNotice[] | null;
     "orgsUnread": boolean;
+    "orgs"?: document$0.OrgRead[] | null;
 }
 
 /**

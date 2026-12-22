@@ -40,6 +40,7 @@ func (everyChat) ReadsChat(context.Context, string, string) (bool, error) { retu
 type orgTasks struct {
 	app.OrgTasks
 	list    document.TaskList
+	orgs    []document.OrgRead
 	notices []document.TaskNotice
 	err     error
 	read    []string
@@ -47,8 +48,12 @@ type orgTasks struct {
 
 func (o *orgTasks) MyOrgTasks(context.Context) (document.TaskList, error) { return o.list, o.err }
 
-func (o *orgTasks) MyOrgNotices(context.Context) ([]document.TaskNotice, error) {
-	return o.notices, o.err
+func (o *orgTasks) MyOrgDoneTasks(context.Context) (document.TaskList, error) {
+	return o.list, o.err
+}
+
+func (o *orgTasks) MyOrgNotices(context.Context) (document.TaskNoticeList, error) {
+	return document.TaskNoticeList{Notices: o.notices, Orgs: o.orgs}, o.err
 }
 
 func (o *orgTasks) ReadOrgNotice(_ context.Context, id string) error {
@@ -229,4 +234,20 @@ func TestCoworkTaskService_ALockedCoworkLeavesTheOrganizationsListed(t *testing.
 	heldComments, err := held.HeldComments(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, heldComments)
+}
+
+func TestCoworkTaskService_SaysHowEachOrganizationWent(t *testing.T) {
+	reads := []document.OrgRead{{Org: "acme", Name: "Acme", State: "slow"}}
+	s := app.NewCoworkTaskService(nil, &orgTasks{list: document.TaskList{Orgs: reads}, orgs: reads})
+
+	inbox, err := s.Inbox(t.Context())
+	require.NoError(t, err)
+	done, err := s.Done(t.Context())
+	require.NoError(t, err)
+	notices, err := s.Notices(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, reads, inbox.Orgs)
+	assert.Equal(t, reads, done.Orgs)
+	assert.Equal(t, reads, notices.Orgs)
 }

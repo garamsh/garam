@@ -205,7 +205,14 @@ and Notifications. Tasks holds the personal space's and the
 organizations' tasks of the person in one list by stage, done ones folded
 at the end, and a task unfolds beside the list with the shared question
 part; where the organizations cannot be read the personal tasks are
-listed, the screen says so, and a task already open stays open. A
+listed, the screen says so, and a task already open stays open. Each
+read says how every organization went. One that was slow or did not
+answer is named above the list with a button that reads again, a count
+that lacks it ends in "+", and filtering to one organization shows its
+rows alone, without the bots' messages. The filter is a chip for each of
+up to four organizations and a menu above that. A row names its
+organization. A garam that does not say how each went is read without
+those lines. A
 task's row, head and reply box name whom it is with and never the
 person: whoever asks or hands it back where that makes it their turn,
 whoever has it where it waits in review on them after another move,
@@ -313,10 +320,10 @@ again with growing pauses and, after five refusals, is shown as not saved, the
 writing kept in the editor until the next edit tries it once more. This editor no
 longer writes the body whole, while bots, the CLI and import still do.
 
-**Not built: one mark of what a bot is doing** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
-The Inbox is to hold every
-organization's in one list, joined with what this PC keeps, and name one
-that could not be read above the rest. A face is to
+**Not built: one chat list of every organization, and one mark of what a
+bot is doing** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+Chat is to hold every organization's conversations in one list, joined
+with what this PC keeps, as the Inbox does. A face is to
 carry a green dot, a turning ring or a grey dot from one component of
 `lib/design`, which one function of the core decides for this PC's bots
 from what the daemon says. A task whose assignee is the person is to
@@ -1162,8 +1169,9 @@ account's places and bots are is the platform's.
 ## Decisions this rests on
 
 - [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
-  — the menu in two groups; the mark, every organization in one Inbox and
-  a task done by a bot of one's own are not built
+  — the menu in two groups and every organization in one Inbox; the mark,
+  every organization in one chat list and a task done by a bot of one's
+  own are not built
 - [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — updating inside the app, not built
 - [ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)

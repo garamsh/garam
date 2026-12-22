@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -211,6 +212,7 @@ func (c *Client) MyOrgTasks(ctx context.Context) (document.TaskList, error) {
 		}
 		// The counts are of the whole list, so every page says them.
 		out.Counts = page.Counts
+		out.Orgs = worstReads(out.Orgs, page.Orgs)
 		out.Tasks = append(out.Tasks, page.Tasks...)
 		if resp.JSON200.NextPageToken == nil {
 			return out, nil
@@ -221,23 +223,24 @@ func (c *Client) MyOrgTasks(ctx context.Context) (document.TaskList, error) {
 
 // MyOrgDoneTasks reads the done tasks that name the person in every
 // organization, the latest done first.
-func (c *Client) MyOrgDoneTasks(ctx context.Context) ([]document.Task, error) {
+func (c *Client) MyOrgDoneTasks(ctx context.Context) (document.TaskList, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
-		return nil, err
+		return document.TaskList{}, err
 	}
-	var out []document.Task
+	out := document.TaskList{}
 	params := &platformsdk.ListMyDoneCoworkTasksParams{}
 	for {
 		resp, err := api.ListMyDoneCoworkTasksWithResponse(ctx, params)
 		if err != nil {
-			return nil, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+			return document.TaskList{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 		}
 		page, err := taskAnswer[document.TaskList](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
 		if err != nil {
-			return nil, err
+			return document.TaskList{}, err
 		}
-		out = append(out, page.Tasks...)
+		out.Tasks = append(out.Tasks, page.Tasks...)
+		out.Orgs = worstReads(out.Orgs, page.Orgs)
 		if resp.JSON200.NextPageToken == nil {
 			return out, nil
 		}
@@ -247,20 +250,36 @@ func (c *Client) MyOrgDoneTasks(ctx context.Context) ([]document.Task, error) {
 
 // MyOrgNotices reads the newest notices of every organization, one page
 // of them.
-func (c *Client) MyOrgNotices(ctx context.Context) ([]document.TaskNotice, error) {
+func (c *Client) MyOrgNotices(ctx context.Context) (document.TaskNoticeList, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
-		return nil, err
+		return document.TaskNoticeList{}, err
 	}
 	resp, err := api.ListMyCoworkNoticesWithResponse(ctx, &platformsdk.ListMyCoworkNoticesParams{})
 	if err != nil {
-		return nil, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+		return document.TaskNoticeList{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 	}
-	list, err := taskAnswer[struct {
-		Notices []document.TaskNotice `json:"notices"`
-	}](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
-	return list.Notices, err
+	return taskAnswer[document.TaskNoticeList](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
 }
+
+// worstReads joins how the organizations went on two pages of a list:
+// one that a page could not read stays unread.
+func worstReads(was, now []document.OrgRead) []document.OrgRead {
+	out := slices.Clone(was)
+	for _, one := range now {
+		i := slices.IndexFunc(out, func(o document.OrgRead) bool { return o.Org == one.Org })
+		switch {
+		case i < 0:
+			out = append(out, one)
+		case one.State != orgRead:
+			out[i] = one
+		}
+	}
+	return out
+}
+
+// orgRead is the state of an organization that was read.
+const orgRead = "read"
 
 // ReadOrgNotice marks one notice of an organization read.
 func (c *Client) ReadOrgNotice(ctx context.Context, id string) error {

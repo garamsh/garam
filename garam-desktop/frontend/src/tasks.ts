@@ -65,11 +65,14 @@ export interface InboxTasks {
   tasks: document.Task[];
   counts: document.TaskCounts;
   orgsUnread: boolean;
+  // How each organization went, where garam says.
+  orgs?: document.OrgRead[];
 }
 
 export interface InboxNotices {
   notices: document.TaskNotice[];
   orgsUnread: boolean;
+  orgs?: document.OrgRead[];
 }
 
 // Each call is the binding's own promise, or one chained on it: a call
@@ -96,16 +99,16 @@ export const taskCalls: TaskCalls = {
   dropReply: (space, key) => CoworkUnsentService.DropReply(space, key),
   inbox: async () => {
     const list = await CoworkTaskService.Inbox();
-    return { ...list, tasks: list.tasks ?? [] };
+    return { ...list, tasks: list.tasks ?? [], orgs: list.orgs ?? [] };
   },
   done: async () => {
     const list = await CoworkTaskService.Done();
-    return { ...list, tasks: list.tasks ?? [] };
+    return { ...list, tasks: list.tasks ?? [], orgs: list.orgs ?? [] };
   },
   fromChat: async () => (await CoworkTaskService.FromChat()) ?? [],
   notices: async () => {
     const list = await CoworkTaskService.Notices();
-    return { ...list, notices: list.notices ?? [] };
+    return { ...list, notices: list.notices ?? [], orgs: list.orgs ?? [] };
   },
   readNotice: (fromServer, id) => CoworkTaskService.ReadNotice(fromServer, id),
   cards: (space) =>

@@ -4238,6 +4238,15 @@ paths:
         Newest first, from every organization the caller was a member of
         when it was sent, including one they have since left. At most
         100 to a page.
+
+        What others' changes to Cowork pages tell the caller is among
+        them (ADR-0363 decision 10): that they are newly mentioned in a
+        page or assigned to it, or that an item they answer for, or one
+        their bot worked on, reached `review`. Each page has one such
+        item, the latest. Its `sender` is the person or the bot that made
+        the change, and its `body` links the page as
+        `[title](node:<id>)`. It is listed only while the caller may read
+        the page, and nobody is told of their own change.
       parameters:
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/pageToken'
@@ -7005,6 +7014,15 @@ paths:
         `CoworkLiveEvent`: the update and the revision it was kept at,
         which moves by one with every update. A bot that writes a whole
         body sends one update.
+
+        Two more events carry no text. A `writing` event carries a
+        `CoworkLiveWriting`: the blocks a bot is writing and until when;
+        the marks that hold when the stream is opened are sent first. A
+        `page` event carries a `CoworkLivePage`: a page whose title,
+        properties, sheet, views or place changed, this one or one
+        that is or was directly under it, sent only where the caller may read that page,
+        so a reader reads it again. A client passes over an event whose
+        name it does not know.
 
         The stream begins at the node's revision when it is opened and
         replays nothing, like the stream of a bot's work (`watchBot`), and
@@ -16981,6 +16999,40 @@ components:
           format: int64
           minimum: 1
           description: The revision the update was kept at.
+    CoworkLiveWriting:
+      type: object
+      required: [by, blocks, until]
+      description: >-
+        The `data` of a `writing` event of `streamCoworkLive`: a bot is
+        writing these blocks. A later event of the same bot replaces it
+        for the blocks it names.
+      properties:
+        by:
+          type: string
+          description: The GRN of the bot.
+        blocks:
+          type: array
+          items:
+            type: string
+          description: The IDs of the blocks, as `listCoworkPageBlocks` names them.
+        until:
+          type: string
+          format: date-time
+          description: When the mark ends, unless the bot writes there again.
+    CoworkLivePage:
+      type: object
+      required: [page, version]
+      description: >-
+        The `data` of a `page` event of `streamCoworkLive`: a page that
+        changed other than by a Yjs update.
+      properties:
+        page:
+          type: string
+          description: The page's ID.
+        version:
+          type: integer
+          minimum: 1
+          description: The version the change made or went into.
     CoworkNodeList:
       deprecated: true
       type: object
@@ -17628,8 +17680,9 @@ components:
         One property a page's children have beside the built-in ones. The
         built-in ones are `title`, `status` (status), `assignee` and
         `accountable` (person), `due` (date, a day), `when` (date),
-        `attendees` (people) and `room` (relation), and no sheet defines
-        them (ADR-0356).
+        `attendees` (people), `room` (relation), `next` and
+        `requested_by` (person) and `origin` (text), and no sheet defines
+        them (ADR-0356, ADR-0377).
       properties:
         id:
           type: string
@@ -18496,10 +18549,11 @@ components:
           description: The GRN of the person or the registered bot that made the change.
         kind:
           type: string
-          enum: [item, revert, takeBack]
-          x-enum-varnames: [CoworkPageCauseItem, CoworkPageCauseRevert, CoworkPageCauseTakeBack]
+          enum: [edit, item, revert, takeBack]
+          x-enum-varnames: [CoworkPageCauseEdit, CoworkPageCauseItem, CoworkPageCauseRevert, CoworkPageCauseTakeBack]
           description: >-
-            `item` for work on an item, `revert` for taking the page back to
+            `edit` for a change with a note and no item, `item` for work
+            on an item, `revert` for taking the page back to
             a version or a moment, `takeBack` for taking back one
             principal's changes.
         page:

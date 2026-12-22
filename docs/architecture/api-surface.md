@@ -451,7 +451,9 @@ and not in the same place on every surface.
   (`GET /v1/orgs/{org}/events`, `iam:event.read`) answers what happened beyond
   the audit, newest first and paged like any list; `sendOrgMail` (`POST /v1/orgs/{org}/mail`, `iam:mail.send`) keeps
   one mail for each member and answers how many it reached;
-  `listMyOrgMail` (`GET /v1/me/org-mail`) reads one's own;
+  `listMyOrgMail` (`GET /v1/me/org-mail`) reads one's own, and what
+  others' changes to Cowork pages tell the caller
+  ([ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md) decision 10);
   `listOrgRegisteredBotAccess` (`GET /v1/orgs/{org}/registered-bot-access`,
   `iam:bot.register`) answers every registered bot's access log in one
   call ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)).

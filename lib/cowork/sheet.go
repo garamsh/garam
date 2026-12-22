@@ -7,8 +7,8 @@ import (
 )
 
 // The built-in properties every page has without a sheet defining
-// them (ADR-0356 decision 2). They are what a page's header sets and
-// the only ones the "my" lists and the wakes read.
+// them (ADR-0356 decision 2): what a page's header sets and the "my"
+// lists and the wakes read, and what a task keeps beside them (ADR-0377).
 const (
 	PropertyTitle       PropertyID = "title"
 	PropertyStatus      PropertyID = "status"
@@ -18,6 +18,13 @@ const (
 	PropertyWhen        PropertyID = "when"
 	PropertyAttendees   PropertyID = "attendees"
 	PropertyRoom        PropertyID = "room"
+	// PropertyNext is whoever a task in review waits on.
+	PropertyNext PropertyID = "next"
+	// PropertyRequestedBy is whoever first gave a task to someone.
+	PropertyRequestedBy PropertyID = "requested_by"
+	// PropertyOrigin names what a task was made from. A client wrote it,
+	// so it is shown as a link only where its keeper checked it.
+	PropertyOrigin PropertyID = "origin"
 )
 
 // Builtins are the built-in properties, in the order a table shows
@@ -32,6 +39,9 @@ var Builtins = []Definition{
 	{ID: PropertyWhen, Name: "when", Kind: KindDate},
 	{ID: PropertyAttendees, Name: "attendees", Kind: KindPeople},
 	{ID: PropertyRoom, Name: "room", Kind: KindRelation},
+	{ID: PropertyNext, Name: "next", Kind: KindPerson},
+	{ID: PropertyRequestedBy, Name: "requested_by", Kind: KindPerson},
+	{ID: PropertyOrigin, Name: "origin", Kind: KindText},
 }
 
 var builtinByID = func() map[PropertyID]Definition {

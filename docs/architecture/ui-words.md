@@ -40,6 +40,8 @@ it showed before.
 | Mailbox | Inbox |
 | Grant, permission of a bot | "What this bot can do", a section of its profile ([ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md), not built) |
 | Management switches | "Make bots", "Change other bots", "Start and stop", "Give connectors and secrets", "Change permissions", "Delete bots", "Manage bots with more rights than this one", and "Turn all on" above them (not built) |
+| Directory of people, bots and teams | Contacts ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md), not built) |
+| Whoever receives a team's mail | Team contact (not built) |
 
 ## Bot state
 

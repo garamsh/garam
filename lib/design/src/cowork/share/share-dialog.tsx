@@ -278,7 +278,7 @@ export function ShareDialog({
           ))}
         </ul>
 
-        {manages && (
+        {manages && (restrictable || setPublicLink) && (
           <div className="flex flex-col gap-2 border-t pt-3 text-sm">
             {restrictable && (
               <label className="flex min-h-7 items-center gap-2 touch:min-h-11">

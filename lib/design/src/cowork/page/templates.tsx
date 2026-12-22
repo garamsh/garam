@@ -25,20 +25,26 @@ export function Templates({
         <BotIcon className="size-4" />
         {t("block.bot")}
       </button>
-      <p className="mb-1 text-sm text-muted-foreground">{t("fromTemplate")}</p>
-      <ul className="-ml-1.5 flex flex-col">
-        {templates.slice(0, 4).map((tpl) => (
-          <li key={tpl.id}>
-            <button
-              type="button"
-              onClick={() => apply(tpl.id)}
-              className="h-8 w-full rounded px-1.5 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground touch:h-11"
-            >
-              {tpl.name}
-            </button>
-          </li>
-        ))}
-      </ul>
+      {templates.length > 0 && (
+        <>
+          <p className="mb-1 text-sm text-muted-foreground">
+            {t("fromTemplate")}
+          </p>
+          <ul className="-ml-1.5 flex flex-col">
+            {templates.slice(0, 4).map((tpl) => (
+              <li key={tpl.id}>
+                <button
+                  type="button"
+                  onClick={() => apply(tpl.id)}
+                  className="h-8 w-full rounded px-1.5 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground touch:h-11"
+                >
+                  {tpl.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

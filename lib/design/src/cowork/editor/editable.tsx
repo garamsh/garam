@@ -125,6 +125,17 @@ export function Editable({
         });
       }}
       onKeyDown={onKeyDown}
+      onBlur={(event) => {
+        // WebKit writes keys where the selection is, not where the focus
+        // went: left in a title, letters typed into a menu opened from
+        // beside it end up in the title. A window losing focus leaves
+        // the line focused, and keeps its caret.
+        const node = event.currentTarget;
+        if (!plain || document.activeElement === node) return;
+        const selection = window.getSelection();
+        if (selection && node.contains(selection.anchorNode))
+          selection.removeAllRanges();
+      }}
       onClick={onClick}
       onPaste={paste}
       className={cn(

@@ -163,22 +163,26 @@
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.17 0.005 260);
-  --foreground: oklch(0.96 0.003 260);
-  --card: oklch(0.2 0.006 260);
-  --card-foreground: oklch(0.96 0.003 260);
-  --popover: oklch(0.22 0.006 260);
-  --popover-foreground: oklch(0.96 0.003 260);
+  /* A black family: the page is near black and the column beside it a
+     step darker, so the work is the brightest plane. Each raised
+     surface is one step lighter than what it sits on, and the borders
+     tell the planes apart where the steps alone would not. */
+  --background: oklch(0.165 0.003 260);
+  --foreground: oklch(0.95 0.003 260);
+  --card: oklch(0.2 0.004 260);
+  --card-foreground: oklch(0.95 0.003 260);
+  --popover: oklch(0.22 0.004 260);
+  --popover-foreground: oklch(0.95 0.003 260);
   --primary: oklch(0.68 0.16 264);
   --primary-foreground: oklch(0.17 0.02 264);
-  --secondary: oklch(0.25 0.006 260);
-  --secondary-foreground: oklch(0.96 0.003 260);
-  --muted: oklch(0.25 0.006 260);
-  --muted-foreground: oklch(0.72 0.01 260);
-  --accent: oklch(0.27 0.007 260);
-  --accent-foreground: oklch(0.96 0.003 260);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(0.55 0.008 260);
+  --secondary: oklch(0.245 0.005 260);
+  --secondary-foreground: oklch(0.95 0.003 260);
+  --muted: oklch(0.245 0.005 260);
+  --muted-foreground: oklch(0.71 0.008 260);
+  --accent: oklch(0.275 0.006 260);
+  --accent-foreground: oklch(0.95 0.003 260);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(0.56 0.008 260);
   --ring: oklch(0.68 0.16 264);
   --brand: oklch(0.68 0.16 264);
   --brand-foreground: oklch(0.17 0.02 264);
@@ -191,13 +195,13 @@
   --chart-3: oklch(0.439 0.01 260);
   --chart-4: oklch(0.371 0.01 260);
   --chart-5: oklch(0.269 0.008 260);
-  --sidebar: oklch(0.155 0.005 260);
-  --sidebar-foreground: oklch(0.78 0.01 260);
+  --sidebar: oklch(0.125 0.003 260);
+  --sidebar-foreground: oklch(0.76 0.008 260);
   --sidebar-primary: oklch(0.68 0.16 264);
   --sidebar-primary-foreground: oklch(0.17 0.02 264);
-  --sidebar-accent: oklch(0.24 0.007 260);
-  --sidebar-accent-foreground: oklch(0.96 0.003 260);
-  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-accent: oklch(0.225 0.005 260);
+  --sidebar-accent-foreground: oklch(0.95 0.003 260);
+  --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.68 0.16 264);
 }
 
@@ -321,6 +325,15 @@
 [data-slot="alert-dialog-footer"] {
   border-bottom-left-radius: var(--radius-2xl);
   border-bottom-right-radius: var(--radius-2xl);
+}
+
+/* The primitives dim the page behind a dialog with a tenth of black,
+   which a near-black page does not show: in dark the scrim is deep
+   enough to set the dialog apart from what it covers. */
+.dark [data-slot="dialog-overlay"],
+.dark [data-slot="alert-dialog-overlay"],
+.dark [data-slot="sheet-overlay"] {
+  background-color: oklch(0 0 0 / 60%);
 }
 
 /* Table density, for every table the CLI's primitive renders: 13px

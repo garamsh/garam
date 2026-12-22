@@ -103,15 +103,26 @@ func (s *service) forgetEnvironmentLocked(name, id string) {
 func (s *service) Message(name, id string) (v1alpha1.Message, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, record, err := s.recordLocked(name, id)
+	records, record, err := s.recordLocked(name, id)
 	if err != nil {
 		return v1alpha1.Message{}, err
 	}
 	m := message(record)
-	if bot, ok := s.botLocked(name); ok && record.Outcome == "" && s.signInWaitLocked(bot) != "" {
+	if bot, ok := s.botLocked(name); ok && record.Outcome == "" && !s.runsLocked(records, name, id) && s.signInWaitLocked(bot) != "" {
 		m.Reason = v1alpha1.ReasonSignInNeeded
 	}
 	return m, nil
+}
+
+// runsLocked reports whether the task of the Bot's message runs now: it is the one in hand, the guard let
+// it run, and its workspace was not stopped over its login since. s.mu is held.
+func (s *service) runsLocked(records *bot.MessageRecords, name, id string) bool {
+	if s.activity[name].message() != id || !s.ranOn[name].letRun {
+		return false
+	}
+	stopped, _, err := records.CutShort(id)
+
+	return err == nil && !stopped
 }
 
 func (s *service) TakeMessage(name, id string) error {
@@ -181,9 +192,6 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 		return m
 	}
 	m.State, m.Result = v1alpha1.MessageDone, r.Result
-	if r.LoginEnded {
-		m.Reason = v1alpha1.ReasonSignInLost
-	}
 	switch r.Outcome {
 	case agent.OutcomeCompleted:
 		m.Outcome = v1alpha1.OutcomeDone
@@ -191,6 +199,9 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 		m.Outcome = v1alpha1.OutcomeCancelled
 	default:
 		m.Outcome = v1alpha1.OutcomeFailed
+		if r.LoginEnded {
+			m.Reason = v1alpha1.ReasonSignInLost
+		}
 	}
 	if r.DoneAt != nil {
 		done := r.DoneAt.Truncate(time.Second)

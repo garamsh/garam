@@ -24,11 +24,18 @@ import (
 // guardedPlace is a place whose Bots run on login folders under guard, with a Bot ada of Claude Code.
 func guardedPlace(t *testing.T, e *loginEngine) (*service, *LoginGuard) {
 	t.Helper()
+	return guardedPlaceOf(t, e, WorkspaceProvider{})
+}
+
+// guardedPlaceOf is guardedPlace with the gateway and the moves of the provider p.
+func guardedPlaceOf(t *testing.T, e *loginEngine, p WorkspaceProvider) (*service, *LoginGuard) {
+	t.Helper()
 	s, _, _ := claudeSignInPlace(t)
 	s.opts.Accounts = accounts.Open(nil).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
 	g := openGuard(t, s.opts.StateDir, e)
 	putAdaRuns(t, s, hostworkspace.ClaudeHarness, "")
-	s.SetLoginFolders(&WorkspaceProvider{Guard: g})
+	p.Guard = g
+	s.SetLoginFolders(&p)
 	return s, g
 }
 

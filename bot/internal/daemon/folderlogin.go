@@ -132,6 +132,41 @@ func (s *service) heldBackLocked(bot *declaration.Bot, order []accounts.Account)
 	return ""
 }
 
+// goesOnLocked reports whether the Bot runs on an account that is good, whatever became of the account it
+// left for that one: it waits there no sooner than its workspace is asked for again. s.mu is held.
+func (s *service) goesOnLocked(bot *declaration.Bot) bool {
+	harness, using := bot.Spec.Agent.Harness, s.using[bot.Name]
+	if s.guard == nil || using == "" || s.held[bot.Name] || s.guard.Doubted(harness, using) {
+		return false
+	}
+	if _, refused := s.guard.Refused(harness)[using]; refused {
+		return false
+	}
+	order, err := s.opts.Accounts.Ordered(harness, bot.Spec.Agent.Accounts)
+
+	return err == nil && slices.ContainsFunc(order, func(a accounts.Account) bool { return a.ID == using && a.State == accounts.StateReady })
+}
+
+// heldLocked notes whether the Bot was refused an account when its workspace was last asked for, and
+// where it was, that its task in hand does not run. s.mu is held.
+func (s *service) heldLocked(name string, held bool) {
+	if !held {
+		delete(s.held, name)
+		return
+	}
+	s.held[name] = true
+	s.taskHeldLocked(name)
+}
+
+// taskHeldLocked notes that the Bot's task in hand does not run: the Bot waits for its login. s.mu is
+// held.
+func (s *service) taskHeldLocked(name string) {
+	if ran, ok := s.ranOn[name]; ok {
+		ran.letRun = false
+		s.ranOn[name] = ran
+	}
+}
+
 // signInNeeded has no Bot choose the account until the person signs in to it.
 func (s *service) signInNeeded(harness, account string) {
 	if err := s.opts.Accounts.Expire(harness, account); err != nil {
@@ -152,16 +187,18 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 	harness := bot.Spec.Agent.Harness
 	signIns := guard.signInsTo(harness, account)
 	s.mu.Unlock()
-	if why := s.loginWaits(ctx, name, account); why != "" {
-		return why
-	}
+	why := s.loginWaits(ctx, name, account)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if why != "" {
+		s.taskHeldLocked(name)
+		return why
+	}
 	if s.using[name] != account || guard.signInsTo(harness, account) != signIns {
 		return "the bot's account changed meanwhile"
 	}
 	if ran, ok := s.ranOn[name]; ok {
-		s.ranOn[name] = taskAccount{task: ran.task, account: account, signIns: signIns}
+		s.ranOn[name] = taskAccount{task: ran.task, account: account, signIns: signIns, letRun: true}
 	}
 
 	return ""

@@ -22,11 +22,11 @@ func (s *service) usesLoginLocked(bot *declaration.Bot) bool {
 }
 
 // signInWaitLocked is the account whose sign-in the Bot waits for, needed or maybe so (ACCT-6), and empty
-// where it waits for none: it runs, is stopped, runs on no login, or waits for a rest to end. s.mu is
+// where it waits for none: it goes on at a good account, is stopped, runs on no login, or waits for a rest to end. s.mu is
 // held.
 func (s *service) signInWaitLocked(bot *declaration.Bot) string {
 	harness := bot.Spec.Agent.Harness
-	if s.guard == nil || !s.accountEngine(harness) || s.stops[bot.Name] == stopDone || !s.usesLoginLocked(bot) {
+	if s.guard == nil || !s.accountEngine(harness) || s.stops[bot.Name] == stopDone || !s.usesLoginLocked(bot) || s.goesOnLocked(bot) {
 		return ""
 	}
 	choice, err := s.accountChoiceLocked(bot)

@@ -1586,7 +1586,7 @@ export interface paths {
         };
         /**
          * Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
-         * @description The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Any other caller finds nothing: 404.
+         * @description The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
          */
         get: operations["getBotRegistration"];
         put?: never;
@@ -7910,6 +7910,13 @@ export interface components {
             operationRef: string;
             grantId: string;
         };
+        RegistrationGone: components["schemas"]["Error"] & {
+            /**
+             * @description The registration ended. Absent where the caller is not told there is one.
+             * @enum {string}
+             */
+            registration_state?: "ended";
+        };
         /** @description An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path` and `resource` are garam's extension members. */
         Error: {
             /** @description `about:blank`: the problem is the status itself, and `kind` and `reason` say which refusal it was. */
@@ -12858,7 +12865,15 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
+            /** @description No registration to read. The answers differ only in `registration_state`, present for a caller who may read the ended registration. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RegistrationGone"];
+                };
+            };
             503: components["responses"]["Error"];
         };
     };

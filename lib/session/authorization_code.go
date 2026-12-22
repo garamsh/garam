@@ -284,6 +284,12 @@ func carriesTokens(raw string) bool {
 	return u.Scheme == "https" || (u.Scheme == "http" && loopback(u.Hostname()))
 }
 
+// ErrProofRefused is the issuer refusing two proofs in a row: the
+// PC's clock is more than a minute off, or the client is one the issuer
+// takes no proof of.
+var ErrProofRefused = errorx.NewWithCode(errorx.KindInvalidArgument, "session.proof_refused",
+	"the token endpoint refused this device's proof: invalid_dpop_proof; check the clock and update the app", nil)
+
 // requestTokens posts form to the issuer's token endpoint, proved by
 // the session's device key (RFC 9449). A refused
 // refresh token is the session ended; any other refusal is reported.
@@ -307,6 +313,9 @@ func (s *Session) requestTokens(ctx context.Context, issuer *platformsdk.IssuerC
 		}
 		if refusal.Error == platformsdk.InvalidGrant && form.Get("grant_type") == "refresh_token" {
 			return nil, s.notSignedIn()
+		}
+		if string(refusal.Error) == invalidProof {
+			return nil, ErrProofRefused
 		}
 		return nil, errorx.New(errorx.KindInvalidArgument, "the token endpoint refused the request: "+string(refusal.Error))
 	default:

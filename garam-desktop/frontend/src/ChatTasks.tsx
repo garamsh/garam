@@ -1,5 +1,7 @@
+import { usePartyName } from "@garam/design/cowork/task/party";
+import { TaskChatCard } from "@garam/design/cowork/task/task-frame";
 import { CoworkProvider, useEnv } from "@garam/design/cowork/env/env";
-import type { TaskDraft } from "@garam/design/cowork/port/model";
+import type { Party, Stage, TaskDraft } from "@garam/design/cowork/port/model";
 import { refusalOf } from "@garam/design/cowork/port/port";
 import { cut, MAX_TITLE, taskOf } from "@garam/design/cowork/task/draft";
 import { DraftWindow } from "@garam/design/cowork/task/draft-window";
@@ -17,7 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
-import { EllipsisIcon, SquareCheckIcon } from "lucide-react";
+import { EllipsisIcon } from "lucide-react";
 import {
   type ReactNode,
   useCallback,
@@ -56,6 +58,7 @@ export interface MessageTasks {
 interface Seen {
   title: string;
   stage: string;
+  assignee: Party;
 }
 
 interface Card {
@@ -355,30 +358,35 @@ function TaskCard({
     [refresh],
   );
   const seen = card.listed ?? read ?? card.made;
+  const task = typeof seen === "object" ? seen : undefined;
+  const called = usePartyName();
+  const assignee = task && called(task.assignee);
   return (
     <>
-      <Button
+      <TaskChatCard
         ref={setButton}
-        variant="outline"
-        className="h-auto max-w-full justify-start gap-2 py-2"
         onClick={(event) => setOpen(event.currentTarget)}
-      >
-        <SquareCheckIcon aria-hidden />
-        {typeof seen === "object" ? (
-          <>
-            <span className="min-w-0 truncate">
-              {seen.title || t("inbox.untitled")}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {t(`cowork.task.stage.${seen.stage}` as Word)}
-            </span>
-          </>
-        ) : (
-          <span className="truncate">
-            {seen ? t(`cowork.task.task.${seen}` as Word) : "…"}
-          </span>
-        )}
-      </Button>
+        stage={task?.stage as Stage | undefined}
+        title={
+          task
+            ? task.title || t("inbox.untitled")
+            : typeof seen === "string"
+              ? t(`cowork.task.task.${seen}` as Word)
+              : "…"
+        }
+        state={task && t(`cowork.task.stage.${task.stage}` as Word)}
+        who={
+          task && assignee
+            ? {
+                id: task.assignee.id,
+                called: assignee,
+                line: t("cowork.task.task.assignedTo" as Word, {
+                  name: assignee,
+                }),
+              }
+            : undefined
+        }
+      />
       {open && (
         <TaskWindow
           page={card.page}

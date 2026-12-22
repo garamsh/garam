@@ -1,6 +1,6 @@
 import { Button } from "@garam/design/ui/button";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 
 import { Automations } from "./Automations";
 import { BotConnectors } from "./BotConnectors";
@@ -8,6 +8,7 @@ import { BotInstructions } from "./BotInstructions";
 import { BotIsolationStatus } from "./BotIsolationStatus";
 import { BotLookSetting } from "./BotLookSetting";
 import { BotMemory } from "./BotMemory";
+import { BotMemoryPages } from "./BotMemoryPages";
 import { BotSwitch } from "./BotSwitch";
 import { BotScreenSetting } from "./BotScreenSetting";
 import { BotPermissions } from "./BotPermissions";
@@ -40,6 +41,7 @@ export function BotSettings({
 }) {
   const t = useT();
   const { name } = bot;
+  const personal = useMemo(() => core.coworkSpace(""), [core]);
   return (
     <div className="flex flex-col">
       {/* Kept mounted once opened, so an edit not yet saved survives. */}
@@ -48,7 +50,10 @@ export function BotSettings({
         <BotInstructions core={core} bot={bot} changed={changed} />
       </Section>
       <Section title={t("settings.memory")}>
-        <BotMemory core={core} bot={name} />
+        <div className="flex flex-col gap-4">
+          <BotMemory core={core} bot={name} />
+          <BotMemoryPages cowork={personal} bot={name} />
+        </div>
       </Section>
       <Section title={t("settings.model")}>
         {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}

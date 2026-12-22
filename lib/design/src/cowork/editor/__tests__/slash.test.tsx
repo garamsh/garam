@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { MARKDOWN_KEY, VIEW_KEYS, VIEWS } from "../keys";
-import { SlashMenu, type SlashWord } from "../slash-menu";
+import { type SlashExtra, SlashMenu, type SlashWord } from "../slash-menu";
 
 const t = (word: SlashWord) => word.split(".").pop()!;
 const rect = new DOMRect(40, 100, 0, 20);
@@ -106,5 +106,25 @@ describe("the slash menu", () => {
     expect(h1).toHaveTextContent(MARKDOWN_KEY.h1!);
     const table = screen.getByRole("option", { name: /table/ });
     expect(table).toHaveTextContent(VIEW_KEYS[VIEWS.indexOf("table")]);
+  });
+
+  it("offers the app's own lines in their groups and passes the one chosen", () => {
+    const run = vi.fn();
+    const { choose } = menu({
+      extras: [
+        {
+          id: "room",
+          label: "New chat room",
+          also: "chat 채팅",
+          icon: () => null,
+          group: "slash.links",
+          run,
+        } as unknown as SlashExtra,
+      ],
+      query: "채팅",
+    });
+    expect(options()).toHaveLength(1);
+    fireEvent.click(screen.getByRole("option", { name: /New chat room/ }));
+    expect(choose).toHaveBeenCalledWith({ kind: "extra", id: "room", run });
   });
 });

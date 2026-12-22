@@ -13,6 +13,7 @@ export function Composer({
   sendLabel,
   refuse,
   send,
+  tall,
 }: {
   text: string;
   setText: (text: string) => void;
@@ -22,6 +23,8 @@ export function Composer({
   refuse?: (text: string) => string | undefined;
   // Answers whether it was sent; what was not stays in the box.
   send: (text: string) => Promise<boolean>;
+  // The box that stands at the foot of a task beside a list.
+  tall?: boolean;
 }) {
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
@@ -57,7 +60,11 @@ export function Composer({
         aria-invalid={refusal ? true : undefined}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={keys}
-        className="min-h-9 resize-none touch:min-h-11"
+        className={
+          tall
+            ? "min-h-12 resize-none rounded-xl px-4 py-3 dark:bg-transparent"
+            : "min-h-10 resize-none rounded-row px-3 py-2 touch:min-h-11 dark:bg-transparent"
+        }
       />
       {refusal && (
         <p role="alert" className="text-xs text-destructive">

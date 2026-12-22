@@ -384,6 +384,10 @@ Responsibility documents:
   participants, a bot's creation, chat, mail and the permission check,
   products, connectors, automations, documents and the organizations
   a PC joined; not yet built
+- [desktop-update.md](./desktop-update.md) — how an installed garam
+  moves to a newer version while its bots go on working: each bot's
+  runner, the versions on disk and their launcher, what is checked, and
+  how a version that does not start is undone; not yet built
 - [screen-targets.md](./screen-targets.md) — how a bot works a
   browser, a phone or a desktop through the `screen` tools, who
   watches, takes over and stops it, and what each placement needs;
@@ -2825,7 +2829,8 @@ ADRs:
   verifies, packages are checked before they are listed, the file a
   reader starts from goes last, and pacman's database lists the newest
   alone; the app's update notice names the system update on a PC
-  registered to one; supersedes 0368 decision 3 in part; accepted
+  registered to one; supersedes 0368 decision 3 in part; decision 10
+  superseded in part by 0395; accepted
 
 - [0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
   — everything said about a Cowork page is a comment, in a conversation
@@ -2881,11 +2886,16 @@ ADRs:
   drawer starts with no access of its own, and a move offers Undo to
   whoever may take it back; supersedes 0363 in part and extends 0387;
   accepted, not built
+- [0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
+  — the Cowork's column holds its pins and pages alone; the trash, the
+  home and new nodes are reached from its row, the palette and a page's
+  command menu; supersedes 0291 in part; accepted
 - [0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)
   — a pull request skips packaging only where it changes nothing but
   documents, tests and test data; every push to `dev` and every
-  promotion packages; the pipeline's caches are saved on `dev` alone and restored elsewhere; a package download on a runner
-  is bounded; accepted
+  promotion packages; the pipeline's caches are saved on `dev` alone
+  and restored elsewhere; a package download on a runner is bounded;
+  accepted
 - [0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
   — a bot makes, changes, starts and stops, gives to, permits and
   deletes other bots by switches on its profile, off at first and done
@@ -2897,3 +2907,22 @@ ADRs:
   organization's; the desktop's allows of connectors and secrets move
   beside them, and messages between a PC's bots need none; amends 0227,
   0321 and 0365 in part; accepted, not built
+- [0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
+  — garam updates inside the app: each bot's workspace is run by a
+  runner in a unit of its own that a new daemon takes over, versions lie
+  side by side under a launcher that runs what was turned on, checks it,
+  puts data back and falls back, and a password is asked for only when
+  the system part changes; a PC registered to a repository has the
+  button too; supersedes 0376 decision 10 in part; accepted, not built
+- [0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)
+  — a bot's contacts are the server's one directory seen from where it
+  stands: its teams' members and the addresses of the teams above,
+  beneath and beside its own, thirty of each, the rest by search; a team
+  may stand under one other, five levels at most, which gives no role
+  and changes no address; two hub tools, `list_contacts` and
+  `find_contacts`, in place of `list_participants`; an address is the
+  GRN, a team's included, whose mail its named contact receives, or the
+  nearest team's above, or the administrators, which the writer is told;
+  an introduction and a name are material, and a name alone is no close
+  match; what a policy forbids is not shown or counted; bounds on what a
+  bot sends; supersedes 0258 in part; accepted, not built

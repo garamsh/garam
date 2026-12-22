@@ -1,3 +1,4 @@
+import { InboxDetailHead, OrgBadge } from "@garam/design/components/inbox";
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
 import { ArrowRightIcon, MessageSquareIcon } from "lucide-react";
@@ -48,22 +49,6 @@ export function StandingMark({ standing }: { standing?: Standing }) {
 
 // An organization by its initial and name, in gray so that a list does
 // not repeat a color on every row.
-function OrgName({ name }: { name: string }) {
-  return (
-    // It gives way before what stands beside it, keeping its initial and
-    // a few letters.
-    <span className="flex min-w-16 shrink-999 items-center gap-1 text-muted-foreground">
-      <span
-        aria-hidden
-        className="flex size-4 shrink-0 items-center justify-center rounded bg-muted text-xs leading-none font-semibold uppercase"
-      >
-        {[...name][0]}
-      </span>
-      <span className="truncate">{name}</span>
-    </span>
-  );
-}
-
 // The organization of a sender, or the note that stands in its place.
 export function Affiliation({
   organization,
@@ -72,7 +57,7 @@ export function Affiliation({
   organization?: string;
   note?: string;
 }) {
-  if (organization) return <OrgName name={organization} />;
+  if (organization) return <OrgBadge name={organization} />;
   return (
     note && (
       <span className="min-w-16 shrink-999 truncate text-muted-foreground">
@@ -98,17 +83,18 @@ export function DetailHead({
   standing?: Standing;
 }) {
   return (
-    <header className="flex items-center gap-3 border-b px-7 py-4">
-      {avatar}
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-xs">
-        <h1 className="truncate text-base font-semibold">{name}</h1>
-        {folded(standing) ? (
+    <InboxDetailHead
+      avatar={avatar}
+      name={name}
+      as="h1"
+      affiliation={
+        folded(standing) ? (
           <StandingMark standing={standing} />
-        ) : (
+        ) : organization !== name ? (
           <Affiliation organization={organization} note={note} />
-        )}
-      </div>
-    </header>
+        ) : undefined
+      }
+    />
   );
 }
 

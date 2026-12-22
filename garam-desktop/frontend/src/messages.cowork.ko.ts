@@ -3,8 +3,6 @@ import type { coworkEn } from "./messages.cowork.en";
 // Cowork의 말입니다. messages.ko.ts에서 `ko`에 합칩니다.
 export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "menu.cowork": "Cowork",
-  "cowork.storedOnPc": "이 PC에 저장",
-  "cowork.storedOnServer": "{organization} 서버에 저장",
   "cowork.pinned": "고정됨",
   "cowork.pin": "고정",
   "cowork.unpin": "고정 해제",
@@ -14,8 +12,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.save": "저장",
   "cowork.cancel": "취소",
   "cowork.saved": "저장했습니다",
-  "cowork.memory": "봇 기억",
   "cowork.trash": "휴지통",
+  "cowork.home": "홈",
   "cowork.mySchedule": "내 일정",
   "cowork.myTodos": "내 할 일",
   "cowork.noSchedule": "잡힌 일정이 없어요",
@@ -27,8 +25,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.column.due": "마감",
   "cowork.status.planned": "예정",
   "cowork.status.doing": "진행 중",
-  "cowork.status.waiting": "대기",
-  "cowork.status.review": "확인 대기",
+  "cowork.status.waiting": "기다리는 중",
+  "cowork.status.review": "사람 확인 필요",
   "cowork.saveStale":
     "고치는 사이에 내용이 바뀌었습니다. 지금 내용을 확인하고 다시 고쳐 주세요.",
   "cowork.status.done": "완료",
@@ -58,8 +56,6 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.purgeAsk": "{name}을(를) 영구히 지울까요?",
   "cowork.purgeDetail":
     "이 항목과 담긴 것이 기록과 함께 지워집니다. 되돌릴 수 없습니다.",
-  "cowork.memoryEmpty": "아직 여기에 기억을 둔 봇이 없어요",
-  "cowork.memoryOrg": "봇의 기억은 그 봇과 주인만 읽습니다.",
   "cowork.fileOf": "{type}, {size}",
   "cowork.noFile": "아직 파일이 없어요",
   "cowork.readFailed": "Cowork를 읽지 못했어요: {reason}",
@@ -128,7 +124,6 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
     "구독으로 로그인한 봇은 회의가 시작해도 깨우지 않습니다.",
   "cowork.shareCopy":
     "공유하는 동안 이 페이지의 사본이 garam.sh에 보관되고, garam이 켜져 있는 동안 이 PC가 사본을 맞춰 둡니다. 모두와 공유를 멈추면 사본은 삭제됩니다.",
-  "cowork.shareOrg": "공유받은 사람과 봇이 할 수 있는 일은 준 권한을 따릅니다.",
   "cowork.shareUsage": "공유한 페이지가 {limit} 중 {used}를 씁니다.",
   "cowork.shareSynced": "마지막으로 맞춘 때 {at}.",
   "cowork.publish": "게시",
@@ -160,10 +155,9 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.askSend": "보내기",
   "cowork.asked": "{name}에게 보냈습니다.",
   "cowork.untitled": "제목 없음",
-  "cowork.newOther": "새 채팅방·일정·캔버스",
   "cowork.newRoom": "새 채팅방",
+  "cowork.newSchedule": "새 일정",
   "cowork.newCanvas": "새 캔버스",
-  "cowork.search": "검색",
   "cowork.copyOf": "{name} (사본)",
   "cowork.movedToTrash": "“{name}”을(를) 휴지통으로 옮겼습니다.",
   "cowork.unlock": "키링 잠금 해제",
@@ -181,4 +175,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.setAsideComments": "옮기고 새로 시작",
   "cowork.setAsideCommentsNote":
     "열리지 않는 댓글 파일을 지우지 않고 다른 이름으로 옮긴 뒤 새로 시작합니다. 그 파일의 댓글은 화면에 보이지 않게 됩니다. 페이지 본문, 공유 상태, 공유 사본의 댓글은 그대로입니다.",
+  "cowork.prop.status": "상태",
+  "cowork.prop.assignee": "담당자",
+  "cowork.prop.due": "기한",
+  "cowork.builtin": "모든 페이지에 있는 속성이라 바꿀 수 없습니다.",
 };

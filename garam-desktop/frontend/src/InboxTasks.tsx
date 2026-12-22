@@ -1,9 +1,20 @@
+import {
+  InboxDetailHead,
+  InboxDoneLabel,
+  inboxDone,
+  InboxGroupHeading,
+  inboxHeadAction,
+  InboxRule,
+  OrgBadge,
+} from "@garam/design/components/inbox";
 import { CoworkProvider } from "@garam/design/cowork/env/env";
-import type { Question } from "@garam/design/cowork/port/model";
+import type { Question, Stage } from "@garam/design/cowork/port/model";
 import { type Refusal, refusalOf } from "@garam/design/cowork/port/port";
 import { QuestionCard } from "@garam/design/cowork/task/question";
+import { StageIcon } from "@garam/design/cowork/task/stage";
+import { TaskFrame } from "@garam/design/cowork/task/task-frame";
+import { beginningOf, TaskReply } from "@garam/design/cowork/task/task-window";
 import { Button } from "@garam/design/ui/button";
-import { ChevronRightIcon, ChevronUpIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { sentWhen } from "./ChatList";
@@ -59,6 +70,10 @@ export function useSpaceName() {
     of.org ? of.orgName || of.org : t("shell.you");
 }
 
+// Who it waits for, and otherwise who asked for it.
+const partyOf = (task: document.Task) =>
+  task.stage === "waiting" ? (task.next ?? task.assignee) : task.requestedBy;
+
 // The open tasks under the stage each is at, in the order the core
 // answers them, and the done ones folded at the end.
 export function TaskRows({
@@ -77,11 +92,7 @@ export function TaskRows({
   const done = tasks.doneOpen ? tasks.done.data?.tasks : undefined;
 
   const row = (task: document.Task, at: string | undefined, state: string) => {
-    // Who it waits for, and otherwise who asked for it.
-    const who =
-      task.stage === "waiting"
-        ? (task.next ?? task.assignee)
-        : task.requestedBy;
+    const who = partyOf(task);
     const name = who.name || t("inbox.unknownSender");
     return (
       <li key={taskKey(task)}>
@@ -104,7 +115,7 @@ export function TaskRows({
   return (
     <>
       {list?.orgsUnread && (
-        <p role="status" className="px-4 py-2 text-xs text-muted-foreground">
+        <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
           {t("inbox.orgTasksUnread")}
         </p>
       )}
@@ -115,19 +126,22 @@ export function TaskRows({
           </li>
         )}
         {list && list.tasks.length === 0 && (
-          <li className="px-4 py-2 text-sm text-muted-foreground">
+          <li className="px-3 py-2 text-sm text-muted-foreground">
             {t("inbox.noTasks")}
           </li>
         )}
-        {stages.map((stage) => {
+        {stages.map((stage, index) => {
           const of = (list?.tasks ?? []).filter((one) => one.stage === stage);
           const word = t(`cowork.task.stage.${stage}` as Word);
           return (
-            <li key={stage}>
-              <p className="flex gap-2 px-4 pt-3 pb-1 text-xs font-semibold text-muted-foreground">
-                <span>{word}</span>
-                <span>{of.length}</span>
-              </p>
+            <li key={stage} className="flex flex-col">
+              {index > 0 && <InboxRule />}
+              <InboxGroupHeading
+                icon={<StageIcon stage={of[0].stage as Stage} />}
+                label={word}
+                count={of.length}
+                yours={stage === "yours"}
+              />
               <ul aria-label={word} className="flex flex-col">
                 {of.map((one) =>
                   row(one, one.last.id ? one.last.at : undefined, word),
@@ -137,19 +151,23 @@ export function TaskRows({
           );
         })}
       </ul>
+      {!!stages.length && <InboxRule />}
       <button
         type="button"
         aria-expanded={tasks.doneOpen}
         onClick={() => tasks.setDoneOpen(!tasks.doneOpen)}
-        className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-muted-foreground hover:bg-muted/60"
+        className={inboxDone}
       >
-        <span className="flex-1">{t("cowork.task.stage.done")}</span>
-        {!!list?.counts.done && <span>{list.counts.done}</span>}
-        {tasks.doneOpen ? (
-          <ChevronUpIcon aria-hidden className="size-4" />
-        ) : (
-          <ChevronRightIcon aria-hidden className="size-4" />
-        )}
+        <InboxDoneLabel
+          label={t("cowork.task.stage.done")}
+          action={
+            tasks.doneOpen
+              ? t("inbox.hideDone")
+              : list?.counts.done
+                ? t("inbox.showDone", { n: list.counts.done })
+                : undefined
+          }
+        />
       </button>
       {tasks.doneOpen && (
         <ul
@@ -162,7 +180,7 @@ export function TaskRows({
             </li>
           )}
           {done?.length === 0 && (
-            <li className="px-4 py-2 text-sm text-muted-foreground">
+            <li className="px-3 py-2 text-sm text-muted-foreground">
               {t("inbox.noDone")}
             </li>
           )}
@@ -206,7 +224,11 @@ function useQuestions(calls: TaskCalls, task: document.Task) {
   const all = read?.of === of ? read.questions : [];
   const open = all.filter((q) => !q.answer && q.withdrawnAt === undefined);
   const last = all.find((q) => q.id === task.answered?.id);
-  return { shown: open.length > 0 ? open : last ? [last] : [], failed };
+  return {
+    shown: open.length > 0 ? open : last ? [last] : [],
+    read: read?.of === of,
+    failed,
+  };
 }
 
 // A task beside the list: what it is, what it asks, and the way to its
@@ -228,6 +250,7 @@ export function TaskPane({
   changed: () => void;
 }) {
   const t = useT();
+  const spaceName = useSpaceName();
   const space = task.org ?? "";
   const env = useTaskScreenEnv({
     core,
@@ -237,7 +260,22 @@ export function TaskPane({
     openLink,
   });
   const tasks = env.tasks;
-  const { shown, failed } = useQuestions(core.tasks, task);
+  const { shown, read, failed } = useQuestions(core.tasks, task);
+  const [replyAt, setReplyAt] = useState<HTMLDivElement | null>(null);
+  // What the page begins with, read again as the task moves.
+  const [beginning, setBeginning] = useState("");
+  const port = tasks?.port;
+  useEffect(() => {
+    let current = true;
+    port?.getPage(task.page).then(
+      (body) => current && setBeginning(beginningOf(body.blocks)),
+      // The card says what is asked without it.
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [port, task.page, task.last.id]);
   const [moving, setMoving] = useState(false);
   const [refused, setRefused] = useState<Refusal>();
   const move = async (to: "finish" | "reopen") => {
@@ -256,61 +294,92 @@ export function TaskPane({
     }
   };
   const problem = refused ?? failed;
+  const who = partyOf(task);
+  const name = who.name || t("inbox.unknownSender");
+  const organization = spaceName(task);
+  // The open question that waits for this person, whose answer the box
+  // at the foot takes.
+  const mine = shown.find(
+    (q) => q.yours && !q.answer && q.withdrawnAt === undefined,
+  );
+  const replyTo = t("cowork.task.task.replyTo" as Word, { name });
 
   return (
     <CoworkProvider env={env}>
-      <div className="flex max-w-3xl flex-col gap-4 overflow-y-auto px-7 py-7">
-        <h1 className="screen-title wrap-anywhere">
-          {task.title || t("inbox.untitled")}
-        </h1>
-        <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-          <span>{t(`cowork.task.stage.${task.stage}` as Word)}</span>
-          <span>{t("inbox.taskFrom", { name: task.requestedBy.name })}</span>
-          <span>{t("inbox.taskTo", { name: task.assignee.name })}</span>
-        </p>
-        {shown.map((question) => (
-          <div key={question.id} className="rounded-xl border bg-card p-4">
-            <QuestionCard
-              page={task.page}
-              question={question}
-              changed={changed}
-            />
-          </div>
-        ))}
-        {problem && (
-          <p role="alert" className="text-xs text-destructive">
-            {t(`cowork.task.task.failed.${problem}` as Word)}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <InboxDetailHead
+          avatar={<Avatar id={who.id} bot={who.bot} name={name} size="head" />}
+          name={name}
+          affiliation={
+            organization !== name && <OrgBadge name={organization} />
+          }
+        >
           {openCowork && (
             <Button
               variant="outline"
               size="sm"
+              className={inboxHeadAction}
               onClick={() => openCowork(space, task.page)}
             >
               {t("inbox.openInCowork")}
             </Button>
           )}
-          {task.moves?.includes("finish" as never) && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={moving}
-              onClick={() => void move("finish")}
-            >
-              {t("inbox.finish")}
-            </Button>
+          {(["finish", "reopen"] as const)
+            .filter((to) => task.moves?.includes(to as never))
+            .map((to) => (
+              <Button
+                key={to}
+                variant="outline"
+                size="sm"
+                className={inboxHeadAction}
+                disabled={moving}
+                onClick={() => void move(to)}
+              >
+                {t(to === "finish" ? "inbox.finish" : "inbox.reopen")}
+              </Button>
+            ))}
+        </InboxDetailHead>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 py-9 max-md:px-4">
+          {beginning && (
+            <p className="mb-6 max-w-159 shrink-0 text-read wrap-anywhere whitespace-pre-line text-foreground/90">
+              {beginning}
+            </p>
           )}
-          {task.moves?.includes("reopen" as never) && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={moving}
-              onClick={() => void move("reopen")}
+          <div className="shrink-0">
+            <TaskFrame
+              stage={task.stage as Stage}
+              title={task.title || t("inbox.untitled")}
+              state={t(`cowork.task.stage.${task.stage}` as Word)}
             >
-              {t("inbox.reopen")}
-            </Button>
+              {shown.map((question) => (
+                <QuestionCard
+                  key={question.id}
+                  page={task.page}
+                  question={question}
+                  changed={changed}
+                  hug
+                  // Another question that waits for them takes its
+                  // words under its own buttons.
+                  answerIn={
+                    question.id === mine?.id
+                      ? { place: replyAt, label: replyTo }
+                      : undefined
+                  }
+                />
+              ))}
+            </TaskFrame>
+          </div>
+          {problem && (
+            <p role="alert" className="mt-3 text-xs text-destructive">
+              {t(`cowork.task.task.failed.${problem}` as Word)}
+            </p>
+          )}
+        </div>
+        <div className="shrink-0 px-8 pb-7 max-md:px-4">
+          {mine ? (
+            <div ref={setReplyAt} />
+          ) : (
+            read && <TaskReply page={task.page} label={replyTo} tall />
           )}
         </div>
       </div>

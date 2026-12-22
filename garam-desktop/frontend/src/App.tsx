@@ -1,11 +1,24 @@
 import { orgMailCore } from "./orgMail";
 import { Button } from "@garam/design/ui/button";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@garam/design/ui/dropdown-menu";
+import {
+  CalendarIcon,
   CommandIcon,
+  FilePlusIcon,
+  HouseIcon,
   FileTextIcon,
+  MessagesSquareIcon,
+  MoreHorizontalIcon,
   PencilIcon,
+  PenToolIcon,
   PlusIcon,
   SettingsIcon,
+  Trash2Icon,
   UserIcon,
 } from "lucide-react";
 import { Skeleton } from "@garam/design/ui/skeleton";
@@ -13,9 +26,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
+import { type AccountFailure, AppNotices } from "./AppNotices";
 import { KeyringNotice } from "./KeyringNotice";
 import {
   Cowork,
+  type CoworkOpening,
   dropCowork,
   keepCowork,
   strandedCowork,
@@ -43,7 +58,6 @@ import { administers, type Overview } from "./organization";
 import { FirstBot } from "./FirstBot";
 import { NewBotCard } from "./NewBotCard";
 import {
-  type AccessTrouble,
   type Bot,
   type Core,
   type Listing,
@@ -88,7 +102,6 @@ import { waitsForModel } from "./state";
 const REFRESH_MS = 5_000;
 // How often the page asks which organizations were not told who opened a
 // registered bot.
-const ACCESS_TROUBLE_EVERY = 30_000;
 
 interface State {
   // The last list read, kept while later reads fail.
@@ -161,18 +174,14 @@ function Screens({ core }: { core: Core }) {
   // Whether the list of the menu shown is folded out under its row.
   const [folded, setFolded] = useState(false);
   // What the search asked Cowork and People to open.
-  const [opening, setOpening] = useState<{ id: string; comment?: string }>();
+  const [opening, setOpening] = useState<CoworkOpening>();
   const [member, setMember] = useState<{ id: string }>();
   // The screens kept open in the tab bar, besides the one shown.
   const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [undo, setUndo] = useState<Undoable>();
-  const [undoFailure, setUndoFailure] = useState<string>();
-  // The organization a personal bot just opened a registered bot of.
-  const [accessed, setAccessed] = useState<string>();
-  const [troubles, setTroubles] = useState<AccessTrouble[]>([]);
-  const [registrationEnded, setRegistrationEnded] = useState<{
-    organization: string;
+  const [undoFailure, setUndoFailure] = useState<{
     name: string;
+    reason: string;
   }>();
   const [state, setState] = useState<State>({ busy: true });
   const [attempt, setAttempt] = useState(0);
@@ -184,7 +193,7 @@ function Screens({ core }: { core: Core }) {
   // The times the person tried to unlock it, after each of which it is
   // read again at once.
   const [unlockTried, setUnlockTried] = useState(0);
-  const [accountFailure, setAccountFailure] = useState<string>();
+  const [accountFailure, setAccountFailure] = useState<AccountFailure>();
   // How this device was last disconnected, until the person signs in.
   const [disconnected, setDisconnected] = useState<"revoked" | "unreached">();
   // Who is signed in, absent until the core could read it.
@@ -383,9 +392,10 @@ function Screens({ core }: { core: Core }) {
         },
         (error: unknown) => {
           if (!current) return;
-          setAccountFailure(
-            t("shell.readSignInFailed", { reason: message(error, t) }),
-          );
+          setAccountFailure({
+            word: "shell.readSignInFailed",
+            reason: message(error, t),
+          });
           next = setTimeout(read, REFRESH_MS);
         },
       );
@@ -409,9 +419,7 @@ function Screens({ core }: { core: Core }) {
         },
         (error: unknown) => {
           if (!current) return;
-          setPersonFailure(
-            t("shell.readPersonFailed", { reason: message(error, t) }),
-          );
+          setPersonFailure(message(error, t));
           next = setTimeout(read, REFRESH_MS);
         },
       );
@@ -468,9 +476,10 @@ function Screens({ core }: { core: Core }) {
         setSignedIn(false);
       },
       (error: unknown) => {
-        setAccountFailure(
-          t("shell.signOutFailed", { reason: message(error, t) }),
-        );
+        setAccountFailure({
+          word: "shell.signOutFailed",
+          reason: message(error, t),
+        });
       },
     );
   };
@@ -485,9 +494,10 @@ function Screens({ core }: { core: Core }) {
         setSignedIn(false);
       },
       (error: unknown) => {
-        setAccountFailure(
-          t("shell.disconnectFailed", { reason: message(error, t) }),
-        );
+        setAccountFailure({
+          word: "shell.disconnectFailed",
+          reason: message(error, t),
+        });
       },
     );
   };
@@ -500,31 +510,6 @@ function Screens({ core }: { core: Core }) {
         setOpen(name);
       }),
     [onOpenBot],
-  );
-  const { onAccessNotice } = core;
-  useEffect(
-    () => onAccessNotice((organization) => setAccessed(organization)),
-    [onAccessNotice],
-  );
-  const { accessTrouble } = core;
-  useEffect(() => {
-    let live = true;
-    const read = () =>
-      void accessTrouble().then(
-        (found) => live && setTroubles(found),
-        () => {},
-      );
-    read();
-    const every = setInterval(read, ACCESS_TROUBLE_EVERY);
-    return () => {
-      live = false;
-      clearInterval(every);
-    };
-  }, [accessTrouble]);
-  const { onRegistrationEnded } = core;
-  useEffect(
-    () => onRegistrationEnded((ended) => setRegistrationEnded(ended)),
-    [onRegistrationEnded],
   );
   const { onOpenChat } = core;
   useEffect(
@@ -612,7 +597,7 @@ function Screens({ core }: { core: Core }) {
       section?: SettingsSection;
       newTab?: boolean;
       // The page the screen opens on.
-      opening?: { id: string; comment?: string };
+      opening?: CoworkOpening;
     } = { drill: true },
     kept = openTabs,
   ) => {
@@ -685,10 +670,15 @@ function Screens({ core }: { core: Core }) {
     w: closeShown,
     k: () => setCommandsOpen((now) => !now),
   });
+  // Shows Cowork and has it do one thing of its own.
+  const askCowork = (ask: Extract<CoworkOpening, { ask: unknown }>["ask"]) => {
+    enter({ space, menu: "cowork" }, { drill: true });
+    setOpening({ ask });
+  };
   // What the search finds besides the menus: the space's pages and,
   // in an organization, its people, read as the search opens.
   const [found, setFound] = useState<{
-    pages: { id: string; name: string }[];
+    pages: { id: string; name: string; above: string }[];
     people: { id: string; name: string }[];
   }>({ pages: [], people: [] });
   useEffect(() => {
@@ -699,12 +689,18 @@ function Screens({ core }: { core: Core }) {
       .tree()
       .then(
         (nodes) =>
-          nodes.filter(
-            (n) =>
-              n.type !== NodeType.NodeDrawer &&
-              !n.path.startsWith(`${TRASH}/`) &&
-              !n.path.startsWith(`${MEMORY}/`),
-          ),
+          nodes
+            .filter(
+              (n) =>
+                n.type !== NodeType.NodeDrawer &&
+                !n.path.startsWith(`${TRASH}/`) &&
+                !n.path.startsWith(`${MEMORY}/`),
+            )
+            .map((n) => ({
+              id: n.id,
+              name: n.name,
+              above: n.path.split("/").slice(0, -1).join(" / "),
+            })),
         () => [],
       );
     const people = org
@@ -730,7 +726,8 @@ function Screens({ core }: { core: Core }) {
       label: page.name,
       group: "pages",
       icon: <FileTextIcon />,
-      where: t("menu.cowork"),
+      // In Cowork a page is told apart by the one above it.
+      where: shownTab?.menu === "cowork" ? page.above : t("menu.cowork"),
       run: () => {
         enter({ space, menu: "cowork" }, { drill: true });
         setOpening({ id: page.id });
@@ -790,6 +787,23 @@ function Screens({ core }: { core: Core }) {
         run: () => enter({ space, menu }),
       };
     }),
+    ...(
+      [
+        ["home", "cowork.home", <HouseIcon />],
+        ["page", "cowork.ui.newPage", <FilePlusIcon />],
+        [NodeType.NodeChatRoom, "cowork.newRoom", <MessagesSquareIcon />],
+        [NodeType.NodeSchedule, "cowork.newSchedule", <CalendarIcon />],
+        [NodeType.NodeCanvas, "cowork.newCanvas", <PenToolIcon />],
+        ["trash", "cowork.trash", <Trash2Icon />],
+      ] as const
+    ).map(([ask, word, icon]): Command => ({
+      key: `cowork:${ask}`,
+      label: t(word),
+      group: "commands",
+      icon,
+      where: t("menu.cowork"),
+      run: () => askCowork(ask),
+    })),
     {
       key: "new",
       label: t("shell.newTab"),
@@ -817,7 +831,7 @@ function Screens({ core }: { core: Core }) {
     setUndo(undefined);
     setUndoFailure(undefined);
     core.start(name).then(retry, (error: unknown) => {
-      setUndoFailure(t("shell.undoFailed", { reason: message(error, t) }));
+      setUndoFailure({ name, reason: message(error, t) });
     });
   };
 
@@ -924,6 +938,42 @@ function Screens({ core }: { core: Core }) {
                       >
                         <PlusIcon aria-hidden />
                       </Button>
+                    ) : active === "cowork" ? (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={t("cowork.ui.newPage")}
+                          title={t("cowork.ui.newPage")}
+                          onClick={() => askCowork("top")}
+                        >
+                          <PlusIcon aria-hidden />
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={t("cowork.ui.more")}
+                              title={t("cowork.ui.more")}
+                            >
+                              <MoreHorizontalIcon aria-hidden />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-auto">
+                            <DropdownMenuItem
+                              onSelect={() => askCowork("home")}
+                            >
+                              {t("cowork.home")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() => askCowork("trash")}
+                            >
+                              {t("cowork.trash")}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </>
                     ) : active === "inbox" ? (
                       <Button
                         variant="ghost"
@@ -996,64 +1046,18 @@ function Screens({ core }: { core: Core }) {
               }
             >
               <UpdateNotice core={core} />
-              {accountFailure && (
-                <p role="alert" className="text-xs text-danger">
-                  {accountFailure}
-                </p>
-              )}
-              {personFailure && (
-                <p role="alert" className="text-xs text-danger">
-                  {personFailure}
-                </p>
-              )}
-              {undoFailure && (
-                <p role="alert" className="text-xs text-danger">
-                  {undoFailure}
-                </p>
-              )}
-              {accessed && (
-                <p role="status" className="text-xs text-muted-foreground">
-                  {t("shell.accessNotice", { organization: accessed })}{" "}
-                  <button
-                    type="button"
-                    className="underline-offset-4 hover:underline"
-                    onClick={() => setAccessed(undefined)}
-                  >
-                    {t("shell.accessNoticeDismiss")}
-                  </button>
-                </p>
-              )}
-              {troubles.map((trouble) => (
-                <p
-                  key={`${trouble.organization}/${trouble.name}`}
-                  role="alert"
-                  className="text-xs text-danger"
-                >
-                  {t(
-                    trouble.failures > 0
-                      ? "shell.accessTrouble"
-                      : "shell.accessTroubleFull",
-                    {
-                      organization: trouble.organization,
-                      name: trouble.name,
-                      failures: trouble.failures,
-                      error: trouble.error || "—",
-                    },
-                  )}
-                </p>
-              ))}
-              {registrationEnded && (
-                <p role="status" className="text-xs text-muted-foreground">
-                  {t("shell.registrationEnded", registrationEnded)}{" "}
-                  <button
-                    type="button"
-                    className="underline-offset-4 hover:underline"
-                    onClick={() => setRegistrationEnded(undefined)}
-                  >
-                    {t("shell.accessNoticeDismiss")}
-                  </button>
-                </p>
-              )}
+              <AppNotices
+                core={core}
+                space={space}
+                organizations={orgNames}
+                account={accountFailure}
+                dismissAccount={() => setAccountFailure(undefined)}
+                personFailure={personFailure}
+                personSaid={shown === "cowork"}
+                undo={undoFailure}
+                dismissUndo={() => setUndoFailure(undefined)}
+                keyringLocked={keyringLocked}
+              />
               {signingIn ? (
                 <SignIn
                   core={core}
@@ -1140,7 +1144,7 @@ function Screens({ core }: { core: Core }) {
                   opening={opening}
                   openLink={core.openLink}
                   account={person?.id}
-                  accountFailure={personFailure}
+                  accountFailure={personFailure && t("shell.readPersonFailed")}
                   readAccount={() => setPersonAsked((n) => n + 1)}
                 />
               ) : shown === "home" && org && joined ? (
@@ -1239,6 +1243,7 @@ function Screens({ core }: { core: Core }) {
                 commands={commands}
                 open={commandsOpen}
                 setOpen={setCommandsOpen}
+                cowork={shownTab?.menu === "cowork"}
               />
               {undo && <Toast done={undo} undo={takeBack} dismiss={dismiss} />}
               <UnsavedDialog

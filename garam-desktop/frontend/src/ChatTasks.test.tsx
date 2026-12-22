@@ -166,7 +166,9 @@ test("makes a personal task from a message, naming the message as its origin", a
   );
   expect(keepDraft).toHaveBeenCalled();
   expect(
-    await screen.findByRole("button", { name: /Ship the notes.*Your turn/ }),
+    await screen.findByRole("button", {
+      name: /Ship the notes.*Your turn.*Assigned to/,
+    }),
   ).toBeDefined();
 });
 

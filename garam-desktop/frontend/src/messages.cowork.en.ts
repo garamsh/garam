@@ -1,8 +1,6 @@
 // The words of Cowork, in English. Merged into `en` in messages.en.ts.
 export const coworkEn = {
   "menu.cowork": "Cowork",
-  "cowork.storedOnPc": "Stored on this PC",
-  "cowork.storedOnServer": "Stored on {organization} server",
   "cowork.pinned": "Pinned",
   "cowork.pin": "Pin",
   "cowork.unpin": "Unpin",
@@ -12,8 +10,8 @@ export const coworkEn = {
   "cowork.save": "Save",
   "cowork.cancel": "Cancel",
   "cowork.saved": "Saved",
-  "cowork.memory": "Bot memory",
   "cowork.trash": "Trash",
+  "cowork.home": "Home",
   "cowork.mySchedule": "My schedule",
   "cowork.myTodos": "My to-dos",
   "cowork.noSchedule": "Nothing scheduled",
@@ -24,9 +22,9 @@ export const coworkEn = {
   "cowork.column.status": "Status",
   "cowork.column.due": "Due",
   "cowork.status.planned": "Planned",
-  "cowork.status.doing": "Doing",
+  "cowork.status.doing": "In progress",
   "cowork.status.waiting": "Waiting",
-  "cowork.status.review": "In review",
+  "cowork.status.review": "Needs review",
   "cowork.saveStale":
     "This changed while you were editing. Check what it says now and make your change again.",
   "cowork.status.done": "Done",
@@ -56,8 +54,6 @@ export const coworkEn = {
   "cowork.purgeAsk": "Delete {name} for good?",
   "cowork.purgeDetail":
     "It and what it holds are deleted with their history. This cannot be undone.",
-  "cowork.memoryEmpty": "No bot has kept a memory here yet",
-  "cowork.memoryOrg": "A bot’s memory is read by the bot and its owner.",
   "cowork.fileOf": "{type}, {size}",
   "cowork.noFile": "No file yet",
   "cowork.readFailed": "Couldn’t read the Cowork: {reason}",
@@ -125,8 +121,6 @@ export const coworkEn = {
     "A bot signed in with a subscription is not woken when a meeting starts.",
   "cowork.shareCopy":
     "A copy of this page is kept on garam.sh while it is shared, and this PC keeps it in step while garam is open. Stop sharing it with everyone and the copy is deleted.",
-  "cowork.shareOrg":
-    "What people and bots you share this page with may do follows the role you give them.",
   "cowork.shareUsage": "Your shared pages hold {used} of {limit}.",
   "cowork.shareSynced": "Last in step {at}.",
   "cowork.publish": "Publish",
@@ -159,10 +153,9 @@ export const coworkEn = {
   "cowork.askSend": "Send",
   "cowork.asked": "Sent to {name}.",
   "cowork.untitled": "Untitled",
-  "cowork.newOther": "New room, schedule or canvas",
   "cowork.newRoom": "New chat room",
+  "cowork.newSchedule": "New schedule",
   "cowork.newCanvas": "New canvas",
-  "cowork.search": "Search",
   "cowork.copyOf": "{name} (copy)",
   "cowork.movedToTrash": "Moved “{name}” to trash.",
   "cowork.unlock": "Unlock keyring",
@@ -180,4 +173,8 @@ export const coworkEn = {
   "cowork.setAsideComments": "Move it aside and start over",
   "cowork.setAsideCommentsNote":
     "The comments file that does not open is renamed, not deleted, and a new one is started. The comments in it are no longer shown. The page, its sharing and the comments on the shared copy stay as they are.",
+  "cowork.prop.status": "Status",
+  "cowork.prop.assignee": "Assignee",
+  "cowork.prop.due": "Due",
+  "cowork.builtin": "This property is on every page and cannot be changed.",
 } as const;

@@ -141,6 +141,18 @@ func (s *Store) Page(_ context.Context, id string) (document.CoworkPage, error) 
 	return s.coworkPage(p, true), nil
 }
 
+// PageNode answers the page id as a node, one without a title among
+// them, which no path names.
+func (s *Store) PageNode(_ context.Context, id string) (document.Node, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, err := s.pageByID(id)
+	if err != nil {
+		return document.Node{}, err
+	}
+	return s.nodeOf(p), nil
+}
+
 // keepPage keeps p as its next version, made by cause.
 func (s *Store) keepPage(editor, cause string, p page.Page) (document.CoworkPage, error) {
 	p.Editor = editor

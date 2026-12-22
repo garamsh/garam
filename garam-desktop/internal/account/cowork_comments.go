@@ -28,6 +28,8 @@ func commentRefusal(resp *http.Response, body []byte) error {
 
 // ListComments reads one page of the conversations q picks.
 func (c *Client) ListComments(ctx context.Context, on document.CommentedPage, q document.CommentQuery) (document.CommentList, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.CommentList{}, err
@@ -80,6 +82,8 @@ func (c *Client) ListComments(ctx context.Context, on document.CommentedPage, q 
 
 // AddComment comments on the page as the person.
 func (c *Client) AddComment(ctx context.Context, on document.CommentedPage, draft document.CommentDraft) (document.Comment, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.Comment{}, err
@@ -123,6 +127,8 @@ func (c *Client) AddComment(ctx context.Context, on document.CommentedPage, draf
 // ChangeComment changes a comment's words, or resolves or reopens its
 // conversation.
 func (c *Client) ChangeComment(ctx context.Context, on document.CommentedPage, id string, change document.CommentChange) (document.Comment, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.Comment{}, err
@@ -162,6 +168,8 @@ func (c *Client) ChangeComment(ctx context.Context, on document.CommentedPage, i
 
 // DeleteComment deletes a comment.
 func (c *Client) DeleteComment(ctx context.Context, on document.CommentedPage, id string) error {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return err

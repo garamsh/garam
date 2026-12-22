@@ -3,6 +3,8 @@ package app_test
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -12,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
@@ -25,6 +28,15 @@ const bob = "grn:acme:iam:user/bob"
 type failingHome struct {
 	*disk.Store
 	err error
+	// going runs while the store is told that a copy is gone.
+	going func()
+}
+
+func (f *failingHome) CopyGone(ctx context.Context, page string) error {
+	if f.going != nil {
+		f.going()
+	}
+	return f.Store.CopyGone(ctx, page)
 }
 
 func (f *failingHome) BringHome(ctx context.Context, page, body string, threads []document.CopiedThread) error {
@@ -71,6 +83,17 @@ func (d *desk) start(t *testing.T) {
 
 func (d *desk) on() document.CommentedPage { return document.CommentedPage{Page: d.page.ID} }
 
+// mine and theirs are the page as a caller names it for a conversation
+// this PC alone holds, and for one of the copy.
+func (d *desk) mine() document.CommentedPage   { return d.side(true) }
+func (d *desk) theirs() document.CommentedPage { return d.side(false) }
+
+func (d *desk) side(unshared bool) document.CommentedPage {
+	on := d.on()
+	on.Unshared = &unshared
+	return on
+}
+
 func (d *desk) share(t *testing.T) document.PageSharing {
 	t.Helper()
 	out, err := d.shares.SetCoworkShares(t.Context(), d.page.ID, []document.ShareDraft{{Recipient: bob}})
@@ -86,7 +109,11 @@ func (d *desk) unshare(t *testing.T) error {
 
 func (d *desk) add(t *testing.T, draft document.CommentDraft) document.Comment {
 	t.Helper()
-	out, err := d.comments.AddCoworkComment(t.Context(), d.on(), draft)
+	on := d.on()
+	if draft.Thread != "" {
+		on = d.mine()
+	}
+	out, err := d.comments.AddCoworkComment(t.Context(), on, draft)
 	require.NoError(t, err)
 	return out
 }
@@ -163,17 +190,20 @@ func TestEndingAShareBringsEveryConversationHome(t *testing.T) {
 
 func TestAPlaceFromTheCopyIsCarriedToThePCsBody(t *testing.T) {
 	d := talk(t)
-	// The recipient wrote before the words and this PC has not synced.
-	d.platform.write(d.page.ID, "Early: The pelican lands at dawn.")
-	list := d.platform.said[d.page.ID][0].Thread.Place
-	*list.Start, *list.End = 11, 18
+	// Both wrote since the last sync: the recipient after the words, the
+	// owner before them.
+	body := "Mine.\nThe pelican lands at dawn."
+	_, err := d.home.ChangePage(t.Context(), participant.OwnerID, d.page.ID,
+		document.CoworkPageEdit{Body: &body, Version: d.page.Version})
+	require.NoError(t, err)
+	d.platform.write(d.page.ID, "The pelican lands at dawn.\nBob's.")
 
 	require.NoError(t, d.unshare(t))
 
 	got, err := d.home.Conversations(t.Context(), d.page.ID, document.CommentQuery{})
 	require.NoError(t, err)
-	assert.Equal(t, 4, *got.Threads[0].Place.Start)
-	assert.Equal(t, 11, *got.Threads[0].Place.End)
+	assert.Equal(t, 10, *got.Threads[0].Place.Start)
+	assert.Equal(t, 17, *got.Threads[0].Place.End)
 }
 
 func TestAShareThatDoesNotEndKeepsEveryConversation(t *testing.T) {
@@ -262,7 +292,7 @@ func TestCommentsMadeBeforeSharingNeverLeaveThePC(t *testing.T) {
 	// The conversation begun before stays on this PC while shared too.
 	d.add(t, document.CommentDraft{Body: "SECRET-later", Thread: mine.ID})
 	body := "SECRET-edit"
-	_, err := d.comments.ChangeCoworkComment(t.Context(), d.on(), mine.ID, document.CommentChange{Body: &body})
+	_, err := d.comments.ChangeCoworkComment(t.Context(), d.mine(), mine.ID, document.CommentChange{Body: &body})
 	require.NoError(t, err)
 	d.add(t, document.CommentDraft{Body: "for bob"})
 	require.NoError(t, d.shares.SyncCoworkShares(t.Context()))
@@ -282,28 +312,293 @@ func TestCommentsMadeBeforeSharingNeverLeaveThePC(t *testing.T) {
 	assert.NotContains(t, all, "SECRET")
 }
 
-func TestAPageWithoutATitleKeepsItsCopy(t *testing.T) {
-	d := talk(t)
-	untitled := ""
-	_, err := d.home.ChangePage(t.Context(), participant.OwnerID, d.page.ID,
+func TestAPageWithoutATitleIsSharedSyncedAndTakenBack(t *testing.T) {
+	d := newDesk(t, "body")
+	untitled, body := "", "written untitled"
+	p, err := d.home.ChangePage(t.Context(), participant.OwnerID, d.page.ID,
 		document.CoworkPageEdit{Title: &untitled, Version: d.page.Version})
 	require.NoError(t, err)
 
+	d.share(t)
+	_, err = d.home.ChangePage(t.Context(), participant.OwnerID, d.page.ID,
+		document.CoworkPageEdit{Body: &body, Version: p.Version})
+	require.NoError(t, err)
 	require.NoError(t, d.shares.SyncCoworkShares(t.Context()))
 
-	assert.Equal(t, everything, d.onPlatform())
+	assert.Equal(t, body, d.platform.copies[d.page.ID].Body)
+	assert.Equal(t, "Untitled", d.platform.copies[d.page.ID].Name)
+	d.platform.write(d.page.ID, "written untitled, then by bob")
+	require.NoError(t, d.unshare(t))
+	assert.Empty(t, d.platform.copies)
+	got, err := d.home.Page(t.Context(), d.page.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "written untitled, then by bob", *got.Body)
 }
 
-func TestAServerWithoutConversationsStillLetsAShareEnd(t *testing.T) {
+func TestAServerWithoutConversationsKeepsTheCopy(t *testing.T) {
+	answers := map[string]func(d *desk){
+		"no route":    func(d *desk) { d.platform.before = failsOn("list", document.ErrUnsupported) },
+		"no list yet": func(d *desk) { d.platform.flat = true },
+	}
+	for name, old := range answers {
+		t.Run(name, func(t *testing.T) {
+			d := newDesk(t, "body")
+			d.share(t)
+			d.platform.copies[d.page.ID].Comments = []document.Comment{{ID: "c1", Author: bob, Body: "old"}}
+			old(d)
+
+			err := d.unshare(t)
+
+			assert.True(t, document.Coded(err, "cowork.comments_not_home"), "%v", err)
+			assert.Contains(t, d.platform.copies, d.page.ID)
+			assert.NotContains(t, strings.Join(d.platform.sent, "\n"), "delete[")
+		})
+	}
+}
+
+// A comment written before sharing is deleted while the page is shared,
+// and then saved from an editor, or replied to from a box, that was
+// still open.
+func TestWordsForADeletedCommentOfThisPCNeverLeaveIt(t *testing.T) {
+	d := newDesk(t, "body")
+	mine := d.add(t, document.CommentDraft{Body: "SECRET-first"})
+	d.share(t)
+	bobs := d.platform.say(d.page.ID, "", bob, "theirs", nil)
+	require.NoError(t, d.comments.DeleteCoworkComment(t.Context(), d.mine(), mine.ID))
+
+	body := "SECRET-stale"
+	unknown := func(err error) {
+		t.Helper()
+		assert.ErrorIs(t, err, document.ErrUnknownComment)
+	}
+	for _, on := range []document.CommentedPage{d.mine(), d.on()} {
+		_, err := d.comments.ChangeCoworkComment(t.Context(), on, mine.ID, document.CommentChange{Body: &body})
+		unknown(err)
+		_, err = d.comments.AddCoworkComment(t.Context(), on, document.CommentDraft{Body: body, Thread: mine.ID})
+		unknown(err)
+		unknown(d.comments.DeleteCoworkComment(t.Context(), on, mine.ID))
+		_, err = d.comments.CoworkComments(t.Context(), on, document.CommentQuery{Thread: mine.ID})
+		unknown(err)
+	}
+
+	assert.NotContains(t, strings.Join(d.platform.sent, "\n"), "SECRET")
+	// The control: a comment of the copy, stated as one, is written there.
+	said := "to bob"
+	_, err := d.comments.ChangeCoworkComment(t.Context(), d.theirs(), bobs.ID, document.CommentChange{Body: &said})
+	require.NoError(t, err)
+	_, err = d.comments.AddCoworkComment(t.Context(), d.theirs(), document.CommentDraft{Body: said, Thread: bobs.ID})
+	require.NoError(t, err)
+	assert.Contains(t, strings.Join(d.platform.sent, "\n"), said)
+}
+
+func TestASideThatIsNotSoIsRefused(t *testing.T) {
+	d := newDesk(t, "body")
+	mine := d.add(t, document.CommentDraft{Body: "SECRET"})
+	d.share(t)
+	bobs := d.platform.say(d.page.ID, "", bob, "theirs", nil)
+
+	body := "SECRET-edit"
+	_, err := d.comments.ChangeCoworkComment(t.Context(), d.theirs(), mine.ID, document.CommentChange{Body: &body})
+	assert.ErrorIs(t, err, document.ErrUnknownComment, "this PC's, stated as the copy's")
+	_, err = d.comments.ChangeCoworkComment(t.Context(), d.mine(), bobs.ID, document.CommentChange{Body: &body})
+	assert.ErrorIs(t, err, document.ErrUnknownComment, "the copy's, stated as this PC's")
+	_, err = d.comments.AddCoworkComment(t.Context(), d.mine(), document.CommentDraft{Body: body})
+	assert.ErrorIs(t, err, document.ErrUnknownComment, "a new one of a page no longer this PC's alone")
+	assert.NotContains(t, strings.Join(d.platform.sent, "\n"), "SECRET")
+}
+
+func TestAServerThatStopsAnsweringHoldsUpNoOtherPage(t *testing.T) {
 	d := newDesk(t, "body")
 	d.share(t)
-	d.platform.copies[d.page.ID].Comments = []document.Comment{{ID: "c1", Author: bob, Body: "old", At: time.Now()}}
-	d.platform.before = failsOn("list", document.ErrUnsupported)
+	other, err := d.home.CreatePage(t.Context(), participant.OwnerID, "", "")
+	require.NoError(t, err)
+	stuck, release := make(chan struct{}), make(chan struct{})
+	d.platform.before = func(call string) error {
+		if call == "read" {
+			close(stuck)
+			<-release
+		}
+		return nil
+	}
+	synced := make(chan error)
+	go func() { synced <- d.shares.SyncCoworkShares(t.Context()) }()
+	<-stuck
+
+	added := make(chan error)
+	go func() {
+		_, err := d.comments.AddCoworkComment(t.Context(),
+			document.CommentedPage{Page: other.ID}, document.CommentDraft{Body: "meanwhile"})
+		added <- err
+	}()
+
+	select {
+	case err := <-added:
+		assert.NoError(t, err)
+	case <-time.After(5 * time.Second):
+		t.Error("the comment waited on another page's server call")
+		defer func() { <-added }()
+	}
+	close(release)
+	require.NoError(t, <-synced)
+}
+
+// Nothing else is done on a page while the store takes in that its copy
+// is gone.
+func TestACopyFoundGoneIsTakenInWithThePageHeld(t *testing.T) {
+	d := newDesk(t, "body")
+	d.share(t)
+	delete(d.platform.copies, d.page.ID)
+	added := make(chan error)
+	ran := false
+	d.home.going = func() {
+		ran = true
+		go func() {
+			_, err := d.comments.AddCoworkComment(t.Context(), d.on(), document.CommentDraft{Body: "meanwhile"})
+			added <- err
+		}()
+		select {
+		case <-added:
+			t.Error("a comment was made while the share was ending")
+			go func() { added <- nil }()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+
+	_, err := d.shares.CoworkSharing(t.Context(), d.page.ID)
+
+	require.NoError(t, err)
+	require.True(t, ran)
+	require.NoError(t, <-added)
+}
+
+func TestDamagedCommentsStopNeitherTheBodyNorTheRecipientsLoss(t *testing.T) {
+	d := talk(t)
+	file := d.commentsFile(t)
+	require.NoError(t, os.WriteFile(file, []byte("damaged"), 0o600))
+	d.start(t)
+	d.platform.write(d.page.ID, "by bob")
+
+	require.NoError(t, d.shares.SyncCoworkShares(t.Context()))
+
+	got, err := d.home.Page(t.Context(), d.page.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "by bob", *got.Body)
+	err = d.unshare(t)
+	assert.True(t, document.Coded(err, "cowork.comments_not_home"), "%v", err)
+	assert.Empty(t, d.platform.shares[d.page.ID], "no one else reads it")
+	assert.Equal(t, everything, d.onPlatform(), "the copy is kept")
+	left, err := os.ReadFile(file)
+	require.NoError(t, err)
+	assert.Equal(t, "damaged", string(left))
+}
+
+// commentsFile is where the page's comments are kept.
+func (d *desk) commentsFile(t *testing.T) string {
+	t.Helper()
+	var found []string
+	require.NoError(t, filepath.WalkDir(d.root, func(path string, e fs.DirEntry, err error) error {
+		if err == nil && !e.IsDir() && strings.Contains(e.Name(), "comments") {
+			found = append(found, path)
+		}
+		return err
+	}))
+	require.Len(t, found, 1)
+	return found[0]
+}
+
+// The recipients are gone before anything is read, so nothing is said
+// on the copy while it comes home, and its body's last words come too.
+func TestEndingAShareTakesItFromTheRecipientsFirst(t *testing.T) {
+	d := talk(t)
+	d.platform.write(d.page.ID, "The pelican lands at dusk.")
+	var calls []string
+	d.platform.before = func(call string) error {
+		calls = append(calls, call)
+		return nil
+	}
 
 	require.NoError(t, d.unshare(t))
 
-	assert.Empty(t, d.platform.copies)
-	assert.Equal(t, []string{"old"}, d.kept(t))
+	require.NotEmpty(t, calls)
+	assert.Equal(t, "share", calls[0])
+	assert.Equal(t, "delete", calls[len(calls)-1])
+	got, err := d.home.Page(t.Context(), d.page.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "The pelican lands at dusk.", *got.Body)
+}
+
+func TestAShareWhoseRecipientsStayIsLeftAsItWas(t *testing.T) {
+	d := talk(t)
+	d.platform.before = failsOn("share", errors.New("stopped here"))
+
+	require.Error(t, d.unshare(t))
+
+	assert.Len(t, d.platform.shares[d.page.ID], 1)
+	assert.Equal(t, everything, d.onPlatform())
+	assert.NotContains(t, strings.Join(d.platform.sent, "\n"), "delete[")
+}
+
+func TestAnotherAccountLeavesASharedPageAlone(t *testing.T) {
+	stranger := account.Person{ID: "grn:user:other", Name: "other"}
+	for name, gone := range map[string]bool{"the copy is there": false, "the copy is gone": true} {
+		t.Run(name, func(t *testing.T) {
+			d := talk(t)
+			d.platform.who = stranger
+			if gone {
+				delete(d.platform.copies, d.page.ID)
+			}
+			before := len(d.platform.sent)
+			other := func(err error) {
+				t.Helper()
+				assert.True(t, document.Coded(err, "cowork.other_account"), "%v", err)
+				var coded interface{ Params() map[string]string }
+				if errors.As(err, &coded) {
+					assert.Equal(t, "me", coded.Params()["account"])
+				}
+			}
+
+			other(d.shares.SyncCoworkShares(t.Context()))
+			other(d.unshare(t))
+			_, err := d.shares.CoworkSharing(t.Context(), d.page.ID)
+			other(err)
+			_, err = d.comments.AddCoworkComment(t.Context(), d.on(), document.CommentDraft{Body: "words"})
+			other(err)
+			_, err = d.comments.CoworkComments(t.Context(), d.on(), document.CommentQuery{})
+			other(err)
+
+			assert.Len(t, d.platform.sent, before, "the copy is not reached for")
+			states, err := d.home.Shares().Shared(t.Context())
+			require.NoError(t, err)
+			assert.Len(t, states, 1)
+		})
+	}
+}
+
+func TestAShareKeptWithoutAnAccountTakesTheOneThatReadsTheCopy(t *testing.T) {
+	d := talk(t)
+	forget := func() {
+		states, err := d.home.Shares().Shared(t.Context())
+		require.NoError(t, err)
+		state := states[d.page.ID]
+		state.Account, state.AccountName = "", ""
+		require.NoError(t, d.home.Shares().Keep(t.Context(), d.page.ID, state))
+	}
+	account := func() string {
+		states, err := d.home.Shares().Shared(t.Context())
+		require.NoError(t, err)
+		require.Contains(t, states, d.page.ID)
+		return states[d.page.ID].Account
+	}
+
+	forget()
+	d.platform.who.ID = "grn:user:other"
+	err := d.shares.SyncCoworkShares(t.Context())
+	assert.True(t, document.Coded(err, "cowork.copy_missing"), "%v", err)
+	assert.Empty(t, account(), "and the page stays shared")
+
+	d.platform.who = owner
+	require.NoError(t, d.shares.SyncCoworkShares(t.Context()))
+	assert.Equal(t, owner.ID, account())
 }
 
 func TestAPlaceFollowsARecipientsMergedEdit(t *testing.T) {

@@ -37,12 +37,17 @@ type platformCopies struct {
 	// before is asked ahead of each call by its name, and an error it
 	// answers is the call's.
 	before func(call string) error
+	// flat answers a list with no conversations, as a server before them.
+	flat bool
+	// who is signed in; the copies are the owner's alone.
+	who account.Person
 }
 
 func newPlatformCopies() *platformCopies {
 	return &platformCopies{
 		copies: map[string]*document.SharedCopy{}, shares: map[string][]document.ShareDraft{},
 		said: map[string][]document.CopiedThread{}, revisions: map[string]int64{},
+		who: owner,
 	}
 }
 
@@ -58,6 +63,8 @@ func (p *platformCopies) call(name string, sent ...any) error {
 	}
 	return nil
 }
+
+var owner = account.Person{ID: "grn:user:owner", Name: "me"}
 
 var errNoCopy = errorx.New(errorx.KindNotFound, "this page is not shared")
 
@@ -75,9 +82,13 @@ func (p *platformCopies) SharedCopy(_ context.Context, source string) (document.
 		return document.SharedCopy{}, err
 	}
 	c, ok := p.copies[source]
-	if !ok {
+	if !ok || p.who.ID != owner.ID {
 		return document.SharedCopy{}, errNoCopy
 	}
+	return p.copyOf(source, c), nil
+}
+
+func (p *platformCopies) copyOf(source string, c *document.SharedCopy) document.SharedCopy {
 	out := *c
 	out.CommentsState = &document.CommentsState{Revision: p.revisions[source]}
 	for _, t := range p.said[source] {
@@ -88,7 +99,7 @@ func (p *platformCopies) SharedCopy(_ context.Context, source string) (document.
 	for _, d := range p.shares[source] {
 		out.Shares = append(out.Shares, document.Share{Recipient: d.Recipient, Role: d.Role})
 	}
-	return out, nil
+	return out
 }
 
 func (p *platformCopies) PutSharedCopy(_ context.Context, source, name, body string, version int) (document.SharedCopy, error) {
@@ -136,13 +147,13 @@ func (p *platformCopies) SetSharedCopyShares(_ context.Context, source string, s
 		return document.SharedCopy{}, err
 	}
 	p.shares[source] = shares
-	return p.SharedCopy(context.Background(), source)
+	return p.copyOf(source, p.copies[source]), nil
 }
 
 func (p *platformCopies) CommentSharedCopy(context.Context, string, string) error { return nil }
 
-func (p *platformCopies) Me(context.Context) (account.Person, error) {
-	return account.Person{ID: "grn:user:owner"}, nil
+func (p *platformCopies) Who(context.Context) (account.Person, error) {
+	return p.who, nil
 }
 
 // say puts a comment on the copy, in the thread named or in a new one.
@@ -183,6 +194,9 @@ func (p *platformCopies) ListComments(_ context.Context, on document.CommentedPa
 		if q.Thread == t.Thread.ID || q.Thread == "" && (t.Thread.First.Resolved != nil) == q.Resolved {
 			picked = append(picked, t)
 		}
+	}
+	if p.flat {
+		return document.CommentList{Version: c.Version}, nil
 	}
 	at, _ := strconv.Atoi(q.After)
 	n := len(picked)

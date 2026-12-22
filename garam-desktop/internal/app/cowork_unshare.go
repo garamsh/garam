@@ -9,10 +9,10 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// Ending a page's last share deletes its copy and the conversations on
-// it, so this PC reads them and keeps them first (ADR-0379 decision 8).
-// Each step leaves them in one place at least, and done again it keeps
-// none twice.
+// Ending a page's last share takes it from its recipients, brings what
+// they left on the copy to this PC, and only then deletes the copy
+// (ADR-0379 decision 8). Each step leaves every conversation in one
+// place at least, and done again it keeps none twice.
 
 // unshareTries is how often a copy that is being written on is read
 // before the share is left for the person to end again.
@@ -21,14 +21,24 @@ const unshareTries = 5
 // errCopyMoved says the copy changed while its conversations were read.
 var errCopyMoved = errors.New("the shared page changed while it was read")
 
-// unshare brings the conversations of the page's copy home, and only
-// then deletes the copy. Where it fails the copy and the sharing stay.
-func (s *CoworkShareService) unshare(ctx context.Context, id string) error {
-	err := s.bringHome(ctx, id)
+// unshare ends the sharing of the page id, recorded as state where it
+// is shared. Where it fails after the recipients are gone, the copy and
+// the record of it stay. The page is held, and the account is the
+// sharer's.
+func (s *CoworkShareService) unshare(ctx context.Context, id string, state document.ShareState, shared bool) error {
+	_, err := s.copies.SetSharedCopyShares(ctx, id, nil)
+	if errorx.KindOf(err) == errorx.KindNotFound {
+		return s.gone(ctx, id)
+	}
+	if err != nil {
+		return err
+	}
+	err = s.bringHome(ctx, id, state, shared)
 	// Signed out, the screen asks for the sign-in, not for a retry.
 	if err != nil && errorx.KindOf(err) != errorx.KindUnauthenticated {
 		return errorx.WrapWithCode(err, "cowork.comments_not_home",
-			"the page stays shared: its comments did not all come to this PC", nil, errorx.KindFailedPrecondition)
+			"no one else reads the page now, but its comments did not all come to this PC", nil,
+			errorx.KindFailedPrecondition)
 	}
 	if err != nil {
 		return err
@@ -36,7 +46,7 @@ func (s *CoworkShareService) unshare(ctx context.Context, id string) error {
 	return s.gone(ctx, id)
 }
 
-// gone keeps that the page has no copy any more.
+// gone keeps that the page has no copy any more. The page is held.
 func (s *CoworkShareService) gone(ctx context.Context, id string) error {
 	if err := s.own.CopyGone(ctx, id); err != nil {
 		return err
@@ -44,9 +54,10 @@ func (s *CoworkShareService) gone(ctx context.Context, id string) error {
 	return s.states.Forget(ctx, id)
 }
 
-// bringHome keeps the copy's conversations on this PC and deletes the
-// copy, reading again where it was written on meanwhile.
-func (s *CoworkShareService) bringHome(ctx context.Context, id string) error {
+// bringHome takes in the copy's last words, keeps its conversations on
+// this PC and deletes the copy, reading again where it was written on
+// meanwhile.
+func (s *CoworkShareService) bringHome(ctx context.Context, id string, state document.ShareState, shared bool) error {
 	for range unshareTries {
 		c, err := s.copies.SharedCopy(ctx, id)
 		if errorx.KindOf(err) == errorx.KindNotFound {
@@ -54,6 +65,18 @@ func (s *CoworkShareService) bringHome(ctx context.Context, id string) error {
 		}
 		if err != nil {
 			return err
+		}
+		if shared {
+			n, err := s.pages.PageNode(ctx, id)
+			if err != nil {
+				return err
+			}
+			if _, state, err = s.takeIn(ctx, n, state, c); err != nil {
+				return err
+			}
+			if err := s.states.Keep(ctx, id, state); err != nil {
+				return err
+			}
 		}
 		threads, revision, err := s.copied(ctx, c)
 		if errors.Is(err, errCopyMoved) {
@@ -65,7 +88,7 @@ func (s *CoworkShareService) bringHome(ctx context.Context, id string) error {
 		if err := s.own.BringHome(ctx, id, c.Body, threads); err != nil {
 			return err
 		}
-		err = s.copies.DeleteSharedCopy(ctx, id, revision)
+		err = s.copies.DeleteSharedCopy(ctx, id, &revision)
 		if !errors.Is(err, document.ErrCopyComments) {
 			return err
 		}
@@ -74,8 +97,9 @@ func (s *CoworkShareService) bringHome(ctx context.Context, id string) error {
 }
 
 // copied reads every conversation on the copy c, open and resolved, and
-// the revision they were read at, nil from a server that keeps none.
-func (s *CoworkShareService) copied(ctx context.Context, c document.SharedCopy) ([]document.CopiedThread, *int64, error) {
+// the revision they were read at. A server that keeps no conversations
+// is ErrUnsupported: its copy is not deleted.
+func (s *CoworkShareService) copied(ctx context.Context, c document.SharedCopy) ([]document.CopiedThread, int64, error) {
 	on := document.CommentedPage{Page: c.Source}
 	var threads []document.CommentThread
 	var revision *int64
@@ -83,23 +107,17 @@ func (s *CoworkShareService) copied(ctx context.Context, c document.SharedCopy) 
 		q := document.CommentQuery{Resolved: resolved}
 		for {
 			list, err := s.copies.ListComments(ctx, on, q)
-			// A server from before conversations has the copy's comments
-			// alone, which the copy itself answers.
-			if document.Coded(err, document.CodeUnsupported) || err == nil && list.Threads == nil && len(c.Comments) > 0 {
-				out := flat(c.Comments)
-				return out, nil, s.ownAuthor(ctx, out)
-			}
 			if err != nil {
-				return nil, nil, err
+				return nil, 0, err
 			}
 			if list.Threads == nil {
-				return nil, nil, nil
+				return nil, 0, document.ErrUnsupported
 			}
 			if revision == nil {
 				revision = &list.Revision
 			}
 			if list.Version != 0 && list.Version != c.Version {
-				return nil, nil, errCopyMoved
+				return nil, 0, errCopyMoved
 			}
 			threads = append(threads, list.Threads...)
 			if q.After = list.Next; q.After == "" {
@@ -114,10 +132,10 @@ func (s *CoworkShareService) copied(ctx context.Context, c document.SharedCopy) 
 		for {
 			list, err := s.copies.ListComments(ctx, on, q)
 			if document.Coded(err, document.CodeUnknownComment) {
-				return nil, nil, errCopyMoved
+				return nil, 0, errCopyMoved
 			}
 			if err != nil {
-				return nil, nil, err
+				return nil, 0, err
 			}
 			copied.Comments = append(copied.Comments, list.Comments...)
 			if q.After = list.Next; q.After == "" {
@@ -126,20 +144,7 @@ func (s *CoworkShareService) copied(ctx context.Context, c document.SharedCopy) 
 		}
 		out = append(out, copied)
 	}
-	return out, revision, s.ownAuthor(ctx, out)
-}
-
-// flat makes each comment of a server without conversations one of its
-// own, about the page as a whole.
-func flat(comments []document.Comment) []document.CopiedThread {
-	out := make([]document.CopiedThread, 0, len(comments))
-	for _, m := range comments {
-		out = append(out, document.CopiedThread{
-			Thread:   document.CommentThread{ID: m.ID, First: m, Count: 1, LastAt: m.At},
-			Comments: []document.Comment{m},
-		})
-	}
-	return out
+	return out, *revision, s.ownAuthor(ctx, out)
 }
 
 // ownAuthor writes what the person said on the copy as the owner of the
@@ -148,7 +153,7 @@ func (s *CoworkShareService) ownAuthor(ctx context.Context, threads []document.C
 	if len(threads) == 0 {
 		return nil
 	}
-	me, err := s.copies.Me(ctx)
+	me, err := s.copies.Who(ctx)
 	if err != nil {
 		return err
 	}

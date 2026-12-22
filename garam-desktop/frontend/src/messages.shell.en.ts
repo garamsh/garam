@@ -227,7 +227,9 @@ export const shellEn = {
   "error.cowork.place_gone": "The page no longer holds those words there. Read it again.",
   "error.cowork.place_repeated": "Those words appear more than once. Say which you mean.",
   "error.cowork.copy_comments": "Something new was said on the shared page. Try again.",
-  "error.cowork.comments_not_home": "The page stays shared: its comments could not all be saved to this PC. Try again.",
+  "error.cowork.comments_not_home": "No one else can read the page now, but its comments could not all be saved to this PC. Try again.",
+  "error.cowork.copy_missing": "This account has no shared copy of the page. Sign in with the account that shared it.",
+  "error.cowork.other_account": "Another account shared this page. Sign in as {account}.",
   "error.document.author":
     "Only a participant of this PC can write a document. Sign in as one, then try again.",
   "error.document.unknown": "There is no such document.",

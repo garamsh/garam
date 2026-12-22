@@ -16,9 +16,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as document$0 from "../document/models.js";
 
 /**
- * AddCoworkComment comments as the person: a reply goes where its
- * conversation is, and a new conversation on a shared page goes on its
- * copy.
+ * AddCoworkComment comments as the person: a reply goes where on says
+ * its conversation is, and a new conversation on a shared page goes on
+ * its copy.
  */
 export function AddCoworkComment(on: document$0.CommentedPage, draft: document$0.CommentDraft): $CancellablePromise<document$0.Comment> {
     return $Call.ByID(51978676, on, draft);
@@ -33,9 +33,10 @@ export function ChangeCoworkComment(on: document$0.CommentedPage, id: string, ch
 }
 
 /**
- * CoworkComments answers one page of the conversations q picks. A
- * shared page of this PC answers this PC's own, marked as not shared,
- * with the first page of its copy's.
+ * CoworkComments answers one page of the conversations q picks. Those
+ * this PC holds of its own page are marked as not shared, and a shared
+ * page answers them with the first page of its copy's. Reading one
+ * conversation, on.Unshared says which it is.
  */
 export function CoworkComments(on: document$0.CommentedPage, q: document$0.CommentQuery): $CancellablePromise<document$0.CommentList> {
     return $Call.ByID(398936948, on, q);

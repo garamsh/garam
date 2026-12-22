@@ -2,6 +2,7 @@ package document
 
 import (
 	"bytes"
+	"cmp"
 	"html"
 	"strings"
 	"time"
@@ -215,4 +216,33 @@ type ShareState struct {
 	Version int    `json:"version"`
 	Name    string `json:"name"`
 	Body    string `json:"body"`
+	// Account is the GRN of the account that shares the page, and
+	// AccountName its nickname. A state kept by an earlier release has
+	// neither until that account reads the copy.
+	Account     string `json:"account,omitempty"`
+	AccountName string `json:"accountName,omitempty"`
+}
+
+// ErrOtherAccount is work on a shared page's copy by an account other
+// than the one, nicknamed account, that shares it.
+func ErrOtherAccount(account string) error {
+	return errorx.NewWithCode(errorx.KindFailedPrecondition, "cowork.other_account",
+		"another account shares this page: sign in as "+account, map[string]string{"account": account})
+}
+
+// ErrCopyMissing is a page shared by an account this PC did not record,
+// whose copy the signed-in account does not have.
+var ErrCopyMissing = errorx.NewWithCode(errorx.KindFailedPrecondition, "cowork.copy_missing",
+	"this account has no copy of the shared page: sign in as the account that shared it", nil)
+
+// CopyName is the name a page titled title goes by where one is
+// required, as on its copy: a title may be empty or hold what a name
+// may not.
+func CopyName(title string) string {
+	name := strings.NewReplacer("/", "-", "\t", " ", "\n", " ", "\r", " ").Replace(title)
+	name = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(name), ". "))
+	if r := []rune(name); len(r) > MaxNameRunes {
+		name = strings.TrimSpace(string(r[:MaxNameRunes]))
+	}
+	return cmp.Or(name, "Untitled")
 }

@@ -222,7 +222,9 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.cowork.place_gone": "그 위치에 해당 글이 없습니다. 페이지를 다시 읽으세요.",
   "error.cowork.place_repeated": "같은 글이 여러 곳에 있습니다. 어느 곳인지 지정하세요.",
   "error.cowork.copy_comments": "공유된 페이지에 새 댓글이 달렸습니다. 다시 시도하세요.",
-  "error.cowork.comments_not_home": "댓글을 이 PC에 모두 저장하지 못해 공유를 유지합니다. 다시 시도하세요.",
+  "error.cowork.comments_not_home": "다른 사람은 이제 이 페이지를 볼 수 없지만, 댓글을 이 PC에 모두 저장하지 못했습니다. 다시 시도하세요.",
+  "error.cowork.copy_missing": "이 계정에는 공유한 페이지가 없습니다. 공유한 계정으로 로그인하세요.",
+  "error.cowork.other_account": "다른 계정이 공유한 페이지입니다. {account} 계정으로 로그인하세요.",
   "error.document.author":
     "이 PC의 참여자만 문서를 쓸 수 있습니다. 참여자로 로그인한 뒤 다시 시도하세요.",
   "error.document.unknown": "그런 문서가 없습니다.",

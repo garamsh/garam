@@ -200,3 +200,63 @@ func TestAConversationKeepsThePlatformsRules(t *testing.T) {
 	_, err = s.AddComment(ctx, participant.OwnerID, p.ID, document.CommentDraft{Body: "one too many"})
 	require.ErrorIs(t, err, document.ErrThreads)
 }
+
+func TestComingHomeDropsNoCommentOfEitherSide(t *testing.T) {
+	s, _ := open(t)
+	id := written(t, s, "body").ID
+	at := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	said := func(id, body string) document.Comment {
+		at = at.Add(time.Minute)
+		return document.Comment{ID: id, Author: participant.OwnerID, Body: body, At: at}
+	}
+	home := func(comments ...document.Comment) {
+		require.NoError(t, s.BringHome(t.Context(), id, "body", []document.CopiedThread{
+			{Thread: document.CommentThread{ID: "c1", LastAt: at}, Comments: comments},
+		}))
+		require.NoError(t, s.CopyGone(t.Context(), id))
+	}
+	first := said("c1", "first")
+	early := said("c2", "as it was")
+	home(first, early)
+	_, err := s.AddComment(t.Context(), participant.OwnerID, id, document.CommentDraft{Body: "written here", Thread: "c1"})
+	require.NoError(t, err)
+	edited := early
+	edited.Body, edited.EditedAt = "as bob left it", ptr(time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC))
+
+	home(first, edited, said("c3", "written there"))
+
+	list, err := s.Conversations(t.Context(), id, document.CommentQuery{})
+	require.NoError(t, err)
+	require.Len(t, list.Threads, 1)
+	var words []string
+	for _, m := range list.Comments {
+		words = append(words, m.Body)
+	}
+	assert.ElementsMatch(t, []string{"first", "as bob left it", "written here", "written there"}, words)
+	assert.Equal(t, "c1", list.Comments[0].ID)
+}
+
+func TestReopeningStopsAtTheOpenConversationsAPageHolds(t *testing.T) {
+	s, _ := open(t)
+	id := written(t, s, "body").ID
+	add := func() document.Comment {
+		m, err := s.AddComment(t.Context(), participant.OwnerID, id, document.CommentDraft{Body: "x"})
+		require.NoError(t, err)
+		return m
+	}
+	resolve := func(comment string, to bool) error {
+		_, err := s.ChangeComment(t.Context(), participant.OwnerID, id, comment, document.CommentChange{Resolved: &to})
+		return err
+	}
+	done := add()
+	require.NoError(t, resolve(done.ID, true))
+	last := add()
+	for range cowork.MaxThreads - 1 {
+		add()
+	}
+
+	assert.ErrorIs(t, resolve(done.ID, false), document.ErrThreads)
+	assert.NoError(t, resolve(last.ID, false), "one already open stays so")
+	require.NoError(t, resolve(last.ID, true))
+	assert.NoError(t, resolve(done.ID, false))
+}

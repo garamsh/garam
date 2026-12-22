@@ -741,13 +741,21 @@ keyring, and calls the connectors' servers itself.
   answers, deleted for good with the page; every write of the body
   carries their places. Comments made before a page is shared stay on
   the PC. While it is shared, new conversations begin on the copy and
-  the page answers both, this PC's own marked as not shared. The last
-  share stopped reads every conversation on the copy, keeps them on the
-  PC with their places carried to its body, and only then deletes the
-  copy, naming the comments' revision; where any of that fails the copy
-  and the share stay. From a server that answers no conversations, each
-  of the copy's flat comments comes home as one about the whole page.
-  No comment wakes a bot.
+  the page answers both, this PC's own marked as not shared. A caller
+  reading, answering or changing a conversation of a personal page
+  states which of the two holds it, and one that does not, or states
+  what is not so, is refused: what this PC lacks is never taken to be
+  the copy's. The last share stopped takes the page from its recipients
+  first, then merges the copy's last body into the page, reads every
+  conversation on it, keeps them on the PC with their places carried to
+  its body, and only then deletes the copy, naming the comments'
+  revision; where a later step fails the copy and the sharing stay, for
+  the person to end again. What was read is set beside this PC's own
+  until the copy is gone, and then joins them comment by comment. The
+  app keeps which account shares each page and does nothing with its
+  copy as another. Each call about sharing or comments gives up after
+  30 seconds, and only work on the same page waits for it. A server
+  that answers no conversations keeps the copy. No comment wakes a bot.
 - **The screens of those conversations are decided and not built**: the
   page still shows the flat list.
 - A page has Ask a bot in its header: the person picks a bot of this PC

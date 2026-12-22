@@ -19,6 +19,10 @@ type CommentedPage struct {
 	Space string `json:"space,omitempty"`
 	Page  string `json:"page,omitempty"`
 	Share string `json:"share,omitempty"`
+	// Unshared says, of a conversation of the person's own page, whether
+	// this PC alone holds it, as its thread was answered. Reading or
+	// writing one without it is refused.
+	Unshared *bool `json:"unshared,omitempty"`
 }
 
 // Comment is one thing said about a page. Thread is the conversation it
@@ -71,8 +75,9 @@ type CommentThread struct {
 	Count  int           `json:"count"`
 	LastAt time.Time     `json:"lastAt"`
 	Place  *CommentPlace `json:"place,omitempty"`
-	// Unshared marks one this PC alone holds while its page is shared.
-	Unshared bool `json:"unshared,omitempty"`
+	// Unshared marks one of the person's own page that this PC alone
+	// holds.
+	Unshared bool `json:"unshared"`
 }
 
 // CopiedThread is a conversation as it was read from a page's shared

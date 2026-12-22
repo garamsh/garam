@@ -34,6 +34,10 @@ type conversations struct {
 	// nil where the page is not shared.
 	Copy    *document.CommentsState `json:"copy,omitempty"`
 	Threads []conversation          `json:"threads,omitempty"`
+	// Coming is what was last read from the copy, kept apart until the
+	// copy is gone: till then the copy shows it, and what this PC holds
+	// is left as it is.
+	Coming []conversation `json:"coming,omitempty"`
 }
 
 // conversation is one, its first comment first.
@@ -44,9 +48,6 @@ type conversation struct {
 	// conversation was brought from a copy.
 	Span   *cowork.Span `json:"span,omitempty"`
 	LastAt time.Time    `json:"lastAt"`
-	// Came marks one brought home from a copy that is still there, which
-	// the copy shows in its place.
-	Came bool `json:"came,omitempty"`
 }
 
 func (c conversation) id() string { return c.Comments[0].ID }
@@ -54,14 +55,19 @@ func (c conversation) id() string { return c.Comments[0].ID }
 // clone is c with nothing shared that a change writes to.
 func (c *conversations) clone() *conversations {
 	out := *c
-	out.Threads = slices.Clone(c.Threads)
-	for i, t := range out.Threads {
-		out.Threads[i].Comments = slices.Clone(t.Comments)
+	out.Threads, out.Coming = cloned(c.Threads), cloned(c.Coming)
+	return &out
+}
+
+func cloned(threads []conversation) []conversation {
+	out := slices.Clone(threads)
+	for i, t := range out {
+		out[i].Comments = slices.Clone(t.Comments)
 		if t.Span != nil {
-			out.Threads[i].Span = ptr(*t.Span)
+			out[i].Span = ptr(*t.Span)
 		}
 	}
-	return &out
+	return out
 }
 
 // find answers where the comment id is: its conversation and its place
@@ -122,7 +128,7 @@ func carried(c *conversations, body string) *conversations {
 		return out
 	}
 	runs := document.Runs(out.Body, body)
-	for _, t := range out.Threads {
+	for _, t := range slices.Concat(out.Threads, out.Coming) {
 		if t.Span != nil {
 			*t.Span = cowork.Carry(*t.Span, runs)
 		}
@@ -136,7 +142,7 @@ func carried(c *conversations, body string) *conversations {
 // the next read carries them.
 func (s *Store) follow(p page.Page) {
 	c, err := s.load(p.ID)
-	if err == nil && len(c.Threads) > 0 && c.Body != p.Body {
+	if err == nil && len(c.Threads)+len(c.Coming) > 0 && c.Body != p.Body {
 		err = s.save(p.ID, carried(c, p.Body))
 	}
 	if err != nil {
@@ -168,7 +174,7 @@ func (s *Store) commentsState(id string) *document.CommentsState {
 	}
 	out := document.CommentsState{Revision: c.Revision}
 	for _, t := range c.Threads {
-		if t.Comments[0].Resolved == nil && (c.Copy == nil || !t.Came) {
+		if t.Comments[0].Resolved == nil {
 			out.Open++
 		}
 	}
@@ -196,7 +202,6 @@ func threadOf(t conversation) document.CommentThread {
 
 // Conversations answers every conversation this PC holds on the page
 // that q picks, the last said in first, and everything said in them.
-// Those that came from a copy still there are left to the copy.
 func (s *Store) Conversations(_ context.Context, id string, q document.CommentQuery) (document.CommentList, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -210,9 +215,6 @@ func (s *Store) Conversations(_ context.Context, id string, q document.CommentQu
 	}
 	moved := false
 	for i, t := range c.Threads {
-		if c.Copy != nil && t.Came {
-			continue
-		}
 		if q.Thread != "" && t.id() != q.Thread || q.Thread == "" && (t.Comments[0].Resolved != nil) != q.Resolved {
 			continue
 		}
@@ -244,8 +246,7 @@ func (s *Store) Conversations(_ context.Context, id string, q document.CommentQu
 	return out, nil
 }
 
-// HoldsComment says whether this PC is the one to answer for the
-// comment id: it holds it, and no copy still there does.
+// HoldsComment says whether this PC holds the comment id as its own.
 func (s *Store) HoldsComment(_ context.Context, pageID, id string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -253,8 +254,8 @@ func (s *Store) HoldsComment(_ context.Context, pageID, id string) (bool, error)
 	if err != nil {
 		return false, err
 	}
-	i, _, ok := c.find(id)
-	return ok && (c.Copy == nil || !c.Threads[i].Came), nil
+	_, _, ok := c.find(id)
+	return ok, nil
 }
 
 // pin finds the words draft names in the page's body. An offset is in
@@ -278,6 +279,17 @@ func (s *Store) pin(p page.Page, d document.CommentPlaceDraft) (cowork.Span, cow
 		err = document.ErrPlaceGone
 	}
 	return span, q, err
+}
+
+// open counts the conversations that are not resolved.
+func (c *conversations) open() int {
+	n := 0
+	for _, t := range c.Threads {
+		if t.Comments[0].Resolved == nil {
+			n++
+		}
+	}
+	return n
 }
 
 // AddComment keeps a comment of author on the page: a reply, or the
@@ -310,13 +322,7 @@ func (s *Store) AddComment(_ context.Context, author, id string, d document.Comm
 		c.Threads[i].Comments = append(c.Threads[i].Comments, m)
 		c.Threads[i].LastAt = m.At
 	} else {
-		open := 0
-		for _, t := range c.Threads {
-			if t.Comments[0].Resolved == nil {
-				open++
-			}
-		}
-		if open >= cowork.MaxThreads {
+		if c.open() >= cowork.MaxThreads {
 			return document.Comment{}, document.ErrThreads
 		}
 		t := conversation{Comments: []document.Comment{m}, LastAt: m.At}
@@ -368,6 +374,9 @@ func (s *Store) ChangeComment(_ context.Context, who, pageID, id string, change 
 		if j != 0 {
 			return document.Comment{}, document.ErrThread
 		}
+		if !*change.Resolved && m.Resolved != nil && c.open() >= cowork.MaxThreads {
+			return document.Comment{}, document.ErrThreads
+		}
 		m.Resolved = nil
 		if *change.Resolved {
 			m.Resolved = &document.CommentResolution{
@@ -413,8 +422,9 @@ func (s *Store) DeleteComment(_ context.Context, who, pageID, id string) error {
 }
 
 // BringHome keeps the conversations read from the page's copy, whose
-// body is copyBody, with their places carried to the page's. Doing it
-// again replaces what it kept, so nothing is held twice.
+// body is copyBody, with their places carried to the page's. They are
+// set beside this PC's own until CopyGone, and doing it again replaces
+// them, so nothing is held twice.
 func (s *Store) BringHome(_ context.Context, id, copyBody string, threads []document.CopiedThread) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -422,16 +432,12 @@ func (s *Store) BringHome(_ context.Context, id, copyBody string, threads []docu
 	if err != nil {
 		return err
 	}
-	coming := map[string]bool{}
-	for _, t := range threads {
-		coming[t.Thread.ID] = true
-	}
-	c.Threads = slices.DeleteFunc(c.Threads, func(t conversation) bool { return t.Came || coming[t.id()] })
+	c.Coming = nil
 	for _, t := range threads {
 		if len(t.Comments) == 0 {
 			continue
 		}
-		kept := conversation{Comments: slices.Clone(t.Comments), LastAt: t.Thread.LastAt, Came: true}
+		kept := conversation{Comments: slices.Clone(t.Comments), LastAt: t.Thread.LastAt}
 		// The first comment leads, which is what the conversation is
 		// named by.
 		slices.SortStableFunc(kept.Comments, func(a, b document.Comment) int {
@@ -448,13 +454,51 @@ func (s *Store) BringHome(_ context.Context, id, copyBody string, threads []docu
 				kept.Span, kept.Quote = &span, &quote
 			}
 		}
-		c.Threads = append(c.Threads, kept)
-	}
-	if c.Copy == nil {
-		c.Copy = &document.CommentsState{}
+		c.Coming = append(c.Coming, kept)
 	}
 	c.Revision++
 	return s.save(id, c)
+}
+
+// merge adds what came from the copy to what this PC holds, comment by
+// comment, dropping none of either. Of a comment both hold, the later
+// words stay.
+func (c *conversations) merge() {
+	for _, in := range c.Coming {
+		i := slices.IndexFunc(c.Threads, func(t conversation) bool { return t.id() == in.id() })
+		if i < 0 {
+			c.Threads = append(c.Threads, in)
+			continue
+		}
+		t := &c.Threads[i]
+		resolved := cmp.Or(t.Comments[0].Resolved, in.Comments[0].Resolved)
+		for _, m := range in.Comments {
+			j := slices.IndexFunc(t.Comments, func(own document.Comment) bool { return own.ID == m.ID })
+			switch {
+			case j < 0:
+				t.Comments = append(t.Comments, m)
+			case saidAt(m).After(saidAt(t.Comments[j])):
+				t.Comments[j] = m
+			}
+		}
+		t.Comments[0].Resolved = resolved
+		slices.SortStableFunc(t.Comments[1:], func(a, b document.Comment) int { return a.At.Compare(b.At) })
+		if in.LastAt.After(t.LastAt) {
+			t.LastAt = in.LastAt
+		}
+		if t.Span == nil && in.Span != nil {
+			t.Span, t.Quote = in.Span, in.Quote
+		}
+	}
+	c.Coming = nil
+}
+
+// saidAt is when the words of m were last written.
+func saidAt(m document.Comment) time.Time {
+	if m.EditedAt != nil {
+		return *m.EditedAt
+	}
+	return m.At
 }
 
 func btoi(b bool) int {
@@ -485,8 +529,8 @@ func (s *Store) CopyState(_ context.Context, id string, state document.CommentsS
 	return was != state, s.save(id, c)
 }
 
-// CopyGone keeps that the page has no copy any more: what came from it
-// is the page's own from here.
+// CopyGone keeps that the page has no copy any more: what was read from
+// it is the page's own from here.
 func (s *Store) CopyGone(_ context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -494,7 +538,7 @@ func (s *Store) CopyGone(_ context.Context, id string) error {
 	if errors.Is(err, document.ErrUnknownNode) {
 		return nil
 	}
-	if err != nil || c.Copy == nil && !slices.ContainsFunc(c.Threads, func(t conversation) bool { return t.Came }) {
+	if err != nil || c.Copy == nil && len(c.Coming) == 0 {
 		return err
 	}
 	// The revision answered stays past what it was with the copy's.
@@ -502,9 +546,7 @@ func (s *Store) CopyGone(_ context.Context, id string) error {
 		c.Revision += c.Copy.Revision + 1
 		c.Copy = nil
 	}
-	for i := range c.Threads {
-		c.Threads[i].Came = false
-	}
+	c.merge()
 	return s.save(id, c)
 }
 

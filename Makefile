@@ -19,7 +19,7 @@ modules-with = $(strip $(foreach m,$(MODULES),$(if $(shell grep -q '^$(1):' $(m)
 VERBS := ci install format lint test build gen check-gen
 
 .PHONY: $(VERBS) affected template-diff search
-.PHONY: bundle-deps package-files package-arch package test-package-arch separate-packages test-packages
+.PHONY: bundle-deps package-files package-arch package test-package-arch separate-packages test-packages test-repositories
 
 $(VERBS):
 	@test -n '$(call modules-with,$@)' || { echo '$@: no module defines it — tooling/ci/modules or a module Makefile is misread'; exit 1; }
@@ -182,3 +182,24 @@ test-packages: separate-packages
 		-v '$(CURDIR)/$(SEPARATE_DIR):/separate:ro' \
 		-v '$(CURDIR)/packaging/test:/test:ro' \
 		$(FEDORA_TEST_IMAGE) /test/install-rpm.sh "/packages/$$rpm"
+
+# The apt, dnf and pacman repositories (ADR-0376), with a throwaway key
+# and stand-ins of the package: an Ubuntu container, as the release's
+# runner is, publishes them into a directory standing for the release
+# storage, and Debian, Fedora and Arch containers install and upgrade
+# from it. It is not part of `make ci` either.
+REPOS_OUT := $(CURDIR)/$(BUNDLE_OUT)/repositories
+REPOS_TEST := $(CURDIR)/packaging/test/repositories
+
+test-repositories:
+	rm -rf $(REPOS_OUT)
+	mkdir -p $(REPOS_OUT)/made $(REPOS_OUT)/out
+	$(REPOS_TEST)/build.sh $(REPOS_OUT)/made $(NFPM)
+	docker run --rm -e HOST_OWNER="$$(id -u):$$(id -g)" \
+		-v '$(CURDIR):/src:ro' -v '$(REPOS_OUT)/made:/made:ro' -v '$(REPOS_OUT)/out:/out' \
+		$(UBUNTU_TEST_IMAGE) /src/packaging/test/repositories/publish.sh
+	@set -e; for pair in 'deb $(DEBIAN_TEST_IMAGE)' 'rpm $(FEDORA_TEST_IMAGE)' 'arch $(ARCH_TEST_IMAGE)'; do \
+		docker run --rm -v '$(REPOS_OUT)/out/first:/first:ro' -v '$(REPOS_OUT)/out/last:/last:ro' \
+			-v '$(REPOS_TEST):/test:ro' \
+			$${pair#* } /test/install-$${pair%% *}.sh "$$(cat $(REPOS_OUT)/made/key.fpr)"; \
+	done

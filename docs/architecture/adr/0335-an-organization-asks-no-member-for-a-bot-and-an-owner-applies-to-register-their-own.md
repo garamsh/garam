@@ -1,6 +1,9 @@
 # ADR 0335: An organization asks no member for a bot, and an owner applies to register their own
 
-> Status: accepted
+> Status: accepted; amended by
+> [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
+> (an application to register is kept in a table of its own, not as an
+> ask of ADR-0281)
 > Date: 2026-12-17
 
 The owner's decision of 2026-12-16 (sauce), recorded on #2794. It

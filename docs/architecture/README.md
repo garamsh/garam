@@ -2294,7 +2294,7 @@ ADRs:
   a mention, an assignment or a meeting's start wakes it; extends 0287
   and 0290, amends 0294; accepted (#2889); decision 6 (the owner
   answers for a to-do it writes) superseded by 0336, and decision 5's
-  wake on an assignment by 0377
+  wakes on a mention and an assignment by 0377
 - [0296](./adr/0296-the-desktop-keeps-a-gateway-copy-of-each-http-secret-for-each-bot-given-it-and-hands-the-daemon-mvmds-caller-and-each-bots-bindings.md)
   — the gateway keeps a copy of an HTTP secret for each bot given and
   allowed it, taken back by deleting that copy; a bot on mvmd sends a
@@ -2373,7 +2373,7 @@ ADRs:
   amends 0247 path 1; accepted (#2796)
 - [0281](./adr/0281-a-bot-asks-the-owner-a-choice-and-the-inbox-shows-it-with-the-answers-retry-leave-it-and-reply-in-chat.md)
   — a bot asks the owner a choice (retry, leave it, reply in chat) that
-  the Inbox shows and the core answers; completes 0264; accepted (#2826)
+  the Inbox shows and the core answers; completes 0264; superseded by 0377 (#2826)
 - [0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)
   — a member reads the mail an administrator sent to every member in the
   desktop Inbox, as a notification that only informs, and in a console
@@ -2746,7 +2746,8 @@ ADRs:
   storage, the one path it overwrites, with a one-minute lifetime and a
   purge; the package ships the public key at
   `/usr/share/garam/packages-key.asc`, which the daemon's flags default
-  to; supersedes 0231 decision 2 in part; accepted
+  to; supersedes 0231 decision 2 in part; accepted; the one overwritten
+  path is superseded in part by 0376
 - [0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)
   — the Cowork screens live in `lib/design/src/cowork/` and reach their
   data through one `CoworkPort` (pages, blocks, live, views, shares,
@@ -2789,17 +2790,29 @@ ADRs:
   — a task is a Cowork page with an `assignee`, in their Inbox as a
   reference and never a copy; five stages read from five stored
   statuses, whose turn it is by `next`; one table of moves in
-  `lib/cowork`; garam writes `requested_by` and `origin`; a task shares
-  its page alone; every organization's tasks and notices in one call,
-  found by an index of GRNs and times; a bot looks in its Inbox when its
-  owner says so and no task wakes it; supersedes 0295 decision 5 in
-  part; accepted, not built
+  `lib/cowork`; a question with the buttons its asker chose is a record
+  that does not change once sent and is answered once; in a body a task
+  is one line that opens in a small window; a task shares its page
+  alone; every organization's tasks and notices in one call, found by an
+  index of GRNs and times; a bot looks in its Inbox when its owner says
+  so, no task or mention wakes it, and a subscription bot runs nothing
+  by itself; supersedes 0281 and 0295 decision 5 in part, amends 0320
+  and 0335; accepted, not built
 
 - [0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)
   — a desktop Inbox row is the title and time over the sender, their
   organization and the reason; no standing chip or "Checks later"; a
   sender the server did not find in the organization shows a mark and no
   organization; amends 0289 and 0308; accepted
+
+- [0376](./adr/0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)
+  — each release tag publishes apt, dnf and pacman repositories under
+  `garam/apt/`, `garam/rpm/` and `garam/arch/` of the release storage,
+  signed with the packages key; a listing is reused only where it
+  verifies, packages are checked before they are listed, the file a
+  reader starts from goes last, and pacman's database lists the newest
+  alone; the app's update notice names the system update on a PC
+  registered to one; supersedes 0368 decision 3 in part; accepted
 
 - [0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
   — everything said about a Cowork page is a comment, in a conversation

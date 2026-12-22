@@ -740,10 +740,14 @@ hub decides is how a bot reaches them:
   an automation fires; the platform wakes its own (ADR 0295).
 - **Tasks in the Inbox are decided and not built**
   ([ADR 0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
-  The wake on an assignment above goes with them: a bot looks at its
-  tasks when its owner says so, or at set times where its engine runs
-  on an API key, and eight task tools take the place of `add_todo`,
-  `assign_todo` and `finish_todo`.
+  The wakes on a mention and on an assignment above go with them: a
+  bot looks at its tasks when its owner says so. A meeting's start and
+  an automation run only a bot whose engine runs on an API key, by the
+  daemon's `authKind`; one held is kept and says why. Nine task tools
+  take the place of `add_todo`, `assign_todo` and `finish_todo`, and
+  `ask_owner` asks in a task with buttons of the bot's words, so
+  `owner_asks` goes and an application to register keeps a table of
+  its own.
 - **A bot in a page's conversations is decided and not built**
   ([ADR 0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
   It is mentioned as a person is, finds the notice when it looks in its

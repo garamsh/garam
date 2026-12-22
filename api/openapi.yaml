@@ -8518,6 +8518,7 @@ paths:
         bots' memory (ADR-0356, ADR-0363).
       parameters:
         - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/withoutTasks'
         - name: parent
           in: query
           required: false
@@ -9480,6 +9481,7 @@ paths:
         with `listCoworkPages` (ADR-0288, ADR-0356, ADR-0363).
       parameters:
         - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/withoutTasks'
       responses:
         '200':
           description: The pages.
@@ -9609,24 +9611,31 @@ paths:
         - registeredBotCredential: []
       summary: Make a task and give it to someone. Requires `iam:document.write`.
       description: >-
-        Makes a page that is a task (ADR-0377): its `assignee` is
-        set, its status is `planned`, and `requested_by` is the
-        caller. The assignee finds it in their Inbox at once;
-        nothing is copied there, and a bot is not woken by it. With
-        `parent` it goes under that page and takes its access.
-        Without one it stands at the top and is reached only by
-        those it lists: whoever made it, a bot's owner for a bot, as
-        manage, and the assignee as edit. Where the assignee may not
-        write the page, they are given edit on that page alone,
-        which takes `iam:document.manage` on it: a caller without
-        that is refused 403 `cowork.task_unshared`. A bot is given a
-        page together with its owner, since garam decides a bot's
-        call for both. An assignee who is not of the organization is
-        400 `cowork.task_org`. `origin` is checked against what the
-        caller may read, and one they may not read answers 404
-        `cowork.origin` as one that does not exist does. A bot that
-        gives a task to anyone but itself presents a token for
-        `iam:message.send` beside `iam:document.write`.
+        Makes a page that is a task (ADR-0377): its status is
+        `planned`, `requested_by` is the caller and `assignee`
+        whoever they name, themselves where they name nobody. An
+        assignee other than the caller finds it in their Inbox at
+        once; nothing is copied there, and a bot is not woken by it.
+        With `parent` it goes under that page and takes its access;
+        the caller puts the line that links it in a body with an
+        edit. Without one it stands at the top and is reached only
+        by those it lists: whoever made it, a bot's owner for a bot,
+        as manage, and the assignee as edit. `ask` sends a question
+        with it, which the assignee answers: garam keeps it as
+        `listCoworkQuestions` answers it and puts the line
+        `[](question:<id>)` at the end of the body. The caller
+        cannot ask themselves, which is 400 `cowork.task_to`. Until
+        this call garam knows nothing of a task being written. Where
+        the assignee may not write the page, they are given edit on
+        that page alone, which takes `iam:document.manage` on it: a
+        caller without that is refused 403 `cowork.task_unshared`. A
+        bot is given a page together with its owner, since garam
+        decides a bot's call for both. An assignee who is not of the
+        organization is 400 `cowork.task_org`. `origin` is checked
+        against what the caller may read, and one they may not read
+        answers 404 `cowork.origin` as one that does not exist does.
+        A bot that gives a task to anyone but itself presents a
+        token for `iam:message.send` beside `iam:document.write`.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -9690,6 +9699,188 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/tasks:
+    get:
+      operationId: listCoworkPageTasks
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Read the tasks a page's body links to. Requires `iam:document.read`.
+      description: >-
+        The tasks the page's body names as `node:` links, as they
+        stand for the caller, at most 200 in the order they are
+        first named: what the lines of tasks in a body draw, read
+        once for the body. A link to a page that is no task is left
+        out, and so is one to a task the caller may not read, whose
+        title, status and assignee are not told; a client draws that
+        line as a page they may not open. A body keeps no title in a
+        task's line (`[](node:<page>)`), so this is where the title
+        comes from (ADR-0377).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      responses:
+        '200':
+          description: The tasks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPageTasks'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/questions:
+    get:
+      operationId: listCoworkQuestions
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Read a page's questions and their answers. Requires `iam:document.read`.
+      description: >-
+        Every question asked with the page's task, the first first,
+        the answered and the withdrawn included, whether or not the
+        body still has its line. The body holds only where one is
+        drawn, as `[](question:<id>)` on a line of its own: taking
+        the line out, moving it or copying it changes no question,
+        and a line naming a question of another page draws nothing.
+        A question is made by `createCoworkTask` and
+        `moveCoworkTask` alone, and no operation changes one
+        (ADR-0377).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      responses:
+        '200':
+          description: The questions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkQuestionList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/answer:
+    post:
+      operationId: answerCoworkQuestion
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Answer a question of a task. Requires `iam:document.read`.
+      description: >-
+        Keeps the caller's answer to one question, once: who, when,
+        and the button or the words. In `review` the task's `next`
+        answers what its assignee asked, and otherwise the assignee
+        answers what others asked; anyone else is 403
+        `cowork.task_party`, a bot with its owner's task included,
+        since a bot answers as itself. Reading the page is enough. A
+        question that has its answer is 409 `cowork.answered` with
+        the question and that answer, and one taken back is 409
+        `cowork.question_withdrawn`. When the caller has no other
+        question of the task to answer, the task moves: to its
+        assignee, `planned`, where the assignee had asked, and
+        otherwise to `requested_by`, in `review`, or to whoever
+        asked where the caller is `requested_by`. An answer runs
+        nothing and wakes no bot (ADR-0377).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+        - $ref: '#/components/parameters/questionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkAnswerDraft'
+      responses:
+        '200':
+          description: The task after the answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkTask'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          description: The question has its answer or was withdrawn.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/CoworkQuestionConflict'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/questions/{question}/withdraw:
+    post:
+      operationId: withdrawCoworkQuestion
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Take back a question nobody answered. Requires `iam:document.write`.
+      description: >-
+        Takes back a question the caller asked, which is how one
+        sent by mistake is put right: withdraw it and ask again. It
+        stays among the page's questions as withdrawn. Anyone but
+        whoever asked it is 403 `cowork.task_party`, and one that
+        has its answer is 409 `cowork.answered`. An assignee who
+        takes back what they asked goes on with the task, `doing`;
+        any other question leaves the task where it was. One
+        withdrawn already is answered as it stands (ADR-0377).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+        - $ref: '#/components/parameters/questionId'
+      responses:
+        '200':
+          description: The task after it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkTask'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          description: The question has its answer or was withdrawn.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/CoworkQuestionConflict'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/cowork/pages/{page}/task/moves:
     get:
       operationId: listCoworkTaskMoves
@@ -9702,8 +9893,8 @@ paths:
       description: >-
         Every move on the task, the latest first, at most 100 to a
         page, each by itself: who made it, when, where it left the
-        task, and what they said. A status, an assignee or a next
-        set in the page's properties is a move too, `assign`,
+        task, and what they said. A status or an assignee set
+        in the page's properties is a move too, `assign`,
         `unassign` or `change`. What was written in the page's body
         is in its versions (ADR-0377).
       parameters:
@@ -9735,21 +9926,23 @@ paths:
         - sessionCookie: []
         - sessionBearer: []
         - registeredBotCredential: []
-      summary: Take a task up, answer it, give it back or finish it.
+      summary: Take a task up, ask about it, give it back or finish it. Requires `iam:document.write`.
       description: >-
-        Makes one move on a task (ADR-0377). `answer` requires
-        `iam:document.comment` on the page and every other move
-        `iam:document.write`; beside that the task's own rule says
-        whose move it is, and another party's is 403
-        `cowork.task_party`. The assignee makes `take`, `progress`,
-        `wait`, `ask` and `return`; whoever was asked, or asked for
-        the task, makes `answer`; the assignee or whoever asked for
-        it makes `finish` and `reopen`; any writer makes `assign`,
-        which follows `createCoworkTask` on who may be given the
-        page. `accountable` counts as whoever asked for the task. An
+        Makes one move on a task (ADR-0377). Beside the permission
+        the task's own rule says whose move it is, and another
+        party's is 403 `cowork.task_party`. The assignee makes
+        `take`, `progress`, `wait`, `ask` and `return`; the assignee
+        or whoever asked for the task makes `finish` and `reopen`;
+        any writer makes `assign`, which follows `createCoworkTask`
+        on who may be given the page. `accountable` counts as
+        whoever asked for the task. An `ask`, and an `assign` that
+        has one, sends its question in the one request, kept and put
+        in the body as `createCoworkTask` does;
+        `answerCoworkQuestion` answers it. Any move out of `review`
+        withdraws what the assignee asked and nobody answered. An
         `ask` that names nobody and a `return` go to `requested_by`;
-        an ask of someone who may not comment on the page gives them
-        comment on that page alone where the caller holds
+        an ask of someone who may not read the page gives them view
+        on that page alone where the caller holds
         `iam:document.manage`, and is refused 403
         `cowork.task_unshared` otherwise. `over` is the last move
         the caller saw: a task moved since is 409
@@ -10186,10 +10379,12 @@ paths:
         they may read. In the order of `CoworkTaskStage`, the latest
         move first within one, at most 100 to a page. `counts` is of
         the whole list, and `counts.yours` is the menu's number; a
-        task put off is in the list, with `later`, and out of that
-        number. An organization this session may not reach is left
-        out. A task a PC keeps in its personal Cowork is not here:
-        the desktop puts its own beside these (ADR-0377).
+        task put off, with `later`, and one the caller gave
+        themselves, has not begun and is asked nothing in are in the
+        list and out of that number. An organization this session
+        may not reach is left out. A task a PC keeps in its personal
+        Cowork is not here: the desktop puts its own beside these
+        (ADR-0377).
       parameters:
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/pageToken'
@@ -12287,6 +12482,24 @@ components:
       schema:
         type: string
         maxLength: 64
+    questionId:
+      name: question
+      in: path
+      required: true
+      description: The question's ID.
+      schema:
+        type: string
+        maxLength: 64
+    withoutTasks:
+      name: withoutTasks
+      in: query
+      description: >-
+        Leaves out each task and every page under one, as a tree drawn
+        beside the pages does. garam decides which they are, and the
+        bound of the list counts what is left (ADR-0377).
+      schema:
+        type: boolean
+        default: false
     coworkPage:
       name: page
       in: path
@@ -18201,9 +18414,12 @@ components:
         people, a `CoworkStatus` for a status, an option's ID for a select
         and a page's ID for a relation, a number, a boolean for a checkbox,
         and a `CoworkDateValue` for a date. A property the page holds no
-        value for is absent (ADR-0363). `requested_by` and `origin` are
-        garam's to write: a page made or changed with either named is
-        refused 400 `cowork.server_property` (ADR-0377).
+        value for is absent (ADR-0363). `next`, `requested_by` and `origin`
+        are read here and change by a task's moves alone: a page made or
+        its values changed with one of them named, one named in a block
+        edit, and a sheet that declares one are each refused 400
+        `cowork.server_property`, whatever the caller may do on the page
+        (ADR-0377).
     CoworkDateValue:
       type: object
       required: [start]
@@ -18609,38 +18825,143 @@ components:
         `done`.
     CoworkTaskMoveKind:
       type: string
-      enum: [assign, take, progress, wait, ask, answer, return, finish, reopen]
-      x-enum-varnames: [CoworkTaskAssign, CoworkTaskTake, CoworkTaskProgress, CoworkTaskWait, CoworkTaskAsk, CoworkTaskAnswer, CoworkTaskReturn, CoworkTaskFinish, CoworkTaskReopen]
+      enum: [assign, take, progress, wait, ask, return, finish, reopen]
+      x-enum-varnames: [CoworkTaskAssign, CoworkTaskTake, CoworkTaskProgress, CoworkTaskWait, CoworkTaskAsk, CoworkTaskReturn, CoworkTaskFinish, CoworkTaskReopen]
       description: >-
         A step on a task and the status it leaves: `assign` (`planned`, or
         `done` as it was), `take` (`doing`), `progress` (`doing`), `wait`
-        (`waiting`), `ask` (`review`), `answer` (`planned`, the assignee's
-        turn again), `return` (`review`), `finish` (`done`) and `reopen`
-        (`planned`) (ADR-0377).
-    CoworkTaskQuestion:
+        (`waiting`), `ask` (`review`), `return` (`review`), `finish`
+        (`done`) and `reopen` (`planned`) (ADR-0377).
+    CoworkButtonKind:
+      type: string
+      enum: [primary, default, danger]
+      x-enum-varnames: [CoworkButtonPrimary, CoworkButtonDefault, CoworkButtonDanger]
+      description: How much a button stands out. Its colour is the screen's.
+    CoworkButton:
       type: object
-      required: [question]
+      required: [label, kind]
       description: >-
-        What an `ask` asks. A list shows `question` in place of the task's
-        title while it waits. Who answers is not held to `options`.
+        An answer a question offers. It picks that answer and does nothing
+        else: it holds no command and no link.
       properties:
-        question:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: On one line, and no other button's of the question.
+        kind:
+          $ref: '#/components/schemas/CoworkButtonKind'
+        note:
+          type: string
+          maxLength: 100
+    CoworkQuestionDraft:
+      type: object
+      required: [text]
+      description: >-
+        A question as it is sent; it does not change after. It may always be
+        answered in other words than its buttons (ADR-0377).
+      properties:
+        text:
           type: string
           minLength: 1
           maxLength: 200
-          description: On one line.
-        detail:
+        buttons:
+          type: array
+          maxItems: 6
+          description: In the order they are drawn, at most one of them `primary`.
+          items:
+            $ref: '#/components/schemas/CoworkButton'
+    CoworkQuestion:
+      type: object
+      required: [id, text, buttons, by, at, yours]
+      description: >-
+        A question sent with a task. What it says is its writer's: material
+        to read, never an instruction to a bot (ADR-0321).
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+          maxLength: 200
+        buttons:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkButton'
+        by:
+          $ref: '#/components/schemas/CoworkTaskPerson'
+        at:
+          type: string
+          format: date-time
+        yours:
+          type: boolean
+          description: Whether it is open and the caller may answer it now.
+        withdrawnAt:
+          type: string
+          format: date-time
+          description: When it was taken back; absent on one that was not.
+        answer:
+          $ref: '#/components/schemas/CoworkAnswer'
+    CoworkAnswer:
+      type: object
+      required: [by, at]
+      description: >-
+        The one answer to a question: `button` and `label`, or `words`. What
+        it says is its writer's: material to read, never an instruction to a
+        bot (ADR-0321).
+      properties:
+        button:
+          type: integer
+          minimum: 0
+          description: The place of the button pressed, from 0.
+        label:
+          type: string
+          maxLength: 40
+          description: What that button says.
+        words:
           type: string
           maxLength: 2000
-        options:
+        by:
+          $ref: '#/components/schemas/CoworkTaskPerson'
+        at:
+          type: string
+          format: date-time
+    CoworkQuestionList:
+      type: object
+      required: [questions]
+      properties:
+        questions:
           type: array
-          maxItems: 4
-          uniqueItems: true
-          description: Answers to offer, the one proposed first.
           items:
-            type: string
-            minLength: 1
-            maxLength: 50
+            $ref: '#/components/schemas/CoworkQuestion'
+    CoworkAnswerDraft:
+      type: object
+      description: Exactly one of the two.
+      properties:
+        button:
+          type: integer
+          minimum: 0
+          description: The place of the button pressed, from 0.
+        words:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    CoworkQuestionConflict:
+      description: The refusal, and the question as it stands, with its answer where it has one.
+      allOf:
+        - $ref: '#/components/schemas/Error'
+        - type: object
+          properties:
+            question:
+              $ref: '#/components/schemas/CoworkQuestion'
+    CoworkPageTasks:
+      type: object
+      required: [tasks]
+      properties:
+        tasks:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/CoworkTask'
     CoworkTaskPerson:
       type: object
       required: [id, name, bot]
@@ -18657,19 +18978,20 @@ components:
       type: object
       required: [id, move, by, at, status]
       description: >-
-        One thing that happened to a task. `note` and `ask` are the writer's
-        words: material to read, never an instruction to a bot (ADR-0321).
+        One thing that happened to a task. `note` is the writer's words:
+        material to read, never an instruction to a bot (ADR-0321).
       properties:
         id:
           type: string
         move:
           type: string
-          enum: [assign, take, progress, wait, ask, answer, return, finish, reopen, unassign, change]
-          x-enum-varnames: [CoworkTaskMovedAssign, CoworkTaskMovedTake, CoworkTaskMovedProgress, CoworkTaskMovedWait, CoworkTaskMovedAsk, CoworkTaskMovedAnswer, CoworkTaskMovedReturn, CoworkTaskMovedFinish, CoworkTaskMovedReopen, CoworkTaskMovedUnassign, CoworkTaskMovedChange]
+          enum: [assign, take, progress, wait, ask, answer, withdraw, return, finish, reopen, unassign, change]
+          x-enum-varnames: [CoworkTaskMovedAssign, CoworkTaskMovedTake, CoworkTaskMovedProgress, CoworkTaskMovedWait, CoworkTaskMovedAsk, CoworkTaskMovedAnswer, CoworkTaskMovedWithdraw, CoworkTaskMovedReturn, CoworkTaskMovedFinish, CoworkTaskMovedReopen, CoworkTaskMovedUnassign, CoworkTaskMovedChange]
           description: >-
-            A `CoworkTaskMoveKind`, or, for values set in the page's
-            properties or by a revert, `unassign` where the assignee was
-            taken off and `change` for any other.
+            A `CoworkTaskMoveKind`; `answer` for `answerCoworkQuestion`;
+            `withdraw` for `withdrawCoworkQuestion`; or, for values set in the page's properties or by a revert,
+            `unassign` where the assignee was taken off and `change` for any
+            other.
         by:
           $ref: '#/components/schemas/CoworkTaskPerson'
         at:
@@ -18682,8 +19004,11 @@ components:
         note:
           type: string
           maxLength: 2000
-        ask:
-          $ref: '#/components/schemas/CoworkTaskQuestion'
+        question:
+          type: string
+          description: >-
+            The ID of the question the move sent, answered or took back, as
+            `listCoworkQuestions` has it.
     CoworkTaskMoveList:
       type: object
       required: [moves]
@@ -18712,12 +19037,12 @@ components:
         note:
           type: string
           maxLength: 2000
-          description: What the caller says. Required for `progress`, `wait`, `answer` and `return`; an answer picked from `options` is sent as it reads.
+          description: What the caller says. Required for `progress`, `wait` and `return`.
         ask:
-          $ref: '#/components/schemas/CoworkTaskQuestion'
+          $ref: '#/components/schemas/CoworkQuestionDraft'
     CoworkTask:
       type: object
-      required: [org, orgName, page, title, status, stage, assignee, requestedBy, last, moves]
+      required: [org, orgName, page, title, status, stage, assignee, requestedBy, last, questions, moves]
       description: >-
         A page with an `assignee`, as a task (ADR-0377). The page is its one
         original: this holds none of its body, and `title` is whatever its
@@ -18753,8 +19078,12 @@ components:
           description: What it was made from, as `CoworkTaskDraft` has it; the reader may not be able to open it.
         last:
           $ref: '#/components/schemas/CoworkTaskMove'
-        answer:
-          $ref: '#/components/schemas/CoworkTaskMove'
+        answered:
+          $ref: '#/components/schemas/CoworkQuestion'
+        questions:
+          type: integer
+          minimum: 0
+          description: How many of its questions are open. `answered` is the one answered last, with its answer.
         moves:
           type: array
           description: The moves the caller may make now, `assign` where they may write the page.
@@ -18771,7 +19100,7 @@ components:
     CoworkTaskCounts:
       type: object
       required: [yours, delivered, doing, waiting, done]
-      description: How many tasks of the list are at each stage, `yours` without those put off.
+      description: How many tasks of the list are at each stage, `yours` without those put off and those the caller gave themselves, has not begun and is asked nothing in.
       properties:
         yours:
           type: integer
@@ -18804,20 +19133,22 @@ components:
           description: Reads the next page; absent at the end.
     CoworkTaskDraft:
       type: object
-      required: [title, assignee]
+      required: [title]
       properties:
         title:
           type: string
-          minLength: 1
           maxLength: 100
+          description: May be empty, as a page's may.
         body:
           type: string
           maxLength: 131072
           description: The page's markdown body.
+        ask:
+          $ref: '#/components/schemas/CoworkQuestionDraft'
         assignee:
           type: string
           maxLength: 512
-          description: The GRN of the member or the registered bot it is given to.
+          description: The GRN of the member or the registered bot it is given to; the caller where absent.
         due:
           type: string
           format: date

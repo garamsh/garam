@@ -618,8 +618,7 @@ func TestAdapter_VerifiesAToolAgainstItsTrustFilesRootsAlone(t *testing.T) {
 
 func codehub() v1alpha1.Service {
 	return v1alpha1.Service{
-		Name: v1alpha1.ServiceCodehub, URL: "https://codehub.place.test",
-		TokenFile: v1alpha1.ServiceTokenDir + v1alpha1.ServiceCodehub + "/token",
+		Name: v1alpha1.ServiceCodehub, URL: "https://codehub.place.test", Placeholder: "{{connection:codehub}}",
 	}
 }
 
@@ -634,7 +633,10 @@ func TestAdapter_PresentsCodehubToTheHarnessAsChReadsIt(t *testing.T) {
 	env := r.seenBy(t)
 
 	assert.Equal(t, "https://codehub.place.test", env["CH_SERVER"])
-	assert.Equal(t, "/run/garam-bot/services/codehub/token", env["CH_TOKEN_FILE"])
+	held, err := os.ReadFile(env["CH_TOKEN_FILE"])
+	require.NoError(t, err)
+	assert.Equal(t, "{{connection:codehub}}", string(held), "the file holds the connection's placeholder and no token")
+	assert.NotContains(t, env["CH_TOKEN_FILE"], "/run/garam-bot/", "the caller's token directory holds no service token")
 	for name := range env {
 		assert.False(t, strings.HasPrefix(name, "CH_EXCHANGE_"), "the harness is given an exchange setting of ch's: %s", name)
 	}
@@ -643,7 +645,7 @@ func TestAdapter_PresentsCodehubToTheHarnessAsChReadsIt(t *testing.T) {
 func TestAdapter_RefusesASessionNamingAServiceItDoesNotPresent(t *testing.T) {
 	r := newRig(t)
 	unknown := codehub()
-	unknown.Name, unknown.TokenFile = "elsewhere", v1alpha1.ServiceTokenDir+"elsewhere/token"
+	unknown.Name = "elsewhere"
 	r.spec.Services = []v1alpha1.Service{unknown}
 
 	status, body := r.do(http.MethodPut, "sessions/s", r.spec)

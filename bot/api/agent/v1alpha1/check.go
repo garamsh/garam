@@ -165,7 +165,7 @@ func CheckPresented(spec SessionSpec, presented []string) error {
 }
 
 // checkServices holds each service to a name of the release, named once, an https URL and an
-// absolute token file (SES-1).
+// (SES-1).
 func checkServices(services []Service) error {
 	names := map[string]bool{}
 	for _, s := range services {
@@ -176,8 +176,23 @@ func checkServices(services []Service) error {
 		if u, err := url.Parse(s.URL); err != nil || u.Scheme != "https" || u.Host == "" {
 			return fmt.Errorf("service %s URL %q is not an absolute https URL", s.Name, s.URL)
 		}
-		if !absolute(s.TokenFile) {
-			return fmt.Errorf("service %s tokenFile %q is not an absolute, clean path", s.Name, s.TokenFile)
+		if err := checkPlaceholder(s.Placeholder); err != nil {
+			return fmt.Errorf("service %s placeholder: %w", s.Name, err)
+		}
+	}
+
+	return nil
+}
+
+// checkPlaceholder holds a service's placeholder to 1 to MaxPlaceholderBytes visible ASCII characters,
+// which a header's value carries as it is (SVC-1).
+func checkPlaceholder(p string) error {
+	if p == "" || len(p) > MaxPlaceholderBytes {
+		return fmt.Errorf("is empty or over %d bytes", MaxPlaceholderBytes)
+	}
+	for _, r := range p {
+		if r < 0x21 || r > 0x7e {
+			return errors.New("holds a character that is not visible ASCII")
 		}
 	}
 

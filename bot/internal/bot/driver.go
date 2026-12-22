@@ -339,8 +339,8 @@ func home(persona v1alpha1.Persona) *agent.Home {
 // file (WIRE-1), so its session is refused rather than run on the model gateway it knew. Where the
 // place gives a tool's trust, its file is named to an adapter of 0.3.0 or later, which knows the member
 // (TOOL-2, WIRE-1); an earlier one verifies against its system's roots. A tool at a socket is named to an adapter of 0.7.0 or later alone (TOOL-3).
-// A service the place does not hold unavailable is named to an adapter that answers it, with its
-// token file (SVC-2 of interfaces 1 and 2).
+// A service the place reaches by a route of its egress gateway is named to an adapter that answers it,
+// with the placeholder the place gave (SVC-1, SVC-2 of interfaces 1 and 2).
 func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec {
 	bot := d.cfg.Bot
 	spec := agent.SessionSpec{
@@ -378,10 +378,14 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 		}
 		spec.Tools = append(spec.Tools, named)
 	}
-	if releaseAtLeast(info.SpecRelease, 0, 5) {
+	// A service is named without a token file from release 0.12.0 on (SVC-1); an earlier adapter
+	// would refuse the session or wait for a file, so its harness goes without the service.
+	if releaseAtLeast(info.SpecRelease, 0, 12) {
 		for _, s := range d.cfg.Place.Services() {
-			if slices.Contains(info.Services, s.Name) {
-				spec.Services = append(spec.Services, agent.Service{Name: s.Name, URL: s.Server, TokenFile: ServiceTokenPath(s.Name)})
+			// The place names the stand-in the workspace's client sends, or reaches the service by none:
+			// the runtime holds no other and writes no file for a service the place does not reach.
+			if placeholder := space.Services[s.Name]; placeholder != "" && slices.Contains(info.Services, s.Name) {
+				spec.Services = append(spec.Services, agent.Service{Name: s.Name, URL: s.Server, Placeholder: placeholder})
 			}
 		}
 	}

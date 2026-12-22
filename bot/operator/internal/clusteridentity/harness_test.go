@@ -139,6 +139,8 @@ type harness struct {
 	random         io.Reader
 	requestTimeout time.Duration
 	rotationPeriod time.Duration
+	// workload, where set, is the Service's Workload.
+	workload func(context.Context) (clusteridentity.WorkloadIdentity, error)
 }
 
 func newHarness(t *testing.T) *harness {
@@ -192,6 +194,7 @@ func (h *harness) service() clusteridentity.Service {
 		Random:         h.random,
 		RequestTimeout: h.requestTimeout,
 		RotationPeriod: h.rotationPeriod,
+		Workload:       h.workload,
 		Sleep: func(ctx context.Context, d time.Duration) error {
 			h.mu.Lock()
 			h.sleeps = append(h.sleeps, d)

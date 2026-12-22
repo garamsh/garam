@@ -62,19 +62,22 @@ const requestTimeout = 30 * time.Second
 const flushTimeout = 5 * time.Second
 
 type options struct {
-	garamURL          string
-	rootFile          string
-	tokenFile         string
-	releaseNamespace  string
-	releaseName       string
-	identitySecret    string
-	watchNamespaces   string
-	reportOnly        bool
-	trustPolicy       string
-	rotationPeriod    time.Duration
-	botTokenAddress   string
-	botTokenService   string
-	botTokenAudience  string
+	garamURL         string
+	rootFile         string
+	tokenFile        string
+	releaseNamespace string
+	releaseName      string
+	identitySecret   string
+	watchNamespaces  string
+	reportOnly       bool
+	trustPolicy      string
+	rotationPeriod   time.Duration
+	botTokenAddress  string
+	botTokenService  string
+	botTokenAudience string
+	// garamAudience is garam's issuer identifier, the audience of the token a bot's process presents to
+	// garam's own routes (bot ADR 0108).
+	garamAudience     string
 	trustConfigMap    string
 	certificateSecret string
 	usageSenders      string
@@ -92,7 +95,10 @@ type options struct {
 	tokenBrokerServices string
 	workloadProof       string
 	workloadProofFile   string
-	workspaces          workspaceOptions
+	// workloadJWKSFile holds a spiffe trust domain's JWK Set, which cluster-connection WID-1 asks of the
+	// registration; a kubernetes identity reads the API server's keys itself.
+	workloadJWKSFile string
+	workspaces       workspaceOptions
 }
 
 // registerDelegation registers the flags of the broker's delegation exchange on fs.
@@ -105,6 +111,10 @@ func (o *options) registerDelegation(fs *flag.FlagSet) {
 	fs.StringVar(&o.workloadProof, "workload-proof", workloadProofKubernetes,
 		"How the connector proves its workload to garam at the delegation exchange: "+workloadProofKubernetes+
 			" (a projected ServiceAccount token) or "+workloadProofSPIFFE+" (a JWT-SVID).")
+	fs.StringVar(&o.workloadJWKSFile, "workload-jwks-file", "",
+		"The JWK Set of the SPIFFE trust domain's public keys, which the connector registers as its workload's "+
+			"keys. Required with --workload-proof "+workloadProofSPIFFE+"; a "+workloadProofKubernetes+
+			" proof's keys are the API server's.")
 	fs.StringVar(&o.workloadProofFile, "workload-proof-file", defaultWorkloadProofFile,
 		"The file holding the workload proof the cluster keeps fresh: the projected ServiceAccount token volume "+
 			"with the garam token URL as its audience, or the JWT-SVID a SPIFFE helper writes.")
@@ -141,6 +151,9 @@ func main() {
 	flag.StringVar(&o.botTokenService, "bot-token-service", "garam-connector",
 		"The Service in the release namespace the bots' processes reach the bot token server by. "+
 			"The serving certificate names it.")
+	flag.StringVar(&o.garamAudience, "garam-audience", "",
+		"Garam's issuer identifier (GARAM_IDENTITY_ISSUER), the audience of the token a bot's process presents to "+
+			"garam's mailbox. Required where garam is on.")
 	flag.StringVar(&o.botTokenAudience, "bot-token-audience", bottoken.DefaultAudience,
 		"The audience a Bot's projected ServiceAccount token names for the bot token server.")
 	flag.StringVar(&o.certificateSecret, "bot-token-certificate-secret", "",
@@ -374,7 +387,12 @@ type garamEnv struct {
 // connectGaram establishes the cluster's identity, builds the declarations domain, points interface 6
 // at garam through tokens, and starts both in group.
 func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken.Config, group *errgroup.Group) error {
+	workload, err := workloadIdentity(o, env.kube)
+	if err != nil {
+		return err
+	}
 	identity := clusteridentity.NewService(clusteridentity.Config{
+		Workload:       workload,
 		BaseURL:        o.garamURL,
 		HTTP:           env.link.Client,
 		TokenFile:      o.tokenFile,
@@ -417,10 +435,19 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	tokens.Bots = appliedBots{declarations}
 	env.principals.record, env.principals.declarations = string(link.Cluster()), declarations
 	env.announced.declarations = declarations
-	tokens.HTTP = env.link.Client
-	tokens.TokenURL = link.TokenURL
-	tokens.Actor = link.Token
-	tokens.Invalidate = link.Invalidate
+	if o.garamAudience == "" {
+		return errors.New("--garam-audience is empty while garam is on: a bot's token names garam's issuer identifier")
+	}
+	// The process's token is garam's delegation for the bot, bound to the key of its proof (bot ADR 0108).
+	_, processWorkload, err := brokerDelegation(o)
+	if err != nil {
+		return err
+	}
+	delegation := machinetoken.NewDelegation(machinetoken.DelegationConfig{
+		Endpoint: link.TokenURL(), Identity: link, Token: link.Token, Invalidate: link.Invalidate,
+		Workload: processWorkload, HTTP: env.link.Client,
+	})
+	tokens.Delegation, tokens.GaramAudience = delegation, o.garamAudience
 	brokerSenders, err := tokenBrokerSenders(o, true)
 	if err != nil {
 		return err
@@ -440,17 +467,14 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		env.log.Info("the egress gateways' usage is taken", "senders", senders)
 	}
 	if len(brokerSenders) > 0 {
-		services, workload, err := brokerDelegation(o)
+		services, _, err := brokerDelegation(o)
 		if err != nil {
 			return err
 		}
 		broker := tokenBroker(o, o.workspaces, brokerEnv{
 			kube: env.kube, dynamic: dynamicClient, release: env.release, declarations: declarations,
 			garamURL: o.garamURL, garam: link.Client(), log: env.log, record: string(link.Cluster()), services: services,
-			delegation: machinetoken.NewDelegation(machinetoken.DelegationConfig{
-				Endpoint: link.TokenURL(), Identity: link, Token: link.Token, Invalidate: link.Invalidate,
-				Workload: workload, HTTP: env.link.Client,
-			}),
+			delegation: delegation,
 		}, brokerSenders)
 		tokens.Beside = besideWith(tokens.Beside, tokenbroker.PathPrefix, broker)
 		env.log.Info("the app connection token broker is served", "senders", brokerSenders)
@@ -463,6 +487,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		return err
 	}
 	group.Go(func() error { return link.Run(ctx) })
+	group.Go(func() error { return link.SyncWorkload(ctx) })
 	group.Go(func() error {
 		if !env.objects.WaitForCacheSync(ctx) {
 			return ctx.Err()

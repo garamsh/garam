@@ -82,7 +82,7 @@ func TestMain(m *testing.M) {
 func template(t *testing.T, args ...string) ([]byte, error) {
 	t.Helper()
 	cmd := exec.Command(helm, append([]string{
-		"template", releaseName, chartDir, "--namespace", releaseNamespace, "--values", fullValues,
+		"template", releaseName, chartDir, namespaceFlag, releaseNamespace, "--values", fullValues,
 	}, args...)...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -581,7 +581,7 @@ func TestChart_RequiresWatchedNamespacesThatLeaveOutTheReleaseNamespace(t *testi
 	}
 	// The control: the chart's own default, rendered with no values file at all, is refused too, so a
 	// default install never watches the release namespace.
-	cmd := exec.Command(helm, "template", releaseName, chartDir, "--namespace", releaseNamespace)
+	cmd := exec.Command(helm, "template", releaseName, chartDir, namespaceFlag, releaseNamespace)
 	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "watchNamespaces is required") {
 		t.Fatalf("helm template with the chart's defaults = %v, %s; want watchNamespaces required", err, out)
 	}

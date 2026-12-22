@@ -150,7 +150,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   chat's last word is its own, which opens that chat. A held message
   shows, on the owner's asking, the chat between its sender and its
   recipient. "Other inboxes on this PC" shows a bot's threads, where
-  the owner writes nothing and marks nothing read. The screens say
+  the owner writes nothing and marks nothing read. A row is two lines,
+  the title and time, then the sender, their organization or whose bot it
+  is, and why it came unless it is a plain message; no chip says a sender
+  is of the organization, and one the server
+  did not find there shows "Unverified" or "Outside your organization"
+  and no organization
+  ([ADR-0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)).
+  The screens say
   "message", never "mail". A settings screen changes the settings of
   decision 13. All of it reads the core again 2 seconds after each
   answer, but the settings, read as the screen opens.
@@ -731,6 +738,21 @@ hub decides is how a bot reaches them:
   `CoworkService`; `MeetingWakes` sweeps the tree every 30 seconds and
   wakes the bots a meeting names when it starts, by the owner's chat as
   an automation fires; the platform wakes its own (ADR 0295).
+- **Tasks in the Inbox are decided and not built**
+  ([ADR 0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
+  The wakes on a mention and on an assignment above go with them: a
+  bot looks at its tasks when its owner says so. A meeting's start and
+  an automation run only a bot whose engine runs on an API key, by the
+  daemon's `authKind`; one held is kept and says why. Nine task tools
+  take the place of `add_todo`, `assign_todo` and `finish_todo`, and
+  `ask_owner` asks in a task with buttons of the bot's words, so
+  `owner_asks` goes and an application to register keeps a table of
+  its own.
+- **A bot in a page's conversations is decided and not built**
+  ([ADR 0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
+  It is mentioned and answered as a person is, finds the notice when it
+  looks in its Inbox, and lists, writes and resolves comments with tools
+  of its own. No comment wakes it.
 
 ## Organizations
 

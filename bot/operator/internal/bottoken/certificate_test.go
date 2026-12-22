@@ -6,7 +6,6 @@ import (
 	"encoding/pem"
 	"errors"
 	"net/http"
-	"net/url"
 	"testing"
 	"time"
 
@@ -84,10 +83,8 @@ func TestServe_PublishesTheFirstCertificateAgainBeforeServing(t *testing.T) {
 // served is the DER of the certificate the server answers a handshake with.
 func (s *server) served(t *testing.T) []byte {
 	t.Helper()
-	address, err := url.Parse(s.url)
-	require.NoError(t, err)
 	// The certificate is read, not trusted, so the handshake verifies nothing.
-	conn, err := tls.Dial("tcp", address.Host, &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13}) //nolint:gosec
+	conn, err := tls.Dial("tcp", s.addr, &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13}) //nolint:gosec
 	require.NoError(t, err)
 	defer func() { _ = conn.Close() }()
 	return conn.ConnectionState().PeerCertificates[0].Raw

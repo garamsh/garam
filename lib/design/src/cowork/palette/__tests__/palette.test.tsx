@@ -180,3 +180,39 @@ describe("Ctrl+K", () => {
     expect(screen.getByText("trashEmpty")).toBeVisible();
   });
 });
+
+describe("the trash in the palette", () => {
+  const trash = (restore?: (id: string) => void) =>
+    mount(
+      <Palette
+        pages={pages}
+        open
+        picking={false}
+        close={() => {}}
+        go={() => {}}
+        pick={() => {}}
+        make={() => {}}
+        restore={restore}
+        commands={[]}
+        start="trash"
+      />,
+    );
+
+  it("offers a writer the restore", async () => {
+    const restore = vi.fn();
+    trash(restore);
+    await userEvent.click(
+      screen.getByRole("option", { name: "restore: Old plan" }),
+    );
+    expect(restore).toHaveBeenCalledWith("old");
+  });
+
+  it("offers a reader none", () => {
+    trash();
+    expect(screen.getByRole("option", { name: "Old plan" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.queryByText(/restore/)).toBeNull();
+  });
+});

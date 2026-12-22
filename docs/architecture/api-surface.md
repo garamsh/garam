@@ -451,7 +451,9 @@ and not in the same place on every surface.
   (`GET /v1/orgs/{org}/events`, `iam:event.read`) answers what happened beyond
   the audit, newest first and paged like any list; `sendOrgMail` (`POST /v1/orgs/{org}/mail`, `iam:mail.send`) keeps
   one mail for each member and answers how many it reached;
-  `listMyOrgMail` (`GET /v1/me/org-mail`) reads one's own;
+  `listMyOrgMail` (`GET /v1/me/org-mail`) reads one's own, and what
+  others' changes to Cowork pages tell the caller
+  ([ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md) decision 10);
   `listOrgRegisteredBotAccess` (`GET /v1/orgs/{org}/registered-bot-access`,
   `iam:bot.register`) answers every registered bot's access log in one
   call ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)).
@@ -878,6 +880,29 @@ The browser listener's contract is versioned by its paths
   deprecated operations' headers, once it pins the revision that
   carries them. Each deprecated operation's description names what
   replaces it, and the ADR names what removes it at the sunset.
+- **Tasks and the Inbox over Cowork pages are specified and not
+  built**
+  ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
+  `listMyCoworkTasks`, `listMyDoneCoworkTasks` and
+  `listMyCoworkNotices` read every organization of the caller at once,
+  `createCoworkTask` and `moveCoworkTask` change a task and send a
+  question with it, `listCoworkQuestions`, `answerCoworkQuestion` and
+  `withdrawCoworkQuestion` are what becomes of one,
+  `listCoworkPageTasks` reads the tasks a body links to,
+  `withoutTasks` leaves tasks out of the tree, and `pageOnly` on a
+  share names one page without those under it.
+  garam-server answers 404 on them until it pins the revision that
+  carries them and serves them. A task's rules are
+  `lib/cowork/task.go`'s and a question's `lib/cowork/question.go`'s.
+- **Conversations on a Cowork page are specified and not built**
+  ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
+  The comment lists answer `threads` with where each one's words stand
+  now, a comment replies in one or names a place, and a change, a
+  deletion, a resolving and a bot's notices are operations of their
+  own, on an organization's page, a personal page's copy and a page
+  shared with the caller alike. garam-server serves the flat list of
+  ADR-0299 until it pins the revision that carries them. A place's
+  rules are `lib/cowork/comment.go`'s.
 - **A refusal is an RFC 9457 problem**, `application/problem+json`:
   `type` `about:blank`, `title` the reason phrase, `status`, `detail`
   for a person and `instance` the request's path, with `kind`,

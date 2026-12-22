@@ -59,7 +59,7 @@ type connector struct {
 
 func newConnector(t *testing.T, clk *clock) *connector {
 	t.Helper()
-	c := &connector{clk: clk, expiresIn: 3600, bound: map[string]string{}}
+	c := &connector{clk: clk, expiresIn: 600, bound: map[string]string{}}
 	c.server = httptest.NewUnstartedServer(http.HandlerFunc(c.serve))
 	c.server.TLS = &tls.Config{MinVersion: tls.VersionTLS13}
 	c.server.StartTLS()

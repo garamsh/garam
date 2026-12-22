@@ -29,6 +29,8 @@ function dialog(
     page?: typeof own;
     restricted?: boolean;
     shareRoles?: Role[];
+    // What an app with no such thing leaves out.
+    without?: ("orgDefault" | "setOrgRole")[];
   } = {},
 ) {
   const page = over.page ?? own;
@@ -44,14 +46,16 @@ function dialog(
     <ShareDialog
       page={pages[page.id]}
       pages={pages}
-      orgDefault="view"
+      orgDefault={over.without?.includes("orgDefault") ? undefined : "view"}
       owner="me"
       open
       close={calls.close}
       closed={() => {}}
       role={over.role === undefined ? "manage" : over.role}
       setShare={calls.setShare}
-      setOrgRole={calls.setOrgRole}
+      setOrgRole={
+        over.without?.includes("setOrgRole") ? undefined : calls.setOrgRole
+      }
       setPublicLink={calls.setPublicLink}
     />,
     { shareRoles: over.shareRoles },
@@ -217,5 +221,27 @@ describe("the word on the Share button", () => {
     expect(
       shareSummary(t, { grants, from: makePage("a", { restricted: true }) }),
     ).toBe("share.count 2");
+  });
+});
+
+describe("the organization's line where its role cannot be changed", () => {
+  const org = () => screen.queryByText(/^share\.(org|restrictedHere)$/);
+
+  it("says the role as words", () => {
+    dialog({ without: ["setOrgRole"] });
+    const line = org()!.closest("li")!;
+    expect(line).toHaveTextContent("role.view");
+    expect(within(line).queryByRole("button")).toBeNull();
+  });
+
+  it("still says the page is narrowed", () => {
+    dialog({ without: ["setOrgRole"], restricted: true });
+    expect(org()).toHaveTextContent("share.restrictedHere");
+  });
+
+  it("is left out where there is no organization", () => {
+    dialog({ without: ["orgDefault", "setOrgRole"] });
+    expect(org()).toBeNull();
+    expect(row("Minji")).toBeVisible();
   });
 });

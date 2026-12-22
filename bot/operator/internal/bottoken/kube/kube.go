@@ -12,6 +12,7 @@ import (
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/go-jose/go-jose/v4"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -63,6 +64,9 @@ type Pods struct {
 	Kube kubernetes.Interface
 }
 
+// RuntimeContainer is the name of the container of a Bot's Pod that runs the bot's process.
+const RuntimeContainer = "runtime"
+
 var _ bottoken.Pods = Pods{}
 
 func (p Pods) Pod(ctx context.Context, namespace, name string) (bottoken.Pod, bool, error) {
@@ -73,7 +77,10 @@ func (p Pods) Pod(ctx context.Context, namespace, name string) (bottoken.Pod, bo
 	case err != nil:
 		return bottoken.Pod{}, false, fmt.Errorf("read the Pod %s/%s: %w", namespace, name, err)
 	}
-	read := bottoken.Pod{UID: string(pod.UID), ServiceAccount: pod.Spec.ServiceAccountName}
+	read := bottoken.Pod{
+		UID: string(pod.UID), ServiceAccount: pod.Spec.ServiceAccountName, Deleting: pod.DeletionTimestamp != nil,
+	}
+	read.Container = runtimeContainer(pod)
 	owner := metav1.GetControllerOf(pod)
 	if owner == nil || owner.APIVersion != "apps/v1" || owner.Kind != "StatefulSet" {
 		return read, true, nil
@@ -93,6 +100,20 @@ func (p Pods) Pod(ctx context.Context, namespace, name string) (bottoken.Pod, bo
 		read.BotUID = string(bot.UID)
 	}
 	return read, true, nil
+}
+
+// runtimeContainer is the containerID of pod's runtime container while it runs, and empty while it does not
+// or the Pod is being deleted.
+func runtimeContainer(pod *corev1.Pod) string {
+	if pod.DeletionTimestamp != nil {
+		return ""
+	}
+	for _, status := range pod.Status.ContainerStatuses {
+		if status.Name == RuntimeContainer && status.State.Running != nil {
+			return status.ContainerID
+		}
+	}
+	return ""
 }
 
 // TrustStore is the ConfigMap Name in Namespace, under Key. The chart creates it empty, and the

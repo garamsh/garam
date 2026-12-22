@@ -125,5 +125,21 @@ grep -q '^::warning::' "$work/out" || fail "a refused purge gave no warning"
 test "$(cat "$work/count")" -eq 3 || fail "a refused batch stopped the rest"
 if grep -q 'tok-secret-1' "$work/out"; then fail "the token is in the output of a failure"; fi
 
+# A list of addresses (ADR-0376): sent as listed, in order.
+cases=$((cases + 1))
+rm -f "$work"/args.log "$work"/count "$work"/body.* "$work"/conf.*
+printf '%s\n' https://dl.test/garam/apt/dists/stable/InRelease https://dl.test/garam/arch/x86_64/garam.db >"$work/list"
+env PATH="$work/bin:$PATH" STUB_DIR="$work" \
+	RELEASES_PUBLIC=https://dl.test CLOUDFLARE_ZONE_ID=zone1 CLOUDFLARE_PURGE_TOKEN=tok-secret-1 \
+	"$script" --urls "$work/list" >"$work/out" 2>&1 || fail "a list was refused"
+test "$(cat "$work/body.1")" = '{"files":["https://dl.test/garam/apt/dists/stable/InRelease","https://dl.test/garam/arch/x86_64/garam.db"]}' ||
+	fail "the body is not the list: $(cat "$work/body.1" 2>/dev/null)"
+: >"$work/list"
+rm -f "$work/count"
+env PATH="$work/bin:$PATH" STUB_DIR="$work" \
+	RELEASES_PUBLIC=https://dl.test CLOUDFLARE_ZONE_ID=zone1 CLOUDFLARE_PURGE_TOKEN=tok-secret-1 \
+	"$script" --urls "$work/list" >"$work/out" 2>&1 || fail "an empty list failed the run"
+test ! -e "$work/count" || fail "an empty list was sent"
+
 test "$failed" -eq 0 || exit 1
 echo "release-purge-test: $cases runs ok"

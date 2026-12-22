@@ -5,7 +5,15 @@
 // them.
 
 export type Kind =
-  "text" | "number" | "checkbox" | "date" | "person" | "status" | "select";
+  | "text"
+  | "number"
+  | "checkbox"
+  | "date"
+  | "person"
+  | "people"
+  | "status"
+  | "select"
+  | "relation";
 
 export const STATUSES = [
   "planned",
@@ -24,7 +32,9 @@ export interface Option {
 export interface PropDef {
   id: string;
   name: string;
-  kind: Kind;
+  // "unknown" is a kind this build has no screen for: its value is
+  // shown as far as it can be, and never written.
+  kind: Kind | "unknown";
   options?: Option[];
 }
 
@@ -35,9 +45,9 @@ export interface Span {
   end?: string;
 }
 
-// A person is a person's ID, a status one of STATUSES and a select an
-// option's ID.
-export type Value = string | number | boolean | null | Span;
+// A person is a person's ID and people a list of them, a status one of
+// STATUSES, a select an option's ID and a relation a page's ID.
+export type Value = string | number | boolean | null | Span | string[];
 
 export type BlockType =
   | "p"
@@ -53,13 +63,21 @@ export type BlockType =
   | "bot"
   | "canvas"
   | "table"
-  | "file";
+  | "file"
+  // A line the screens draw nothing for and keep as it is: a bot's
+  // mark in the body. Its Markdown is in `source`.
+  | "hidden";
 
 export interface Block {
   id: string;
   type: BlockType;
-  // Inline HTML of the few marks the editor makes: b, i, s, code.
+  // Inline HTML of what the editor makes: b, i, s, code, br, a link and
+  // the chip of a page or a person.
   text: string;
+  // The Markdown this line was read from and, in a numbered list, its
+  // place in the run. It is written back as it is for as long as the
+  // line says the same.
+  source?: { markdown: string; place: number };
   checked?: boolean;
   // A page block's page.
   ref?: string;

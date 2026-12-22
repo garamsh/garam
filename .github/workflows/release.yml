@@ -15,13 +15,13 @@ on:
 
 permissions: read-all
 
-# No concurrency group, and the absence is the guard rather than a
-# `cancel-in-progress: false` that would read like one. A group cancels
-# a pending run of that group when a newer one queues behind it,
-# whichever way that key is set, so a release tag could publish
-# nothing; and a run cancelled between two pushes leaves the version
-# half-published, which only the next version repairs (ADR-0039
-# §Consequences).
+# The workflow has no concurrency group. A group cancels a pending run
+# of that group when a newer one queues behind it unless it says
+# `queue: max`, so a release tag could publish nothing; and a run
+# cancelled between two pushes leaves the version half-published, which
+# only the next version repairs (ADR-0039 §Consequences). The two jobs
+# that write the storage share one job group that queues and cancels
+# nothing (ADR-0376).
 
 jobs:
   # The release's version and marks, read once for the jobs after it.
@@ -73,6 +73,12 @@ jobs:
     needs: version
     runs-on: ubuntu-24.04
     environment: releases
+    # One writer of the storage at a time: two tags rewriting
+    # garam/index.json at once would lose one's entry (ADR-0376).
+    concurrency:
+      group: release-storage
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
     env:
@@ -170,6 +176,61 @@ jobs:
           CLOUDFLARE_ZONE_ID: 378f17032f7b9e9dff2e35d933d217a6
           CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
         run: tooling/release-purge.sh "$VERSION" packaging/out/dist packaging/out/browser-pin
+
+  # ADR-0376: the apt, dnf and pacman repositories under garam/apt,
+  # garam/rpm and garam/arch of the release storage, built from the
+  # releases already listed, after this one's packages are there.
+  # tooling/repo-publish.sh uploads packages and hashed metadata first
+  # and the file a reader starts from last. One run at a time, in the
+  # group `packages` writes the storage under.
+  repositories:
+    needs: [version, packages]
+    runs-on: ubuntu-24.04
+    environment: releases
+    concurrency:
+      group: release-storage
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tooling/record-runner-image.sh
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends createrepo-c libarchive-tools makepkg pacman-package-manager rpm
+      - name: Prepare the signing key
+        env:
+          PACKAGES_SIGNING_KEY: ${{ secrets.PACKAGES_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PACKAGES_SIGNING_KEY:-}" ]; then
+            echo "::error::PACKAGES_SIGNING_KEY is unset in the releases environment (ADR-0322)"
+            exit 1
+          fi
+          key_file=$(mktemp "$RUNNER_TEMP/packages-signing-key.XXXXXX")
+          printf '%s\n' "$PACKAGES_SIGNING_KEY" >"$key_file"
+          echo "PACKAGES_SIGNING_KEY_FILE=$key_file" >>"$GITHUB_ENV"
+      - env:
+          VERSION: ${{ needs.version.outputs.version }}
+          RELEASES_ENDPOINT: ${{ vars.RELEASES_ENDPOINT }}
+          RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
+          RELEASES_PUBLIC: ${{ vars.RELEASES_PUBLIC }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASES_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASES_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: REPO_PURGE_LIST="$RUNNER_TEMP/repo-purge" tooling/repo-publish.sh "$VERSION"
+      - if: always()
+        continue-on-error: true
+        env:
+          RELEASES_PUBLIC: ${{ vars.RELEASES_PUBLIC }}
+          CLOUDFLARE_ZONE_ID: 378f17032f7b9e9dff2e35d933d217a6
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+        run: |
+          touch "$RUNNER_TEMP/repo-purge"
+          tooling/release-purge.sh --urls "$RUNNER_TEMP/repo-purge"
 
   # Releases go out on garam.sh, not GitHub Releases (discussion #10
   # §1-1, ADR-0231): this job creates no GitHub release. It writes the

@@ -28,41 +28,43 @@ const (
 	// maxLifetime bounds a credential's life, exp - iat. The manager projects one of 10 minutes; the
 	// bound refuses one a person issued for longer by TokenRequest (CRED-2).
 	maxLifetime = time.Hour
+	// sweepEvery is how often the pins of credentials that can no longer verify are dropped.
+	sweepEvery = time.Minute
 )
 
 // serviceAccountPrefix begins the sub of every ServiceAccount token, system:serviceaccount:<ns>:<name>.
 const serviceAccountPrefix = "system:serviceaccount:"
 
-// credentials verifies the place credential, a projected ServiceAccount token, and spends each once
-// (CRED-2, CRED-3).
+// credentials verifies the place credential, a projected ServiceAccount token, and pins each to the key it
+// first obtained a token for (CRED-2, CRED-3).
 type credentials struct {
 	keys     Keys
 	audience string
 	now      func() time.Time
-	// startedAt is when this process started. A credential issued before it is refused, as one spent
-	// before a restart is not in spent (CRED-3).
+	// startedAt is when this process started. A credential issued before it is refused, as the key one
+	// obtained a token for before a restart is no longer held (CRED-3).
 	startedAt time.Time
 
 	// reads makes the credentials that find the keys old or unknown at once wait on one read.
 	reads singleflight.Group
 
-	mu      sync.Mutex
-	issuer  Issuer
-	readAt  time.Time
-	pending map[[sha256.Size]byte]bool
-	// spent holds each spent credential's digest until it expires, when it can no longer verify.
-	spent map[[sha256.Size]byte]time.Time
+	mu     sync.Mutex
+	issuer Issuer
+	readAt time.Time
+	// pins holds the key each credential that obtained a token obtained it for, by the credential's digest.
+	pins    map[[sha256.Size]byte]pin
+	sweptAt time.Time
 }
 
 func newCredentials(keys Keys, audience string, now func() time.Time) *credentials {
 	return &credentials{
 		// A credential's iat is in whole seconds.
 		keys: keys, audience: audience, now: now, startedAt: now().Truncate(time.Second),
-		pending: map[[sha256.Size]byte]bool{}, spent: map[[sha256.Size]byte]time.Time{},
+		pins: map[[sha256.Size]byte]pin{},
 	}
 }
 
-// claim is a credential verified and held for one request: no other request takes it until release.
+// claim is a credential verified for one request.
 type claim struct {
 	bot Bot
 	// bound is the Pod the credential was issued to, which must run the Bot (CRED-2).
@@ -71,8 +73,16 @@ type claim struct {
 	expiry time.Time
 }
 
-// take verifies raw and holds it for one request. It answers errCredential for one that does not
-// verify, was spent, or another request holds.
+// pin is the key a credential obtained a token for, until the credential can no longer verify.
+type pin struct {
+	thumbprint string
+	// container is the runtime container the key was pinned in. Another one is a restart, whose new
+	// process makes a key of its own, so it pins its own.
+	container string
+	until     time.Time
+}
+
+// take verifies raw. It answers errCredential for one that does not verify.
 func (c *credentials) take(ctx context.Context, raw string) (claim, error) {
 	if raw == "" || len(raw) > maxCredential {
 		return claim{}, errCredential
@@ -81,30 +91,61 @@ func (c *credentials) take(ctx context.Context, raw string) (claim, error) {
 	if err != nil {
 		return claim{}, fmt.Errorf("%w: %w", errCredential, err)
 	}
-	digest := sha256.Sum256([]byte(raw))
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	now := c.now()
-	for spent, until := range c.spent {
-		if now.After(until) {
-			delete(c.spent, spent)
-		}
-	}
-	if _, spent := c.spent[digest]; spent || c.pending[digest] {
-		return claim{}, fmt.Errorf("%w: it was spent", errCredential)
-	}
-	c.pending[digest] = true
-	verified.digest = digest
+	verified.digest = sha256.Sum256([]byte(raw))
 	return verified, nil
 }
 
-// release ends the request holding cl, spending the credential where the request obtained a token.
-func (c *credentials) release(cl claim, obtained bool) {
+// restarted is whether container is another runtime container than the one held was pinned in. A container
+// that is not known, empty, is no other: a Pod's runtime container is empty while it restarts, and a
+// credential read out of the workspace would otherwise find the pin gone (CRED-3).
+func (p pin) restarted(container string) bool {
+	return container != "" && p.container != "" && p.container != container
+}
+
+// check answers errCredential where cl has obtained a token for a key other than thumbprint, in the
+// runtime container named (CRED-3). A credential no key has obtained a token for serves any, and so does
+// one pinned in a container that has since restarted, which is a container named by another ID alone.
+func (c *credentials) check(cl claim, thumbprint, container string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	delete(c.pending, cl.digest)
-	if obtained {
-		c.spent[cl.digest] = cl.expiry.Add(leeway)
+	c.sweep()
+	if held, ok := c.pins[cl.digest]; ok && !held.restarted(container) && held.thumbprint != thumbprint {
+		return fmt.Errorf("%w: it obtained a token for another key", errCredential)
+	}
+	return nil
+}
+
+// commit pins cl to thumbprint where a token was obtained for it, or answers errCredential where another
+// key obtained one first: of two keys that present one credential at once, only the first keeps its token.
+// A pin made with no container known adopts the first ID the same key is confirmed in, and one made in a
+// container keeps it where a later request names none.
+func (c *credentials) commit(cl claim, thumbprint, container string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	held, ok := c.pins[cl.digest]
+	if ok && !held.restarted(container) {
+		if held.thumbprint != thumbprint {
+			return fmt.Errorf("%w: it obtained a token for another key", errCredential)
+		}
+		if container == "" {
+			container = held.container
+		}
+	}
+	c.pins[cl.digest] = pin{thumbprint: thumbprint, container: container, until: cl.expiry.Add(leeway)}
+	return nil
+}
+
+// sweep drops each pin whose credential can no longer verify, at most once in sweepEvery. It holds mu.
+func (c *credentials) sweep() {
+	now := c.now()
+	if now.Sub(c.sweptAt) < sweepEvery {
+		return
+	}
+	c.sweptAt = now
+	for digest, held := range c.pins {
+		if now.After(held.until) {
+			delete(c.pins, digest)
+		}
 	}
 }
 

@@ -109,12 +109,37 @@ describe("theme tokens", () => {
         }
       });
 
+      it("keeps button text at 4.5:1 on the primary colour", () => {
+        expect(
+          contrast(get("--primary-foreground"), get("--primary")),
+        ).toBeGreaterThanOrEqual(4.5);
+      });
+
       it("declares danger once, with no separate destructive colour", () => {
         expect(tokens.has("--danger")).toBe(true);
         expect(tokens.has("--destructive")).toBe(false);
       });
     });
   }
+
+  // Dark planes are told apart by lightness: the column behind the
+  // page, and each raised surface a step above what it sits on.
+  it("steps the dark planes from the sidebar up to the popover", () => {
+    const tokens = block(".dark");
+    const lightness = (name: string) =>
+      Number(/^oklch\(([\d.]+) /.exec(tokens.get(name)!)![1]);
+    const planes = [
+      "--sidebar",
+      "--background",
+      "--card",
+      "--popover",
+      "--muted",
+      "--accent",
+    ].map(lightness);
+
+    expect(planes).toEqual([...planes].sort((a, b) => a - b));
+    expect(new Set(planes).size).toBe(planes.length);
+  });
 
   it("maps the destructive utility onto the danger token", () => {
     expect(css).toMatch(/--color-destructive:\s*var\(--danger\);/);

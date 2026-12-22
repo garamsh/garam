@@ -48,7 +48,8 @@ export interface PageActions {
   go: (id: string) => void;
   setTitle: (title: string) => void;
   setBlocks: (blocks: Block[]) => void;
-  setView: (view: ViewType) => void;
+  // Shows the pages inside another way to this person alone.
+  showView: (view: ViewType) => void;
   setValue: (prop: string, value: Value) => void;
   // Hands the page to a bot, which then writes in it.
   handTo: (bot: string) => void;
@@ -110,7 +111,8 @@ export function PageView({
   // The properties of this page, which its parent defines.
   sheet: PropDef[];
   role: Role | null;
-  orgDefault: Role;
+  // Absent where the app has no organization to share with.
+  orgDefault?: Role;
   owner: string;
   save: SaveState;
   // Who else has the page open now, bots writing in it included.
@@ -155,10 +157,11 @@ export function PageView({
   const readOnly = !canEdit(role) || preview !== null;
   const children = childrenOf(pages, page.id);
   const gathers = children.length > 0 || !!page.collection;
+  const seen = page.blocks.filter((b) => b.type !== "hidden");
   const blank =
-    page.blocks.length === 1 &&
-    page.blocks[0].type === "p" &&
-    page.blocks[0].text === "" &&
+    seen.length === 1 &&
+    seen[0].type === "p" &&
+    seen[0].text === "" &&
     children.length === 0 &&
     !page.collection;
   const access = grantsOf(pages, page);
@@ -191,7 +194,7 @@ export function PageView({
   useLayoutEffect(() => {
     latestMore.current = more;
   });
-  const { setView } = actions;
+  const { showView } = actions;
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || !e.altKey || e.shiftKey) return;
@@ -199,9 +202,9 @@ export function PageView({
       // Ctrl+Alt+1 to 4 shows the pages inside as a list, a table, a
       // board or a calendar.
       const digit = /^Digit([1-4])$/.exec(e.code)?.[1];
-      if (digit && !readOnly) {
+      if (digit) {
         e.preventDefault();
-        setView(VIEWS[Number(digit) - 1]);
+        showView(VIEWS[Number(digit) - 1]);
         return;
       }
       const letter = /^Key([A-Z])$/.exec(e.code)?.[1]?.toLowerCase();
@@ -212,7 +215,7 @@ export function PageView({
     };
     addEventListener("keydown", keys);
     return () => removeEventListener("keydown", keys);
-  }, [setView, readOnly]);
+  }, [showView]);
 
   // After a page goes to the trash the focus goes to the next row of
   // the tree, or the one above it, not to the top of the screen.
@@ -339,46 +342,46 @@ export function PageView({
         </p>
 
         {(sheet.length > 0 || (!readOnly && actions.addProp)) && (
-          <dl className="mt-5 grid grid-cols-[9rem_1fr] items-center gap-x-2 gap-y-0.5">
-            {sheet.map((d) => (
-              <div key={d.id} className="contents">
-                <dt>
-                  {readOnly ? (
-                    <span className="px-1.5 text-sm text-muted-foreground">
-                      {d.name}
-                    </span>
-                  ) : (
-                    <PropName
-                      def={d}
-                      rename={(n) => actions.renameProp(d.id, n)}
-                      remove={() => actions.removeProp(d.id)}
-                    />
-                  )}
-                </dt>
-                <dd>
-                  {readOnly ? (
-                    <span className="px-1.5 text-sm">
-                      <ValueText def={d} value={page.values[d.id] ?? null} />
-                    </span>
-                  ) : (
-                    <PropValue
-                      def={d}
-                      page={page}
-                      empty={t("empty")}
-                      set={(v) => actions.setValue(d.id, v)}
-                      addOption={(n) => actions.addOption(d.id, n)}
-                      handTo={actions.handTo}
-                    />
-                  )}
-                </dd>
-              </div>
-            ))}
+          <div className="mt-5 flex flex-col items-start gap-0.5">
+            <dl className="grid w-full grid-cols-[9rem_1fr] items-center gap-x-2 gap-y-0.5">
+              {sheet.map((d) => (
+                <div key={d.id} className="contents">
+                  <dt>
+                    {readOnly ? (
+                      <span className="px-1.5 text-sm text-muted-foreground">
+                        {d.name}
+                      </span>
+                    ) : (
+                      <PropName
+                        def={d}
+                        rename={(n) => actions.renameProp(d.id, n)}
+                        remove={() => actions.removeProp(d.id)}
+                      />
+                    )}
+                  </dt>
+                  <dd>
+                    {readOnly ? (
+                      <span className="px-1.5 text-sm">
+                        <ValueText def={d} value={page.values[d.id] ?? null} />
+                      </span>
+                    ) : (
+                      <PropValue
+                        def={d}
+                        page={page}
+                        empty={t("empty")}
+                        set={(v) => actions.setValue(d.id, v)}
+                        addOption={(n) => actions.addOption(d.id, n)}
+                        handTo={actions.handTo}
+                      />
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
             {!readOnly && actions.addProp && (
-              <dd className="col-span-2">
-                <AddProp add={actions.addProp} className="-ml-1.5" />
-              </dd>
+              <AddProp add={actions.addProp} className="-ml-1.5" />
             )}
-          </dl>
+          </div>
         )}
 
         <div className="mt-6">

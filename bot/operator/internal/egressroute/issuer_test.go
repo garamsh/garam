@@ -2,6 +2,7 @@ package egressroute_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -23,7 +24,12 @@ import (
 // anthropic is the model route most cases bind.
 const anthropic = "anthropic"
 
-var routeKind = schema.GroupVersionKind{Group: "sandbox.garam.sh", Version: "v1alpha1", Kind: "EgressRoute"}
+const (
+	sandboxGroup = "sandbox.garam.sh"
+	codehub      = "codehub"
+)
+
+var routeKind = schema.GroupVersionKind{Group: sandboxGroup, Version: "v1alpha1", Kind: "EgressRoute"}
 
 // route is an EgressRoute named name, a model route where llm is set, with its Ready condition where
 // ready is not empty.
@@ -55,6 +61,59 @@ func cluster(t *testing.T, err error, routes ...client.Object) egressroute.Issue
 	return egressroute.Issuer{Routes: egressroute.Reader{Reader: builder.Build()}}
 }
 
+// connected is a route that names a connection of the cluster's token broker in place of a secret.
+func connected(name string, llm bool, ready string) client.Object {
+	r := route(name, llm, ready).(*unstructured.Unstructured)
+	spec := r.Object["spec"].(map[string]any)
+	delete(spec, "secretRef")
+	spec["connection"] = name
+	return r
+}
+
+func TestIssuer_BindsTheRouteOfAServiceOnlyWhereItIsBackedByAConnectionReadyOrNot(t *testing.T) {
+	routes := []client.Object{
+		connected(codehub, false, "True"), connected("wiki", false, "False"), route("secret-backed", false, "True"),
+		connected("tickets", false, ""), connected(anthropic, true, "True"),
+	}
+	issuer := cluster(t, nil, routes...)
+	issuer.Connections = egressroute.Reader{Reader: connectedReader(t, routes...)}
+
+	bound, err := issuer.ServiceRoutes(t.Context(),
+		[]string{"wiki", codehub, "secret-backed", "tickets", "absent", anthropic, codehub})
+
+	require.NoError(t, err)
+	assert.Equal(t, []workspace.SecretBinding{binding("wiki"), binding(codehub), binding("tickets")}, bound,
+		"a route that names a connection, Ready or not so a brief NotReady keeps the workload, once: "+
+			"not one that holds a Secret, is a model route or is absent")
+
+	none, err := egressroute.Issuer{Routes: issuer.Routes}.ServiceRoutes(t.Context(), []string{codehub})
+	require.NoError(t, err)
+	assert.Empty(t, none, "a place that reads no connection routes binds no service")
+
+	forbidden := apierrors.NewForbidden(schema.GroupResource{Group: sandboxGroup, Resource: "egressroutes"}, "", nil)
+	_, err = egressroute.Issuer{Connections: failing{forbidden}}.ServiceRoutes(t.Context(), []string{codehub})
+	assert.ErrorIs(t, err, workspaceaccess.ErrServicesUnreadable, "a chart that grants no read binds none, and says it cannot read")
+	_, err = egressroute.Issuer{Connections: failing{apierrors.NewServiceUnavailable("down")}}.ServiceRoutes(t.Context(), []string{codehub})
+	assert.Error(t, err, "control: another failure is answered")
+}
+
+// failing is a lister of connection routes that fails with err, wrapped as ConnectionRoutes wraps it.
+type failing struct{ err error }
+
+func (f failing) ConnectionRoutes(context.Context) ([]string, error) {
+	if apierrors.IsForbidden(f.err) {
+		return nil, fmt.Errorf("%w: %w", egressroute.ErrUnreadable, f.err)
+	}
+	return nil, f.err
+}
+
+func connectedReader(t *testing.T, routes ...client.Object) client.Reader {
+	t.Helper()
+	mapper := meta.NewDefaultRESTMapper(nil)
+	mapper.Add(routeKind, meta.RESTScopeRoot)
+	return fake.NewClientBuilder().WithScheme(runtime.NewScheme()).WithRESTMapper(mapper).WithObjects(routes...).Build()
+}
+
 func binding(name string) workspace.SecretBinding {
 	return workspace.SecretBinding{Placeholder: "{sandbox-route:" + name + "}", Secret: name}
 }
@@ -82,7 +141,7 @@ func TestIssuer_BindsTheModelRoutesABotNamesAndTakesTheFirstReadyOne(t *testing.
 }
 
 func TestIssuer_BindsNoneWhereTheRoutesCannotBeListed(t *testing.T) {
-	forbidden := apierrors.NewForbidden(schema.GroupResource{Group: "sandbox.garam.sh", Resource: "egressroutes"}, "", nil)
+	forbidden := apierrors.NewForbidden(schema.GroupResource{Group: sandboxGroup, Resource: "egressroutes"}, "", nil)
 	bindings, ready, err := cluster(t, forbidden, route(anthropic, true, "True")).ModelRoutes(t.Context(), nil)
 
 	require.NoError(t, err, "a chart that grants no read binds no route, and the Bot waits")

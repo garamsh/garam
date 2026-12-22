@@ -316,6 +316,7 @@ func (s *accessServer) writeWorkspace(w http.ResponseWriter, c caller, t target,
 	w.Header().Set("Cache-Control", "no-store")
 	answer(w, http.StatusOK, access.Workspace{
 		Attachment: c.attachment, Phase: phase, Reason: ws.Status.Reason, Model: model, Tools: tools,
+		Services: servicesOf(c),
 	})
 	return nil
 }
@@ -502,4 +503,20 @@ func (s *accessServer) tokens(w http.ResponseWriter, r *http.Request, c caller) 
 	w.Header().Set("Cache-Control", "no-store")
 	answer(w, http.StatusOK, tokens)
 	return nil
+}
+
+// servicesOf is the placeholder of each service the Bot declares: the connection of its name, which the
+// desktop's egress gateway replaces with the token its broker obtains for the Bot where the connection's
+// allow list grants it (garam ADR 0346, bot ADR 0108). A declared service is answered whether or not a
+// connection grants the Bot, since the desktop's allow list is the gateway's to read: an ungranted Bot's
+// request reaches codehub with the placeholder and is refused there by the connection's refusal.
+func servicesOf(c caller) map[string]string {
+	if len(c.bot.Services) == 0 {
+		return nil
+	}
+	services := make(map[string]string, len(c.bot.Services))
+	for _, name := range c.bot.Services {
+		services[name] = "{{connection:" + name + "}}"
+	}
+	return services
 }

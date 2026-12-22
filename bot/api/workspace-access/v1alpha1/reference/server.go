@@ -493,6 +493,14 @@ func (s *server) answer(c caller, sp *space) v1alpha1.Workspace {
 		tools = append(tools, tool)
 	}
 	answer := v1alpha1.Workspace{Attachment: c.attachment, Phase: sp.phase, Reason: sp.reason, Tools: tools}
+	for _, name := range c.bot.reached {
+		if answer.Services == nil {
+			answer.Services = map[string]string{}
+		}
+		// A service the place reaches by a route of its egress gateway is answered the route's
+		// placeholder; one it does not reach is absent (WS-1, bot ADR 0108).
+		answer.Services[name] = "{sandbox-route:" + name + "}"
+	}
 	if !c.bot.userLogin {
 		// A bot that reaches its model by the owner's login is named no model, whose key TOK-1 does
 		// not answer it (release 0.9.0).

@@ -1,27 +1,70 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Block, Grant, Page, Role } from "../port/model";
-import type { CoworkPort } from "../port/port";
+import { type CoworkPort, refusalOf } from "../port/port";
 import type { SaveState } from "./header";
-import { type Change, type Conflict, type Rebased, rebase } from "./rebase";
+import {
+  type Change,
+  type Conflict,
+  type Rebased,
+  rebase,
+  sameLines,
+} from "./rebase";
 
 export type { Change } from "./rebase";
+
+// Where the person's change meets another writer's, until they say which
+// to keep.
+interface Found {
+  // The change, and the page it was made over.
+  base: Page;
+  change: Change;
+  rebased: Rebased;
+  // The page on the screen meanwhile, and what was written on it since.
+  shown: Page;
+  typed: Change | null;
+}
 
 // One opening of one page: what the person has written and not yet had
 // kept belongs to it, so a write that is still out when they go to
 // another page ends up on the page it was for and on no other.
 interface Session {
   id: string;
-  // The page as the port last said it, which `pending` is a change to.
+  // The page as the port last said it, which `out` and then `pending`
+  // are changes to.
   base: Page | null;
   latest: Page | null;
   pending: Change | null;
-  out: boolean;
-  failed: boolean;
-  // Where the person's change meets another writer's, until they say
-  // which to keep.
-  found: Rebased | null;
+  // The change the port has been asked to keep and has not answered.
+  out: Change | null;
+  // A later state of the page that came while a write was out.
+  arrived: Page | null;
+  failed: SaveState | null;
+  found: Found | null;
+  // The writing that goes on now, and the try to write again.
+  running: Promise<void> | null;
+  trying: Promise<void> | null;
+  // Where the person asked to go, until what they wrote is kept, they
+  // write on or they say to stay.
+  leaving: { go: () => void } | null;
+  // A later opening has taken over what this one could not keep.
+  taken: boolean;
 }
+
+const opened = (id: string): Session => ({
+  id,
+  base: null,
+  latest: null,
+  pending: null,
+  out: null,
+  arrived: null,
+  failed: null,
+  found: null,
+  running: null,
+  trying: null,
+  leaving: null,
+  taken: false,
+});
 
 const applied = (page: Page, change: Change): Page => ({
   ...page,
@@ -30,16 +73,58 @@ const applied = (page: Page, change: Change): Page => ({
 });
 const nothing = (change: Change) =>
   change.title === undefined && change.blocks === undefined;
+const between = (from: Page, to: Page): Change => ({
+  ...(from.title !== to.title && { title: to.title }),
+  ...(!sameLines(from.blocks, to.blocks) && { blocks: to.blocks }),
+});
 
-// A page as the person has it open, read and written through the port:
-// the page, the role the person has on it and its own grants, kept up
-// to date as others and bots write. A screen reaches nothing else of
-// the data (ADR-0370 decision 2).
-//
-// A change shows on the screen at once and goes to the port over the
-// page's version, one write at a time: what is typed while a write is
-// out joins into the next one, so the versions follow each other and a
-// slow server is not asked for a write a keystroke.
+// The page `fresh` with a conflict decided one way, and with what was
+// written while it was open.
+function decided(found: Found, fresh: Page, keep: "mine" | "theirs"): Page {
+  const kept = applied(fresh, found.rebased.take(keep));
+  return found.typed
+    ? applied(kept, rebase(found.shown, found.typed, kept).take("mine"))
+    : kept;
+}
+
+// What a session holds that the server does not, and the page it is a
+// change to.
+type Unkept = { base: Page; change: Change };
+function unkept(s: Session): Unkept | null {
+  if (!s.base) return null;
+  if (s.found)
+    return {
+      base: s.found.base,
+      change: between(s.found.base, decided(s.found, s.base, "mine")),
+    };
+  const change = { ...s.out, ...s.pending };
+  return nothing(change) ? null : { base: s.base, change };
+}
+
+// The openings that ended with an edit the port would not keep, by the
+// page: the next opening of that page takes the edit over.
+const left = new WeakMap<CoworkPort, Map<string, Session>>();
+const leftOn = (port: CoworkPort) => {
+  let pages = left.get(port);
+  if (!pages) left.set(port, (pages = new Map()));
+  return pages;
+};
+const park = (port: CoworkPort, s: Session) => {
+  const pages = leftOn(port);
+  if (unkept(s) && !s.taken) pages.set(s.id, s);
+  else if (pages.get(s.id) === s) pages.delete(s.id);
+};
+const takeOver = (port: CoworkPort, id: string): Unkept | null => {
+  const s = leftOn(port).get(id);
+  if (!s) return null;
+  s.taken = true;
+  leftOn(port).delete(id);
+  return unkept(s);
+};
+
+// How long leaving a page waits for its last write.
+const LEAVE_WAIT = 3000;
+
 // A page as the person has it open, read and written through the port:
 // the page, the role the person has on it and its own grants, kept up
 // to date as others and bots write. A screen reaches nothing else of
@@ -52,6 +137,11 @@ const nothing = (change: Change) =>
 // refuses because another writer got there first, the change is put
 // onto their page a line at a time, and only a line both changed is
 // left to the person (`conflict`).
+//
+// An edit the port would not keep is never dropped: `leave` tries to
+// save it before the person goes elsewhere and asks where it cannot,
+// and one left behind all the same is written when its page is opened
+// again.
 export function usePage(port: CoworkPort, id: string) {
   const [page, setPage] = useState<Page | null>(null);
   const [pack, setPack] = useState<{
@@ -62,108 +152,153 @@ export function usePage(port: CoworkPort, id: string) {
   const [fault, setFault] = useState<{ id: string; error: Error } | null>(null);
   const [save, setSave] = useState<SaveState>("saved");
   const [conflict, setConflict] = useState<Conflict | null>(null);
+  const [leaving, setLeaving] = useState<{
+    id: string;
+    session: Session;
+  } | null>(null);
   const ses = useRef<Session | null>(null);
 
   const show = useCallback((s: Session, next: Page) => {
     s.latest = next;
     if (ses.current === s) setPage(next);
   }, []);
+  const say = useCallback((s: Session, state: SaveState) => {
+    if (ses.current === s) setSave(state);
+  }, []);
 
   // Takes the page `fresh` as the base of the change still to be kept,
   // putting that change onto it.
   const settle = useCallback(
-    (s: Session, base: Page, change: Change | null, fresh: Page) => {
+    (s: Session, was: Unkept | null, fresh: Page) => {
       s.base = fresh;
       s.pending = null;
       s.found = null;
-      const r = change && rebase(base, change, fresh);
-      if (!r) {
-        show(s, fresh);
+      const rebased = was && rebase(was.base, was.change, fresh);
+      if (ses.current === s) setConflict(rebased?.conflict ?? null);
+      if (was && rebased?.conflict) {
+        const shown = applied(fresh, rebased.take("theirs"));
+        s.found = { ...was, rebased, shown, typed: null };
+        s.failed = null;
+        show(s, shown);
+        say(s, "conflict");
         return;
       }
-      if (r.conflict) {
-        s.found = r;
-        show(s, applied(fresh, r.take("theirs")));
-        if (ses.current === s) {
-          setConflict(r.conflict);
-          setSave("conflict");
-        }
-        return;
-      }
-      const mine = r.take("mine");
+      const mine = rebased?.take("mine") ?? {};
       s.pending = nothing(mine) ? null : mine;
       show(s, applied(fresh, mine));
     },
-    [show],
+    [show, say],
   );
 
-  const flush = useCallback(
+  const send = useCallback(
     async (s: Session) => {
-      if (s.out || s.failed || s.found) return;
-      while (s.pending && s.latest) {
+      while (s.pending && s.latest && !s.failed && !s.found) {
         const change = s.pending;
         const sent = s.latest;
         s.pending = null;
-        s.out = true;
-        if (ses.current === s) setSave("saving");
+        s.out = change;
+        say(s, "saving");
         try {
           const next = await port.changePage(s.id, change, sent.version);
-          s.out = false;
-          if (s.latest && s.latest.version > next.version) {
-            // The page was brought to a later one meanwhile.
-          } else if (s.pending) {
-            // What was typed while the write was out stays, over what
-            // the answer holds of others' writing.
-            settle(s, sent, s.pending, next);
-          } else {
-            s.base = next;
-            show(s, next);
-          }
-        } catch {
-          s.out = false;
-          s.pending = { ...change, ...(s.pending as Change | null) };
-          s.failed = true;
-          if (ses.current === s) setSave("failed");
-          return;
+          const to =
+            s.arrived && s.arrived.version > next.version ? s.arrived : next;
+          s.out = null;
+          s.arrived = null;
+          // What was typed while the write was out stays, over what the
+          // answer holds of others' writing.
+          settle(s, s.pending && { base: sent, change: s.pending }, to);
+        } catch (e) {
+          const was = unkept(s);
+          const fresh = s.arrived;
+          s.failed = refusalOf(e);
+          s.pending = was?.change ?? null;
+          s.out = null;
+          s.arrived = null;
+          if (fresh) settle(s, was, fresh);
         }
-        if (s.found) return;
       }
-      if (ses.current === s) setSave("saved");
+      if (s.found) return;
+      if (s.failed && !s.pending) s.failed = null;
+      say(s, s.failed ?? "saved");
     },
-    [port, show, settle],
+    [port, say, settle],
   );
 
+  // All is kept: goes where the person asked to while it was not.
+  const depart = useCallback((s: Session) => {
+    const to = s.leaving;
+    if (!to || ses.current !== s) return;
+    s.leaving = null;
+    setLeaving(null);
+    to.go();
+  }, []);
+
+  const flush = useCallback(
+    (s: Session): Promise<void> => {
+      if (s.failed || s.found) return Promise.resolve();
+      s.running ??= send(s).then(() => {
+        s.running = null;
+        // Written after the last answer and before this.
+        if (s.pending && !s.failed && !s.found) return flush(s);
+        if (ses.current !== s) park(port, s);
+        else if (!unkept(s)) depart(s);
+        return undefined;
+      });
+      return s.running;
+    },
+    [port, send, depart],
+  );
+
+  // Sends again what the port would not keep, over the page as it is
+  // now: the change is put onto what the server holds, not sent over it.
+  const again = useCallback(
+    (s: Session): Promise<void> => {
+      s.trying ??= (async () => {
+        say(s, "saving");
+        try {
+          const fresh = await port.getPage(s.id);
+          if (s.taken) return;
+          if (s.base && fresh.version > s.base.version)
+            settle(s, unkept(s), fresh);
+          s.failed = null;
+        } catch (e) {
+          s.failed = refusalOf(e);
+          say(s, s.failed);
+          return;
+        }
+        await flush(s);
+      })().finally(() => {
+        s.trying = null;
+      });
+      return s.trying;
+    },
+    [port, flush, settle, say],
+  );
+  const retry = useCallback(async () => {
+    const s = ses.current;
+    if (s?.failed) await again(s);
+  }, [again]);
+
   useEffect(() => {
-    const s: Session = {
-      id,
-      base: null,
-      latest: null,
-      pending: null,
-      out: false,
-      failed: false,
-      found: null,
-    };
+    const s = opened(id);
     ses.current = s;
     const watch = { close: () => {} };
     Promise.all([port.getPage(id), port.roleOn(id), port.listShares(id)])
       .then(([p, r, sh]) => {
         if (ses.current !== s) return;
-        s.base = p;
-        show(s, p);
         setPack({ id, role: r, shares: sh });
         setFault(null);
-        setConflict(null);
         setSave("saved");
-        const opened = port.openLive(id, (next) => {
+        settle(s, takeOver(port, id), p);
+        void flush(s);
+        const live = port.openLive(id, (next) => {
           // The person's own writing is ahead of what the server says
           // until it has been kept.
-          if (ses.current !== s || s.out || s.pending || s.failed || s.found)
-            return;
+          if (ses.current !== s || unkept(s)) return;
           if (s.latest && next.version < s.latest.version) return;
-          s.base = next;
-          show(s, next);
+          settle(s, null, next);
         });
-        watch.close = opened.close;
+        watch.close = live.close;
       })
       .catch((e: unknown) => {
         if (ses.current === s)
@@ -175,51 +310,54 @@ export function usePage(port: CoworkPort, id: string) {
     return () => {
       ses.current = null;
       watch.close();
+      setLeaving(null);
+      // A write still out goes on. One that was not kept waits, and is
+      // tried once more behind the next page.
+      if (!s.failed && !s.found) return;
+      park(port, s);
+      if (s.failed) void again(s);
     };
-  }, [port, id, show, flush]);
+  }, [port, id, settle, flush, again]);
+
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if ((ses.current && unkept(ses.current)) || leftOn(port).size)
+        e.preventDefault();
+    };
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [port]);
 
   const write = useCallback(
     (change: Change) => {
       const s = ses.current;
-      if (!s?.latest || s.found) return;
-      s.pending = { ...s.pending, ...change };
+      if (!s?.latest) return;
+      if (s.leaving) {
+        s.leaving = null;
+        setLeaving(null);
+      }
       show(s, applied(s.latest, change));
+      if (s.found) {
+        s.found.typed = { ...s.found.typed, ...change };
+        return;
+      }
+      s.pending = { ...s.pending, ...change };
       void flush(s);
     },
     [flush, show],
   );
-
-  // Sends again what the port refused, over the page as it is now: the
-  // change is put onto what the server holds, not sent over it.
-  const retry = useCallback(async () => {
-    const s = ses.current;
-    if (!s?.failed) return;
-    s.failed = false;
-    let fresh: Page;
-    try {
-      fresh = await port.getPage(s.id);
-    } catch {
-      s.failed = true;
-      if (ses.current === s) setSave("failed");
-      return;
-    }
-    if (ses.current !== s) return;
-    if (s.base && fresh.version !== s.base.version)
-      settle(s, s.base, s.pending, fresh);
-    if (s.found) return;
-    void flush(s);
-  }, [port, flush, settle]);
 
   // Which of the two the person keeps where their change met another's.
   const resolve = useCallback(
     (keep: "mine" | "theirs") => {
       const s = ses.current;
       if (!s?.found || !s.base) return;
-      const change = s.found.take(keep);
+      const next = decided(s.found, s.base, keep);
+      const change = between(s.base, next);
       s.found = null;
       s.pending = nothing(change) ? null : change;
       setConflict(null);
-      show(s, applied(s.base, change));
+      show(s, next);
       if (s.pending) void flush(s);
       else setSave("saved");
     },
@@ -232,16 +370,44 @@ export function usePage(port: CoworkPort, id: string) {
     (next: Page) => {
       const s = ses.current;
       if (!s || next.id !== s.id) return;
-      if (s.out) {
-        s.base = next;
-        show(s, applied(next, s.pending ?? {}));
+      const was = unkept(s);
+      if (s.out && was) {
+        // The write that is out is over the page as it was. Its answer
+        // says what of it is left to put onto this one.
+        s.arrived = next;
+        show(s, applied(next, rebase(was.base, was.change, next).take("mine")));
         return;
       }
-      settle(s, s.base ?? next, s.pending, next);
-      if (!s.found) void flush(s);
+      settle(s, was, next);
+      void flush(s);
     },
     [settle, flush, show],
   );
+
+  // Goes elsewhere once what the person wrote is kept. Where it cannot
+  // be, or not soon, the person is asked (`leaving`), and goes by itself
+  // if it is kept before they answer.
+  const leave = useCallback(
+    async (go: () => void) => {
+      const s = ses.current;
+      if (!s || !unkept(s)) return go();
+      const to = (s.leaving = { go });
+      let wait: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        s.failed ? again(s) : flush(s),
+        new Promise((done) => (wait = setTimeout(done, LEAVE_WAIT))),
+      ]);
+      clearTimeout(wait);
+      if (ses.current !== s || s.leaving !== to) return;
+      if (unkept(s)) setLeaving({ id: s.id, session: s });
+      else depart(s);
+    },
+    [again, flush, depart],
+  );
+  const stay = (s: Session) => {
+    s.leaving = null;
+    setLeaving(null);
+  };
 
   // Who may reach the page changes at once on the screen, and the port
   // keeps it; where the port refuses, the screen shows what the server
@@ -268,6 +434,16 @@ export function usePage(port: CoworkPort, id: string) {
     save,
     conflict,
     retry,
+    // Asks before a page is left with an edit that is not kept: null
+    // where there is nothing to ask.
+    leave,
+    leaving:
+      leaving?.id === id
+        ? {
+            stay: () => stay(leaving.session),
+            go: () => depart(leaving.session),
+          }
+        : null,
     resolve,
     adopt,
     setTitle: (title: string) => write({ title }),

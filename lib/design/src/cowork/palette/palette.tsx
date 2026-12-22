@@ -45,7 +45,8 @@ export function Palette({
   go: (id: string) => void;
   pick: (page: string | { title: string }) => void;
   make: (title: string) => void;
-  restore: (id: string) => void;
+  // Absent for a reader: the trash is listed with nothing to press.
+  restore?: (id: string) => void;
   commands: PaletteCommand[];
   // What the field holds as it opens.
   start?: string;
@@ -175,10 +176,12 @@ export function Palette({
                 <CommandItem
                   key={p.id}
                   value={`trash-${p.id}`}
-                  onSelect={() => done(() => restore(p.id))}
+                  disabled={!restore}
+                  onSelect={() => done(() => restore?.(p.id))}
                 >
-                  <RotateCcwIcon />
-                  {t("restore")}: {p.title || t("untitled")}
+                  {restore ? <RotateCcwIcon /> : <FileTextIcon />}
+                  {restore && `${t("restore")}: `}
+                  {p.title || t("untitled")}
                 </CommandItem>
               ))}
             </CommandGroup>

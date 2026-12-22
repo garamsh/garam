@@ -6,6 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -15,7 +16,8 @@ import {
   mount,
 } from "../../../testing/cowork";
 import type { BotBlockActions } from "../../bot/bot-block";
-import { CoworkProvider } from "../../env/env";
+import { CoworkProvider, type CoworkEnv } from "../../env/env";
+import { fromMarkdown, toMarkdown } from "../../editor/markdown";
 import { typing } from "../../editor/typing";
 import type { Block, Page } from "../../port/model";
 import { Blocks, type BlocksActions } from "../blocks";
@@ -52,6 +54,7 @@ function body(
     a?: BlocksActions;
     bot?: ReturnType<typeof botActions>;
     bots?: string;
+    env?: Partial<CoworkEnv>;
   } = {},
 ) {
   const a = over.a ?? actions();
@@ -66,6 +69,7 @@ function body(
       actions={a}
       botActions={bot}
     />,
+    over.env,
   );
   return { ...utils, a, bot };
 }
@@ -457,5 +461,173 @@ describe("a bot's line", () => {
       },
     ]);
     expect(screen.queryByRole("button", { name: "undo" })).toBeNull();
+  });
+});
+
+describe("an app that cannot keep a file", () => {
+  const file = new File(["x"], "note.txt", { type: "text/plain" });
+  const omit = { omit: ["canvas", "file"] as Block["type"][] };
+
+  it("takes none that is dropped, and does not let the browser open it", () => {
+    const { a, container } = body([p("a", "one")], { env: omit });
+    const row = container.querySelector("[data-block=a]")!;
+    const kept = fireEvent.drop(row, {
+      dataTransfer: { files: [file], types: ["Files"] },
+    });
+    expect(kept).toBe(false);
+    expect(a.setBlocks).not.toHaveBeenCalled();
+  });
+
+  it("takes the words pasted beside a file, and not the file", () => {
+    const exec = vi.fn(() => true);
+    document.execCommand = exec as unknown as typeof document.execCommand;
+    const { a } = body([p("a", "one")], { env: omit });
+    fireEvent.paste(line(), {
+      clipboardData: { files: [file], getData: () => "words" },
+    });
+    expect(exec).toHaveBeenCalledWith("insertHTML", false, "words");
+    expect(a.setBlocks).not.toHaveBeenCalled();
+  });
+});
+
+describe("a line the screens draw nothing for", () => {
+  const hidden: Block = {
+    id: "h",
+    type: "hidden",
+    text: "",
+    by: "me",
+    source: { markdown: "<!-- bot loa: x -->", place: 0 },
+  };
+  const sent = (a: BlocksActions) =>
+    (a.setBlocks as ReturnType<typeof vi.fn>).mock.calls.at(-1)![0] as Block[];
+
+  it("is not shown, and stays when the line below it joins the one above", () => {
+    const { a, container } = body([p("a", "one"), hidden, p("b", "two")]);
+    expect(container.querySelectorAll("[data-block]")).toHaveLength(2);
+    const el = screen.getAllByRole("textbox", { name: "block.p" })[1];
+    caretAt(el, 0);
+    fireEvent.keyDown(el, { key: "Backspace" });
+    expect(sent(a)).toEqual([p("a", "onetwo"), hidden]);
+  });
+
+  it("is passed over by a line that moves", async () => {
+    const { a } = body([p("a", "one"), hidden, p("b", "two")]);
+    const el = screen.getAllByRole("textbox", { name: "block.p" })[1];
+    caretAt(el, 0);
+    fireEvent.keyDown(el, { key: "ArrowUp", altKey: true });
+    expect(sent(a)).toEqual([p("b", "two"), p("a", "one"), hidden]);
+  });
+});
+
+describe("naming a page or a person in a line", () => {
+  const find = {
+    findPages: vi.fn(async (query: string) =>
+      [{ id: "p-1", name: "Plan [v2]" }].filter((x) =>
+        x.name.toLowerCase().includes(query.toLowerCase()),
+      ),
+    ),
+    findPeople: vi.fn(async (query: string) =>
+      [
+        { id: "grn:user/minji", name: "Minji" },
+        { id: "loa", name: "Loa" },
+      ].filter((x) => x.name.toLowerCase().includes(query.toLowerCase())),
+    ),
+  };
+  // A page that keeps what its lines say, as an app does.
+  function Kept({
+    first,
+    seen,
+  }: {
+    first: Block[];
+    seen: (b: Block[]) => void;
+  }) {
+    const [blocks, setBlocks] = useState(first);
+    return (
+      <Blocks
+        page={makePage("pg", { blocks })}
+        readOnly={false}
+        titleOf={() => undefined}
+        actions={actions({
+          setBlocks: (next) => {
+            setBlocks(next);
+            seen(next);
+          },
+        })}
+        botActions={botActions()}
+      />
+    );
+  }
+  const keep = (text: string, over: Partial<CoworkEnv> = { find }) => {
+    const seen = vi.fn();
+    mount(<Kept first={[p("a", text)]} seen={seen} />, over);
+    return () => seen.mock.calls.at(-1)?.[0] as Block[];
+  };
+  const write = (text: string, caret = text.length) => {
+    const el = line();
+    el.focus();
+    el.textContent = text;
+    caretAt(el, caret);
+    fireEvent.input(el);
+    return el;
+  };
+
+  it("puts the person chosen after @ in the middle of a line as a chip, and keeps it as a reference", async () => {
+    const said = keep("");
+    const el = write("ask @m today", 6);
+    expect(await screen.findByRole("option", { name: /Minji/ })).toBeVisible();
+    fireEvent.keyDown(el, { key: "Enter" });
+    expect(toMarkdown(said(), String)).toBe(
+      "ask [@Minji](person:grn:user/minji) today",
+    );
+    expect(el.querySelector("[data-chip=person]")).toHaveTextContent("@Minji");
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("puts the page chosen after # as a chip that opens it, and not a heading", async () => {
+    const said = keep("");
+    write("see #pl");
+    await userEvent.click(await screen.findByRole("option", { name: /Plan/ }));
+    expect(toMarkdown(said(), String)).toBe("see [Plan v2](node:p-1) ");
+    // The caret is after the chip and the space that follows it.
+    const range = getSelection()!.getRangeAt(0);
+    range.setStart(line(), 0);
+    expect(range.toString()).toBe("see Plan v2 ");
+  });
+
+  it("chooses with the arrows and leaves the words on Escape", async () => {
+    const said = keep("");
+    const el = write("@");
+    await screen.findAllByRole("option");
+    fireEvent.keyDown(el, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(said()[0].text).toBe("@");
+    write("@ @");
+    await screen.findAllByRole("option");
+    fireEvent.keyDown(el, { key: "ArrowDown" });
+    fireEvent.keyDown(el, { key: "Tab" });
+    expect(toMarkdown(said(), String)).toBe("@ [@Loa](person:loa) ");
+  });
+
+  it("draws a reference kept in the middle of a line as a chip", () => {
+    const [kept] = fromMarkdown(
+      "a [Plan](node:p-1) b [@Loa](person:loa) c",
+      "me",
+    );
+    body([kept]);
+    const chips = line().querySelectorAll("[data-chip]");
+    expect([...chips].map((c) => c.textContent)).toEqual(["Plan", "@Loa"]);
+  });
+
+  it("opens the page of a chip that is pressed", async () => {
+    const [kept] = fromMarkdown("a [Plan](node:p-1) b", "me");
+    const { a } = body([kept]);
+    await userEvent.click(line().querySelector("[data-chip]")!);
+    expect(a.go).toHaveBeenCalledWith("p-1");
+  });
+
+  it("asks nothing where the app finds nothing", () => {
+    keep("", {});
+    write("@m");
+    expect(screen.queryByRole("listbox")).toBeNull();
   });
 });

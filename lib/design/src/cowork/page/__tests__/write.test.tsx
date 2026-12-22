@@ -69,7 +69,9 @@ const line = (id: string, text: string) => ({
 });
 
 const open = async (port: CoworkPort) => {
-  const hook = renderHook(() => usePage(port, "p"));
+  const hook = renderHook(({ id }) => usePage(port, id), {
+    initialProps: { id: "p" },
+  });
   await waitFor(() => expect(hook.result.current.page).not.toBeNull());
   return hook;
 };
@@ -366,5 +368,295 @@ describe("a page brought to another state elsewhere", () => {
     act(() => result.current.setTitle("After"));
     await waitFor(() => expect(changePage).toHaveBeenCalled());
     expect(changePage).toHaveBeenLastCalledWith("p", { title: "After" }, 9);
+  });
+});
+
+// A refusal as an app's port throws it.
+const refusal = (status: number) =>
+  Object.assign(new Error(`status ${status}`), { status });
+
+describe("a page brought to another state while a write is out", () => {
+  const two = makePage("p", {
+    version: 3,
+    blocks: [line("a", "one"), line("b", "two")],
+  });
+
+  it("puts the refused change onto that state, and overwrites none of it", async () => {
+    const { port, changePage, server } = portFor([two]);
+    let refuse: (e: Error) => void = () => {};
+    changePage.mockImplementationOnce(
+      () => new Promise<Page>((_, no) => (refuse = no)),
+    );
+    const { result } = await open(port);
+    act(() =>
+      result.current.setBlocks([line("a", "one, by me"), line("b", "two")]),
+    );
+    const theirs = {
+      ...two,
+      version: 9,
+      blocks: [line("a", "one"), line("b", "two, restored"), line("c", "c")],
+    };
+    server.set("p", theirs);
+    act(() => result.current.adopt(theirs));
+    // Both are on the screen while the write is still out.
+    expect(result.current.page?.blocks.map((b) => b.text)).toEqual([
+      "one, by me",
+      "two, restored",
+      "c",
+    ]);
+    await act(async () => refuse(refusal(500)));
+    await waitFor(() => expect(result.current.save).toBe("failed"));
+    await act(() => result.current.retry());
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(server.get("p")?.blocks.map((b) => b.text)).toEqual([
+      "one, by me",
+      "two, restored",
+      "c",
+    ]);
+  });
+
+  it("keeps what was typed before and after that state came", async () => {
+    const { port, changePage, server } = portFor([two]);
+    let answer: () => void = () => {};
+    changePage.mockImplementationOnce(
+      () =>
+        new Promise<Page>((done) => {
+          answer = () => done({ ...two, title: "T", version: 4 });
+        }),
+    );
+    const { result } = await open(port);
+    act(() => result.current.setTitle("T"));
+    act(() =>
+      result.current.setBlocks([line("a", "one, by me"), line("b", "two")]),
+    );
+    const theirs = {
+      ...two,
+      title: "T",
+      version: 9,
+      blocks: [line("a", "one"), line("b", "two, restored")],
+    };
+    server.set("p", theirs);
+    act(() => result.current.adopt(theirs));
+    await act(async () => answer());
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(server.get("p")).toMatchObject({
+      title: "T",
+      blocks: [line("a", "one, by me"), line("b", "two, restored")],
+    });
+  });
+
+  it("still asks which words to keep, and keeps what was typed meanwhile", async () => {
+    const { port, server, theirs } = portFor([two]);
+    const { result } = await open(port);
+    theirs({ blocks: [line("a", "one, by them"), line("b", "two")] });
+    act(() =>
+      result.current.setBlocks([line("a", "one, by me"), line("b", "two")]),
+    );
+    await waitFor(() => expect(result.current.save).toBe("failed"));
+    await act(() => result.current.retry());
+    expect(result.current.save).toBe("conflict");
+    act(() =>
+      result.current.setBlocks([
+        line("a", "one, by them"),
+        line("b", "two, typed on"),
+      ]),
+    );
+    expect(result.current.page?.blocks[1].text).toBe("two, typed on");
+    const later = {
+      ...server.get("p")!,
+      title: "Restored",
+      version: 20,
+    };
+    server.set("p", later);
+    act(() => result.current.adopt(later));
+    expect(result.current.save).toBe("conflict");
+    act(() => result.current.resolve("mine"));
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(server.get("p")).toMatchObject({
+      title: "Restored",
+      blocks: [line("a", "one, by me"), line("b", "two, typed on")],
+    });
+  });
+});
+
+describe("a write that is not kept", () => {
+  it.each([
+    ["denied", refusal(403)],
+    ["stale", refusal(409)],
+    ["offline", new TypeError("Failed to fetch")],
+    ["offline", refusal(0)],
+    ["failed", refusal(500)],
+  ] as const)("is said to be %s for %s", async (said, error) => {
+    const { port, changePage } = portFor();
+    changePage.mockRejectedValueOnce(error);
+    const { result } = await open(port);
+    act(() => result.current.setTitle("Mine"));
+    await waitFor(() => expect(result.current.save).toBe(said));
+    expect(result.current.page?.title).toBe("Mine");
+  });
+});
+
+describe("leaving a page that holds an edit not yet kept", () => {
+  const other = makePage("q", { version: 6, title: "Other" });
+
+  const failing = async () => {
+    const all = portFor([first, other]);
+    all.changePage.mockRejectedValueOnce(refusal(0));
+    const hook = renderHook(({ id }) => usePage(all.port, id), {
+      initialProps: { id: "p" },
+    });
+    await waitFor(() => expect(hook.result.current.page?.id).toBe("p"));
+    act(() => hook.result.current.setTitle("Mine"));
+    await waitFor(() => expect(hook.result.current.save).toBe("offline"));
+    return { ...all, hook };
+  };
+
+  it("goes at once where all is kept", async () => {
+    const { port } = portFor();
+    const { result } = await open(port);
+    const go = vi.fn();
+    await act(() => result.current.leave(go));
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves first, and then goes", async () => {
+    const { hook, server } = await failing();
+    const go = vi.fn(() => expect(server.get("p")?.title).toBe("Mine"));
+    await act(() => hook.result.current.leave(go));
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.leaving).toBeNull();
+  });
+
+  it("asks where it cannot save, and stays or goes as the person says", async () => {
+    const { hook, port } = await failing();
+    (port.getPage as ReturnType<typeof vi.fn>).mockRejectedValue(refusal(0));
+    const go = vi.fn();
+    await act(() => hook.result.current.leave(go));
+    expect(go).not.toHaveBeenCalled();
+    act(() => hook.result.current.leaving?.stay());
+    expect(hook.result.current.leaving).toBeNull();
+    await act(() => hook.result.current.leave(go));
+    act(() => hook.result.current.leaving?.go());
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks where the server does not answer", async () => {
+    const { port, hold } = portFor();
+    const { result } = await open(port);
+    vi.useFakeTimers();
+    try {
+      hold();
+      act(() => result.current.setTitle("Mine"));
+      const go = vi.fn();
+      await act(async () => {
+        const left = result.current.leave(go);
+        await vi.runAllTimersAsync();
+        await left;
+      });
+      expect(go).not.toHaveBeenCalled();
+      expect(result.current.leaving).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // A write that takes longer than leaving waits for, and the question
+  // that comes of it.
+  const slow = async () => {
+    const all = portFor([first, makePage("q")]);
+    const { result, rerender } = await open(all.port);
+    const go = vi.fn();
+    vi.useFakeTimers();
+    try {
+      all.hold();
+      act(() => result.current.setTitle("Mine"));
+      await act(async () => {
+        const left = result.current.leave(go);
+        await vi.runAllTimersAsync();
+        await left;
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(result.current.leaving).not.toBeNull();
+    return { ...all, result, rerender, go };
+  };
+
+  it("goes by itself once a slow write is kept, and does not ask again", async () => {
+    const { result, go, release, server } = await slow();
+    await act(async () => release());
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(server.get("p")?.title).toBe("Mine");
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(result.current.leaving).toBeNull();
+    act(() => result.current.setTitle("Mine too"));
+    expect(result.current.leaving).toBeNull();
+    await waitFor(() => expect(server.get("p")?.title).toBe("Mine too"));
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays where the person went on writing before a slow write was kept", async () => {
+    const { result, go, release, server } = await slow();
+    act(() => result.current.setTitle("Mine too"));
+    expect(result.current.leaving).toBeNull();
+    await act(async () => release());
+    await waitFor(() => expect(server.get("p")?.title).toBe("Mine too"));
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(go).not.toHaveBeenCalled();
+    expect(result.current.leaving).toBeNull();
+  });
+
+  it("stays where the person said so, even once a slow write is kept", async () => {
+    const { result, go, release } = await slow();
+    act(() => result.current.leaving?.stay());
+    await act(async () => release());
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("does not ask again on coming back to a page left another way", async () => {
+    const { result, rerender, go, release } = await slow();
+    rerender({ id: "q" });
+    await act(async () => release());
+    await waitFor(() => expect(result.current.page?.id).toBe("q"));
+    rerender({ id: "p" });
+    await waitFor(() => expect(result.current.page?.id).toBe("p"));
+    expect(result.current.leaving).toBeNull();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("holds the edit when the page is left all the same, and brings it back over what others wrote", async () => {
+    const { hook, port, server, theirs } = await failing();
+    const read = (
+      port.getPage as ReturnType<typeof vi.fn>
+    ).getMockImplementation()!;
+    // The try made on the way out does not get through either.
+    (port.getPage as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      refusal(0),
+    );
+    hook.rerender({ id: "q" });
+    await act(async () => {});
+    (port.getPage as ReturnType<typeof vi.fn>).mockImplementation(read);
+    await waitFor(() => expect(server.get("p")?.title).toBe("First"));
+    theirs({ blocks: [line("t", "theirs")] });
+
+    hook.rerender({ id: "p" });
+    await waitFor(() => expect(hook.result.current.page?.title).toBe("Mine"));
+    expect(hook.result.current.page?.blocks[0].text).toBe("theirs");
+    await waitFor(() => expect(server.get("p")?.title).toBe("Mine"));
+    expect(server.get("p")?.blocks[0].text).toBe("theirs");
+  });
+
+  it("warns before the window closes over it, and not otherwise", async () => {
+    const close = () => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    const { hook } = await failing();
+    expect(close()).toBe(true);
+    await act(() => hook.result.current.retry());
+    await waitFor(() => expect(hook.result.current.save).toBe("saved"));
+    expect(close()).toBe(false);
   });
 });

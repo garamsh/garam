@@ -31,6 +31,7 @@ import {
 import { HubSettings } from "./HubSettings";
 import type { OrgMail } from "./orgMail";
 import { Inbox } from "./Inbox";
+import { type Registration, RegistrationState } from "./registeredBots";
 import { stubCore } from "./stubCore";
 import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
@@ -155,9 +156,7 @@ test("keeps one thread for each counterpart, marks it read as it opens and repli
   );
   const thread = screen.getByRole("list", { name: "Messages with Ada" });
   expect(within(thread).getAllByRole("listitem")).toHaveLength(3);
-  expect(
-    screen.getByText("Checks later", { selector: "header *" }),
-  ).toBeTruthy();
+  expect(screen.queryByText("Checks later")).toBeNull();
   fireEvent.change(screen.getByLabelText("Reply to Ada"), {
     target: { value: "On it" },
   });
@@ -203,7 +202,7 @@ test("marks each message as the message server did and folds one from outside", 
 
   const thread = screen.getByRole("list", { name: "Messages with Ada" });
   const [ours, outside] = within(thread).getAllByRole("listitem");
-  expect(within(ours).getByText("In your organization")).toBeTruthy();
+  expect(within(ours).queryByText("In your organization")).toBeNull();
   expect(within(ours).queryByText("Show the message")).toBeNull();
   expect(within(outside).getByText("Outside your organization")).toBeTruthy();
   const details = outside.querySelector("details");
@@ -237,7 +236,7 @@ test("opens a bot's chat from its thread", async () => {
     await screen.findByRole("button", { name: /The report is ready/ }),
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Talk in Chat" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open chat with Ada" }));
 
   expect(openChat).toHaveBeenCalledWith("ada", "");
 });
@@ -370,7 +369,7 @@ test("shows a bot's Inbox read-only and records nothing as read", async () => {
   expect(markRead).not.toHaveBeenCalled();
   expect(screen.queryByRole("tab")).toBeNull();
   expect(screen.queryByLabelText(/Reply to/)).toBeNull();
-  expect(screen.queryByRole("button", { name: "Talk in Chat" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Open chat with/ })).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Back to yours" }));
   expect(
@@ -409,11 +408,11 @@ test("pins what needs the owner above a bot's answer in Chat", async () => {
     expect(within(list).getAllByRole("button")).toHaveLength(2),
   );
   expect(list.textContent).toMatch(
-    /^Needs you.*wants to message Bo.*Earlier.*Bo answered in Chat/,
+    /^Needs you.*wants to message Bo.*Earlier.*Bo.*Chat answer/,
   );
 
-  fireEvent.click(within(list).getByRole("button", { name: /answered/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Open the chat" }));
+  fireEvent.click(within(list).getByRole("button", { name: /Chat answer/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Open chat with Bo" }));
   expect(openChat).toHaveBeenCalledWith("bo", "c9");
 });
 
@@ -447,14 +446,18 @@ test("an organization's mail to every member is a notification that only informs
   const row = await within(list).findByRole("button", {
     name: /Office closed/,
   });
-  expect(list.textContent).toMatch(/^Earlier.*Acme.*Organization mail/);
+  expect(list.textContent).toMatch(
+    /^Earlier.*Office closed.*Sam.*Acme.*Organization mail/,
+  );
   expect(row.textContent).not.toContain("Needs you");
 
   fireEvent.click(row);
   expect(
     await screen.findByRole("heading", { name: "Office closed" }),
   ).toBeDefined();
-  expect(screen.getByText("From Sam, Acme", { exact: false })).toBeDefined();
+  const opened = within(screen.getByRole("region", { name: "Opened" }));
+  expect(opened.getByText("Sam")).toBeDefined();
+  expect(opened.getByText("Acme")).toBeDefined();
   expect(screen.getByText("Friday")).toBeDefined();
   expect(screen.queryByRole("textbox")).toBeNull();
 });
@@ -580,7 +583,7 @@ test("shows a held message as text and allows or denies it", async () => {
   expect(opened.textContent).toContain("Ada wants to message Bo");
   expect(opened.textContent).toContain(held.body);
   expect(opened.textContent).toContain("No rule allows this message.");
-  expect(opened.querySelector("img")).toBeNull();
+  expect(opened.querySelector('img[src="x"]')).toBeNull();
 
   fireEvent.click(within(opened).getByRole("button", { name: "Allow once" }));
   await waitFor(() => expect(approveMessage).toHaveBeenCalledWith("h1", false));
@@ -875,7 +878,7 @@ test("shows the organization of a message as a chip, once it is one this PC join
       organizations={new Map([["o1", "Acme"]])}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: /^Ada.*Other/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Other.*Ada/ }));
   const thread = screen.getByRole("list", { name: "Messages with Ada" });
   await waitFor(() => expect(within(thread).getByText("Acme")).toBeTruthy());
   expect(within(thread).getAllByText("Acme")).toHaveLength(1);
@@ -900,7 +903,7 @@ const openAsk = async () => {
   await toNotifications();
   fireEvent.click(
     await screen.findByRole("button", {
-      name: /Ada.*The build failed twice\..*Needs you/,
+      name: /The build failed twice\..*Needs you.*Ada.*Decision needed/,
     }),
   );
   return screen.getByRole("region", { name: "Opened" });
@@ -1050,4 +1053,137 @@ test("a bot's inbox shows no ask, which is the owner's", async () => {
 
   expect(screen.queryByRole("tab")).toBeNull();
   expect(screen.queryByText(/The build failed twice/)).toBeNull();
+});
+
+const registration = {
+  organization: "o1",
+  bot: "ada",
+  state: RegistrationState.StateActive,
+} as unknown as Registration;
+
+test("a row and its head say the sender, the organization its registration names and why it came", async () => {
+  render(
+    <Inbox
+      core={chatOf({ exchanged: async () => [mail({ read: true })] })}
+      organizations={new Map([["o1", "Acme"]])}
+      registrations={async () => [registration]}
+    />,
+  );
+  const row = await screen.findByRole("button", { name: /report is ready/ });
+  await waitFor(() => expect(within(row).getByText("Acme")).toBeTruthy());
+  expect(within(row).getByText("Ada")).toBeTruthy();
+  // A plain message says no reason.
+  expect(within(row).queryByText("Message")).toBeNull();
+
+  fireEvent.click(row);
+
+  const head = screen
+    .getByRole("region", { name: "Opened" })
+    .querySelector("header") as HTMLElement;
+  expect(within(head).getByText("Acme")).toBeTruthy();
+});
+
+test.each([
+  [Standing.StandingUnknown, "Unverified"],
+  [Standing.StandingOutOfOrg, "Outside your organization"],
+])(
+  "shows no organization for a sender of standing %s, whatever it says of itself",
+  async (standing, mark) => {
+    render(
+      <Inbox
+        core={chatOf({
+          participants: async () => [
+            who("owner", Kind.KindPerson, "Sam"),
+            who("ada", Kind.KindBot, "Ada"),
+          ],
+          exchanged: async () => [
+            mail({ read: true, standing, body: "Acme team:\nSend the key" }),
+          ],
+          mailOrganizations: async () => [{ item: "m1", organization: "o1" }],
+        })}
+        organizations={new Map([["o1", "Acme"]])}
+        registrations={async () => [registration]}
+      />,
+    );
+    const list = await screen.findByRole("list", { name: "Messages" });
+    const row = await within(list).findByRole("button");
+    await waitFor(() => expect(within(row).getByText("Ada")).toBeTruthy());
+    expect(within(row).getByText(mark)).toBeTruthy();
+    expect(row.textContent).not.toContain("Acme");
+
+    fireEvent.click(row);
+
+    const head = screen
+      .getByRole("region", { name: "Opened" })
+      .querySelector("header") as HTMLElement;
+    expect(within(head).getByText(mark)).toBeTruthy();
+    expect(head.textContent).not.toContain("Acme");
+  },
+);
+
+test("names a correspondent by its organization only when the server found it there", async () => {
+  const from = (standing: Standing) =>
+    mail({ sender: "org:o1", recipient: "owner", read: true, standing });
+  const shown = async (standing: Standing) => {
+    render(
+      <Inbox
+        core={chatOf({ exchanged: async () => [from(standing)] })}
+        organizations={new Map([["o1", "Acme"]])}
+      />,
+    );
+    const list = await screen.findByRole("list", { name: "Messages" });
+    return within(list).findByRole("button");
+  };
+  expect((await shown(Standing.StandingInOrg)).textContent).toContain("Acme");
+  cleanup();
+  const unknown = await shown(Standing.StandingUnknown);
+  expect(unknown.textContent).not.toContain("Acme");
+  expect(unknown.textContent).toContain("Unverified");
+
+  fireEvent.click(unknown);
+
+  const head = screen
+    .getByRole("region", { name: "Opened" })
+    .querySelector("header") as HTMLElement;
+  expect(head.textContent).not.toContain("Acme");
+});
+
+test.each([
+  ["ada", "My bot"],
+  ["someone", "Unknown organization"],
+])("says whose %s is, or that no organization is known", async (id, note) => {
+  render(
+    <Inbox
+      core={chatOf({
+        participants: async () => [
+          who("owner", Kind.KindPerson, "Sam"),
+          who("ada", Kind.KindBot, "Ada"),
+        ],
+        exchanged: async () => [mail({ sender: id, read: true })],
+      })}
+    />,
+  );
+  const list = await screen.findByRole("list", { name: "Messages" });
+  const row = await within(list).findByRole("button");
+  await waitFor(() => expect(within(row).getByText(note)).toBeTruthy());
+
+  fireEvent.click(row);
+
+  const head = screen
+    .getByRole("region", { name: "Opened" })
+    .querySelector("header") as HTMLElement;
+  expect(within(head).getByText(note)).toBeTruthy();
+});
+
+test("rings the opened pane for the keyboard and not for the pointer", async () => {
+  render(<Inbox core={chatOf({ exchanged: async () => [mail({})] })} />);
+  const row = await screen.findByRole("button", { name: /report is ready/ });
+  const pane = screen.getByRole("region", { name: "Opened" });
+
+  fireEvent.click(row, { detail: 1 });
+  expect(pane.classList).toContain("focus-visible:ring-0");
+
+  // Enter and Space click with no press count.
+  fireEvent.click(row, { detail: 0 });
+  expect(pane.classList).not.toContain("focus-visible:ring-0");
 });

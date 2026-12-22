@@ -3,6 +3,7 @@ package egressroute
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -23,6 +24,13 @@ const keyLife = 3600
 // reaches the next call.
 type Issuer struct {
 	Routes Lister
+	// Connections reads the routes a service is reached by. Nil, no service has a route.
+	Connections ConnectionLister
+}
+
+// ConnectionLister reads the names of the routes backed by a connection, as ConnectionRoutes does.
+type ConnectionLister interface {
+	ConnectionRoutes(ctx context.Context) ([]string, error)
 }
 
 // Lister reads the cluster's routes as List does.
@@ -38,7 +46,40 @@ type Reader struct {
 // Routes lists the cluster's routes through r.
 func (r Reader) Routes(ctx context.Context) ([]connection.Route, error) { return List(ctx, r.Reader) }
 
-var _ workspaceaccess.ModelIssuer = Issuer{}
+// ConnectionRoutes lists the connection-backed routes through r.
+func (r Reader) ConnectionRoutes(ctx context.Context) ([]string, error) {
+	return ConnectionRoutes(ctx, r.Reader)
+}
+
+var (
+	_ workspaceaccess.ModelIssuer   = Issuer{}
+	_ workspaceaccess.ServiceIssuer = Issuer{}
+)
+
+// ServiceRoutes answers a binding for each of services that is the name of a connection-backed route of
+// the cluster, Ready or not, in the order services names them: the workspace sends the route's placeholder
+// where the service's client sends a token, and the egress gateway puts in its place the token the
+// cluster's token broker obtains for the bot (bot ADR 0108). A service with no such route has no
+// binding, and a cluster whose routes cannot be listed answers workspaceaccess.ErrServicesUnreadable.
+func (i Issuer) ServiceRoutes(ctx context.Context, services []string) ([]workspace.SecretBinding, error) {
+	if i.Connections == nil || len(services) == 0 {
+		return nil, nil
+	}
+	names, err := i.Connections.ConnectionRoutes(ctx)
+	switch {
+	case errors.Is(err, ErrUnreadable):
+		return nil, fmt.Errorf("%w: %w", workspaceaccess.ErrServicesUnreadable, err)
+	case err != nil:
+		return nil, err
+	}
+	var bindings []workspace.SecretBinding
+	for _, service := range services {
+		if slices.Contains(names, service) && !slices.ContainsFunc(bindings, func(b workspace.SecretBinding) bool { return b.Secret == service }) {
+			bindings = append(bindings, workspace.SecretBinding{Placeholder: Placeholder(service), Secret: service})
+		}
+	}
+	return bindings, nil
+}
 
 // ModelRoutes answers a binding for each of accounts that is a model route of the cluster, in the
 // order accounts names them, or for every model route of the cluster, by name, where accounts is empty

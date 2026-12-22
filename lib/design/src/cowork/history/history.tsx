@@ -46,6 +46,7 @@ export function History({
   preview,
   versions: kept,
   hasChildren,
+  readOnly = false,
   actions,
 }: {
   // The page's versions as the port keeps them.
@@ -53,6 +54,8 @@ export function History({
   // Whether pages are inside it, which a version of it may take back
   // with it.
   hasChildren: boolean;
+  // A reader sees the versions and changes none of them.
+  readOnly?: boolean;
   actions: HistoryActions;
   open: boolean;
   close: () => void;
@@ -256,7 +259,7 @@ export function History({
                   {t("history.gone")}
                 </span>
               </p>
-              {latest ? (
+              {readOnly ? null : latest ? (
                 <form
                   className="flex gap-2"
                   onSubmit={(e) => {

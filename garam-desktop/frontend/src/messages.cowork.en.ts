@@ -162,4 +162,6 @@ export const coworkEn = {
   "cowork.movedToTrash": "Moved “{name}” to trash.",
   "cowork.notice": "Old notes are not shown: {reason}",
   "cowork.damaged": "Some notes could not be opened: {reason}",
+  "cowork.onlyYou": "Only you",
+  "cowork.youAnd": "You and {n} more",
 } as const;

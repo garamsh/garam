@@ -119,7 +119,12 @@ export function coworkPort(
     }
     const choice = chosen(stored.id);
     const sheet = stored.sheet;
-    const layout = sheet?.views?.[0]?.layout;
+    // Every page is answered with a sheet, a table first where nobody
+    // wrote one: only one that says something shows the pages inside as
+    // anything but a list before the person chooses.
+    const first = sheet?.views?.[0]?.layout;
+    const layout = first === "table" ? undefined : first;
+    const collection = !!sheet?.properties?.length || !!layout;
     return {
       id: stored.id,
       version: stored.version,
@@ -131,8 +136,11 @@ export function coworkPort(
       values: valuesOf(stored),
       valueBy: {},
       sheet: propDefs(sheet),
-      view: choice.view ?? (layout as ViewType | undefined) ?? "list",
-      collection: !!sheet?.views?.length || !!sheet?.properties?.length,
+      view:
+        choice.view ??
+        (layout as ViewType | undefined) ??
+        (collection ? "table" : "list"),
+      collection,
       ...choice,
       order: stored.order,
       by: stored.editor,

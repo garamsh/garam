@@ -101,7 +101,11 @@ function fakePages(space: {
             ? "canvas"
             : "page",
       properties: n.properties ?? {},
-      sheet: sheets.get(n.id) ?? {},
+      // As the stores answer it, a sheet nobody wrote included.
+      sheet: sheets.get(n.id) ?? {
+        properties: [],
+        views: [{ id: "table", name: "table", layout: "table" }],
+      },
       order:
         space.nodes.filter((one) => one.parent === n.parent).indexOf(n) + 1,
       editor: n.editor,

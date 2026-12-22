@@ -169,7 +169,14 @@ export function Cowork({
         bot: r.bot,
       });
   const env: CoworkEnv = {
-    t: (word: CoworkWord, vars) => t(`cowork.ui.${word}` as Word, vars),
+    t: (word: CoworkWord, vars) => {
+      // A page of one's own that nobody is shared with reaches no
+      // "everyone": there is only its owner.
+      if (space === "" && word === "share.everyone") return t("cowork.onlyYou");
+      if (space === "" && word === "share.everyonePlus")
+        return t("cowork.youAnd", vars);
+      return t(`cowork.ui.${word}` as Word, vars);
+    },
     lang: spoken,
     viewer,
     people: [...named.values()],
@@ -347,7 +354,15 @@ export function Cowork({
           />
         ) : place.at === "trash" ? (
           <div className="px-9 py-8">
-            <Trash cowork={cowork} port={port} changed={changed} />
+            <Trash
+              cowork={cowork}
+              port={port}
+              changed={() => {
+                // What the toast would undo may be undone here.
+                setGone(undefined);
+                changed();
+              }}
+            />
           </div>
         ) : place.at === "memory" ? (
           <div className="px-9 py-8">

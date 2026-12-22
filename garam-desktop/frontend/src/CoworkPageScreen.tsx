@@ -137,6 +137,8 @@ export function PageScreen({
 
   const page = p.page && {
     ...p.page,
+    // A drawer shows its collection before there is anything in it.
+    ...(node?.type === NodeType.NodeDrawer && { collection: true }),
     ...(p.shares.length > 0 && { share: p.shares }),
   };
   const all = page ? { ...pages, [id]: page } : pages;

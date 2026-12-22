@@ -384,6 +384,14 @@ test("a personal page is shared, commented on and exported (screen 09)", async (
   expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
   expect(screen.queryByRole("region", { name: "Comments" })).toBeNull();
 
+  // Nobody else reaches a page of one's own until it is shared, and a
+  // page with nothing inside draws no collection.
+  expect(
+    (await screen.findByRole("button", { name: /^Share/ })).textContent,
+  ).toContain("Only you");
+  expect(screen.queryByRole("button", { name: "Table" })).toBeNull();
+  expect(screen.queryByRole("columnheader")).toBeNull();
+
   fireEvent.click(await screen.findByRole("button", { name: /^Share/ }));
   const dialog = within(await screen.findByRole("dialog"));
   expect(

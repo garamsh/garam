@@ -164,4 +164,6 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.movedToTrash": "“{name}”을(를) 휴지통으로 옮겼습니다.",
   "cowork.notice": "이전 노트를 보여줄 수 없습니다: {reason}",
   "cowork.damaged": "열지 못한 노트가 있습니다: {reason}",
+  "cowork.onlyYou": "나만",
+  "cowork.youAnd": "나 외 {n}명",
 };

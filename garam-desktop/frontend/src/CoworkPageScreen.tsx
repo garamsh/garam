@@ -435,7 +435,6 @@ export function PageScreen({
           setHistoryOpen(true);
         }}
         closePreview={() => setPreview(null)}
-        templates={[]}
         titleRef={titleRef}
         actions={actions}
         moreExtra={extra}

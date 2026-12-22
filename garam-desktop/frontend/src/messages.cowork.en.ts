@@ -157,6 +157,8 @@ export const coworkEn = {
   "cowork.asked": "Sent to {name}.",
   "cowork.untitled": "Untitled",
   "cowork.newOther": "New room, schedule or canvas",
+  "cowork.newRoom": "New chat room",
+  "cowork.newCanvas": "New canvas",
   "cowork.search": "Search",
   "cowork.copyOf": "{name} (copy)",
   "cowork.movedToTrash": "Moved “{name}” to trash.",

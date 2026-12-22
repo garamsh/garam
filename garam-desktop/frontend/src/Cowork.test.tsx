@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { Cowork } from "./Cowork";
 import {
@@ -126,6 +126,40 @@ test("a room, a schedule or a canvas is made by its name and type", async () => 
     ),
   );
   expect(await screen.findByRole("region", { name: "Lobby" })).toBeTruthy();
+});
+
+test("the palette makes a chat room or a canvas by its name", async () => {
+  // The palette's list measures itself, which jsdom cannot.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  Element.prototype.scrollIntoView = vi.fn();
+  const space = sample();
+  show(space);
+  await row("Readme");
+
+  button("Search");
+  fireEvent.click(await screen.findByText("New canvas"));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(
+    (dialog.getByRole("radio", { name: /^Canvas/ }) as HTMLInputElement)
+      .checked,
+  ).toBe(true);
+  fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), {
+    target: { value: "Sketch" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Create" }));
+
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.name === "Sketch")?.type).toBe(
+      NodeType.NodeCanvas,
+    ),
+  );
 });
 
 test("pins from the page's menu, and lists the pinned pages", async () => {

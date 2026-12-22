@@ -54,6 +54,7 @@ export function TypePicker({
   into,
   depth,
   defaultType,
+  chosen = defaultType,
   create,
   close,
 }: {
@@ -62,6 +63,8 @@ export function TypePicker({
   // The depth the new node would stand at.
   depth: number;
   defaultType: NodeType;
+  // The type chosen at first, where it is not the drawer's default.
+  chosen?: NodeType;
   create: (type: NodeType, name: string) => Promise<void>;
   close: () => void;
 }) {
@@ -69,7 +72,7 @@ export function TypePicker({
   const tooDeep = (one: NodeType) =>
     one === NodeType.NodeDrawer && depth > MAX_DEPTH;
   const [type, setType] = useState(
-    tooDeep(defaultType) ? NodeType.NodePage : defaultType,
+    tooDeep(chosen) ? NodeType.NodePage : chosen,
   );
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);

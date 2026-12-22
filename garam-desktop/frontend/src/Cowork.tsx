@@ -95,7 +95,8 @@ export function Cowork({
   const [palette, setPalette] = useState<{
     pick?: (picked: string | { title: string }) => void;
   }>();
-  const [adding, setAdding] = useState(false);
+  // The + is open, at the drawer's default type or the one asked for.
+  const [adding, setAdding] = useState<{ type?: NodeType }>();
   const [gone, setGone] = useState<Undoable>();
   const [sharing, setSharing] = useState<PageSharing>();
 
@@ -226,7 +227,7 @@ export function Cowork({
             variant="ghost"
             size="sm"
             className="justify-start"
-            onClick={() => setAdding(true)}
+            onClick={() => setAdding({})}
           >
             <PlusIcon aria-hidden />
             {t("cowork.newOther")}
@@ -412,6 +413,16 @@ export function Cowork({
             run: () => void newPage(current),
           },
           {
+            id: "room",
+            label: t("cowork.newRoom"),
+            run: () => setAdding({ type: NodeType.NodeChatRoom }),
+          },
+          {
+            id: "canvas",
+            label: t("cowork.newCanvas"),
+            run: () => setAdding({ type: NodeType.NodeCanvas }),
+          },
+          {
             id: "trash",
             label: t("cowork.trash"),
             run: () => setPlace({ at: "trash" }),
@@ -430,6 +441,7 @@ export function Cowork({
           defaultType={
             currentNode?.drawer?.defaultType || NodeType.NodeChatRoom
           }
+          chosen={adding.type}
           create={async (type, name) => {
             await write(
               cowork
@@ -444,12 +456,12 @@ export function Cowork({
                   todo: null,
                 })
                 .then((made) => {
-                  setAdding(false);
+                  setAdding(undefined);
                   go(made.id);
                 }),
             );
           }}
-          close={() => setAdding(false)}
+          close={() => setAdding(undefined)}
         />
       )}
       {gone && (

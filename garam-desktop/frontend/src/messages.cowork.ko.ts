@@ -159,6 +159,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.asked": "{name}에게 보냈습니다.",
   "cowork.untitled": "제목 없음",
   "cowork.newOther": "새 채팅방·일정·캔버스",
+  "cowork.newRoom": "새 채팅방",
+  "cowork.newCanvas": "새 캔버스",
   "cowork.search": "검색",
   "cowork.copyOf": "{name} (사본)",
   "cowork.movedToTrash": "“{name}”을(를) 휴지통으로 옮겼습니다.",

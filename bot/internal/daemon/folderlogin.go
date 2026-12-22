@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -27,14 +28,13 @@ func (s *service) SetLoginGuard(guard *LoginGuard) {
 		}
 	}
 	s.mu.Unlock()
-	guard.told = func(harness, account string, refused bool) {
-		if refused {
-			s.signInNeeded(harness, account)
-			return
-		}
+	guard.expire = s.signInNeeded
+	guard.told = func(harness string) {
 		s.refreshFolderLogin(harness)
+		s.afterAccountChange(harness)
 	}
 	for _, harness := range harnesses {
+		s.matchGuard(harness, guard)
 		s.refreshFolderLogin(harness)
 		list, err := s.opts.Accounts.List(harness)
 		if err != nil {
@@ -49,13 +49,59 @@ func (s *service) SetLoginGuard(guard *LoginGuard) {
 	}
 }
 
+// matchGuard marks the harness's accounts as the guard knows them, where a daemon ended after the guard
+// kept a refusal or a sign-in and before the account was marked.
+func (s *service) matchGuard(harness string, guard *LoginGuard) {
+	for account := range guard.Refused(harness) {
+		s.signInNeeded(harness, account)
+	}
+	for _, account := range guard.unlisted(harness) {
+		if err := s.signedIn(harness, account, guard); err != nil {
+			s.log.Warn("an account that was signed in to was not marked", "harness", harness, "account", account, "error", err)
+		}
+	}
+}
+
+// signedIn lists the account where a sign-in made it, and marks it ready.
+func (s *service) signedIn(harness, account string, guard *LoginGuard) error {
+	if err := s.opts.Accounts.Complete(harness, account); err != nil && !errors.Is(err, accounts.ErrNotFound) {
+		return errors.New("the account could not be listed after its sign-in")
+	}
+	if err := s.opts.Accounts.Renewed(harness, account); err != nil {
+		return errors.New("the account could not be marked ready after its sign-in")
+	}
+	if err := guard.listed(harness, account); err != nil {
+		return errors.New("the account's sign-in could not be noted")
+	}
+
+	return nil
+}
+
+// heldBackLocked reports whether the Bot waits for a sign-in to an account it could use, whose login was
+// refused, rather than run on the next: it ran there and may have been what changed the login, or
+// the account is the first in its order that does not rest. s.mu is held.
+func (s *service) heldBackLocked(bot *declaration.Bot, order []accounts.Account) bool {
+	if s.guard == nil {
+		return false
+	}
+	refused := s.guard.Refused(bot.Spec.Agent.Harness)
+	first := true
+	for _, a := range order {
+		bots, ok := refused[a.ID]
+		if ok && (first || s.using[bot.Name] == a.ID || slices.Contains(bots, bot.Name)) {
+			return true
+		}
+		first = first && a.State != accounts.StateReady
+	}
+
+	return false
+}
+
 // signInNeeded has no Bot choose the account until the person signs in to it.
 func (s *service) signInNeeded(harness, account string) {
 	if err := s.opts.Accounts.Expire(harness, account); err != nil {
 		s.log.Warn("an account that needs a sign-in was not marked", "harness", harness, "account", account, "error", err)
 	}
-	s.refreshFolderLogin(harness)
-	s.afterAccountChange(harness)
 }
 
 // LoginWaits asks about the account the Bot uses before it is given a task. The task it lets run is noted
@@ -72,6 +118,11 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 	signIns := s.signIns[key]
 	s.mu.Unlock()
 	if why := s.loginWaits(ctx, name, account); why != "" {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.using[name] == account && s.leavesExpiredLocked(bot, account) {
+			return "the bot moves to another account"
+		}
 		return why
 	}
 	s.mu.Lock()
@@ -84,6 +135,22 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 	}
 
 	return ""
+}
+
+// leavesExpiredLocked moves the Bot off an account its provider refused where another is usable by now,
+// as one is once its rest ended. A Bot of a login the guard refused stays (heldBackLocked). s.mu is held.
+func (s *service) leavesExpiredLocked(bot *declaration.Bot, account string) bool {
+	harness := bot.Spec.Agent.Harness
+	list, err := s.opts.Accounts.List(harness)
+	if err != nil || !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == account && a.State == accounts.StateExpired }) {
+		return false
+	}
+	if choice, err := s.accountChoiceLocked(bot); err != nil || choice.ID == "" {
+		return false
+	}
+	s.moveBotsLocked(harness)
+
+	return true
 }
 
 // loginWaits answers why the Bot does not run on the account: its provider refused the login, or the
@@ -116,6 +183,15 @@ func (s *service) neverSignedIn(harness, account string) bool {
 	return guard != nil && !guard.SignedInOnce(harness, account)
 }
 
+// doubted reports whether the account may need a sign-in, its engine having given no answer for long.
+func (s *service) doubted(harness, account string) bool {
+	s.mu.Lock()
+	guard := s.guard
+	s.mu.Unlock()
+
+	return guard != nil && guard.Doubted(harness, account)
+}
+
 // refreshFolderLogin writes the state of the place's login of the harness from its accounts (LOGIN-2):
 // signed in where any is, expired where one was, and missing where none has been.
 func (s *service) refreshFolderLogin(harness string) {
@@ -135,7 +211,7 @@ func (s *service) refreshFolderLoginLocked(harness string) {
 		if s.guard != nil && !s.guard.SignedInOnce(harness, a.ID) {
 			continue
 		}
-		if a.State != accounts.StateExpired {
+		if a.State != accounts.StateExpired && (s.guard == nil || !s.guard.Doubted(harness, a.ID)) {
 			state = v1alpha1.LoginLoggedIn
 			break
 		}
@@ -178,25 +254,20 @@ func (s *service) folderSignInLocked(harness, account string) (func(context.Cont
 			}
 		}
 
-		return guard.signIn(ctx, harness, id, func(signedIn bool) error {
+		return guard.signIn(ctx, harness, id, func() bool { return store.Holds(harness, id) }, func(signedIn bool) error {
 			if !signedIn {
 				if made {
 					return store.Remove(harness, id)
 				}
 				return nil
 			}
-			if made {
-				if err := store.Complete(harness, id); err != nil {
-					return errors.New("the account could not be listed after its sign-in")
-				}
-			}
-			if err := store.Renewed(harness, id); err != nil {
-				return errors.New("the account could not be marked ready after its sign-in")
-			}
-			// End is called with s.mu held, and only for a sign-in that did not complete.
+			// Before the account is marked ready, so that no refusal of the login of before marks it again.
 			s.mu.Lock()
 			s.signIns[harness+"/"+id]++
 			s.mu.Unlock()
+			if err := s.signedIn(harness, id, guard); err != nil {
+				return err
+			}
 			s.refreshFolderLogin(harness)
 			s.afterAccountChange(harness)
 

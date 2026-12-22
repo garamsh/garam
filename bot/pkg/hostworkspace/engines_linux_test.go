@@ -128,7 +128,7 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	p.mu.Lock()
-	person, down := p.others[bearer], p.down
+	person, down, known := p.others[bearer], p.down, p.access[bearer]
 	p.mu.Unlock()
 	if down {
 		answer(http.StatusServiceUnavailable, map[string]string{})
@@ -173,9 +173,6 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 	case strings.HasSuffix(path, "/deviceauth/token"):
 		answer(http.StatusOK, map[string]string{"authorization_code": "c", "code_challenge": "c", "code_verifier": "v"})
 	case strings.HasSuffix(path, "/messages"), strings.HasSuffix(path, "/responses"):
-		p.mu.Lock()
-		known := p.access[bearer]
-		p.mu.Unlock()
 		if !known {
 			answer(http.StatusUnauthorized, map[string]any{"type": "error", "error": map[string]string{"type": "authentication_error", "message": "OAuth token has expired"}})
 			return
@@ -186,6 +183,10 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event["type"], raw)
 		}
 	case strings.Contains(path, "profile"):
+		if !known {
+			answer(http.StatusUnauthorized, map[string]any{"type": "error", "error": map[string]string{"type": "authentication_error", "message": "Invalid authentication credentials"}})
+			return
+		}
 		answer(http.StatusOK, map[string]any{
 			"account":      map[string]string{"uuid": "a", "email": "fake" + person + "@example.invalid", "display_name": "fake"},
 			"organization": map[string]string{"uuid": "o" + person, "name": "fake", "organization_type": "claude_max"},

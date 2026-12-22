@@ -353,6 +353,18 @@ func (s *Store) Complete(harness, id string) error {
 	return s.writeMeta(harness, id, m)
 }
 
+// Holds reports whether the place holds the account, listed or not yet.
+func (s *Store) Holds(harness, id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id == DefaultID {
+		return true
+	}
+	ids, err := s.furtherIDs(harness)
+
+	return err == nil && slices.Contains(ids, id) && !s.readMeta(harness, id).Removed
+}
+
 // newID is a random id of an account.
 func newID() (string, error) {
 	raw := make([]byte, 6)
@@ -601,6 +613,42 @@ type Choice struct {
 	ResumesAt *time.Time
 }
 
+// Ordered are the accounts of the Bot's own list in its order, or all in the place's order where the
+// list is empty.
+func (s *Store) Ordered(harness string, wanted []string) ([]Account, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.orderedLocked(harness, list, wanted), nil
+}
+
+func (s *Store) orderedLocked(harness string, list []Account, wanted []string) []Account {
+	if len(wanted) == 0 {
+		return list
+	}
+	byID := map[string]Account{}
+	for _, a := range list {
+		byID[a.ID] = a
+	}
+	var ordered []Account
+	for _, id := range wanted {
+		a, ok := byID[id]
+		if !ok {
+			// A Bot's list may name an account as it was named before Adopt.
+			a, ok = byID[s.adoptedAs(harness, id)]
+		}
+		if ok {
+			ordered = append(ordered, a)
+		}
+	}
+
+	return ordered
+}
+
 // Choose answers the account a Bot uses: the first account that is ready in the order of the Bot's
 // own list, or in the place's order where the list is empty. An account of a kind apiKey is used only
 // where paidKeys is true. A listed account that does not exist is skipped.
@@ -611,26 +659,8 @@ func (s *Store) Choose(harness string, wanted []string, paidKeys bool) (Choice, 
 	if err != nil {
 		return Choice{}, err
 	}
-	byID := map[string]Account{}
-	for _, a := range list {
-		byID[a.ID] = a
-	}
-	ordered := list
-	if len(wanted) > 0 {
-		ordered = nil
-		for _, id := range wanted {
-			a, ok := byID[id]
-			if !ok {
-				// A Bot's list may name an account as it was named before Adopt.
-				a, ok = byID[s.adoptedAs(harness, id)]
-			}
-			if ok {
-				ordered = append(ordered, a)
-			}
-		}
-	}
 	var out Choice
-	for _, a := range ordered {
+	for _, a := range s.orderedLocked(harness, list, wanted) {
 		switch {
 		case a.Kind == KindAPIKey && !paidKeys, a.State == StateExpired:
 		case a.State == StateReady:

@@ -283,7 +283,7 @@ func (p *Provider) RunEngine(ctx context.Context, c EngineCommand) (int, error) 
 const signInGrace = 10 * time.Second
 
 // SignIn runs the engine's own sign-in, as RunEngine runs a command, in a login folder made for it,
-// which no Bot has seen. Where it exits 0 and left a login, the workspaces of the account are
+// which no Bot has seen. Where it exits 0 and left a login before ctx ended, the workspaces of the account are
 // stopped, and once each has ended that folder takes the account's place whole, so that each next
 // start is on the new login; otherwise, and where one does not end, the account's folder is as it was.
 // It answers the exit code. others are the place's other providers, whose workspaces of the account are
@@ -331,6 +331,10 @@ func (p *Provider) SignIn(ctx context.Context, c EngineCommand, others ...*Provi
 		account.Lock()
 		defer account.Unlock()
 	}
+	// The wait for them may outlast the person's: nothing is stopped for a sign-in that was ended.
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
 	for _, each := range providers {
 		if err := each.StopAccount(ctx, c.Harness, c.Account, signInGrace); err != nil {
 			return 0, err
@@ -345,7 +349,18 @@ func (p *Provider) SignIn(ctx context.Context, c EngineCommand, others ...*Provi
 	}
 	defer used.Close()
 
-	return 0, takePlace(fresh, filepath.Join(accounts, c.Account))
+	put := func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
+		return takePlace(fresh, filepath.Join(accounts, c.Account))
+	}
+	if c.Place != nil {
+		return 0, c.Place(put)
+	}
+
+	return 0, put()
 }
 
 // signInSuffix is in the name of the folder a sign-in runs in, after the account's id, which holds no

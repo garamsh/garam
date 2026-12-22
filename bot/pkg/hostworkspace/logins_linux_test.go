@@ -677,6 +677,48 @@ func TestSignIn_ChangesNoLoginWhileAWorkspaceOfTheAccountGoesOn(t *testing.T) {
 	assert.Len(t, names, 2, "the new login is not left beside it")
 }
 
+// TestSignIn_OneThatWasEndedWhileItWaitedForTheAccountChangesNothing holds it at the account's lock, as an
+// engine that is asked whose the login is does.
+func TestSignIn_OneThatWasEndedWhileItWaitedForTheAccountChangesNothing(t *testing.T) {
+	requireSandbox(t)
+	p, account, _ := aPlaceOfAnEngine(t, ClaudeHarness, anOwner(t))
+	running(t, p, "w", engineSpec(ClaudeHarness, DefaultAccount))
+	signIn := func(ctx context.Context, placed func(func() error) error) error {
+		_, err := p.SignIn(ctx, EngineCommand{Harness: ClaudeHarness, Account: DefaultAccount, Env: map[string]string{"EXIT": "0", "LEAVES": "login/.credentials.json"}, Place: placed})
+		return err
+	}
+	login := func() string {
+		raw, err := os.ReadFile(filepath.Join(account, "login/.credentials.json"))
+		require.NoError(t, err)
+		return string(raw)
+	}
+	lock := p.accounts.of(ClaudeHarness + "/" + DefaultAccount)
+	lock.RLock()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	ended := make(chan error, 1)
+	go func() { ended <- signIn(ctx, nil) }()
+	require.Eventually(t, func() bool {
+		if lock.TryRLock() {
+			lock.RUnlock()
+			return false
+		}
+		return true
+	}, 20*time.Second, 5*time.Millisecond, "the engine ended well and the sign-in waits for the account")
+	cancel()
+	lock.RUnlock()
+	require.ErrorIs(t, <-ended, context.Canceled)
+	assert.Equal(t, "claude-default", login())
+	waitPhase(t, p, "w", v1alpha1.PhaseRunning)
+
+	ctx, cancel = context.WithCancel(t.Context())
+	defer cancel()
+	require.ErrorIs(t, signIn(ctx, func(put func() error) error { cancel(); return put() }), context.Canceled, "nor at the last moment")
+	assert.Equal(t, "claude-default", login())
+	require.NoError(t, signIn(t.Context(), nil))
+	assert.NotEqual(t, "claude-default", login())
+}
+
 // TestLogins_AStartThatTakesLongHoldsUpNoOtherWorkspace holds a start at the readying of its folders,
 // as one Bot's many files do, and moves one such workspace to another account and stops another
 // meanwhile.

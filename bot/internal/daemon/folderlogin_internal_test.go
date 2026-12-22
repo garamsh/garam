@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -193,4 +194,190 @@ func TestFolderLogin_ATaskWhoseLoginIsRefusedWaitsForTheSignInAndRunsAgain(t *te
 	}))
 	assert.Equal(t, http.StatusOK, environmentOf(t, s).Code)
 	loginState(t, s, v1alpha1.LoginLoggedIn)
+}
+
+// A sign-in that is ended may still wait for the workspaces of its account, and may have changed the
+// login by then.
+func TestFolderLogin_TheEndOfASignInHoldsUpNothingAndItsResultIsWhatHappened(t *testing.T) {
+	e := &loginEngine{placing: make(chan struct{})}
+	s, g := guardedPlace(t, e)
+	loginState(t, s, v1alpha1.LoginMissing)
+	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "")
+	require.NoError(t, err)
+	go func() { _, _ = s.AnswerLoginCode(t.Context(), hostworkspace.ClaudeHarness, l.Session.ID, "good") }()
+	require.Eventually(t, func() bool { return len(g.Changes()) == 1 }, 5*time.Second, 5*time.Millisecond)
+	cancelled := make(chan struct{})
+	go func() {
+		defer close(cancelled)
+		_, err := s.CancelLogin(hostworkspace.ClaudeHarness, "")
+		assert.NoError(t, err)
+	}()
+	require.Eventually(t, func() bool {
+		l, err := s.Login(hostworkspace.ClaudeHarness)
+		return err == nil && l.Session.State == v1alpha1.SessionCancelled
+	}, 2*time.Second, 5*time.Millisecond, "the service answers while the run ends")
+	next := make(chan v1alpha1.Login, 1)
+	go func() {
+		l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "")
+		assert.NoError(t, err)
+		next <- l
+	}()
+	session := func() v1alpha1.LoginSession {
+		l, err := s.Login(hostworkspace.ClaudeHarness)
+		require.NoError(t, err)
+		return *l.Session
+	}
+	require.Eventually(t, func() bool { return session().ID != l.Session.ID }, 2*time.Second, 5*time.Millisecond)
+	require.Never(t, func() bool { return session().State != v1alpha1.SessionStarting }, 100*time.Millisecond, 5*time.Millisecond)
+	close(e.placing)
+	<-cancelled
+	loginState(t, s, v1alpha1.LoginLoggedIn)
+	assert.Equal(t, v1alpha1.SessionWaitingForCode, (<-next).Session.State, "and another waits for its end")
+}
+
+func TestFolderLogin_AnAccountRemovedWhileItIsSignedInToGetsNoLogin(t *testing.T) {
+	e := &loginEngine{}
+	s, g := guardedPlace(t, e)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
+	id := e.signIns[0].account
+	l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, id)
+	require.NoError(t, err)
+	require.NoError(t, s.RemoveAccount(hostworkspace.ClaudeHarness, id))
+	file := e.file
+	l, err = s.AnswerLoginCode(t.Context(), hostworkspace.ClaudeHarness, l.Session.ID, "good")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.SessionFailed, l.Session.State)
+	assert.Equal(t, file, e.file, "the new login got no place")
+	assert.False(t, g.SignedInOnce(hostworkspace.ClaudeHarness, id))
+	list, err := s.opts.Accounts.List(hostworkspace.ClaudeHarness)
+	require.NoError(t, err)
+	assert.Len(t, list, 1)
+}
+
+func TestSetLoginGuard_MarksTheAccountsAsTheGuardKnowsThem(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{}
+	e.put("owner")
+	s, g := guardedPlace(t, e)
+	loginState(t, s, v1alpha1.LoginLoggedIn)
+	store := s.opts.Accounts
+	state := func(id string) accounts.State {
+		list, err := store.List(harness)
+		require.NoError(t, err)
+		for _, a := range list {
+			if a.ID == id {
+				return a.State
+			}
+		}
+		return "none"
+	}
+	restart := func() {
+		require.NoError(t, g.Close())
+		g = openGuard(t, s.opts.StateDir, e)
+		s.SetLoginGuard(g)
+	}
+	// The daemon ends after the guard kept a refusal and before the account was marked.
+	g.expire = func(string, string) {}
+	e.put("another")
+	require.Equal(t, needsSignIn, checked(t, g, "ada"))
+	require.Equal(t, accounts.StateReady, state(accounts.DefaultID))
+	restart()
+	assert.Equal(t, accounts.StateExpired, state(accounts.DefaultID))
+	loginState(t, s, v1alpha1.LoginExpired)
+
+	// It ends after a sign-in, once to the account there is and once to one made for it.
+	made, err := store.CreatePending("")
+	require.NoError(t, err)
+	for _, id := range []string{accounts.DefaultID, made} {
+		run, err := g.signIn(t.Context(), harness, id, held, func(bool) error { return errors.New("the daemon ended") })
+		require.NoError(t, err)
+		require.Error(t, run.Code("good"))
+	}
+	require.Equal(t, accounts.StateExpired, state(accounts.DefaultID))
+	require.Equal(t, accounts.State("none"), state(made))
+	restart()
+	assert.Equal(t, accounts.StateReady, state(accounts.DefaultID))
+	assert.Equal(t, accounts.StateReady, state(made))
+
+	// A login its provider refused a task is none of the guard's, and stays as it was marked.
+	require.NoError(t, store.Expire(harness, made))
+	restart()
+	assert.Equal(t, accounts.StateExpired, state(made))
+}
+
+func TestFolderLogin_ABotOfARefusedLoginMovesToNoOther(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{}
+	s, g := guardedPlace(t, e)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
+	second := e.signIns[1].account
+	runsOn := func() string {
+		t.Helper()
+		account, err := s.EngineAccount("ada")
+		if err != nil {
+			require.ErrorIs(t, err, ErrAuthExhausted)
+		}
+		return account.ID
+	}
+	require.Equal(t, accounts.DefaultID, runsOn())
+	// A usage limit moves her, as before.
+	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, time.Now().Add(time.Hour)))
+	require.Equal(t, second, runsOn())
+	e.put("another")
+	require.Empty(t, runsOn())
+	s.LeaveEngineAccount("ada")
+	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, time.Now().Add(time.Millisecond)))
+	require.Eventually(t, func() bool {
+		list, err := s.opts.Accounts.List(harness)
+		return err == nil && list[0].State == accounts.StateReady
+	}, time.Second, time.Millisecond)
+	assert.Empty(t, runsOn(), "she could be what changed the second, and the first is good")
+	require.NoError(t, g.Close())
+	s.SetLoginGuard(openGuard(t, s.opts.StateDir, e))
+	assert.Empty(t, runsOn(), "nor after a restart")
+	require.NoError(t, s.RemoveAccount(harness, second))
+	e.put("owner")
+	assert.Equal(t, accounts.DefaultID, runsOn(), "the account is no more")
+}
+
+// A usage limit moved her to an account whose provider then refuses it, with nothing of the login gone or
+// another's.
+func TestFolderLogin_ABotLeavesAnExpiredAccountOnceTheRestOfAnotherEnds(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{}
+	s, g := guardedPlace(t, e)
+	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
+	second := e.signIns[1].account
+	var mu sync.Mutex
+	now := time.Now()
+	s.opts.Accounts = accounts.Open(func() time.Time { mu.Lock(); defer mu.Unlock(); return now }).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
+	restEnds := func() { mu.Lock(); defer mu.Unlock(); now = now.Add(time.Hour) }
+	rest := func() {
+		require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, now.Add(time.Hour)))
+		account, err := s.EngineAccount("ada")
+		require.NoError(t, err)
+		require.Equal(t, second, account.ID)
+	}
+	rest()
+	require.Equal(t, bot.RetryRun, askedOf(t, s, "m1", func() {}))
+	require.Equal(t, needsSignIn, s.LoginWaits(t.Context(), "ada"))
+	restEnds()
+	require.NotEmpty(t, s.LoginWaits(t.Context(), "ada"), "her workspace moves first")
+	assert.Empty(t, s.LoginWaits(t.Context(), "ada"))
+	account, err := s.EngineAccount("ada")
+	require.NoError(t, err)
+	assert.Equal(t, accounts.DefaultID, account.ID)
+
+	// Where the login was another's she stays.
+	require.NoError(t, s.opts.Accounts.Renewed(harness, second))
+	rest()
+	e.put("another")
+	require.Equal(t, needsSignIn, g.Check(t.Context(), harness, second, "ada"))
+	restEnds()
+	for range 2 {
+		assert.Equal(t, needsSignIn, s.LoginWaits(t.Context(), "ada"))
+	}
 }

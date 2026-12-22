@@ -46,6 +46,14 @@ func (s *service) accountEngine(harness string) bool {
 // accountChoiceLocked is the account the Bot runs on now, from its declared list and the place's
 // order, and when the first resting one resumes where none is usable. s.mu is held.
 func (s *service) accountChoiceLocked(bot *declaration.Bot) (accounts.Choice, error) {
+	order, err := s.opts.Accounts.Ordered(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts)
+	if err != nil {
+		return accounts.Choice{}, err
+	}
+	if s.heldBackLocked(bot, order) {
+		return accounts.Choice{}, nil
+	}
+
 	return s.opts.Accounts.Choose(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts, bot.Spec.Agent.PaidKeys)
 }
 
@@ -176,13 +184,16 @@ func (s *service) botLocked(name string) (*declaration.Bot, bool) {
 	return bot, ok
 }
 
-// authExhaustedLocked says why the Bot has no account to run on, and false where it has one or its
-// engine is not kept as accounts. s.mu is held.
+// authExhaustedLocked says why the Bot has no account to run on, or that the one it has may need a
+// sign-in, and false where neither is so or its engine is not kept as accounts. s.mu is held.
 func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
 	if !s.accountEngine(bot.Spec.Agent.Harness) {
 		return "", false
 	}
 	choice, err := s.accountChoiceLocked(bot)
+	if err == nil && choice.ID != "" && s.guard != nil && s.guard.Doubted(bot.Spec.Agent.Harness, choice.ID) {
+		return "auth not confirmed, " + mayNeedSignIn, true
+	}
 	if err != nil || choice.ID != "" {
 		return "", false
 	}
@@ -406,6 +417,9 @@ func (s *service) Accounts(harness string) ([]v1alpha1.Account, error) {
 		if st := signedIn[a.ID]; st == v1alpha1.LoginMissing || st == v1alpha1.LoginNotInstalled {
 			view.State, view.RestUntil = v1alpha1.AccountMissing, nil
 		}
+		if a.State != accounts.StateExpired && s.doubted(harness, a.ID) {
+			view.State, view.RestUntil = string(accounts.StateExpired), nil
+		}
 		if a.State == accounts.StateExpired && s.neverSignedIn(harness, a.ID) {
 			view.State = v1alpha1.AccountMissing
 		}
@@ -450,7 +464,16 @@ func (s *service) RemoveAccount(harness, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := store.Remove(harness, id); err != nil {
+	s.mu.Lock()
+	guard := s.guard
+	s.mu.Unlock()
+	remove := func() error { return store.Remove(harness, id) }
+	if guard != nil {
+		err = guard.forget(harness, id, remove)
+	} else {
+		err = remove()
+	}
+	if err != nil {
 		return accountError(err)
 	}
 	s.afterAccountChange(harness)

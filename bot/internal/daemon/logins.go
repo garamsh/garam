@@ -52,8 +52,10 @@ type login struct {
 	v1alpha1.Login
 	// run is the running sign-in, nil when none runs (LOGIN-4).
 	run LoginSignIn
-	// stop ends the start of a Bot's session that is still waiting for its address; nil otherwise.
+	// stop ends the start of the session that is still waiting for its address; nil otherwise.
 	stop context.CancelFunc
+	// over is closed once the latest session's run has ended, which may be after the session did.
+	over chan struct{}
 }
 
 // active says whether a session still runs: starting, waiting for its code or verifying it (LOGIN-4).
@@ -132,7 +134,8 @@ func (s *service) updateSessionLocked(l *login, change func(*v1alpha1.LoginSessi
 // sessionIs says whether l's session is the one of id, whatever its transitions since. s.mu is held.
 func sessionIs(l *login, id string) bool { return l.Session != nil && l.Session.ID == id }
 
-// endSessionLocked ends l's running session in state, dropping its address and its run (LOGIN-8).
+// endSessionLocked ends l's running session in state, dropping its address and its run (LOGIN-8). The
+// run's end is waited for with s.mu free, since the end of a sign-in takes it: l.over is closed then.
 // s.mu is held.
 func (s *service) endSessionLocked(l *login, state, message string) {
 	if l.stop != nil {
@@ -140,7 +143,10 @@ func (s *service) endSessionLocked(l *login, state, message string) {
 		l.stop = nil
 	}
 	if l.run != nil {
-		l.run.End()
+		go func(run LoginSignIn, over chan struct{}) {
+			defer close(over)
+			run.End()
+		}(l.run, l.over)
 		l.run = nil
 	}
 	if l.Session == nil {
@@ -292,32 +298,36 @@ func (s *service) startLogin(ctx context.Context, harness, account, bot string, 
 		session.Account = account
 	}
 	session.Bot = bot
-	target.Session, target.run = session, nil
+	before, over := target.over, make(chan struct{})
+	// The run outlives the request that started it: a client that disconnects, or an address that
+	// takes longer than the hold, leaves the session to the watch (LOGIN-4).
+	// Ending the session ends its wait for the address.
+	runCtx, stop := context.WithCancel(context.WithoutCancel(ctx))
+	target.Session, target.run, target.stop, target.over = session, nil, stop, over
 	s.changed(v1alpha1.ChangeLogin, harness)
 	s.mu.Unlock()
 
-	// The run outlives the request that started it: a client that disconnects, or an address that
-	// takes longer than the hold, leaves the session to the watch (LOGIN-4).
-	runCtx := context.WithoutCancel(ctx)
-	if bot != "" {
-		// Ending a Bot's session ends its wait for the address.
-		var stop context.CancelFunc
-		runCtx, stop = context.WithCancel(runCtx)
-		s.mu.Lock()
-		target.stop = stop
-		s.mu.Unlock()
-	}
 	place, l := l, target
 	updated := make(chan struct{})
 	go func() {
 		defer close(updated)
+		if before != nil {
+			// The run of a session that was ended may still be giving its login a place.
+			<-before
+		}
 		run, err := signIn(runCtx)
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		if run == nil {
+			close(over)
+		}
 		if !sessionIs(l, session.ID) || l.Session.State != v1alpha1.SessionStarting {
 			// The session ended or was replaced while the run started: end what it made.
 			if run != nil {
-				run.End()
+				go func() {
+					defer close(over)
+					run.End()
+				}()
 			}
 			return
 		}
@@ -327,13 +337,12 @@ func (s *service) startLogin(ctx context.Context, harness, account, bot string, 
 			return
 		}
 		address := run.URL()
+		l.run = run
 		if !httpsURL(address) {
-			run.End()
 			s.endSessionLocked(l, v1alpha1.SessionFailed, "the harness's login printed no https address")
 			return
 		}
 		expires := s.clock().Add(v1alpha1.CodeWait)
-		l.run = run
 		device, isDevice := run.(LoginDeviceSignIn)
 		s.updateSessionLocked(l, func(next *v1alpha1.LoginSession) {
 			next.State, next.URL, next.ExpiresAt = v1alpha1.SessionWaitingForCode, address, &expires
@@ -460,29 +469,47 @@ func (s *service) AnswerLoginCode(ctx context.Context, harness, id, code string)
 // is empty it is the session of the place's own login, and no Bot's; where bot is named it is that
 // Bot's, and no other (LOGIN-11).
 func (s *service) CancelLogin(harness, bot string) (v1alpha1.Login, error) {
+	view, over, err := s.cancelLogin(harness, bot)
+	if err != nil || over == nil {
+		return view, err
+	}
+	// So that what follows the answer finds the run ended, as it mostly is at once.
+	select {
+	case <-over:
+	case <-time.After(v1alpha1.SessionHeld):
+	}
+
+	return view, nil
+}
+
+// cancelLogin is CancelLogin before the run has ended, and answers what is closed then where it ended one.
+func (s *service) cancelLogin(harness, bot string) (v1alpha1.Login, <-chan struct{}, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	l, err := s.loginLocked(harness)
 	if err != nil {
-		return v1alpha1.Login{}, err
+		return v1alpha1.Login{}, nil, err
 	}
+	var over <-chan struct{}
 	if bot != "" {
 		slot, ok := s.botSlots[bot]
 		if !ok || slot.Session == nil {
-			return v1alpha1.Login{}, fmt.Errorf("%w: this Bot has no session", ErrNotFound)
+			return v1alpha1.Login{}, nil, fmt.Errorf("%w: this Bot has no session", ErrNotFound)
 		}
 		if active(slot.Session) {
+			over = slot.over
 			s.endSessionLocked(slot, v1alpha1.SessionCancelled, "")
 		}
-		return s.withSessionLocked(l.Login, slot), nil
+		return s.withSessionLocked(l.Login, slot), over, nil
 	}
 	if l.Session == nil {
-		return v1alpha1.Login{}, fmt.Errorf("%w: this harness has no session", ErrNotFound)
+		return v1alpha1.Login{}, nil, fmt.Errorf("%w: this harness has no session", ErrNotFound)
 	}
 	if active(l.Session) {
+		over = l.over
 		s.endSessionLocked(l, v1alpha1.SessionCancelled, "")
 	}
-	return s.viewLocked(l), nil
+	return s.viewLocked(l), over, nil
 }
 
 // LoginOwners are the uids the place names as its login's (T-5).

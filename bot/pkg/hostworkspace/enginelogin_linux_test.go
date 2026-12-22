@@ -49,12 +49,15 @@ func TestEngines_AGuardedLoginThatIsNotTheOwnersRunsNothing(t *testing.T) {
 	const other = "two"
 	for harness, swaps := range map[string]map[string]swap{
 		hostworkspace.ClaudeHarness: {
-			"another account's": {hostworkspace.Tokens{Access: other}, daemon.LoginReplaced},
+			"another account's":              {hostworkspace.Tokens{Access: other}, daemon.LoginReplaced},
+			"one whose renewal is refused":   {hostworkspace.Tokens{Dead: true}, daemon.LoginGone},
+			"one the provider does not know": {hostworkspace.Tokens{Made: true}, daemon.LoginGone},
 		},
 		"codex": {
 			"another account's, all of it":                     {hostworkspace.Tokens{Identity: other, Access: other, Account: other}, daemon.LoginReplaced},
 			"another account's but for the identity":           {hostworkspace.Tokens{Access: other, Account: other}, daemon.LoginReplaced},
 			"another account's but for identity and workspace": {hostworkspace.Tokens{Access: other}, daemon.LoginGone},
+			"the owner's, whose renewal is refused":            {hostworkspace.Tokens{Dead: true}, daemon.LoginGone},
 			"one whose renewal is refused":                     {hostworkspace.Tokens{Access: other, Account: other, Dead: true}, daemon.LoginGone},
 		},
 	} {
@@ -115,6 +118,9 @@ func TestEngines_CodexNamesTheWorkspaceItsRunsReachBeforeItRenews(t *testing.T) 
 	assert.NotEqual(t, owner, other)
 }
 
+// hooks are those of a guard that keeps nothing.
+var hooks = daemon.LoginSignInHooks{Place: func(put func() error) error { return put() }, Ended: func(bool) error { return nil }}
+
 var signInState = regexp.MustCompile(`[?&]state=([A-Za-z0-9_-]+)`)
 
 func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
@@ -132,7 +138,7 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 			},
 			"an end": func(run daemon.LoginSignIn) { run.End() },
 		} {
-			run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount)
+			run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount, hooks)
 			require.NoError(t, err, name)
 			end(run)
 			after, err := engines.File(t.Context(), harness, hostworkspace.DefaultAccount)
@@ -140,7 +146,7 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 			assert.Equal(t, before, after, "%s leaves the login there was", name)
 		}
 
-		run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount)
+		run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount, hooks)
 		require.NoError(t, err)
 		assert.NotImplements(t, (*daemon.LoginDeviceSignIn)(nil), run)
 		state := signInState.FindStringSubmatch(run.URL())
@@ -153,7 +159,7 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 		t.Parallel()
 		p := hostworkspace.NewEnginePlace(t, "codex")
 		engines := loginrun.Engines{Provider: p.Provider}
-		run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount)
+		run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, hooks)
 		require.NoError(t, err)
 		device, ok := run.(daemon.LoginDeviceSignIn)
 		require.True(t, ok)

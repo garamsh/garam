@@ -36,10 +36,11 @@ func (p EnginePlace) SetDown(down bool) {
 }
 
 // Tokens are the four of Codex's login file, whose person is the owner where empty. Dead is set for a
-// renewal token of nobody.
+// renewal token of nobody, beside an access token that ended where the login is Claude Code's, and Made
+// for a login whose tokens are nobody's and have not ended.
 type Tokens struct {
 	Identity, Access, Account string
-	Dead                      bool
+	Dead, Made                bool
 }
 
 // PutLogin writes the login file of a person as a Bot could, in place of the one there. Claude Code's
@@ -50,9 +51,13 @@ func (p EnginePlace) PutLogin(t *testing.T, is Tokens) {
 	p.own.renewed++
 	access := tokenOf(is.Access, p.own.renewed, time.Now().Add(time.Hour))
 	renewal := "put-" + access
-	p.own.access[access] = true
+	p.own.access[access] = !is.Made
+	expires := time.Now().Add(time.Hour)
+	if is.Dead {
+		expires = time.UnixMilli(1000)
+	}
 	switch {
-	case is.Dead:
+	case is.Dead || is.Made:
 		renewal = "nobody's"
 	case is.Access == "":
 		p.own.renewal = renewal
@@ -64,7 +69,7 @@ func (p EnginePlace) PutLogin(t *testing.T, is Tokens) {
 	}
 	p.own.mu.Unlock()
 	var login any = map[string]any{"claudeAiOauth": map[string]any{
-		"accessToken": access, "refreshToken": renewal, "expiresAt": time.Now().Add(time.Hour).UnixMilli(),
+		"accessToken": access, "refreshToken": renewal, "expiresAt": expires.UnixMilli(),
 		"scopes": []string{"user:inference", "user:profile"}, "subscriptionType": "max",
 	}}
 	if p.harness != ClaudeHarness {

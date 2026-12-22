@@ -79,7 +79,7 @@ func TestPostChat_SaysItToTheBotAndChatMessagesReadsItBack(t *testing.T) {
 	chatPlatform(f)
 	c, _ := signedIn(t, f)
 
-	sent, err := c.PostChat(t.Context(), "acme", helperBot, "summarize the release")
+	sent, err := c.PostChat(t.Context(), "acme", helperBot, "summarize the release", "")
 	require.NoError(t, err)
 	assert.Equal(t, helperBot, sent.Recipient)
 	assert.Equal(t, "summarize the release", sent.Body)
@@ -94,7 +94,7 @@ func TestPostChat_PassesOnTheRefusalOfABotThePersonMayNotChatWith(t *testing.T) 
 	chatPlatform(f)
 	c, _ := signedIn(t, f)
 
-	_, err := c.PostChat(t.Context(), "acme", "grn:acme/iam/bot/decl-payroll", "pay them")
+	_, err := c.PostChat(t.Context(), "acme", "grn:acme/iam/bot/decl-payroll", "pay them", "")
 
 	assert.True(t, errorx.IsKind(err, errorx.KindPermissionDenied), "%v", err)
 }

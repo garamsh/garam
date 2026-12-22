@@ -905,6 +905,16 @@ The browser listener's contract is versioned by its paths
   shared with the caller alike. garam-server serves the flat list of
   ADR-0299 until it pins the revision that carries them. A place's
   rules are `lib/cowork/comment.go`'s.
+- **Files of any kind in Cowork are specified and not served**
+  ([ADR-0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)).
+  `startCoworkUpload`, `putCoworkUploadPart`, `getCoworkUpload`,
+  `finishCoworkUpload` and `cancelCoworkUpload` send a file in parts,
+  `viewCoworkFile` answers the address a frame shows one from,
+  `getCoworkFile` takes a range and a version, `getCoworkUsage` says
+  what the files take, and a refusal for a file's size or lack of room
+  carries its numbers. garam-server serves none of it until it pins the
+  revision that carries them. A file's type is `lib/cowork/file.go`'s,
+  and its pieces and their sealing `lib/cowork/piece.go`'s.
 - **A refusal is an RFC 9457 problem**, `application/problem+json`:
   `type` `about:blank`, `title` the reason phrase, `status`, `detail`
   for a person and `instance` the request's path, with `kind`,

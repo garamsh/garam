@@ -42,8 +42,14 @@ func (f *fakeRegistry) host() string { return strings.TrimPrefix(f.server.URL, "
 
 func (f *fakeRegistry) repository() string { return f.host() + "/" + f.repo }
 
-// publish pushes a plugin of config under tag, as mvmctl plugin push does.
+// publish pushes a plugin of config under tag, under the names a plugin is built with now.
 func (f *fakeRegistry) publish(t *testing.T, tag string, config pluginregistry.Config) digest.Digest {
+	t.Helper()
+	return f.publishAs(t, tag, pluginregistry.ArtifactType, pluginregistry.MediaTypeConfig, config)
+}
+
+// publishAs pushes a manifest of the given artifact type and config media type under tag.
+func (f *fakeRegistry) publishAs(t *testing.T, tag, artifactType, configType string, config pluginregistry.Config) digest.Digest {
 	t.Helper()
 	rawConfig, err := json.Marshal(config)
 	require.NoError(t, err)
@@ -51,8 +57,8 @@ func (f *fakeRegistry) publish(t *testing.T, tag string, config pluginregistry.C
 	f.blobs[configDigest] = rawConfig
 	manifest := ocispec.Manifest{
 		MediaType:    ocispec.MediaTypeImageManifest,
-		ArtifactType: pluginregistry.ArtifactType,
-		Config:       ocispec.Descriptor{MediaType: pluginregistry.MediaTypeConfig, Digest: configDigest, Size: int64(len(rawConfig))},
+		ArtifactType: artifactType,
+		Config:       ocispec.Descriptor{MediaType: configType, Digest: configDigest, Size: int64(len(rawConfig))},
 		Layers:       []ocispec.Descriptor{},
 	}
 	manifest.SchemaVersion = 2
@@ -116,6 +122,39 @@ func nodeConfig(version string) pluginregistry.Config {
 			OptionSchema: map[string]json.RawMessage{"version": json.RawMessage(`{"type":"string","default":"lts"}`)},
 		},
 	}
+}
+
+// The names are written out: they are what MICA admits and what the registries already hold.
+func TestVersions_ReadsAPluginUnderMICAsNamesAndUnderMvmds(t *testing.T) {
+	const (
+		micaType, micaConfig = "application/vnd.garam.mica.plugin.v1", "application/vnd.garam.mica.plugin.config.v1+json"
+		mvmdType, mvmdConfig = "application/vnd.garam.mvmd.plugin.v1", "application/vnd.garam.mvmd.plugin.config.v1+json"
+	)
+	assert.Equal(t, micaType, pluginregistry.ArtifactType)
+	assert.Equal(t, micaConfig, pluginregistry.MediaTypeConfig)
+
+	f := newFakeRegistry(t, "plugins/node")
+	f.publishAs(t, "4.0.0", micaType, micaConfig, nodeConfig("4.0.0"))
+	f.publishAs(t, "3.0.0", mvmdType, mvmdConfig, nodeConfig("3.0.0"))
+	f.publishAs(t, "2.0.0", "", micaConfig, nodeConfig("2.0.0"))
+	f.publishAs(t, "1.0.0", "", mvmdConfig, nodeConfig("1.0.0"))
+	f.publishAs(t, "mixed-mica", micaType, mvmdConfig, nodeConfig("9.0.0"))
+	f.publishAs(t, "mixed-mvmd", mvmdType, micaConfig, nodeConfig("9.0.1"))
+	r := pluginregistry.New(plain)
+
+	versions, err := r.Versions(context.Background(), f.repository())
+	require.NoError(t, err)
+	tags := make([]string, 0, len(versions))
+	for _, v := range versions {
+		tags = append(tags, v.Tag)
+	}
+	assert.Equal(t, []string{"4.0.0", "3.0.0", "2.0.0", "1.0.0"}, tags)
+
+	old, err := r.Resolve(context.Background(), f.repository(), "3.0.0")
+	require.NoError(t, err)
+	assert.Equal(t, "3.0.0", old.Config.Version)
+	_, err = r.Resolve(context.Background(), f.repository(), "mixed-mica")
+	assert.ErrorIs(t, err, pluginregistry.ErrNotPlugin)
 }
 
 func TestVersions_ReadsEachPluginTagsConfigNewestFirst(t *testing.T) {

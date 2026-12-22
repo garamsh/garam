@@ -11,7 +11,7 @@ import {
   PageView,
   type PageActions,
 } from "@garam/design/cowork/page/page-view";
-import { usePage } from "@garam/design/cowork/page/use-page";
+import { NotSaved, usePage } from "@garam/design/cowork/page/use-page";
 import type {
   Kind,
   Page,
@@ -20,8 +20,9 @@ import type {
   Version,
   ViewType,
 } from "@garam/design/cowork/port/model";
-import { childrenOf } from "@garam/design/cowork/tree/tree";
-import { Button } from "@garam/design/ui/button";
+import { canEdit, childrenOf } from "@garam/design/cowork/tree/tree";
+import type { SlashExtra } from "@garam/design/cowork/editor/slash-menu";
+import { BotIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { CanvasImages } from "./canvasImages";
@@ -38,7 +39,7 @@ import {
 import { AskDialog } from "./CoworkAsk";
 import { CanvasBody } from "./CoworkDesk";
 import { ItemFields } from "./CoworkItem";
-import { type Port, propDefs } from "./coworkPort";
+import { BUILTINS, isBuiltin, type Port, propDefs } from "./coworkPort";
 import { Backlinks } from "./CoworkReferences";
 import { CoworkRoom } from "./CoworkRoom";
 import {
@@ -85,6 +86,11 @@ export interface PageScreenProps {
   openAt?: { comment: string };
   // What the page's list of comments left out.
   unread?: UnreadComments;
+  // The lines the space adds to the / menu.
+  extras: SlashExtra[];
+  // True for a page just made, whose title takes the focus once drawn.
+  focusTitle: boolean;
+  titleFocused: () => void;
 }
 
 // Where a page stands among its siblings after a move before `before`,
@@ -119,6 +125,9 @@ export function PageScreen({
   canvasImages,
   openAt,
   unread,
+  extras,
+  focusTitle,
+  titleFocused,
 }: PageScreenProps) {
   const t = useT();
   const name = useName();
@@ -191,11 +200,6 @@ export function PageScreen({
   }, [cowork, id, version, sharing, p.shares.length, unshown, recovered]);
   const view = shown.view ?? "list";
   const inside = childrenOf(all, id);
-  // A page just made shows its title and its empty body alone.
-  const untouched =
-    inside.length === 0 &&
-    !!page?.blocks.every((b) => b.type === "p" && b.text === "");
-
   // A table or a board is filtered and ordered by the server.
   useEffect(() => {
     if (view === "list") return;
@@ -302,6 +306,13 @@ export function PageScreen({
       }),
     );
 
+  const drawn = !!page;
+  useEffect(() => {
+    if (!focusTitle || !drawn) return;
+    titleRef.current?.focus();
+    titleFocused();
+  }, [focusTitle, drawn]);
+
   if (p.fault)
     return (
       <p role="alert" className="p-6 text-xs text-danger">
@@ -325,6 +336,20 @@ export function PageScreen({
     ) : null;
 
   const parent = page.parent;
+  const builtins: PropDef[] = BUILTINS.map((b) => ({
+    ...b,
+    name: t(b.name),
+    builtin: true,
+  }));
+  // A collection lists its pages by the built-in properties too, and
+  // each of its pages has them.
+  const listed = page.collection
+    ? { ...page, sheet: [...builtins, ...page.sheet] }
+    : page;
+  const above = parent ? all[parent] : undefined;
+  const sheetAbove = above
+    ? [...(above.collection ? builtins : []), ...above.sheet]
+    : [];
   const choose = (choice: Parameters<Port["choose"]>[1]) => {
     port.choose(id, choice);
     const now = port.stored(id);
@@ -359,6 +384,68 @@ export function PageScreen({
       }),
     );
   };
+  // A built-in property is renamed and removed nowhere.
+  const own = (prop: string) => {
+    if (!isBuiltin(prop)) return true;
+    setFailure(t("cowork.builtin"));
+    return false;
+  };
+  // The page opens showing the pages inside it as a table. Answers what
+  // puts its views back, which leaves views changed again since alone.
+  // Both wait for what was typed to be kept, since a view is written
+  // over the page's version too.
+  // The page as the write left it, for what is written after it.
+  const setSheet = async (change: (sheet: Sheet) => Sheet) => {
+    const stored = await cowork.pages.get(id);
+    const next = change(stored.sheet);
+    if (next === stored.sheet) return stored;
+    const answered = await cowork.pages.setSheet(id, next, stored.version);
+    changed();
+    return answered;
+  };
+  const gather: NonNullable<PageActions["starts"]>["gather"] = async (make) => {
+    let before: Sheet["views"] = null;
+    let wrote: Sheet;
+    try {
+      await p.afterSaves(async () => {
+        const answered = await setSheet((sheet) => {
+          before = sheet.views;
+          const views = sheet.views ?? [];
+          const table = views.find((v) => String(v.layout) === "table");
+          return {
+            ...sheet,
+            views: [
+              // An untouched table first says nothing, so it takes
+              // another ID.
+              { ...(table ?? { name: "table", layout: "table" }), id: "shown" },
+              ...views.filter((v) => v !== table),
+            ] as Sheet["views"],
+          };
+        });
+        wrote = answered.sheet;
+        return port.page(answered);
+      }, make);
+    } catch (error) {
+      if (error instanceof NotSaved) throw error;
+      throw new Error(message(error, t));
+    }
+    const putBack = () =>
+      p
+        .afterSaves(async () =>
+          port.page(
+            await setSheet((sheet) =>
+              JSON.stringify(sheet) === JSON.stringify(wrote)
+                ? { ...sheet, views: before }
+                : sheet,
+            ),
+          ),
+        )
+        .catch((error: unknown) => {
+          if (!(error instanceof NotSaved)) throw error;
+          throw new Error(t("cowork.ui.templateUnsaved"));
+        });
+    return () => quietly(write(putBack()));
+  };
   const actions: PageActions = {
     go: open,
     setTitle: p.setTitle,
@@ -371,12 +458,16 @@ export function PageScreen({
       addProp: (title: string, kind: Kind) =>
         quietly(addProp(parent, title, kind)),
     }),
-    renameProp: (prop, title) =>
-      properties(parent ?? id, (defs) =>
-        defs.map((d) => (d.id === prop ? { ...d, name: title } : d)),
-      ),
-    removeProp: (prop) =>
-      properties(parent ?? id, (defs) => defs.filter((d) => d.id !== prop)),
+    renameProp: (prop, title) => {
+      if (own(prop))
+        properties(parent ?? id, (defs) =>
+          defs.map((d) => (d.id === prop ? { ...d, name: title } : d)),
+        );
+    },
+    removeProp: (prop) => {
+      if (own(prop))
+        properties(parent ?? id, (defs) => defs.filter((d) => d.id !== prop));
+    },
     trash: () =>
       quietly(
         write(port.trashPage(id)).then(() => {
@@ -384,23 +475,29 @@ export function PageScreen({
           go(parent);
         }),
       ),
-    duplicate: () =>
-      quietly(
-        inTurn(async () => {
-          const from = await port.getPage(id);
-          const made = await port.createPage(from.parent, id);
-          await port.changePage(
-            made.id,
-            {
-              title: t("cowork.copyOf", { name: from.title }),
-              blocks: from.blocks,
-            },
-            made.version,
-          );
-          open(made.id);
-        }),
-      ),
+    ...(stored?.kind !== "file" && {
+      duplicate: () =>
+        quietly(
+          inTurn(async () => {
+            const from = await port.getPage(id);
+            const made = await port.createPage(from.parent, id);
+            await port.changePage(
+              made.id,
+              {
+                title: t("cowork.copyOf", { name: from.title }),
+                blocks: from.blocks,
+              },
+              made.version,
+            );
+            open(made.id);
+          }),
+        ),
+    }),
     applyTemplate: () => {},
+    // A canvas has no lines.
+    ...((stored?.kind ?? "page") === "page" && {
+      starts: { write: p.write, gather },
+    }),
     setShare: (grants) =>
       quietly(
         write(p.share(grants ?? [])).then(() => {
@@ -451,21 +548,32 @@ export function PageScreen({
       quietly(
         inTurn(() => port.movePage(child, id, follows(all, id, child, before))),
       ),
-    moveProp: (prop, before) =>
+    moveProp: (prop, before) => {
+      if (!own(prop)) return;
       properties(id, (defs) => {
         const next = defs.filter((d) => d.id !== prop);
         const moved = defs.find((d) => d.id === prop);
-        const at = next.findIndex((d) => d.id === before);
+        // The built-in columns stand first: before one of them is first
+        // of the page's own.
+        const at =
+          before && isBuiltin(before)
+            ? 0
+            : next.findIndex((d) => d.id === before);
         if (moved) next.splice(at < 0 ? next.length : at, 0, moved);
         return next;
-      }),
+      });
+    },
     addProp: (title, kind) => addProp(id, title, kind),
-    renameProp: (prop, title) =>
-      properties(id, (defs) =>
-        defs.map((d) => (d.id === prop ? { ...d, name: title } : d)),
-      ),
-    removeProp: (prop) =>
-      properties(id, (defs) => defs.filter((d) => d.id !== prop)),
+    renameProp: (prop, title) => {
+      if (own(prop))
+        properties(id, (defs) =>
+          defs.map((d) => (d.id === prop ? { ...d, name: title } : d)),
+        );
+    },
+    removeProp: (prop) => {
+      if (own(prop))
+        properties(id, (defs) => defs.filter((d) => d.id !== prop));
+    },
     addOption: (prop, title) => addOption(id, prop, title),
     setGroup: (group) => choose({ group }),
     setDateProp: (dateProp) => choose({ dateProp }),
@@ -473,6 +581,13 @@ export function PageScreen({
     handTo: open,
   };
 
+  const ask =
+    node && askable(node) && cowork.askBot
+      ? () => {
+          setAsked(undefined);
+          setDialog("ask");
+        }
+      : undefined;
   const extra: MoreItem[] = [];
   if (node) {
     extra.push({
@@ -494,6 +609,9 @@ export function PageScreen({
         key: "u",
         run: () => setDialog("publish"),
       });
+    // A reader has no command menu to ask from, so the ⋯ holds it.
+    if (ask && !canEdit(p.role))
+      extra.push({ id: "ask", label: t("cowork.ask"), key: "a", run: ask });
   }
   return (
     <>
@@ -523,7 +641,7 @@ export function PageScreen({
         key={recovered}
         page={page}
         pages={all}
-        sheet={(parent && all[parent]?.sheet) || []}
+        sheet={sheetAbove}
         role={p.role}
         // A page of one's own has no organization.
         orgDefault={owner ? undefined : "edit"}
@@ -550,9 +668,7 @@ export function PageScreen({
         actions={actions}
         moreExtra={extra}
         restrictable={false}
-        shareNote={t(
-          cowork.storage === "pc" ? "cowork.shareCopy" : "cowork.shareOrg",
-        )}
+        shareNote={cowork.storage === "pc" ? t("cowork.shareCopy") : undefined}
         sharesUnread={
           p.sharesUnread ? () => quietly(p.readShares()) : undefined
         }
@@ -569,6 +685,21 @@ export function PageScreen({
           ) : (
             <Blocks
               page={{ ...page, blocks }}
+              extras={[
+                ...(ask
+                  ? [
+                      {
+                        id: "ask",
+                        label: t("cowork.ask"),
+                        also: "bot ai ask agent 봇",
+                        icon: BotIcon,
+                        group: "slash.bots" as const,
+                        run: ask,
+                      },
+                    ]
+                  : []),
+                ...extras,
+              ]}
               readOnly={readOnly}
               titleOf={(of) => all[of]?.title}
               actions={blockActions}
@@ -583,7 +714,7 @@ export function PageScreen({
         }
         inside={(readOnly) => (
           <Collection
-            page={page}
+            page={listed}
             view={view}
             items={view === "list" ? inside : items}
             counts={Object.fromEntries(
@@ -634,19 +765,6 @@ export function PageScreen({
             )}
             {node && (
               <Backlinks cowork={cowork} id={id} open={(n) => open(n.id)} />
-            )}
-            {node && !untouched && askable(node) && cowork.askBot && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="self-start"
-                onClick={() => {
-                  setAsked(undefined);
-                  setDialog("ask");
-                }}
-              >
-                {t("cowork.ask")}
-              </Button>
             )}
             {asked && (
               <p role="status" className="text-xs text-muted-foreground">

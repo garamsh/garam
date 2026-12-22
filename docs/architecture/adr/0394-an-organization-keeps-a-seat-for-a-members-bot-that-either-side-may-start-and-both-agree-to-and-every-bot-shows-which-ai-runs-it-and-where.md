@@ -13,9 +13,8 @@ an administrator approves", and its "no path starts from the
 organization", which
 [ADR-0335](./0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)
 carries. How garam-server keeps and decides it is garam-server ADR-0393.
-A seat's address and introduction are the directory's, ADR-0396, which
-is being written and is not on `dev`.
-
+A seat's address and introduction are the directory's,
+[ADR-0396](./0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md).
 ## Contents
 - Context
 - Decision
@@ -389,9 +388,10 @@ Checked on 2026-12-23 on Linux, twice. A first check with bubblewrap
 alone showed that a shell in today's shared folder reads the
 conversations of Claude Code, Codex and OpenCode. The second ran the
 engines in garam's own sandbox, from a copy of `bot/pkg/hostworkspace`
-in which only the binds of the login and the egress proxy's way out were
-changed. Invented logins were renewed at an invented token server on the
-same PC, which takes each refresh token once. No real account was used.
+in which only the binds of the login, the egress proxy's way out and the
+hosts OpenCode may reach were changed. Invented logins were renewed at
+an invented token server on the same PC, which takes each refresh token
+once. No real account was used.
 
 | Way | Claude Code 2.1.354 | Codex 0.179.0 | OpenCode 2.6.6 |
 |---|---|---|---|
@@ -422,8 +422,9 @@ same PC, which takes each refresh token once. No real account was used.
   token, were refused and read the file again. In both, a shell looked
   for the records of the others in all it could see and found none.
 - **The sign-in.** Each engine's own sign-in, run in the sandbox, wrote
-  its login to the login folder, and a bot started before it was signed
-  in. Codex also leaves its locks and a log folder there.
+  its login to the login folder. For Claude Code, a bot that was already
+  running was signed in by it. Codex also leaves its locks and a log
+  folder there.
 - **Signing out.** Claude Code's in one bot signs all of them out.
   Codex's removes the bot's link alone.
 - **The account's name outside the login.** Claude Code keeps it in
@@ -441,6 +442,7 @@ same PC, which takes each refresh token once. No real account was used.
   account, whether a provider limits how many sign-ins one subscription
   has, and macOS. `CLAUDE_SECURESTORAGE_CONFIG_DIR` is not in Claude
   Code's documentation.
+
 ## What an installed 0.1.0 desktop meets
 
 0.1.0 shipped on 2026-12-22. Every 30 seconds it reads each

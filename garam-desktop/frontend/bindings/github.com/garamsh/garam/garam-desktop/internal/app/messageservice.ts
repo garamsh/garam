@@ -209,6 +209,15 @@ export function RefuseTask(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * SendAgain sends the owner's chat id to the bot once more, as a reply
+ * to it, so both the app and the console read the first as sent again.
+ * What an automation sent goes out as that automation's still.
+ */
+export function SendAgain(bot: string, id: string): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(3287273532, bot, id);
+}
+
+/**
  * SendMail keeps the owner's mail to recipient, answering the message
  * repliedTo where that is one.
  */

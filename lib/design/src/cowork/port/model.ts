@@ -36,6 +36,8 @@ export interface PropDef {
   // shown as far as it can be, and never written.
   kind: Kind | "unknown";
   options?: Option[];
+  // One every page has, which no sheet defines: it is not moved.
+  builtin?: boolean;
 }
 
 // A date is a span, as ADR-0363 decision 4 has it: a start and an

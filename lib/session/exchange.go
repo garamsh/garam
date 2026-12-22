@@ -94,21 +94,24 @@ func (s *Session) ExchangeForBot(ctx context.Context, bot string, proofJWK json.
 	if err != nil {
 		return BotToken{}, errorx.Wrap(err, "the proof key")
 	}
-	assertion, err := s.botAssertion(key, bot, bound, issuer.TokenEndpoint)
-	if err != nil {
-		return BotToken{}, err
-	}
-	form := url.Values{
-		"grant_type":           {tokenExchangeGrant},
-		"subject_token":        {subject},
-		"subject_token_type":   {accessTokenType},
-		"actor_token":          {assertion},
-		"actor_token_type":     {jwtTokenType},
-		"requested_token_type": {jwtTokenType},
-		"audience":             {audience},
-		"scope":                {strings.Join(scope, " ")},
-	}
-	resp, err := s.post(ctx, issuer.TokenEndpoint, form, key)
+	// The assertion lives a minute, so each send signs its own: one that
+	// waited, as across the PC's sleep, is not sent again.
+	resp, err := s.postMade(ctx, issuer.TokenEndpoint, func() (url.Values, error) {
+		assertion, err := s.botAssertion(key, bot, bound, issuer.TokenEndpoint)
+		if err != nil {
+			return nil, err
+		}
+		return url.Values{
+			"grant_type":           {tokenExchangeGrant},
+			"subject_token":        {subject},
+			"subject_token_type":   {accessTokenType},
+			"actor_token":          {assertion},
+			"actor_token_type":     {jwtTokenType},
+			"requested_token_type": {jwtTokenType},
+			"audience":             {audience},
+			"scope":                {strings.Join(scope, " ")},
+		}, nil
+	}, key)
 	if err != nil {
 		return BotToken{}, err
 	}

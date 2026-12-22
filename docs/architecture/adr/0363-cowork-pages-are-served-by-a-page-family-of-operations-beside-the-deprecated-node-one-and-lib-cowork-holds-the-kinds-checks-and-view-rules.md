@@ -3,7 +3,9 @@
 > Status: accepted; superseded in part by
 > [ADR-0379](./0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
 > (decision 8's one conversation beside every page, and decision 9's
-> "A page's conversation follows the page")
+> "A page's conversation follows the page") and by
+> [ADR-0388](./0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)
+> (decision 9's Undo after every move that changes who can see a page)
 > Date: 2026-12-21
 
 Drafted for bundle 1 of garam-server's ADR 0356 (garam-server#119):

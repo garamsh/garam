@@ -100,8 +100,11 @@ on the row folded out; the row shown keeps a mark whether its list is
 folded in or out (ADR-0364 decision 6).
 Up and Down walk the rows, Right folds out and Left folds in. The
 palette finds the space's pages, the person's bots, an organization's
-people and the settings by name, and lists the menus and the tab
-commands; the keys alone choose and open one. Each screen opened keeps
+people and the settings by name, and lists the menus, the Cowork's
+commands and the tab commands; the keys alone choose and open one.
+Opened while the Cowork is shown it lists pages before a word is typed,
+each with the pages it is under
+([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)). Each screen opened keeps
 a tab in the tab bar, named by its space and menu, and closing the one
 shown opens its neighbour.
 A screen changes at once, and a dialog grows in over 120 ms unless the
@@ -137,7 +140,17 @@ header with the status and where the bot runs, the bot's name as a
 button that opens its profile beside the chat (ADR-0365), and a menu to
 its chats with other bots; its composer takes
 files, sent with the message through `sendWithFiles`, and a Chat or Mail
-choice. A message's menu makes a task from it
+choice. Each message of the owner is judged by its own answer, whatever
+comes after it: one without shows a line under it, and Send again where
+it carried no file. A bot of this PC says so by the message's failed
+task. A cluster bot's message got none where garam's notice answers it
+or a reply passed it by for a later one; after five minutes otherwise
+there is no answer yet, and only the newest such message is offered to
+send again, since the others may be queued behind it. Send again names
+the message by its ID (`SendAgain`): the new one replies to it, which
+takes the mark off, and to a bot of this PC it keeps the original's
+body, automation and author, so an automation's allowed tools still
+hold. A message's menu makes a task from it
 ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)):
 the draft is kept on this PC until it is sent, and the task is drawn
 under the message as a card that opens the shared small window. A
@@ -189,10 +202,13 @@ properties that have a value and offers the others to add, and shows its
 collection where a page is inside it or someone put a view on it, not for
 the sheet every page is answered with. A file dropped or pasted on a
 page is not taken, and the page says so. Under its row of the
-menu are the label of where the space keeps it (this PC, or the
-organization's server), a new page, a new room, schedule, to-do or
-canvas, the pages pinned on this PC, the tree, the bots' memory and the
-trash. The screen opens on the person's schedule and to-dos (every one
+menu are the pages pinned on this PC and the tree. The row's + makes a
+page and its ⋯ goes to the home or the trash; a page's command menu
+(`/`) makes a chat room, a schedule or a canvas and asks a bot about
+the page; a bot's memory, its memory index and its `.memory/<bot>`
+pages, is read in that bot's settings
+([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)).
+The screen opens on the person's schedule and to-dos (every one
 of the personal space, and in an organization the ones they attend, are
 assigned or answer for,
 [ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)).
@@ -215,7 +231,7 @@ account forgets what was kept of its organizations, as does another
 account signing in after a session lapsed; the personal space's stay.
 The parts the shared screens do not have stay the desktop's: rooms and
 meetings, a schedule's or a to-do's fields and runs, comments, pins,
-backlinks, the bots' memory, canvases, export and publishing. The view
+backlinks, canvases, export and publishing. The view
 a person picks of a page's children is theirs until they make it the
 page's, which writes it first in the page's sheet; a list, which a sheet
 has no layout for, is kept on this PC.
@@ -791,11 +807,29 @@ keyring, and calls the connectors' servers itself.
   waits for its owner. An organization's Cowork and the chat go on
   ([ADR-0385](./adr/0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)).
   A damaged file is named in one line. The screens reach pages by ID.
+- Files of any kind in Cowork are not built
+  ([ADR-0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)).
+  A dropped file is still kept in its line as a picture of up to 400 KiB
+  or as a name alone. What is decided: a file is a page the line links,
+  sent and sealed in parts of 4 MiB, on this PC for the personal space
+  and through the core for an organization; the core serves files to the
+  screens on a loopback address of its own; the renderers are one
+  registry in `lib/design`; HTML and SVG are framed without reach of the
+  app; and a bot saves a file to its workspace and adds one from it.
   The rest of the desktop still reaches them through a projection onto nodes by path (`.trash` and `.memory` are
   two reserved pages), and a bot reaches them through `bottool`; moving
   those onto IDs is unbuilt
   ([ADR-0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md),
   which supersedes ADR-0290).
+- Drawers in Cowork are not built
+  ([ADR-0388](./adr/0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)).
+  What is decided, for both spaces: a drawer is a top page whose sheet
+  says so, made by a button beside the tree's heading or from a top
+  page's menu; it opens on the list of what it holds, and files dropped
+  on it become pages in it; a file under a page is no row of the tree;
+  and a move that changes who may reach a page says so. Until then a
+  page is called a drawer only by the projection onto nodes above,
+  wherever it has a sheet.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
   lines in the file `a/b` beside its node file; its members are the
   person and the bots they run. The room screen draws the talk and,
@@ -858,8 +892,9 @@ keyring, and calls the connectors' servers itself.
   comment. A mention or a reply on a page of this PC is kept beside the
   conversations and listed in the Inbox with the tasks' notices, and
   pressing it, as one the platform sends, opens the conversation.
-- A page has Ask a bot in its header: the person picks a bot of this PC
-  and writes a question, and the page goes to the bot as a Markdown file
+- A page's command menu has Ask a bot, and the ⋯ of a page one may
+  only read has it instead: the person picks a bot of this PC and writes
+  a question, and the page goes to the bot as a Markdown file
   of their chat with it, which the rule table records as every send of
   that chat. A personal page goes to a personal bot alone. For an
   organization's page the app first asks the organization's server
@@ -978,6 +1013,10 @@ update
   for the person's password (garam-bot ADR 0078). The app reads the
   daemon again after the restart and says so where it still runs in
   developer mode because `daemon.env` gives the flag.
+- **Not built:** updating from inside the app with the bots at work.
+  [desktop-update.md](./desktop-update.md) holds its design, in which a
+  PC registered to a repository has the button as well
+  ([ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
 - The `garam` package's updates come from the repositories of ADR-0376.
   The separate `garam-desktop` AppImage's come from its update
   information, which names the repository's latest release and its
@@ -1033,6 +1072,8 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
+  — updating inside the app, not built
 - [ADR-0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
   — the `.deb`'s AppArmor profile of the app
 - [ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md)
@@ -1047,6 +1088,9 @@ account's places and bots are is the platform's.
   — the one column, the tree menu folding the shown menu's list out,
   the desktop's four menus on top, the organization's home and the
   palette
+- [ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
+  — the Cowork's column holds pins and pages alone, and where the rest
+  is reached from
 - [ADR-0292](./adr/0292-a-spaces-menu-is-chat-inbox-cowork-and-bots-for-the-person-and-cowork-products-bots-and-people-for-an-organization-with-icons-from-one-lucide-set.md)
   — the space menus, Documents opened from Cowork's column, and the one
   Lucide icon set

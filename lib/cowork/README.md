@@ -8,7 +8,9 @@ action each adds, and the roles an organization may make its default
 (`access.go`), a task's stages, its moves and whose each is, and the
 origin it was made from (`task.go`, ADR-0377), the limits of a question
 sent with a task and of its answer (`question.go`), and a comment's
-check and where the words it is on stand (`comment.go`, ADR-0379). The
+check and where the words it is on stand (`comment.go`, ADR-0379), what
+type a file is from its bytes and name (`file.go`), and the pieces a
+file is kept in and their sealing (`piece.go`, ADR-0387). The
 doc comments in the package are authoritative for each rule.
 
 - **To be imported by** garam-server's `platform/`, by version, for

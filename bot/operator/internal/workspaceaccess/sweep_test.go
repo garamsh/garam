@@ -25,6 +25,7 @@ const (
 var (
 	sweepRelease = Release{Namespace: releaseNamespace, Name: "garam"}
 	mira         = Bot{Namespace: team, Name: miraName}
+	miraUID      = "mira-uid"
 )
 
 // apiServer answers the live Bots, and the namespaces' claims.
@@ -136,7 +137,7 @@ func TestSweep_DeletesAGoneBotsWorkspaceOnceTheGraceHasPassedAndKeepsALivingOnes
 			h := newSweepHarness(t, workspace.Capabilities{Labels: true})
 			rin := Bot{Namespace: team, Name: "rin"}
 			h.api.set(func(a *apiServer) { a.live[rin] = "rin-uid" })
-			gone, living := h.workspace(mira, "mira-uid", nil), h.workspace(rin, "rin-uid", nil)
+			gone, living := h.workspace(mira, miraUID, nil), h.workspace(rin, "rin-uid", nil)
 			h.api.set(func(a *apiServer) { tt.live(a.live) })
 
 			h.passAt(0)
@@ -186,9 +187,9 @@ func TestSweep_TouchesNoWorkspaceWithoutEvidenceItIsThisReleasesAndItsBotGone(t 
 			if tt.bot != (Bot{}) {
 				owner = tt.bot
 			}
-			kept := h.workspace(owner, "mira-uid", tt.change)
+			kept := h.workspace(owner, miraUID, tt.change)
 			// Control: a workspace of a gone Bot of the same name, in a namespace still watched and claimed.
-			control := h.workspace(Bot{Namespace: "other-team", Name: miraName}, "mira-uid", nil)
+			control := h.workspace(Bot{Namespace: "other-team", Name: miraName}, miraUID, nil)
 			if tt.api != nil {
 				h.api.set(tt.api)
 			}
@@ -213,7 +214,7 @@ func (labelsUnkept) Capabilities(context.Context) (workspace.Capabilities, error
 
 func TestSweep_ListsNoProviderThatDoesNotKeepLabels(t *testing.T) {
 	h := newSweepHarness(t, workspace.Capabilities{Labels: true})
-	name := h.workspace(mira, "mira-uid", nil)
+	name := h.workspace(mira, miraUID, nil)
 	h.service.cfg.Places["pod"] = Place{Provider: labelsUnkept{h.provider}}
 
 	h.passAt(0)
@@ -227,12 +228,34 @@ func TestSweep_ListsNoProviderThatDoesNotKeepLabels(t *testing.T) {
 	assert.False(t, h.exists(name))
 }
 
+// A connector restarted or upgraded sweeps with no finding of its own, and the workspaces it finds are
+// judged by their Bot's UID again: a living Bot's stays, however long it was away.
+func TestSweep_ARestartedConnectorKeepsALivingBotsWorkspace(t *testing.T) {
+	h := newSweepHarness(t, workspace.Capabilities{Labels: true})
+	h.api.set(func(a *apiServer) { a.live[mira] = miraUID })
+	name := h.workspace(mira, miraUID, nil)
+	gone := h.workspace(Bot{Namespace: team, Name: "gone"}, "gone-uid", nil)
+	h.passAt(0)
+
+	restarted, err := NewService(h.service.cfg)
+	require.NoError(t, err)
+	s, ok := restarted.(*service)
+	require.True(t, ok)
+	h.service = s
+	h.passAt(24 * time.Hour)
+	assert.True(t, h.exists(gone), "control: the finding made before the restart is forgotten")
+	h.passAt(24*time.Hour + sweepGrace)
+
+	assert.True(t, h.exists(name))
+	assert.False(t, h.exists(gone), "control: the restarted connector does sweep")
+}
+
 func TestSweep_StartsTheGraceAgainWhenTheBotIsFoundLiving(t *testing.T) {
 	h := newSweepHarness(t, workspace.Capabilities{Labels: true})
-	name := h.workspace(mira, "mira-uid", nil)
+	name := h.workspace(mira, miraUID, nil)
 
 	h.passAt(0) // found gone
-	h.api.set(func(a *apiServer) { a.live[mira] = "mira-uid" })
+	h.api.set(func(a *apiServer) { a.live[mira] = miraUID })
 	h.passAt(sweepGrace / 2) // found living: the finding is forgotten
 	h.api.set(func(a *apiServer) { delete(a.live, mira) })
 	h.passAt(sweepGrace/2 + time.Second) // found gone again
@@ -245,7 +268,7 @@ func TestSweep_StartsTheGraceAgainWhenTheBotIsFoundLiving(t *testing.T) {
 
 func TestSweep_KeepsAFindingThroughAnAPIServerThatDoesNotAnswer(t *testing.T) {
 	h := newSweepHarness(t, workspace.Capabilities{Labels: true})
-	name := h.workspace(mira, "mira-uid", nil)
+	name := h.workspace(mira, miraUID, nil)
 
 	h.passAt(0) // found gone
 	h.api.set(func(a *apiServer) { a.failing = true })

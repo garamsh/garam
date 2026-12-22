@@ -3535,8 +3535,10 @@ paths:
       summary: Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
       description: >-
         The registration with the SOUL text and its version, which the owner
-        and the organization's administrators read before acceptance. Any
-        other caller finds nothing: 404.
+        and the organization's administrators read before acceptance. Where
+        there is none to answer, because it is missing, the caller may not
+        read it or it ended, the answer is 410 with reason
+        `app.update_needed`, never 404 or the state `ended`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -3551,8 +3553,15 @@ paths:
           $ref: '#/components/responses/Error'
         '403':
           $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
+        '410':
+          description: >-
+            No registration to read. The answers differ only in
+            `registration_state`, present for a caller who may read the ended
+            registration.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/RegistrationGone'
         '503':
           $ref: '#/components/responses/Error'
     delete:
@@ -7256,14 +7265,70 @@ paths:
     get:
       operationId: getCoworkFile
       tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
       summary: Download a file node's file. Requires `iam:document.read`.
-      description: The file is sent as an attachment and never rendered (ADR-0287).
+      description: >-
+        The file is sent as an attachment under the file's name, the page's
+        title where it has none, and never rendered (ADR-0287), with `nosniff`, `no-store` and the CSP `sandbox` on every answer.
+        `Content-Type` is the type checked from the file's bytes for a
+        picture, a PDF, a sound and a video, and
+        `application/octet-stream` for anything else, HTML and SVG among
+        them. A single `Range` is answered with 206; several ranges in one
+        request are answered with the whole file, as RFC 9110 allows.
+        A page of a bot's memory is reached by that bot and by who may
+        watch it, and is unknown to everyone else. Where the file's store
+        is not answering it is 503 `cowork.files_unavailable`. A person or a
+        bot takes 4 files at once, and an organization half of the 16 one
+        process sends; past a share it is 429 `cowork.pieces_held`, and past
+        the 16 it is 503, both with `Retry-After`. A download garam cannot
+        complete ends short of its `Content-Length` (ADR-0387).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkNode'
+        - name: version
+          in: query
+          required: false
+          description: The version of the page whose file is read; the latest where absent.
+          schema:
+            type: integer
+            minimum: 1
+        - name: Range
+          in: header
+          required: false
+          description: The bytes wanted, as RFC 9110 writes them.
+          schema:
+            type: string
+        - name: If-Range
+          in: header
+          required: false
+          description: An `ETag` answered earlier. `Range` applies only while it still names the bytes.
+          schema:
+            type: string
       responses:
         '200':
           description: The file's bytes.
+          headers:
+            ETag:
+              $ref: '#/components/headers/CoworkFileETag'
+            Accept-Ranges:
+              $ref: '#/components/headers/AcceptRanges'
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '206':
+          description: The range of the file's bytes that was asked for.
+          headers:
+            ETag:
+              $ref: '#/components/headers/CoworkFileETag'
+            Accept-Ranges:
+              $ref: '#/components/headers/AcceptRanges'
+            Content-Range:
+              description: The bytes answered and the size of the file, e.g. `bytes 0-99/1000`.
+              schema:
+                type: string
           content:
             application/octet-stream:
               schema: {type: string, format: binary}
@@ -7274,6 +7339,10 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '416':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -7370,7 +7439,8 @@ paths:
       summary: How much the organization's Cowork holds. Requires `iam:document.read`.
       description: >-
         The bytes of every node, version and file, and the limit they count
-        against (ADR-0287).
+        against (ADR-0287). `files` says what the files sent in parts take
+        and may take, which counts against a limit of its own (ADR-0387).
       parameters:
         - $ref: '#/components/parameters/org'
       responses:
@@ -8539,6 +8609,229 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/uploads:
+    post:
+      operationId: startCoworkUpload
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Start sending a file in parts. Requires `iam:document.write` on the page the file goes to.
+      description: >-
+        Names the file, its exact size, and either the page it goes under,
+        as a new page of kind `file`, or the page and the version it
+        replaces. Reserves the room for the whole file and answers the
+        upload, the size of its parts and when it lapses, 24 hours after
+        its last part. Only who started an upload continues it. A new page
+        is made when the upload finishes, so none is left empty.
+
+
+        Refused with 409 `cowork.files_unconfigured` where garam has no
+        file store, 413 `cowork.file_size` with `limit` for a file past
+        the most one holds, 429 `cowork.files_full` with `left`,
+        `returning` and `returnsAt` where the organization's files have no
+        room, 400 `cowork.not_file` for replacing a page of another kind,
+        and 409 for a version that is not the latest. A draft that names
+        both a page and a parent, or a version without its page, is 400
+        `cowork.upload_target`, and a size below 0 is 400
+        `cowork.upload_size`. A person or a bot has at most 20 uploads open
+        in an organization, past which it is 429 `cowork.uploads`; their
+        unfinished uploads reserve at most a quarter of the room of its
+        files, one file larger than that excepted, past which it is 429
+        `cowork.uploads_room`.
+
+
+        A bot has 60 writes a minute, and an upload is one of them,
+        counted here; its parts, its finish and its cancel are not
+        counted (ADR-0387).
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkUploadDraft'
+      responses:
+        '201':
+          description: The upload, holding no part yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkUpload'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/uploads/{upload}:
+    get:
+      operationId: getCoworkUpload
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Read an upload and the parts it holds. Requires `iam:document.write` on the page the file goes to.
+      description: >-
+        What an interrupted client sends the rest from. An upload that
+        lapsed, was cancelled, or was started by someone else is 404
+        `cowork.upload_unknown` (ADR-0387).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkUpload'
+      responses:
+        '200':
+          description: The upload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkUpload'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: cancelCoworkUpload
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Give an upload up.
+      description: >-
+        Deletes what was sent and gives the room back. Whoever started the
+        upload may, even where the page it goes to is closed to them or
+        gone, and so may an owner or an admin of the organization. An
+        upload that is unknown, or is another's to someone who is neither,
+        is 404 `cowork.upload_unknown` (ADR-0387).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkUpload'
+      responses:
+        '204':
+          description: The upload is gone.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/uploads/{upload}/parts/{part}:
+    put:
+      operationId: putCoworkUploadPart
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Send one part of a file. Requires `iam:document.write` on the page the file goes to.
+      description: >-
+        The body is the part's bytes: `partSize` of them, and in the last
+        part what is left of the file. Parts are numbered from 0, and
+        sending a part again replaces it. A number the file does not have,
+        or a body of another length, is 400 `cowork.upload_part`; an
+        unknown upload is 404 `cowork.upload_unknown`. A part that is
+        already being sent is 409 `cowork.upload_part_busy`. A person or a
+        bot has 4 parts or files under way at once, and an organization
+        half of the 16 one process takes; past a share it is 429
+        `cowork.pieces_held`, and past the 16 it is 503, both with
+        `Retry-After`. A store that is not answering is 503
+        `cowork.files_unavailable` (ADR-0387).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkUpload'
+        - name: part
+          in: path
+          required: true
+          description: The part's number, from 0.
+          schema:
+            type: integer
+            minimum: 0
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '204':
+          description: The part is kept.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/uploads/{upload}/finish:
+    post:
+      operationId: finishCoworkUpload
+      tags: [cowork]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.
+      description: >-
+        Once every part is there, makes the page of kind `file`, or the new
+        version of the page the upload replaces, and answers it. The file's
+        type is decided from its bytes. Asked again, it answers the same
+        page. A part that is missing is 409 `cowork.upload_incomplete`, a
+        page whose file is no longer the one of the version named 409, and
+        a parent in the trash or gone is refused, with what was sent kept
+        until the upload lapses. An unknown upload is 404
+        `cowork.upload_unknown`, and a store that is not answering 503
+        `cowork.files_unavailable`. It takes a place as a part does, and is
+        refused as one is past them (ADR-0387).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkUpload'
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/cowork/pages:
     get:
       operationId: listCoworkPages
@@ -9304,7 +9597,9 @@ paths:
         replaces the file the page held and is a version. Its media type is
         read from the page's title. A page of another kind is refused with
         400 `cowork.not_file`, and a file written over a version that is
-        not the latest is 409 (ADR-0363).
+        not the latest is 409 (ADR-0363). It takes a place as a part of
+        `putCoworkUploadPart` does, and past a share is 429
+        `cowork.pieces_held` with `Retry-After`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
@@ -9342,6 +9637,41 @@ paths:
         '413':
           $ref: '#/components/responses/Error'
         '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/pages/{page}/file/view:
+    post:
+      operationId: viewCoworkFile
+      tags: [cowork]
+      summary: Get an address that shows a page's file in isolation. Requires `iam:document.read`.
+      description: >-
+        For a frame of another origin, which shows HTML and SVG (ADR-0387).
+        The address holds 32 random bytes and serves the page's file, in
+        the version it stands at, for a minute. Each request of it checks
+        that the person is still signed in and may still read the page; a
+        reload asks for a new one. A person's session only. Where garam
+        has no host to show it from, it is 409
+        `cowork.view_unconfigured`, and a screen draws the file's source.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      responses:
+        '200':
+          description: The address.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkFileView'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -12542,6 +12872,15 @@ components:
       schema:
         type: boolean
         default: false
+    coworkUpload:
+      name: upload
+      in: path
+      required: true
+      description: An upload's identifier.
+      x-go-name: CoworkUploadID
+      schema:
+        type: string
+        maxLength: 64
     coworkPage:
       name: page
       in: path
@@ -16938,6 +17277,15 @@ components:
           description: The durable reference of the logical operation.
         grantId:
           type: string
+    RegistrationGone:
+      allOf:
+        - $ref: '#/components/schemas/Error'
+        - type: object
+          properties:
+            registration_state:
+              type: string
+              enum: [ended]
+              description: The registration ended. Absent where the caller is not told there is one.
     Error:
       type: object
       description: >-
@@ -17051,6 +17399,33 @@ components:
             what the request changed. A client
             that cannot repeat the request reads from it what was
             stored and goes on. Present only with those reasons.
+        limit:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >-
+            The most bytes one file holds. Present with
+            `cowork.file_size`.
+        left:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >-
+            The bytes the organization's files still have room for.
+            Present with `cowork.files_full`.
+        returning:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >-
+            The bytes of deleted files that are still counted. Present
+            with `cowork.files_full`.
+        returnsAt:
+          type: string
+          format: date-time
+          description: >-
+            When the first of `returning` comes back. Present with
+            `cowork.files_full` where `returning` is not 0.
     ProductPromotion:
       type: object
       description: What the Store shows of a product.
@@ -17366,10 +17741,88 @@ components:
         Values of the drawer's fields by field name: a string for text, a
         `YYYY-MM-DD` or RFC 3339 date, a GRN for a person and an option for a
         select, a number, or a boolean for a checkbox.
+    CoworkUploadDraft:
+      type: object
+      required: [name, size]
+      description: >-
+        A file about to be sent. Without `page` it becomes a new page,
+        under `parent` or at the top, titled `name`. With `page` it
+        replaces that page's file, written over `version`; `page` and
+        `version` come together, and not with `parent` (400). A replaced
+        page takes `name` as its title only where its title is the old
+        file's name; any other title stays.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: >-
+            The file's name, kept sealed with the file: the name it is
+            saved under, and among text formats what picks its type.
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The file's exact size in bytes, which its parts add up to.
+        parent:
+          type: string
+          maxLength: 64
+          description: The ID of the page the new page goes under.
+        page:
+          type: string
+          maxLength: 64
+          description: The ID of the page of kind `file` whose file is replaced.
+        version:
+          type: integer
+          minimum: 1
+          description: The version the file was written over.
+    CoworkUpload:
+      type: object
+      required: [id, size, partSize, expiresAt, parts]
+      properties:
+        id:
+          type: string
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        partSize:
+          type: integer
+          minimum: 1
+          description: >-
+            The bytes of each part but the last. The file has `size`
+            divided by `partSize`, rounded up, parts, and none where it is
+            empty.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When it lapses unless another part is sent.
+        parts:
+          type: array
+          description: The numbers of the parts kept, in order.
+          items:
+            type: integer
+            minimum: 0
+    CoworkFileView:
+      type: object
+      required: [url, expiresAt]
+      properties:
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
     CoworkFile:
       type: object
       required: [mediaType, bytes]
       properties:
+        name:
+          type: string
+          maxLength: 100
+          description: >-
+            The file's name, as its upload gave it; absent for a file
+            kept without one, which the page's title names.
         mediaType:
           type: string
         bytes:
@@ -17891,6 +18344,48 @@ components:
           type: integer
           format: int64
           minimum: 0
+        files:
+          $ref: '#/components/schemas/CoworkFilesUsage'
+    CoworkFilesUsage:
+      type: object
+      description: >-
+        What the organization's files sent in parts take, in bytes
+        (ADR-0387). `used`, `reserved` and `returning` all count against
+        `limit`.
+      required: [available, used, reserved, returning, limit, fileLimit]
+      properties:
+        available:
+          type: boolean
+          description: Whether an upload can be started; false where garam has no file store.
+        used:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The files of pages, of versions and of the trash.
+        reserved:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Held for uploads that are not finished, each at its whole size.
+        returning:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Deleted and still counted; it comes back when the store has removed it.
+        returnsAt:
+          type: string
+          format: date-time
+          description: When the first of `returning` comes back; absent where there is none.
+        limit:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The most the organization's files take.
+        fileLimit:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The most one file holds.
     CoworkExportFormat:
       type: string
       enum: [markdown, html]
@@ -19969,6 +20464,15 @@ components:
           items:
             $ref: '#/components/schemas/OrderMessage'
   headers:
+    AcceptRanges:
+      description: '`bytes`: the file is read by range.'
+      schema:
+        type: string
+        enum: [bytes]
+    CoworkFileETag:
+      description: Changes with the file's bytes; `If-Range` takes it.
+      schema:
+        type: string
     NoStore:
       description: An answer carrying a credential is never cached (RFC 6749 §5.1).
       schema:

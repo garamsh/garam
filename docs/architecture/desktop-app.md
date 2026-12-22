@@ -700,6 +700,11 @@ keyring, and calls the connectors' servers itself.
   `cowork-shares.json` beside the Cowork; the last share stopped
   deletes the copy
   ([ADR-0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)).
+- Comments on a page are a flat list, and the last share stopped
+  deletes a copy's with it. Conversations held to the page's words, kept
+  sealed beside a personal page and brought home before its copy is
+  deleted, are decided and not built
+  ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
 - A page has Ask a bot in its header: the person picks a bot of this PC
   and writes a question, and the page goes to the bot as a Markdown file
   of their chat with it, which the rule table records as every send of

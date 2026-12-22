@@ -2798,6 +2798,7 @@ ADRs:
   so, no task or mention wakes it, and a subscription bot runs nothing
   by itself; supersedes 0281 and 0295 decision 5 in part, amends 0320
   and 0335; accepted, not built
+
 - [0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)
   — a desktop Inbox row is the title and time over the sender, their
   organization and the reason; no standing chip or "Checks later"; a
@@ -2812,3 +2813,13 @@ ADRs:
   reader starts from goes last, and pacman's database lists the newest
   alone; the app's update notice names the system update on a PC
   registered to one; supersedes 0368 decision 3 in part; accepted
+
+- [0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
+  — everything said about a Cowork page is a comment, in a conversation
+  on some of its words or on the page; no page has a room beside it; the
+  place is kept sealed beside the body, by Yjs positions or carried
+  offsets, and one rule in `lib/cowork` finds it again or gives it up;
+  a mention and a reply tell by a notice that holds no word, and wake no
+  bot; a shared personal page's conversations come home before its copy
+  is deleted; supersedes 0299, 0363 and 0377 in part; accepted, not
+  built

@@ -26,6 +26,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Person } from "./account";
 import { AccountMenu } from "./AccountMenu";
+import { type AccountFailure, AppNotices } from "./AppNotices";
 import { KeyringNotice } from "./KeyringNotice";
 import {
   Cowork,
@@ -57,7 +58,6 @@ import { administers, type Overview } from "./organization";
 import { FirstBot } from "./FirstBot";
 import { NewBotCard } from "./NewBotCard";
 import {
-  type AccessTrouble,
   type Bot,
   type Core,
   type Listing,
@@ -102,7 +102,6 @@ import { waitsForModel } from "./state";
 const REFRESH_MS = 5_000;
 // How often the page asks which organizations were not told who opened a
 // registered bot.
-const ACCESS_TROUBLE_EVERY = 30_000;
 
 interface State {
   // The last list read, kept while later reads fail.
@@ -180,13 +179,9 @@ function Screens({ core }: { core: Core }) {
   // The screens kept open in the tab bar, besides the one shown.
   const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [undo, setUndo] = useState<Undoable>();
-  const [undoFailure, setUndoFailure] = useState<string>();
-  // The organization a personal bot just opened a registered bot of.
-  const [accessed, setAccessed] = useState<string>();
-  const [troubles, setTroubles] = useState<AccessTrouble[]>([]);
-  const [registrationEnded, setRegistrationEnded] = useState<{
-    organization: string;
+  const [undoFailure, setUndoFailure] = useState<{
     name: string;
+    reason: string;
   }>();
   const [state, setState] = useState<State>({ busy: true });
   const [attempt, setAttempt] = useState(0);
@@ -198,7 +193,7 @@ function Screens({ core }: { core: Core }) {
   // The times the person tried to unlock it, after each of which it is
   // read again at once.
   const [unlockTried, setUnlockTried] = useState(0);
-  const [accountFailure, setAccountFailure] = useState<string>();
+  const [accountFailure, setAccountFailure] = useState<AccountFailure>();
   // How this device was last disconnected, until the person signs in.
   const [disconnected, setDisconnected] = useState<"revoked" | "unreached">();
   // Who is signed in, absent until the core could read it.
@@ -397,9 +392,10 @@ function Screens({ core }: { core: Core }) {
         },
         (error: unknown) => {
           if (!current) return;
-          setAccountFailure(
-            t("shell.readSignInFailed", { reason: message(error, t) }),
-          );
+          setAccountFailure({
+            word: "shell.readSignInFailed",
+            reason: message(error, t),
+          });
           next = setTimeout(read, REFRESH_MS);
         },
       );
@@ -423,9 +419,7 @@ function Screens({ core }: { core: Core }) {
         },
         (error: unknown) => {
           if (!current) return;
-          setPersonFailure(
-            t("shell.readPersonFailed", { reason: message(error, t) }),
-          );
+          setPersonFailure(message(error, t));
           next = setTimeout(read, REFRESH_MS);
         },
       );
@@ -482,9 +476,10 @@ function Screens({ core }: { core: Core }) {
         setSignedIn(false);
       },
       (error: unknown) => {
-        setAccountFailure(
-          t("shell.signOutFailed", { reason: message(error, t) }),
-        );
+        setAccountFailure({
+          word: "shell.signOutFailed",
+          reason: message(error, t),
+        });
       },
     );
   };
@@ -499,9 +494,10 @@ function Screens({ core }: { core: Core }) {
         setSignedIn(false);
       },
       (error: unknown) => {
-        setAccountFailure(
-          t("shell.disconnectFailed", { reason: message(error, t) }),
-        );
+        setAccountFailure({
+          word: "shell.disconnectFailed",
+          reason: message(error, t),
+        });
       },
     );
   };
@@ -514,31 +510,6 @@ function Screens({ core }: { core: Core }) {
         setOpen(name);
       }),
     [onOpenBot],
-  );
-  const { onAccessNotice } = core;
-  useEffect(
-    () => onAccessNotice((organization) => setAccessed(organization)),
-    [onAccessNotice],
-  );
-  const { accessTrouble } = core;
-  useEffect(() => {
-    let live = true;
-    const read = () =>
-      void accessTrouble().then(
-        (found) => live && setTroubles(found),
-        () => {},
-      );
-    read();
-    const every = setInterval(read, ACCESS_TROUBLE_EVERY);
-    return () => {
-      live = false;
-      clearInterval(every);
-    };
-  }, [accessTrouble]);
-  const { onRegistrationEnded } = core;
-  useEffect(
-    () => onRegistrationEnded((ended) => setRegistrationEnded(ended)),
-    [onRegistrationEnded],
   );
   const { onOpenChat } = core;
   useEffect(
@@ -860,7 +831,7 @@ function Screens({ core }: { core: Core }) {
     setUndo(undefined);
     setUndoFailure(undefined);
     core.start(name).then(retry, (error: unknown) => {
-      setUndoFailure(t("shell.undoFailed", { reason: message(error, t) }));
+      setUndoFailure({ name, reason: message(error, t) });
     });
   };
 
@@ -1075,64 +1046,18 @@ function Screens({ core }: { core: Core }) {
               }
             >
               <UpdateNotice core={core} />
-              {accountFailure && (
-                <p role="alert" className="text-xs text-danger">
-                  {accountFailure}
-                </p>
-              )}
-              {personFailure && (
-                <p role="alert" className="text-xs text-danger">
-                  {personFailure}
-                </p>
-              )}
-              {undoFailure && (
-                <p role="alert" className="text-xs text-danger">
-                  {undoFailure}
-                </p>
-              )}
-              {accessed && (
-                <p role="status" className="text-xs text-muted-foreground">
-                  {t("shell.accessNotice", { organization: accessed })}{" "}
-                  <button
-                    type="button"
-                    className="underline-offset-4 hover:underline"
-                    onClick={() => setAccessed(undefined)}
-                  >
-                    {t("shell.accessNoticeDismiss")}
-                  </button>
-                </p>
-              )}
-              {troubles.map((trouble) => (
-                <p
-                  key={`${trouble.organization}/${trouble.name}`}
-                  role="alert"
-                  className="text-xs text-danger"
-                >
-                  {t(
-                    trouble.failures > 0
-                      ? "shell.accessTrouble"
-                      : "shell.accessTroubleFull",
-                    {
-                      organization: trouble.organization,
-                      name: trouble.name,
-                      failures: trouble.failures,
-                      error: trouble.error || "—",
-                    },
-                  )}
-                </p>
-              ))}
-              {registrationEnded && (
-                <p role="status" className="text-xs text-muted-foreground">
-                  {t("shell.registrationEnded", registrationEnded)}{" "}
-                  <button
-                    type="button"
-                    className="underline-offset-4 hover:underline"
-                    onClick={() => setRegistrationEnded(undefined)}
-                  >
-                    {t("shell.accessNoticeDismiss")}
-                  </button>
-                </p>
-              )}
+              <AppNotices
+                core={core}
+                space={space}
+                organizations={orgNames}
+                account={accountFailure}
+                dismissAccount={() => setAccountFailure(undefined)}
+                personFailure={personFailure}
+                personSaid={shown === "cowork"}
+                undo={undoFailure}
+                dismissUndo={() => setUndoFailure(undefined)}
+                keyringLocked={keyringLocked}
+              />
               {signingIn ? (
                 <SignIn
                   core={core}
@@ -1219,7 +1144,7 @@ function Screens({ core }: { core: Core }) {
                   opening={opening}
                   openLink={core.openLink}
                   account={person?.id}
-                  accountFailure={personFailure}
+                  accountFailure={personFailure && t("shell.readPersonFailed")}
                   readAccount={() => setPersonAsked((n) => n + 1)}
                 />
               ) : shown === "home" && org && joined ? (

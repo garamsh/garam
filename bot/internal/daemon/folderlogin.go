@@ -35,6 +35,7 @@ func (s *service) SetLoginGuard(guard *LoginGuard) {
 	}
 	for _, harness := range harnesses {
 		s.matchGuard(harness, guard)
+		s.dropUnfinished(harness, guard)
 		s.refreshFolderLogin(harness)
 		list, err := s.opts.Accounts.List(harness)
 		if err != nil {
@@ -59,6 +60,32 @@ func (s *service) matchGuard(harness string, guard *LoginGuard) {
 		if err := s.signedIn(harness, account, guard); err != nil {
 			s.log.Warn("an account that was signed in to was not marked", "harness", harness, "account", account, "error", err)
 		}
+	}
+}
+
+// dropUnfinished removes what a daemon that was killed left of sign-ins that made no account: an account
+// that is not listed and has no login of the person's, and the folder of a sign-in to none the place
+// holds. That of a sign-in to an account that is held stays until the next one to it.
+func (s *service) dropUnfinished(harness string, guard *LoginGuard) {
+	held, pending, err := s.opts.Accounts.Known(harness)
+	if err != nil {
+		s.log.Warn("the accounts of an engine could not be read", "harness", harness, "error", err)
+		return
+	}
+	signedIn := guard.unlisted(harness)
+	for _, account := range pending {
+		if slices.Contains(signedIn, account) {
+			// It was signed in to, and could not be listed yet.
+			held = append(held, account)
+			continue
+		}
+		if err := guard.forget(harness, account, func() error { return s.opts.Accounts.Remove(harness, account) }); err != nil {
+			s.log.Warn("an account whose sign-in did not end was not removed", "harness", harness, "account", account, "error", err)
+			held = append(held, account)
+		}
+	}
+	if err := guard.opts.Engine.DropSignIns(context.Background(), harness, func(account string) bool { return slices.Contains(held, account) }); err != nil {
+		s.log.Warn("what a sign-in left could not be looked for", "harness", harness, "error", err)
 	}
 }
 

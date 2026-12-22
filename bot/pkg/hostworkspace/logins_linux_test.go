@@ -3,10 +3,12 @@ package hostworkspace
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -913,4 +915,58 @@ func TestLogins_AHostThatFollowsLinksInALoginFolderIsRefused(t *testing.T) {
 	assert.NotZero(t, code)
 	assert.Empty(t, said.String())
 	assert.Contains(t, wrong.String(), "the kernel would follow a link")
+}
+
+func TestAdmitLogins_ARefusedStartRunsNothingAndIsAskedOnlyOfALogin(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	var asked atomic.Value
+	p.AdmitLogins(func(harness, account, bot string) error {
+		asked.Store([]string{harness, account, bot})
+		return errors.New("the login is not known yet")
+	})
+	spec := engineSpec("codex", "second")
+	spec.Resources = resources
+	_, _, err := p.Create(t.Context(), "w", spec)
+	require.NoError(t, err)
+	_, err = p.Start(t.Context(), "w")
+	require.NoError(t, err)
+	waitPhase(t, p, "w", v1alpha1.PhaseFailed)
+	assert.Equal(t, []string{"codex", "second", "a"}, asked.Load())
+	running(t, p, "key", engineSpec("codex", ""))
+	p.AdmitLogins(func(string, string, string) error { return nil })
+	_, err = p.Start(t.Context(), "w")
+	require.NoError(t, err)
+	waitPhase(t, p, "w", v1alpha1.PhaseRunning)
+	file, alone, err := lockLogin(t.Context(), filepath.Join(p.cfg.Logins, "codex", "second"), false)
+	require.NoError(t, err)
+	assert.False(t, alone, "it is on the login")
+	require.NoError(t, file.Close())
+}
+
+func TestDropSignIns_RemovesThoseOfNoAccountAlone(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	dir := filepath.Join(p.cfg.Logins, ClaudeHarness)
+	require.NoError(t, p.DropSignIns(t.Context(), "none-such", nil), "a folder that is not there holds none")
+	writeFiles(t, dir, map[string]string{
+		"default.signin-1/login/.credentials.json": "old", "gone.signin-2/login/.credentials.json": "new",
+		"gone/login/.credentials.json": "kept", "gone.kept/login/.credentials.json": "kept", "gone.signin-file": "",
+	})
+	shut(t, filepath.Join(dir, "gone.signin-2", "login"))
+	require.NoError(t, p.DropSignIns(t.Context(), ClaudeHarness, func(account string) bool { return account != "gone" }))
+	assert.NoDirExists(t, filepath.Join(dir, "gone.signin-2"))
+	for _, stays := range []string{"default", "second", "default.signin-1", "gone", "gone.kept"} {
+		assert.DirExists(t, filepath.Join(dir, stays))
+	}
+}
+
+func TestBounded_KeepsTheFirstBytesAndTakesAll(t *testing.T) {
+	b := &Bounded{Left: 4}
+	for range 3 {
+		n, err := b.Write([]byte("abc"))
+		require.NoError(t, err)
+		assert.Equal(t, 3, n)
+	}
+	assert.Equal(t, "abca", b.String())
 }

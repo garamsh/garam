@@ -34,6 +34,11 @@ func (p *Provider) LoginFile(context.Context, string, string) (LoginFile, error)
 // RunEngine refuses: the host sandbox runs on Linux alone.
 func (p *Provider) RunEngine(context.Context, EngineCommand) (int, error) { return 0, supported() }
 
+// DropSignIns refuses: the host sandbox runs on Linux alone.
+func (p *Provider) DropSignIns(context.Context, string, func(account string) bool) error {
+	return supported()
+}
+
 // SignIn refuses: the host sandbox runs on Linux alone.
 func (p *Provider) SignIn(context.Context, EngineCommand, ...*Provider) (int, error) {
 	return 0, supported()

@@ -36,6 +36,7 @@ type loginEngine struct {
 	signIns  []*fakeSignIn
 	noSignIn error
 	placing  chan struct{} // fakeSignIn's
+	left     []string      // the accounts of the sign-ins that were killed
 }
 
 func (e *loginEngine) set(change func()) {
@@ -93,6 +94,16 @@ func (e *loginEngine) Stop(context.Context, string, string) error {
 	defer e.mu.Unlock()
 	e.stopped++
 	return e.stopErr
+}
+
+func (e *loginEngine) DropSignIns(_ context.Context, harness string, held func(string) bool) error {
+	if harness != hostworkspace.ClaudeHarness {
+		return nil
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.left = slices.DeleteFunc(e.left, func(account string) bool { return !held(account) })
+	return nil
 }
 
 func (e *loginEngine) SignIn(_ context.Context, _, account string, hooks LoginSignInHooks) (LoginSignIn, error) {
@@ -329,10 +340,12 @@ func TestLoginGuard_AnEngineThatGivesNoAnswerForLongPutsTheLoginInDoubtUntilItDo
 	e.put("owner")
 	e.set(func() { e.err = errors.New("it says neither") })
 	require.NotEmpty(t, checked(t, g, "ada"))
-	on(guardDoubts - time.Second)
-	require.NotContains(t, checked(t, g, "ada"), mayNeedSignIn)
-	assert.False(t, doubted())
-	on(guardRetry)
+	on(9 * time.Hour)
+	for range int(guardDoubts / guardLooks) {
+		require.NotContains(t, checked(t, g, "ada"), mayNeedSignIn, "an answer missed long before is not counted")
+		assert.False(t, doubted())
+		on(guardLooks)
+	}
 	assert.Contains(t, checked(t, g, "ada"), mayNeedSignIn)
 	assert.True(t, doubted())
 	assert.NotEmpty(t, <-news)
@@ -346,6 +359,96 @@ func TestLoginGuard_AnEngineThatGivesNoAnswerForLongPutsTheLoginInDoubtUntilItDo
 }
 
 // The first look at an account may end after the person signed in to it.
+func TestLoginGuard_AsksByItselfOfALoginItHadNoAnswerOf(t *testing.T) {
+	e := &loginEngine{}
+	e.put("owner")
+	g := openGuard(t, t.TempDir(), e)
+	g.retry, g.looks, g.doubts = 0, time.Millisecond, time.Millisecond
+	on := clocked(g)
+	doubted := func() bool { return g.Doubted(hostworkspace.ClaudeHarness, accounts.DefaultID) }
+	e.set(func() { e.err = errors.New("it says neither") })
+	require.NotEmpty(t, checked(t, g, "ada"))
+	require.Eventually(t, func() bool { on(guardLooks / 10); return doubted() }, 5*time.Second, time.Millisecond, "with no work of a Bot")
+	e.set(func() { e.err = nil })
+	require.Eventually(t, func() bool { return !doubted() }, 5*time.Second, time.Millisecond)
+	asked := func() int { e.mu.Lock(); defer e.mu.Unlock(); return e.asked }
+	before := asked()
+	require.Never(t, func() bool { return asked() != before }, 50*time.Millisecond, 5*time.Millisecond, "and no more once it was told")
+}
+
+// A check of the login before may end well after a sign-in gave the account another.
+func TestLoginGuard_AnAnswerOfTheLoginBeforeASignInLetsNoBotRunOnTheNew(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{}
+	e.put("one before")
+	g := openGuard(t, t.TempDir(), e)
+	require.Empty(t, checked(t, g, "ada"))
+	require.NoError(t, g.Admit(harness, accounts.DefaultID, "kai"))
+	key := harness + "/" + accounts.DefaultID
+	was := g.kept.Logins[key]
+	assert.Equal(t, []string{"ada", "kai"}, was.Bots)
+	stale := &loginCheck{done: make(chan struct{})}
+	g.mu.Lock()
+	g.checks[key] = stale
+	g.mu.Unlock()
+	run, err := g.signIn(t.Context(), harness, accounts.DefaultID, held, func(bool) error { return nil })
+	require.NoError(t, err)
+	said := make(chan string)
+	go func() { said <- g.Check(context.Background(), harness, accounts.DefaultID, "ada") }()
+	require.Never(t, func() bool { return len(said) > 0 }, 50*time.Millisecond, 5*time.Millisecond)
+	require.NoError(t, run.Code("good"))
+	require.Error(t, g.Admit(harness, accounts.DefaultID, "ada"), "whose it is, is not known")
+	e.set(func() { e.asked = 0 })
+	g.answered(harness, accounts.DefaultID, stale, was, "", false)
+	assert.Empty(t, <-said)
+	assert.Equal(t, 1, e.asked, "she runs once the engine said whose the new one is")
+	assert.NotEmpty(t, g.kept.Logins[key].Owner)
+	require.NoError(t, g.Admit(harness, accounts.DefaultID, "ada"))
+	e.put("one before")
+	assert.Equal(t, needsSignIn, checked(t, g, "ada"))
+	assert.Error(t, g.Admit(harness, accounts.DefaultID, "ada"))
+}
+
+func TestLoginGuard_ASuspectedLoginIsAskedOfThoughTheFileLooksAsItWasAndUntilTheEngineAnswers(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{}
+	e.put("owner")
+	g := openGuard(t, t.TempDir(), e)
+	g.retry = time.Millisecond
+	require.Empty(t, checked(t, g, "ada"))
+	assert.True(t, g.Suspect(harness, accounts.DefaultID)())
+	assert.Equal(t, 2, e.asked)
+	e.set(func() { e.err = errors.New("the provider is not reached") })
+	// A check that took the file for the same just before says nothing of it either.
+	key := harness + "/" + accounts.DefaultID
+	stale := &loginCheck{done: make(chan struct{})}
+	g.mu.Lock()
+	was := g.kept.Logins[key]
+	g.checks[key] = stale
+	g.mu.Unlock()
+	said := make(chan string, 1)
+	go func() { said <- g.Check(context.Background(), harness, accounts.DefaultID, "ada") }()
+	require.Never(t, func() bool { return len(said) > 0 }, 20*time.Millisecond, 5*time.Millisecond)
+	confirmed := make(chan bool, 1)
+	confirm := g.Suspect(harness, accounts.DefaultID)
+	go func() { confirmed <- confirm() }()
+	g.answered(harness, accounts.DefaultID, stale, was, "", false)
+	assert.NotEmpty(t, <-said, "no Bot runs on it meanwhile")
+	assert.NotEmpty(t, checked(t, g, "ada"))
+	require.Never(t, func() bool { return len(confirmed) > 0 }, 50*time.Millisecond, 5*time.Millisecond)
+	run, err := g.signIn(t.Context(), harness, accounts.DefaultID, held, func(bool) error { return nil })
+	require.NoError(t, err)
+	require.NoError(t, run.Code("good"))
+	e.set(func() { e.err = nil })
+	assert.False(t, <-confirmed, "the failure was not the new login's")
+	require.Eventually(t, func() bool { return checked(t, g, "ada") == "" }, 5*time.Second, time.Millisecond)
+	assert.False(t, g.answered(harness, accounts.DefaultID, &loginCheck{done: make(chan struct{})}, was, "no answer", true))
+	assert.Empty(t, g.unanswered, "an answer missed of the login before is none of this one's")
+	e.set(func() { e.owner = "another" })
+	assert.False(t, g.Suspect(harness, accounts.DefaultID)())
+	assert.Equal(t, needsSignIn, checked(t, g, "ada"))
+}
+
 func TestLoginGuard_ARefusalOfTheLoginBeforeASignInMarksNothingAfterIt(t *testing.T) {
 	e := &loginEngine{}
 	e.put("")

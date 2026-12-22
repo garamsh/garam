@@ -281,6 +281,10 @@ func loginMoves(cfg daemonConfig, provider, isolated *hostworkspace.Provider) (*
 	if err != nil {
 		return nil, nil, errors.Join(err, moves.Close())
 	}
+	provider.AdmitLogins(guard.Admit)
+	if isolated != nil {
+		isolated.AdmitLogins(guard.Admit)
+	}
 
 	return moves, guard, nil
 }

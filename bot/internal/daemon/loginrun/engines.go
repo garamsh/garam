@@ -83,6 +83,11 @@ func (e Engines) Stop(ctx context.Context, harness, account string) error {
 	return errors.Join(errs...)
 }
 
+// DropSignIns is hostworkspace.Provider.DropSignIns.
+func (e Engines) DropSignIns(ctx context.Context, harness string, held func(account string) bool) error {
+	return e.Provider.DropSignIns(ctx, harness, held)
+}
+
 // Owner asks the engine whose login the account's is.
 func (e Engines) Owner(ctx context.Context, harness, account string, renew bool) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, ownerTimeout)
@@ -119,9 +124,9 @@ func (e Engines) claudeOwner(ctx context.Context, account string) (string, error
 // could not reach the provider, signed in with no email or organization, so its debug log is asked
 // which it was. A log that says neither is no answer.
 func (e Engines) askClaude(ctx context.Context, account string) (string, error) {
-	var out, log bytes.Buffer
+	out, log := &hostworkspace.Bounded{Left: maxAnswer}, &hostworkspace.Bounded{Left: maxAnswer}
 	if _, err := e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{
-		Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: &out, Stderr: &log,
+		Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: out, Stderr: log,
 		Args: []string{"--debug-file", "/dev/stderr", "auth", "status", "--json"},
 	}); err != nil {
 		return "", err

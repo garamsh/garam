@@ -162,6 +162,17 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.cowork.server_property":
     "태스크가 누구를 기다리는지, 누가 맡겼는지, 무엇에서 만들었는지는 태스크의 단계로만 바뀝니다.",
   "error.cowork.task_moved": "읽은 뒤에 태스크가 바뀌었습니다.",
+  "error.held_comment.not_allowed":
+    "댓글은 달았지만 항상 허용은 저장하지 못했습니다.",
+  "error.held_comment.unknown": "이 댓글은 더 이상 보류되어 있지 않습니다.",
+  "error.held_comment.moved":
+    "대화가 바뀌었거나 댓글을 달 글이나 그 앞뒤가 바뀌어 달지 않았습니다.",
+  "error.held_comment.nobody": "봇이나 멘션한 상대가 없어져 달지 않았습니다.",
+  "error.held_comment.no_page":
+    "페이지가 없어졌거나 휴지통에 있어 댓글을 달지 않았습니다.",
+  "error.held_comment.unsure":
+    "댓글이 달렸는지 알 수 없습니다. Cowork에서 확인한 뒤 지우고, 달리지 않았으면 봇에게 다시 맡기세요.",
+  "error.held_comment.refused": "Cowork가 받지 않는 내용이라 달지 않았습니다.",
   "error.held_task.not_allowed":
     "태스크는 보냈지만 항상 허용은 저장하지 못했습니다.",
   "error.held_task.unknown": "이 태스크는 더 이상 보류되어 있지 않습니다.",

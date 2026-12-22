@@ -47,13 +47,13 @@ export function OwnerAsk({
 
   return (
     <div className="flex flex-col items-start gap-4">
-      <h1 className="screen-title break-words">{t("ask.title", { name })}</h1>
+      <h1 className="screen-title wrap-anywhere">{t("ask.title", { name })}</h1>
       {ask.offer && (
         // An application waits for the owner to read the SOUL the
         // organization would read; nothing is sent before they send it
         // (ADR-0335).
         <>
-          <p className="text-[15px] leading-relaxed break-words">
+          <p className="text-[15px] leading-relaxed wrap-anywhere">
             {t("ask.apply", {
               bot: ask.offer.bot,
               organization: ask.offer.organization,
@@ -67,7 +67,7 @@ export function OwnerAsk({
             <h2 className="text-xs font-semibold text-muted-foreground">
               {t("ask.soul")}
             </h2>
-            <p className="max-h-80 overflow-y-auto rounded-md border p-3 text-sm break-words whitespace-pre-wrap">
+            <p className="max-h-80 overflow-y-auto rounded-md border p-3 text-sm wrap-anywhere whitespace-pre-wrap">
               {ask.offer.soul}
             </p>
           </section>

@@ -166,6 +166,18 @@ export const shellEn = {
   "error.cowork.server_property":
     "Who a task waits on, who asked for it and what it came from change by the task's own steps only.",
   "error.cowork.task_moved": "The task has moved since you read it.",
+  "error.held_comment.not_allowed":
+    "The comment was made, but “always allow” couldn’t be saved.",
+  "error.held_comment.unknown": "This comment is no longer held.",
+  "error.held_comment.moved":
+    "The conversation, or the text it is on or beside, has changed, so it wasn’t made.",
+  "error.held_comment.nobody":
+    "The bot, or someone it mentions, is no longer there, so it wasn’t made.",
+  "error.held_comment.no_page":
+    "The page is gone or in the trash, so the comment wasn’t made.",
+  "error.held_comment.unsure":
+    "It isn’t known whether this was made. Look in Cowork, then delete it, and have the bot write it again if it wasn’t.",
+  "error.held_comment.refused": "Cowork doesn’t take this, so it wasn’t made.",
   "error.held_task.not_allowed":
     "The task was sent, but “always allow” couldn’t be saved.",
   "error.held_task.unknown": "This task is no longer held.",

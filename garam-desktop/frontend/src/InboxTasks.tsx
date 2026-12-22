@@ -261,7 +261,7 @@ export function TaskPane({
   return (
     <CoworkProvider env={env}>
       <div className="flex max-w-3xl flex-col gap-4 overflow-y-auto px-7 py-7">
-        <h1 className="screen-title break-words">
+        <h1 className="screen-title wrap-anywhere">
           {task.title || t("inbox.untitled")}
         </h1>
         <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
@@ -283,7 +283,7 @@ export function TaskPane({
             {t(`cowork.task.task.failed.${problem}` as Word)}
           </p>
         )}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {openCowork && (
             <Button
               variant="outline"

@@ -153,11 +153,12 @@ organizations' tasks of the person in one list by stage, done ones folded
 at the end, and a task unfolds beside the list with the shared question
 part; where the organizations cannot be read the personal tasks are
 listed, the screen says so, and a task already open stays open. The
-Inbox's row of the menu counts the tasks that are the person's turn, read
-again as one is answered or moved.
+Inbox's row of the menu counts the tasks that are the person's turn and
+the held tasks and comments, read again as one is answered, moved or
+decided.
 Notifications holds what needs the person
 (the applications to register a bot that a bot asks to send, ADR-0335,
-grant requests, held mails, held tasks), then the
+grant requests, held mails, held tasks and comments), then the
 notices, each naming its kind and marked read where it is kept, then the
 messages; a held mail is allowed once, allowed for good
 between its two, denied, or left. A held task
@@ -169,7 +170,14 @@ dropped task leaves it, and a second press is not taken while one is
 out. One for a member of an organization not yet named is not
 approved, and the members are read again, after 2 seconds and then twice
 as long each time, up to a minute. One for a member who has left says so,
-is not approved, and has the members read once a minute. A bot's mailbox, chosen at the head,
+is not approved, and has the members read once a minute. A held comment
+([desktop-hub.md](./desktop-hub.md)) is drawn and decided as a held task
+is, saying whom it mentions, with the words of the page it is on or what
+opened the conversation it replies in; every one it mentions is named
+before it is approved, and a reply's conversation is on the screen. A
+mention in its words is written with the name its ID has, never the
+label the bot wrote. A held mail says that allowing it for good also
+covers tasks and comment mentions. A bot's mailbox, chosen at the head,
 is read only: opening it marks nothing read and offers no reply.
 Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md),

@@ -208,7 +208,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "automations.everyTool": "파일로 바뀌기 전처럼 모든 도구를 허락",
   "automations.outputChat": "채팅",
   "automations.outputMail": "메일",
-  "automations.outputDocument": "문서",
+  "automations.outputDocument": "문서, 그리고 페이지의 댓글과 답글",
   "automations.outputTodo": "할 일",
   "automations.tools": "다른 도구",
   "automations.toolsHint": "도구 이름을 쉼표로 나눠 적으세요",

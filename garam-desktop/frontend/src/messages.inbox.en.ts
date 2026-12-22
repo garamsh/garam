@@ -14,7 +14,7 @@ export const inboxEn = {
   "inbox.taskTo": "Given to {name}",
   "inbox.openInCowork": "Open in Cowork",
   "inbox.reopen": "Reopen",
-  "inbox.yoursCount": "{count} tasks wait for you",
+  "inbox.yoursCount": "{count} waiting for you",
   "inbox.reasonCowork": "Cowork",
   "inbox.reasonMentioned": "Mention",
   "inbox.reasonReplied": "Reply",
@@ -77,6 +77,8 @@ export const inboxEn = {
   "ask.failed": "Couldn’t answer the ask: {reason}",
   "held.wants": "{sender} wants to message {recipient}",
   "held.allowAlways": "Always allow these two",
+  "held.alwaysCovers":
+    "Always allowing covers the sender’s tasks and comment mentions to them as well as its mail.",
   "held.noRule": "No rule allows this message.",
   "held.allowOnce": "Allow once",
   "held.deny": "Deny",
@@ -105,11 +107,30 @@ export const inboxEn = {
   "heldTask.alwaysRecipient": "Always allow to {to}",
   "heldTask.alwaysOrganization": "Always allow to anyone in this organization",
   "heldTask.alwaysCovers":
-    "Always allowing covers this bot’s mail as well as its tasks.",
+    "Always allowing covers this bot’s mail and comment mentions as well as its tasks.",
   "heldTask.refuse": "Refuse",
   "heldTask.delete": "Delete",
   "heldTask.noAnswer":
     "No answer came. It may have been done, so look before you try again.",
   "heldTask.approveFailed": "Couldn’t approve the task: {reason}",
   "heldTask.refuseFailed": "Couldn’t drop the task: {reason}",
+  "heldComment.new": "{bot} wants to mention {to} in a comment",
+  "heldComment.reply": "{bot} wants to mention {to} in a reply",
+  "heldComment.onPage": "On the whole page",
+  "heldComment.to": "Replying in the conversation {name} began: “{body}”",
+  "heldComment.toDeleted":
+    "Replying in a conversation whose first comment was deleted",
+  "heldComment.readFailed": "Couldn’t read the conversation: {reason}",
+  "heldComment.unshownNote":
+    "The conversation it replies in isn’t shown, so it can’t be approved yet.",
+  "heldComment.unknown":
+    "It isn’t known whether this was made, or its page can’t be read now. Look in Cowork before you delete it.",
+  "heldComment.leftNote":
+    "Someone it mentions is no longer in the organization.",
+  "heldComment.unnamedNote":
+    "Whom it mentions couldn’t be read, so it can’t be approved yet. Reading again.",
+  "heldComment.alwaysCovers":
+    "Always allowing covers this bot’s mail and tasks as well as its comments.",
+  "heldComment.approveFailed": "Couldn’t approve the comment: {reason}",
+  "heldComment.refuseFailed": "Couldn’t drop the comment: {reason}",
 } as const;

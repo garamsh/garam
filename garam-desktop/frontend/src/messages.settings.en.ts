@@ -209,7 +209,7 @@ export const settingsEn = {
     "Allow every tool, as this automation did before it was a file",
   "automations.outputChat": "Chat",
   "automations.outputMail": "Mail",
-  "automations.outputDocument": "Documents",
+  "automations.outputDocument": "Documents, and comments and replies on pages",
   "automations.outputTodo": "To-dos",
   "automations.tools": "Other tools",
   "automations.toolsHint": "Tool names, separated by commas",

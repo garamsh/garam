@@ -114,9 +114,9 @@ export const ko: Record<Word, string> = {
     "이 봇은 직접 쓰실 때와 같은 이 PC의 {engine} 로그인을 씁니다. 아직 로그인하지 않았다면 이 PC에서 “{command}”를 실행하세요.",
   "settings.notifications": "알림",
   "settings.look": "화면과 언어",
-  "settings.groups": "그룹과 리드",
+  "settings.groups": "이 PC의 그룹",
   "settings.permissions": "권한",
-  "settings.computers": "컴퓨터",
+  "settings.computers": "봇 클러스터",
   "settings.members": "구성원",
   "settings.connectors": "커넥터",
   "settings.advanced": "고급",
@@ -219,7 +219,7 @@ export const ko: Record<Word, string> = {
   "computers.failed": "컴퓨터를 읽지 못했습니다: {reason}",
   "computers.clusters": "클러스터",
   "computers.noClusters":
-    "아직 클러스터가 없습니다. garam.sh의 조직 ‘실행 위치’ 화면에서 등록하세요.",
+    "아직 클러스터가 없습니다. garam.sh 조직의 커넥터에서 ‘봇 클러스터’로 등록하세요.",
   "computers.controlled": "제어 주소 있음",
   "computers.notControlled": "제어 주소 없음",
   "computers.registered": "{date}에 등록",
@@ -250,7 +250,7 @@ export const ko: Record<Word, string> = {
     "이 기기를 여기서 끊었습니다. garam에 닿지 못해 세션은 나중에 저절로 끝납니다. 다시 쓰려면 로그인하세요.",
   "profile.renameFailed": "이름을 변경하지 못했습니다: {reason}",
 
-  "here.title": "이 PC",
+  "here.title": "위험 구역",
   "here.leaveOrg": "이 PC에서 제거",
   "here.leaveAsk": "이 PC에서 {name} 조직을 제거하시겠습니까?",
   "here.leaveStays": "구성원 자격은 그대로이고, 이 PC의 봇과 문서도 남습니다.",
@@ -280,7 +280,7 @@ export const ko: Record<Word, string> = {
   "membership.member": "멤버",
 
   "groups.groups": "그룹",
-  "groups.title": "그룹과 리더",
+  "groups.title": "이 PC의 그룹",
   "groups.new": "새 그룹",
   "groups.lead":
     "그룹은 리더를 통해 움직입니다. 그룹이 관리하거나 소유하는 것은 리더가 다룹니다.",
@@ -308,7 +308,10 @@ export const ko: Record<Word, string> = {
     "{name}님을 {role}(으)로 바꿀까요? 조직에서 할 수 있는 일이 곧바로 달라집니다.",
   "members.roleConfirm": "역할 바꾸기",
   "members.you": "나",
-  "members.since": "{date}부터",
+  "members.more": "{name} 메뉴",
+  "members.nameColumn": "이름",
+  "members.roleColumn": "역할",
+  "members.actions": "동작",
   "members.noName": "이름이 없습니다",
   "members.remove": "{name} 내보내기",
   "members.removeAsk":

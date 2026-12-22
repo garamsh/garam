@@ -183,7 +183,7 @@ export function SpaceMenu({
             {count ? (
               <span
                 aria-label={t(counted, { count })}
-                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground"
+                className="text-xs font-normal text-muted-foreground"
               >
                 {item === "inbox" && yoursPartial ? `${count}+` : count}
               </span>
@@ -223,7 +223,14 @@ export function SpaceMenu({
             )}
           >
             <div className="min-h-0 overflow-hidden">
-              <div ref={setSlot} className="pt-0.5 pb-1 pl-4 empty:p-0" />
+              {/* The chat rows span the column and indent themselves. */}
+              <div
+                ref={setSlot}
+                className={cn(
+                  "pt-0.5 pb-1 empty:p-0",
+                  item !== "chat" && "pl-4",
+                )}
+              />
             </div>
           </div>
         )}
@@ -246,11 +253,11 @@ export function SpaceMenu({
     <>
       <p
         aria-hidden
-        className="px-2.5 pb-1 text-xs text-muted-foreground select-none"
+        className="px-2.5 pt-1 pb-1.5 text-xs text-muted-foreground select-none"
       >
         {label}
       </p>
-      <ul aria-label={label} className="flex flex-col gap-0.5">
+      <ul aria-label={label} className="flex flex-col">
         {rows.map(row)}
       </ul>
     </>

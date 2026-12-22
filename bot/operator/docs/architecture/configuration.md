@@ -54,6 +54,7 @@ How this project's binaries are configured, and which repository owns each value
 | `--bot-token-service` | The Service in the release namespace the bots' processes reach that server by. The serving certificate names `<service>.<release-namespace>.svc` and `<service>.<release-namespace>.svc.cluster.local` | `garam-connector` |
 | `--bot-token-audience` | The audience a Bot's projected ServiceAccount token names for that server | `garam-connector` |
 | `--garam-audience` | garam's issuer identifier (`GARAM_IDENTITY_ISSUER`, `https://<host>/api`), the audience of the delegated token a bot's process presents to garam's mailbox (bot ADR 0108). Required where garam is on; the chart's `connector.garamAudience`. The workload proof, `connector.workloadIdentity`, is then required as well, since every bot's token is exchanged under it | none |
+| `--tool-relay-address` | The address the connector serves the task tools on, for the tool proxy to relay to (ADR 0128). The chart sets `:8445` where garam and the tool proxy are on. Unset, it serves none | none |
 | `--workload-proof` | how the connector proves its workload at the delegation exchange and what it registers as the cluster's workload identity (cluster-connection WID-1): `kubernetes`, a projected ServiceAccount token whose `iss` and `sub` are the identity's issuer and subject and whose keys are the API server's `/openid/v1/jwks`, or `spiffe`. The connector registers the identity and sends it again (WID-2) at each start and whenever it reads it to differ, logging a refusal and retrying | `kubernetes` |
 | `--workload-proof-file` | the file holding that proof | `/var/run/secrets/garam/workload-identity/token` |
 | `--workload-jwks-file` | the SPIFFE trust domain's JWK Set, registered as the identity's keys. Required with `--workload-proof=spiffe` | none |
@@ -77,6 +78,8 @@ How this project's binaries are configured, and which repository owns each value
 | `--signing-key-secret` | The Secret the proxy writes its signing key to once | `garam-tool-proxy-signing-key` |
 | `--issuer` | The one ServiceAccount, `<namespace>/<name>`, whose projected token obtains tool tokens: the connector's | none |
 | `--own-ranges` | The cluster's Service and Pod CIDRs, comma-separated, which the proxy connects to no address of (SEC-4) | none |
+| `--relay-url` | The connector's relay port, to which the proxy passes the `hub` entry on (ADR 0128). Unset, it relays nothing | none |
+| `--relay-trust-configmap` | `<namespace>/<name>` of the ConfigMap holding the roots the relay is verified against, under `ca.crt`. Set with `--relay-url` alone | none |
 | `--allowed-ranges` | CIDRs, comma-separated, the proxy connects to despite SEC-4 | none |
 | `--bot-burst`, `--bot-every` | Each bot's limit on the tool surface | `120`, `500ms` |
 | `--issuer-burst`, `--issuer-every` | The issuer's limit on the issue surface | `600`, `100ms` |

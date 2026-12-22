@@ -2797,7 +2797,7 @@ ADRs:
   index of GRNs and times; a bot looks in its Inbox when its owner says
   so, no task or mention wakes it, and a subscription bot runs nothing
   by itself; supersedes 0281 and 0295 decision 5 in part, amends 0320
-  and 0335; added to by 0380; accepted, not built
+  and 0335; added to by 0380; superseded in part by 0383; accepted, not built
 
 - [0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)
   — a desktop Inbox row is the title and time over the sender, their
@@ -2836,3 +2836,9 @@ ADRs:
   PC, and writes on the PC alone, since the copy has no field for a bot
   and its words would read as the owner's; supersedes 0379 decision 12
   in part; accepted
+- [0383](./adr/0383-a-bot-declared-on-a-cluster-works-tasks-through-its-places-connector-which-holds-its-garam-token-and-gives-the-workspace-a-tool-token.md)
+  — a bot declared on a cluster is an assignee and works tasks by the
+  nine tools, which its connector serves with a delegated token bound to
+  its own key, the workspace holding a ten-minute tool token relayed by
+  the tool proxy; supersedes 0377 decision 11 in part; accepted, the
+  server's rule not built

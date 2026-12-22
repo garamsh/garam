@@ -2826,3 +2826,8 @@ ADRs:
 - [0380](./adr/0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)
   — a task whose assignee changes takes back every open question, by one
   function of `lib/cowork`; adds to 0377; accepted
+- [0381](./adr/0381-the-two-paths-of-the-desktop-and-its-hub-may-import-one-package-of-bot-api-the-task-tools-which-uses-the-standard-library-alone.md)
+  — the desktop's account path and its hub may import
+  `bot/api/tasktool`, that package alone, which imports the standard
+  library alone, so that what quotes others' words to a bot is one code;
+  adds an exception to 0202 and 0219; accepted

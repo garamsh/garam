@@ -153,12 +153,12 @@ at the end, and a task unfolds beside the list with the shared question
 part; where the organizations cannot be read the personal tasks are
 listed, the screen says so, and a task already open stays open. The
 Inbox's row of the menu counts the tasks that are the person's turn.
-Notifications holds what needs the person
-(the choices a bot asks, ADR-0281, grant requests, held mails), then the
+Notifications holds what needs the person (applications to register a
+bot asks to send, ADR-0335, grant requests, held mails), then the
 notices, each naming its kind and marked read where it is kept, then the
-messages; a held mail is allowed once, allowed for good
-between its two, denied, or left. A bot's mailbox, chosen at the head,
-is read only: opening it marks nothing read and offers no reply.
+messages; a held mail is allowed once, allowed for good between its two,
+denied, or left. A bot's mailbox, chosen at the head, is read only:
+opening it marks nothing read and offers no reply.
 Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md),
 [ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)),
@@ -277,8 +277,9 @@ A bot is talked to in Chat alone
 Its details are one profile panel (`BotProfile.tsx`), opened beside the
 chat by the bot's name in the Chat header and beside the table by a row
 of Bots: its look, name, state and where it runs; Chat, which opens its
-chat; Check tasks now, which sends it the owner's chat with a fixed
-instruction to look at its tasks
+chat; Check tasks now, which sends it a chat with a fixed instruction to
+look at its tasks, none of the owner's own words, so what it gives
+another then is held
 ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)),
 a cluster bot's profile too, and no engine's sign-in holds it back, the
 press being the owner's own; Pause, Resume or Don't pause; in an organization's Bots, its
@@ -725,7 +726,8 @@ keyring, and calls the connectors' servers itself.
   per-page key derived from a 32-byte space key that the Secret Service
   keychain holds as `cowork-space-key/1`, the page ID, column and number
   bound in) in a file named by its ID alone: a page, each of its
-  versions, a file node's bytes, a chat room's log and the share state.
+  versions, a file node's bytes, a chat room's log, the share state
+  and the tasks held for the owner.
   No title, body, property or link is in a file or a file name. At the
   first start the markdown tree of ADR-0290 is read, sealed, read back
   and only then removed; a value with no slot is kept verbatim. With no

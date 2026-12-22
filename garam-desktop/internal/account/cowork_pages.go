@@ -115,14 +115,6 @@ func (c *Client) OrgPage(ctx context.Context, org, id string) (document.CoworkPa
 	return answeredPage(nil, resp.HTTPResponse, resp.Body, resp.JSON200)
 }
 
-// optional is s, absent where it is empty.
-func optional(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
 // OrgCreatePage makes a blank page under parent after the sibling after.
 func (c *Client) OrgCreatePage(ctx context.Context, org, parent, after string) (document.CoworkPage, error) {
 	api, err := c.session.SignedIn(ctx)

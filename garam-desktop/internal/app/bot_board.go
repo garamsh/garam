@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -124,3 +125,66 @@ func (signedOutCowork) ChangeMemory(context.Context, string, string, document.No
 }
 
 func (signedOutCowork) Forget(context.Context, string, string) error { return errSignedOut }
+
+// botTasksOf answers the organization's tasks the registered bots work:
+// the platform as each bot itself where the PC has an account, else one
+// that asks to sign in.
+func botTasksOf(platform registeredbot.Platform, acting account.Acting) bottool.Tasks {
+	if p, ok := platform.(interface {
+		Tasks(account.Acting) bottool.Tasks
+	}); ok {
+		return p.Tasks(acting)
+	}
+	return signedOutTasks{}
+}
+
+// signedOutTasks is the bottool.Tasks of a PC with no account: every
+// call says to sign in.
+type signedOutTasks struct{}
+
+var (
+	_ bottool.Tasks  = signedOutTasks{}
+	_ tasktool.Tasks = signedOutTasks{}
+)
+
+func (signedOutTasks) Found(context.Context, string, string) (bottool.Found, error) {
+	return bottool.Found{}, errSignedOut
+}
+
+func (signedOutTasks) GiveApproved(context.Context, string, string, tasktool.Draft) error {
+	return errSignedOut
+}
+
+func (signedOutTasks) MoveApproved(
+	context.Context, string, string, string, document.TaskSeen, tasktool.MoveDraft,
+) error {
+	return errSignedOut
+}
+
+func (s signedOutTasks) As(string, string) tasktool.Tasks { return s }
+
+func (signedOutTasks) Questions(context.Context, string, string) ([]tasktool.Question, error) {
+	return nil, errSignedOut
+}
+
+func (signedOutTasks) Self(context.Context) (string, error) { return "", errSignedOut }
+
+func (signedOutTasks) List(context.Context, bool) (tasktool.List, error) {
+	return tasktool.List{}, errSignedOut
+}
+
+func (signedOutTasks) Read(context.Context, string) (tasktool.Page, error) {
+	return tasktool.Page{}, errSignedOut
+}
+
+func (signedOutTasks) Give(context.Context, tasktool.Draft) (tasktool.Task, error) {
+	return tasktool.Task{}, errSignedOut
+}
+
+func (signedOutTasks) Move(context.Context, string, tasktool.MoveDraft) (tasktool.Task, error) {
+	return tasktool.Task{}, errSignedOut
+}
+
+func (signedOutTasks) Answer(context.Context, string, string, tasktool.AnswerDraft) (tasktool.Task, error) {
+	return tasktool.Task{}, errSignedOut
+}

@@ -1,6 +1,7 @@
 package disk
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"reflect"
@@ -152,6 +153,7 @@ func (s *Store) taskPage(p page.Page) (document.TaskPage, error) {
 	}
 	out := document.TaskPage{
 		ID: p.ID, Title: p.Title, Body: p.Body, Kind: p.Kind, Task: taskOf(p), Trashed: s.trashed(p), Record: r,
+		Version: p.Version,
 	}
 	if v, ok := p.Properties[cowork.PropertyDue]; ok {
 		var d document.TaskDate
@@ -216,9 +218,12 @@ func (s *Store) ChangeTaskPage(_ context.Context, editor, id string, change func
 }
 
 // MakeTaskPage implements document.TaskPages.
-func (s *Store) MakeTaskPage(_ context.Context, author, parent, title, body string, change func(*document.TaskPage) error) (document.TaskPage, error) {
+func (s *Store) MakeTaskPage(_ context.Context, author, id, parent, title, body string, change func(*document.TaskPage) error) (document.TaskPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if p, ok := s.pages[id]; ok && id != "" {
+		return s.taskPage(p)
+	}
 	name, err := document.NodeName(title)
 	if err != nil {
 		return document.TaskPage{}, err
@@ -244,7 +249,7 @@ func (s *Store) MakeTaskPage(_ context.Context, author, parent, title, body stri
 		return document.TaskPage{}, err
 	}
 	p := page.Page{
-		ID: uuid.NewString(), Parent: parent, Position: len(s.childIDs(parent)) + 1, Kind: cowork.PageKindPage,
+		ID: cmp.Or(id, uuid.NewString()), Parent: parent, Position: len(s.childIDs(parent)) + 1, Kind: cowork.PageKindPage,
 		Title: name, Body: body, Properties: map[cowork.PropertyID]json.RawMessage{},
 		Author: author, CreatedAt: s.now().UTC(),
 	}

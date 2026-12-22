@@ -24,6 +24,29 @@ func (s *service) ReachSite(ctx context.Context, bot, host string) error {
 	return s.use(ctx, bot, permission.ActionSiteReach, host, "reach")
 }
 
+// ReachInTask implements Service.
+func (s *service) ReachInTask(ctx context.Context, bot, to string) (bool, error) {
+	recipient, err := s.participants.Resolve(ctx, to)
+	if err != nil {
+		return false, errorx.Wrap(err, fmt.Sprintf("find %q", to))
+	}
+
+	s.deciding.Lock()
+	defer s.deciding.Unlock()
+
+	answer, err := s.permission.Check(ctx, bot, permission.ActionMailSend, recipient.ID, permission.About{})
+	if err != nil {
+		return false, errorx.Wrap(err, fmt.Sprintf("check the reach of %q", to))
+	}
+	if answer != permission.AnswerAllow && answer != permission.AnswerNeedsGrant {
+		return false, errorx.Wrap(ErrDenied, fmt.Sprintf("reach %q in a task", to))
+	}
+	if err := s.repository.AddTaskSend(ctx, bot, s.now().UTC()); err != nil {
+		return false, err
+	}
+	return answer == permission.AnswerNeedsGrant, nil
+}
+
 // use checks bot's action on resource, and asks the owner for the
 // grant it needs. verb names the action in an error.
 func (s *service) use(ctx context.Context, bot string, action permission.Action, resource, verb string) error {

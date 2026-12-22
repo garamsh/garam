@@ -70,8 +70,6 @@ export const inboxEn = {
   "inbox.reasonAnswer": "Chat answer",
   "inbox.showMessage": "Show the message",
   "ask.title": "{name} asks you",
-  "ask.retry": "Retry",
-  "ask.reply": "Reply in chat",
   "ask.register": "Send the application",
   "ask.apply":
     "Apply to register {bot} with {organization} as {name}? An administrator there reads this SOUL, and nothing else of the bot, before accepting it.",

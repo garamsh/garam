@@ -649,3 +649,79 @@ func TestOpen_HasTheBotsThatNamedAContainerFollowTheDefaultAndTheDefaultBeTheHos
 	require.NoError(t, db.QueryRow("SELECT kind FROM workspace_default").Scan(&fallback))
 	assert.Equal(t, "host-sandbox", fallback)
 }
+
+// The database is made by the migrations of the version before, so what
+// 0060 meets is that version's own schema (garam#3292).
+func TestOpen_CarriesTheApplicationsOverAndLeavesNoOwnerAsks(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0060_register_applications.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role) VALUES
+		('owner', 'person', 'Ada', ''), ('mira', 'bot', 'mira', 'Writer'), ('noor', 'bot', 'noor', 'Writer')`)
+	require.NoError(t, err)
+	offer := `{"organization":"acme","bot":"mira","name":"Painter","about":"","soul":"Paint it\u0027s asked."}`
+	_, err = db.Exec(`INSERT INTO owner_asks (seq, id, bot, question, choices, state, choice, asked_at, answered_at, offer) VALUES
+		(1, 'plain-open', 'noor', 'Go on?', 'leave,reply', 'open', '', 1, NULL, ''),
+		(2, 'plain-answered', 'noor', 'Go on?', 'leave,reply', 'answered', 'leave', 2, 20, ''),
+		(3, 'withdrawn', 'mira', 'Register Painter?', 'register,leave', 'withdrawn', '', 3, NULL, ?),
+		(5, 'answered', 'mira', 'Register Painter?', 'register,leave', 'answered', 'register', 5, 50, ?),
+		(9, 'open', 'mira', 'Register Painter?', 'register,leave', 'open', '', 9, NULL, ?)`, offer, offer, offer)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state) VALUES
+		('m1', 'chat', 'owner', 'mira', 'start', 1, 'sent')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO grant_requests VALUES
+		('r1', 'mira', 'tool.call', 'linear', 'open', 1), ('r2', 'mira', 'secret.use', 'key', 'refused', 2)`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+
+	type application struct {
+		Seq                                    int
+		ID, Bot, Question, Offer, State, Taken string
+		Asked                                  int
+		Answered                               sql.NullInt64
+	}
+	rows, err := db.Query(`SELECT seq, id, bot, question, offer, state, choice, asked_at, answered_at
+		FROM register_applications ORDER BY seq`)
+	require.NoError(t, err)
+	defer func() { _ = rows.Close() }()
+	var kept []application
+	for rows.Next() {
+		var a application
+		require.NoError(t, rows.Scan(&a.Seq, &a.ID, &a.Bot, &a.Question, &a.Offer, &a.State, &a.Taken, &a.Asked, &a.Answered))
+		kept = append(kept, a)
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, []application{
+		{3, "withdrawn", "mira", "Register Painter?", offer, "withdrawn", "", 3, sql.NullInt64{}},
+		{5, "answered", "mira", "Register Painter?", offer, "answered", "register", 5, sql.NullInt64{Int64: 50, Valid: true}},
+		{9, "open", "mira", "Register Painter?", offer, "open", "", 9, sql.NullInt64{}},
+	}, kept)
+
+	var tables int
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name LIKE 'owner_asks%'").Scan(&tables))
+	assert.Zero(t, tables)
+	var requests string
+	require.NoError(t, db.QueryRow(`SELECT group_concat(id || ' ' || principal || ' ' || action || ' ' || resource || ' ' || state || ' ' || asked_at, ', ')
+		FROM (SELECT * FROM grant_requests ORDER BY id)`).Scan(&requests))
+	assert.Equal(t, "r1 mira tool.call linear open 1, r2 mira secret.use key refused 2", requests)
+	var own int
+	require.NoError(t, db.QueryRow("SELECT own FROM messages WHERE id = 'm1'").Scan(&own))
+	assert.Zero(t, own, "a message of before is not marked as the owner's own")
+}

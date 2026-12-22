@@ -506,6 +506,52 @@ func TestAPageKeepsItsLatestMoves(t *testing.T) {
 	assert.Equal(t, task.Last.ID, history[len(history)-1].ID)
 }
 
+func TestAKeyGivesOneTaskAndNamesItsMove(t *testing.T) {
+	s := newTasks(t)
+	ctx := t.Context()
+	draft := document.TaskDraft{Title: "ship", Assignee: "bot", Key: "3f0c1f7e-6a53-4d0e-9d0b-0a7d5b1c9e11"}
+	did := func(page, key string) bool {
+		t.Helper()
+		ok, err := s.Did(ctx, page, key)
+		require.NoError(t, err)
+		return ok
+	}
+	assert.False(t, did("", draft.Key))
+	first, err := s.Give(ctx, "owner", draft)
+	require.NoError(t, err)
+	assert.Equal(t, draft.Key, first.Page)
+	assert.True(t, did("", draft.Key))
+	draft.Title = "ship again"
+	second, err := s.Give(ctx, "owner", draft)
+	require.NoError(t, err)
+	assert.Equal(t, first, second, "the page is answered as it stands")
+
+	assert.False(t, did(first.Page, "k"))
+	moved, err := s.Move(ctx, "bot", first.Page, document.TaskMoveDraft{Move: cowork.MoveTake, Over: first.Last.ID, Key: "k"})
+	require.NoError(t, err)
+	assert.Equal(t, "k", moved.Last.ID)
+	assert.True(t, did(first.Page, "k"))
+}
+
+func TestAMoveOverAPageThatSaysSomethingElseIsStale(t *testing.T) {
+	s := newTasks(t)
+	ctx := t.Context()
+	task, err := s.Give(ctx, "bot", document.TaskDraft{Title: "ship", Body: "All of it."})
+	require.NoError(t, err)
+	seen, err := s.Seen(ctx, task.Page)
+	require.NoError(t, err)
+	give := document.TaskMoveDraft{Move: cowork.MoveAssign, Over: task.Last.ID, To: "owner", Seen: &seen}
+	_, err = s.store.ChangeNode(ctx, "bot", task.Page, document.NodeChange{Body: new("None of it.")})
+	require.NoError(t, err)
+	_, err = s.Move(ctx, "bot", task.Page, give)
+	require.ErrorIs(t, err, document.ErrTaskMoved, "an edit is no move, and it is told all the same")
+
+	seen, err = s.Seen(ctx, task.Page)
+	require.NoError(t, err)
+	_, err = s.Move(ctx, "bot", task.Page, give)
+	require.NoError(t, err)
+}
+
 func TestTheBotsMemoryAndTheTrashTakeNoTask(t *testing.T) {
 	s := newTasks(t)
 	note, err := s.store.Remember(t.Context(), "mira", document.NodeDraft{Name: "secret", Body: new(string)})

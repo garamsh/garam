@@ -30,6 +30,17 @@ kept what was read of mail alone.
    bot's message carries its face, name and time, the owner's its time
    under the bubble, and each day opens with its date. The composer
    names no engine.
+5. **What a bot did for a message is drawn with the message, and no
+   list of activity stands under the chat.** While the message is in
+   hand, one line under it says whether the bot works, is behind an
+   earlier message or has not started, how long, and the last thing it
+   did. Once it is answered, a folded line above the answer says how
+   long it took and, opened, lists the steps; with no answer the line
+   stays under the message. The time is from the worker's start to the
+   answer.
+6. **The starred come first.** Chat lists the starred chats above the
+   others, each once, and the Bots list and table group the starred bots
+   above the rest. A bot is starred from its profile.
 
 ## Consequences
 
@@ -38,6 +49,10 @@ kept what was read of mail alone.
 - What was read is this PC's, as the chats of its bots are.
 - A cluster bot's chat shows no dot until the core reads the platform's
   unread count, which it does not.
+
+- The lines say only what the hub keeps: the tools of the hub and of
+  connectors and what other bots answered, not the harness's own tools,
+  and no more events than the hub holds. A cluster bot's chat has none.
 
 ## Signs the decision was wrong
 

@@ -142,18 +142,22 @@ topics to open, rename or close. A conversation has a header with the
 status and where the bot runs, and the bot's name as a button that opens
 its profile beside the chat (ADR-0365). A bot's message carries its
 face, name and time, the owner's its time under the bubble, and each day
-opens with its date (ADR-0391). Its composer takes files, sent with the
-message through `sendWithFiles`. Each message of the owner is judged by its own answer, whatever
-comes after it: one without shows a line under it, and Send again where
-it carried no file. A bot of this PC says so by the message's failed
-task. A cluster bot's message got none where garam's notice answers it
-or a reply passed it by for a later one; after five minutes otherwise
-there is no answer yet, and only the newest such message is offered to
-send again, since the others may be queued behind it. Send again names
-the message by its ID (`SendAgain`): the new one replies to it, which
-takes the mark off, and to a bot of this PC it keeps the original's
-body, automation and author, so an automation's allowed tools still
-hold.
+opens with its date. What the bot did for a message is drawn with it: a
+line under it while it is in hand, and a folded line above the answer
+with how long it took and its steps. The starred chats are listed first,
+and the Bots list and table group the starred bots above the others
+(ADR-0391). Its composer takes files, sent with the message through
+`sendWithFiles`. Each message of the owner is judged by its own answer,
+whatever comes after it: one without shows a line under it, and Send
+again where it carried no file. A bot of this PC says so by the
+message's failed task. A cluster bot's message got none where garam's
+notice answers it or a reply passed it by for a later one; after five
+minutes otherwise there is no answer yet, and only the newest such
+message is offered to send again, since the others may be queued behind
+it. Send again names the message by its ID (`SendAgain`): the new one
+replies to it, which takes the mark off, and to a bot of this PC it
+keeps the original's body, automation and author, so an automation's
+allowed tools still hold.
 A message's menu makes a task from it
 ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)):
 the draft is kept on this PC until it is sent, and the task is drawn

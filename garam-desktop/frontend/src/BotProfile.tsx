@@ -44,8 +44,8 @@ const startable = (bot: Bot) =>
   bot.available?.status !== "True" &&
   STARTED_ON_A_WORD.includes(bot.available?.reason ?? "");
 
-// Where a bot runs, as one small tag: its owner's PC, or a cluster of the
-// organization, which where names.
+// Where a bot runs, as one small tag: its owner's PC, or a cluster of
+// the organization, which where names.
 export function PlaceTag({ where }: { where?: string }) {
   const t = useT();
   const Icon = where === undefined ? CpuIcon : ServerIcon;
@@ -422,8 +422,8 @@ export function BotProfile({
 }
 
 // The profile of a bot an organization placed on one of its clusters:
-// how garam judges it, where it runs and on which AI. This PC holds nothing more of
-// it (ADR-0303).
+// how garam judges it, where it runs and on which AI. This PC holds
+// nothing more of it (ADR-0303).
 export function ClusterProfile({
   core,
   bot,

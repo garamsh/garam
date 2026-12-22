@@ -26,7 +26,8 @@ export function useAIWords(core: Pick<Core, "engines">) {
     let live = true;
     core.engines().then(
       (list) => live && setCatalog(list),
-      // The bot is said by its engine's ID where the names are not read.
+      // The bot is said by its engine's ID where the names are not
+      // read.
       () => live && setCatalog([]),
     );
     return () => {

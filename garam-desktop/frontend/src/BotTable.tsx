@@ -29,10 +29,10 @@ export type BotRow = {
   bot?: Bot;
 };
 
-// The Bots screen (ADR-0365): every bot at once, how each is, which
-// AI runs it and where, with several chosen to start or pause together. A bot is
-// opened in its profile, which children draw beside the list; there is
-// no chat here. The list also folds out under the menu's row.
+// The Bots screen (ADR-0365): every bot at once, how each is, which AI
+// runs it and where, with several chosen to start or pause together. A
+// bot is opened in its profile, which children draw beside the list;
+// there is no chat here. The list also folds out under the menu's row.
 export function BotTable({
   title,
   rows,

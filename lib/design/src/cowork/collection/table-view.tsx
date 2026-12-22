@@ -77,8 +77,9 @@ export function TableView({
     setColOver(null);
     setDrag(null);
   };
+  // With no row the table is its heading, which a button would cover.
   return (
-    <ScrollRow className="-mx-1 pb-2">
+    <ScrollRow className="-mx-1 pb-2" buttons={children.length > 0}>
       <table className="w-full min-w-max border-collapse text-sm">
         <thead>
           <tr className="group/item border-b border-border/70 text-left">

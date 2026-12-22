@@ -178,6 +178,19 @@ describe("the list", () => {
 });
 
 describe("the table", () => {
+  it("puts no scroll button over a table with no row", () => {
+    const proto = HTMLElement.prototype;
+    vi.spyOn(proto, "clientWidth", "get").mockReturnValue(100);
+    vi.spyOn(proto, "scrollWidth", "get").mockReturnValue(300);
+    const scroll = { name: "scroll.more" };
+    const { unmount } = show({ view: "table" });
+    expect(screen.getByRole("button", scroll)).toBeVisible();
+    unmount();
+    show({ view: "table", children: [] });
+    expect(screen.queryByRole("button", scroll)).toBeNull();
+    vi.restoreAllMocks();
+  });
+
   it("shows a row for each page with a cell for each property, and a bot's face on the row it last changed", () => {
     show({
       view: "table",

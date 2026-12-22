@@ -944,6 +944,10 @@ update
   ([ADR-0212](./adr/0212-the-desktop-packages-recommend-the-daemons-and-the-connectors-packages-and-do-not-depend-on-them.md)).
   Arch has no recommends, so it is an optdepend there. No connector's
   package is built or recommended (ADR-0331).
+- They also recommend Noto's CJK fonts, an optdepend on Arch. The app
+  ships pdf.js's CMaps and no CJK font, so a PDF that embeds none of its
+  Chinese, Japanese or Korean letters is drawn with the computer's, and
+  is blank where it has none.
 - One package, `garam`, carries the app and the daemon together, built
   by `make package` at the repository root from the in-tree garam-bot
   module build, and replaces the separate packages, `garam-connector`

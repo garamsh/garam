@@ -104,6 +104,12 @@ export type Word =
   | "moved.access"
   | "moved.manager"
   | "moved.nested"
+  | `drawer.${"empty" | "addFiles" | "writeAbout" | "find" | "noFolders"}`
+  | `drawer.${"shareNote" | "showMore" | "new"}`
+  | `drawer.sort.${"order" | "title" | "changed" | "type" | "size"}`
+  | `drawer.way.${"asc" | "desc"}`
+  | `tree.${"sending" | "notSent"}`
+  | `row.${"more" | "move" | "moveTo" | "top"}`
   | "viewAs"
   | "makeDefaultView"
   | `view.${"list" | "table" | "board" | "calendar"}`

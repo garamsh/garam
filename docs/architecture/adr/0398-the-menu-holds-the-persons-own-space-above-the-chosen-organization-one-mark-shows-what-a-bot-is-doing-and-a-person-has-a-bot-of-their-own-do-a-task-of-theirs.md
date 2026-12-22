@@ -38,8 +38,8 @@ screens never show the word: they say "내 봇에게 할당" ("Assign to my bot"
   (ADR-0373 decision 1).
 - **A task's words are other people's.** Any writer of its page may
   change them, before the errand is given and after.
-- **A bot may not run by itself on a subscription** (ADR-0377
-  decision 12).
+- **A bot may not run by itself on a subscription** (ADR-0377 decision
+  12).
 - **An engine brings more than the bot's tools.** Signed in with a
   subscription, Claude Code and Codex each ask the provider for the
   connectors of the person's account unless told not to, and Claude Code
@@ -86,8 +86,8 @@ screens never show the word: they say "내 봇에게 할당" ("Assign to my bot"
 
 ### The mark
 
-4. **One component in `lib/design` draws the state of a person or a
-   bot, and both apps use no other.**
+4. **One component in `lib/design` draws the state of a person or a bot,
+   and both apps use no other.**
 
    | State | Drawn | Said | Whom |
    |---|---|---|---|
@@ -102,8 +102,8 @@ screens never show the word: they say "내 봇에게 할당" ("Assign to my bot"
    - `BOT_STATUS` keeps the words of a bot that has a fault. They are
      shown in its profile, and its mark is offline.
 5. **The PC that runs a bot decides its state, in one function of the
-   desktop's core, from what the daemon says.** The first that holds
-   is the state:
+   desktop's core, from what the daemon says.** The first that holds is
+   the state:
    1. the daemon has not answered for 15 seconds, or says the bot is
       `Unresponsive`: `offline`, whatever it had in hand;
    2. the bot is stopped, switched off, or cannot take a task (the
@@ -121,8 +121,8 @@ screens never show the word: they say "내 봇에게 할당" ("Assign to my bot"
    daemon died has none after 15.
    - Quitting the app ends it at once, since the hub is in the app and a
      bot can do nothing of an organization without it.
-   - A screen that has not heard from garam for 90 seconds shows no
-     mark rather than the last one.
+   - A screen that has not heard from garam for 90 seconds shows no mark
+     rather than the last one.
    - **What a bot has in hand is told as a page and never in words.**
      The daemon's summary can hold a private chat's first line. A page
      is named to those who may read it, and to others the bot is working
@@ -161,8 +161,13 @@ screens never show the word: they say "내 봇에게 할당" ("Assign to my bot"
    organization is not listed, a seat's included: that one is assigned a
    task as anybody is. A bot switched off at garam is listed and cannot
    be picked. One whose PC is off can.
-   - Under the list is one line: "이 봇의 기억은 쓰지 않습니다" ("This
-     bot's memory is not used").
+   - Under the list is one line: "문서를 읽고 씁니다. 이 봇의 기억은 쓰지 않습니다." ("It
+     reads and writes documents. This bot's memory is not used."). The
+     first half goes when an errand can run a program (decision 12).
+   - A bot on an engine that takes no errand is listed and cannot be
+     picked, with the reason in its line: "Codex 봇은 아직 맡을 수 없습니다"
+     ("Codex bots cannot take this yet"). It is never left out, so
+     nobody looks for a bot that is there.
    - There is no dialog after the pick. It is the owner's own order, so
      decision 12 of ADR-0377 holds as it stands: no task wakes a bot,
      and its owner may.
@@ -182,14 +187,27 @@ screens never show the word: they say "내 봇에게 할당" ("Assign to my bot"
    - Its question is the owner's turn again. It is on the task, where
      whoever reads the page reads it, and the tool's description says
      that to the bot.
+   - **What it cannot do it hands back, and says so.** Where a task
+     needs a program, the bot does what it can, writes that, and hands
+     the rest to its owner with what is left and why: `hand_back`. The
+     task is the owner's turn. garam's fixed words tell it so, and that
+     it never says a thing was done that was not. A run that ends
+     without finishing, asking, waiting, returning or handing back is
+     told to garam as failed, so nothing ends in silence. That the bot's
+     own words are true, garam cannot check.
+   - Beside what was handed back is a button that goes on in a chat with
+     the bot, in the person's own space, where it has its shell and its
+     memory. garam puts no word of the task into that chat and the bot
+     cannot open the task from there: the owner tells it what to do, and
+     brings the result back.
 10. **What the bot is told is garam's fixed words and the task's ID.**
     The chat that starts it is sent as "check now" is (`Own` unset). The
     title, the body, comments, files, questions and answers reach it
     through the task tools as quoted `material` with their writer, as
     ADR-0377 decision 13 has it, the owner's own among them. No word of
     a task is ever in the instruction.
-    - The note is not the boundary. The boundary is what decisions 11
-      to 13 leave within reach.
+    - The note is not the boundary. The boundary is what decisions 11 to
+      13 leave within reach.
 11. **The bot works in a workspace of that task and that bot, and brings
     its craft without its memory.** Its role, its instructions, its
     model, its engine and its skills are its own. What stays behind is
@@ -212,6 +230,11 @@ screens never show the word: they say "내 봇에게 할당" ("Assign to my bot"
       deleted, at once when the bot is, and 90 days after the last run
       of a task nobody finishes. A PC that is off deletes when it is
       next on. A task opened again within the 7 days goes on.
+    - This does not go against decision 14 of ADR-0394 (#3331), by which
+      no word of a server deletes a bot or its memory: what is deleted
+      here is one task's working copy, on a clear answer that the task
+      is over and never on an error or a missing answer, and the bot,
+      its memory and its chats stay.
     - When the person leaves the organization the workspace is stopped,
       cut off and deleted after the same 7 days.
     - The engine's own conversations are kept apart as well. Today the
@@ -235,53 +258,87 @@ screens never show the word: they say "내 봇에게 할당" ("Assign to my bot"
     |---|---|---|---|
     | Claude Code | subscription | yes | with `--strict-mcp-config` no connector was offered to the model; without it, one was |
     | Claude Code | API key | yes | it asked for no connectors |
-    | Codex | ChatGPT subscription | once shown through `codex-acp` | with `apps` off it asked for no connectors; as it comes, it did |
-    | Codex | API key | once shown through `codex-acp` | it asked for no connectors |
+    | Codex | ChatGPT subscription | not yet, until shown through `codex-acp` | with `apps` off it asked for no connectors; as it comes, it did |
+    | Codex | API key | not yet, until shown through `codex-acp` | it asked for no connectors |
     | OpenCode | any | no | it reads settings and plugins of its own, and nothing was measured |
     | Antigravity | Google | no | not measured |
 
     - **The model has garam's tools and `Skill`, and no other.** For
       Claude Code that is `--tools Skill` beside the arguments garam
-      gives now. For Codex it is `web_search = "disabled"` and the
-      features `apps`, `plugins`, `shell_tool`, `unified_exec`,
-      `browser_use`, `browser_use_external`, `computer_use`,
-      `in_app_browser`, `image_generation`, `multi_agent`, `hooks` and
-      `goals` off. Its `apply_patch` stays, held by the sandbox to the
-      workspace, and so do its tools for an MCP server's resources, of
-      which garam's is the only one there. A skill's own text files are
-      read by a tool of garam's that opens that skill's folder alone.
+      gives now, and the two settings below. For Codex it is
+      `web_search = "disabled"` and the features `apps`, `plugins`,
+      `shell_tool`, `unified_exec`, `browser_use`,
+      `browser_use_external`, `computer_use`, `in_app_browser`,
+      `image_generation`, `multi_agent`, `hooks` and `goals` off. Its
+      `apply_patch` stays, held by the sandbox to the workspace, and so
+      do its tools for an MCP server's resources, of which garam's is
+      the only one there. A skill's own text files are read by a tool of
+      garam's that opens that skill's folder alone.
+    - **A skill runs no program by itself either.** `--tools Skill` does
+      not see to that: a hook is run by the engine and not by the model,
+      and hooks of the settings, of a plugin and of a skill's own head
+      all ran under it. So an errand's settings file is garam's alone,
+      with nothing of the home's `settings.json`, and holds
+      `disableAllHooks` and `disableSkillShellExecution`; and its plugin
+      folder holds the skills and no hook, server or agent. With both
+      set, nothing ran. A command in a skill (`` !`…` `` and the block
+      form) is then replaced by a line that says it was not run, and the
+      rest of the skill is read. Without the second setting the engine
+      refused the command too, having no shell, but the whole skill with
+      it. Where a version is found to run either, a skill that has one
+      is not loaded.
     - **The workspace reaches the engine's addresses and nothing else**:
       `api.anthropic.com` and `platform.claude.com` for Claude Code,
       `api.openai.com`, `auth.openai.com` and `chatgpt.com` for Codex.
       The list is given as a closed one. An empty list would not do: it
       is open where the PC's network is.
     - **What the shell's absence buys.** The engine's process needs the
-      sign-in, so the sign-in is in the workspace. A shell there could
-      read it and, at the engine's own address, reach the person's
-      account with it, which no list of addresses stops. With no shell
-      and no tool that reads a file, the model has no way to it. The
-      problem stays for every bot that has a shell, and for an errand
-      where the engine itself has a flaw.
+      sign-in, so the sign-in is in the workspace. The engine's own
+      shell runs beside it and could read it and, at the engine's own
+      address, reach the person's account with it, which no list of
+      addresses stops. With no such shell and no tool that reads a file,
+      the model has no way to it. The problem stays for every bot whose
+      engine has its shell, and for an errand where the engine itself
+      has a flaw.
+    - **Running a program comes next, in a second sandbox.** It is not
+      in the first edition. A `run` tool of garam's runs the program
+      apart from the engine and gives the same protection, on these
+      conditions: neither the sign-in nor the engine's folder is in it;
+      its processes are apart from the engine's; its network is turned
+      off outright, since an empty list is open; the skills are there to
+      read alone; it has one scratch folder; a tool on the engine's side
+      that reads that folder follows no link out of it; and time and
+      output have limits. The engine's own shell stays off then too.
+    - **Its network has one door kept for later.** Where the owner
+      allows a destination, for a package to be fetched, the second
+      sandbox reaches it through garam's egress gateway (`sluice`)
+      alone, which sees each destination, and never by a network of its
+      own. Until that is decided it has none.
     - **Measured** on 2026-12-23 with made-up sign-ins and a server
       standing in for the providers: Claude Code 2.1.354 (`-p`) and
       Codex 0.179.0 (`codex exec`), what each asked for and which tools
-      its request to the model held; and `newEgressRules` with an empty
-      list, which allowed a public address.
-    - **Not checked**, and each to be shown before anybody is offered an
-      errand on that engine: Codex through `codex-acp`; the renewal of a
-      sign-in inside the closed list; settings that a provider's
-      organization or account sends down to the engine, which Claude
-      Code asked for with an API key and Codex with a subscription;
-      whether `apply_patch` can bring a file's words back to the model
-      or change the engine's settings; and that a new version of either
-      engine adds no tool, which a test reads from its request each time
-      the version is moved.
+      its request to the model held; a skill with commands and hooks in
+      it, called by the model, with each setting and without, beside a
+      run with the shell on in which all of them ran; and
+      `newEgressRules` with an empty list, which allowed a public
+      address.
+    - **Not checked**, and to be shown before errands are offered: the
+      renewal of a sign-in inside the closed list; settings that a
+      provider's organization or account sends down to the engine, which
+      Claude Code asked for with an API key; and, each time an engine's
+      version is moved, a test that reads the tools of its request and
+      runs the skill above.
+    - **Not checked**, and to be shown with the second sandbox, before a
+      Codex bot can be picked: the same settings through `codex-acp`;
+      what its account sends down; whether `apply_patch` can bring a
+      file's words back to the model or change the engine's settings;
+      and whether a skill of its own runs a program.
 13. **The bot reaches the one task and no more.** Its tools on an errand
-    are `read_task`, `update_task`, `ask_about_task`, `return_task` and
-    `finish_task` for this task, and the Cowork's reading and writing
-    for the task's page and the pages under it. It lists no Inbox,
-    searches no organization, sees no contacts, writes to nobody and
-    uses no connection of the organization.
+    are `read_task`, `update_task`, `ask_about_task`, `hand_back`,
+    `return_task` and `finish_task` for this task, and the Cowork's
+    reading and writing for the task's page and the pages under it. It
+    lists no Inbox, searches no organization, sees no contacts, writes
+    to nobody and uses no connection of the organization.
     - **By itself it reads what every reader of the task's page may
       read, and nothing else.** What it writes goes to those readers. A
       page under the task that is shared more narrowly, a page the task
@@ -315,13 +372,24 @@ screens never show the word: they say "내 봇에게 할당" ("Assign to my bot"
     | The run fails, or the PC goes off in the middle | does not start; the task is the owner's turn and says so |
     | A schedule, an event, another bot, a message | never |
 
-    A pick waits 7 days for its PC and is then over, and the task is the
-    owner's turn. A start a month late is not what they pressed for. An
+    A pick waits 7 days for its PC and is then stopped, as a run that
+    failed is: the task is the owner's turn, and "Start again" is there
+    to press. A start a month late is not what they pressed for. An
     answer, a page let read and "Start again" are presses too, and each
     begins the 7 days again.
     - **A run that was read as stopped stays stopped.** A PC that wakes
       up later cannot go on with it, whatever it still holds. The owner
       presses again.
+    - **The PC tells how a run ended**, and garam does not wait to
+      notice. A run that failed is told at once. When the app starts, it
+      first tells garam of every run this PC had taken and not ended
+      that it was cut off, since the key such a run writes with was in
+      memory and is gone. It tells until garam has answered, and takes
+      no errand before that. So after a restart the owner sees that the
+      bot stopped and can press.
+    - What keeps a run alive at garam is a word signed with that run's
+      key, and not the PC's word for its bots. An app that has lost the
+      key cannot keep a run it can no longer do.
 15. **A personal bot belongs to one PC, and garam's record says which.**
     Each PC draws an ID of its own once, which names no person and no
     machine, and declares its bots with it. A PC binds, replaces and
@@ -397,8 +465,14 @@ screens never show the word: they say "내 봇에게 할당" ("Assign to my bot"
   and reads the same words that misled the first.
 - **A new folder for each run.** The bot would begin again after every
   answer.
-- **A shell with the sign-in hidden from it.** Both engines read the
-  sign-in as the user the shell runs as.
+- **The engine's own shell, with the sign-in hidden from it.** It runs
+  in the engine's sandbox, as the same user, and the engine must be able
+  to read the sign-in there. A `run` tool of garam's in a second sandbox
+  does protect it, and is what comes next (decision 12).
+- **Waiting for the second sandbox before the first edition.** Most of
+  what the Inbox holds is to read and to write.
+- **Leaving bots that cannot take an errand out of the list.** Their
+  owner would think them lost.
 - **Asking what the bot may do before it starts.** The owner decided for
   a start with no dialog. The limit is narrow instead.
 - **Reading every page the task links to, or every page under it.** See
@@ -425,8 +499,9 @@ screens never show the word: they say "내 봇에게 할당" ("Assign to my bot"
   checks decision 12 lists.
 - A bot does worse on an errand than in its owner's chat: it remembers
   nothing and runs no program. That is the price of decisions 11 and 12.
-- A bot on OpenCode or Antigravity is listed and cannot be picked, and
-  says why. So is one on Codex until it is shown.
+- A bot on Codex, OpenCode or Antigravity is listed and cannot be
+  picked, and says why. Codex is looked at again with the second
+  sandbox.
 - The instructions and the skills of a bot can still leak into a task in
   other words.
 - A task that needs a second page stops once for a press.
@@ -440,7 +515,8 @@ screens never show the word: they say "내 봇에게 할당" ("Assign to my bot"
 - People assign a task and then paste into it what their bot knows.
 - Most errands stop to ask for a page, or because the readers changed.
 - The hold on copied instructions stops ordinary results.
-- Errands fail for want of a program to run.
+- Most errands are handed back for want of a program to run.
+- People find a task handed back that the bot could have done.
 - A bot is seen turning for a PC that is off, for longer than 90
   seconds.
 - People look for their own space in the switch.

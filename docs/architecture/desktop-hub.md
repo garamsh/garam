@@ -682,13 +682,15 @@ once the registered bot's record carries the value (#2779;
   alone. It runs in a workspace of that task and that bot, with the
   bot's role, instructions, model and skills, and with no memory and
   none of the person's connectors, secrets, documents or chats. It has
-  no shell, reaches the engine's addresses alone, and runs on the
-  engines and sign-ins ADR-0398 decision 12 lists. A write that holds a
-  long copy of the instructions or a skill waits for the owner. The
-  workspace is deleted 7 days after the task is finished. One press is
-  one run: a failure, a comment, a schedule and another bot start none.
-  It waits for the engine's folder to be divided between bots, and a PC
-  in developer mode runs none.
+  no shell and runs no hook, reaches the engine's addresses alone, and
+  runs on the engines and sign-ins ADR-0398 decision 12 lists. A write
+  that holds a long copy of the instructions or a skill waits for the
+  owner. The workspace is deleted 7 days after the task is finished.
+  What needs a program is handed back to the owner with what is left.
+  One press is one run: a failure, a comment, a schedule and another bot
+  start none. A run that failed, or that the app's restart cut off, is
+  told to garam. It waits for the engine's folder to be divided between
+  bots, and a PC in developer mode runs none.
 - **Decided, not built: the core tells garam what its bots are doing**
   when that changes, in one request for all of them, and every 30
   seconds that it is still there (ADR-0398 decisions 5 and 6). A daemon

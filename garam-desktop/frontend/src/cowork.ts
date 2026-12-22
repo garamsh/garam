@@ -1,4 +1,5 @@
 import {
+  ClosingService,
   CoworkPageService,
   CoworkRoomService,
   CoworkService,
@@ -374,6 +375,26 @@ const organization = (org: string): CoworkSpace => ({
     await DocumentAskService.AskAboutOrgPage(org, bot, id, question);
   },
 });
+
+// The event the core sends when the app is asked to close.
+const APP_CLOSING = "app-closing";
+
+// What the page asks of the core about closing the app, which waits on
+// what Cowork has not kept.
+export const closingCore = {
+  // Calls ask when the app is asked to close: the core then holds it
+  // open until it is told to close, or that the person stays.
+  onClosing: (ask: () => void) => {
+    const off = Events.On(APP_CLOSING, () => ask());
+    void ClosingService.Watch();
+    return off;
+  },
+  closingHeard: async () => await ClosingService.Heard(),
+  closingStay: async () => await ClosingService.Stay(),
+  close: async () => await ClosingService.Close(),
+};
+
+export type ClosingCore = typeof closingCore;
 
 // What the page asks of the core about a space's Cowork: the person's
 // own space is the empty id.

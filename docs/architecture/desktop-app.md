@@ -162,6 +162,13 @@ backlinks, the bots' memory, canvases, export and publishing. The view
 a person picks of a page's children is theirs until they make it the
 page's, which writes it first in the page's sheet; a list, which a sheet
 has no layout for, is kept on this PC.
+A space's `CoworkPort` is kept for as long as the app runs, beyond the
+screen, so what was written and not yet kept, a refused write and a
+conflict left undecided are there when the page is opened again. Closing
+the window or quitting is held while the page writes what is left, and
+the person is asked only where that cannot be written; an app that is
+killed is not held. A page the person may no longer read is taken off
+the screen and out of the port.
 A row's time reads as the time today, the weekday within
 six days, and a short date beyond. Ctrl+T opens the menu of a new tab,
 Ctrl+W closes the tab shown, and Ctrl+K lists the commands with their

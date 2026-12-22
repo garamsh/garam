@@ -123,7 +123,7 @@ export interface Port extends CoworkPort {
 export function coworkPort(
   cowork: CoworkSpace,
   space: string,
-  viewer: string,
+  viewer: () => string,
   titleOf: (id: string) => string,
 ): Port {
   const held = new Map<string, StoredPage>();
@@ -172,7 +172,7 @@ export function coworkPort(
       parent: stored.parent || null,
       title: stored.title,
       blocks: blocks ?? [
-        { id: `${stored.id}-blank`, type: "p", text: "", by: viewer },
+        { id: `${stored.id}-blank`, type: "p", text: "", by: viewer() },
       ],
       values: valuesOf(stored),
       valueBy: {},
@@ -198,14 +198,32 @@ export function coworkPort(
     return model(held.get(stored.id)!);
   };
 
+  // Nothing is kept of a page the person may no longer read.
+  const forget = (id: string) => {
+    held.delete(id);
+    bodies.delete(id);
+    moments.delete(id);
+  };
+  const gone = (error: unknown) =>
+    [403, 404].includes((error as { status?: number }).status ?? 0);
+
   const getPage = async (id: string) => {
-    const stored = await call(cowork.pages.get(id));
+    const stored = await call(cowork.pages.get(id)).catch((e: unknown) => {
+      if (gone(e)) forget(id);
+      throw e;
+    });
     // A page read whole with no body has an empty one.
     return keep({ ...stored, body: stored.body ?? "" });
   };
 
-  const all = async (trashed = false) =>
-    (await cowork.pages.list(trashed)).map((stored) => {
+  const all = async (trashed = false) => {
+    const known = [...held.values()].filter((p) => !!p.trashedAt === trashed);
+    const listed = await cowork.pages.list(trashed);
+    // A list is every page the person may read: one held that it no
+    // longer names is held no more.
+    const named = new Set(listed.map((p) => p.id));
+    for (const { id } of known) if (!named.has(id)) forget(id);
+    return listed.map((stored) => {
       const before = held.get(stored.id);
       const merged = {
         ...stored,
@@ -215,6 +233,7 @@ export function coworkPort(
       held.set(stored.id, merged);
       return model(merged);
     });
+  };
 
   const versionAt = (id: string, at: number) => {
     const version = moments.get(id)?.get(at);
@@ -307,9 +326,12 @@ export function coworkPort(
     movePage: async (id, parent, after) => {
       keep(await call(cowork.pages.move(id, parent ?? "", after ?? "")));
     },
-    openLive: (id, onChange) => ({
+    openLive: (id, onChange, onLost) => ({
       close: cowork.pages.watch(id, () => {
-        getPage(id).then(onChange, () => undefined);
+        getPage(id).then(onChange, (e: Error) => {
+          // A read that only failed is read again at the next change.
+          if (gone(e)) onLost?.(e);
+        });
       }),
     }),
     queryView: async (id, view) =>

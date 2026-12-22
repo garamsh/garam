@@ -1,6 +1,7 @@
 import { linkTo } from "@garam/design/lib/references";
 
 import {
+  type ClosingCore,
   type CoworkCore,
   type CoworkNode,
   type CoworkPages,
@@ -621,6 +622,10 @@ export function fakeCowork(
 }
 
 // A core with an empty Cowork in every space.
-export const stubCowork: CoworkCore = {
+export const stubCowork: CoworkCore & ClosingCore = {
+  onClosing: () => () => {},
+  closingHeard: async () => {},
+  closingStay: async () => {},
+  close: async () => {},
   coworkSpace: () => fakeCowork([]),
 };

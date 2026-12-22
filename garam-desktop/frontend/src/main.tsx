@@ -7,6 +7,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
+import { CloseGuard } from "./CloseGuard";
 import { LanguageProvider } from "./i18n";
 import { core } from "./place";
 import { followSystemTheme } from "./theme";
@@ -17,6 +18,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <LanguageProvider core={core}>
       <App core={core} />
+      <CloseGuard core={core} />
     </LanguageProvider>
   </StrictMode>,
 );

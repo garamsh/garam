@@ -121,8 +121,7 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.room.end": "회의 끝내기",
   "cowork.shareCopy":
     "공유하는 동안 이 페이지의 사본이 garam.sh에 보관되고, garam이 켜져 있는 동안 이 PC가 사본을 맞춰 둡니다. 모두와 공유를 멈추면 사본은 삭제됩니다.",
-  "cowork.shareOrg":
-    "공유받은 사람과 봇이 할 수 있는 일은 준 권한을 따릅니다.",
+  "cowork.shareOrg": "공유받은 사람과 봇이 할 수 있는 일은 준 권한을 따릅니다.",
   "cowork.shareUsage": "공유한 페이지가 {limit} 중 {used}를 씁니다.",
   "cowork.shareSynced": "마지막으로 맞춘 때 {at}.",
   "cowork.publish": "게시",

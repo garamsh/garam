@@ -15,6 +15,11 @@ export const shellEn = {
     "{organization} has not been told who opened {name}: sending has failed {failures} times in a row ({error}). Nothing is lost; it is sent again.",
   "shell.accessTroubleFull":
     "{organization} has not been told who opened {name}, and the waiting list is full ({error}). Repeated opens are counted into one; nothing is lost.",
+  "shell.unsaved.title": "Some writing is not saved",
+  "shell.unsaved.about":
+    "Closing garam now loses what you wrote in Cowork that could not be saved.",
+  "shell.unsaved.stay": "Stay",
+  "shell.unsaved.close": "Close anyway",
   "shell.undoFailed": "Couldn’t undo: {reason}",
   "shell.checkFailedTitle": "Couldn’t check the bots on this PC",
   "shell.checkFailedNow": "Couldn’t check just now: {reason}",
@@ -95,6 +100,8 @@ export const shellEn = {
   "error.engine.unknown_model": "The engine doesn’t offer that model.",
   "error.permission.action": "There is no such action.",
   "error.permission.limit": "A limit can’t be below zero.",
+  "error.server.unsupported":
+    "The server does not have this yet. It may need an update.",
   "error.update.unreadable":
     "Couldn’t read the list of releases from garam.sh. Try again later.",
   "error.secret.no_keyring":

@@ -1,6 +1,7 @@
 import { CoworkProvider, type CoworkEnv } from "@garam/design/cowork/env/env";
 import type { Word as CoworkWord } from "@garam/design/cowork/env/words";
 import { Palette } from "@garam/design/cowork/palette/palette";
+import { holdsUnkept, keepAll } from "@garam/design/cowork/page/use-page";
 import type { Page } from "@garam/design/cowork/port/model";
 import { PageTree } from "@garam/design/cowork/tree/page-tree";
 import { Button } from "@garam/design/ui/button";
@@ -25,7 +26,7 @@ import { AgendaCards } from "./CoworkAgenda";
 import { Memory, Trash } from "./CoworkDesk";
 import { follows, PageScreen } from "./CoworkPageScreen";
 import { TypePicker } from "./CoworkPicker";
-import { coworkPort } from "./coworkPort";
+import { coworkPort, type Port } from "./coworkPort";
 import { useLanguage, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import type { Word } from "./messages.en";
@@ -38,6 +39,59 @@ type Place =
   | { at: "page"; id: string }
   | { at: "trash" }
   | { at: "memory" };
+
+// What a space's Cowork keeps while its screen is down: the port, which
+// holds what was written and not yet kept, the place shown, opened again
+// only while it holds such writing, and the node last opened from
+// outside.
+interface Kept {
+  port: Port;
+  place: Place;
+  opened?: { id: string };
+  // Who it was made for, and the titles its lines name pages by.
+  viewer: string;
+  pages: Record<string, Page>;
+}
+
+const kept = new WeakMap<CoworkCore, Map<string, Kept>>();
+const keptOn = (core: CoworkCore) => {
+  let spaces = kept.get(core);
+  if (!spaces) kept.set(core, (spaces = new Map()));
+  return spaces;
+};
+
+const keptFor = (core: CoworkCore, space: string, viewer: string): Kept => {
+  const spaces = keptOn(core);
+  const found = spaces.get(space);
+  // Another person signed in here takes nothing of the one before. Who
+  // it is may not be read yet.
+  if (found && (!viewer || !found.viewer || found.viewer === viewer)) {
+    found.viewer ||= viewer;
+    return found;
+  }
+  const made: Kept = {
+    port: coworkPort(
+      core.coworkSpace(space),
+      space,
+      () => made.viewer,
+      (id) => made.pages[id]?.title ?? "",
+    ),
+    place: { at: "home" },
+    viewer,
+    pages: {},
+  };
+  spaces.set(space, made);
+  return made;
+};
+
+// Writes what every space's Cowork still holds unkept, and says whether
+// all of it is kept: the app asks before it closes.
+export const keepCowork = async (core: CoworkCore) =>
+  (
+    await Promise.all(
+      [...keptOn(core).values()].map((one) => keepAll(one.port)),
+    )
+  ).every(Boolean);
 
 // The person's own space is theirs: the core names its owner.
 const OWNER = "owner";
@@ -70,26 +124,22 @@ export function Cowork({
     space === ""
       ? OWNER
       : ((people.data ?? []).find((one) => one.you)?.id ?? "");
-  const [pages, setPages] = useState<Record<string, Page>>({});
-  const titles = useRef(pages);
-  titles.current = pages;
-  const port = useMemo(
-    () =>
-      coworkPort(
-        cowork,
-        space,
-        viewer,
-        (id) => titles.current[id]?.title ?? "",
-      ),
-    [cowork, space, viewer],
-  );
+  const own = keptFor(core, space, viewer);
+  const [pages, setPages] = useState(own.pages);
+  own.pages = pages;
+  const port = own.port;
   const tree = useRead(cowork.tree);
   const pins = useRead(cowork.pins);
   const mySchedule = useRead(cowork.mySchedule);
   const myTodos = useRead(cowork.myTodos);
   const readNotices = useCallback(() => cowork.pages.notices(), [cowork]);
   const notices = useRead(readNotices).data;
-  const [place, setPlace] = useState<Place>({ at: "home" });
+  const [place, setPlace] = useState<Place>(() =>
+    own.place.at === "page" && holdsUnkept(port, own.place.id)
+      ? own.place
+      : { at: "home" },
+  );
+  own.place = place;
   const [failure, setFailure] = useState<string>();
   const [trashedPages, setTrashedPages] = useState<Page[]>([]);
   const [palette, setPalette] = useState<{
@@ -134,7 +184,9 @@ export function Cowork({
   const go = (id: string | null) =>
     move(id ? { at: "page", id } : { at: "home" });
   useEffect(() => {
-    if (opening) go(opening.id);
+    if (!opening || own.opened === opening) return;
+    own.opened = opening;
+    go(opening.id);
   }, [opening]);
 
   const write = (work: Promise<unknown>) => {

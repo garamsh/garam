@@ -15,6 +15,11 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "{organization}에 {name}을(를) 연 기록을 보내지 못했습니다. 연속 {failures}번 실패했습니다({error}). 기록은 남아 있고 다시 보냅니다.",
   "shell.accessTroubleFull":
     "{organization}에 {name}을(를) 연 기록을 보내지 못했고 대기 목록이 가득 찼습니다({error}). 반복된 열람은 하나로 세며 잃는 기록은 없습니다.",
+  "shell.unsaved.title": "저장하지 못한 글이 있습니다",
+  "shell.unsaved.about":
+    "지금 garam을 닫으면 Cowork에 쓴 글 가운데 저장하지 못한 것이 사라집니다.",
+  "shell.unsaved.stay": "머무르기",
+  "shell.unsaved.close": "그래도 닫기",
   "shell.undoFailed": "되돌리지 못했습니다: {reason}",
   "shell.checkFailedTitle": "이 PC의 봇을 확인하지 못했습니다",
   "shell.checkFailedNow": "지금은 확인하지 못했습니다: {reason}",
@@ -95,6 +100,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.engine.unknown_model": "이 엔진은 그 모델을 제공하지 않습니다.",
   "error.permission.action": "그런 동작이 없습니다.",
   "error.permission.limit": "한도는 0보다 작을 수 없습니다.",
+  "error.server.unsupported":
+    "서버에 아직 이 기능이 없습니다. 서버 업데이트가 필요할 수 있습니다.",
   "error.update.unreadable":
     "garam.sh에서 릴리스 목록을 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
   "error.secret.no_keyring":

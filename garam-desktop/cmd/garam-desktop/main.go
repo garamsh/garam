@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/garam-desktop/frontend"
@@ -105,6 +106,7 @@ func main() {
 		}
 	}), hub.Messages, hub.Participants)
 	accountService := app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks)
+	closing := app.NewClosingService(func() { wails.Event.Emit(app.AppClosing) }, func() { wails.Quit() })
 	wails = application.New(application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -113,6 +115,8 @@ func main() {
 		// A coded error reaches the page as its code, which the page words
 		// in the person's language.
 		MarshalError: app.MarshalError,
+		// A quit that closes no window first is held the same way.
+		ShouldQuit: func() bool { return !closing.Hold() },
 		Services: []application.Service{
 			application.NewService(app.NewPlaceService(local, personalBots)),
 			application.NewService(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
@@ -163,12 +167,18 @@ func main() {
 			application.NewService(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, time.Now, place.ClockSleep)}),
 			application.NewService(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders())),
 			application.NewService(botNotes),
+			application.NewService(closing),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),
 		},
 	})
 	window = wails.Window.NewWithOptions(windowOptions())
+	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if closing.Hold() {
+			e.Cancel()
+		}
+	})
 	err = wails.Run()
 	if closeErr := db.Close(); closeErr != nil {
 		log.Print(closeErr)

@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,7 +9,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { Cowork } from "./Cowork";
+import { CloseGuard } from "./CloseGuard";
+import { Cowork, keepCowork } from "./Cowork";
 import {
   type CoworkSpace,
   DrawerView,
@@ -17,6 +19,7 @@ import {
   TodoStatus,
 } from "./cowork";
 import { LanguageProvider } from "./i18n";
+import { stubCore } from "./stubCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 
 afterEach(() => {
@@ -605,4 +608,136 @@ test("a view looked at is the person's own until it is made the page's", async (
   await waitFor(async () =>
     expect((await sheet()).views?.[0]?.layout).toBe("board"),
   );
+});
+
+const retitle = async (to: string) => {
+  const title = await screen.findByRole("textbox", { name: "Title" });
+  title.textContent = to;
+  fireEvent.input(title);
+};
+
+test("what could not be saved is there on coming back, and is written once it can be", async () => {
+  const space = sample();
+  const written = space.pages.change;
+  space.pages.change = async () => {
+    throw new TypeError("offline");
+  };
+  const core = { coworkSpace: () => space };
+  const screenDown = render(<Cowork core={core} space="" title="You" />);
+  fireEvent.click(await row("Readme"));
+  await retitle("Kept words");
+  expect(
+    await screen.findByText("Not saved: the server cannot be reached"),
+  ).toBeTruthy();
+
+  // Another menu or space takes the screen down without asking.
+  screenDown.unmount();
+  render(<Cowork core={core} space="" title="You" />);
+
+  expect(
+    (await screen.findByRole("textbox", { name: "Title" })).textContent,
+  ).toBe("Kept words");
+  space.pages.change = written;
+  await expect(keepCowork(core)).resolves.toBe(true);
+  expect(space.nodes.find((n) => n.id === "n-Readme")?.name).toBe("Kept words");
+});
+
+test("closing the app writes what is unsaved, and asks where it cannot", async () => {
+  const space = sample();
+  const written = space.pages.change;
+  space.pages.change = async () => {
+    throw new TypeError("offline");
+  };
+  let ask = () => {};
+  const close = vi.fn(async () => {});
+  const closingStay = vi.fn(async () => {});
+  const core = stubCore({
+    coworkSpace: () => space,
+    onClosing: (to) => {
+      ask = to;
+      return () => {};
+    },
+    close,
+    closingStay,
+  });
+  render(
+    <>
+      <Cowork core={core} space="" title="You" />
+      <CloseGuard core={core} />
+    </>,
+  );
+  fireEvent.click(await row("Readme"));
+  await retitle("Unsent");
+  await screen.findByText("Not saved: the server cannot be reached");
+
+  act(() => ask());
+  const dialog = within(await screen.findByRole("alertdialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Stay" }));
+  expect(closingStay).toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+
+  space.pages.change = written;
+  act(() => ask());
+  await waitFor(() => expect(close).toHaveBeenCalled());
+  expect(space.nodes.find((n) => n.id === "n-Readme")?.name).toBe("Unsent");
+});
+
+test("a conflict left undecided is still there on coming back", async () => {
+  const space = sample();
+  const core = { coworkSpace: () => space };
+  const screenDown = render(<Cowork core={core} space="" title="You" />);
+  fireEvent.click(await row("Readme"));
+  await screen.findByText("There.");
+  // Another writer changes the same title first.
+  const at = space.nodes.findIndex((n) => n.id === "n-Readme");
+  const theirs = space.nodes[at];
+  space.nodes[at] = { ...theirs, name: "Theirs", version: theirs.version + 1 };
+  await retitle("Mine");
+  fireEvent.click(await screen.findByRole("button", { name: "Save again" }));
+  await screen.findByRole("button", { name: "Keep mine" });
+
+  screenDown.unmount();
+  render(<Cowork core={core} space="" title="You" />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Keep mine" }));
+  await waitFor(() =>
+    expect(space.nodes.find((n) => n.id === "n-Readme")?.name).toBe("Mine"),
+  );
+});
+
+test("an organization's refusal says so, and keeps the words", async () => {
+  const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)], "server");
+  space.pages.change = async () => {
+    throw new Error("refused", { cause: { status: 403 } });
+  };
+  show(space, "Acme", "o1");
+  fireEvent.click(await row("Readme"));
+  await retitle("Not allowed");
+
+  expect(
+    await screen.findByText("Not saved: you may not edit this page"),
+  ).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "Title" }).textContent).toBe(
+    "Not allowed",
+  );
+});
+
+test("a page one may only read takes no writing", async () => {
+  const space = fakeCowork(
+    [coworkNode("Readme", NodeType.NodePage, { body: "There." })],
+    "server",
+  );
+  const { get, list } = space.pages;
+  space.pages.get = async (id) => ({ ...(await get(id)), role: "view" });
+  space.pages.list = async (trashed) =>
+    (await list(trashed)).map((p) => ({ ...p, role: "view" }));
+  show(space, "Acme", "o1");
+  fireEvent.click(await row("Readme"));
+  await screen.findByText("There.");
+
+  expect(
+    screen
+      .getByRole("textbox", { name: "Title" })
+      .getAttribute("contenteditable"),
+  ).toBe("false");
 });

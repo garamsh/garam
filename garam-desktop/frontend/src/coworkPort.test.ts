@@ -7,7 +7,12 @@ import { coworkPort } from "./coworkPort";
 import { coworkNode, fakeCowork } from "./stubCowork";
 
 const port = (space: ReturnType<typeof fakeCowork>) =>
-  coworkPort(space, "", "owner", (id) => id);
+  coworkPort(
+    space,
+    "",
+    () => "owner",
+    (id) => id,
+  );
 
 test("a line keeps its ID and what it was read from when the body changes elsewhere", async () => {
   const space = fakeCowork([
@@ -109,4 +114,23 @@ test("grants that cannot be read are an error, not an empty list", async () => {
   await expect(port(space).listShares("n-Readme")).rejects.toThrow(
     "unreachable",
   );
+});
+
+test("a page the person may no longer read is held no more", async () => {
+  const space = fakeCowork([
+    coworkNode("Plan", NodeType.NodePage),
+    coworkNode("Readme", NodeType.NodePage),
+  ]);
+  const p = port(space);
+  await p.all();
+  await p.getPage("n-Plan");
+  space.pages.get = async () => {
+    throw new Error("you may not read this page", { cause: { status: 403 } });
+  };
+
+  await expect(p.getPage("n-Plan")).rejects.toThrow();
+
+  expect((await p.findPages("")).map((found) => found.id)).toEqual([
+    "n-Readme",
+  ]);
 });

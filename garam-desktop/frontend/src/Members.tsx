@@ -314,14 +314,18 @@ export function Members({
           <Button
             key={one}
             size="sm"
-            variant={kind === one ? "secondary" : "outline"}
-            className="rounded-full"
+            variant="ghost"
+            className={
+              kind === one
+                ? "rounded-full bg-foreground text-background hover:bg-foreground/85 hover:text-background dark:hover:bg-foreground/85"
+                : "rounded-full border-border"
+            }
             aria-pressed={kind === one}
             onClick={() => setKind(one)}
           >
             {t(KINDS[one])}
             {count[one] !== undefined && (
-              <span className="text-muted-foreground">{count[one]}</span>
+              <span className="opacity-70">{count[one]}</span>
             )}
           </Button>
         ))}

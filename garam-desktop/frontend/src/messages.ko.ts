@@ -330,7 +330,7 @@ export const ko: Record<Word, string> = {
   "members.any": "전체",
   "members.team": "팀",
   "members.bot": "봇",
-  "members.none": "해당하는 사람이 없습니다.",
+  "members.none": "해당하는 구성원이 없습니다.",
   "members.retry": "다시 시도",
   "members.addToTeam": "팀에 넣기…",
   "members.addTitle": "{name}을(를) 팀에 넣기",

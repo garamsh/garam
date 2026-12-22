@@ -260,6 +260,14 @@ mention in its words is written with the name its ID has, never the
 label the bot wrote. A held mail says that allowing it for good also
 covers tasks and comment mentions. A bot's mailbox, chosen at the head,
 is read only: opening it marks nothing read and offers no reply.
+An organization's task the person holds can be given to a bot of their
+own and taken back
+([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+The button stands in the task's head and the errand's state under the
+task, and neither is drawn where the server says nothing of errands. The
+window lists the person's bots, each with its PC's name where garam has
+one. A bot of this PC on Codex or OpenCode is shown and cannot be picked;
+the engine of a bot on another PC is not known here.
 Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md),
 [ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)),

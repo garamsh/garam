@@ -319,8 +319,11 @@ function InboxOf({
   account,
   openCowork,
   openLink = () => {},
+  newBot = () => {},
 }: {
   core: HubCore;
+  // Goes to making a bot.
+  newBot?: () => void;
   // The Cowork the tasks and the notices of pages are read from;
   // without tasks in it, neither is shown.
   cowork?: CoworkCore;
@@ -938,6 +941,7 @@ function InboxOf({
               tasks={listedTasks}
               current={composing ? undefined : selected}
               open={open}
+              participants={participants ?? []}
             />
           ) : (
             <>
@@ -1232,6 +1236,8 @@ function InboxOf({
             openCowork={openCowork}
             openLink={openLink}
             changed={tasks.refresh}
+            participants={participants ?? []}
+            newBot={newBot}
           />
         ) : thread ? (
           <InboxThread

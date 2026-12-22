@@ -15,6 +15,7 @@ export type ErrandWord =
   | "assign.noBot"
   | "assign.newBot"
   | "assign.blocked"
+  | "assign.blockedShort"
   | "assign.current"
   | "assign.unread"
   | "assign.retry"

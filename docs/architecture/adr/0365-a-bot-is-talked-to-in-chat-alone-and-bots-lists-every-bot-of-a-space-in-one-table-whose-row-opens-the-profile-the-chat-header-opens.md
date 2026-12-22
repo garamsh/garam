@@ -1,7 +1,7 @@
 # ADR 0365: A bot is talked to in Chat alone, and Bots lists every bot of a space in one table whose row opens the profile the Chat header opens
 
 > Status: accepted; the profile's Permissions section replaced by
-> [ADR-0393](./0393-what-a-bot-may-do-to-other-bots-is-six-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
+> [ADR-0393](./0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
 > Date: 2026-12-21
 
 Drafted for the desktop's side of plan C of the Chat and Bots review.

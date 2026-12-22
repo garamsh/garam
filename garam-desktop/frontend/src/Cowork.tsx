@@ -16,6 +16,7 @@ import { PageTree } from "@garam/design/cowork/tree/page-tree";
 import { movedNotice } from "@garam/design/cowork/tree/moved";
 import { childrenOf } from "@garam/design/cowork/tree/tree";
 import { sendToDrawer } from "@garam/design/cowork/files/drawer-uploads";
+import { useUploads } from "@garam/design/cowork/files/upload";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -386,6 +387,17 @@ function SpaceCowork({
     myTodos.refresh();
   };
   useEffect(load, [load]);
+  // A file sent into a drawer is a new page, and the drawer may not be
+  // the one open: the pages are read as one is made, and again once the
+  // order of a batch is mended and its lines go.
+  const filed = useUploads(keptFor(core, space, owner).files).filter(
+    (s) => s.drawer && s.state === "done",
+  ).length;
+  const readAt = useRef(filed);
+  useEffect(() => {
+    if (filed !== readAt.current) load();
+    readAt.current = filed;
+  }, [filed, load]);
   // The person's own Cowork says when a bot or another screen writes it.
   useEffect(
     () =>

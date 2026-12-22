@@ -116,6 +116,10 @@ function fakePages(space: {
       version: n.version,
       ...(trashed(n) && { trashedAt: n.changedAt }),
       role: "manage",
+      // A file's body in a test stands for its bytes.
+      ...(n.type === NodeType.NodeFile && {
+        file: { type: "application/pdf", size: n.body?.length ?? 0 },
+      }),
     }) as StoredPage;
   const put = (next: CoworkNode) => {
     const before = find(next.id);
@@ -170,8 +174,16 @@ function fakePages(space: {
         .filter((n) => (inTrash ? trashed(n) : !hidden(n)))
         .map((n) => stored(n, false)),
     get: async (id) => stored(find(id)),
-    createDrawer: async () => {
-      throw new Error("The stub makes no drawer.");
+    createDrawer: async (after) => {
+      made += 1;
+      const n = coworkNode(`untitled-${made}`, NodeType.NodePage, {
+        id: `made-${made}`,
+        name: "",
+      });
+      space.nodes.push(n);
+      place(n.id, after);
+      sheets.set(n.id, { drawer: true, properties: [], views: [] } as Sheet);
+      return stored(find(n.id));
     },
     create: async (parent, after) => {
       made += 1;
@@ -269,10 +281,14 @@ function fakePages(space: {
       return write(id, { name: v.title, body: v.body ?? "" });
     },
     takeBack: async (id) => stored(find(id)),
-    queryView: async (id) =>
-      space.nodes
+    queryView: async (id, _, sort) => {
+      const inside = space.nodes
         .filter((n) => !hidden(n) && stored(n).parent === id)
-        .map((n) => stored(n, false)),
+        .map((n) => stored(n, false));
+      if (sort?.property !== "title") return inside;
+      const way = sort.direction === "ascending" ? 1 : -1;
+      return inside.sort((a, b) => way * a.title.localeCompare(b.title));
+    },
     watch: (_, changed) => {
       watchers.add(changed);
       return () => void watchers.delete(changed);

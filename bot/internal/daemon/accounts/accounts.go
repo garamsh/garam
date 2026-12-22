@@ -83,6 +83,13 @@ type meta struct {
 	// Pending is set on a made folder whose sign-in has not completed: the store does not list it, so
 	// no Bot is moved to an account that holds no login yet.
 	Pending bool `json:"pending,omitempty"`
+	// Adopted is set on an account that had a whole Claude Code folder before the login folders
+	// (Adopt), and Unmoved while that folder is not known to be set aside.
+	Adopted bool `json:"adopted,omitempty"`
+	Unmoved bool `json:"unmoved,omitempty"`
+	// Removed is set on an adopted account the person removed, whose earlier folder may still be there
+	// and is not adopted again.
+	Removed bool `json:"removed,omitempty"`
 }
 
 // Store is a place's Claude accounts. Its default account is the PC's own Claude Code configuration
@@ -90,7 +97,13 @@ type meta struct {
 // accounts folder (--claude-accounts-dir), each a configuration folder the person signs in to (bot
 // ADR 0077). WithClaude sets both; the accounts folder alone keeps accounts. Another engine has one
 // login, the PC's own folder its sandbox binds (bot ADR 0099), and no accounts here.
+//
+// WithLogins makes it keep the accounts of login folders instead (bot ADR 0109), of Claude Code and of
+// Codex: what it knows of an account is then in a folder of its own, no workspace being shown it, and
+// an account is there by that record whether or not it has a login folder yet.
 type Store struct {
+	// records and logins are WithLogins's folders, empty without it.
+	records, logins string
 	// claudeLogin is the PC's Claude Code folder, the default Claude account, empty where the place
 	// names none, and claudeDir the folder of the further ones, empty where the place keeps none.
 	claudeLogin, claudeDir string
@@ -116,8 +129,23 @@ func (s *Store) WithClaude(login, dir string) *Store {
 	return s
 }
 
-// Dir is the folder the further accounts of the harness are in, empty for a harness with none.
+// WithLogins makes the store keep the accounts of the login folders at logins, one at
+// <harness>/<account>, and what it knows of each at records. It answers the store.
+func (s *Store) WithLogins(records, logins string) *Store {
+	s.records, s.logins = records, logins
+
+	return s
+}
+
+// LoginFolders reports whether the accounts are of login folders (WithLogins).
+func (s *Store) LoginFolders() bool { return s.logins != "" }
+
+// Dir is the folder what the store knows of the harness's further accounts is in, empty for a harness
+// with none. Without WithLogins it is the folder their own folders are in.
 func (s *Store) Dir(harness string) string {
+	if s.LoginFolders() {
+		return filepath.Join(s.records, harness)
+	}
 	if harness == hostworkspace.ClaudeHarness {
 		return s.claudeDir
 	}
@@ -125,8 +153,13 @@ func (s *Store) Dir(harness string) string {
 	return ""
 }
 
-// Keeps reports whether the store keeps accounts of the harness: Claude, where WithClaude was given.
+// Keeps reports whether the store keeps accounts of the harness: Claude, where WithClaude was given,
+// and each engine with a login folder of an account, where WithLogins was.
 func (s *Store) Keeps(harness string) bool {
+	if s.LoginFolders() {
+		return hostworkspace.Profiles[harness].Account != nil
+	}
+
 	return harness == hostworkspace.ClaudeHarness && (s.claudeLogin != "" || s.claudeDir != "")
 }
 
@@ -138,9 +171,12 @@ func (s *Store) known(harness string) error {
 	return nil
 }
 
-// defaultAccount names the default Claude account, the PC's folder, which names no account, so it is
-// a fixed name.
+// defaultAccount names the default account of the harness, whose login names no account, so it is a
+// fixed name.
 func (s *Store) defaultAccount(harness string) (string, error) {
+	if s.LoginFolders() {
+		return harness + "/default", nil
+	}
 	if harness != hostworkspace.ClaudeHarness || s.claudeLogin == "" {
 		return "", ErrNotFound
 	}
@@ -212,24 +248,20 @@ func (s *Store) listLocked(harness string) ([]Account, error) {
 	if account, err := s.defaultAccount(harness); err == nil {
 		all = append(all, s.build(harness, DefaultID, "This PC's login", kindOf(account)))
 	}
-	entries, err := os.ReadDir(s.Dir(harness))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	ids, err := s.furtherIDs(harness)
+	if err != nil {
 		return nil, err
 	}
-	for _, e := range entries {
-		if !e.IsDir() || strings.Contains(e.Name(), ".") {
-			continue
-		}
-		account := "claude/" + e.Name()
-		m := s.readMeta(harness, e.Name())
-		if m.Pending {
+	for _, id := range ids {
+		m := s.readMeta(harness, id)
+		if m.Pending || m.Removed {
 			continue
 		}
 		label := m.Label
 		if label == "" {
-			label = "Account " + e.Name()[:4]
+			label = "Account " + id[:min(4, len(id))]
 		}
-		all = append(all, s.build(harness, e.Name(), label, kindOf(account)))
+		all = append(all, s.build(harness, id, label, KindSubscription))
 	}
 	order := s.readOrder(harness)
 	rank := func(a Account) int {
@@ -242,6 +274,26 @@ func (s *Store) listLocked(harness string) ([]Account, error) {
 	slices.SortStableFunc(all, func(a, b Account) int { return rank(a) - rank(b) })
 
 	return all, nil
+}
+
+// furtherIDs are the ids of the harness's further accounts, those not to be listed among them.
+func (s *Store) furtherIDs(harness string) ([]string, error) {
+	entries, err := os.ReadDir(s.Dir(harness))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	var ids []string
+	for _, e := range entries {
+		id, account := e.Name(), e.IsDir()
+		if s.LoginFolders() {
+			id, account = strings.CutSuffix(id, ".json")
+		}
+		if account && id != DefaultID && !strings.Contains(id, ".") {
+			ids = append(ids, id)
+		}
+	}
+
+	return ids, nil
 }
 
 func (s *Store) build(harness, id, label string, kind Kind) Account {
@@ -267,7 +319,8 @@ func (s *Store) List(harness string) ([]Account, error) {
 
 // Create makes the folder of a further Claude account, mode 0700, named by a random id with no dot, and
 // answers the account. The person signs in inside the folder with Claude Code's own login, so the
-// store writes nothing in it (bot ADR 0077 decision 2). The label is the person's and may be empty.
+// store writes nothing in it (bot ADR 0077 decision 2). An account of a login folder has none until
+// its sign-in makes it. The label is the person's and may be empty.
 func (s *Store) Create(label string) (Account, error) {
 	return s.create(label, false)
 }
@@ -299,22 +352,24 @@ func (s *Store) Complete(harness, id string) error {
 func (s *Store) create(label string, pending bool) (Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.claudeDir == "" {
+	if s.claudeDir == "" && !s.LoginFolders() {
 		return Account{}, fmt.Errorf("%w: the place keeps no folder of further Claude accounts", ErrNotFound)
 	}
 	if len(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
 		return Account{}, fmt.Errorf("%w: a label of at most %d characters on one line", ErrInvalid, maxLabel)
-	}
-	if err := os.MkdirAll(s.claudeDir, 0o700); err != nil {
-		return Account{}, err
 	}
 	raw := make([]byte, 6)
 	if _, err := rand.Read(raw); err != nil {
 		return Account{}, err
 	}
 	id := hex.EncodeToString(raw)
-	if err := os.Mkdir(filepath.Join(s.claudeDir, id), 0o700); err != nil {
-		return Account{}, err
+	if !s.LoginFolders() {
+		if err := os.MkdirAll(s.claudeDir, 0o700); err != nil {
+			return Account{}, err
+		}
+		if err := os.Mkdir(filepath.Join(s.claudeDir, id), 0o700); err != nil {
+			return Account{}, err
+		}
 	}
 	if err := s.writeMeta(hostworkspace.ClaudeHarness, id, meta{Label: label, State: StateReady, Made: true, Pending: pending}); err != nil {
 		return Account{}, err
@@ -337,12 +392,12 @@ func (s *Store) create(label string, pending bool) (Account, error) {
 
 // Folder is the Claude Code configuration folder of a Claude account: the PC's own for the default
 // account, and the account's folder of the accounts folder for any other. It answers ErrNotFound for
-// an account the place does not hold, and for a folder that is a link or not a folder, which no
+// an account the place does not hold or whose folder holds a login alone (WithLogins), and for a folder that is a link or not a folder, which no
 // sign-in is run in (bot ADR 0077).
 func (s *Store) Folder(harness, id string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if harness != hostworkspace.ClaudeHarness {
+	if harness != hostworkspace.ClaudeHarness || s.LoginFolders() {
 		return "", fmt.Errorf("%w: %q has no configuration folders", ErrNotFound, harness)
 	}
 	dir := s.claudeLogin
@@ -394,7 +449,8 @@ func (s *Store) SetOrder(harness string, ids []string) error {
 // Remove deletes an account and its login. The default account stays: it is the engine's own login.
 // A Claude folder the daemon did not create is the person's, with their sign-in in it, so Remove does
 // not delete it: it renames the folder to `<id>.kept`, which the store does not list, and leaves it
-// for the person (bot ADR 0077). A folder the daemon created is deleted.
+// for the person (bot ADR 0077). A folder the daemon created is deleted. What was set aside of an
+// account's earlier folder stays.
 func (s *Store) Remove(harness, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -407,18 +463,33 @@ func (s *Store) Remove(harness, id string) error {
 	if id == "" || id != filepath.Base(id) || strings.Contains(id, ".") {
 		return ErrNotFound
 	}
-	if _, err := os.Lstat(filepath.Join(s.Dir(harness), id)); err != nil {
+	ids, err := s.furtherIDs(harness)
+	if err != nil {
+		return err
+	}
+	m := s.readMeta(harness, id)
+	if !slices.Contains(ids, id) || m.Removed {
 		return ErrNotFound
 	}
 	dir := filepath.Join(s.Dir(harness), id)
-	if harness == hostworkspace.ClaudeHarness && !s.readMeta(harness, id).Made {
-		if err := os.Rename(dir, dir+".kept"); err != nil {
+	if s.LoginFolders() {
+		dir = filepath.Join(s.logins, harness, id)
+	}
+	if harness == hostworkspace.ClaudeHarness && !m.Made {
+		if err := os.Rename(dir, dir+".kept"); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 	} else if err := os.RemoveAll(dir); err != nil {
 		return err
 	}
-	_ = os.Remove(s.metaPath(harness, id))
+	if m.Adopted {
+		m.Removed = true
+		if err := s.writeMeta(harness, id, m); err != nil {
+			return err
+		}
+	} else {
+		_ = os.Remove(s.metaPath(harness, id))
+	}
 	if order := s.readOrder(harness); slices.Contains(order, id) {
 		raw, _ := json.Marshal(slices.DeleteFunc(order, func(o string) bool { return o == id }))
 		return os.WriteFile(s.orderPath(harness), raw, 0o600)

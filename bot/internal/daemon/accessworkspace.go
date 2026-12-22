@@ -123,16 +123,17 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 		if c.bot.Harness != "claude-code" {
 			spec.Labels[labelHarness] = c.bot.Harness
 		}
-		// The engine account the workspace's login is seeded from (bot ADR 0070). A Bot whose accounts
-		// all rest or were refused has no workspace until one resumes.
-		account, err := c.place.EngineAccount(c.name)
-		switch {
-		case errors.Is(err, ErrAuthExhausted):
-			return waiting(account.Message)
-		case err != nil:
+		account, err := loginAccount(c, t)
+		if err != nil {
 			return err
-		case account.ID != "":
-			spec.Labels[hostworkspace.LabelAccount] = account.ID
+		}
+		if account != "" {
+			spec.Labels[hostworkspace.LabelAccount] = account
+		}
+		if t.provider.Logins != nil {
+			if why := t.provider.Logins.Ready(t.name, c.name, c.bot.Harness, account); why != "" {
+				return waiting(why)
+			}
 		}
 	}
 	if s.tools != nil && caps.Sockets {
@@ -215,6 +216,32 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 		return providerError(err)
 	}
 	return s.writeWorkspace(w, c, t, ws)
+}
+
+// loginAccount is the engine account the Bot's workspace runs on (bot ADR 0070), empty for none. A Bot
+// whose accounts all rest or were refused waits, and has no workspace until one resumes. Where the
+// workspaces run on login folders a Bot on a model key has none, and one of an engine that keeps its
+// login among its conversations has the person's own (bot ADR 0109).
+func loginAccount(c caller, t target) (string, error) {
+	if t.provider.Logins != nil {
+		_, key, err := gatewayModel(c, t)
+		if err != nil {
+			return "", err
+		}
+		if key {
+			c.place.LeaveEngineAccount(c.name)
+			return "", nil
+		}
+		if t.provider.Logins.OwnLogin(c.bot.Harness) {
+			return hostworkspace.DefaultAccount, nil
+		}
+	}
+	account, err := c.place.EngineAccount(c.name)
+	if errors.Is(err, ErrAuthExhausted) {
+		return "", waiting(account.Message)
+	}
+
+	return account.ID, err
 }
 
 // remakeHeld judges the workspace the provider holds against the spec the Bot now declares and

@@ -47,6 +47,9 @@ type daemonConfig struct {
 	// The host folder of the further Claude accounts, one Claude Code configuration folder each,
 	// which the person signs in to (ADR 0077); it needs no userLoginDir.
 	claudeAccountsDir string
+	// The folder of the engine accounts' login folders, below the state folder, which turns the place to
+	// them (bot ADR 0109). No flag sets it: the place's sign-in does not run in them yet.
+	loginsDir string
 	// The folder of the PC's egress gateway, which the desktop app runs (bot ADR 0096 decision 5);
 	// at a PC, empty is egresssocket.DefaultDir().
 	egressGatewayDir string
@@ -288,7 +291,14 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 			return daemon.Options{}, err
 		}
 	}
-	if cfg.claudeAccountsDir != "" {
+	if cfg.loginsDir != "" {
+		opts.Accounts = accounts.Open(nil).WithLogins(daemon.AccountsDir(opts.StateDir), cfg.loginsDir)
+		if cfg.claudeAccountsDir != "" {
+			if err := opts.Accounts.Adopt(cfg.claudeAccountsDir); err != nil {
+				return daemon.Options{}, fmt.Errorf("take the Claude accounts over to login folders: %w", err)
+			}
+		}
+	} else if cfg.claudeAccountsDir != "" {
 		opts.Accounts = accounts.Open(nil).WithClaude(cfg.userLoginDir, cfg.claudeAccountsDir)
 		if opts.Accounts.Keeps(hostworkspace.ClaudeHarness) {
 			opts.ClaudeSigner = loginrun.NewClaude(loginrun.ClaudeConfig{Program: claudeProgram(cfg.sandbox.claudeCommand)})

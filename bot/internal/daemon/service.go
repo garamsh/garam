@@ -176,6 +176,9 @@ type Service interface {
 	// EngineAccount chooses the engine account the Bot's workspace is seeded from, and answers
 	// ErrAuthExhausted where none is usable (bot ADR 0070).
 	EngineAccount(name string) (EngineAccount, error)
+	// LeaveEngineAccount records that the Bot runs on no engine account but on a model key, so that a
+	// refusal its task meets is no account's.
+	LeaveEngineAccount(name string)
 	// SetEgressRemade records that the Bot's workspace was remade to change its egress, so its
 	// EgressNarrowed condition says so.
 	SetEgressRemade(name string)

@@ -84,6 +84,13 @@ func (s *service) EngineAccount(name string) (EngineAccount, error) {
 	return EngineAccount{ID: choice.ID}, nil
 }
 
+// LeaveEngineAccount forgets the account the Bot used.
+func (s *service) LeaveEngineAccount(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.using, name)
+}
+
 // renewedAccounts is the expired accounts of the Bot's engine that Claude Code reports signed in, in
 // the order the Bot would choose them. It asks only where the Bot has no other account to run on.
 func (s *service) renewedAccounts(name string) []string {

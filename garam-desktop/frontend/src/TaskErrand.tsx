@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import {
@@ -6,7 +7,7 @@ import {
   type Participant,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 
-import { type AssignBot, AssignMenu } from "./AssignMenu";
+import { type AssignBot, AssignMenu, Face } from "./AssignMenu";
 import { useT } from "./i18n";
 import { answeredInTime, type TaskCalls } from "./tasks";
 
@@ -50,7 +51,8 @@ const refusalKey = (error: unknown) => {
 };
 
 // An organization's task and the bot of the person's own that does it:
-// what stands of it, and the button that gives it or takes it back.
+// the button that gives it or takes it back, drawn in the task's head,
+// and under the task what stands of it.
 // Nothing is drawn where the server says nothing of errands.
 export function TaskErrand({
   calls,
@@ -58,7 +60,10 @@ export function TaskErrand({
   participants,
   newBot,
   changed,
+  buttonAt,
 }: {
+  // Where the button is drawn.
+  buttonAt: HTMLElement | null;
   calls: TaskCalls;
   task: document.Task;
   // This PC's participants, which say what engine its own bots run on.
@@ -119,7 +124,8 @@ export function TaskErrand({
       id: one.grn,
       name: one.name,
       face: here?.id,
-      line: t(here ? "errand.thisPC" : "errand.otherPC"),
+      // Where the PC's name goes, which garam does not tell yet.
+      line: "",
       status:
         one.status === "working" || one.status === "online"
           ? one.status
@@ -148,39 +154,45 @@ export function TaskErrand({
   const blocked = task.mayErrand !== "yes";
 
   if (!may && !errand) return null;
+  const holder = bots.find((bot) => bot.id === errand?.bot.id);
   return (
-    <div className="mb-4 flex shrink-0 flex-wrap items-center gap-3">
-      {may && held && (
-        <AssignMenu
-          // Where no more may be given, the bot that has it can still
-          // be taken back.
-          bots={
-            blocked ? bots.filter((bot) => bot.id === errand?.bot.id) : bots
-          }
-          given={errand?.bot.id}
-          blocked={blocked && !errand}
-          pick={(bot) => {
-            if (!busy) pick(bot);
-          }}
-          release={() => {
-            if (!busy) void act(() => calls.releaseErrand(space, task.page));
-          }}
-          newBot={newBot}
-          opened={read}
-        />
-      )}
+    <>
+      {may &&
+        held &&
+        buttonAt &&
+        createPortal(
+          <AssignMenu
+            // Where no more may be given, the bot that has it can still
+            // be taken back.
+            bots={
+              blocked ? bots.filter((bot) => bot.id === errand?.bot.id) : bots
+            }
+            given={errand?.bot.id}
+            blocked={blocked && !errand}
+            pick={(bot) => {
+              if (!busy) pick(bot);
+            }}
+            release={() => {
+              if (!busy) void act(() => calls.releaseErrand(space, task.page));
+            }}
+            newBot={newBot}
+            opened={read}
+          />,
+          buttonAt,
+        )}
       {errand && (
-        <span className="text-sm text-muted-foreground">
+        <p className="mt-3 flex shrink-0 items-center gap-2.5 text-sm text-muted-foreground">
+          {holder && <Face bot={holder} size={24} />}
           {t(`errand.state.${errand.state}` as "errand.state.given", {
             name: errand.bot.name,
           })}
-        </span>
+        </p>
       )}
       {problem && (
-        <span role="alert" className="text-xs text-destructive">
+        <p role="alert" className="mt-3 shrink-0 text-xs text-destructive">
           {t(problem)}
-        </span>
+        </p>
       )}
-    </div>
+    </>
   );
 }

@@ -185,7 +185,7 @@ function Row({
 }
 
 // A bot's face with its status on it.
-function Face({ bot, size }: { bot: AssignBot; size: number }) {
+export function Face({ bot, size }: { bot: AssignBot; size: number }) {
   const t = useT();
   return (
     <span className="relative shrink-0">

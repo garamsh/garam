@@ -152,8 +152,6 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "assign.noBot": "아직 내 봇이 없습니다",
   "assign.newBot": "봇 만들기",
   "assign.blocked": "이 조직에서는 내 봇에게 할당할 수 없습니다",
-  "errand.thisPC": "이 PC",
-  "errand.otherPC": "다른 PC",
   "errand.state.waiting": "{name} 봇이 켜지면 시작합니다",
   "errand.state.working": "{name} 봇이 대신 하는 중",
   "errand.state.asking": "{name} 봇의 질문",

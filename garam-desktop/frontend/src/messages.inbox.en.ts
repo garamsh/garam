@@ -153,8 +153,6 @@ export const inboxEn = {
   "assign.noBot": "You have no bot yet",
   "assign.newBot": "Create a bot",
   "assign.blocked": "You can’t give tasks to your bot in this organization",
-  "errand.thisPC": "This PC",
-  "errand.otherPC": "Another PC",
   "errand.state.waiting": "{name} starts when its PC is on",
   "errand.state.working": "{name} is doing it for you",
   "errand.state.asking": "{name} has a question",

@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import type * as core from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import {
   Kind,
   type Participant,
@@ -31,29 +31,29 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const task = (over: Partial<document.Task> = {}) =>
+const task = (over: Partial<core.Task> = {}) =>
   ({
     org: "acme",
     page: "p",
     last: { id: "m1" },
     mayErrand: "yes",
     ...over,
-  }) as document.Task;
+  }) as core.Task;
 
-const errand = (over: Partial<document.TaskErrand> = {}) =>
+const errand = (over: Partial<core.TaskErrand> = {}) =>
   ({
     id: "e1",
     bot: { id: "grn:loa", name: "loa", bot: true },
     owner: { id: "u-1", name: "Sam", bot: false },
     state: "working",
     ...over,
-  }) as document.TaskErrand;
+  }) as core.TaskErrand;
 
 const here = [
   { id: "naru", name: "naru", kind: Kind.KindBot, harness: "codex" },
 ] as Participant[];
 
-function show(of: document.Task, over: Partial<TaskCalls> = {}) {
+function show(of: core.Task, over: Partial<TaskCalls> = {}) {
   const calls: TaskCalls = {
     ...taskCalls,
     errandBots: vi.fn(async () => [
@@ -70,6 +70,7 @@ function show(of: document.Task, over: Partial<TaskCalls> = {}) {
       calls={calls}
       task={of}
       participants={here}
+      buttonAt={document.body}
       newBot={vi.fn()}
       changed={changed}
     />,
@@ -93,6 +94,7 @@ test.each([
 ])("draws nothing where the task %s", (_, of) => {
   const { container, calls } = show(of);
   expect(container.childElementCount).toBe(0);
+  expect(screen.queryByRole("button")).toBeNull();
   expect(calls.errandBots).not.toHaveBeenCalled();
 });
 
@@ -101,7 +103,7 @@ test("gives the task over its last move, and reads it again", async () => {
   await menu();
   // This PC's Codex bot takes no task yet, and stands last.
   expect(rows().map((row) => row.textContent)).toEqual([
-    "loaAnother PC",
+    "loa",
     "naruCodex bots can’t take this yet",
   ]);
   fireEvent.click(rows()[0]);
@@ -126,7 +128,7 @@ test("says what the bot is at, and takes the task back", async () => {
 test("still takes the task back where no more may be given", async () => {
   show(task({ mayErrand: "off", errand: errand() }));
   await menu();
-  expect(rows().map((row) => row.textContent)).toEqual(["loaAnother PC"]);
+  expect(rows().map((row) => row.textContent)).toEqual(["loa"]);
   expect(screen.getByText("Take it back")).toBeTruthy();
 });
 

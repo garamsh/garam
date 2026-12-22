@@ -353,6 +353,7 @@ export function TaskPane({
   const tasks = env.tasks;
   const { shown, read, failed } = useQuestions(core.tasks, task);
   const [replyAt, setReplyAt] = useState<HTMLDivElement | null>(null);
+  const [errandAt, setErrandAt] = useState<HTMLDivElement | null>(null);
   // What the page begins with, read again as the task moves.
   const [beginning, setBeginning] = useState("");
   const port = tasks?.port;
@@ -419,6 +420,8 @@ export function TaskPane({
             organization !== name && <OrgBadge name={organization} />
           }
         >
+          {/* The button that gives the task to a bot stands here. */}
+          <div ref={setErrandAt} className="contents" />
           {openCowork && (
             <Button
               variant="outline"
@@ -445,13 +448,6 @@ export function TaskPane({
             ))}
         </InboxDetailHead>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 py-9 max-md:px-4">
-          <TaskErrand
-            calls={core.tasks}
-            task={task}
-            participants={participants}
-            newBot={newBot}
-            changed={changed}
-          />
           {beginning && (
             <p className="mb-6 max-w-159 shrink-0 text-read wrap-anywhere whitespace-pre-line text-foreground/90">
               {beginning}
@@ -481,6 +477,14 @@ export function TaskPane({
               ))}
             </TaskFrame>
           </div>
+          <TaskErrand
+            calls={core.tasks}
+            task={task}
+            participants={participants}
+            newBot={newBot}
+            changed={changed}
+            buttonAt={errandAt}
+          />
           {problem && (
             <p role="alert" className="mt-3 text-xs text-destructive">
               {t(`cowork.task.task.failed.${problem}` as Word)}

@@ -37,12 +37,15 @@ jobs:
       prerelease: ${{ steps.version.outputs.prerelease }}
       make-latest: ${{ steps.version.outputs.make_latest }}
     steps:
+      # The whole history, for the tags `--marks` reads.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - run: tooling/record-runner-image.sh
 
-      # ADR-0157: until launch a release is `v0.1.0-dev.N`,
-      # `v0.1.0-rc.N` or `v0.1.0`, and a package's version is that tag
-      # without the `v`. The trigger admits every `v*`, so any other tag
+      # ADR-0399: a release is `v0.1.N`, `v0.1.N-dev.M` or
+      # `v0.1.N-rc.M`, and a package's version is that tag without the
+      # `v`. The trigger admits every `v*`, so any other tag
       # is refused by tooling/release-version.sh rather than published
       # under a name nothing can take back. The same script says how
       # the release is marked, so this file matches no tag itself. The
@@ -237,8 +240,8 @@ jobs:
   # release's notes to the run's summary and to the run's artifact
   # release-notes, the notes naming where `packages` put the files,
   # under garam/<version>/ of the release storage, and how the release
-  # is marked: a `-dev.N` or `-rc.N` release is a pre-release and not
-  # latest, and `v0.1.0` is the first one marked latest (ADR-0157). Both
+  # is marked: a `-dev.M` or `-rc.M` release is a pre-release and not
+  # latest, and the highest `v0.1.N` is latest (ADR-0399). Both
   # values come from tooling/release-version.sh. The job writes nothing
   # back to the repository, so it holds a read grant for the checkout
   # alone.

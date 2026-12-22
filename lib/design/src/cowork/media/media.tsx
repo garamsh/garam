@@ -1,67 +1,12 @@
-import { FileIcon, Undo2Icon } from "lucide-react";
+import { Undo2Icon } from "lucide-react";
 import { type PointerEvent, useRef, useState } from "react";
 
-import { block } from "../editor/blocks";
 import { useT } from "../env/env";
-import type { Block } from "../port/model";
 
 // The canvas's own size: strokes are kept in these units, so a canvas
 // draws the same at any width.
 const W = 640;
 const H = 240;
-
-// A picture small enough is kept with its line; a larger file keeps its
-// name and size, as the platform keeps the bytes in the file node.
-const KEEP_PICTURE = 400 * 1024;
-
-// The line a dropped file becomes, written by `by`.
-export async function fileBlock(file: File, by: string): Promise<Block> {
-  const data =
-    file.type.startsWith("image/") && file.size <= KEEP_PICTURE
-      ? await new Promise<string | undefined>((done) => {
-          const reader = new FileReader();
-          reader.onload = () => done(String(reader.result));
-          reader.onerror = () => done(undefined);
-          reader.readAsDataURL(file);
-        })
-      : undefined;
-  return block("file", by, undefined, {
-    file: { name: file.name, size: file.size, type: file.type, data },
-  });
-}
-
-const size = (bytes: number) =>
-  bytes < 1024
-    ? `${bytes} B`
-    : bytes < 1024 * 1024
-      ? `${Math.round(bytes / 1024)} KB`
-      : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-
-export function FileLine({ file }: { file: NonNullable<Block["file"]> }) {
-  if (file.data)
-    return (
-      <figure className="py-1">
-        {/* eslint-disable-next-line @next/next/no-img-element -- a picture kept with its line as a data URL, which next/image does not serve */}
-        <img
-          src={file.data}
-          alt={file.name}
-          className="max-h-80 max-w-full rounded-md"
-        />
-        <figcaption className="mt-1 text-xs text-muted-foreground">
-          {file.name} · {size(file.size)}
-        </figcaption>
-      </figure>
-    );
-  return (
-    <div className="flex h-10 items-center gap-2 rounded-md px-1 text-page">
-      <FileIcon className="size-4 shrink-0 text-muted-foreground" />
-      <span className="truncate">{file.name}</span>
-      <span className="shrink-0 text-sm text-muted-foreground">
-        {size(file.size)}
-      </span>
-    </div>
-  );
-}
 
 // A canvas drawn on with a pointer, a pen or a finger. Each stroke is
 // one change, so Ctrl+Z and the versions take it back like a word.

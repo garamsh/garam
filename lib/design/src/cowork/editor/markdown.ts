@@ -22,7 +22,7 @@ const LINE: [RegExp, BlockType, ((m: RegExpMatchArray) => Partial<Block>)?][] =
     [/^>\s([^]*)$/, "quote"],
   ];
 
-type Said = Pick<Block, "type" | "text" | "checked" | "ref">;
+type Said = Pick<Block, "type" | "text" | "checked" | "ref" | "file">;
 
 // What one line of the body, or one with line breaks in it, says.
 function readLine(markdown: string): Said {
@@ -30,6 +30,13 @@ function readLine(markdown: string): Said {
   if (/^---+$/.test(line.trim())) return { type: "divider", text: "" };
   const page = /^\[[^[\]\n]*\]\(node:([^()\s]+)\)$/.exec(line);
   if (page) return { type: "page", text: "", ref: page[1] };
+  const file = /^\[([^[\]\n]*)\]\(file:(pc:)?[^()\s]+\)$/.exec(line);
+  if (file)
+    return {
+      type: "file",
+      text: "",
+      file: { name: file[1], ...(file[2] && { onPC: true }) },
+    };
   const question = /^\[\]\(question:([^()\s]+)\)$/.exec(line);
   if (question) return { type: "question", text: "", ref: question[1] };
   if (/^<!-- bot .*-->$/.test(line)) return { type: "hidden", text: "" };
@@ -77,7 +84,8 @@ const saysSame = (b: Block, said: Said) =>
   b.type === said.type &&
   b.text === said.text &&
   !!b.checked === !!said.checked &&
-  b.ref === said.ref;
+  b.ref === said.ref &&
+  b.file?.name === said.file?.name;
 
 // A mark in the body is one line, and nothing in it ends it early.
 const inComment = (text: string) =>
@@ -135,8 +143,8 @@ function writeLine(
           ...(i === 0 ? [`|${r.map(() => " --- |").join("")}`] : []),
         ])
         .join("\n");
+    // Neither is made here, so one is only ever written as it was read.
     case "file":
-      return `[${b.file?.name ?? ""}](file:${b.id})`;
     case "hidden":
       return b.source?.markdown ?? "";
     default:

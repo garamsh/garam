@@ -1,7 +1,8 @@
 # ADR 0376: Each release tag publishes signed apt, dnf and pacman repositories under `garam/` on the release storage, built from what they list and checked before they are signed
 
 > Status: accepted; supersedes decision 3 of [ADR-0368](./0368-the-browser-targets-pin-is-made-from-a-version-file-in-the-repository-signed-by-each-release-tag-and-is-the-one-path-the-release-storage-overwrites.md) in part; decision 10
-> superseded in part by [ADR-0395](./0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
+> superseded in part by [ADR-0395](./0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md); decision 2
+> superseded in part by ADR-0399
 > Date: 2026-12-22
 
 Drafted for the package repositories the owner decided on 2026-12-21,

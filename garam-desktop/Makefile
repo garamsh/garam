@@ -19,20 +19,44 @@ include ../tooling/make/test-images.mk
 
 ci: system-deps format lint test build check-gen
 
+# The last two lines of packages are what the fileserve scenario runs
+# the web view with: a virtual display, a session bus of its own and the
+# decoders of the videos it plays.
+#
 # The packages Wails v3.1.0 links on Linux by default: GTK 4,
 # WebKitGTK 6.0 and libsoup 3 (build tag gtk3 selects GTK 3 and
 # WebKitGTK 4.1 instead, which the app does not use). On a runner the
-# gate installs what is missing; elsewhere it names it.
-SYSTEM_PACKAGES := build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev
+# gate installs what is missing. Elsewhere it names it, and stops only
+# where the core cannot be built: without the scenario's packages that
+# scenario skips.
+SYSTEM_PACKAGES := build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev \
+	xvfb dbus-daemon \
+	gstreamer1.0-plugins-good gstreamer1.0-libav
 PKG_CONFIG_MODULES := gtk4 webkitgtk-6.0 libsoup-3.0
+TEST_COMMANDS := Xvfb dbus-run-session
+TEST_PLUGINS := isomp4 matroska vpx
+# Any one of these decodes the scenario's H.264.
+H264_PLUGINS := libav openh264 nvcodec va
 
 system-deps:
-	@if pkg-config --exists $(PKG_CONFIG_MODULES); then \
-		echo 'system-deps: $(PKG_CONFIG_MODULES) found'; \
+	@missing=''; \
+	for c in $(TEST_COMMANDS); do command -v $$c >/dev/null || missing="$$missing $$c"; done; \
+	for p in $(TEST_PLUGINS); do \
+		find /usr/lib /usr/lib64 -path "*/gstreamer-1.0/libgst$$p.so" 2>/dev/null | grep -q . || missing="$$missing libgst$$p.so"; \
+	done; \
+	h264=''; for p in $(H264_PLUGINS); do \
+		find /usr/lib /usr/lib64 -path "*/gstreamer-1.0/libgst$$p.so" 2>/dev/null | grep -q . && h264=found; \
+	done; \
+	test -n "$$h264" || missing="$$missing an-H.264-decoder"; \
+	pkg-config --exists $(PKG_CONFIG_MODULES) || missing="$$missing $(PKG_CONFIG_MODULES)"; \
+	if test -z "$$missing"; then \
+		echo 'system-deps: all found'; \
 	elif test -n "$$CI"; then \
 		$(REPO_ROOT)/tooling/ci/apt-install.sh $(SYSTEM_PACKAGES) && echo 'system-deps: installed $(SYSTEM_PACKAGES)'; \
+	elif pkg-config --exists $(PKG_CONFIG_MODULES); then \
+		echo "system-deps: missing$$missing — the web view scenario skips; install $(SYSTEM_PACKAGES)"; \
 	else \
-		echo 'system-deps: pkg-config finds none of $(PKG_CONFIG_MODULES) — install $(SYSTEM_PACKAGES)'; exit 1; \
+		echo "system-deps: missing$$missing — install $(SYSTEM_PACKAGES)"; exit 1; \
 	fi
 
 format:

@@ -2,6 +2,7 @@ package cowork_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
@@ -288,4 +289,65 @@ func TestCompiledPage_AnswersInPagesAndGoesOnAfterTheLastRowChanged(t *testing.T
 
 	_, _, err = q.Page(rows, "not a cursor", 2)
 	assert.ErrorIs(t, err, cowork.ErrCursor)
+}
+
+func TestCompile_SortsByTheFactsOfAPageAndByNothingElse(t *testing.T) {
+	defs := cowork.Definitions(nil)
+	for _, id := range []cowork.PropertyID{cowork.SortChanged, cowork.SortSize, cowork.SortType} {
+		sort := []cowork.SortKey{{Property: id, Direction: cowork.Ascending}}
+		_, err := cowork.Query{Sort: sort}.Compile(defs, cowork.Context{})
+		require.NoError(t, err, id)
+		_, err = cowork.Query{Filter: []cowork.Condition{{Property: id, Operator: cowork.OperatorIsEmpty}}}.Compile(defs, cowork.Context{})
+		assert.ErrorIs(t, err, cowork.ErrFilter, id)
+		_, err = defs.Patch(nil, map[cowork.PropertyID]json.RawMessage{id: json.RawMessage(`1`)})
+		assert.ErrorIs(t, err, cowork.ErrProperty, id)
+		view := cowork.View{ID: "v", Name: "v", Layout: cowork.LayoutList, Query: cowork.Query{Sort: sort}}
+		assert.ErrorIs(t, view.Check(defs), cowork.ErrView, id)
+	}
+}
+
+func TestView_AListNeitherGroupsNorPlaces(t *testing.T) {
+	defs := cowork.Definitions(nil)
+	list := cowork.View{ID: "l", Name: "l", Layout: cowork.LayoutList}
+	require.NoError(t, list.Check(defs))
+	grouped, placed := list, list
+	grouped.GroupBy = cowork.PropertyStatus
+	placed.DateBy = cowork.PropertyWhen
+	assert.ErrorIs(t, grouped.Check(defs), cowork.ErrView)
+	assert.ErrorIs(t, placed.Check(defs), cowork.ErrView)
+}
+
+func TestPage_RowsUnderASecondApartAreEachReadOnce(t *testing.T) {
+	at := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	rows := make([]cowork.Row, 450)
+	for i := range rows {
+		rows[i] = cowork.Row{
+			ID:       fmt.Sprintf("p%03d", i),
+			Position: fmt.Sprintf("%03d", i),
+			Changed:  at.Add(time.Duration(len(rows)-i) * time.Millisecond),
+			Size:     int64(i % 3),
+			Type:     "image/png",
+		}
+	}
+	for _, id := range []cowork.PropertyID{cowork.SortChanged, cowork.SortSize, cowork.SortType} {
+		c, err := cowork.Query{Sort: []cowork.SortKey{{Property: id, Direction: cowork.Descending}}}.
+			Compile(cowork.Definitions(nil), cowork.Context{})
+		require.NoError(t, err)
+		sorted, seen, after := c.Apply(rows), map[string]int{}, ""
+		for {
+			page, next, err := c.Page(sorted, after, cowork.PageSize)
+			require.NoError(t, err)
+			for _, r := range page {
+				seen[r.ID]++
+			}
+			if next == "" {
+				break
+			}
+			after = next
+		}
+		require.Len(t, seen, len(rows), id)
+		for row, times := range seen {
+			require.Equal(t, 1, times, "%s by %s", row, id)
+		}
+	}
 }

@@ -1,0 +1,61 @@
+import { StatusFace } from "@garam/design/components/status-mark";
+import { Avatar, AvatarFallback } from "@garam/design/ui/avatar";
+
+import { HubAvatar } from "./HubAvatar";
+import { useT } from "./i18n";
+import type { Person, Teamwork } from "./useTeams";
+
+// A member or a bot with the mark of what they last reported; none
+// where they reported nothing.
+export function Face({ person, size }: { person: Person; size: 24 | 32 | 40 }) {
+  const t = useT();
+  const face = person.bot ? (
+    <span className="overflow-hidden rounded-full bg-muted">
+      <HubAvatar id={person.id} size={size} />
+    </span>
+  ) : (
+    <Avatar size={size === 24 ? "sm" : size === 32 ? "default" : "lg"}>
+      <AvatarFallback>{[...person.name][0]}</AvatarFallback>
+    </Avatar>
+  );
+  return (
+    <StatusFace
+      kind={person.bot ? "bot" : "person"}
+      status={person.status}
+      size={size}
+      label={person.status ? t(`team.status.${person.status}`) : ""}
+    >
+      {face}
+    </StatusFace>
+  );
+}
+
+// The first few faces of a team and how many more there are.
+export function Faces({
+  work,
+  members,
+  most,
+  size = 32,
+}: {
+  work: Teamwork;
+  members: string[];
+  most: number;
+  size?: 24 | 32 | 40;
+}) {
+  const t = useT();
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      {members.slice(0, most).map((id) => (
+        <Face key={id} person={work.person(id)} size={size} />
+      ))}
+      {members.length > most && (
+        <span className="text-xs whitespace-nowrap text-muted-foreground">
+          {t("team.more", { count: String(members.length - most) })}
+        </span>
+      )}
+      {members.length === 0 && (
+        <span className="text-xs text-muted-foreground">{t("team.empty")}</span>
+      )}
+    </span>
+  );
+}

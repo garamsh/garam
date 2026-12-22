@@ -61,6 +61,13 @@ type Store struct {
 	said map[string]*conversations
 	// purging is told of the pages a delete for good is about to take.
 	purging func(ctx context.Context, ids []string) error
+	// free answers the bytes the disk holding a folder has room for.
+	free func(dir string) (uint64, error)
+
+	// upMu guards uploads, the files on their way in, by upload ID. They
+	// last as long as the store: none survives a restart.
+	upMu    sync.Mutex
+	uploads map[string]*upload
 }
 
 var _ document.NodeStore = (*Store)(nil)
@@ -88,7 +95,11 @@ func open(ctx context.Context, root string, ring secret.Keyring, now func() time
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{root: root, now: now, vault: vault, unlink: os.Remove, pages: map[string]page.Page{}, said: map[string]*conversations{}}
+	s := &Store{
+		root: root, now: now, vault: vault, unlink: os.Remove,
+		pages: map[string]page.Page{}, said: map[string]*conversations{},
+		free: freeBytes, uploads: map[string]*upload{},
+	}
 	if before != nil {
 		before(s)
 	}
@@ -118,6 +129,9 @@ func (s *Store) loadCowork(ctx context.Context) error {
 	}
 	for _, p := range all {
 		s.pages[p.ID] = p
+	}
+	if err := s.sweepPieces(ctx); err != nil {
+		slog.WarnContext(ctx, "pieces no file uses were not all removed", "error", err)
 	}
 	for _, r := range []struct{ name, reserved string }{{document.MemoryPath, "memory"}, {document.TrashPath, "trash"}} {
 		if s.reservedID(r.reserved) != "" {

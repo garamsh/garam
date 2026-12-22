@@ -84,7 +84,7 @@ func TestSheetCheck_RefusesAViewThatDoesNotFitTheProperties(t *testing.T) {
 		{"a board grouped by nothing", cowork.View{ID: "b", Name: "B", Layout: cowork.LayoutBoard}},
 		{"a calendar placed by status", cowork.View{ID: "c", Name: "C", Layout: cowork.LayoutCalendar, DateBy: cowork.PropertyStatus}},
 		{"a table grouped", cowork.View{ID: "t", Name: "T", Layout: cowork.LayoutTable, GroupBy: cowork.PropertyStatus}},
-		{"a list", cowork.View{ID: "l", Name: "L", Layout: "list"}},
+		{"a layout there is none of", cowork.View{ID: "g", Name: "G", Layout: "gallery"}},
 		{"hiding an unknown property", cowork.View{ID: "t", Name: "T", Layout: cowork.LayoutTable, Hidden: []cowork.PropertyID{"gone"}}},
 		{"a filter on an unknown property", cowork.View{ID: "t", Name: "T", Layout: cowork.LayoutTable,
 			Query: cowork.Query{Filter: []cowork.Condition{{Property: "gone", Operator: cowork.OperatorIsEmpty}}}}},
@@ -170,4 +170,63 @@ func TestFitKeepsATasksOwnValuesUnderAnySheet(t *testing.T) {
 	for _, sheet := range []*cowork.Sheet{nil, {Properties: []cowork.Definition{{ID: "other", Name: "other", Kind: cowork.KindText}}}} {
 		assert.Equal(t, held, cowork.Definitions(sheet).Fit(held))
 	}
+}
+
+func TestSheetKeep_AWriteWithoutTheMarkLeavesIt(t *testing.T) {
+	cur := cowork.NewDrawer()
+	require.True(t, cowork.NewSheet().Keep(&cur).Marked())
+	off := false
+	cleared := cowork.NewSheet()
+	cleared.Drawer = &off
+	require.False(t, cleared.Keep(&cur).Marked())
+	require.Nil(t, cowork.NewSheet().Keep(nil).Drawer)
+}
+
+func TestIsDrawer_OnlyAMarkedPageAtTheTop(t *testing.T) {
+	drawer, plain := cowork.NewDrawer(), cowork.NewSheet()
+	require.True(t, cowork.IsDrawer(cowork.PageKindPage, "", &drawer))
+	require.False(t, cowork.IsDrawer(cowork.PageKindPage, "p", &drawer))
+	require.False(t, cowork.IsDrawer(cowork.PageKindFile, "", &drawer))
+	require.False(t, cowork.IsDrawer(cowork.PageKindPage, "", &plain))
+	require.False(t, cowork.IsDrawer(cowork.PageKindPage, "", nil))
+	require.NoError(t, drawer.Check(nil))
+}
+
+func TestCheckDrawer_RefusesMarkingWhatMayNotBeOne(t *testing.T) {
+	drawer, plain := cowork.NewDrawer(), cowork.NewSheet()
+	require.NoError(t, cowork.CheckDrawer(cowork.PageKindPage, "", "", drawer, &plain))
+	require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindPage, "p", "", drawer, &plain), cowork.ErrDrawer)
+	require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindFile, "", "", drawer, nil), cowork.ErrDrawer)
+	require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindPage, "", ".memory", drawer, nil), cowork.ErrDrawer)
+	require.NoError(t, cowork.CheckDrawer(cowork.PageKindPage, "p", "", drawer, &drawer),
+		"a drawer moved under a page keeps its mark")
+	require.NoError(t, cowork.CheckDrawer(cowork.PageKindFile, "p", "", plain, nil))
+}
+
+func TestSheetAddList_AStandingPageMadeADrawerGetsAListFirst(t *testing.T) {
+	marked := true
+	plain := cowork.NewSheet()
+	made := cowork.NewSheet()
+	made.Drawer = &marked
+
+	got := made.AddList(&plain)
+	require.Equal(t, cowork.LayoutList, got.Views[0].Layout)
+	require.Len(t, got.Views, len(plain.Views)+1)
+	require.NoError(t, got.Check(&plain))
+	require.Equal(t, cowork.LayoutTable, made.Views[0].Layout, "the sheet written is not changed")
+	require.Equal(t, got, made.AddList(nil), "a page without a sheet gets one too")
+
+	require.Equal(t, plain, plain.AddList(nil))
+	require.Equal(t, made, made.AddList(&got), "a list removed from a drawer stays removed")
+}
+
+func TestSheetAddList_KeepsAListAndTakesAFreeID(t *testing.T) {
+	marked := true
+	sheet := cowork.Sheet{Drawer: &marked, Views: []cowork.View{{ID: "mine", Name: "mine", Layout: cowork.LayoutList}}}
+	require.Equal(t, sheet, sheet.AddList(nil))
+
+	sheet.Views = []cowork.View{{ID: "list", Name: "list", Layout: cowork.LayoutTable}}
+	got := sheet.AddList(nil)
+	require.Equal(t, "list2", got.Views[0].ID)
+	require.NoError(t, got.Check(nil))
 }

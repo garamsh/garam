@@ -77,19 +77,18 @@ export function useHeldCount(
 // Sent as an open chat is read, so the mark beside Chat is read again.
 export const CHAT_READ = "garam:chat-read";
 
-// How many chats the owner has not read, among the bots named or among
-// all of them.
+// How many chat messages the owner has not read, in every chat.
 export function useUnreadChats(
   core: Pick<HubCore, "conversations">,
-  among: ReadonlySet<string> | undefined,
   shown: string | undefined,
 ) {
   const read = useCallback(
     async () =>
-      (await answeredInTime(core.conversations(OWNER)))
-        .filter((one) => !among || among.has(one.with))
-        .reduce((sum, one) => sum + one.unread, 0),
-    [core, among],
+      (await answeredInTime(core.conversations(OWNER))).reduce(
+        (sum, one) => sum + one.unread,
+        0,
+      ),
+    [core],
   );
   return useMenuCount(read, shown, CHAT_READ);
 }

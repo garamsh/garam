@@ -54,7 +54,6 @@ export const coworkEn = {
   "cowork.purgeAsk": "Delete {name} for good?",
   "cowork.purgeDetail":
     "It and what it holds are deleted with their history. This cannot be undone.",
-  "cowork.fileOf": "{type}, {size}",
   "cowork.noFile": "No file yet",
   "cowork.readFailed": "Couldn’t read the Cowork: {reason}",
   "cowork.writeFailed": "Couldn’t change the Cowork: {reason}",

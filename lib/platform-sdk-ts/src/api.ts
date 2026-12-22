@@ -3988,7 +3988,7 @@ export interface paths {
         put?: never;
         /**
          * Make a page in the organization's Cowork. Requires `iam:document.write` on its parent.
-         * @description The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar. A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
+         * @description The caller is its author. It goes under `parent`, the top where absent, after the sibling `after` names, first where absent. A page without a body starts with its parent's template. Its values follow the properties its parent's sheet defines beside the built-in ones, each checked by its kind (400 `cowork.property`); its own sheet starts with no properties and a table, a board and a calendar, and with `drawer` a list before them (400 `cowork.drawer` under a `parent` or with another `kind`, ADR-0388). A page holds at most 5,000 children (409 `cowork.page_full`), nothing is made in the bots' memory here, and the organization's Cowork holds at most 1 GiB (ADR-0356, ADR-0363).
          */
         post: operations["createCoworkPage"];
         delete?: never;
@@ -4095,7 +4095,7 @@ export interface paths {
         get?: never;
         /**
          * Replace the sheet a page's children follow. Requires `iam:document.write`.
-         * @description Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363).
+         * @description Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is. Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
          */
         put: operations["changeCoworkPageSheet"];
         post?: never;
@@ -4295,7 +4295,7 @@ export interface paths {
         get?: never;
         /**
          * Keep a file in a page of kind file. Requires `iam:document.write`.
-         * @description The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from the page's title. A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363). It takes a place as a part of `putCoworkUploadPart` does, and past a share is 429 `cowork.pieces_held` with `Retry-After`.
+         * @description The body is the file's bytes, at most 8 MiB (413 above it); it replaces the file the page held and is a version. Its media type is read from its bytes and, for text, the page's title (ADR-0387). A page of another kind is refused with 400 `cowork.not_file`, and a file written over a version that is not the latest is 409 (ADR-0363). It takes a place as a part of `putCoworkUploadPart` does, and past a share is 429 `cowork.pieces_held` with `Retry-After`.
          */
         put: operations["putCoworkPageFile"];
         post?: never;
@@ -9113,14 +9113,14 @@ export interface components {
         };
         /** @enum {string} */
         CoworkSortDirection: "ascending" | "descending";
-        /** @description One property a sort orders by: a status and a select in their order, the rest by value. A page without a value comes last either way; people and a relation do not order. */
+        /** @description One property a sort orders by: a status and a select in their order, the rest by value. A page without a value comes last either way; people and a relation do not order. Beside a property's ID, a sort may name `.changed`, `.size` or `.type`: when the page last changed, a file's size or else the page's, and a file's media type or else the page's kind. A filter, a written value and a sheet's view that name one are refused (ADR-0388). */
         CoworkSortKey: {
             property: string;
             direction: components["schemas"]["CoworkSortDirection"];
         };
         /** @enum {string} */
-        CoworkViewLayout: "table" | "board" | "calendar";
-        /** @description One way a page shows its children. A board groups by a status or select property and a calendar places by a date property; a table does neither (ADR-0356 decision 4). */
+        CoworkViewLayout: "table" | "board" | "calendar" | "list";
+        /** @description One way a page shows its children. A board groups by a status or select property and a calendar places by a date property; a table and a list do neither (ADR-0356 decision 4, ADR-0388). */
         CoworkPageView: {
             id: string;
             name: string;
@@ -9139,6 +9139,8 @@ export interface components {
             views: components["schemas"]["CoworkPageView"][];
             /** @description The body a new child starts with. */
             template?: string;
+            /** @description Marks the page a drawer, which a page at the top is drawn as (ADR-0388). A sheet written without the field leaves the mark as it is; `false` clears it. */
+            drawer?: boolean;
         };
         /** @description A registered bot's run on a page assigned to it. */
         CoworkRun: {
@@ -9218,6 +9220,8 @@ export interface components {
             title?: string;
             body?: string;
             properties?: components["schemas"]["CoworkPropertyValues"];
+            /** @description Makes the page a drawer: its sheet is marked and has a list as its first view. Refused with 400 `cowork.drawer` under a `parent` or with a `kind` other than `page` (ADR-0388). */
+            drawer?: boolean;
         };
         CoworkPageChange: {
             /** @description The version the change was written over. */
@@ -9927,6 +9931,8 @@ export interface components {
         questionId: string;
         /** @description Leaves out each task and every page under one, as a tree drawn beside the pages does. garam decides which they are, and the bound of the list counts what is left (ADR-0377). */
         withoutTasks: boolean;
+        /** @description Leaves out each file under a page and every page under such a file. A file at the top stays. garam decides which they are, and the bound of the list counts what is left (ADR-0388). */
+        withoutFiles: boolean;
         /** @description An upload's identifier. */
         coworkUpload: string;
         /** @description A Cowork page's identifier. */
@@ -17865,6 +17871,8 @@ export interface operations {
             query?: {
                 /** @description Leaves out each task and every page under one, as a tree drawn beside the pages does. garam decides which they are, and the bound of the list counts what is left (ADR-0377). */
                 withoutTasks?: components["parameters"]["withoutTasks"];
+                /** @description Leaves out each file under a page and every page under such a file. A file at the top stays. garam decides which they are, and the bound of the list counts what is left (ADR-0388). */
+                withoutFiles?: components["parameters"]["withoutFiles"];
                 /** @description The ID of the page whose children are listed. */
                 parent?: string;
                 /** @description List the trash rather than a page's children. */
@@ -18675,6 +18683,8 @@ export interface operations {
             query?: {
                 /** @description Leaves out each task and every page under one, as a tree drawn beside the pages does. garam decides which they are, and the bound of the list counts what is left (ADR-0377). */
                 withoutTasks?: components["parameters"]["withoutTasks"];
+                /** @description Leaves out each file under a page and every page under such a file. A file at the top stays. garam decides which they are, and the bound of the list counts what is left (ADR-0388). */
+                withoutFiles?: components["parameters"]["withoutFiles"];
             };
             header?: never;
             path: {

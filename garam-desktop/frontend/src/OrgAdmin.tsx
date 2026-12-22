@@ -11,6 +11,7 @@ import { Members } from "./Members";
 import type { Word } from "./messages.en";
 import { accessLine, OrgAccess } from "./OrgAccess";
 import type { AccessRead } from "./OrgAccess";
+import { OProducts } from "./OProducts";
 import { OrgHere } from "./OrgHere";
 import { OrgInvitations } from "./OrgInvitations";
 import { OrgRequests } from "./OrgRequests";
@@ -25,6 +26,7 @@ export const SECTIONS = {
   members: "settings.members",
   groups: "settings.groups",
   bots: "admin.bots",
+  products: "menu.products",
   requests: "admin.requests",
   access: "admin.access",
   settings: "admin.settings",
@@ -38,8 +40,9 @@ export const ADMIN_SECTIONS = Object.keys(SECTIONS) as AdminSection[];
 
 // What an organization's owner or administrator sees of it: an
 // overview, its members and groups, the bots and clusters it holds, and
-// the rules and settings of the organization (ADR-0269). Products are
-// the Products screen's, which the menu opens.
+// its products, and the rules and settings of the organization
+// (ADR-0269, ADR-0398). Who administers nothing is shown the products
+// alone, which App opens in this screen's place.
 export function OrgAdmin({
   core,
   org,
@@ -97,6 +100,7 @@ export function OrgAdmin({
         )}
         {section === "groups" && <Groups core={core} />}
         {section === "bots" && <Computers core={core} org={org.id} />}
+        {section === "products" && <OProducts core={core} org={org.id} />}
         {section === "requests" && <OrgRequests core={core} org={org.id} />}
         {section === "access" && (
           <OrgAccess core={core} org={org.id} opened={opened} />

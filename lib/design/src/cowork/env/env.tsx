@@ -4,6 +4,8 @@ import { BotAvatar } from "../../components/bot-avatar";
 import type { BotLook } from "../../lib/bot-look";
 import { cn } from "../../lib/utils";
 import type { Marks } from "../editor/format-bubble";
+import type { FilePort } from "../files/port";
+import type { Renderer } from "../files/registry";
 import type { CommentWord } from "../comments/words";
 import { DEFAULT_DESIGN, type Design } from "./design";
 import type { BlockType, Role } from "../port/model";
@@ -64,9 +66,13 @@ interface ScreenEnv {
   // The kinds of line the app cannot keep. Every kind is offered unless
   // it is named here, so an app must name each one it cannot save: a
   // line it leaves out is written, shown as saved and lost. The menu
-  // does not offer them, and with "file" a dropped or pasted file is
-  // not taken.
+  // does not offer them.
   omit?: BlockType[];
+  // The app's files (ADR-0387); without them a dropped or pasted file is
+  // not taken.
+  files?: FilePort;
+  // What draws a file by its type; the package's own where unset.
+  renderers?: readonly Renderer[];
   // The roles a grant may hold, where the app keeps fewer than four.
   shareRoles?: readonly Role[];
   // Opens an address outside the app, where the app cannot open a tab

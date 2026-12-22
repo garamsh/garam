@@ -240,18 +240,21 @@ func TestBotComments_ReadsAPageAndItsInboxAsQuotedMaterial(t *testing.T) {
 	}
 }
 
-// TestBotComments_AsksForMessageSendOnlyToMentionAnother holds the
-// scope of each write, and that a bot refused iam:message.send still
-// replies where it mentions nobody.
-func TestBotComments_AsksForMessageSendOnlyToMentionAnother(t *testing.T) {
+// TestBotComments_AsksForWhatTheServerDecidesEachWriteBy holds the
+// scope of each write: to read as well where the server's answer tells
+// what the page says, and to send only to mention another. A bot refused
+// iam:message.send still replies where it mentions nobody.
+func TestBotComments_AsksForWhatTheServerDecidesEachWriteBy(t *testing.T) {
 	comment, both := "iam:document.comment", "iam:document.comment iam:message.send"
+	read := "iam:document.comment iam:document.read"
 	for name, c := range map[string]struct{ tool, arguments, scope string }{
 		"a reply":                  {bottool.CommentOnPage, `{"page":"p","thread":"c1","text":"Yes."}`, comment},
 		"a mention of itself":      {bottool.CommentOnPage, `{"page":"p","text":"[@me](person:` + keeperGRN + `)"}`, comment},
 		"a mention of another":     {bottool.CommentOnPage, `{"page":"p","text":"[@Lee](person:` + leeGRN + `)"}`, both},
 		"one of who wrote there":   {bottool.CommentOnPage, `{"page":"p","thread":"c1","text":"[@Kim](person:` + kimGRN + `)"}`, both},
-		"resolving a conversation": {bottool.ResolveConversation, `{"page":"p","thread":"c1"}`, comment},
-		"reopening one":            {bottool.ResolveConversation, `{"page":"p","thread":"c1","reopen":true}`, comment},
+		"resolving a conversation": {bottool.ResolveConversation, `{"page":"p","thread":"c1"}`, read},
+		"reopening one":            {bottool.ResolveConversation, `{"page":"p","thread":"c1","reopen":true}`, read},
+		"a comment on words":       {bottool.CommentOnPage, `{"page":"p","text":"x","quote":"Ship it","block":"7:1"}`, read},
 	} {
 		t.Run(name, func(t *testing.T) {
 			do, g, _, _ := keeperTools(t)

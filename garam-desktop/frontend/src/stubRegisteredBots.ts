@@ -12,6 +12,8 @@ export const registrationOf = (over: Partial<Registration>): Registration => ({
   bot: "",
   createdAt: "2026-12-13T10:00:00Z",
   endedAt: "0001-01-01T00:00:00Z",
+  ai: { engine: "", company: "", model: "" },
+  aiToldAt: "0001-01-01T00:00:00Z",
   isolation: "on_this_pc",
   workspaceKind: "",
   disconnected: false,

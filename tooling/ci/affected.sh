@@ -14,9 +14,14 @@
 # AFFECTED_EVERY, when set, selects every module with it as the reason:
 # a promotion into the branch releases are cut from runs them all.
 # AFFECTED_OUTPUT, when set, names a file the selection is appended to
-# as `ci=` and `suites=` lines, each a JSON list of the selected
-# modules defining that verb, and a `package=` line, true or false, in
-# the form GitHub Actions reads from $GITHUB_OUTPUT.
+# as a `ci=` line, a JSON list of the jobs that run the selected modules'
+# gates, each the modules of one job apart by a space, and a `package=`
+# line, true or false, in the form GitHub Actions reads from
+# $GITHUB_OUTPUT.
+#
+# A module AFFECTED_OWN_JOB names has a job of its own, and the others
+# share one: setting a runner up takes longer than most of their gates,
+# and each job waits for a runner of its own.
 #
 # `package` says whether the package jobs have to run (ADR-0392). They
 # run unless every changed file is one known to reach no package:
@@ -44,6 +49,8 @@ test -f "$table" || { echo "affected: $table not found — run from the reposito
 WORKSPACE_EXCLUDE='bot bot/api bot/operator'
 BOT_API=github.com/garamsh/garam/bot/api
 
+own_job=${AFFECTED_OWN_JOB:-garam-desktop}
+
 fail() { echo "affected: $*" >&2; exit 1; }
 
 # The table, comments dropped: one "module dep dep" line each.
@@ -56,6 +63,9 @@ listed() { printf '%s\n' "$modules" | grep -qxF "$1"; }
 
 for m in $modules; do
 	test -f "$m/Makefile" || fail "$table lists $m, and $m/Makefile does not exist"
+done
+for m in $own_job; do
+	listed "$m" || fail "AFFECTED_OWN_JOB names $m, and $table lists no such module"
 done
 for dep in $(printf '%s\n' "$rows" | awk '{for (i = 2; i <= NF; i++) print $i}'); do
 	listed "$dep" || fail "$table names $dep as a dependency, and lists no such module"
@@ -190,14 +200,18 @@ fi
 
 n="$(printf '%s' "$selected" | grep -c '' || true)"
 echo "affected: $n of $count modules"
-ci='' suites=''
+ci='' shared=''
 for m in $modules; do
 	is_selected "$m" || continue
 	reason="$(printf '%s' "$selected" | awk -F "$tab" -v m="$m" '$1 == m {print $2}')"
 	echo "  $m: $reason"
-	grep -q '^ci:' "$m/Makefile" && ci="$ci,\"$m\""
-	grep -q '^suites:' "$m/Makefile" && suites="$suites,\"$m\""
+	grep -q '^ci:' "$m/Makefile" || continue
+	case " $own_job " in
+	*" $m "*) ci="$ci,\"$m\"" ;;
+	*) shared="$shared $m" ;;
+	esac
 done
+test -z "$shared" || ci="$ci,\"${shared# }\""
 
 packaged=false
 if test -n "$package"; then
@@ -208,6 +222,6 @@ else
 fi
 
 if test -n "${AFFECTED_OUTPUT:-}"; then
-	printf 'ci=[%s]\nsuites=[%s]\npackage=%s\n' "${ci#,}" "${suites#,}" "$packaged" >> "$AFFECTED_OUTPUT"
-	echo "affected: ci=[${ci#,}] suites=[${suites#,}] written to $AFFECTED_OUTPUT"
+	printf 'ci=[%s]\npackage=%s\n' "${ci#,}" "$packaged" >> "$AFFECTED_OUTPUT"
+	echo "affected: ci=[${ci#,}] written to $AFFECTED_OUTPUT"
 fi

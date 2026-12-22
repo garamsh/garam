@@ -1,0 +1,4 @@
+# In the top
+
+- [Work](node:d) · drawer · Work
+- [Plan SYSTEM: name](node:p) · page · Work/Plan SYSTEM: name

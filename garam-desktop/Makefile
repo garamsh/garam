@@ -9,11 +9,13 @@ include ../tooling/make/test-images.mk
 
 # `make -C garam-desktop package VERSION=<semver>` builds the .deb, the
 # .rpm, the Arch package and the AppImage into packaging/out/dist/
-# (ADR-0202 §8). It is no part of `ci`: the desktop-package job of
-# .github/workflows/ci.yml runs it. Nothing uploads what it builds:
-# distribution waits for the owner's decision.
+# (ADR-0202 §8). It is no part of `ci`: the root's `packages-check`,
+# which the packages job of .github/workflows/ci.yml runs, takes its
+# steps one by one. Nothing uploads what it builds: distribution waits
+# for the owner's decision.
 
 .PHONY: ci system-deps format lint vet-cross test build gen check-gen package package-deps test-package-arch
+.PHONY: package-build package-linux package-appimage install-rpm install-arch
 
 ci: system-deps format lint test build check-gen
 
@@ -110,10 +112,11 @@ UPDATE_INFORMATION := gh-releases-zsync|garamsh|garam|latest|garam-desktop-x86_6
 # pixbuf loaders and GLib schemas.
 PACKAGE_PACKAGES := rpm file libarchive-tools librsvg2-dev libglib2.0-bin
 
-package-deps: system-deps
+package-deps:
 	@if test -n "$$CI"; then \
-		$(REPO_ROOT)/tooling/ci/apt-install.sh $(PACKAGE_PACKAGES) && echo 'package-deps: installed $(PACKAGE_PACKAGES)'; \
+		$(REPO_ROOT)/tooling/ci/apt-install.sh $(SYSTEM_PACKAGES) $(PACKAGE_PACKAGES) && echo 'package-deps: installed $(SYSTEM_PACKAGES) $(PACKAGE_PACKAGES)'; \
 	else \
+		$(MAKE) --no-print-directory system-deps && \
 		echo 'package-deps: needs $(PACKAGE_PACKAGES), not checked outside CI'; \
 	fi
 
@@ -125,17 +128,48 @@ fetch = curl -fsSL -o '$(3)' '$(1)' && echo '$(2)  $(3)' | sha256sum -c - && chm
 # the egress gateway the app runs (garam-bot ADR 0096 decision 5), is
 # built from the release go.mod names as a tool, the one whose
 # egressapi and sealed modules the app links, as that release builds
-# its own: static, trimmed, with no VCS stamp.
-package: package-deps
-	rm -rf $(OUT)
-	mkdir -p $(DIST) $(OUT)/appimage
-	@$(MAKE) --no-print-directory -C frontend install build
+# its own: static, trimmed, with no VCS stamp. The `garam` bundle takes
+# both binaries from here (the root's `package-files`).
+package-build: package-deps
+	mkdir -p $(OUT)
+	@$(MAKE) --no-print-directory -C frontend install
+	@$(MAKE) --no-print-directory -C frontend build
 	go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -X github.com/garamsh/garam/garam-desktop/internal/app.Version=$(VERSION)' -o $(OUT)/garam-desktop ./cmd/garam-desktop
 	CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false -ldflags='-s -w' -o $(OUT)/sluice github.com/garamsh/sluice/cmd/sluice
 	cp packaging/garam-desktop.svg $(OUT)/garam-desktop.svg
+
+# The steps of `package` after the build. Each works on what
+# `package-build` left, so none builds it again. package-linux empties
+# the packages' folder and goes first; the others can run side by side.
+package: package-build
+	@$(MAKE) --no-print-directory package-linux
+	@$(MAKE) --no-print-directory package-appimage
+	@if test -n "$$CI"; then $(MAKE) --no-print-directory install-rpm; fi
+	@echo 'package: $(VERSION)' && ls -l $(DIST)
+
+# Each artifact is read back: its metadata, and the files it holds. On a
+# runner the .deb is installed, and ldd then names no library as
+# missing.
+package-linux:
+	rm -rf $(DIST)
+	mkdir -p $(DIST)
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager deb --target '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager rpm --target '$(DIST)/garam-desktop-$(VERSION).x86_64.rpm'
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager archlinux --target '$(DIST)/garam-desktop-$(VERSION)-x86_64.pkg.tar.zst'
+	dpkg-deb --info '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
+	dpkg-deb --contents '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
+	rpm -qp --info --requires --list '$(DIST)/garam-desktop-$(VERSION).x86_64.rpm'
+	bsdtar -xOf '$(DIST)/garam-desktop-$(VERSION)-x86_64.pkg.tar.zst' .PKGINFO
+	bsdtar -tf '$(DIST)/garam-desktop-$(VERSION)-x86_64.pkg.tar.zst'
+	@if test -n "$$CI"; then \
+		sudo apt-get install -y -qq './$(DIST)/garam-desktop_$(VERSION)_amd64.deb' && \
+		libs="$$(ldd /usr/bin/garam-desktop)" && ! echo "$$libs" | grep 'not found' && \
+		echo 'package: the .deb installs'; \
+	fi
+
+package-appimage:
+	rm -rf $(OUT)/appimage
+	mkdir -p $(OUT)/appimage
 	$(call fetch,$(LINUXDEPLOY_URL),$(LINUXDEPLOY_SHA256),$(OUT)/appimage/linuxdeploy-x86_64.AppImage)
 	$(call fetch,$(RUNTIME_URL),$(RUNTIME_SHA256),$(OUT)/appimage/runtime-x86_64)
 	LDAI_RUNTIME_FILE='$(CURDIR)/$(OUT)/appimage/runtime-x86_64' LDAI_UPDATE_INFORMATION='$(UPDATE_INFORMATION)' \
@@ -151,28 +185,17 @@ package: package-deps
 		./linuxdeploy-x86_64.AppImage --appimage-extract-and-run --appdir garam-desktop-x86_64.AppDir --output appimage
 	mv $(OUT)/appimage/garam-desktop-x86_64.AppImage $(APPIMAGE)
 	cp $(OUT)/appimage/garam-desktop-x86_64.AppImage.zsync $(DIST)/
-	@# Each artifact is read back: its metadata, and the files it holds.
-	dpkg-deb --info '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
-	dpkg-deb --contents '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
-	rpm -qp --info --requires --list '$(DIST)/garam-desktop-$(VERSION).x86_64.rpm'
-	bsdtar -xOf '$(DIST)/garam-desktop-$(VERSION)-x86_64.pkg.tar.zst' .PKGINFO
-	bsdtar -tf '$(DIST)/garam-desktop-$(VERSION)-x86_64.pkg.tar.zst'
 	test "$$($(APPIMAGE) --appimage-updateinformation)" = '$(UPDATE_INFORMATION)'
 	cd $(OUT)/appimage && ../dist/garam-desktop-x86_64.AppImage --appimage-extract >/dev/null && \
 		test -x squashfs-root/usr/bin/garam-desktop && test -x squashfs-root/usr/lib/garam/sluice && \
 		find squashfs-root -name WebKitNetworkProcess | grep .
-	@# Each is installed, and ldd then names no library as missing.
-	@if test -n "$$CI"; then \
-		sudo apt-get install -y -qq './$(DIST)/garam-desktop_$(VERSION)_amd64.deb' && \
-		libs="$$(ldd /usr/bin/garam-desktop)" && ! echo "$$libs" | grep 'not found' && \
-		echo 'package: the .deb installs'; \
-	fi
-	@if test -n "$$CI"; then \
-		docker run --rm -v '$(CURDIR)/$(DIST):/dist:ro' $(FEDORA_TEST_IMAGE) sh -ec \
-			'dnf install -y -q $(DNF_NET) /dist/garam-desktop-$(VERSION).x86_64.rpm; libs="$$(ldd /usr/bin/garam-desktop)"; ! echo "$$libs" | grep "not found"' && \
-		echo 'package: the .rpm installs on $(FEDORA_TEST_IMAGE)'; \
-	fi
-	@echo 'package: $(VERSION)' && ls -l $(DIST)
+
+# Installs the .rpm in a Fedora container; ldd then names no library as
+# missing.
+install-rpm:
+	docker run --rm -v '$(CURDIR)/$(DIST):/dist:ro' $(FEDORA_TEST_IMAGE) sh -ec \
+		'dnf install -y -q $(DNF_NET) /dist/garam-desktop-$(VERSION).x86_64.rpm; libs="$$(ldd /usr/bin/garam-desktop)"; ! echo "$$libs" | grep "not found"'
+	@echo 'package: the .rpm installs on $(FEDORA_TEST_IMAGE)'
 
 # Installs the Arch package in an unprivileged container that runs no
 # systemd and runs packaging/test/install-arch.sh there. A privileged
@@ -180,6 +203,9 @@ package: package-deps
 # 2026-12-08), and neither is needed to install with pacman and read
 # the files and the desktop entry. It is not part of `make ci` either.
 test-package-arch: package
+	@$(MAKE) --no-print-directory install-arch
+
+install-arch:
 	@package=$$(cd $(DIST) && ls *.pkg.tar.zst); \
 	docker run --rm \
 		-v '$(CURDIR)/$(DIST):/packages:ro' -v '$(CURDIR)/packaging/test:/test:ro' \

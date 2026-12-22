@@ -18,12 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Builds the desktop app's packages and installs them, as a check. It
-  # uploads nothing: this repository is public, so an artifact of a run
-  # is a distribution. The Arch package is installed in an unprivileged
-  # Arch container by test-package-arch, in the same invocation so the
-  # build runs once.
-  desktop-package:
+  packages:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,43 +44,4 @@ jobs:
           name: pnpm
       - env:
           VERSION: 0.0.0-dev.${{ github.run_number }}
-        run: make -C garam-desktop package test-package-arch VERSION="$VERSION"
-
-  # Builds the one-install `garam` package and installs it, as a check
-  # (ADR-0217, ADR-0331). It carries the desktop app and garam-bot's
-  # daemon, built from the module under bot/. It uploads
-  # nothing. The Arch package is installed in an unprivileged Arch
-  # container by test-package-arch, and the .deb and .rpm in
-  # unprivileged Debian and Fedora containers by test-packages — over
-  # the three separate packages and then fresh — in the same invocation
-  # so the build runs once. test-repositories publishes stand-ins of the
-  # package through the apt, dnf and pacman repositories and installs
-  # and upgrades from them (ADR-0376). No container is privileged and
-  # none runs systemd.
-  bundle-package:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: tooling/record-runner-image.sh
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: tooling/go.mod
-          cache: false
-      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          package-json-file: package.json
-          install: false
-          node-version-file: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-      - uses: ./.github/actions/restore-cache
-        with:
-          name: go-root
-      - uses: ./.github/actions/restore-cache
-        with:
-          name: pnpm
-      - env:
-          VERSION: 0.0.0-dev.${{ github.run_number }}
-        run: make package test-package-arch test-packages test-repositories VERSION="$VERSION"
+        run: make -j4 -O packages-check VERSION="$VERSION"

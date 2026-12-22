@@ -21,6 +21,25 @@ type ChatBot struct {
 	// what the organization calls it.
 	Instance     string `json:"instance"`
 	InstanceName string `json:"instanceName"`
+	// AI is what the bot runs on, nil where garam does not say.
+	AI *BotAI `json:"ai,omitempty"`
+}
+
+// BotAI is which AI runs a bot, as garam answers it (ADR-0394 decision
+// 19).
+type BotAI struct {
+	Engine string `json:"engine"`
+	// Company is empty where it is not known, and Model where the engine
+	// chooses.
+	Company string `json:"company"`
+	Model   string `json:"model"`
+}
+
+func botAI(a *platformsdk.BotAI) *BotAI {
+	if a == nil {
+		return nil
+	}
+	return &BotAI{Engine: a.Engine, Company: text(a.Company), Model: text(a.Model)}
 }
 
 // ChatMessage is one message of an organization's chat.
@@ -61,7 +80,7 @@ func (c *Client) ChatBots(ctx context.Context, org string) ([]ChatBot, error) {
 	for _, b := range resp.JSON200.Bots {
 		bots = append(bots, ChatBot{
 			GRN: b.Grn, Org: org, Name: b.Name, Namespace: b.Namespace,
-			Instance: b.Instance, InstanceName: b.InstanceName,
+			Instance: b.Instance, InstanceName: b.InstanceName, AI: botAI(b.Ai),
 		})
 	}
 	return bots, nil

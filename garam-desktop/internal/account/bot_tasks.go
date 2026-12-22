@@ -3,7 +3,6 @@ package account
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"slices"
@@ -12,6 +11,7 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -165,19 +165,27 @@ const tasksListed = 100
 // movesRead is how many of a task's latest moves are read.
 const movesRead = 50
 
-// taskRefusals are the refusals of a task or a comment the platform
-// answers with a code of theirs, whose own words a bot is told in place
-// of the platform's.
+// taskRefusals are the refusals of a task, a node or a comment the
+// platform answers with a code of theirs, whose own words a bot is told
+// in place of the platform's.
 var taskRefusals = []error{
 	cowork.ErrTask, cowork.ErrTaskMove, cowork.ErrTaskParty, cowork.ErrTaskTo, cowork.ErrTaskNote, cowork.ErrOrigin,
 	cowork.ErrQuestion, cowork.ErrAnswer, cowork.ErrTitle, cowork.ErrPageKind,
 	document.ErrServerProperty, document.ErrAnswered, document.ErrQuestionWithdrawn, document.ErrTrashed,
 	cowork.ErrComment, cowork.ErrPlace, cowork.ErrPlaceRepeated, document.ErrPlaceGone, document.ErrUnknownComment,
 	document.ErrThreadResolved, document.ErrThread, document.ErrThreads,
+	document.ErrUnknownNode, document.ErrUnknownPath, document.ErrTaken, document.ErrNotDrawer, document.ErrPath, document.ErrNodeBody,
 }
 
-// refusedRunes is how much of a refusal's own words a bot is shown.
-const refusedRunes = 200
+// worded is a refusal in the words every place tells a bot.
+type worded struct {
+	error
+	said string
+}
+
+func (w worded) Error() string { return w.said }
+
+func (w worded) Unwrap() error { return w.error }
 
 // taskRefused is err as a bot is told it: a stale move as tasktool has
 // it, a refusal whose code is known in this app's words, and any other
@@ -195,17 +203,11 @@ func taskRefused(err error) error {
 	}
 	for _, known := range taskRefusals {
 		if code, _, ok := errorx.CodeOf(known); ok && code == r.code {
-			return known
+			said, _ := hubtool.Worded(code)
+			return worded{known, said}
 		}
 	}
-	said := fmt.Sprintf("the organization's Cowork refused it: %d %s", r.status, http.StatusText(r.status))
-	if line := []rune(strings.Join(strings.Fields(r.detail), " ")); len(line) > 0 {
-		if len(line) > refusedRunes {
-			line = append(line[:refusedRunes], '…')
-		}
-		said += "\n\nmaterial: what it said\n" + tasktool.Quote(string(line)) + "\n\n" + tasktool.Note
-	}
-	return errorx.New(r.Kind(), said)
+	return errorx.New(r.Kind(), hubtool.Quoted("the organization's Cowork", r.status, r.detail))
 }
 
 // taskRefusal is why the platform refused a call on a task.

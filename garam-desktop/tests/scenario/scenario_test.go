@@ -661,6 +661,8 @@ type signedIn struct{}
 
 func (signedIn) SignedIn(context.Context) bool { return true }
 
+func (signedIn) KeyringLocked(context.Context) bool { return false }
+
 func (signedIn) Owner(context.Context) string { return "Sam" }
 
 func (signedIn) Organizations(context.Context) ([]organization.Organization, error) {

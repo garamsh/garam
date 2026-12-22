@@ -756,6 +756,13 @@ keyring, and calls the connectors' servers itself.
   copy as another. Each call about sharing or comments gives up after
   30 seconds, and only work on the same page waits for it. A server
   that answers no conversations keeps the copy. No comment wakes a bot.
+  A comment deleted on the PC leaves its ID, so that late words for it
+  are refused. Where the copy or the PC's own comments cannot be read,
+  the list answers the other and says which is missing; an account
+  without the copy adds its new comments on the PC. The app forgets a
+  share, or moves a damaged comments file aside without deleting it,
+  only when the person confirms. A copy no one reads takes no more of
+  the body.
 - **The screens of those conversations are decided and not built**: the
   page still shows the flat list.
 - A page has Ask a bot in its header: the person picks a bot of this PC

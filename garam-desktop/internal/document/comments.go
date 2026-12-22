@@ -42,6 +42,9 @@ type Comment struct {
 	Resolved *CommentResolution `json:"resolved,omitempty"`
 	// Unreached is whom it mentions that may not read the page.
 	Unreached []string `json:"unreached,omitempty"`
+	// Unshared is set on an answer to a new comment or reply that this PC
+	// alone holds.
+	Unshared bool `json:"unshared,omitempty"`
 }
 
 // CommentResolution is who resolved a conversation and when.
@@ -97,6 +100,21 @@ type CommentList struct {
 	Version  int             `json:"version"`
 	Revision int64           `json:"revision"`
 	Next     string          `json:"nextPageToken,omitempty"`
+	// CopyUnread is set where the shared copy of the person's own page
+	// could not be read, and what is answered is this PC's alone.
+	CopyUnread *Unread `json:"copyUnread,omitempty"`
+	// OwnUnread is set where the comments this PC keeps do not open, and
+	// what is answered is the copy's alone.
+	OwnUnread *Unread `json:"ownUnread,omitempty"`
+}
+
+// Unread says why a part of a list is missing: the refusal's code, the
+// account to sign in as where that is why, and its status as an error
+// carries it, 0 for a server not reached.
+type Unread struct {
+	Code    string `json:"code,omitempty"`
+	Account string `json:"account,omitempty"`
+	Status  *int   `json:"status,omitempty"`
 }
 
 // CommentQuery picks what a list of comments answers: the open
@@ -168,8 +186,11 @@ func Coded(err error, code string) bool {
 
 // The codes of the refusals that are told apart.
 const (
-	CodeUnknownComment = "cowork.unknown_comment"
-	CodeCopyComments   = "cowork.copy_comments"
+	CodeUnknownComment  = "cowork.unknown_comment"
+	CodeDamagedComments = "cowork.comments_damaged"
+	CodeCopyMissing     = "cowork.copy_missing"
+	CodeOtherAccount    = "cowork.other_account"
+	CodeCopyComments    = "cowork.copy_comments"
 	// CodeUnsupported is a server without the route asked.
 	CodeUnsupported = "server.unsupported"
 )
@@ -194,6 +215,12 @@ var (
 	// with 409, so the screen reads the page again.
 	ErrPlaceGone = errorx.WrapWithCode(cowork.ErrPlaceGone, "cowork.place_gone",
 		"the page does not hold those words there: read it again", nil, errorx.KindFailedPrecondition)
+	// ErrCommentsReadable refuses setting aside comments that open.
+	ErrCommentsReadable = errorx.NewWithCode(errorx.KindFailedPrecondition, "cowork.comments_readable",
+		"the page's comments open, so they stay", nil)
+	// ErrShareKept refuses forgetting a share whose copy is there.
+	ErrShareKept = errorx.NewWithCode(errorx.KindFailedPrecondition, "cowork.share_kept",
+		"the page's copy is there: end the sharing instead", nil)
 	// ErrCopyComments refuses deleting a copy over an older revision of
 	// its comments than the latest.
 	ErrCopyComments = errorx.NewWithCode(errorx.KindFailedPrecondition, CodeCopyComments,

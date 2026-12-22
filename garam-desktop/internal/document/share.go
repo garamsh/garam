@@ -226,13 +226,13 @@ type ShareState struct {
 // ErrOtherAccount is work on a shared page's copy by an account other
 // than the one, nicknamed account, that shares it.
 func ErrOtherAccount(account string) error {
-	return errorx.NewWithCode(errorx.KindFailedPrecondition, "cowork.other_account",
+	return errorx.NewWithCode(errorx.KindFailedPrecondition, CodeOtherAccount,
 		"another account shares this page: sign in as "+account, map[string]string{"account": account})
 }
 
 // ErrCopyMissing is a page shared by an account this PC did not record,
 // whose copy the signed-in account does not have.
-var ErrCopyMissing = errorx.NewWithCode(errorx.KindFailedPrecondition, "cowork.copy_missing",
+var ErrCopyMissing = errorx.NewWithCode(errorx.KindFailedPrecondition, CodeCopyMissing,
 	"this account has no copy of the shared page: sign in as the account that shared it", nil)
 
 // CopyName is the name a page titled title goes by where one is

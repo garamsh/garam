@@ -38,6 +38,9 @@ type conversations struct {
 	// copy is gone: till then the copy shows it, and what this PC holds
 	// is left as it is.
 	Coming []conversation `json:"coming,omitempty"`
+	// Gone names the comments deleted here, so that words for one are
+	// never taken for words for the copy.
+	Gone []string `json:"gone,omitempty"`
 }
 
 // conversation is one, its first comment first.
@@ -56,6 +59,7 @@ func (c conversation) id() string { return c.Comments[0].ID }
 func (c *conversations) clone() *conversations {
 	out := *c
 	out.Threads, out.Coming = cloned(c.Threads), cloned(c.Coming)
+	out.Gone = slices.Clone(c.Gone)
 	return &out
 }
 
@@ -98,12 +102,13 @@ func (s *Store) load(id string) (*conversations, error) {
 		s.said[id] = nil
 		return &conversations{}, nil
 	}
-	if err != nil {
-		return nil, errorx.Wrap(err, "open a page's comments")
-	}
 	c := &conversations{}
-	if err := json.Unmarshal(data, c); err != nil {
-		return nil, errorx.Wrap(err, "read a page's comments")
+	if err == nil {
+		err = json.Unmarshal(data, c)
+	}
+	if err != nil {
+		return nil, errorx.WrapWithCode(err, document.CodeDamagedComments,
+			"the page's comments do not open", nil, errorx.KindFailedPrecondition)
 	}
 	s.said[id] = c
 	return c, nil
@@ -246,7 +251,8 @@ func (s *Store) Conversations(_ context.Context, id string, q document.CommentQu
 	return out, nil
 }
 
-// HoldsComment says whether this PC holds the comment id as its own.
+// HoldsComment says whether the comment id is this PC's: one it holds,
+// or held and deleted.
 func (s *Store) HoldsComment(_ context.Context, pageID, id string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -255,7 +261,7 @@ func (s *Store) HoldsComment(_ context.Context, pageID, id string) (bool, error)
 		return false, err
 	}
 	_, _, ok := c.find(id)
-	return ok, nil
+	return ok || slices.Contains(c.Gone, id), nil
 }
 
 // pin finds the words draft names in the page's body. An offset is in
@@ -413,8 +419,10 @@ func (s *Store) DeleteComment(_ context.Context, who, pageID, id string) error {
 		t.Comments[0].Body, t.Comments[0].Deleted = "", true
 	} else {
 		t.Comments = slices.Delete(t.Comments, j, j+1)
+		c.Gone = append(c.Gone, id)
 	}
 	if len(t.Comments) == 1 && t.Comments[0].Deleted {
+		c.Gone = append(c.Gone, t.id())
 		c.Threads = slices.Delete(c.Threads, i, i+1)
 	}
 	c.Revision++
@@ -506,6 +514,40 @@ func btoi(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// CopyStays drops what was read from a copy that is shared again: it is
+// read afresh when the sharing next ends.
+func (s *Store) CopyStays(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, c, err := s.opened(id)
+	if errors.Is(err, document.ErrUnknownNode) {
+		return nil
+	}
+	if err != nil || len(c.Coming) == 0 {
+		return err
+	}
+	c.Coming = nil
+	return s.save(id, c)
+}
+
+// SetAsideComments moves comments that do not open out of the page's
+// way, their file kept as it is, so that the page starts with none.
+func (s *Store) SetAsideComments(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, err := s.pageByID(id); err != nil {
+		return err
+	}
+	_, err := s.load(id)
+	if err == nil {
+		return document.ErrCommentsReadable
+	}
+	if !document.Coded(err, document.CodeDamagedComments) {
+		return err
+	}
+	return s.vault.SetCommentsAside(id, s.now().UTC().Format("20060102T150405.000000000"))
 }
 
 // CopyState keeps what the page's copy says of its comments, and says

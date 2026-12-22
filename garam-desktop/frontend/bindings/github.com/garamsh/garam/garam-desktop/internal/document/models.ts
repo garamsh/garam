@@ -44,6 +44,12 @@ export interface Comment {
      * Unreached is whom it mentions that may not read the page.
      */
     "unreached"?: string[] | null;
+
+    /**
+     * Unshared is set on an answer to a new comment or reply that this PC
+     * alone holds.
+     */
+    "unshared"?: boolean;
 }
 
 /**
@@ -77,6 +83,18 @@ export interface CommentList {
     "version": number;
     "revision": number;
     "nextPageToken"?: string;
+
+    /**
+     * CopyUnread is set where the shared copy of the person's own page
+     * could not be read, and what is answered is this PC's alone.
+     */
+    "copyUnread"?: Unread | null;
+
+    /**
+     * OwnUnread is set where the comments this PC keeps do not open, and
+     * what is answered is the copy's alone.
+     */
+    "ownUnread"?: Unread | null;
 }
 
 /**
@@ -783,6 +801,17 @@ export enum TodoStatus {
     TodoReview = "review",
     TodoDone = "done",
 };
+
+/**
+ * Unread says why a part of a list is missing: the refusal's code, the
+ * account to sign in as where that is why, and its status as an error
+ * carries it, 0 for a server not reached.
+ */
+export interface Unread {
+    "code"?: string;
+    "account"?: string;
+    "status"?: number | null;
+}
 
 /**
  * View is how a drawer shows its children.

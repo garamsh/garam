@@ -9,6 +9,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/cowork"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // The comments of a Cowork page (ADR-0379). An organization's page and
@@ -35,6 +36,8 @@ type OwnComments interface {
 	ChangeComment(ctx context.Context, who, page, id string, change document.CommentChange) (document.Comment, error)
 	DeleteComment(ctx context.Context, who, page, id string) error
 	BringHome(ctx context.Context, page, copyBody string, threads []document.CopiedThread) error
+	CopyStays(ctx context.Context, page string) error
+	SetAsideComments(ctx context.Context, page string) error
 	CopyState(ctx context.Context, page string, state document.CommentsState) (bool, error)
 	CopyGone(ctx context.Context, page string) error
 	PageText(ctx context.Context, page string, version int) (string, error)
@@ -91,7 +94,8 @@ func (s *CoworkCommentService) changed(page string) {
 
 // CoworkComments answers one page of the conversations q picks. Those
 // this PC holds of its own page are marked as not shared, and a shared
-// page answers them with the first page of its copy's. Reading one
+// page answers them with the first page of its copy's. Where one of the
+// two cannot be read, the other is answered and says so. Reading one
 // conversation, on.Unshared says which it is.
 func (s *CoworkCommentService) CoworkComments(ctx context.Context, on document.CommentedPage, q document.CommentQuery) (document.CommentList, error) {
 	if !personal(on) {
@@ -103,29 +107,50 @@ func (s *CoworkCommentService) CoworkComments(ctx context.Context, on document.C
 	}
 	remote := false
 	if q.Thread != "" {
-		if remote, err = s.onCopy(ctx, on, q.Thread, shared); err != nil {
+		remote, err = s.onCopy(ctx, on, q.Thread, shared)
+		// Reading sends no words, so what the caller states is enough
+		// where the comments here do not open.
+		if document.Coded(err, document.CodeDamagedComments) && shared && !*on.Unshared {
+			remote, err = true, nil
+		}
+		if err != nil {
 			return document.CommentList{}, err
 		}
 	}
-	var mine document.CommentList
+	mine := document.CommentList{Threads: []document.CommentThread{}, Comments: []document.Comment{}}
+	var ownUnread *document.Unread
 	if !remote {
-		if mine, err = s.shares.own.Conversations(ctx, on.Page, q); err != nil {
+		own, err := s.shares.own.Conversations(ctx, on.Page, q)
+		switch {
+		case err == nil:
+			mine = own
+		case shared && q.Thread == "" && document.Coded(err, document.CodeDamagedComments):
+			ownUnread = unread(err)
+		default:
 			return document.CommentList{}, err
 		}
 		for i := range mine.Threads {
 			mine.Threads[i].Unshared = true
 		}
+		if q.Thread != "" && len(mine.Threads) == 0 {
+			return document.CommentList{}, document.ErrUnknownComment
+		}
 		if !shared || q.Thread != "" {
 			return mine, nil
 		}
 	}
-	if err := s.copyOf(ctx, on.Page); err != nil {
-		return document.CommentList{}, err
+	out, err := s.readCopy(ctx, on, q)
+	if err != nil {
+		if remote || q.After != "" || ownUnread != nil {
+			return document.CommentList{}, err
+		}
+		mine.CopyUnread = unread(err)
+		return mine, nil
 	}
-	out, err := s.copyComments(ctx, on, q)
-	if err != nil || remote {
-		return out, err
+	if remote {
+		return out, nil
 	}
+	out.OwnUnread = ownUnread
 	out.Revision += mine.Revision
 	if q.After != "" {
 		return out, nil
@@ -139,6 +164,30 @@ func (s *CoworkCommentService) CoworkComments(ctx context.Context, on document.C
 	return out, nil
 }
 
+// unread says why err left a part of a list out.
+func unread(err error) *document.Unread {
+	code, params, _ := errorx.CodeOf(err)
+	return &document.Unread{Code: code, Account: params["account"], Status: statusOf(err)}
+}
+
+func (s *CoworkCommentService) readCopy(ctx context.Context, on document.CommentedPage, q document.CommentQuery) (document.CommentList, error) {
+	if err := s.copyOf(ctx, on.Page); err != nil {
+		return document.CommentList{}, err
+	}
+	return s.copyComments(ctx, on, q)
+}
+
+// SetAsideCoworkComments moves a page's comments that do not open out
+// of the way, for a person who confirms it. Their file is kept.
+func (s *CoworkCommentService) SetAsideCoworkComments(ctx context.Context, page string) error {
+	defer s.shares.lock(page)()
+	if err := s.shares.own.SetAsideComments(ctx, page); err != nil {
+		return err
+	}
+	s.changed(page)
+	return nil
+}
+
 // copyComments reads the copy's conversations with their places in the
 // body of the page on this PC, which the screen shows.
 func (s *CoworkCommentService) copyComments(ctx context.Context, on document.CommentedPage, q document.CommentQuery) (document.CommentList, error) {
@@ -146,11 +195,10 @@ func (s *CoworkCommentService) copyComments(ctx context.Context, on document.Com
 	if err != nil {
 		return document.CommentList{}, err
 	}
-	list, err := s.shares.own.Conversations(ctx, on.Page, document.CommentQuery{})
+	n, err := s.shares.pages.PageNode(ctx, on.Page)
 	if err != nil {
 		return document.CommentList{}, err
 	}
-	version := list.Version
 	placed := slices.ContainsFunc(out.Threads, func(t document.CommentThread) bool {
 		return t.Place != nil && t.Place.Start != nil
 	})
@@ -179,7 +227,7 @@ func (s *CoworkCommentService) copyComments(ctx context.Context, on document.Com
 			}
 		}
 	}
-	out.Version = version
+	out.Version = n.Version
 	return out, nil
 }
 
@@ -211,14 +259,28 @@ func (s *CoworkCommentService) add(ctx context.Context, on document.CommentedPag
 		if remote, err = s.onCopy(ctx, on, draft.Thread, shared); err != nil {
 			return document.Comment{}, err
 		}
-	case shared && on.Unshared != nil && *on.Unshared:
-		return document.Comment{}, document.ErrUnknownComment
+		if remote {
+			if state, err = s.shares.sharer(ctx, on.Page, state); err != nil {
+				return document.Comment{}, err
+			}
+		}
+	case shared:
+		state, err = s.shares.sharer(ctx, on.Page, state)
+		// A page whose copy this account cannot have takes new comments
+		// here, which sends nothing.
+		switch {
+		case document.Coded(err, document.CodeOtherAccount), document.Coded(err, document.CodeCopyMissing):
+			remote = false
+		case err != nil:
+			return document.Comment{}, err
+		case on.Unshared != nil && *on.Unshared:
+			return document.Comment{}, document.ErrUnknownComment
+		}
 	}
 	if !remote {
-		return s.shares.own.AddComment(ctx, participant.OwnerID, on.Page, draft)
-	}
-	if state, err = s.shares.sharer(ctx, on.Page, state); err != nil {
-		return document.Comment{}, err
+		out, err := s.shares.own.AddComment(ctx, participant.OwnerID, on.Page, draft)
+		out.Unshared = err == nil
+		return out, err
 	}
 	if draft.Place != nil {
 		// The copy takes the words the writer sees before they are

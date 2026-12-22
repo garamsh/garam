@@ -28,7 +28,7 @@ var errCopyMoved = errors.New("the shared page changed while it was read")
 func (s *CoworkShareService) unshare(ctx context.Context, id string, state document.ShareState, shared bool) error {
 	_, err := s.copies.SetSharedCopyShares(ctx, id, nil)
 	if errorx.KindOf(err) == errorx.KindNotFound {
-		return s.gone(ctx, id)
+		return s.ended(ctx, id, state)
 	}
 	if err != nil {
 		return err
@@ -43,7 +43,9 @@ func (s *CoworkShareService) unshare(ctx context.Context, id string, state docum
 	if err != nil {
 		return err
 	}
-	return s.gone(ctx, id)
+	// A copy found gone on the way was this account's answer only if the
+	// account still is.
+	return s.ended(ctx, id, state)
 }
 
 // gone keeps that the page has no copy any more. The page is held.

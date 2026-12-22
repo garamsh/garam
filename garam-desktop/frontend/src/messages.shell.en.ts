@@ -220,16 +220,28 @@ export const shellEn = {
   "error.cowork.comment": "A comment says something, in at most 8 KiB.",
   "error.cowork.unknown_comment": "There is no such comment on this page.",
   "error.cowork.comment_author": "Only its writer can change a comment.",
-  "error.cowork.thread_resolved": "This conversation is resolved. Reopen it first.",
-  "error.cowork.thread": "Only the first comment of a conversation resolves it.",
+  "error.cowork.thread_resolved":
+    "This conversation is resolved. Reopen it first.",
+  "error.cowork.thread":
+    "Only the first comment of a conversation resolves it.",
   "error.cowork.threads": "This page holds as many comments as it can.",
   "error.cowork.place": "A comment's place is some words of the page.",
-  "error.cowork.place_gone": "The page no longer holds those words there. Read it again.",
-  "error.cowork.place_repeated": "Those words appear more than once. Say which you mean.",
-  "error.cowork.copy_comments": "Something new was said on the shared page. Try again.",
-  "error.cowork.comments_not_home": "No one else can read the page now, but its comments could not all be saved to this PC. Try again.",
-  "error.cowork.copy_missing": "This account has no shared copy of the page. Sign in with the account that shared it.",
-  "error.cowork.other_account": "Another account shared this page. Sign in as {account}.",
+  "error.cowork.place_gone":
+    "The page no longer holds those words there. Read it again.",
+  "error.cowork.place_repeated":
+    "Those words appear more than once. Say which you mean.",
+  "error.cowork.copy_comments":
+    "Something new was said on the shared page. Try again.",
+  "error.cowork.comments_not_home":
+    "No one else can read the page now, but its comments could not all be saved to this PC. Try again.",
+  "error.cowork.comments_damaged": "This page’s comments file does not open.",
+  "error.cowork.comments_readable": "The comments file opens, so it stays.",
+  "error.cowork.share_kept":
+    "The shared copy is there. End the sharing instead.",
+  "error.cowork.copy_missing":
+    "This account has no shared copy of the page. Sign in with the account that shared it.",
+  "error.cowork.other_account":
+    "Another account shared this page. Sign in as {account}.",
   "error.document.author":
     "Only a participant of this PC can write a document. Sign in as one, then try again.",
   "error.document.unknown": "There is no such document.",

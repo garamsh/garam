@@ -257,6 +257,20 @@ func (v *Vault) Comments(id string) ([]byte, error) {
 	return v.get(commentsName(id), id, "comments", 0)
 }
 
+// SetCommentsAside renames the page's comments, as they are, to a name
+// nothing opens or removes.
+func (v *Vault) SetCommentsAside(id, stamp string) error {
+	name := commentsName(id)
+	data, err := v.files.read(name)
+	if err != nil {
+		return err
+	}
+	if err := v.files.write(name+"."+stamp+".damaged", data); err != nil {
+		return err
+	}
+	return v.removeFile(name)
+}
+
 // Remove deletes every file of the page id: its page, versions, file,
 // log and comments, and no file of another ID.
 func (v *Vault) Remove(id string) error {

@@ -178,9 +178,58 @@ func (s *CoworkShareService) read(ctx context.Context, id string) (document.Shar
 	}
 	c, err := s.copies.SharedCopy(ctx, id)
 	if errorx.KindOf(err) == errorx.KindNotFound {
-		return document.SharedCopy{}, false, s.gone(ctx, id)
+		return document.SharedCopy{}, false, s.ended(ctx, id, state)
 	}
 	return c, err == nil, err
+}
+
+// same refuses where the account that shares the page of state is no
+// longer the one signed in, so that an answer got meanwhile is not
+// taken to speak of the page's copy.
+func (s *CoworkShareService) same(ctx context.Context, state document.ShareState) error {
+	if state.Account == "" {
+		return nil
+	}
+	me, err := s.copies.Who(ctx)
+	if err == nil && me.ID != state.Account {
+		err = document.ErrOtherAccount(state.AccountName)
+	}
+	return err
+}
+
+// ended is gone for a copy a server call just found gone, kept where
+// the account changed under the call. The page is held.
+func (s *CoworkShareService) ended(ctx context.Context, id string, state document.ShareState) error {
+	if err := s.same(ctx, state); err != nil {
+		return err
+	}
+	return s.gone(ctx, id)
+}
+
+// ForgetCoworkShare forgets that the page id is shared, for a person
+// who confirms it: the one way out where no account this PC knows of
+// has the copy. Comments that do not open stay as they are.
+func (s *CoworkShareService) ForgetCoworkShare(ctx context.Context, id string) error {
+	defer s.lock(id)()
+	state, shared, err := s.state(ctx, id)
+	if err != nil || !shared {
+		return err
+	}
+	_, err = s.sharer(ctx, id, state)
+	if err == nil {
+		return document.ErrShareKept
+	}
+	if !document.Coded(err, document.CodeCopyMissing) {
+		return err
+	}
+	if err := s.own.CopyGone(ctx, id); err != nil {
+		if !document.Coded(err, document.CodeDamagedComments) {
+			return err
+		}
+		slog.Warn("a forgotten share's comments do not open", "page", id, "error", err)
+	}
+	s.emit(CoworkChanged, CoworkNamed{Node: id})
+	return s.states.Forget(ctx, id)
 }
 
 // state answers what this PC records of the page's copy, if it has one.
@@ -261,8 +310,14 @@ func (s *CoworkShareService) change(ctx context.Context, n document.Node, shares
 			return false, err
 		}
 	}
-	_, err = s.copies.SetSharedCopyShares(ctx, n.ID, shares)
-	return earlier, err
+	if _, err := s.copies.SetSharedCopyShares(ctx, n.ID, shares); err != nil {
+		return earlier, err
+	}
+	// Comments that do not open hold no share back.
+	if err := s.own.CopyStays(ctx, n.ID); err != nil {
+		slog.Warn("a shared page's earlier reading was not dropped", "page", n.ID, "error", err)
+	}
+	return earlier, nil
 }
 
 // commented says whether this PC holds a comment on the page.
@@ -395,11 +450,14 @@ func (s *CoworkShareService) sync(ctx context.Context, id string, state document
 		if err := s.copies.DeleteSharedCopy(ctx, id, nil); err != nil {
 			return err
 		}
+		if err := s.same(ctx, state); err != nil {
+			return err
+		}
 		return s.states.Forget(ctx, id)
 	}
 	c, err := s.copies.SharedCopy(ctx, id)
 	if errorx.KindOf(err) == errorx.KindNotFound {
-		return s.gone(ctx, id)
+		return s.ended(ctx, id, state)
 	}
 	if err != nil {
 		return err
@@ -416,6 +474,10 @@ func (s *CoworkShareService) sync(ctx context.Context, id string, state document
 	}
 	if n, state, err = s.takeIn(ctx, n, state, c); err != nil {
 		return err
+	}
+	// A copy no one reads takes nothing more: its sharing is ending.
+	if len(c.Shares) == 0 {
+		return s.states.Keep(ctx, id, state)
 	}
 	name := document.CopyName(n.Name)
 	if name != state.Name || n.Body != state.Body {

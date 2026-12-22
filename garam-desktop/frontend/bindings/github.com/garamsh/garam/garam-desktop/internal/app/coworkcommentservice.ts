@@ -35,7 +35,8 @@ export function ChangeCoworkComment(on: document$0.CommentedPage, id: string, ch
 /**
  * CoworkComments answers one page of the conversations q picks. Those
  * this PC holds of its own page are marked as not shared, and a shared
- * page answers them with the first page of its copy's. Reading one
+ * page answers them with the first page of its copy's. Where one of the
+ * two cannot be read, the other is answered and says so. Reading one
  * conversation, on.Unshared says which it is.
  */
 export function CoworkComments(on: document$0.CommentedPage, q: document$0.CommentQuery): $CancellablePromise<document$0.CommentList> {
@@ -47,4 +48,12 @@ export function CoworkComments(on: document$0.CommentedPage, q: document$0.Comme
  */
 export function DeleteCoworkComment(on: document$0.CommentedPage, id: string): $CancellablePromise<void> {
     return $Call.ByID(1486745610, on, id);
+}
+
+/**
+ * SetAsideCoworkComments moves a page's comments that do not open out
+ * of the way, for a person who confirms it. Their file is kept.
+ */
+export function SetAsideCoworkComments(page: string): $CancellablePromise<void> {
+    return $Call.ByID(2549740404, page);
 }

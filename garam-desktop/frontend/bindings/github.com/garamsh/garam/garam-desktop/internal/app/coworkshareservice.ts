@@ -39,6 +39,15 @@ export function ExportCoworkPage(id: string, format: document$0.ExportFormat): $
 }
 
 /**
+ * ForgetCoworkShare forgets that the page id is shared, for a person
+ * who confirms it: the one way out where no account this PC knows of
+ * has the copy. Comments that do not open stay as they are.
+ */
+export function ForgetCoworkShare(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3988984604, id);
+}
+
+/**
  * SetCoworkShares sets who a personal page is shared with. The first
  * share keeps a copy of the page on the platform, without the comments
  * made before; sharing it with no one brings the copy's comments home

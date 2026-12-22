@@ -978,6 +978,7 @@ test("Ctrl+Z leaves views another writer changed, and a built-in column is not m
   expect(due.getAttribute("draggable")).toBe("false");
   fireEvent.dragStart(due);
   fireEvent.dragOver(status);
+  expect(status.className).not.toContain("shadow-");
   fireEvent.drop(status);
   expect(setSheet).not.toHaveBeenCalled();
 

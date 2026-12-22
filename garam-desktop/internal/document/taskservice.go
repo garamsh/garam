@@ -3,6 +3,7 @@ package document
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -104,6 +105,14 @@ type TaskAnswer struct {
 	At     time.Time  `json:"at"`
 }
 
+// TaskAnswered is what answering a question came to: the task as it
+// stands, or, where the question takes no answer any more, the question
+// as it stands.
+type TaskAnswered struct {
+	Task    *Task         `json:"task,omitempty"`
+	Settled *TaskQuestion `json:"settled,omitempty"`
+}
+
 // TaskQuestion is a question sent with a task, as one participant reads
 // it.
 type TaskQuestion struct {
@@ -120,6 +129,10 @@ type TaskQuestion struct {
 
 // Task is a page with an assignee, as one participant reads it.
 type Task struct {
+	// Org and OrgName name the organization the task is in, both empty
+	// for one of the personal Cowork.
+	Org         string        `json:"org,omitempty"`
+	OrgName     string        `json:"orgName,omitempty"`
 	Page        string        `json:"page"`
 	Title       string        `json:"title"`
 	Status      cowork.Status `json:"status"`
@@ -159,13 +172,16 @@ type TaskList struct {
 
 // TaskNotice is what a change to a page tells someone.
 type TaskNotice struct {
-	ID    string     `json:"id"`
-	Page  string     `json:"page"`
-	Title string     `json:"title"`
-	Kind  string     `json:"kind"`
-	By    TaskPerson `json:"by"`
-	At    time.Time  `json:"at"`
-	Read  bool       `json:"read"`
+	ID string `json:"id"`
+	// Org and OrgName are empty for a notice of the personal Cowork.
+	Org     string     `json:"org,omitempty"`
+	OrgName string     `json:"orgName,omitempty"`
+	Page    string     `json:"page,omitempty"`
+	Title   string     `json:"title"`
+	Kind    string     `json:"kind"`
+	By      TaskPerson `json:"by"`
+	At      time.Time  `json:"at"`
+	Read    bool       `json:"read"`
 }
 
 // TaskDraft is a task to be made.
@@ -394,6 +410,30 @@ func (s *TaskService) Task(ctx context.Context, who, page string) (Task, error) 
 	return s.task(ctx, p, who), nil
 }
 
+// PageTasks answers the tasks the body of the page draws a line for, as
+// who reads them, in the order of the lines. A line that names no task
+// is passed over.
+func (s *TaskService) PageTasks(ctx context.Context, who, page string) ([]Task, error) {
+	p, err := s.pages.TaskPage(ctx, page)
+	if err != nil {
+		return nil, err
+	}
+	out := []Task{}
+	for _, id := range Links(p.Body) {
+		linked, err := s.pages.TaskPage(ctx, id)
+		if errors.Is(err, ErrUnknownNode) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if linked.Task.Is() && !linked.Trashed {
+			out = append(out, s.task(ctx, linked, who))
+		}
+	}
+	return out, nil
+}
+
 // Tasks answers the open tasks that name who, in the order of the
 // stages, the latest move first within one.
 func (s *TaskService) Tasks(ctx context.Context, who string) (TaskList, error) {
@@ -451,6 +491,22 @@ func (s *TaskService) DoneTasks(ctx context.Context, who string) ([]Task, error)
 	slices.SortFunc(out, func(a, b Task) int {
 		return cmp.Or(at(b).Compare(at(a)), strings.Compare(a.Page, b.Page))
 	})
+	return out, nil
+}
+
+// FromChat answers the tasks that name who and were made from a message
+// of a chat, open and done, for the chat to draw a card under each.
+func (s *TaskService) FromChat(ctx context.Context, who string) ([]Task, error) {
+	pages, err := s.named(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	out := []Task{}
+	for _, p := range pages {
+		if o, err := cowork.ParseOrigin(p.Origin); err == nil && o.Kind == cowork.OriginChat {
+			out = append(out, s.task(ctx, p, who))
+		}
+	}
 	return out, nil
 }
 

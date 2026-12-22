@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 
+import type { CoworkCore } from "./cowork";
 import { useFormat, useT } from "./i18n";
 import { ChatList } from "./ChatList";
 import { Conversation } from "./Conversation";
@@ -61,8 +62,19 @@ export function Chat({
   finding,
   setFinding,
   scope,
+  cowork,
+  account,
+  openCowork,
+  openLink,
 }: {
   core: ChatCore;
+  // The Cowork a task made from a message goes to; without tasks in it,
+  // none is made.
+  cowork?: CoworkCore;
+  // Who is signed in.
+  account?: string;
+  openCowork?: (space: string, page: string) => void;
+  openLink?: (url: string) => void;
   // The organization whose chat this is: its id, its name and the bots
   // of this PC it chats with, by id.
   scope?: { id: string; name: string; bots: ReadonlySet<string> };
@@ -332,6 +344,17 @@ export function Chat({
           }
           profiled={profiled}
           sent={chatsRead.refresh}
+          tasks={
+            cowork?.tasks &&
+            openLink && {
+              cowork,
+              calls: cowork.tasks,
+              space: scope?.id ?? "",
+              account,
+              openCowork,
+              openLink,
+            }
+          }
           notice={
             placed ? undefined : open.kind === "bot" && noSandbox ? (
               <p

@@ -3,6 +3,7 @@ import { ChevronRightIcon, ChevronUpIcon, MailIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { sentWhen } from "./ChatList";
+import type { CoworkCore } from "./cowork";
 import { GrantAsk, grantAsk } from "./GrantAsk";
 import { HeldMessage } from "./HeldMessage";
 import type { OrgMail, OrgMailPage } from "./orgMail";
@@ -20,17 +21,23 @@ import {
 } from "./hub";
 import { EmptyPane } from "./EmptyPane";
 import { HubAvatar } from "./HubAvatar";
+import { Avatar, Row } from "./InboxRow";
 import { useFormat, useT } from "./i18n";
 import {
   ChatRow,
   Compose,
   type Counterpart,
-  Affiliation,
   DetailHead,
   folded,
   InboxThread,
-  StandingMark,
 } from "./InboxThread";
+import {
+  taskKey,
+  TaskPane,
+  TaskRows,
+  useInboxTasks,
+  useSpaceName,
+} from "./InboxTasks";
 import { InColumn } from "./ListColumn";
 import { RowsLoading } from "./Loading";
 import { Markdown } from "./Markdown";
@@ -45,6 +52,8 @@ import {
   type OrganizationNames,
 } from "./organizationTags";
 import { type Registration, RegistrationState } from "./registeredBots";
+import type { InboxNotices } from "./tasks";
+import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import { usePolled } from "./usePolled";
 
 // Without a read of the registrations no bot is an organization's.
@@ -62,20 +71,22 @@ const firstLine = (text: string) =>
 // Without a read of the organizations' mail there is none.
 const noOrgMail = async (): Promise<OrgMailPage> => ({ mail: [] });
 
-type Tab = "messages" | "notifications";
+type Tab = "tasks" | "notifications";
 
 // The messages exchanged with one counterpart, oldest first.
 type Thread = { with: string; mails: Mail[]; unread: number };
 
 // A notification: a choice a bot asks, a request for a grant and a
 // message no rule allows, which need the owner, a bot's answer in
-// Chat, which points there, or the mail an organization's administrator
-// sent to every member, which only informs.
+// Chat, which points there, what a change to a page tells them, or the
+// mail an organization's administrator sent to every member, which only
+// informs.
 type Notice =
   | { ask: Ask }
   | { grant: GrantRequest }
   | { held: Sent }
   | { answer: Conversation }
+  | { cowork: document.TaskNotice }
   | { orgMail: OrgMail };
 
 const noticeKey = (notice: Notice) =>
@@ -87,13 +98,15 @@ const noticeKey = (notice: Notice) =>
         ? `held:${notice.held.id}`
         : "orgMail" in notice
           ? `orgMail:${notice.orgMail.id}`
-          : `answer:${notice.answer.with}`;
+          : "cowork" in notice
+            ? `cowork:${notice.cowork.org ?? ""}/${notice.cowork.id}`
+            : `answer:${notice.answer.with}`;
 
 const needsYou = (notice: Notice) =>
-  !("answer" in notice) && !("orgMail" in notice);
+  !("answer" in notice) && !("orgMail" in notice) && !("cowork" in notice);
 
 // Why a notification came, from what it is.
-type Reason = "ask" | "grant" | "held" | "answer" | "orgMail";
+type Reason = "ask" | "grant" | "held" | "answer" | "orgMail" | "cowork";
 
 const REASONS: Record<Reason, Word> = {
   ask: "inbox.reasonAsk",
@@ -101,6 +114,7 @@ const REASONS: Record<Reason, Word> = {
   held: "inbox.reasonHeld",
   answer: "inbox.reasonAnswer",
   orgMail: "inbox.orgMail",
+  cowork: "inbox.reasonCowork",
 };
 
 const reasonOf = (notice: Notice): Reason =>
@@ -112,7 +126,9 @@ const reasonOf = (notice: Notice): Reason =>
         ? "held"
         : "orgMail" in notice
           ? "orgMail"
-          : "answer";
+          : "cowork" in notice
+            ? "cowork"
+            : "answer";
 
 // The threads of an Inbox, one for each counterpart, the latest first.
 // The core answers the mail in order, so a later mail ends a later
@@ -131,11 +147,15 @@ export function threadsOf(mails: readonly Mail[], reader: string): Thread[] {
   return [...byWith.values()].reverse();
 }
 
-// The Inbox: messages, one thread for each counterpart, and
-// notifications, what needs the owner pinned on top. The owner reads a
-// bot's own Inbox too, without marking or answering it. composing shows
-// a new message being written; openChat opens a bot's chat at a
-// message.
+// Without tasks there are no notices of a page.
+const noNotices = async (): Promise<InboxNotices | undefined> => undefined;
+
+// The Inbox: the tasks that name the person, and notifications, what
+// needs the owner pinned on top, with the messages under them, one
+// thread for each counterpart. The owner reads a bot's own Inbox too,
+// without marking or answering it. composing shows a new message being
+// written; openChat opens a bot's chat at a message, and openCowork a
+// page of a space's Cowork.
 export function Inbox({
   core,
   organizations = NO_ORGANIZATIONS,
@@ -145,8 +165,20 @@ export function Inbox({
   orgMail = noOrgMail,
   olderOrgMail = noOrgMail,
   registrations = noRegistrations,
+  cowork,
+  account,
+  openCowork,
+  openLink = () => {},
 }: {
   core: HubCore;
+  // The Cowork the tasks and the notices of pages are read from;
+  // without tasks in it, neither is shown.
+  cowork?: CoworkCore;
+  // Who is signed in.
+  account?: string;
+  openCowork?: (space: string, page: string) => void;
+  // Opens an address outside the app.
+  openLink?: (url: string) => void;
   // Reads the newest page of the mail the organizations sent to every
   // member.
   orgMail?: () => Promise<OrgMailPage>;
@@ -208,7 +240,13 @@ export function Inbox({
   const registered = usePolled(registrations).data;
   const connectorName = (id: string) =>
     connectors?.find((one) => one.id === id)?.name ?? id;
-  const [tab, setTab] = useState<Tab>("messages");
+  const calls = cowork?.tasks;
+  const tasks = useInboxTasks(calls);
+  const pageNotices = usePolled(
+    useCallback(() => (calls ? calls.notices() : noNotices()), [calls]),
+  );
+  const spaceName = useSpaceName();
+  const [tab, setTab] = useState<Tab>(calls ? "tasks" : "notifications");
   const [selected, setSelected] = useState<string>();
   const [others, setOthers] = useState(false);
   const [markFailure, setMarkFailure] = useState<string>();
@@ -223,11 +261,15 @@ export function Inbox({
         ...(chats.data ?? [])
           .filter((one) => isBot(one.with) && one.last.sender === one.with)
           .map((one) => ({ answer: one })),
+        ...(pageNotices.data?.notices ?? []).map((one) => ({ cowork: one })),
         ...heldMails.map((one) => ({ orgMail: one })),
       ]
     : [];
   const waiting = notices.filter(needsYou).length;
   const unreadThreads = threads.filter((one) => one.unread > 0).length;
+  const unreadPages = notices.filter(
+    (one) => "cowork" in one && !one.cowork.read,
+  ).length;
 
   // Who a row or a head is from. An organization is told from what the
   // PC holds alone: its correspondent, the registration of a bot, or the
@@ -288,9 +330,21 @@ export function Inbox({
           ? one.held.sender
           : "orgMail" in one
             ? one.orgMail.organization
-            : one.answer.with;
+            : "cowork" in one
+              ? one.cowork.by.id
+              : one.answer.with;
   const noticeFrom = (one: Notice) => {
     const id = noticeSender(one);
+    if ("cowork" in one) {
+      const { by } = one.cowork;
+      const name = by.name || t("inbox.unknownSender");
+      return {
+        sender: name,
+        organization: spaceName(one.cowork),
+        note: undefined,
+        avatar: <Avatar id={id} bot={by.bot} name={name} />,
+      };
+    }
     const who: ReturnType<typeof from> =
       "orgMail" in one
         ? {
@@ -350,9 +404,18 @@ export function Inbox({
         setMarkFailure(t("inbox.markFailed", { reason: message(error) })),
     );
   };
+  const openNotice = (one: Notice, pointer: boolean) => {
+    open(noticeKey(one), pointer);
+    if (!("cowork" in one) || one.cowork.read || !calls) return;
+    calls
+      .readNotice(one.cowork.org ?? "", one.cowork.id)
+      .then(pageNotices.refresh, (error) =>
+        setMarkFailure(t("inbox.markFailed", { reason: message(error) })),
+      );
+  };
   const chooseBox = (id: string) => {
     setBox(id);
-    setTab("messages");
+    setTab("notifications");
     setSelected(undefined);
     setOthers(false);
     setComposing(false);
@@ -361,28 +424,39 @@ export function Inbox({
 
   const thread = threads.find((one) => selected === `thread:${one.with}`);
   const notice = notices.find((one) => selected === noticeKey(one));
+  const openTasks = tasks.open.data?.tasks ?? [];
+  const task = [...openTasks, ...(tasks.done.data?.tasks ?? [])].find(
+    (one) => selected === taskKey(one),
+  );
   const readFailure =
     failure ??
     (mine
-      ? (asks.failure ??
+      ? (tasks.open.failure ??
+        tasks.done.failure ??
+        pageNotices.failure ??
+        asks.failure ??
         held.failure ??
         grants.failure ??
         chats.failure ??
         orgMails.failure)
       : undefined);
-  const shown: Tab = mine ? tab : "messages";
+  const shown: Tab = mine ? tab : "notifications";
+  const noticesRead = !!(
+    asks.data &&
+    grants.data &&
+    held.data &&
+    chats.data &&
+    orgMails.data &&
+    (!calls || pageNotices.data)
+  );
   // With nothing in the list shown there is nothing to choose, and the
   // list's own line says so; the pane beside it stays blank.
   const nothing =
-    shown === "messages"
-      ? !!mails && threads.length === 0
-      : !!(
-          asks.data &&
-          grants.data &&
-          held.data &&
-          chats.data &&
-          orgMails.data
-        ) && notices.length === 0;
+    shown === "tasks"
+      ? !!tasks.open.data && openTasks.length === 0 && !tasks.doneOpen
+      : !!mails &&
+        threads.length === 0 &&
+        (!mine || (noticesRead && notices.length === 0));
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -407,12 +481,24 @@ export function Inbox({
               <div
                 role="tablist"
                 aria-label={t("inbox.parts")}
-                className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"
+                className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-1"
               >
                 {(
                   [
-                    ["messages", "inbox.messages", unreadThreads],
-                    ["notifications", "inbox.notifications", waiting],
+                    ...(calls
+                      ? [
+                          [
+                            "tasks",
+                            "inbox.tasks",
+                            tasks.open.data?.counts.yours ?? 0,
+                          ] as const,
+                        ]
+                      : []),
+                    [
+                      "notifications",
+                      "inbox.notifications",
+                      waiting + unreadThreads + unreadPages,
+                    ] as const,
                   ] as const
                 ).map(([id, word, count]) => (
                   <button
@@ -424,11 +510,7 @@ export function Inbox({
                     className="flex h-8 items-center justify-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm"
                   >
                     {t(word)}
-                    {count > 0 && (
-                      <span className="rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground">
-                        {count}
-                      </span>
-                    )}
+                    {count > 0 && <span className="text-xs">{count}</span>}
                   </button>
                 ))}
               </div>
@@ -439,150 +521,170 @@ export function Inbox({
               </p>
             )}
           </div>
-          {shown === "messages" ? (
-            <ul aria-label={t("inbox.messages")} className="flex flex-col">
-              {!mails && !failure && (
-                <li className="px-2">
-                  <RowsLoading />
-                </li>
-              )}
-              {mails && threads.length === 0 && (
-                <li className="px-4 py-2 text-sm text-muted-foreground">
-                  {t("inbox.noMessages")}
-                </li>
-              )}
-              {threads.map((one) => {
-                const last = one.mails[one.mails.length - 1];
-                const received = [...one.mails]
-                  .reverse()
-                  .find((mail) => mail.sender !== box);
-                const who = from(one.with, last.id, received?.standing);
-                return (
-                  <li key={one.with}>
-                    <Row
-                      current={selected === `thread:${one.with}` && !composing}
-                      open={(pointer) => openThread(one, pointer)}
-                      avatar={
-                        <Avatar
-                          id={one.with}
-                          bot={isBot(one.with)}
-                          name={who.sender ?? who.organization ?? "?"}
-                        />
-                      }
-                      // One from outside or from a sender the server
-                      // could not tell opens before it is read.
-                      title={
-                        folded(last.standing)
-                          ? t("inbox.showMessage")
-                          : firstLine(last.body)
-                      }
-                      {...who}
-                      standing={received?.standing}
-                      sentAt={last.sentAt}
-                      when={sentWhen(last.sentAt, new Date(), format)}
-                      dot={one.unread > 0 ? t("inbox.unread") : undefined}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
+          {shown === "tasks" ? (
+            <TaskRows
+              tasks={tasks}
+              current={composing ? undefined : selected}
+              open={open}
+            />
           ) : (
-            <ul aria-label={t("inbox.notifications")} className="flex flex-col">
-              {!readFailure &&
-                !(
-                  asks.data &&
-                  grants.data &&
-                  held.data &&
-                  chats.data &&
-                  orgMails.data
-                ) && (
+            <>
+              {mine && (
+                <ul
+                  aria-label={t("inbox.notifications")}
+                  className="flex flex-col"
+                >
+                  {!readFailure && !noticesRead && (
+                    <li className="px-2">
+                      <RowsLoading />
+                    </li>
+                  )}
+                  {noticesRead && notices.length === 0 && (
+                    <li className="px-4 py-2 text-sm text-muted-foreground">
+                      {t("inbox.noNotifications")}
+                    </li>
+                  )}
+                  {notices.map((one, index) => {
+                    const first = index === 0 || needsYou(notices[index - 1]);
+                    const head = needsYou(one)
+                      ? index === 0 && t("inbox.needs")
+                      : first && t("inbox.earlier");
+                    const shownAs = noticeFrom(one);
+                    const at =
+                      "ask" in one
+                        ? one.ask.askedAt
+                        : "grant" in one
+                          ? one.grant.askedAt
+                          : "held" in one
+                            ? one.held.sentAt
+                            : "orgMail" in one
+                              ? one.orgMail.sentAt
+                              : "cowork" in one
+                                ? one.cowork.at
+                                : one.answer.last.sentAt;
+                    return (
+                      <li key={noticeKey(one)}>
+                        {head && (
+                          <p
+                            className={`px-4 pt-3 pb-1 text-xs font-semibold ${needsYou(one) ? "text-warn" : "text-muted-foreground"}`}
+                          >
+                            {head}
+                          </p>
+                        )}
+                        <Row
+                          current={selected === noticeKey(one) && !composing}
+                          open={(pointer) => openNotice(one, pointer)}
+                          avatar={shownAs.avatar}
+                          title={
+                            "ask" in one
+                              ? one.ask.offer
+                                ? t("ask.apply", {
+                                    bot: one.ask.offer.bot,
+                                    organization: one.ask.offer.organization,
+                                    name: one.ask.offer.name,
+                                  })
+                                : firstLine(one.ask.question)
+                              : "grant" in one
+                                ? grantAsk(one.grant, names, connectorName, t)
+                                : "held" in one
+                                  ? t("held.wants", {
+                                      sender: names(one.held.sender),
+                                      recipient: names(one.held.recipient),
+                                    })
+                                  : "orgMail" in one
+                                    ? one.orgMail.subject
+                                    : "cowork" in one
+                                      ? one.cowork.title || t("inbox.untitled")
+                                      : firstLine(one.answer.last.body)
+                          }
+                          sender={shownAs.sender}
+                          organization={shownAs.organization}
+                          note={shownAs.note}
+                          reason={t(REASONS[reasonOf(one)])}
+                          sentAt={at}
+                          when={sentWhen(at, new Date(), format)}
+                          dot={
+                            needsYou(one)
+                              ? t("inbox.needs")
+                              : "cowork" in one && !one.cowork.read
+                                ? t("inbox.unread")
+                                : undefined
+                          }
+                        />
+                      </li>
+                    );
+                  })}
+                  {olderFailure && (
+                    <li
+                      role="alert"
+                      className="px-4 py-2 text-sm text-destructive"
+                    >
+                      {olderFailure}
+                    </li>
+                  )}
+                  {nextToken && (
+                    <li className="px-4 py-2">
+                      <Button variant="outline" size="sm" onClick={showOlder}>
+                        {t("inbox.orgMailOlder")}
+                      </Button>
+                    </li>
+                  )}
+                </ul>
+              )}
+              {mine && (
+                <p className="px-4 pt-3 pb-1 text-xs font-semibold text-muted-foreground">
+                  {t("inbox.messages")}
+                </p>
+              )}
+              <ul aria-label={t("inbox.messages")} className="flex flex-col">
+                {!mails && !failure && (
                   <li className="px-2">
                     <RowsLoading />
                   </li>
                 )}
-              {asks.data &&
-                grants.data &&
-                held.data &&
-                chats.data &&
-                orgMails.data &&
-                notices.length === 0 && (
+                {mails && threads.length === 0 && (
                   <li className="px-4 py-2 text-sm text-muted-foreground">
-                    {t("inbox.noNotifications")}
+                    {t("inbox.noMessages")}
                   </li>
                 )}
-              {notices.map((one, index) => {
-                const first = index === 0 || needsYou(notices[index - 1]);
-                const head = needsYou(one)
-                  ? index === 0 && t("inbox.needs")
-                  : first && t("inbox.earlier");
-                const shownAs = noticeFrom(one);
-                const at =
-                  "ask" in one
-                    ? one.ask.askedAt
-                    : "grant" in one
-                      ? one.grant.askedAt
-                      : "held" in one
-                        ? one.held.sentAt
-                        : "orgMail" in one
-                          ? one.orgMail.sentAt
-                          : one.answer.last.sentAt;
-                return (
-                  <li key={noticeKey(one)}>
-                    {head && (
-                      <p
-                        className={`px-4 pt-3 pb-1 text-xs font-semibold ${needsYou(one) ? "text-warn" : "text-muted-foreground"}`}
-                      >
-                        {head}
-                      </p>
-                    )}
-                    <Row
-                      current={selected === noticeKey(one) && !composing}
-                      open={(pointer) => open(noticeKey(one), pointer)}
-                      avatar={shownAs.avatar}
-                      title={
-                        "ask" in one
-                          ? one.ask.offer
-                            ? t("ask.apply", {
-                                bot: one.ask.offer.bot,
-                                organization: one.ask.offer.organization,
-                                name: one.ask.offer.name,
-                              })
-                            : firstLine(one.ask.question)
-                          : "grant" in one
-                            ? grantAsk(one.grant, names, connectorName, t)
-                            : "held" in one
-                              ? t("held.wants", {
-                                  sender: names(one.held.sender),
-                                  recipient: names(one.held.recipient),
-                                })
-                              : "orgMail" in one
-                                ? one.orgMail.subject
-                                : firstLine(one.answer.last.body)
-                      }
-                      sender={shownAs.sender}
-                      organization={shownAs.organization}
-                      note={shownAs.note}
-                      reason={t(REASONS[reasonOf(one)])}
-                      sentAt={at}
-                      when={sentWhen(at, new Date(), format)}
-                      dot={needsYou(one) ? t("inbox.needs") : undefined}
-                    />
-                  </li>
-                );
-              })}
-              {olderFailure && (
-                <li role="alert" className="px-4 py-2 text-sm text-destructive">
-                  {olderFailure}
-                </li>
-              )}
-              {nextToken && (
-                <li className="px-4 py-2">
-                  <Button variant="outline" size="sm" onClick={showOlder}>
-                    {t("inbox.orgMailOlder")}
-                  </Button>
-                </li>
-              )}
-            </ul>
+                {threads.map((one) => {
+                  const last = one.mails[one.mails.length - 1];
+                  const received = [...one.mails]
+                    .reverse()
+                    .find((mail) => mail.sender !== box);
+                  const who = from(one.with, last.id, received?.standing);
+                  return (
+                    <li key={one.with}>
+                      <Row
+                        current={
+                          selected === `thread:${one.with}` && !composing
+                        }
+                        open={(pointer) => openThread(one, pointer)}
+                        avatar={
+                          <Avatar
+                            id={one.with}
+                            bot={isBot(one.with)}
+                            name={who.sender ?? who.organization ?? "?"}
+                          />
+                        }
+                        // One from outside or from a sender the server
+                        // could not tell opens before it is read.
+                        title={
+                          folded(last.standing)
+                            ? t("inbox.showMessage")
+                            : firstLine(last.body)
+                        }
+                        {...who}
+                        standing={received?.standing}
+                        sentAt={last.sentAt}
+                        when={sentWhen(last.sentAt, new Date(), format)}
+                        dot={one.unread > 0 ? t("inbox.unread") : undefined}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
           {mine && bots.length > 0 && (
             <div className="mt-auto border-t">
@@ -658,9 +760,19 @@ export function Inbox({
               await core.sendMail(to, body, "");
               refresh();
               setComposing(false);
-              setTab("messages");
+              setTab("notifications");
               setSelected(`thread:${to}`);
             }}
+          />
+        ) : shown === "tasks" && task && calls && cowork ? (
+          <TaskPane
+            key={taskKey(task)}
+            core={{ ...cowork, tasks: calls }}
+            task={task}
+            account={account}
+            openCowork={openCowork}
+            openLink={openLink}
+            changed={tasks.refresh}
           />
         ) : thread ? (
           <InboxThread
@@ -732,6 +844,28 @@ export function Inbox({
               )}
               {"orgMail" in notice && <OrgMailRead mail={notice.orgMail} />}
               {"answer" in notice && <Answer last={notice.answer.last} />}
+              {"cowork" in notice && (
+                <>
+                  <h1 className="screen-title break-words">
+                    {notice.cowork.title || t("inbox.untitled")}
+                  </h1>
+                  {openCowork && notice.cowork.page && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="self-start"
+                      onClick={() =>
+                        openCowork(
+                          notice.cowork.org ?? "",
+                          notice.cowork.page ?? "",
+                        )
+                      }
+                    >
+                      {t("inbox.openInCowork")}
+                    </Button>
+                  )}
+                </>
+              )}
               {"answer" in notice && openChat && (
                 <ChatRow
                   name={names(notice.answer.with)}
@@ -748,105 +882,13 @@ export function Inbox({
             </div>
           </div>
         ) : nothing ? null : (
-          <EmptyPane icon={MailIcon} line={t("inbox.choose")} />
+          <EmptyPane
+            icon={MailIcon}
+            line={t(shown === "tasks" ? "inbox.chooseTask" : "inbox.choose")}
+          />
         )}
       </section>
     </div>
-  );
-}
-
-// One row of the column: what it says and when; under that who sent it,
-// their organization or what stands in its place, and why it came, which
-// a plain message does not say. The organization's name gives way first where the row is narrow.
-function Row({
-  current,
-  open,
-  avatar,
-  title,
-  sender,
-  organization,
-  note,
-  standing,
-  reason,
-  sentAt,
-  when,
-  dot,
-}: {
-  current: boolean;
-  // byPointer is false where the keyboard activated the row.
-  open: (byPointer: boolean) => void;
-  avatar: React.ReactNode;
-  title: string;
-  sender?: string;
-  organization?: string;
-  note?: string;
-  standing?: Standing;
-  reason?: string;
-  sentAt: string;
-  when: string;
-  dot?: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={(event) => open(event.detail > 0)}
-      aria-current={current || undefined}
-      className="flex w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-muted/60 aria-[current]:bg-background aria-[current]:shadow-[inset_3px_0_0_var(--color-primary)]"
-    >
-      {avatar}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-2">
-          <span
-            className={`min-w-0 truncate text-sm ${dot ? "font-bold" : "font-semibold"}`}
-          >
-            {title}
-          </span>
-          {dot && (
-            <span
-              role="img"
-              aria-label={dot}
-              className="size-2 shrink-0 rounded-full bg-primary"
-            />
-          )}
-          <time
-            dateTime={sentAt}
-            className="ml-auto shrink-0 text-xs text-muted-foreground"
-          >
-            {when}
-          </time>
-        </span>
-        <span className="flex items-center gap-2 text-xs">
-          {sender && (
-            <span className="max-w-[45%] shrink-0 truncate text-foreground/80">
-              {sender}
-            </span>
-          )}
-          {folded(standing) ? (
-            <StandingMark standing={standing} />
-          ) : (
-            <Affiliation organization={organization} note={note} />
-          )}
-          {reason && (
-            <span className="ml-auto shrink-0 text-muted-foreground">
-              {reason}
-            </span>
-          )}
-        </span>
-      </span>
-    </button>
-  );
-}
-
-// A bot's avatar, or a person's initial.
-function Avatar({ id, bot, name }: { id: string; bot: boolean; name: string }) {
-  if (bot) return <HubAvatar id={id} size={32} />;
-  return (
-    <span
-      aria-hidden
-      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
-    >
-      {name.slice(0, 1).toUpperCase()}
-    </span>
   );
 }
 

@@ -563,6 +563,8 @@ function Screens({ core }: { core: Core }) {
       drill: boolean;
       section?: SettingsSection;
       newTab?: boolean;
+      // The page the screen opens on.
+      opening?: { id: string };
     } = { drill: true },
     kept = openTabs,
   ) => {
@@ -583,6 +585,7 @@ function Screens({ core }: { core: Core }) {
         go("store");
         setInStore(true);
       } else go(to.menu === "products" ? "store" : to.menu);
+      if (how.opening) setOpening(how.opening);
     };
     // The Store is nobody's space, so opening it leaves the space as is.
     const at = to.menu === "store" ? space : to.space;
@@ -593,6 +596,12 @@ function Screens({ core }: { core: Core }) {
         .then(readOrganizations, readOrganizations)
         .then(open);
   };
+  // A task's page is read in its space's Cowork.
+  const openCowork = (at: string, page: string) =>
+    enter(
+      { space: at, menu: "cowork" },
+      { drill: true, opening: { id: page } },
+    );
   const closeTab = (key: string) => {
     const left = openTabs.filter((tab) => tabKey(tab) !== key);
     setTabs(left);
@@ -1017,6 +1026,10 @@ function Screens({ core }: { core: Core }) {
                     )
                   }
                   scope={orgChat}
+                  cowork={core}
+                  account={person?.id}
+                  openCowork={openCowork}
+                  openLink={core.openLink}
                   profile={({ id, cluster }, close, quote) =>
                     cluster ? (
                       <ClusterProfile
@@ -1048,6 +1061,10 @@ function Screens({ core }: { core: Core }) {
                   olderOrgMail={signedIn ? orgMailCore.older : undefined}
                   organizations={orgNames}
                   registrations={core.registrations}
+                  cowork={core}
+                  account={person?.id}
+                  openLink={core.openLink}
+                  openCowork={openCowork}
                   composing={composing}
                   setComposing={setComposing}
                   openChat={(participant, message) => {

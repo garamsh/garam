@@ -12,6 +12,7 @@ import {
 import { Events } from "@wailsio/runtime";
 
 import { type LiveCalls, type LiveEditor, openLive } from "./liveEditor";
+import { type TaskCalls, taskCalls } from "./tasks";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type { Sheet } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
@@ -399,12 +400,17 @@ export type ClosingCore = typeof closingCore;
 
 // What the page asks of the core about a space's Cowork: the person's
 // own space is the empty id.
-export const coworkCore = {
+export const coworkCore: CoworkCore = {
   coworkSpace: (space: string): CoworkSpace =>
     space === "" ? personal : organization(space),
+  tasks: taskCalls,
 };
 
-export type CoworkCore = typeof coworkCore;
+export interface CoworkCore {
+  coworkSpace: (space: string) => CoworkSpace;
+  // The tasks of the spaces; absent, the screens draw and offer none.
+  tasks?: TaskCalls;
+}
 
 // The depth of a path: how many names it has.
 export const depthOf = (path: string) =>

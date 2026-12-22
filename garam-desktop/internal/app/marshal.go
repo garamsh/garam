@@ -2,9 +2,11 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -23,6 +25,12 @@ type codedError struct {
 // the page has moved on, 0 where the platform was not reached, and nil for any other error.
 func statusOf(err error) *int {
 	var status int
+	// A task's refusal keeps the status its Cowork answered.
+	var refused *document.Refused
+	if errors.As(err, &refused) {
+		status = refused.Status
+		return &status
+	}
 	switch errorx.KindOf(err) {
 	case errorx.KindPermissionDenied:
 		status = http.StatusForbidden

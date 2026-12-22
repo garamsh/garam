@@ -41,6 +41,10 @@ func TestMarshalError_RefusalsTheScreensTellApartCarryTheirStatus(t *testing.T) 
 		"stale here":  {document.ErrStalePage, `{"code":"cowork.stale","status":409}`},
 		"gone":        {errorx.New(errorx.KindNotFound, "no such page"), `{"status":404}`},
 		"not reached": {errorx.Wrap(errors.New("dial"), "reach", errorx.KindUnavailable), `{"status":0}`},
+		"a task's own": {
+			&document.Refused{Status: 422, Err: errorx.NewWithCode(errorx.KindInvalidArgument, "cowork.task", "no", nil)},
+			`{"code":"cowork.task","status":422}`,
+		},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

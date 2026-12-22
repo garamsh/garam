@@ -117,6 +117,11 @@ test("a meeting started in the room keeps its notes in its page, and its action 
 
   expect(await screen.findByText(/Meeting on now · Launch sync/)).toBeTruthy();
   expect(await panel().findByText("@Scribe")).toBeTruthy();
+  expect(
+    panel().getByText(
+      "A bot signed in with a subscription is not woken when a meeting starts.",
+    ),
+  ).toBeTruthy();
   expect(await panel().findByRole("heading", { name: "Agenda" })).toBeTruthy();
   const page = space.nodes.find((n) => n.name === "Launch sync");
   expect(page?.parent).toBe("Team");

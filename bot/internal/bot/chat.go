@@ -27,7 +27,7 @@ type Chat struct {
 	// empty where garam names none: the turn is then a conversation of its own. It is garam's alone to
 	// choose: nothing of the turn's sender or text, or of the bot, is read for it (ADR 0110).
 	Conversation string
-	// Continued is whether the bot was handed a turn of the conversation before this one.
+	// Continued is whether the bot answered a turn of the conversation before this one.
 	Continued bool
 }
 

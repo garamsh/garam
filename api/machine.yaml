@@ -3047,7 +3047,7 @@ components:
         continued:
           type: boolean
           description: >-
-            Whether the bot was handed an earlier turn of the conversation, so
+            Whether the bot answered an earlier turn of the conversation, so
             a process that holds nothing of it tells the person. Absent, false.
     BotChatReplySubmission:
       type: object

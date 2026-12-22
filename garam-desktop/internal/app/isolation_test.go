@@ -3,7 +3,10 @@ package app
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
@@ -46,6 +49,9 @@ type fakeMaterial struct {
 func (f fakeMaterial) Organizations(context.Context, string) ([]string, error) { return f.got, nil }
 
 func TestBotStatusIsolation_ReadsTheKindTheBotNamesOrTheDefault(t *testing.T) {
+	// The cases are of a PC whose daemon does not answer; the PC that
+	// runs the test may have one that does.
+	t.Setenv(v1alpha1.SocketEnv, filepath.Join(t.TempDir(), "absent.sock"))
 	cases := []struct {
 		name          string
 		own, fallback participant.WorkspaceKind

@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu";
 import { cn } from "../../lib/utils";
+import { droppedFiles } from "../files/drawer-uploads";
 import { reveal } from "../env/design";
 import { useDesign, useEnv, useT } from "../env/env";
 import type { Page, Role } from "../port/model";
@@ -61,6 +62,7 @@ export function PageTree({
   onNewDrawer,
   onDrawer,
   mayBeDrawer = () => true,
+  onFiles,
   iconOf = () => FileTextIcon,
 }: {
   pages: Pages;
@@ -80,6 +82,9 @@ export function PageTree({
   // Whether a top page may be marked: a page's kind is the app's to
   // know, and a file, a canvas or a room is no drawer.
   mayBeDrawer?: (page: Page) => boolean;
+  // Files let go on a drawer's row, and whether a folder, which is not
+  // taken, was among them.
+  onFiles?: (id: string, files: File[], folder: boolean) => void;
   // The icon a row's kind has elsewhere in the app: a room, a file and a
   // canvas are pages of the tree too.
   iconOf?: (page: Page) => ComponentType<{ className?: string }>;
@@ -164,6 +169,7 @@ export function PageTree({
     const mark = drop?.id === p.id ? drop.where : null;
     const editable = canEdit(roleOn(p));
     const Icon = p.drawer ? ArchiveIcon : iconOf(p);
+    const takesFiles = !!p.drawer && !!onFiles && editable;
     return (
       // A tree owns items and groups, so the list item says nothing.
       <li key={p.id} role="none">
@@ -174,6 +180,11 @@ export function PageTree({
             setDragging(p.id);
           }}
           onDragOver={(e) => {
+            if (takesFiles && e.dataTransfer.types.includes("Files")) {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "copy";
+              return;
+            }
             if (!dragging || dragging === p.id) return;
             e.preventDefault();
             const box = e.currentTarget.getBoundingClientRect();
@@ -182,7 +193,13 @@ export function PageTree({
             if (drop?.id !== p.id || drop.where !== where)
               setDrop({ id: p.id, where });
           }}
-          onDrop={finish}
+          onDrop={(e) => {
+            if (!takesFiles || !e.dataTransfer.types.includes("Files"))
+              return finish();
+            e.preventDefault();
+            const dropped = droppedFiles(e.dataTransfer);
+            onFiles(p.id, dropped.files, dropped.folder);
+          }}
           onDragEnd={() => {
             setDragging(null);
             setDrop(null);

@@ -307,3 +307,28 @@ describe("drawers in the tree", () => {
     );
   });
 });
+
+it("takes files on a drawer's row alone", () => {
+  const onFiles = vi.fn();
+  mount(
+    <PageTree
+      pages={byId(
+        makePage("p", { title: "Plain" }),
+        makePage("d", { title: "Drawer", drawer: true }),
+      )}
+      current={null}
+      roleOn={() => "edit"}
+      rules={{ owner: "me", orgDefault: "view" }}
+      onOpen={() => {}}
+      onNewPage={() => {}}
+      onMove={() => {}}
+      onFiles={onFiles}
+    />,
+  );
+  const file = new File(["a"], "a");
+  const dataTransfer = { types: ["Files"], items: [], files: [file] };
+  fireEvent.drop(screen.getByText("Plain"), { dataTransfer });
+  expect(onFiles).not.toHaveBeenCalled();
+  fireEvent.drop(screen.getByText("Drawer"), { dataTransfer });
+  expect(onFiles).toHaveBeenCalledWith("d", [file], false);
+});

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { byId, makePage, mount } from "../../../testing/cowork";
 import { Palette } from "../palette";
 import { findPages, findTrashed, pathOf } from "../search";
+import { moveTargets } from "../../tree/tree";
 
 const text = (t: string) => [
   { id: "b", type: "p" as const, text: t, by: "me" },
@@ -227,5 +228,48 @@ describe("the trash in the palette", () => {
       "true",
     );
     expect(screen.queryByText(/restore/)).toBeNull();
+  });
+});
+
+describe("the palette narrowed or picking", () => {
+  const held = byId(
+    makePage("d", { title: "Drawer", drawer: true }),
+    makePage("a", { title: "Alpha", parent: "d" }),
+    makePage("f", { title: "Alfa.png", file: { type: "image/png", size: 1 } }),
+    makePage("o", { title: "Other" }),
+  );
+  const palette = (over: Partial<Parameters<typeof Palette>[0]>) =>
+    mount(
+      <Palette
+        pages={held}
+        open
+        picking={false}
+        close={() => {}}
+        go={() => {}}
+        pick={() => {}}
+        commands={[{ id: "c", label: "Command", run: () => {} }]}
+        {...over}
+      />,
+    );
+
+  it("finds under one page what the app finds there, and nothing else", async () => {
+    const go = vi.fn();
+    const under = vi.fn(async () => [{ id: "a", name: "Inside" }]);
+    palette({ go, under, make: () => {} });
+    expect(screen.queryByText("Command")).toBeNull();
+    await userEvent.type(screen.getByRole("combobox"), "in");
+    await userEvent.click(await screen.findByText("Inside"));
+    expect(under).toHaveBeenLastCalledWith("in");
+    expect(go).toHaveBeenCalledWith("a");
+  });
+
+  it("offers where a page may go, the top among them", async () => {
+    const top = vi.fn();
+    const allow = moveTargets(held, "d", (p) => p.id !== "o");
+    palette({ picking: true, allow, top });
+    for (const not of ["Drawer", "Alpha", "Alfa.png", "Other"])
+      expect(screen.queryByText(not)).toBeNull();
+    await userEvent.click(screen.getByText("row.top"));
+    expect(top).toHaveBeenCalled();
   });
 });

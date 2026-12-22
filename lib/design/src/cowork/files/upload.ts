@@ -10,6 +10,9 @@ import type {
 
 // The parts of one file sent at once.
 const AT_ONCE = 3;
+// The files sent at once into a drawer (ADR-0388 decision 6); into a
+// body they go one by one, so their lines stand in the order chosen.
+const DRAWER_AT_ONCE = 3;
 
 export type SendingState =
   | "waiting"
@@ -39,6 +42,10 @@ export interface Sending {
   refusal?: FileRefusal;
   // Set once done.
   file?: FileAbout;
+  // A file of a drawer: no line of its words names it.
+  drawer: boolean;
+  // Its turn among the files made, from 1, once done.
+  kept?: number;
 }
 
 interface Job extends Sending {
@@ -54,6 +61,7 @@ export interface SendingFile {
   after: string | null;
   target: UploadTarget;
   blob: File;
+  drawer?: boolean;
   // Names the signed-in person and organization; without it an upload
   // does not survive a reload.
   who?: { person: string; org: string };
@@ -79,8 +87,8 @@ function uploads(port: FilePort): Uploads {
   const jobs: Job[] = [];
   const listeners = new Set<() => void>();
   let shown: readonly Sending[] = [];
-  let busy = false;
   let count = 0;
+  let kept = 0;
 
   const notify = () => {
     shown = jobs.map((job) => ({ ...job }));
@@ -191,7 +199,7 @@ function uploads(port: FilePort): Uploads {
         try {
           const file = await port.finishUpload(job.upload!);
           await forget(job);
-          set(job, { state: "done", file });
+          set(job, { state: "done", file, kept: ++kept });
           return;
         } catch (e) {
           if (!whole || !unknown(e)) throw e;
@@ -207,17 +215,19 @@ function uploads(port: FilePort): Uploads {
     }
   };
 
-  // One file at a time, so that no more than one upload is open.
+  const running = new Set<Job>();
   const pump = () => {
-    if (busy) return;
-    const job = jobs.find((j) => j.state === "waiting");
-    if (!job) return;
-    busy = true;
-    set(job, { state: "sending" });
-    void send(job).finally(() => {
-      busy = false;
-      pump();
-    });
+    for (const job of jobs) {
+      if (job.state !== "waiting") continue;
+      const among = [...running].filter((j) => j.drawer === job.drawer);
+      if (among.length >= (job.drawer ? DRAWER_AT_ONCE : 1)) continue;
+      running.add(job);
+      set(job, { state: "sending" });
+      void send(job).finally(() => {
+        running.delete(job);
+        pump();
+      });
+    }
   };
 
   return {
@@ -227,7 +237,7 @@ function uploads(port: FilePort): Uploads {
       return () => listeners.delete(listener);
     },
     add(files) {
-      for (const { host, after, target, blob, who } of files) {
+      for (const { host, after, target, blob, who, drawer = false } of files) {
         const to =
           "parent" in target
             ? `in/${target.parent}`
@@ -248,6 +258,7 @@ function uploads(port: FilePort): Uploads {
           after,
           target,
           blob,
+          drawer,
           keep,
           name: blob.name,
           size: blob.size,

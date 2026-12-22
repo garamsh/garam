@@ -429,12 +429,14 @@ export function coworkPort(
         },
       };
     },
-    queryView: async (id, view) =>
-      // The core answers a calendar every page inside, so the days it
-      // shows are not asked for.
-      view === "list"
-        ? (await call(all())).filter((p) => p.parent === id)
-        : (await call(cowork.pages.queryView(id, view))).map(keep),
+    queryView: async (id, view) => ({
+      pages:
+        // The core answers a calendar every page inside, so the days it
+        // shows are not asked for.
+        view === "list"
+          ? (await call(all())).filter((p) => p.parent === id)
+          : (await call(cowork.pages.queryView(id, view))).map(keep),
+    }),
     roleOn: async (id) =>
       ((held.get(id) ?? (await cowork.pages.get(id))).role as Role) || null,
     listShares: async (id) => {

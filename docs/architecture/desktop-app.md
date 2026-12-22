@@ -936,8 +936,10 @@ keyring, and calls the connectors' servers itself.
   on it become pages in it; a file under a page is no row of the tree;
   and a move that changes who may reach a page says so. `lib/cowork`
   holds the mark's rules, the list layout and the sorts by a page's
-  facts, and `api/openapi.yaml` their fields; no keeper or screen
-  applies them yet. Until then a
+  facts, and `api/openapi.yaml` their fields; the shared screens of
+  `lib/design` draw a drawer, its list and its moves through a port
+  whose drawer calls no app gives yet, and no keeper applies the
+  rules. Until then a
   page is called a drawer only by the projection onto nodes above,
   wherever it has a sheet.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON

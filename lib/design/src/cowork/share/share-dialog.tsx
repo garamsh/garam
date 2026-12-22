@@ -296,6 +296,11 @@ export function ShareDialog({
           ))}
         </ul>
 
+        {page.drawer && (
+          <p className="text-xs text-muted-foreground">
+            {t("drawer.shareNote")}
+          </p>
+        )}
         {manages && (restrictable || setPublicLink) && (
           <div className="flex flex-col gap-2 border-t pt-3 text-sm">
             {restrictable && (

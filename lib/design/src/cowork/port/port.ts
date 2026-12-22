@@ -14,6 +14,7 @@ import type {
   TaskMoveDraft,
   Value,
   Version,
+  ViewSort,
   ViewType,
 } from "./model";
 
@@ -117,10 +118,23 @@ export interface CoworkPort extends Partial<TaskPort & CommentPort> {
     parent: string | null,
     // Without tasks, the port leaves out the pages that are tasks and
     // those under them, as the tree is read; a screen hides none itself.
-    options?: { trashed?: boolean; withoutTasks?: boolean },
+    // `withoutFiles` does the same with the files under a page
+    // (ADR-0388 decision 4).
+    options?: {
+      trashed?: boolean;
+      withoutTasks?: boolean;
+      withoutFiles?: boolean;
+    },
   ): Promise<Page[]>;
   getPage(id: string): Promise<Page>;
-  createPage(parent: string | null, after?: string): Promise<Page>;
+  // `drawer` makes it a drawer, at the top alone (ADR-0388).
+  createPage(
+    parent: string | null,
+    after?: string,
+    options?: { drawer?: boolean },
+  ): Promise<Page>;
+  // Makes a top page a drawer or back; absent where the app makes none.
+  setDrawer?(id: string, on: boolean): Promise<Page>;
   changePage(
     id: string,
     change: { title?: string; blocks?: Block[] },
@@ -152,8 +166,16 @@ export interface CoworkPort extends Partial<TaskPort & CommentPort> {
   findPeople?(query: string): Promise<Named[]>;
 
   // Views: a page's children filtered and ordered by the server.
-  // A calendar names the days it shows.
-  queryView(id: string, view: ViewType, days?: Days): Promise<Page[]>;
+  // A calendar names the days it shows. `next` is what `after` takes to
+  // answer the pages that follow, absent after the last.
+  queryView(
+    id: string,
+    view: ViewType,
+    options?: { days?: Days; sort?: ViewSort; after?: string },
+  ): Promise<{ pages: Page[]; next?: string }>;
+  // The pages below a page whose title or words hold `query`; absent
+  // where the app cannot search.
+  searchUnder?(id: string, query: string): Promise<Named[]>;
 
   // Shares.
   roleOn(id: string): Promise<Role | null>;

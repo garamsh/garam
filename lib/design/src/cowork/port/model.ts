@@ -125,6 +125,14 @@ export interface Grant {
   role: Role;
 }
 
+// The order a drawer's list is in (ADR-0388 decision 7): the one people
+// dragged it into, or by a fact of each page. The choice is the
+// person's and is never written in the sheet.
+export interface ViewSort {
+  by: "order" | "title" | "changed" | "type" | "size";
+  desc?: boolean;
+}
+
 export interface Page {
   id: string;
   // The page's version: a write names the one it was made over, and the
@@ -155,6 +163,8 @@ export interface Page {
   // rules: the sheet marks the page and it is at the top. No screen
   // works it out again.
   drawer?: boolean;
+  // The file a file page holds.
+  file?: { type: string; size: number };
   // Who may do what here. Absent, the page takes its parent's grants.
   share?: Grant[];
   // Set where this page narrows what the organization's members get:

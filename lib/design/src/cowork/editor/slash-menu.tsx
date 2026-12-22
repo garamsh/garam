@@ -3,6 +3,7 @@ import {
   BotIcon,
   CalendarDaysIcon,
   CheckSquareIcon,
+  CircleArrowRightIcon,
   FilePlusIcon,
   Heading1Icon,
   Heading2Icon,
@@ -30,7 +31,8 @@ export type SlashChoice =
   | { kind: "view"; view: ViewType }
   | { kind: "link"; page?: string }
   | { kind: "subpage"; title?: string }
-  | { kind: "bot"; bot: string };
+  | { kind: "bot"; bot: string }
+  | { kind: "task" };
 
 // The words the menu says, in the reader's language: the messages file
 // of each app holds them.
@@ -61,7 +63,9 @@ export type SlashWord =
 
 interface Item {
   group: SlashWord;
-  word: SlashWord;
+  // What the line says, or its words where the app has them.
+  word?: SlashWord;
+  label?: string;
   icon: LucideIcon;
   // Further words it is found by, in either language.
   also: string;
@@ -191,6 +195,9 @@ const ITEMS: Item[] = [
   },
 ];
 
+const sayOf = (item: Item, t: (word: SlashWord) => string) =>
+  item.label ?? (item.word ? t(item.word) : "");
+
 // The key that makes the same thing without the menu: the Markdown a
 // line starts with, or the view's Ctrl+Alt digit.
 const keyOf = (choice: SlashChoice): string | undefined =>
@@ -207,6 +214,7 @@ export function SlashMenu({
   rect,
   chosen,
   bot,
+  task,
   omit,
   t,
   choose,
@@ -217,6 +225,9 @@ export function SlashMenu({
   chosen: number;
   // The bot a task is handed to; with none, the menu has no such line.
   bot?: string;
+  // What the line that begins a task says; with none there is no such
+  // line.
+  task?: string;
   // The kinds of line not offered.
   omit?: BlockType[];
   t: (word: SlashWord) => string;
@@ -224,24 +235,36 @@ export function SlashMenu({
   close: () => void;
 }) {
   const list = useRef<HTMLDivElement>(null);
-  const items = useMemo(
-    () =>
-      ITEMS.filter(
-        (item) =>
-          (bot || item.choice.kind !== "bot") &&
-          !(item.choice.kind === "block" && omit?.includes(item.choice.type)),
-      ).map((item) =>
-        item.choice.kind === "bot"
-          ? { ...item, choice: { kind: "bot" as const, bot: bot ?? "" } }
-          : item,
-      ),
-    [bot, omit],
-  );
+  const items = useMemo(() => {
+    const begin: Item[] = task
+      ? [
+          {
+            group: "slash.blocks",
+            label: task,
+            icon: CircleArrowRightIcon,
+            also: "task 태스크 할 일",
+            choice: { kind: "task" },
+          },
+        ]
+      : [];
+    const rest = ITEMS.filter(
+      (item) =>
+        (bot || item.choice.kind !== "bot") &&
+        !(item.choice.kind === "block" && omit?.includes(item.choice.type)),
+    ).map((item) =>
+      item.choice.kind === "bot"
+        ? { ...item, choice: { kind: "bot" as const, bot: bot ?? "" } }
+        : item,
+    );
+    // The bots' group stays first and whole.
+    const at = rest.findIndex((item) => item.group === "slash.blocks");
+    return [...rest.slice(0, at), ...begin, ...rest.slice(at)];
+  }, [bot, omit, task]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return items;
     return items.filter((item) =>
-      `${t(item.word)} ${item.also}`.toLowerCase().includes(q),
+      `${sayOf(item, t)} ${item.also}`.toLowerCase().includes(q),
     );
   }, [query, items, t]);
   const at = shown.length
@@ -289,7 +312,7 @@ export function SlashMenu({
         const Icon = item.icon;
         const head = i === 0 || shown[i - 1].group !== item.group;
         return (
-          <div key={item.word}>
+          <div key={item.word ?? item.choice.kind}>
             {head && (
               <p className="px-2 pt-2 pb-1 text-xs text-muted-foreground">
                 {t(item.group)}
@@ -311,7 +334,7 @@ export function SlashMenu({
               <span className="flex size-7 items-center justify-center rounded-md border bg-background">
                 <Icon className="size-4" />
               </span>
-              <span className="flex-1">{t(item.word)}</span>
+              <span className="flex-1">{sayOf(item, t)}</span>
               {keyOf(item.choice) && (
                 <kbd className="font-sans text-[0.8125rem] text-muted-foreground">
                   {keyOf(item.choice)}

@@ -30,6 +30,8 @@ function readLine(markdown: string): Said {
   if (/^---+$/.test(line.trim())) return { type: "divider", text: "" };
   const page = /^\[[^[\]\n]*\]\(node:([^()\s]+)\)$/.exec(line);
   if (page) return { type: "page", text: "", ref: page[1] };
+  const question = /^\[\]\(question:([^()\s]+)\)$/.exec(line);
+  if (question) return { type: "question", text: "", ref: question[1] };
   if (/^<!-- bot .*-->$/.test(line)) return { type: "hidden", text: "" };
   for (const [pattern, type, extra] of LINE) {
     const m = pattern.exec(line);
@@ -81,6 +83,8 @@ const saysSame = (b: Block, said: Said) =>
 const inComment = (text: string) =>
   text.replace(/\s+/g, " ").replace(/--+>/g, "→");
 
+// A line as it is written: as it was read where it says the same, but
+// for a task's, whose title leaves the body the next time it is written.
 function writeLine(
   b: Block,
   place: number,
@@ -88,6 +92,7 @@ function writeLine(
 ): string {
   if (
     b.source &&
+    !(b.task && !b.source.markdown.startsWith("[](")) &&
     b.source.place === place &&
     saysSame(b, readLine(b.source.markdown))
   )
@@ -116,7 +121,9 @@ function writeLine(
     case "divider":
       return "---";
     case "page":
-      return linkTo(title(b.ref ?? ""), b.ref ?? "");
+      return linkTo(b.task ? "" : title(b.ref ?? ""), b.ref ?? "");
+    case "question":
+      return `[](question:${b.ref ?? ""})`;
     case "bot":
       return `<!-- bot ${inComment(`${b.bot?.who}: ${b.bot?.ask}`)} -->`;
     case "canvas":

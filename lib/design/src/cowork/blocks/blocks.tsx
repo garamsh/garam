@@ -1,6 +1,9 @@
 import {
   type DragEvent,
+  Fragment,
   type KeyboardEvent,
+  useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -19,13 +22,20 @@ import {
   splitAtCaret,
   textLength,
 } from "../editor/caret";
-import { block, plain } from "../editor/blocks";
+import { block, newId, plain } from "../editor/blocks";
+import { FormatBubble } from "../editor/format-bubble";
 import { useReferences } from "../editor/reference-menu";
 import { SlashMenu, type SlashChoice } from "../editor/slash-menu";
 import { typing, useTyping } from "../editor/typing";
 import { useEnv } from "../env/env";
 import { fileBlock } from "../media/media";
-import type { Block, Page, ViewType } from "../port/model";
+import type { Block, Page, TaskDraft, ViewType } from "../port/model";
+import { type Refusal, refusalOf } from "../port/port";
+import { cut, MAX_TITLE, taskOf } from "../task/draft";
+import { QuestionCard } from "../task/question";
+import { DraftLine, TaskLine } from "../task/task-line";
+import { useDrafts } from "../task/use-drafts";
+import { usePageTasks } from "../task/use-page-tasks";
 import { AuthorMark, BlockLine } from "./block-line";
 import { CONTINUES, SHORTCUTS, TEXTUAL } from "./kinds";
 import { RowHandles } from "./row-handles";
@@ -74,7 +84,7 @@ export function Blocks({
   actions: BlocksActions;
   botActions: BotBlockActions;
 }) {
-  const { t, viewer, omit } = useEnv();
+  const { t, viewer, omit, tasks: taskEnv, marks } = useEnv();
   const ty = useTyping();
   const refs = useRef(new Map<string, HTMLDivElement | null>());
   const focusNext = useRef<{ id: string; at: number | "start" | "end" } | null>(
@@ -90,9 +100,31 @@ export function Blocks({
   } | null>(null);
 
   const blocks = page.blocks;
-  // The lines a reader sees: a hidden one keeps its place among them.
-  const seen = blocks.filter((b) => b.type !== "hidden");
-  const set = (next: Block[]) => actions.setBlocks(next);
+  const {
+    tasks,
+    whole,
+    questions,
+    failed: tasksUnread,
+    put,
+    reread,
+  } = usePageTasks(page.id, blocks);
+  const drafts = useDrafts(page.id);
+  // The task, or the draft of one, whose window is open, by its line.
+  const [opened, setOpened] = useState<string | null>(null);
+  // The lines a reader sees: a hidden one, and one of a question the
+  // page does not have, keep their place among them.
+  const drawn = (b: Block) =>
+    b.type !== "hidden" &&
+    (b.type !== "question" || !!questions?.has(b.ref ?? ""));
+  const seen = blocks.filter(drawn);
+  const set = (next: Block[]) =>
+    actions.setBlocks(
+      next.map((b) =>
+        b.type === "page" && !b.task && tasks.has(b.ref ?? "")
+          ? { ...b, task: true }
+          : b,
+      ),
+    );
   // The page's lines as they stand when a page that is asked for comes
   // back, which is later than the line it was asked from.
   const latest = useRef(blocks);
@@ -110,6 +142,99 @@ export function Blocks({
     else next.splice(at + 1, 0, made);
     set(next);
   };
+
+  const root = useRef<HTMLDivElement>(null);
+  // The line of a task just sent, which takes the focus of its draft.
+  const focusTask = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!focusTask.current) return;
+    const line = root.current?.querySelector<HTMLElement>(
+      `[data-block="${focusTask.current}"] [data-task-line]`,
+    );
+    if (!line) return;
+    focusTask.current = null;
+    line.focus();
+  });
+
+  // The line a draft stands after: the one it was begun at, or the one
+  // that says the same where the body was read again, or the last.
+  const standsAfter = (draft: TaskDraft, lines: Block[]) =>
+    lines.find((b) => b.id === draft.after.id) ??
+    lines.findLast(
+      (b) => draft.after.text !== "" && plain(b.text) === draft.after.text,
+    ) ??
+    lines.at(-1);
+  const beginTask = (after: Block, title: string) => {
+    const draft: TaskDraft = {
+      id: newId("task"),
+      page: page.id,
+      after: { id: after.id, text: plain(after.text) },
+      title: cut(title.replace(/\s+/g, " ").trim(), MAX_TITLE),
+      assignee: viewer,
+      text: "",
+      buttons: [],
+    };
+    drafts.keep(draft);
+    setOpened(draft.id);
+  };
+  // The words stay in their line, and the task stands under it.
+  const taskOfWords = (words: string, line: HTMLElement) => {
+    const id = line.closest<HTMLElement>("[data-block]")?.dataset.block;
+    const after = latest.current.find((b) => b.id === id);
+    if (after) beginTask(after, words);
+  };
+  // Puts the line of the task a draft was sent as where the draft stood.
+  const settleDraft = (draft: TaskDraft, ref: string) => {
+    const after = standsAfter(draft, latest.current);
+    const made = block("page", viewer, "", { ref, task: true });
+    const empty = after?.type === "p" && after.text === "";
+    insertAt(after?.id ?? "", made, empty);
+    drafts.drop(draft.id);
+    return empty ? after.id : made.id;
+  };
+  // The page whose lines can be written here now, if any.
+  const writable = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    writable.current = readOnly ? null : page.id;
+    return () => {
+      writable.current = null;
+    };
+  }, [readOnly, page.id]);
+  // The page may be written in while a task is on its way.
+  const settle = useRef(settleDraft);
+  useLayoutEffect(() => {
+    settle.current = settleDraft;
+  });
+  const sendTask = async (draft: TaskDraft): Promise<Refusal | undefined> => {
+    if (!taskEnv) return undefined;
+    try {
+      const task = await taskEnv.port.createTask(taskOf(draft));
+      // The page was left, or shows an old version, by the time it was
+      // sent: its line is put in when the page can next be written.
+      if (writable.current !== draft.page) {
+        drafts.keep({ ...draft, sent: task.page });
+        return undefined;
+      }
+      put(task);
+      setOpened(null);
+      focusTask.current = settle.current(draft, task.page);
+      return undefined;
+    } catch (error) {
+      return refusalOf(error);
+    }
+  };
+  const sent = drafts.drafts.find((d) => d.sent !== undefined);
+  useEffect(() => {
+    if (sent?.sent && !readOnly) settle.current(sent, sent.sent);
+  }, [sent, readOnly]);
+
+  const taskChanged = useCallback(
+    (task?: Parameters<typeof put>[0]) => {
+      if (task) put(task);
+      else void reread();
+    },
+    [put, reread],
+  );
 
   useLayoutEffect(() => {
     const want = focusNext.current;
@@ -210,7 +335,7 @@ export function Blocks({
     const index = blocks.findIndex((x) => x.id === b.id);
     const emptyLine = plain(b.text).trim() === "";
     const base = blocks.map((x) => (x.id === b.id ? b : x));
-    const put = (made: Block) => {
+    const place = (made: Block) => {
       const next = [...base];
       if (emptyLine) next.splice(index, 1, { ...made, id: b.id });
       else next.splice(index + 1, 0, made);
@@ -239,7 +364,7 @@ export function Blocks({
           focus(line.id, "start");
           return;
         }
-        const id = put(block(choice.type, viewer));
+        const id = place(block(choice.type, viewer));
         focus(id, "start");
         return;
       }
@@ -275,8 +400,15 @@ export function Blocks({
         );
         return;
       }
+      case "task": {
+        // The words of the command leave the line; the draft is not in
+        // the body.
+        set(base);
+        beginTask(b, "");
+        return;
+      }
       case "bot": {
-        put(
+        place(
           block("bot", viewer, "", {
             bot: { who: choice.bot, ask: "", state: "asking" },
           }),
@@ -483,12 +615,13 @@ export function Blocks({
     const before = all.at(-1) ?? { number: 0, line: 0 };
     all.push({
       number: b.type === "number" ? before.number + 1 : 0,
-      line: before.line + (b.type === "bot" || b.type === "hidden" ? 0 : 1),
+      line: before.line + (b.type === "bot" || !drawn(b) ? 0 : 1),
     });
     return all;
   }, []);
   return (
     <div
+      ref={root}
       className="flex flex-col gap-0.5"
       onDragEnd={() => setDrag(null)}
       onDragOver={filesOver}
@@ -496,11 +629,52 @@ export function Blocks({
       onBlur={references.close}
     >
       {blocks.map((b, index) => {
-        if (b.type === "hidden") return null;
+        const written = (readOnly ? [] : drafts.drafts)
+          .filter((d) => !d.sent && standsAfter(d, blocks) === b)
+          .map((d) => (
+            <DraftLine
+              key={d.id}
+              draft={d}
+              open={opened === d.id}
+              setOpen={(on) => setOpened(on ? d.id : null)}
+              keep={(next) =>
+                drafts.keep({
+                  ...next,
+                  after: { id: b.id, text: plain(b.text) },
+                })
+              }
+              discard={() => {
+                setOpened(null);
+                drafts.drop(d.id);
+                if (refs.current.get(b.id)) focus(b.id, "end");
+              }}
+              send={sendTask}
+            />
+          ));
+        if (!drawn(b)) return <Fragment key={b.id}>{written}</Fragment>;
+        const task = b.type === "page" ? tasks.get(b.ref ?? "") : undefined;
+        const question =
+          b.type === "question" ? questions?.get(b.ref ?? "") : undefined;
         const { number, line: lineNo } = counts[index];
         const cell = ty.cells[b.id];
-        const line = (
+        const line = task ? (
+          <TaskLine
+            task={task}
+            open={opened === b.id}
+            setOpen={(on) => setOpened(on ? b.id : null)}
+            changed={taskChanged}
+          />
+        ) : question ? (
+          <div className="my-2 max-w-md rounded-lg border p-3 text-sm">
+            <QuestionCard
+              page={page.id}
+              question={question}
+              changed={() => void reread()}
+            />
+          </div>
+        ) : (
           <BlockLine
+            shut={whole && titleOf(b.ref ?? "") === undefined}
             close={() => closeAsk(b)}
             titleOf={titleOf}
             actions={actions}
@@ -551,96 +725,111 @@ export function Blocks({
           />
         );
         return (
-          <div
-            key={b.id}
-            data-block={b.id}
-            onDragOver={(e) => dragOver(e, b)}
-            onDrop={drop}
-            className={cn(
-              "group/row relative -mx-1 rounded px-1 touch:pr-12",
-              b.writing && "bot-line-in",
-              drag?.id === b.id && "opacity-40",
-              drag?.over === b.id &&
-                (drag.after
-                  ? "shadow-[0_2px_0_0_var(--color-primary)]"
-                  : "shadow-[0_-2px_0_0_var(--color-primary)]"),
-            )}
-          >
-            {!readOnly && (
-              <RowHandles
-                b={b}
-                menuOpen={menuFor === b.id}
-                setMenuOpen={(on) => setMenuFor(on ? b.id : null)}
-                backToLine={() => {
-                  const el = refs.current.get(b.id);
-                  if (el && document.contains(el)) placeCaret(el, "end");
-                }}
-                first={seen[0] === b}
-                last={seen.at(-1) === b}
-                move={(by) => move(b.id, by)}
-                turn={(type, tick) => {
-                  replace(b.id, tick ? { checked: !b.checked } : { type });
-                  focus(b.id, "end");
-                }}
-                remove={() => {
-                  // The caret goes to the end of the line above, or of
-                  // the one below where this was the first.
-                  const keep =
-                    seen.length > 1 ? blocks : [...blocks, block("p", viewer)];
-                  const left = keep.filter((x) => x.id !== b.id);
-                  const near = [
-                    ...blocks.slice(0, index).reverse(),
-                    ...blocks.slice(index + 1),
-                  ].find((x) => TEXTUAL.includes(x.type));
-                  set(left);
-                  if (seen.length === 1) focus(left.at(-1)!.id, "end");
-                  else if (near) focus(near.id, "end");
-                }}
-                onDragStart={(e) => {
-                  e.dataTransfer.effectAllowed = "move";
-                  e.dataTransfer.setData("text/plain", plain(b.text));
-                  setDrag({ id: b.id });
-                }}
-                top={
-                  b.type === "h1"
-                    ? "mt-7"
-                    : b.type === "h2"
-                      ? "mt-5"
-                      : b.type === "h3"
-                        ? "mt-3"
-                        : ""
-                }
-              />
-            )}
-            {line}
-            <AuthorMark by={b.by} />
-            {(b.writing || ty.trail[b.id]) && (
-              <span
-                aria-hidden
-                className={cn(
-                  "pointer-events-none absolute inset-y-0.5 -left-2 w-[3px] rounded bg-violet-500 transition-opacity duration-[600ms]",
-                  !b.writing && "opacity-40",
-                  ty.trail[b.id] === "fade" && "opacity-0",
-                )}
-              />
-            )}
-            {(ty.cursor === b.id || ty.leaving === b.id) && (
-              <BotCursorTag
-                who={b.writing ?? b.by}
-                n={lineNo}
-                at={() => refs.current.get(b.id) ?? null}
-                typed={
-                  cell
-                    ? cell.row * 1e6 + cell.col * 1e3 + cell.chars
-                    : ty.shown[b.id]
-                }
-                leaving={ty.leaving === b.id}
-                table={b.type === "table"}
-              />
-            )}
-          </div>
+          <Fragment key={b.id}>
+            <div
+              data-block={b.id}
+              onDragOver={(e) => dragOver(e, b)}
+              onDrop={drop}
+              className={cn(
+                "group/row relative -mx-1 rounded px-1 touch:pr-12",
+                b.writing && "bot-line-in",
+                drag?.id === b.id && "opacity-40",
+                drag?.over === b.id &&
+                  (drag.after
+                    ? "shadow-[0_2px_0_0_var(--color-primary)]"
+                    : "shadow-[0_-2px_0_0_var(--color-primary)]"),
+              )}
+            >
+              {!readOnly && (
+                <RowHandles
+                  b={b}
+                  menuOpen={menuFor === b.id}
+                  setMenuOpen={(on) => setMenuFor(on ? b.id : null)}
+                  backToLine={() => {
+                    const el = refs.current.get(b.id);
+                    if (el && document.contains(el)) placeCaret(el, "end");
+                  }}
+                  first={seen[0] === b}
+                  last={seen.at(-1) === b}
+                  move={(by) => move(b.id, by)}
+                  turn={(type, tick) => {
+                    replace(b.id, tick ? { checked: !b.checked } : { type });
+                    focus(b.id, "end");
+                  }}
+                  remove={() => {
+                    // The caret goes to the end of the line above, or of
+                    // the one below where this was the first.
+                    const keep =
+                      seen.length > 1
+                        ? blocks
+                        : [...blocks, block("p", viewer)];
+                    const left = keep.filter((x) => x.id !== b.id);
+                    const near = [
+                      ...blocks.slice(0, index).reverse(),
+                      ...blocks.slice(index + 1),
+                    ].find((x) => TEXTUAL.includes(x.type));
+                    set(left);
+                    if (seen.length === 1) focus(left.at(-1)!.id, "end");
+                    else if (near) focus(near.id, "end");
+                  }}
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", plain(b.text));
+                    setDrag({ id: b.id });
+                  }}
+                  top={
+                    b.type === "h1"
+                      ? "mt-7"
+                      : b.type === "h2"
+                        ? "mt-5"
+                        : b.type === "h3"
+                          ? "mt-3"
+                          : ""
+                  }
+                />
+              )}
+              {line}
+              <AuthorMark by={b.by} />
+              {(b.writing || ty.trail[b.id]) && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "pointer-events-none absolute inset-y-0.5 -left-2 w-[3px] rounded bg-violet-500 transition-opacity duration-[600ms]",
+                    !b.writing && "opacity-40",
+                    ty.trail[b.id] === "fade" && "opacity-0",
+                  )}
+                />
+              )}
+              {(ty.cursor === b.id || ty.leaving === b.id) && (
+                <BotCursorTag
+                  who={b.writing ?? b.by}
+                  n={lineNo}
+                  at={() => refs.current.get(b.id) ?? null}
+                  typed={
+                    cell
+                      ? cell.row * 1e6 + cell.col * 1e3 + cell.chars
+                      : ty.shown[b.id]
+                  }
+                  leaving={ty.leaving === b.id}
+                  table={b.type === "table"}
+                />
+              )}
+            </div>
+            {written}
+          </Fragment>
         );
       })}
+      {tasksUnread && taskEnv && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {taskEnv.t("task.unread")}
+        </p>
+      )}
+      {(taskEnv || marks) && !readOnly && (
+        <FormatBubble
+          {...marks}
+          task={taskEnv && { label: taskEnv.t("task.make"), make: taskOfWords }}
+        />
+      )}
       {references.menu}
       {slash && (
         <SlashMenu
@@ -649,6 +838,7 @@ export function Blocks({
           rect={slash.rect}
           chosen={slash.chosen}
           bot={bot}
+          task={taskEnv?.t("task.new")}
           t={t}
           choose={runSlash}
           close={() => setSlash(null)}

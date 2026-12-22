@@ -1,8 +1,14 @@
 import type {
+  AnswerDraft,
   Block,
   Grant,
+  NewTask,
   Page,
+  Question,
   Role,
+  Task,
+  TaskDraft,
+  TaskMoveDraft,
   Value,
   Version,
   ViewType,
@@ -22,6 +28,39 @@ export interface Days {
   to: string;
 }
 
+// What the screens of tasks (ADR-0377) reach. An app that has them gives
+// them all, in `CoworkEnv.tasks` too; one that does not draws no task.
+export interface TaskPort {
+  // The tasks the page's body names. One the person may not read is
+  // left out, and its line drawn as a page they may not open.
+  listPageTasks(page: string): Promise<Task[]>;
+  getTask(page: string): Promise<Task>;
+  // Every question of the page's task, the first first, those answered
+  // and withdrawn included.
+  listQuestions(page: string): Promise<Question[]>;
+  createTask(task: NewTask): Promise<Task>;
+  moveTask(page: string, move: TaskMoveDraft): Promise<Task>;
+  // Rejects with QuestionSettled where the question has its answer or
+  // was withdrawn.
+  answerQuestion(
+    page: string,
+    question: string,
+    answer: AnswerDraft,
+  ): Promise<Task>;
+  withdrawQuestion(page: string, question: string): Promise<Task>;
+  // Goes to the task's page.
+  openTask(page: string): void;
+
+  // The tasks being written on a page, and the replies not sent yet:
+  // kept on this device and told to nobody.
+  readTaskDrafts(page: string): Promise<TaskDraft[]>;
+  keepTaskDraft(draft: TaskDraft): Promise<void>;
+  dropTaskDraft(id: string): Promise<void>;
+  readReply(about: string): Promise<string>;
+  keepReply(about: string, text: string): Promise<void>;
+  dropReply(about: string): Promise<void>;
+}
+
 // The one door the shared Cowork screens reach their data through
 // (ADR-0370). The console implements it over platform-sdk-ts and the
 // desktop over its Wails bindings; a screen imports neither. Its
@@ -32,11 +71,13 @@ export interface Days {
 // HTTP status it answered (403 where the person may not, 409 where the
 // page has moved on from the version named). One that never reached it
 // rejects with status 0, or with the TypeError a fetch throws.
-export interface CoworkPort {
+export interface CoworkPort extends Partial<TaskPort> {
   // Pages.
   listPages(
     parent: string | null,
-    options?: { trashed?: boolean },
+    // Without tasks, the port leaves out the pages that are tasks and
+    // those under them, as the tree is read; a screen hides none itself.
+    options?: { trashed?: boolean; withoutTasks?: boolean },
   ): Promise<Page[]>;
   getPage(id: string): Promise<Page>;
   createPage(parent: string | null, after?: string): Promise<Page>;
@@ -100,4 +141,13 @@ export function refusalOf(error: unknown): Refusal {
   if (status === 0 || (status === undefined && error instanceof TypeError))
     return "offline";
   return "failed";
+}
+
+// An answer refused because the question has one already or was
+// withdrawn, with the question as it stands.
+export class QuestionSettled extends Error {
+  readonly status = 409;
+  constructor(readonly question: Question) {
+    super("the question was answered or withdrawn");
+  }
 }

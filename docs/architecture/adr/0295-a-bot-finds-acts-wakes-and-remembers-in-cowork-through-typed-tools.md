@@ -7,7 +7,10 @@
 > [ADR-0377](./0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)
 > (decision 5's wakes on a mention and on an assignment, its wake at a
 > meeting's start for a bot signed in with a subscription, and the tools
-> `add_todo`, `assign_todo` and `finish_todo`)
+> `add_todo`, `assign_todo` and `finish_todo`);
+> decision 4 amended by
+> [ADR-0394](./0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
+> (a registered bot's memory is kept on its owner's PC; not built)
 > Date: 2026-12-13
 
 Drafted for #2889, under #2460. It extends

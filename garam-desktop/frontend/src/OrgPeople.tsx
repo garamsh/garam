@@ -1,6 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useState } from "react";
 
+import { useAIWords } from "./botAI";
 import { ChatButton, PlaceTag } from "./BotProfile";
 import { useFormat, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
@@ -47,6 +48,7 @@ export function OrgPeople({
 }) {
   const t = useT();
   const { date } = useFormat();
+  const words = useAIWords(core);
   const { data, failure } = useRead(
     useCallback(() => core.members(org.id), [core, org.id]),
   );
@@ -204,6 +206,10 @@ export function OrgPeople({
           <section className="flex max-w-xl flex-col gap-3">
             <h1 className="text-xl font-bold">{chosenPlaced.name}</h1>
             <dl className="divide-y rounded-xl border bg-card text-sm">
+              <div className="flex justify-between gap-3 px-4 py-3">
+                <dt className="font-semibold">{t("bots.ai")}</dt>
+                <dd>{words(chosenPlaced.ai)}</dd>
+              </div>
               <div className="flex items-center justify-between gap-3 px-4 py-3">
                 <dt className="font-semibold">{t("bots.where")}</dt>
                 <dd>
@@ -219,6 +225,10 @@ export function OrgPeople({
           <section className="flex max-w-xl flex-col gap-3">
             <h1 className="text-xl font-bold">{chosenBot.name}</h1>
             <dl className="divide-y rounded-xl border bg-card text-sm">
+              <div className="flex justify-between gap-3 px-4 py-3">
+                <dt className="font-semibold">{t("bots.ai")}</dt>
+                <dd>{words(chosenBot.ai)}</dd>
+              </div>
               <div className="flex justify-between gap-3 px-4 py-3">
                 <dt className="font-semibold">{t("orgBots.isolation")}</dt>
                 <dd>

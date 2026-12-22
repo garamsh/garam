@@ -405,11 +405,13 @@ condition. The page asks for the list again 5 seconds after each answer.
 
 Which AI runs a bot is its company and its model
 (`frontend/src/botAI.ts`, ADR-0394 decision 19), in the table, the
-profile and beside a chat's Send. A bot of this PC says what it declares
-to the place, "As the PC reports", with when its organization was told
-where it was told exactly that; a cluster's bot says what garam answers.
-A company or an AI nobody answers reads "not known" rather than a guess,
-and a bot with no model set says the engine's own. Where a bot runs is
+profile, the organization's People and beside a chat's Send. A bot of
+this PC says what it declares to the place, and its company is the
+engine catalog's. Where an organization holds it, its profile adds "As
+the PC reports", with when the organization was told where it was told
+exactly that. Any other bot says what garam answers: a company garam
+leaves out reads "not known", and the catalog does not fill it in. A bot
+with no model set says the engine's own. Where a bot runs is
 "Personal PC" or "Organization cluster", in words that hold for whoever
 reads them.
 

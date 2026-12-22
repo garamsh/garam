@@ -1033,7 +1033,8 @@ hub decides is how a bot reaches them:
   models. The model a bot's tasks run on is not told where it differs. A
   server without the route leaves it untold, which holds back neither
   the mail nor the isolation, and the next sync asks again. The PC keeps
-  what it last told and when garam says it was told.
+  what it last told and when garam says it was told, and of a bot that
+  is not on this PC what the organization answers.
   Ending a registration, by either side or by leaving the
   organization, deletes nothing (part of ADR-0394 decision 14,
   [#3331](https://github.com/garamsh/garam/pull/3331)). The bot is

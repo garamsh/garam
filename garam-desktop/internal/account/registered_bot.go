@@ -293,5 +293,9 @@ func remote(b platformsdk.RegisteredBot) (registeredbot.Remote, error) {
 	if b.Soul != nil {
 		r.SOUL = *b.Soul
 	}
+	if b.Ai != nil && b.Ai.ReportedAt != nil {
+		r.AI = registeredbot.AI{Engine: b.Ai.Engine, Company: text(b.Ai.Company), Model: text(b.Ai.Model)}
+		r.AIToldAt = *b.Ai.ReportedAt
+	}
 	return r, nil
 }

@@ -2,7 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { CpuIcon, MessageSquareIcon, ServerIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { declaredAI, useAIWords } from "./botAI";
+import { declaredAI, tellingOf, useAIWords } from "./botAI";
 import { BotScreen } from "./BotScreen";
 import { BotSettings } from "./BotSettings";
 import { BotWork } from "./BotWork";
@@ -21,6 +21,7 @@ import { RestartDialog } from "./RestartDialog";
 import { StarButton } from "./StarButton";
 import { clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
+import { usePolled } from "./usePolled";
 
 // The reasons a stopped workspace is started again on the word of one
 // who administers the bot's organization (bot ADR 0093): its place's
@@ -45,7 +46,7 @@ export function PlaceTag({ where }: { where?: string }) {
   return (
     <span
       title={where}
-      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-muted px-2 text-xs font-medium text-muted-foreground"
+      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-muted px-2 text-xs font-medium whitespace-nowrap text-muted-foreground"
     >
       <Icon aria-hidden className="size-3" />
       {where === undefined ? t("place.personalPc") : t("place.cluster")}
@@ -86,6 +87,8 @@ function Panel({
     };
   }, []);
   return (
+    // Where the window is too narrow for both, the panel lies over what
+    // it was opened from.
     <aside
       ref={panel}
       tabIndex={-1}
@@ -111,7 +114,7 @@ function Panel({
         event.preventDefault();
         close();
       }}
-      className="flex w-[360px] shrink-0 flex-col border-l bg-background outline-none"
+      className="flex w-[360px] shrink-0 flex-col border-l bg-background outline-none max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:shadow-lg max-md:fixed max-md:left-0 max-md:w-full max-md:border-l-0"
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2 pl-5 text-sm font-semibold">
         {t("botProfile.title")}
@@ -190,7 +193,6 @@ export function BotProfile({
   core,
   name,
   bot,
-  told,
   now,
   changed,
   paused,
@@ -203,8 +205,6 @@ export function BotProfile({
   name: string;
   // Absent where the latest list no longer holds the Bot.
   bot?: Bot;
-  // When the bot's organization was told the AI it runs on now.
-  told?: string;
   now: number;
   // The Bot was changed: the list is read again.
   changed: () => void;
@@ -218,6 +218,8 @@ export function BotProfile({
   const t = useT();
   const format = useFormat();
   const words = useAIWords(core);
+  const byPc = useByPc();
+  const registrations = usePolled(core.registrations);
   const [asking, setAsking] = useState<
     "pause" | "stop-now" | "restart" | "delete"
   >();
@@ -293,17 +295,7 @@ export function BotProfile({
           </span>
         }
         ai={words(declaredAI(bot))}
-        source={
-          bot.harness &&
-          (told
-            ? t("ai.byPcAt", {
-                at: format.dateTime(told, {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                }),
-              })
-            : t("ai.byPc"))
-        }
+        source={byPc(tellingOf(bot, registrations.data ?? []))}
       >
         {chat && <ChatButton chat={chat} />}
         <CheckTasks core={core} to={name} />
@@ -421,6 +413,23 @@ export function BotProfile({
   );
 }
 
+// Says that a PC reports the AI and when its organization was told, and
+// nothing where there is no organization to report to.
+function useByPc() {
+  const t = useT();
+  const format = useFormat();
+  return (telling?: { at?: string }) =>
+    telling &&
+    (telling.at
+      ? t("ai.byPcAt", {
+          at: format.dateTime(telling.at, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          }),
+        })
+      : t("ai.byPc"));
+}
+
 // The profile of a bot an organization placed on one of its clusters:
 // how garam judges it, where it runs and on which AI. This PC holds
 // nothing more of it (ADR-0303).
@@ -461,18 +470,31 @@ export function RegistrationProfile({
   name,
   avatar,
   state,
+  ai,
+  toldAt,
   close,
   children,
 }: {
   name: string;
   avatar: string;
   state: string;
+  // The AI in words, and when garam was told it by the PC that runs the
+  // bot; absent where it was not told.
+  ai: string;
+  toldAt?: string;
   close: () => void;
   children: ReactNode;
 }) {
+  const byPc = useByPc();
   return (
     <Panel name={name} close={close}>
-      <Top avatar={avatar} name={name} state={state}>
+      <Top
+        avatar={avatar}
+        name={name}
+        state={state}
+        ai={ai}
+        source={byPc(toldAt ? { at: toldAt } : undefined)}
+      >
         {null}
       </Top>
       <div className="flex flex-col gap-2 px-5 py-4">{children}</div>

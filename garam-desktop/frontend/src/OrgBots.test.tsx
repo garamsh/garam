@@ -519,3 +519,27 @@ test("says each state of a bot on a cluster in the word the console shows it wit
     expect(orgEn[`orgBots.state.${state}` as keyof typeof orgEn]).toBe(label);
   }
 });
+
+test("a registered bot that is not on this PC says the AI garam answered, and when it was told", async () => {
+  const core = stubCore({
+    registrations: async () => [
+      registrationOf({
+        id: "b",
+        name: "Scribe",
+        bot: "scribe",
+        state: RegistrationState.StateActive,
+        ai: { engine: "codex", company: "OpenAI", model: "gpt-9" },
+        aiToldAt: "2026-12-23T09:00:00Z",
+      }),
+    ],
+  });
+  show(core, { bots: [] });
+
+  await screen.findByRole("row", { name: /Scribe/ });
+  expect(row(/Scribe/).textContent).toContain("OpenAI · gpt-9");
+  const profile = await open("Scribe");
+  expect(await within(profile).findByText("OpenAI · gpt-9")).toBeDefined();
+  expect(
+    within(profile).getByText(/^As the PC reports · told .*2026/),
+  ).toBeDefined();
+});

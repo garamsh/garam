@@ -298,7 +298,7 @@ export function BotTable({
                     )}
                   </td>
                   <td className="px-3">
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-center gap-1.5 whitespace-nowrap">
                       {row.dot}
                       {row.word}
                     </span>

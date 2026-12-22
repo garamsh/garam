@@ -1,7 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { BotIcon } from "lucide-react";
 
-import { declaredAI, toldAt, useAIWords } from "./botAI";
+import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile } from "./BotProfile";
 import { PersonalBotNotice } from "./PersonalBotNotice";
 import { type BotRow, BotTable } from "./BotTable";
@@ -95,7 +95,6 @@ export function BotList({
             core={core}
             name={selected}
             bot={opened}
-            told={opened && toldAt(opened, registered.data ?? [])}
             now={Date.now()}
             changed={changed}
             paused={paused}

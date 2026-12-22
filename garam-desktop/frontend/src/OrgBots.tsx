@@ -3,7 +3,7 @@ import { Button } from "@garam/design/ui/button";
 import { BotIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 
-import { declaredAI, toldAt, useAIWords } from "./botAI";
+import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile, ClusterProfile, RegistrationProfile } from "./BotProfile";
 import { OfferForm, RegistrationCard, stateWord } from "./BotRegistration";
 import { type BotRow, BotTable } from "./BotTable";
@@ -150,7 +150,6 @@ function Bots({
           core={core}
           name={bot.name}
           bot={bot}
-          told={toldAt(bot, data ?? [])}
           now={Date.now()}
           changed={botsChanged}
           paused={paused}
@@ -199,6 +198,8 @@ function Bots({
           name={request.name}
           avatar={request.slug}
           state={t(stateWord(request.state))}
+          ai={words(request.ai)}
+          toldAt={request.ai.engine ? request.aiToldAt : undefined}
           close={close}
         >
           {request.bot && (

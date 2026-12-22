@@ -46,10 +46,12 @@ func (f *failing) Save(ctx context.Context, r registeredbot.Registration) error 
 type organization struct {
 	registeredbot.Platform
 	state registeredbot.State
+	ai    registeredbot.AI
+	told  time.Time
 }
 
 func (o organization) Get(context.Context, string, string) (registeredbot.Remote, error) {
-	return registeredbot.Remote{Slug: "reg-1", Name: "Scout", State: o.state, SoulVersion: 1, SOUL: "You help."}, nil
+	return registeredbot.Remote{Slug: "reg-1", Name: "Scout", State: o.state, SoulVersion: 1, SOUL: "You help.", AI: o.ai, AIToldAt: o.told}, nil
 }
 
 func (o organization) End(context.Context, string, string) error { return nil }
@@ -316,4 +318,26 @@ func TestSync_ABotWhoseAIThisPCDoesNotKnowIsNotToldOf(t *testing.T) {
 	require.NoError(t, service.Sync(t.Context()))
 
 	assert.Empty(t, org.told)
+}
+
+func TestSync_ABotThatIsNotOnThisPCIsKeptWithTheAIItsOrganizationAnswers(t *testing.T) {
+	repository, org := active(), listen()
+	org.organization.ai, org.organization.told = opus, org.at
+	hub := &running{steps: &steps{}}
+	service := registeredbot.NewService(repository, org, hub, nil, time.Now)
+
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, opus, repository.all["r1"].AI)
+	assert.Equal(t, org.at, repository.all["r1"].AIToldAt)
+
+	org.organization.ai = registeredbot.AI{}
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, opus, repository.all["r1"].AI, "an answer without one takes nothing away")
+	assert.Empty(t, org.told)
+
+	hub.ai = registeredbot.AI{Engine: "codex", Company: "OpenAI"}
+	org.organization.ai = opus
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, hub.ai, repository.all["r1"].AI, "what this PC runs goes before the answer")
+	assert.Equal(t, []registeredbot.AI{hub.ai}, org.told)
 }

@@ -100,12 +100,12 @@ func (s *service) sync(ctx context.Context, r Registration) error {
 // it was last told: how it is isolated and which AI it runs on. A bot
 // runs on a member's PC, which does not change, so that is all there is
 // to tell. One that cannot be told does not keep the other back.
-func (s *service) tell(ctx context.Context, r Registration) error {
+func (s *service) tell(ctx context.Context, r Registration, remote Remote) error {
 	if r.Bot == "" || r.State != StateActive {
 		return nil
 	}
 	isolated := s.isolate(ctx, &r)
-	return errors.Join(isolated, s.tellAI(ctx, &r))
+	return errors.Join(isolated, s.tellAI(ctx, &r, remote))
 }
 
 func (s *service) isolate(ctx context.Context, r *Registration) error {
@@ -124,13 +124,21 @@ func (s *service) isolate(ctx context.Context, r *Registration) error {
 }
 
 // tellAI leaves an organization whose server takes no AI yet untold,
-// which is no failure: the next Sync tells it once the server does.
-func (s *service) tellAI(ctx context.Context, r *Registration) error {
+// which is no failure: the next Sync tells it once the server does. Of a
+// bot that is not on this PC it keeps what the organization answers.
+func (s *service) tellAI(ctx context.Context, r *Registration, remote Remote) error {
 	now, err := s.hub.AI(ctx, r.Bot)
 	if err != nil {
 		return err
 	}
-	if now.Engine == "" || now == r.AI {
+	if now.Engine == "" {
+		if remote.AI.Engine == "" || (remote.AI == r.AI && remote.AIToldAt.Equal(r.AIToldAt)) {
+			return nil
+		}
+		r.AI, r.AIToldAt = remote.AI, remote.AIToldAt
+		return s.repository.Save(ctx, *r)
+	}
+	if now == r.AI {
 		return nil
 	}
 	told, err := s.platform.SetAI(ctx, r.Organization, r.Slug, now)
@@ -183,7 +191,7 @@ func (s *service) activate(ctx context.Context, r Registration, remote Remote) e
 	if err := s.repository.Save(ctx, r); err != nil {
 		return err
 	}
-	return s.tell(ctx, r)
+	return s.tell(ctx, r, remote)
 }
 
 // unlink ends the registration on this PC. The state goes first, so the

@@ -55,8 +55,9 @@ type Registration struct {
 	// Isolation is the isolation the organization was last told, isolated
 	// or on_this_pc, empty before it was told.
 	Isolation string `json:"isolation"`
-	// AI is the AI the organization was last told the bot runs on, zero
-	// before it was told, and AIToldAt when, by garam's clock.
+	// AI is the AI the organization was last told the bot runs on, by
+	// this PC or, where the bot is not here, by the one that runs it. It
+	// is zero before it was told, and AIToldAt is when, by garam's clock.
 	AI       AI        `json:"ai"`
 	AIToldAt time.Time `json:"aiToldAt"`
 	// WorkspaceKind is the kind of workspace the owner chose for the bot,
@@ -94,6 +95,10 @@ type Remote struct {
 	SOUL string
 	// Owner is the GRN of the member who owns it.
 	Owner string
+	// AI is what garam was told the bot runs on, zero where it does not
+	// say, and AIToldAt when it was told.
+	AI       AI
+	AIToldAt time.Time
 }
 
 // Mail is one mail of an organization's member to a registered bot.

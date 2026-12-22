@@ -171,3 +171,13 @@ func TestSync_AnEndTheServerIsSureOfDisconnectsTheBotAndKeepsIt(t *testing.T) {
 		})
 	}
 }
+
+func TestSync_ReadsWhichAITheOrganizationWasToldOf(t *testing.T) {
+	const told = `"active","ai":{"engine":"codex","model":"gpt-9","reportedBy":"pc","reportedAt":"2026-12-23T09:00:00Z"}}`
+
+	repository, _, _, err := readingAnswer(t, 200, asJSON, record+told)
+
+	require.NoError(t, err)
+	assert.Equal(t, registeredbot.AI{Engine: "codex", Model: "gpt-9"}, repository.r.AI)
+	assert.True(t, time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC).Equal(repository.r.AIToldAt))
+}

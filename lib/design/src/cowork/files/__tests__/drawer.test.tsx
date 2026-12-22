@@ -15,9 +15,9 @@ import type { CollectionActions } from "../../collection/actions";
 import { Collection } from "../../collection/collection";
 import { listed } from "../../collection/listed";
 import { PageView, type PageActions } from "../../page/page-view";
-import { droppedFiles, reorder, sendToDrawer } from "../drawer-uploads";
+import { droppedFiles, sendToDrawer } from "../drawer-uploads";
 import type { FilePort } from "../port";
-import { uploadsOf } from "../upload";
+import { reorder, uploadsOf } from "../upload";
 
 const drawer = (over = {}) =>
   makePage("d", { drawer: true, collection: true, view: "list", ...over });
@@ -54,7 +54,8 @@ const list = (
   );
 
 describe("files sent into a drawer", () => {
-  it("sends three at once, lets one fail alone and mends the order", async () => {
+  // A port whose files are made only as each is let go.
+  const gated = () => {
     const { port } = memoryFiles();
     const gates = new Map<string, ReturnType<typeof held>>();
     const started: string[] = [];
@@ -67,47 +68,81 @@ describe("files sent into a drawer", () => {
       await gate.promise;
       return finish(id);
     };
+    const let_ = (id: string) => act(async () => gates.get(id)!.release());
+    const fail = (id: string) =>
+      act(async () => gates.get(id)!.fail(refusal("cowork.files_full")));
+    return { port, started, release: let_, fail };
+  };
+
+  it("sends three at once, lets one fail alone and mends the order", async () => {
+    const { port, started, release, fail } = gated();
+    port.movePage = vi.fn(async () => {});
     const a = actions();
     list(port, a);
     act(() => sendToDrawer({ files: port }, "d", chosen("1", "2", "3", "4")));
     await waitFor(() => expect(started).toEqual(["u1", "u2", "u3"]));
-    await act(async () => gates.get("u2")!.release());
+    await release("u2");
     await waitFor(() => expect(started).toHaveLength(4));
-    await act(async () => gates.get("u1")!.fail(refusal("cowork.files_full")));
-    await act(async () => gates.get("u4")!.release());
-    expect(a.movePage).not.toHaveBeenCalled();
-    await act(async () => gates.get("u3")!.release());
+    await fail("u1");
+    await release("u4");
+    expect(port.movePage).not.toHaveBeenCalled();
+    await release("u3");
     // Made 2, 4, 3: the third was chosen before the fourth.
     await waitFor(() =>
-      expect(a.movePage).toHaveBeenCalledWith("page-u3", "page-u4"),
+      expect(port.movePage).toHaveBeenCalledWith("page-u4", "d", "page-u3"),
     );
-    expect(a.movePage).toHaveBeenCalledTimes(1);
+    expect(port.movePage).toHaveBeenCalledTimes(1);
     expect(a.kept).toHaveBeenCalled();
     // The one that failed stays, to be tried again.
-    expect(uploadsOf(port).list()).toHaveLength(1);
+    await waitFor(() => expect(uploadsOf(port).list()).toHaveLength(1));
     expect(screen.getByRole("button", { name: "file.retry" })).toBeVisible();
+    // Tried again, it takes the place it was chosen for: before the rest.
+    vi.mocked(port.movePage).mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "file.retry" }));
+    await waitFor(() => expect(started).toHaveLength(5));
+    await release("u1");
+    await waitFor(() => expect(uploadsOf(port).list()).toEqual([]));
+    expect(vi.mocked(port.movePage).mock.calls).toEqual([
+      ["page-u2", "d", "page-u1"],
+      ["page-u3", "d", "page-u2"],
+      ["page-u4", "d", "page-u3"],
+    ]);
+  });
+
+  it("moves one page at a time, with the drawer closed", async () => {
+    const { port, started, release } = gated();
+    const asked: string[] = [];
+    const over = held();
+    port.movePage = async (page) => {
+      asked.push(page);
+      if (asked.length === 1) await over.promise;
+    };
+    act(() => sendToDrawer({ files: port }, "d", chosen("a", "b", "c")));
+    await waitFor(() => expect(started).toHaveLength(3));
+    for (const id of ["u3", "u2", "u1"]) await release(id);
+    await waitFor(() => expect(asked).toEqual(["page-u2"]));
+    await act(async () => over.release());
+    await waitFor(() => expect(asked).toEqual(["page-u2", "page-u3"]));
+    await waitFor(() => expect(uploadsOf(port).list()).toEqual([]));
   });
 
   it("says where to move for any order of finishing", () => {
-    const after = (kept: number[]) => {
-      const sent = kept.map((k, i) => ({ page: `p${i}`, kept: k }));
-      const order = [...sent]
-        .sort((a, b) => a.kept - b.kept)
-        .map((s) => s.page);
-      for (const move of reorder(sent)) {
+    const want = ["a", "b", "c", "d"];
+    for (const made of [
+      want,
+      ["d", "c", "b", "a"],
+      ["b", "d", "a", "c"],
+      ["c", "a", "d", "b"],
+    ]) {
+      const stand = [...made];
+      const order = [...made];
+      for (const move of reorder(want, stand)) {
         order.splice(order.indexOf(move.page), 1);
-        order.splice(order.indexOf(move.before), 0, move.page);
+        order.splice(order.indexOf(move.after) + 1, 0, move.page);
       }
-      return order;
-    };
-    const want = ["p0", "p1", "p2", "p3"];
-    for (const kept of [
-      [1, 2, 3, 4],
-      [4, 3, 2, 1],
-      [2, 4, 1, 3],
-      [3, 1, 4, 2],
-    ])
-      expect(after(kept)).toEqual(want);
+      expect(order).toEqual(want);
+      expect(stand).toEqual(want);
+    }
   });
 
   it("takes no folder", () => {
@@ -170,6 +205,12 @@ describe("a drawer's list", () => {
     expect(screen.getAllByRole("menuitem")).toHaveLength(1);
     await userEvent.click(screen.getByRole("menuitem"));
     expect(port.download).toHaveBeenCalledWith("f");
+    vi.mocked(port.download).mockRejectedValueOnce(new Error("no"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "row.more name=f" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem"));
+    expect(screen.getByRole("alert")).toHaveTextContent("file.notDownloaded");
   });
 
   it("picks an order, turns it about, and drags no row under it", async () => {
@@ -181,10 +222,14 @@ describe("a drawer's list", () => {
     });
     expect(container.querySelector("[draggable]")).toBeNull();
     await userEvent.click(
-      screen.getByRole("button", { name: "drawer.sort.title" }),
+      screen.getByRole("button", {
+        name: /^drawer\.sort\.title ?drawer\.way\.asc$/,
+      }),
     );
     await userEvent.click(
-      screen.getByRole("menuitem", { name: "drawer.sort.title" }),
+      screen.getByRole("menuitem", {
+        name: /^drawer\.sort\.title ?drawer\.way\.asc$/,
+      }),
     );
     expect(a.sortBy).toHaveBeenCalledWith({ by: "title", desc: true });
     await userEvent.click(
@@ -260,6 +305,7 @@ describe("a drawer's page", () => {
 
   it("takes files let go anywhere on it", async () => {
     const { port } = memoryFiles();
+    port.finishUpload = () => new Promise(() => {});
     view(port);
     let event!: Event;
     await act(async () => {
@@ -271,10 +317,21 @@ describe("a drawer's page", () => {
     ]);
   });
 
-  it("takes none from a reader", async () => {
+  it("takes none from a reader, and keeps the browser from opening it", async () => {
     const { port } = memoryFiles();
     view(port, "view");
-    await act(async () => void drop(chosen("a.txt")));
+    const at = screen.getByText("inside");
+    const over = createEvent.dragOver(at);
+    const dataTransfer = { types: ["Files"], dropEffect: "" };
+    Object.defineProperty(over, "dataTransfer", { value: dataTransfer });
+    fireEvent(at, over);
+    expect(over.defaultPrevented).toBe(true);
+    expect(dataTransfer.dropEffect).toBe("none");
+    let event!: Event;
+    await act(async () => {
+      event = drop(chosen("a.txt"));
+    });
+    expect(event.defaultPrevented).toBe(true);
     expect(uploadsOf(port).list()).toEqual([]);
   });
 });

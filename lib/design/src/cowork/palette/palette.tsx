@@ -75,7 +75,10 @@ export function Palette({
   const [query, setQuery] = useState(start);
   const q = query.trim().toLowerCase();
 
-  const found = useMemo(() => findPages(held, q, t("untitled")), [held, q, t]);
+  const found = useMemo(
+    () => findPages(held, q, t("untitled"), allow),
+    [held, q, t, allow],
+  );
   const [below, setBelow] = useState<{ q: string; named: Named[] }>();
   useEffect(() => {
     if (!under || !q) return;
@@ -88,7 +91,7 @@ export function Palette({
       current = false;
     };
   }, [under, q]);
-  const pages = under ? [] : allow ? found.filter(allow) : found;
+  const pages = under ? [] : found;
   const inside = (under && below?.q === q && below.named) || [];
   const { pages: trashed, all: trashWord } = findTrashed(held, q, t("trash"));
   const shownCommands =
@@ -149,7 +152,13 @@ export function Palette({
         <CommandInput
           value={query}
           onValueChange={setQuery}
-          placeholder={picking ? t("linkTo") : t("searchHint")}
+          placeholder={
+            !picking
+              ? t("searchHint")
+              : allow || top
+                ? t("row.moveTo")
+                : t("linkTo")
+          }
         />
         <CommandList className="max-h-96">
           <CommandEmpty>

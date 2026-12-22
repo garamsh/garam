@@ -33,6 +33,7 @@ export function memoryFiles(partSize = 4) {
     about: async (page) => pages.get(page) ?? null,
     readAddress: async (page) => `https://files.test/${page}`,
     download: async () => {},
+    movePage: async () => {},
     room: async () => ({
       usable: true,
       fileLimit: 1 << 20,

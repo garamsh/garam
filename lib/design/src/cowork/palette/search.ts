@@ -9,9 +9,10 @@ export function findPages(
   pages: Pages,
   query: string,
   untitled: string,
+  allow: (page: Page) => boolean = () => true,
 ): Page[] {
   const q = query.trim().toLowerCase();
-  const all = Object.values(pages).filter((p) => !p.trashed);
+  const all = Object.values(pages).filter((p) => !p.trashed && allow(p));
   if (!q) return [...all].sort((a, b) => b.at - a.at).slice(0, 7);
   const scored = all
     .map((p) => {

@@ -267,11 +267,12 @@ export function PageView({
     seen[0].type === "p" &&
     seen[0].text === "";
   // Files let go anywhere on a drawer become its pages, whatever line
-  // they land on: caught before the lines are asked.
+  // they land on: caught before the lines are asked. Where they are not
+  // taken they are held all the same, or the browser opens them.
   const takesDrop = !!page.drawer && !readOnly && !!env.files;
   const [folder, setFolder] = useState<string>();
   const dragged = (e: DragEvent) =>
-    takesDrop && e.dataTransfer.types.includes("Files");
+    !!page.drawer && e.dataTransfer.types.includes("Files");
   const access = grantsOf(pages, page);
   const visitors = here.filter(
     (who, i, all) => who !== viewer && all.indexOf(who) === i,
@@ -477,12 +478,13 @@ export function PageView({
         if (!dragged(e)) return;
         e.preventDefault();
         e.stopPropagation();
-        e.dataTransfer.dropEffect = "copy";
+        e.dataTransfer.dropEffect = takesDrop ? "copy" : "none";
       }}
       onDropCapture={(e) => {
         if (!dragged(e)) return;
         e.preventDefault();
         e.stopPropagation();
+        if (!takesDrop) return;
         const dropped = droppedFiles(e.dataTransfer);
         setFolder(dropped.folder ? page.id : undefined);
         sendToDrawer(env, page.id, dropped.files);

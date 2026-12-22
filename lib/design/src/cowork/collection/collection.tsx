@@ -65,7 +65,7 @@ export function Collection({
   const [drag, setDrag] = useState<Drag | null>(null);
 
   const drawer = !!page.drawer;
-  const sendings = useDrawerUploads(drawer ? page.id : null, actions);
+  const sendings = useDrawerUploads(drawer ? page.id : null, actions.kept);
   const picker = useRef<HTMLInputElement>(null);
   const shown = drawer ? items : listed(items, page.blocks);
 
@@ -128,6 +128,11 @@ export function Collection({
                 <DropdownMenuTrigger className={BUTTON}>
                   <ArrowUpDownIcon aria-hidden className="size-4" />
                   {t(`drawer.sort.${sort.by}`)}
+                  {sort.by !== "order" && (
+                    <span className="sr-only">
+                      {t(`drawer.way.${sort.desc ? "desc" : "asc"}`)}
+                    </span>
+                  )}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-auto min-w-40">
                   {SORTS.map((by) => {
@@ -146,7 +151,14 @@ export function Collection({
                         }
                       >
                         <span className="flex-1">{t(`drawer.sort.${by}`)}</span>
-                        {on && by !== "order" && <Way aria-hidden />}
+                        {on && by !== "order" && (
+                          <>
+                            <span className="sr-only">
+                              {t(`drawer.way.${sort.desc ? "desc" : "asc"}`)}
+                            </span>
+                            <Way aria-hidden />
+                          </>
+                        )}
                       </DropdownMenuItem>
                     );
                   })}

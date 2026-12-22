@@ -71,6 +71,17 @@ describe("finding pages", () => {
     ]);
   });
 
+  it("cuts the list after leaving out what may not be picked", () => {
+    const many = byId(
+      ...Array.from({ length: 20 }, (_, i) =>
+        makePage(`p${i}`, { title: `P${i}`, at: now - i }),
+      ),
+    );
+    const late = (p: { id: string }) => Number(p.id.slice(1)) >= 10;
+    for (const query of ["", "p1"])
+      expect(findPages(many, query, "untitled", late)[0]?.id).toBe("p10");
+  });
+
   it("leaves out pages in the trash", () => {
     expect(findPages(pages, "old", "untitled")).toEqual([]);
   });

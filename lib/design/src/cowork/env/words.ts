@@ -107,7 +107,9 @@ export type Word =
   | `drawer.${"empty" | "addFiles" | "writeAbout" | "find" | "noFolders"}`
   | `drawer.${"shareNote" | "showMore" | "new"}`
   | `drawer.sort.${"order" | "title" | "changed" | "type" | "size"}`
-  | `row.${"more" | "move" | "top"}`
+  | `drawer.way.${"asc" | "desc"}`
+  | `tree.${"sending" | "notSent"}`
+  | `row.${"more" | "move" | "moveTo" | "top"}`
   | "viewAs"
   | "makeDefaultView"
   | `view.${"list" | "table" | "board" | "calendar"}`

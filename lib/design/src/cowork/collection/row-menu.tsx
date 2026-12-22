@@ -1,4 +1,5 @@
 import { MoreHorizontalIcon } from "lucide-react";
+import { useState } from "react";
 
 import { cn } from "../../lib/utils";
 import {
@@ -26,42 +27,53 @@ export function RowMenu({
 }) {
   const { t, files } = useEnv();
   const design = useDesign();
+  const [unsaved, setUnsaved] = useState(false);
   const download = item.file && files ? files : undefined;
   const move = readOnly ? undefined : actions.move;
   const trash = readOnly ? undefined : actions.trash;
   if (!download && !move && !trash) return null;
   const name = item.title || t("untitled");
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={t("row.more", { name })}
-        className={cn(
-          "flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
-          reveal(design, "row"),
-        )}
-      >
-        <MoreHorizontalIcon className="size-3.5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-44">
-        {move && (
-          <DropdownMenuItem onSelect={() => move(item.id)}>
-            {t("row.move")}
-          </DropdownMenuItem>
-        )}
-        {download && (
-          <DropdownMenuItem
-            // What was not saved is asked for again by the same item.
-            onSelect={() => void download.download(item.id).catch(() => {})}
-          >
-            {t("file.download", { name })}
-          </DropdownMenuItem>
-        )}
-        {trash && (
-          <DropdownMenuItem onSelect={() => trash(item.id)}>
-            {t("toTrash")}
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      {unsaved && (
+        <span role="alert" className="shrink-0 text-xs text-destructive">
+          {t("file.notDownloaded")}
+        </span>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={t("row.more", { name })}
+          className={cn(
+            "flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
+            reveal(design, "row"),
+          )}
+        >
+          <MoreHorizontalIcon className="size-3.5" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-auto min-w-44">
+          {move && (
+            <DropdownMenuItem onSelect={() => move(item.id)}>
+              {t("row.move")}
+            </DropdownMenuItem>
+          )}
+          {download && (
+            <DropdownMenuItem
+              // What was not saved is asked for again by the same item.
+              onSelect={() => {
+                setUnsaved(false);
+                download.download(item.id).catch(() => setUnsaved(true));
+              }}
+            >
+              {t("file.download", { name })}
+            </DropdownMenuItem>
+          )}
+          {trash && (
+            <DropdownMenuItem onSelect={() => trash(item.id)}>
+              {t("toTrash")}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }

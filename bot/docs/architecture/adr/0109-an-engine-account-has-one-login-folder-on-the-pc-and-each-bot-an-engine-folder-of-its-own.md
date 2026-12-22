@@ -21,6 +21,9 @@ Follows [garam ADR-0394](../../../../docs/architecture/adr/0394-an-organization-
 7. **An engine's own command runs in a sandbox too**: its sign-in, and the question of who is signed in. Its configuration folder is made for the run and dropped with it, so nothing a bot left in a login folder configures it. No engine runs on the host over a folder a bot writes in.
 8. **A sign-in runs in a folder no bot has seen**, `<account>.signin-<random>`, which takes the account's place whole, in one rename, once the engine ended well and left a login and every workspace of the account has ended, since each has the folder of its start. None of them starts in between. A sign-in that fails, or a workspace that does not end, leaves the login that was there. `codex login` puts a file in place of a link, so its `CODEX_HOME` is that folder.
 9. **opencode is left as ADR 0099 has it on the person's own login**, where every opencode bot of the PC reads the same conversations, and has a folder of its own on an API key.
+10. **A folder workspaces shared whole is set aside, not cleaned.** The login file of a further Claude account goes to its login folder, and all else, by renames alone, to `<state>/set-aside/claude-code/<account>`, which no workspace is shown. It goes on where it was cut short, and does nothing while a workspace runs on the account. A folder that is there again afterwards, as an older daemon makes it, is refused and left as it is: taken for a login folder, all in it would be removed at the next start. An account whose folder cannot be set aside has no login folder, so none of its bots starts.
+11. **An engine's records of a bot's runs are copied to that bot's engine folder**, from the person's folder, shown read-only, or from what was set aside. The working folder of a run is the one ground for whose it is: Claude Code names a folder after it, Codex writes it in a record's first line. A record below no workspace's path is the person's and is not even listed. Claude Code gives `/workspace-notes` the name of `/workspace/notes`, so a folder of which any run says that it began elsewhere is the person's too. Claude Code's own notes (`memory/`) are never copied, since it names their folder after the repository, which has one path in every bot's sandbox. A file is copied whole or not at all, and one that is there is left. One that cannot be read is counted and keeps no other back.
+12. **A place of login folders starts no workspace by itself** when its daemon starts. The daemon starts each, once it knows the login is there and is the account's.
 
 ## Consequences
 
@@ -38,6 +41,7 @@ Follows [garam ADR-0394](../../../../docs/architecture/adr/0394-an-organization-
 - **The login file alone, bound again when it changes.** It worked in turn and signed out all four bots in four of five runs at once.
 - **An engine folder on the bot's data volume.** The bot could replace the folder or `HOME` with a link before the next start.
 - **Cleaning the folders on the host with calls that follow no link.** Each path would have to be held open against a bot that changes it meanwhile; a sandbox without the person's files has nothing to be led to.
+- **Telling a record's bot by what it says.** Two bots may have done the same work, and a wrong guess shows one what the other said.
 
 ## Signs the decision was wrong
 

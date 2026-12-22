@@ -39,3 +39,16 @@ func (p *Provider) SignIn(context.Context, EngineCommand) (int, error) { return 
 func (p *Provider) StopAccount(context.Context, string, string, time.Duration) error {
 	return supported()
 }
+
+// SetAside refuses: the host sandbox runs on Linux alone.
+func (p *Provider) SetAside(context.Context, string, string, string) error { return supported() }
+
+// Records refuses: the host sandbox runs on Linux alone.
+func (p *Provider) Records(context.Context, string, string) ([]Record, int, error) {
+	return nil, 0, supported()
+}
+
+// CopyRecords refuses: the host sandbox runs on Linux alone.
+func (p *Provider) CopyRecords(context.Context, v1alpha1.Name, string, string, []string) (files, unread int, err error) {
+	return 0, 0, supported()
+}

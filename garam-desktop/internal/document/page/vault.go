@@ -398,6 +398,9 @@ func ownedBy(id, name string) bool {
 	if strings.HasPrefix(name, commentsName(id)+".") && strings.HasSuffix(name, asideExt) {
 		return true
 	}
+	if owner, _, ok := PieceOf(name); ok {
+		return owner == id
+	}
 	rest, ok := strings.CutPrefix(name, id+".v")
 	if !ok {
 		return false

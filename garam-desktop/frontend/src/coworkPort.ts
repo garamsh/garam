@@ -99,16 +99,23 @@ const opensWith = (sheet: Sheet | undefined) => {
   return first.layout as string as ViewType;
 };
 
+// The numbers a refused file is worded with.
+const SAID = ["limit", "left", "returning", "returnsAt"] as const;
+
 // Gives an error the HTTP status and the code the screens tell a refusal
-// by, which the core puts in its cause.
-const refused = (error: unknown): never => {
+// by, which the core puts in its cause, and the numbers it says.
+export const refused = (error: unknown): never => {
   if (error instanceof Error) {
-    const { status, code } = (error.cause ?? {}) as {
+    const { status, code, params } = (error.cause ?? {}) as {
       status?: unknown;
       code?: unknown;
+      params?: Record<string, string>;
     };
     if (typeof status === "number") Object.assign(error, { status });
     if (typeof code === "string") Object.assign(error, { code });
+    for (const name of SAID)
+      if (params?.[name] !== undefined)
+        Object.assign(error, { [name]: Number(params[name]) });
   }
   throw error;
 };

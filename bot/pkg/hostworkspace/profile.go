@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
 // HarnessLabel is the label a spec names its harness in where the harness is not claude-code. A
@@ -43,6 +44,9 @@ type Profile struct {
 	// folder of their own (bot ADR 0109). Nil, the engine keeps its login among its conversations or
 	// where no sandbox shows it, and has no such folder.
 	Account *AccountLogin
+	// Records is how the engine keeps the records of its runs apart by their working folder, one of
+	// the guest helper's kinds. Empty, it keeps them where they cannot be told apart.
+	Records string
 }
 
 // AccountLogin is how one engine is pointed at the login folder of an account, bound read-write at
@@ -100,6 +104,7 @@ var Profiles = map[string]Profile{
 			Locks:    []string{"login.lock", "login/.oauth_refresh.lock", "login/.storage-write.lock"},
 			Variable: "CLAUDE_SECURESTORAGE_CONFIG_DIR",
 		},
+		Records: guest.RecordsByFolder,
 	},
 	"codex": {
 		Login:     ".codex",
@@ -118,6 +123,7 @@ var Profiles = map[string]Profile{
 				"hooks.json": "{}\n",
 			},
 		},
+		Records: guest.RecordsByFile,
 	},
 	// opencode keeps its login in its data folder; its configuration folder, ~/.config/opencode, is
 	// not bound at all.

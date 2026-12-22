@@ -378,19 +378,38 @@ func (p *Provider) workspaceLocked(name v1alpha1.Name, rec record) v1alpha1.Work
 	return ws
 }
 
-// resume starts every workspace recorded as running, as a provider made anew finds them.
+// resume starts every workspace recorded as running, as a provider made anew finds them. A place of
+// engine accounts' login folders starts none by itself: its caller first sees that the login is there
+// and is the account's, and starts each (bot ADR 0109), so each is recorded as stopped.
 func (p *Provider) resume() error {
 	names, err := p.cfg.names()
 	if err != nil {
 		return fmt.Errorf("hostworkspace: %w", err)
 	}
 	for _, name := range names {
-		if err := p.run(name, false); err != nil {
+		start := func() error { return p.run(name, false) }
+		if p.cfg.Logins != "" {
+			start = func() error { return p.recordStopped(name) }
+		}
+		if err := start(); err != nil {
 			p.log.Warn("a workspace's record cannot be read", "workspace", name, "error", err)
 		}
 	}
 
 	return nil
+}
+
+// recordStopped records the workspace as one that is not to run.
+func (p *Provider) recordStopped(name v1alpha1.Name) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	rec, err := p.cfg.load(name)
+	if err != nil || !rec.Running {
+		return err
+	}
+	rec.Running = false
+
+	return p.cfg.save(name, rec)
 }
 
 // running returns the workspace's spec and process when it runs, ErrNotRunning when it does not

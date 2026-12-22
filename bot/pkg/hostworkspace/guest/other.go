@@ -15,4 +15,4 @@ func serve([]string) error { return errLinuxOnly }
 
 func run([]string) error { return errLinuxOnly }
 
-func prepare(io.Reader, io.Writer) error { return errLinuxOnly }
+func folders(string, io.Reader, io.Writer) error { return errLinuxOnly }

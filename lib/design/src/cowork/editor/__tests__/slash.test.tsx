@@ -42,6 +42,12 @@ describe("the slash menu", () => {
     expect(options().join()).not.toContain("canvas");
   });
 
+  it("offers a file only where the page keeps files", () => {
+    menu({ files: true });
+    expect(options()).toHaveLength(18);
+    expect(options().join()).toContain("file");
+  });
+
   it("has no bot line where no bot is named", () => {
     menu({ bot: undefined });
     expect(options().some((o) => o?.startsWith("bot"))).toBe(false);

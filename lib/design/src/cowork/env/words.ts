@@ -116,6 +116,10 @@ export type Word =
   | "emptyLine"
   | "typeSlash"
   | "noFiles"
+  | `file.${"open" | "download" | "notDownloaded" | "startOnly" | "replace"}`
+  | `file.${"pdfPage" | "noOutside" | "reload"}`
+  | `file.${"sending" | "progress" | "left" | "cancel" | "retry"}`
+  | `file.${"notSent" | "notCancelled" | "denied" | "tooLarge" | "full" | "returning" | "onPC"}`
   | "lineMenu"
   | "dragToMove"
   | "turnInto"

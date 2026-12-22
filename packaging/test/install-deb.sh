@@ -83,6 +83,8 @@ mode /usr/share/garam/packages-key.asc "644 root:root"
 head -n 1 /usr/share/garam/packages-key.asc | grep -qx -- '-----BEGIN PGP PUBLIC KEY BLOCK-----' ||
 	fail "/usr/share/garam/packages-key.asc is not a public key block"
 dpkg-query -W -f '${Recommends}' garam | grep -qw bubblewrap || fail "bubblewrap is not recommended"
+dpkg-query -W -f '${Recommends}' garam | grep -qw fonts-noto-cjk || fail "the CJK fonts are not recommended"
+dpkg-query -W -f '${Recommends}' garam | grep -qw gstreamer1.0-libav || fail "the video decoders are not recommended"
 
 # The bundle also installs where none of them is present.
 dpkg -r garam

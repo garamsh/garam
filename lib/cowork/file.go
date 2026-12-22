@@ -85,7 +85,7 @@ func signed(b []byte) (MediaType, bool) {
 		return MediaMP4, true
 	// An EBML file is WebM only where its DocType says so; Matroska
 	// shares the signature.
-	case has(0, "\x1a\x45\xdf\xa3") && bytes.Contains(b[:min(len(b), 64)], []byte("\x42\x82\x84webm")):
+	case has(0, "\x1a\x45\xdf\xa3") && isWebM(b[:min(len(b), 64)]):
 		return MediaWebM, true
 	case has(0, "OggS\x00"):
 		return MediaOgg, true
@@ -140,4 +140,11 @@ func isText(b []byte) bool {
 		// of a coloured log are text.
 		return c == 0x7f || c < 0x20 && c != '\t' && c != '\n' && c != '\f' && c != '\r' && c != 0x1b
 	})
+}
+
+// isWebM finds the DocType "webm" in an EBML header. GStreamer writes
+// it with the NUL that ends a C string, which EBML lets a string carry.
+func isWebM(head []byte) bool {
+	return bytes.Contains(head, []byte("\x42\x82\x84webm")) ||
+		bytes.Contains(head, []byte("\x42\x82\x85webm\x00"))
 }

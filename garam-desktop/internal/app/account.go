@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
@@ -133,8 +134,10 @@ func (s *AccountService) Me(ctx context.Context) (account.Person, error) {
 	}
 	// Answered only once it is done: the page reads what is kept of an
 	// organization after it knows who is signed in.
+	// What the PC could not put right does not keep the person from being
+	// known: the page would only ask again.
 	if err := s.hooks.Known(person.ID); err != nil {
-		return account.Person{}, err
+		slog.ErrorContext(ctx, "what is kept for the account was not put right", "error", err)
 	}
 	return person, nil
 }

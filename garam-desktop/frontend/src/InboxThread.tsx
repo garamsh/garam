@@ -50,7 +50,8 @@ export function StandingMark({ standing }: { standing?: Standing }) {
 // not repeat a color on every row.
 function OrgName({ name }: { name: string }) {
   return (
-    <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
+    // Its initial and a few letters stay whatever stands beside it.
+    <span className="flex min-w-16 items-center gap-1 text-muted-foreground">
       <span
         aria-hidden
         className="flex size-4 shrink-0 items-center justify-center rounded bg-muted text-xs leading-none font-semibold uppercase"

@@ -112,7 +112,7 @@ const valuesOf = (stored: StoredPage): Record<string, Value> =>
 export const isTask = (page: Pick<Page, "values">) => !!page.values.assignee;
 
 // The pages that are neither a task nor under one.
-const withoutTasks = (pages: Page[]) => {
+export const withoutTasks = (pages: Page[]) => {
   const under = new Map(pages.map((page) => [page.id, page]));
   const ofTask = (page: Page | undefined): boolean =>
     !!page && (isTask(page) || ofTask(under.get(page.parent ?? "")));

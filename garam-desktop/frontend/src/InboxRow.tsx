@@ -4,8 +4,9 @@ import { Affiliation, folded, StandingMark } from "./InboxThread";
 
 // One row of the column: what it says and when; under that who sent it,
 // their organization or what stands in its place, and why it came,
-// which a plain message does not say. The organization's name gives way
-// first where the row is narrow.
+// which a plain message does not say. Where the row is narrow the
+// sender and the organization give way, the organization keeping the
+// start of its name.
 export function Row({
   current,
   open,
@@ -68,7 +69,7 @@ export function Row({
         </span>
         <span className="flex items-center gap-2 text-xs">
           {sender && (
-            <span className="max-w-[45%] shrink-0 truncate text-foreground/80">
+            <span className="min-w-0 max-w-[45%] truncate text-foreground/80">
               {sender}
             </span>
           )}

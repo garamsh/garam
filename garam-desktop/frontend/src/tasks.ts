@@ -220,6 +220,15 @@ export const taskModel = (task: document.Task): Task => ({
 const askOf = (ask: NewTask["ask"]) =>
   (ask ?? null) as document.TaskDraft["ask"];
 
+// Raised on the window as a task is answered or moved, or a question
+// withdrawn: what is counted of the tasks is then read again.
+export const TASK_CHANGED = "garam:task-changed";
+
+// Raised whatever the call answered, since one that went unanswered may
+// have been done.
+const telling = <T>(work: Promise<T>): Promise<T> =>
+  work.finally(() => window.dispatchEvent(new Event(TASK_CHANGED)));
+
 // The shared screens' task port over one space. `open` shows a task's
 // page.
 export function taskPort(
@@ -236,30 +245,34 @@ export function taskPort(
     listQuestions: async (page) =>
       (await answeredInTime(calls.questions(space, page))).map(questionModel),
     createTask: (made) =>
-      task(
-        calls.create(space, {
-          title: made.title,
-          body: made.body ?? "",
-          assignee: made.assignee ?? "",
-          due: made.due ?? "",
-          parent: made.parent ?? "",
-          origin: made.origin ?? "",
-          ask: askOf(made.ask),
-        }),
+      telling(
+        task(
+          calls.create(space, {
+            title: made.title,
+            body: made.body ?? "",
+            assignee: made.assignee ?? "",
+            due: made.due ?? "",
+            parent: made.parent ?? "",
+            origin: made.origin ?? "",
+            ask: askOf(made.ask),
+          }),
+        ),
       ),
     moveTask: (page, draft: TaskMoveDraft) =>
-      task(
-        calls.move(space, page, {
-          move: draft.move as string as document.TaskMoveDraft["move"],
-          over: draft.over,
-          to: draft.to ?? "",
-          note: draft.note ?? "",
-          ask: askOf(draft.ask),
-        }),
+      telling(
+        task(
+          calls.move(space, page, {
+            move: draft.move as string as document.TaskMoveDraft["move"],
+            over: draft.over,
+            to: draft.to ?? "",
+            note: draft.note ?? "",
+            ask: askOf(draft.ask),
+          }),
+        ),
       ),
     answerQuestion: async (page, question, draft: AnswerDraft) => {
-      const answered = await answeredInTime(
-        calls.answer(space, page, question, draft),
+      const answered = await telling(
+        answeredInTime(calls.answer(space, page, question, draft)),
       );
       if (answered.settled)
         throw new QuestionSettled(questionModel(answered.settled));
@@ -267,7 +280,7 @@ export function taskPort(
       return taskModel(answered.task);
     },
     withdrawQuestion: (page, question) =>
-      task(calls.withdraw(space, page, question)),
+      telling(task(calls.withdraw(space, page, question))),
     openTask: open,
     readTaskDrafts: (page) => answeredInTime(calls.drafts(space, page)),
     keepTaskDraft: (draft) => answeredInTime(calls.keepDraft(space, draft)),

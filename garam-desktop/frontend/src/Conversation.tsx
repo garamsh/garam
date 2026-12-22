@@ -256,7 +256,7 @@ export function Conversation({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex h-18 shrink-0 items-center justify-between gap-3 border-b px-8">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <StatusFace
             kind="bot"
             status={row.status}
@@ -265,7 +265,7 @@ export function Conversation({
           >
             <HubAvatar id={other.id} size={40} />
           </StatusFace>
-          <div className="flex min-w-0 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col">
             <h1 className="truncate text-name">
               {profile ? (
                 <button

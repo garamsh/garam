@@ -146,8 +146,13 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.cowork.room":
     "일정의 회의실은 휴지통 밖에 있는 이 Cowork의 채팅방이어야 합니다.",
   "error.cowork.todo":
-    "할 일은 예정, 진행 중, 대기, 완료 중 하나이고, 마감은 날짜이며, 이 공간의 누군가가 맡습니다.",
+    "할 일은 예정, 진행 중, 대기, 확인 대기, 완료 중 하나이고, 마감은 날짜이며, 이 공간의 누군가가 맡습니다.",
   "error.cowork.accountable": "할 일은 사람 또는 봇이 책임집니다.",
+  "error.cowork.server_property":
+    "태스크가 누구를 기다리는지, 누가 맡겼는지, 무엇에서 만들었는지는 태스크의 단계로만 바뀝니다.",
+  "error.cowork.task_moved": "읽은 뒤에 태스크가 바뀌었습니다.",
+  "error.cowork.answered": "이 질문에는 이미 답이 있습니다.",
+  "error.cowork.question_withdrawn": "거둬들인 질문입니다.",
   "error.cowork.not_assignee": "할 일을 맡은 봇만 그 실행 기록을 남깁니다.",
   "error.cowork.run": "실행은 마침이나 실패이고, 짧은 메모를 남길 수 있습니다.",
   "error.cowork.view": "표, 보드, 캘린더, 목록 중에서 고르세요.",

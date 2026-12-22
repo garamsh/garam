@@ -155,8 +155,17 @@ func (s *Store) reservedID(reserved string) string {
 	return ""
 }
 
-// put keeps p in its file and in memory.
+// put keeps p in its file and in memory, as the personal tasks leave a
+// write of it that is no move.
 func (s *Store) put(p page.Page) error {
+	if err := s.written(&p); err != nil {
+		return err
+	}
+	return s.seal(p)
+}
+
+// seal keeps p in its file and in memory as it stands.
+func (s *Store) seal(p page.Page) error {
 	if err := s.vault.Put(p); err != nil {
 		return err
 	}
@@ -321,8 +330,12 @@ func (s *Store) pageOf(n document.Node) (page.Page, error) {
 	}
 	itemValues(values, n.Schedule, n.Todo)
 	// A node carries no task's own values, so they stay as the page holds
-	// them.
-	for _, id := range []cowork.PropertyID{cowork.PropertyNext, cowork.PropertyRequestedBy, cowork.PropertyOrigin} {
+	// them, and so do a task's on a node that is no to-do.
+	kept := []cowork.PropertyID{cowork.PropertyNext, cowork.PropertyRequestedBy, cowork.PropertyOrigin}
+	if n.Todo == nil {
+		kept = append(kept, cowork.PropertyStatus, cowork.PropertyAssignee, cowork.PropertyAccountable, cowork.PropertyDue)
+	}
+	for _, id := range kept {
 		if v, ok := p.Properties[id]; ok {
 			values[id] = v
 		}
@@ -366,6 +379,7 @@ func (s *Store) keepVersion(n document.Node, kind string) error {
 	if err != nil {
 		return err
 	}
+	p.Tasks = nil
 	return s.vault.PutVersion(page.Version{Page: p, Cause: kind, Path: n.Path, ParentSheet: s.sheetOf(p.Parent)})
 }
 

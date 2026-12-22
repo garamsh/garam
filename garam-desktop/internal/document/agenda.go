@@ -31,12 +31,14 @@ const (
 	TodoPlanned TodoStatus = "planned"
 	TodoDoing   TodoStatus = "doing"
 	TodoWaiting TodoStatus = "waiting"
-	TodoDone    TodoStatus = "done"
+	// TodoReview is a task waiting on someone (ADR-0377).
+	TodoReview TodoStatus = "review"
+	TodoDone   TodoStatus = "done"
 )
 
 // TodoStatuses are the statuses a to-do may have, in the order a board
 // shows them.
-var TodoStatuses = []TodoStatus{TodoPlanned, TodoDoing, TodoWaiting, TodoDone}
+var TodoStatuses = []TodoStatus{TodoPlanned, TodoDoing, TodoWaiting, TodoReview, TodoDone}
 
 // RunOutcome is how a bot's run on a to-do ended.
 type RunOutcome string

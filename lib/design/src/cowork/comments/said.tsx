@@ -18,6 +18,7 @@ import { safeHref } from "../editor/caret";
 import { inlineIn, pageOf } from "../editor/inline";
 import { drawLine } from "../editor/safe-html";
 import { ago, Face, useT } from "../env/env";
+import { wroteFor } from "../errand/wrote-for";
 import type { Comment } from "../port/model";
 import { useChange } from "../window/unsent";
 import { CommentBox } from "./box";
@@ -55,11 +56,20 @@ export function SaidBy({
   comment: Comment;
   children: ReactNode;
 }) {
-  const called = useCalled()(comment.by);
+  const { t } = useT();
+  const calledBy = useCalled();
+  const called = calledBy(comment.by);
   return (
     <div className="flex gap-3">
       <Face id={comment.by.id} called={called} size={28} />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        {children}
+        {comment.for && (
+          <p className="text-xs wrap-anywhere text-muted-foreground">
+            {wroteFor(t, called, calledBy(comment.for))}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

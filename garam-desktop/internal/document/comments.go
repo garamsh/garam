@@ -31,14 +31,16 @@ type CommentedPage struct {
 // Comment is one thing said about a page. Thread is the conversation it
 // is in, by its first comment's ID.
 type Comment struct {
-	ID       string     `json:"id"`
-	Thread   string     `json:"thread,omitempty"`
-	Author   string     `json:"author"`
-	Name     string     `json:"name"`
-	Bot      bool       `json:"bot"`
-	Body     string     `json:"body"`
-	At       time.Time  `json:"at"`
-	EditedAt *time.Time `json:"editedAt,omitempty"`
+	ID     string `json:"id"`
+	Thread string `json:"thread,omitempty"`
+	Author string `json:"author"`
+	Name   string `json:"name"`
+	Bot    bool   `json:"bot"`
+	// For is the assignee whose errand the bot that wrote it was on.
+	For      *CommentPerson `json:"for,omitempty"`
+	Body     string         `json:"body"`
+	At       time.Time      `json:"at"`
+	EditedAt *time.Time     `json:"editedAt,omitempty"`
 	// Deleted marks the first comment of a conversation that was deleted
 	// and still has replies.
 	Deleted  bool               `json:"deleted,omitempty"`

@@ -338,6 +338,20 @@ func TestSetAside_AFolderMadeAgainAfterItWasSetAsideIsRefusedAndKept(t *testing.
 	}
 }
 
+func TestSetAside_ALoginMadeAgainBesideTheAccountsStaysWhereItIs(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	state := filepath.Dir(p.cfg.StateDir)
+	folder, aside := filepath.Join(state, "claude-accounts", "0a1b"), filepath.Join(state, "set-aside", "0a1b")
+	writeFiles(t, folder, map[string]string{".credentials.json": "older", "history.jsonl": "all"})
+	require.NoError(t, p.SetAside(t.Context(), "0a1b", folder, aside))
+	writeFiles(t, folder, map[string]string{".credentials.json": "newer"})
+
+	require.ErrorContains(t, p.SetAside(t.Context(), "0a1b", folder, aside), "beside the account's login folder")
+	assert.Equal(t, map[string]string{".credentials.json": "newer"}, filesOf(t, folder))
+	assert.Equal(t, map[string]string{"login/.credentials.json": "older"}, filesOf(t, filepath.Join(p.cfg.Logins, ClaudeHarness, "0a1b")))
+}
+
 func TestSetAside_RefusesAnAccountAWorkspaceRunsOn(t *testing.T) {
 	requireSandbox(t)
 	o := anOwner(t)

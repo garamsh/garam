@@ -9041,6 +9041,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/withoutTasks'
+        - $ref: '#/components/parameters/withoutFiles'
         - name: parent
           in: query
           required: false
@@ -9088,7 +9089,9 @@ paths:
         body starts with its parent's template. Its values follow the
         properties its parent's sheet defines beside the built-in ones, each
         checked by its kind (400 `cowork.property`); its own sheet starts
-        with no properties and a table, a board and a calendar. A page holds
+        with no properties and a table, a board and a calendar, and with
+        `drawer` a list before them (400 `cowork.drawer` under a `parent` or
+        with another `kind`, ADR-0388). A page holds
         at most 5,000 children (409 `cowork.page_full`), nothing is made in
         the bots' memory here, and the organization's Cowork holds at most
         1 GiB (ADR-0356, ADR-0363).
@@ -9378,7 +9381,10 @@ paths:
         is given one. A child's value for a property that is gone, or for a
         select option that is gone, is no longer read. A sheet that does not
         hold is refused with 400 `cowork.sheet`, and a view that does not fit
-        it with 400 `cowork.view` (ADR-0356, ADR-0363).
+        it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out
+        keeps the page's mark as it is. Marking a page under another, one of
+        another kind or the page of the bots' memory is refused with 400
+        `cowork.drawer`; a page already marked is not (ADR-0388).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
@@ -10042,6 +10048,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/withoutTasks'
+        - $ref: '#/components/parameters/withoutFiles'
       responses:
         '200':
           description: The pages.
@@ -13159,6 +13166,16 @@ components:
         Leaves out each task and every page under one, as a tree drawn
         beside the pages does. garam decides which they are, and the
         bound of the list counts what is left (ADR-0377).
+      schema:
+        type: boolean
+        default: false
+    withoutFiles:
+      name: withoutFiles
+      in: query
+      description: >-
+        Leaves out each file under a page and every page under such a file.
+        A file at the top stays. garam decides which they are, and the bound
+        of the list counts what is left (ADR-0388).
       schema:
         type: boolean
         default: false
@@ -19628,7 +19645,11 @@ components:
       description: >-
         One property a sort orders by: a status and a select in their order,
         the rest by value. A page without a value comes last either way;
-        people and a relation do not order.
+        people and a relation do not order. Beside a property's ID, a sort
+        may name `.changed`, `.size` or `.type`: when the page last changed,
+        a file's size or else the page's, and a file's media type or else the
+        page's kind. A filter, a written value and a sheet's view that name
+        one are refused (ADR-0388).
       properties:
         property:
           type: string
@@ -19637,15 +19658,15 @@ components:
           $ref: '#/components/schemas/CoworkSortDirection'
     CoworkViewLayout:
       type: string
-      enum: [table, board, calendar]
-      x-enum-varnames: [CoworkLayoutTable, CoworkLayoutBoard, CoworkLayoutCalendar]
+      enum: [table, board, calendar, list]
+      x-enum-varnames: [CoworkLayoutTable, CoworkLayoutBoard, CoworkLayoutCalendar, CoworkLayoutList]
     CoworkPageView:
       type: object
       required: [id, name, layout, filter, sort]
       description: >-
         One way a page shows its children. A board groups by a status or
-        select property and a calendar places by a date property; a table
-        does neither (ADR-0356 decision 4).
+        select property and a calendar places by a date property; a table and
+        a list do neither (ADR-0356 decision 4, ADR-0388).
       properties:
         id:
           type: string
@@ -19699,6 +19720,12 @@ components:
           type: string
           maxLength: 131072
           description: The body a new child starts with.
+        drawer:
+          type: boolean
+          description: >-
+            Marks the page a drawer, which a page at the top is drawn as
+            (ADR-0388). A sheet written without the field leaves the mark as
+            it is; `false` clears it.
     CoworkRun:
       type: object
       required: [bot, at, outcome]
@@ -19833,6 +19860,12 @@ components:
           maxLength: 131072
         properties:
           $ref: '#/components/schemas/CoworkPropertyValues'
+        drawer:
+          type: boolean
+          description: >-
+            Makes the page a drawer: its sheet is marked and has a list as its
+            first view. Refused with 400 `cowork.drawer` under a `parent` or
+            with a `kind` other than `page` (ADR-0388).
     CoworkPageChange:
       type: object
       required: [version]

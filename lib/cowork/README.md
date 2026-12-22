@@ -2,7 +2,8 @@
 
 The rules of a Cowork page that every keeper of one applies
 (ADR-0363): the kinds a property takes and the check of a value of
-each, a page's sheet and its views, the filter, sort, grouping and
+each, a page's sheet and its views, the drawer mark a sheet carries and
+who may have it (`sheet.go`, ADR-0388), the filter, sort, grouping and
 cursor of `queryCoworkView`, the roles a share names with the IAM
 action each adds, and the roles an organization may make its default
 (`access.go`), a task's stages, its moves and whose each is, and the

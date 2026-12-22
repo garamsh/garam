@@ -1,0 +1,153 @@
+package hostworkspace_test
+
+import (
+	"log/slog"
+	"regexp"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
+)
+
+// These hold the daemon's engine commands (loginrun.Engines) and its guard to the engines themselves.
+// They are here for the stand-in of the engines' providers, which no other package has.
+
+func guardOf(t *testing.T, p hostworkspace.EnginePlace) *daemon.LoginGuard {
+	t.Helper()
+	g, err := daemon.NewLoginGuard(daemon.LoginGuardOptions{
+		StateDir: p.State, Engine: loginrun.Engines{Provider: p.Provider}, Held: func(string, string) string { return "" },
+		Logger: slog.New(slog.DiscardHandler),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = g.Close() })
+
+	return g
+}
+
+// settled asks until the engine has answered.
+func settled(t *testing.T, g *daemon.LoginGuard, harness string) string {
+	t.Helper()
+	var why string
+	require.Eventually(t, func() bool {
+		why = g.Check(t.Context(), harness, hostworkspace.DefaultAccount, "ada")
+		return why == "" || why == "the account needs a sign-in"
+	}, 50*time.Second, 50*time.Millisecond, "the engine answers")
+
+	return why
+}
+
+func TestEngines_AGuardedLoginThatIsNotTheOwnersRunsNothing(t *testing.T) {
+	type swap struct {
+		tokens hostworkspace.Tokens
+		kind   daemon.LoginChangeKind
+	}
+	const other = "two"
+	for harness, swaps := range map[string]map[string]swap{
+		hostworkspace.ClaudeHarness: {
+			"another account's": {hostworkspace.Tokens{Access: other}, daemon.LoginReplaced},
+		},
+		"codex": {
+			"another account's, all of it":                     {hostworkspace.Tokens{Identity: other, Access: other, Account: other}, daemon.LoginReplaced},
+			"another account's but for the identity":           {hostworkspace.Tokens{Access: other, Account: other}, daemon.LoginReplaced},
+			"another account's but for identity and workspace": {hostworkspace.Tokens{Access: other}, daemon.LoginGone},
+			"one whose renewal is refused":                     {hostworkspace.Tokens{Access: other, Account: other, Dead: true}, daemon.LoginGone},
+		},
+	} {
+		for name, tt := range swaps {
+			t.Run(harness+": "+name, func(t *testing.T) {
+				t.Parallel()
+				p := hostworkspace.NewEnginePlace(t, harness)
+				g := guardOf(t, p)
+				p.PutLogin(t, hostworkspace.Tokens{})
+				require.Empty(t, settled(t, g, harness), "the owner's login runs")
+				p.PutLogin(t, hostworkspace.Tokens{})
+				require.Empty(t, settled(t, g, harness), "and so does one the owner's engine renewed")
+				require.Equal(t, daemon.LoginRenewed, g.Changes()[0].Kind)
+
+				p.PutLogin(t, tt.tokens)
+				assert.NotEmpty(t, settled(t, g, harness))
+				changes := g.Changes()
+				assert.Equal(t, tt.kind, changes[len(changes)-1].Kind)
+				assert.Equal(t, []string{"ada"}, changes[len(changes)-1].Bots)
+				p.PutLogin(t, hostworkspace.Tokens{})
+				assert.NotEmpty(t, settled(t, g, harness), "only a sign-in ends it")
+			})
+		}
+	}
+}
+
+func TestEngines_AProviderThatIsNotReachedChangesNoLogin(t *testing.T) {
+	for _, harness := range []string{hostworkspace.ClaudeHarness, "codex"} {
+		t.Run(harness, func(t *testing.T) {
+			t.Parallel()
+			p := hostworkspace.NewEnginePlace(t, harness)
+			engines := loginrun.Engines{Provider: p.Provider}
+			p.PutLogin(t, hostworkspace.Tokens{})
+			p.SetDown(true)
+			_, err := engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
+			require.Error(t, err)
+			require.NotErrorIs(t, err, daemon.ErrSignedOut)
+			p.SetDown(false)
+			_, err = engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
+			require.NoError(t, err)
+			p.DropLogin(t)
+			_, err = engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
+			assert.ErrorIs(t, err, daemon.ErrSignedOut)
+		})
+	}
+}
+
+var signInState = regexp.MustCompile(`[?&]state=([A-Za-z0-9_-]+)`)
+
+func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
+	t.Run("claude-code", func(t *testing.T) {
+		t.Parallel()
+		const harness = hostworkspace.ClaudeHarness
+		p := hostworkspace.NewEnginePlace(t, harness)
+		p.PutLogin(t, hostworkspace.Tokens{Access: "two"})
+		engines := loginrun.Engines{Provider: p.Provider}
+		before, err := engines.File(t.Context(), harness, hostworkspace.DefaultAccount)
+		require.NoError(t, err)
+		for name, end := range map[string]func(run daemon.LoginSignIn){
+			"a code it does not take": func(run daemon.LoginSignIn) {
+				assert.EqualError(t, run.Code("half-a-code"), "the engine did not take the code")
+			},
+			"an end": func(run daemon.LoginSignIn) { run.End() },
+		} {
+			run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount)
+			require.NoError(t, err, name)
+			end(run)
+			after, err := engines.File(t.Context(), harness, hostworkspace.DefaultAccount)
+			require.NoError(t, err)
+			assert.Equal(t, before, after, "%s leaves the login there was", name)
+		}
+
+		run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount)
+		require.NoError(t, err)
+		assert.NotImplements(t, (*daemon.LoginDeviceSignIn)(nil), run)
+		state := signInState.FindStringSubmatch(run.URL())
+		require.NotNil(t, state, run.URL())
+		require.NoError(t, run.Code("code#"+state[1]))
+		_, err = engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
+		assert.NoError(t, err)
+	})
+	t.Run("codex", func(t *testing.T) {
+		t.Parallel()
+		p := hostworkspace.NewEnginePlace(t, "codex")
+		engines := loginrun.Engines{Provider: p.Provider}
+		run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount)
+		require.NoError(t, err)
+		device, ok := run.(daemon.LoginDeviceSignIn)
+		require.True(t, ok)
+		assert.Equal(t, "ABCD-1234", device.UserCode())
+		assert.Regexp(t, "^https://auth.openai.com/", device.URL())
+		require.NoError(t, device.Wait(func() {}))
+		_, err = engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, true)
+		assert.NoError(t, err)
+	})
+}

@@ -108,7 +108,7 @@ func TestBotStatusMixed_CountsTheOrganizationsOfMailChatAndDocumentsWithThoseOfO
 }
 
 func TestBotStatusMixed_ReadsNoOrdersOfABotThatIsNoOrganizations(t *testing.T) {
-	for _, err := range []error{registeredbot.ErrNotRegistered, registeredbot.ErrNoCredential} {
+	for _, err := range []error{registeredbot.ErrNotRegistered} {
 		s := NewBotStatusService(nil, nil, fakeOrders{err: err}, fakeMaterial{got: []string{"b"}})
 		got, mixedErr := s.Mixed(context.Background(), "ada")
 		if mixedErr != nil || got.Count != 1 || got.Mixed {

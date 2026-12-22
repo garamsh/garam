@@ -18,6 +18,11 @@ type ConnectionToken struct {
 	Hosts        []string
 	HeaderName   string
 	HeaderScheme string
+	// UserAgentComment is what the gateway appends to the User-Agent of
+	// a request it puts the token in: the bot's GRN and its owner's.
+	UserAgentComment string
+	// Kind is how the host reads the token: Bearer.
+	Kind string
 }
 
 // TokenRefusal is garam's answer other than a token: its HTTP status
@@ -39,11 +44,12 @@ type AppConnection struct {
 }
 
 // ConnectionToken answers the access token of the organization's
-// connection, asked with the registered bot's own credential
-// (ADR-0346 decision 3). An answer other than the token is a
+// connection, asked with the registered bot's delegated token for
+// iam:bot.secret-use (ADR-0346 decision 3, garam-server ADR-0374
+// decision 8). An answer other than the token is a
 // *TokenRefusal.
 func (p RegisteredBots) ConnectionToken(ctx context.Context, acting registeredbot.Acting, connection string) (ConnectionToken, error) {
-	api, err := p.bot(acting.Token)
+	api, err := p.bot(ctx, acting.Organization, acting.Slug, actionSecretUse)
 	if err != nil {
 		return ConnectionToken{}, err
 	}
@@ -57,7 +63,7 @@ func (p RegisteredBots) ConnectionToken(ctx context.Context, acting registeredbo
 	}
 	t := resp.JSON200
 	return ConnectionToken{AccessToken: t.AccessToken, ExpiresAt: t.ExpiresAt, Hosts: t.Hosts,
-		HeaderName: t.Header.Name, HeaderScheme: t.Header.Scheme}, nil
+		HeaderName: t.Header.Name, HeaderScheme: t.Header.Scheme, UserAgentComment: t.UserAgentComment, Kind: t.Kind}, nil
 }
 
 // AppConnections answers the organization's app connections as the

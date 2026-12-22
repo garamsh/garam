@@ -7,9 +7,8 @@ import (
 
 // Board is what the tools do with an organization's products and the
 // Store's orders, as the bot that called: the platform answers each call
-// with that bot's own credential and decides what it may (ADR-0275). A
-// bot with no active registration, or none of this PC's credential, is
-// refused by it.
+// with that bot's delegated token and decides what it may (ADR-0275,
+// ADR-0374). A bot with no active registration is refused by it.
 type Board interface {
 	// Products lists the products of the organization the bot acts in.
 	Products(ctx context.Context, bot string) ([]Product, error)

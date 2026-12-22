@@ -2,17 +2,18 @@ package account
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/grn"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
 
 // RegisteredBots is the registeredbot.Platform over the client: the
 // handshake as the signed-in person, and the mail and the access trace
-// as the bot, with the credential its caller holds (ADR-0255).
+// as the bot, with the delegated token the session asks for (ADR-0255,
+// garam-server ADR-0374).
 type RegisteredBots struct {
 	Client *Client
 }
@@ -116,40 +117,21 @@ func (p RegisteredBots) SetIsolation(ctx context.Context, org, slug, isolation s
 	return nil
 }
 
-// Issue implements registeredbot.Platform.
-func (p RegisteredBots) Issue(ctx context.Context, org, slug string) (string, error) {
-	api, err := p.Client.session.SignedIn(ctx)
-	if err != nil {
-		return "", err
-	}
-	resp, err := api.IssueRegisteredBotCredentialWithResponse(ctx, org, slug)
-	if err != nil {
-		return "", errorx.Wrap(err, "collect the bot's credential", errorx.KindUnavailable)
-	}
-	if resp.JSON201 == nil {
-		return "", refusal(resp.HTTPResponse, resp.Body)
-	}
-	return resp.JSON201.Token, nil
+// bot is a client presenting the delegated token of the registered bot
+// org's slug for the actions scope names, which garam checks the route
+// against (garam-server ADR-0374 decision 8). The token is the
+// session's to ask for and keep (session.BotAPI), so the PC holds no
+// credential of the bot's own.
+func (p RegisteredBots) bot(ctx context.Context, org, slug string, scope ...string) (*platformsdk.ClientWithResponses, error) {
+	return p.Client.session.BotAPI(ctx, botGRN(org, slug), scope)
 }
 
-// bot is a client presenting the bot's credential in place of the
-// person's session.
-func (p RegisteredBots) bot(token string) (*platformsdk.ClientWithResponses, error) {
-	s := p.Client.session
-	api, err := platformsdk.NewClientWithResponses(s.APIBase(), platformsdk.WithHTTPClient(s.HTTP),
-		platformsdk.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
-			req.Header.Set("Authorization", "Bearer "+token)
-			return nil
-		}))
-	if err != nil {
-		return nil, errorx.Wrap(err, "api client")
-	}
-	return api, nil
-}
+// botGRN is the GRN garam holds the registered bot by.
+func botGRN(org, slug string) string { return grn.New(org, "bot", slug).String() }
 
 // Mail implements registeredbot.Platform.
-func (p RegisteredBots) Mail(ctx context.Context, org, slug, token string) ([]registeredbot.Mail, error) {
-	api, err := p.bot(token)
+func (p RegisteredBots) Mail(ctx context.Context, org, slug string) ([]registeredbot.Mail, error) {
+	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return nil, err
 	}
@@ -175,8 +157,8 @@ func (p RegisteredBots) Mail(ctx context.Context, org, slug, token string) ([]re
 }
 
 // Take implements registeredbot.Platform.
-func (p RegisteredBots) Take(ctx context.Context, org, slug, token, mail string) error {
-	api, err := p.bot(token)
+func (p RegisteredBots) Take(ctx context.Context, org, slug, mail string) error {
+	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return err
 	}
@@ -191,8 +173,8 @@ func (p RegisteredBots) Take(ctx context.Context, org, slug, token, mail string)
 }
 
 // Reply implements registeredbot.Platform.
-func (p RegisteredBots) Reply(ctx context.Context, org, slug, token, mail, body string) error {
-	api, err := p.bot(token)
+func (p RegisteredBots) Reply(ctx context.Context, org, slug, mail, body string) error {
+	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return err
 	}
@@ -207,8 +189,8 @@ func (p RegisteredBots) Reply(ctx context.Context, org, slug, token, mail, body 
 }
 
 // Present implements registeredbot.Platform.
-func (p RegisteredBots) Present(ctx context.Context, org, slug, token, status string) error {
-	api, err := p.bot(token)
+func (p RegisteredBots) Present(ctx context.Context, org, slug, status string) error {
+	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return err
 	}
@@ -225,8 +207,8 @@ func (p RegisteredBots) Present(ctx context.Context, org, slug, token, status st
 }
 
 // Access implements registeredbot.Platform.
-func (p RegisteredBots) Access(ctx context.Context, org, slug, token string, e botaccess.Entry) error {
-	api, err := p.bot(token)
+func (p RegisteredBots) Access(ctx context.Context, org, slug string, e botaccess.Entry) error {
+	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return err
 	}

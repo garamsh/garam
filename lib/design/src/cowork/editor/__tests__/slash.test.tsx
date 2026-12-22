@@ -36,6 +36,12 @@ describe("the slash menu", () => {
     expect(screen.getByRole("listbox", { name: "commands" })).toBeVisible();
   });
 
+  it("does not offer a kind of line the app leaves out", () => {
+    menu({ omit: ["canvas"] });
+    expect(options()).toHaveLength(16);
+    expect(options().join()).not.toContain("canvas");
+  });
+
   it("has no bot line where no bot is named", () => {
     menu({ bot: undefined });
     expect(options().some((o) => o?.startsWith("bot"))).toBe(false);

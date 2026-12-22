@@ -173,7 +173,7 @@ How garam-server stores, wakes and judges these is garam-server's
 - **A bot works in Cowork through fifteen hub tools**, a bot of the
   owner's in the personal Cowork on its PC as a participant, a bot
   registered with an organization in that organization's Cowork as
-  itself, with its own credential
+  itself, with a delegated token of its own
   ([ADR-0295](./adr/0295-a-bot-finds-acts-wakes-and-remembers-in-cowork-through-typed-tools.md)):
 
   | Kind | Tool | What it does |
@@ -195,7 +195,7 @@ How garam-server stores, wakes and judges these is garam-server's
   | Memory | `forget` | deletes one for good |
 
   In an organization's Cowork the tools call the `cowork` routes of
-  `api/openapi.yaml` with the registered bot's credential: the list,
+  `api/openapi.yaml` with the registered bot's delegated token: the list,
   read, create, change, search and tree routes, `listCoworkBacklinks`
   for the nodes that link a node, and the memory routes
   (`listCoworkMemory`, `rememberCowork`, `getCoworkMemory`,

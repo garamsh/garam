@@ -195,7 +195,7 @@ func (b brokerPlatform) ConnectionToken(ctx context.Context, acting registeredbo
 		return tokenbroker.Token{}, err
 	}
 	return tokenbroker.Token{AccessToken: t.AccessToken, ExpiresAt: t.ExpiresAt, Hosts: t.Hosts,
-		Header: tokenbroker.Header{Name: t.HeaderName, Scheme: t.HeaderScheme}}, nil
+		Header: tokenbroker.Header{Name: t.HeaderName, Scheme: t.HeaderScheme}, UserAgentComment: t.UserAgentComment, TokenType: t.Kind}, nil
 }
 
 func (b brokerPlatform) Connections(ctx context.Context, organization string) ([]tokenbroker.Connection, error) {

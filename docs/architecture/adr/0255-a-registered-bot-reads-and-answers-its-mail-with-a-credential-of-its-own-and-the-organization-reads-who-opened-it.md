@@ -1,6 +1,8 @@
 # ADR 0255: A registered bot reads and answers its mail with a credential of its own, and the organization reads who opened it
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0374](./0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
+> (the desktop's calls as the bot carry a delegated token, and it keeps no credential)
 > Date: 2026-12-13
 
 Built for #2775. Completes decisions 9 and 12 of

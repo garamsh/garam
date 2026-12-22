@@ -7,7 +7,8 @@ import type { T } from "../env/env";
 export const MORE_LIMIT = 7;
 
 export interface MoreItem {
-  id: "history" | "markdown" | "template" | "duplicate";
+  // The screen's own items, or one the app adds.
+  id: "history" | "markdown" | "template" | "duplicate" | (string & {});
   label: string;
   key: string;
   run: () => void;
@@ -19,9 +20,11 @@ export function moreItems(
   run: {
     history?: () => void;
     markdown: () => void;
-    saveTemplate: () => void;
+    saveTemplate?: () => void;
     duplicate: () => void;
   },
+  // What the app adds, after the screen's own.
+  extra: MoreItem[] = [],
 ): MoreItem[] {
   const items: MoreItem[] = [];
   if (run.history)
@@ -37,22 +40,21 @@ export function moreItems(
     key: "m",
     run: run.markdown,
   });
+  if (!readOnly && run.saveTemplate)
+    items.push({
+      id: "template",
+      label: t("saveTemplate"),
+      key: "s",
+      run: run.saveTemplate,
+    });
   if (!readOnly)
-    items.push(
-      {
-        id: "template",
-        label: t("saveTemplate"),
-        key: "s",
-        run: run.saveTemplate,
-      },
-      {
-        id: "duplicate",
-        label: t("duplicate"),
-        key: "d",
-        run: run.duplicate,
-      },
-    );
-  return items;
+    items.push({
+      id: "duplicate",
+      label: t("duplicate"),
+      key: "d",
+      run: run.duplicate,
+    });
+  return [...items, ...extra];
 }
 
 export const keyLabel = (k: string) => `Ctrl Alt ${k.toUpperCase()}`;

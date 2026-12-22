@@ -1,0 +1,158 @@
+package registeredbot_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+)
+
+func (k *kept) Get(_ context.Context, id string) (registeredbot.Registration, error) {
+	r, ok := k.all[id]
+	if !ok {
+		return registeredbot.Registration{}, registeredbot.ErrUnknown
+	}
+	return r, nil
+}
+
+func (k *kept) ByBot(_ context.Context, bot string) (registeredbot.Registration, bool, error) {
+	for _, r := range k.all {
+		if r.Bot == bot {
+			return r, true, nil
+		}
+	}
+	return registeredbot.Registration{}, false, nil
+}
+
+// failing is a Repository whose Save can be made to fail.
+type failing struct {
+	*kept
+	saveFails bool
+}
+
+func (f *failing) Save(ctx context.Context, r registeredbot.Registration) error {
+	if f.saveFails {
+		return errors.New("the database is locked")
+	}
+	return f.kept.Save(ctx, r)
+}
+
+// organization answers a registration as it stands there.
+type organization struct {
+	registeredbot.Platform
+	state registeredbot.State
+}
+
+func (o organization) Get(context.Context, string, string) (registeredbot.Remote, error) {
+	return registeredbot.Remote{Slug: "reg-1", Name: "Scout", State: o.state, SoulVersion: 1, SOUL: "You help."}, nil
+}
+
+func (o organization) End(context.Context, string, string) error { return nil }
+
+func (o organization) SetIsolation(context.Context, string, string, string) error { return nil }
+
+// steps is a Hub that notes each step and fails the ones named.
+type steps struct {
+	registeredbot.Hub
+	fail map[string]bool
+	done []string
+}
+
+func (s *steps) do(step string) error {
+	s.done = append(s.done, step)
+	if s.fail[step] {
+		return errors.New(step + " failed")
+	}
+	return nil
+}
+
+func (s *steps) count(step string) int {
+	n := 0
+	for _, d := range s.done {
+		if d == step {
+			n++
+		}
+	}
+	return n
+}
+
+func (s *steps) CreateBot(context.Context, string, string, string) (string, error) {
+	return "b1", s.do("create")
+}
+func (s *steps) Contain(context.Context, string) error             { return s.do("contain") }
+func (s *steps) Tag(context.Context, string, string) error         { return s.do("tag") }
+func (s *steps) Untag(context.Context, string, string) error       { return s.do("untag") }
+func (s *steps) Remove(context.Context, string) error              { return s.do("remove") }
+func (s *steps) Ended(context.Context, string, string)             { s.done = append(s.done, "ended") }
+func (s *steps) Isolation(context.Context, string) (string, error) { return "isolated", nil }
+
+func accepted() *kept {
+	return &kept{all: map[string]registeredbot.Registration{
+		"r1": {ID: "r1", Organization: "acme", Slug: "reg-1", Name: "Scout", State: registeredbot.StateRequested, Isolation: "isolated"},
+	}}
+}
+
+func TestSync_KeepsTheBotAtOnceAndContainsItOnTheNextSyncWhereItCouldNotBe(t *testing.T) {
+	repository := accepted()
+	h := &steps{fail: map[string]bool{"contain": true}}
+	service := registeredbot.NewService(repository, organization{state: registeredbot.StateActive}, h, nil, time.Now)
+
+	require.Error(t, service.Sync(t.Context()))
+	held := repository.all["r1"]
+	assert.Equal(t, "b1", held.Bot, "the bot is kept, so a stop here leaves a record of it")
+	assert.NotEqual(t, registeredbot.StateActive, held.State, "and it is not active before it is contained")
+	_, ok, err := service.Active(t.Context(), "b1")
+	require.NoError(t, err)
+	assert.False(t, ok, "so nothing is carried to it and nothing is done as it")
+	assert.Zero(t, h.count("remove"), "and it is not removed to hide the failure")
+	assert.Zero(t, h.count("tag"))
+
+	h.fail["contain"] = false
+	require.NoError(t, service.Sync(t.Context()))
+
+	assert.Equal(t, registeredbot.StateActive, repository.all["r1"].State)
+	assert.Equal(t, 1, h.count("create"), "the bot is not made twice")
+	assert.Equal(t, 2, h.count("contain"))
+	assert.Equal(t, 1, h.count("tag"))
+}
+
+func TestSync_RemovesABotItCouldNotKeep(t *testing.T) {
+	repository := &failing{kept: accepted(), saveFails: true}
+	h := &steps{}
+	service := registeredbot.NewService(repository, organization{state: registeredbot.StateActive}, h, nil, time.Now)
+
+	require.Error(t, service.Sync(t.Context()))
+
+	assert.Equal(t, 1, h.count("remove"), "a bot no record names would be found by nobody")
+	assert.Zero(t, h.count("contain"))
+}
+
+func TestEnd_IsFinishedByTheNextSyncWhicheverStepFailedAndTheOwnerIsToldOnce(t *testing.T) {
+	for _, step := range []string{"untag", "remove"} {
+		t.Run(step, func(t *testing.T) {
+			repository := &kept{all: map[string]registeredbot.Registration{
+				"r1": {ID: "r1", Organization: "acme", Slug: "reg-1", Name: "Scout", State: registeredbot.StateActive, Bot: "b1"},
+			}}
+			h := &steps{fail: map[string]bool{step: true}}
+			service := registeredbot.NewService(repository, organization{state: registeredbot.StateActive}, h, nil, time.Now)
+
+			require.Error(t, service.End(t.Context(), "r1"), "the clean-up could not finish")
+			assert.Equal(t, registeredbot.StateEnded, repository.all["r1"].State, "the bot has no standing meanwhile")
+			assert.False(t, repository.all["r1"].Removed)
+			assert.Zero(t, h.count("ended"), "the bot is still here, so nothing is told yet")
+
+			h.fail[step] = false
+			require.NoError(t, service.Sync(t.Context()))
+			require.NoError(t, service.Sync(t.Context()), "finished once")
+
+			assert.True(t, repository.all["r1"].Removed)
+			assert.Equal(t, 2, h.count(step), "the step that failed ran again, and once more would be a second removal")
+			assert.Equal(t, 1, h.count("ended"), "the owner is told once")
+		})
+	}
+}

@@ -227,6 +227,8 @@ func (s *Session) Complete(ctx context.Context, a *Authorization) error {
 		return err
 	}
 	now := s.Now()
+	// A person signing in may be another than the one signed in before.
+	s.bots.reset()
 	return s.Store.Update(func(f *File) (bool, error) {
 		e := f.Endpoints[s.Endpoint]
 		if e == nil {

@@ -16,7 +16,7 @@ import (
 // Cowork is what the tools do with a Cowork as the bot that called
 // (ADR-0295): the owner's personal Cowork on this PC for a bot of the
 // owner's, and its organization's on the platform for a bot registered
-// with one, where the platform decides what the bot's own credential
+// with one, where the platform decides what the bot's delegated token
 // may. Each node a bot writes records the bot as its editor.
 type Cowork interface {
 	// Self answers how the Cowork names the bot: what a mention of it

@@ -21,32 +21,25 @@ type telling struct {
 	refuse map[string]bool
 }
 
-func (p *telling) Present(_ context.Context, org, slug, token, status string) error {
-	p.told = append(p.told, org+"/"+slug+" "+token+" "+status)
+func (p *telling) Present(_ context.Context, org, slug, status string) error {
+	p.told = append(p.told, org+"/"+slug+" "+status)
 	if p.refuse[slug] {
 		return errors.New("refused")
 	}
 	return nil
 }
 
-// keyring answers each registration's credential from its identifier.
-type keyring struct{ registeredbot.Credentials }
-
-func (keyring) Get(_ context.Context, registration string) (string, error) {
-	return "garam_rbt_" + registration, nil
-}
-
 func TestPresent_OneBotsRefusedReportDoesNotStopTheOthers(t *testing.T) {
 	repository := &kept{all: map[string]registeredbot.Registration{
-		"r1": {ID: "r1", Organization: "acme", Slug: "one", Name: "One", State: registeredbot.StateActive, Bot: "b1", Credentialed: true},
-		"r2": {ID: "r2", Organization: "acme", Slug: "two", Name: "Two", State: registeredbot.StateActive, Bot: "b2", Credentialed: true},
-		"r3": {ID: "r3", Organization: "beta", Slug: "three", Name: "Three", State: registeredbot.StateActive, Bot: "b3", Credentialed: true},
+		"r1": {ID: "r1", Organization: "acme", Slug: "one", Name: "One", State: registeredbot.StateActive, Bot: "b1"},
+		"r2": {ID: "r2", Organization: "acme", Slug: "two", Name: "Two", State: registeredbot.StateActive, Bot: "b2"},
+		"r3": {ID: "r3", Organization: "beta", Slug: "three", Name: "Three", State: registeredbot.StateActive, Bot: "b3"},
 		"r4": {ID: "r4", Organization: "acme", Slug: "four", Name: "Four", State: registeredbot.StateActive, Bot: "b4"},
-		"r5": {ID: "r5", Organization: "acme", Slug: "five", Name: "Five", State: registeredbot.StateEnded, Bot: "b5", Credentialed: true},
+		"r5": {ID: "r5", Organization: "acme", Slug: "five", Name: "Five", State: registeredbot.StateEnded, Bot: "b5"},
 		"r6": {ID: "r6", Organization: "acme", Slug: "six", Name: "Six", State: registeredbot.StateRequested},
 	}}
 	platform := &telling{refuse: map[string]bool{"one": true}}
-	service := registeredbot.NewService(repository, platform, keyring{}, nil, nil, time.Now)
+	service := registeredbot.NewService(repository, platform, nil, nil, time.Now)
 
 	err := service.Present(t.Context())
 
@@ -55,8 +48,9 @@ func TestPresent_OneBotsRefusedReportDoesNotStopTheOthers(t *testing.T) {
 	assert.NotContains(t, err.Error(), `"Two"`)
 	sort.Strings(platform.told)
 	assert.Equal(t, []string{
-		"acme/one garam_rbt_r1 online",
-		"acme/two garam_rbt_r2 online",
-		"beta/three garam_rbt_r3 online",
-	}, platform.told, "each active credentialed bot was told, each with its own credential, and no other")
+		"acme/four online",
+		"acme/one online",
+		"acme/two online",
+		"beta/three online",
+	}, platform.told, "each active bot was told, and no other")
 }

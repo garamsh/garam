@@ -7,8 +7,8 @@
 // by the exchange of garam-server ADR-0372 under the bot's GRN: the
 // session's key signs the bot's assertion, which carries the proof key
 // the gateway sent, and the token garam answers is bound to that key.
-// Any other connection of a registered bot is asked of garam with that
-// bot's own credential. The socket's permissions authenticate the
+// Any other connection of a registered bot is asked of garam with the
+// bot's delegated token for iam:bot.secret-use. The socket's permissions authenticate the
 // gateway. It stores no token and logs none.
 package tokenbroker
 
@@ -62,6 +62,12 @@ type Token struct {
 	ExpiresAt   time.Time
 	Hosts       []string
 	Header      Header
+	// UserAgentComment is what the gateway appends to the User-Agent of
+	// a request it puts the token in, empty for none.
+	UserAgentComment string
+	// TokenType is how the host reads the token, Bearer, as garam
+	// answered it.
+	TokenType string
 }
 
 // Header is the header a token goes in, and the scheme before it, empty
@@ -108,7 +114,7 @@ type Delegator interface {
 }
 
 // Garam asks garam for the access token of connection for the
-// registered bot acting, with its own credential. Its error is a
+// registered bot acting, with its delegated token. Its error is a
 // *Refusal where garam answered one.
 type Garam interface {
 	ConnectionToken(ctx context.Context, acting registeredbot.Acting, connection string) (Token, error)
@@ -119,9 +125,9 @@ type Principal struct {
 	// Bot is the bot's GRN: the sub of its assertion and the act.sub of
 	// its token.
 	Bot string
-	// Acting answers the credential of the bot's registration for a
-	// connection garam is asked for, and false where this PC holds none.
-	// A personal bot has none.
+	// Acting answers the registration the bot acts as for a connection
+	// garam is asked for, and false where this PC holds none. A personal
+	// bot has none.
 	Acting func(ctx context.Context) (registeredbot.Acting, bool, error)
 }
 
@@ -234,7 +240,7 @@ func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest)
 		log.Warn("a token request is refused: the registrations could not be read", "error", err)
 		return nil, status.Error(codes.Unavailable, "the registrations could not be read")
 	case !ok:
-		log.Info("a token request is refused: this PC holds no credential for the bot")
+		log.Info("a token request is refused: this PC holds no registration the bot acts as")
 		return nil, notOurs
 	}
 	token, err := b.cfg.Garam.ConnectionToken(ask, acting, req.GetConnection())
@@ -249,7 +255,8 @@ func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest)
 	log.Info("a token is issued", "expiresAt", token.ExpiresAt)
 	return &tokenv1.IssueTokenResponse{
 		AccessToken: token.AccessToken, ExpiresAt: timestamppb.New(token.ExpiresAt), Hosts: token.Hosts,
-		Header: &tokenv1.Header{Name: token.Header.Name, Scheme: token.Header.Scheme},
+		Header: &tokenv1.Header{Name: token.Header.Name, Scheme: token.Header.Scheme}, UserAgentComment: token.UserAgentComment,
+		TokenType: token.TokenType,
 	}, nil
 }
 

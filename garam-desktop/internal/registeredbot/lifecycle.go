@@ -89,10 +89,16 @@ func (s *service) isolate(ctx context.Context, r Registration) error {
 }
 
 // activate makes what an accepted registration lacks, in an order that
-// a failure repeats from: the bot first, the credential last, since the
-// credential is answered once and a lost one is only rotated.
+// a failure, or a stop between two steps, repeats from: the bot, kept at
+// once and not yet active, then its containment, which makes the
+// registration active, then its tag. A bot kept and not yet contained
+// holds a registration that is not active, so it is served what a
+// registered bot is and opens nothing, and the next Sync contains it:
+// it takes no task with nothing the organization decided on, and a bot
+// that could not be contained is not left as one that is none of an
+// organization's.
 func (s *service) activate(ctx context.Context, r Registration, remote Remote) error {
-	r.State, r.SoulVersion = StateActive, remote.SoulVersion
+	r.SoulVersion = remote.SoulVersion
 	if remote.SOUL != "" {
 		r.SOUL = remote.SOUL
 	}
@@ -103,26 +109,20 @@ func (s *service) activate(ctx context.Context, r Registration, remote Remote) e
 		}
 		r.Bot = bot
 		if err := s.repository.Save(ctx, r); err != nil {
+			return errors.Join(err, s.hub.Remove(ctx, bot))
+		}
+	}
+	if r.State != StateActive {
+		if err := s.hub.Contain(ctx, r.Bot); err != nil {
+			return err
+		}
+		r.State = StateActive
+		if err := s.repository.Save(ctx, r); err != nil {
 			return err
 		}
 	}
 	if err := s.hub.Tag(ctx, r.Organization, r.Bot); err != nil {
 		return err
-	}
-	if !r.Credentialed {
-		// Contained before the credential is issued: a bot with none
-		// carries no mail and takes no task from the organization.
-		if err := s.hub.Contain(ctx, r.Bot); err != nil {
-			return err
-		}
-		token, err := s.platform.Issue(ctx, r.Organization, r.Slug)
-		if err != nil {
-			return err
-		}
-		if err := s.credentials.Set(ctx, r.ID, token); err != nil {
-			return err
-		}
-		r.Credentialed = true
 	}
 	if err := s.repository.Save(ctx, r); err != nil {
 		return err
@@ -132,12 +132,12 @@ func (s *service) activate(ctx context.Context, r Registration, remote Remote) e
 
 // unlink ends the registration on this PC. The state goes first, so the
 // bot has no standing at once: it is none of the owner's personal bots
-// and the table lets it open nothing. Then the tag, the credential and
+// and the table lets it open nothing. Then the tag and
 // the bot go, and the owner is told that what the bot built belongs to
 // the organization once they are gone, now or on the Sync that finishes
 // them. A step that fails is repeated by the next Sync.
 func (s *service) unlink(ctx context.Context, r Registration) error {
-	r.State, r.Credentialed, r.EndedAt = StateEnded, false, s.now().UTC()
+	r.State, r.EndedAt = StateEnded, s.now().UTC()
 	r.Removed = r.Bot == ""
 	if err := s.repository.Save(ctx, r); err != nil {
 		return err
@@ -149,16 +149,13 @@ func (s *service) unlink(ctx context.Context, r Registration) error {
 	return nil
 }
 
-// finish takes an ended registration's tag, credential and bot away.
+// finish takes an ended registration's tag and bot away.
 // Each step answers nothing when it was done already.
 func (s *service) finish(ctx context.Context, r Registration) error {
 	if r.Bot != "" {
 		if err := s.hub.Untag(ctx, r.Organization, r.Bot); err != nil {
 			return err
 		}
-	}
-	if err := s.credentials.Delete(ctx, r.ID); err != nil {
-		return err
 	}
 	if r.Bot != "" {
 		if err := s.hub.Remove(ctx, r.Bot); err != nil {

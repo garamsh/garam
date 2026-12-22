@@ -10,10 +10,10 @@ import (
 )
 
 // BotCowork is the bottool.Cowork of an organization over the platform:
-// each call presents the registered bot's own credential, so the
-// platform decides what the bot may do under the organization's policy,
-// records the bot as the writer and wakes whom a write calls on
-// (ADR-0295).
+// each call presents the registered bot's delegated token for the read
+// or the write its route is, so the platform decides what the bot may
+// do under the organization's policy, records the bot as the writer and
+// wakes whom a write calls on (ADR-0295, garam-server ADR-0374).
 type BotCowork struct {
 	Client *Client
 	Acting Acting
@@ -23,8 +23,8 @@ var _ bottool.Cowork = BotCowork{}
 
 // as answers the platform as bot, with the organization it acts in, its
 // slug there and its GRN.
-func (b BotCowork) as(ctx context.Context, bot string) (*platformsdk.ClientWithResponses, string, string, string, error) {
-	api, a, self, err := BotBoard(b).as(ctx, bot)
+func (b BotCowork) as(ctx context.Context, bot string, scope ...string) (*platformsdk.ClientWithResponses, string, string, string, error) {
+	api, a, self, err := BotBoard(b).as(ctx, bot, scope...)
 	return api, a.Organization, a.Slug, self, err
 }
 
@@ -47,13 +47,16 @@ func nodes(list *platformsdk.CoworkNodeList, refused func() error) ([]document.N
 // Self implements bottool.Cowork: an organization names a bot by its
 // GRN.
 func (b BotCowork) Self(ctx context.Context, bot string) (string, error) {
-	_, _, _, self, err := b.as(ctx, bot)
-	return self, err
+	a, err := b.Acting.Acting(ctx, bot)
+	if err != nil {
+		return "", err
+	}
+	return botGRN(a.Organization, a.Slug), nil
 }
 
 // Children implements bottool.Cowork, page after page.
 func (b BotCowork) Children(ctx context.Context, bot, parent string) ([]document.Node, error) {
-	api, org, _, _, err := b.as(ctx, bot)
+	api, org, _, _, err := b.as(ctx, bot, actionDocumentRead)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +81,7 @@ func (b BotCowork) Children(ctx context.Context, bot, parent string) ([]document
 
 // Node implements bottool.Cowork.
 func (b BotCowork) Node(ctx context.Context, bot, id string) (document.Node, error) {
-	api, org, _, _, err := b.as(ctx, bot)
+	api, org, _, _, err := b.as(ctx, bot, actionDocumentRead)
 	if err != nil {
 		return document.Node{}, err
 	}
@@ -91,7 +94,7 @@ func (b BotCowork) Node(ctx context.Context, bot, id string) (document.Node, err
 
 // Search implements bottool.Cowork.
 func (b BotCowork) Search(ctx context.Context, bot, under, query string) ([]document.Node, error) {
-	api, org, _, _, err := b.as(ctx, bot)
+	api, org, _, _, err := b.as(ctx, bot, actionDocumentRead)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +107,7 @@ func (b BotCowork) Search(ctx context.Context, bot, under, query string) ([]docu
 
 // Backlinks implements bottool.Cowork.
 func (b BotCowork) Backlinks(ctx context.Context, bot, id string) ([]document.Node, error) {
-	api, org, _, _, err := b.as(ctx, bot)
+	api, org, _, _, err := b.as(ctx, bot, actionDocumentRead)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +120,7 @@ func (b BotCowork) Backlinks(ctx context.Context, bot, id string) ([]document.No
 
 // Create implements bottool.Cowork.
 func (b BotCowork) Create(ctx context.Context, bot string, d document.NodeDraft) (document.Node, error) {
-	api, org, _, _, err := b.as(ctx, bot)
+	api, org, _, _, err := b.as(ctx, bot, actionDocumentWrite)
 	if err != nil {
 		return document.Node{}, err
 	}
@@ -134,7 +137,7 @@ func (b BotCowork) Create(ctx context.Context, bot string, d document.NodeDraft)
 
 // Change implements bottool.Cowork.
 func (b BotCowork) Change(ctx context.Context, bot, id string, c document.NodeChange) (document.Node, error) {
-	api, org, _, _, err := b.as(ctx, bot)
+	api, org, _, _, err := b.as(ctx, bot, actionDocumentWrite)
 	if err != nil {
 		return document.Node{}, err
 	}
@@ -151,7 +154,7 @@ func (b BotCowork) Change(ctx context.Context, bot, id string, c document.NodeCh
 
 // Memory implements bottool.Cowork.
 func (b BotCowork) Memory(ctx context.Context, bot, parent, query string) ([]document.Node, error) {
-	api, org, slug, _, err := b.as(ctx, bot)
+	api, org, slug, _, err := b.as(ctx, bot, actionDocumentRead)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +171,7 @@ func (b BotCowork) Memory(ctx context.Context, bot, parent, query string) ([]doc
 
 // MemoryNode implements bottool.Cowork.
 func (b BotCowork) MemoryNode(ctx context.Context, bot, id string) (document.Node, error) {
-	api, org, slug, _, err := b.as(ctx, bot)
+	api, org, slug, _, err := b.as(ctx, bot, actionDocumentRead)
 	if err != nil {
 		return document.Node{}, err
 	}
@@ -181,7 +184,7 @@ func (b BotCowork) MemoryNode(ctx context.Context, bot, id string) (document.Nod
 
 // Remember implements bottool.Cowork.
 func (b BotCowork) Remember(ctx context.Context, bot string, d document.NodeDraft) (document.Node, error) {
-	api, org, slug, _, err := b.as(ctx, bot)
+	api, org, slug, _, err := b.as(ctx, bot, actionDocumentWrite)
 	if err != nil {
 		return document.Node{}, err
 	}
@@ -198,7 +201,7 @@ func (b BotCowork) Remember(ctx context.Context, bot string, d document.NodeDraf
 
 // ChangeMemory implements bottool.Cowork.
 func (b BotCowork) ChangeMemory(ctx context.Context, bot, id string, c document.NodeChange) (document.Node, error) {
-	api, org, slug, _, err := b.as(ctx, bot)
+	api, org, slug, _, err := b.as(ctx, bot, actionDocumentWrite)
 	if err != nil {
 		return document.Node{}, err
 	}
@@ -215,7 +218,7 @@ func (b BotCowork) ChangeMemory(ctx context.Context, bot, id string, c document.
 
 // Forget implements bottool.Cowork.
 func (b BotCowork) Forget(ctx context.Context, bot, id string) error {
-	api, org, slug, _, err := b.as(ctx, bot)
+	api, org, slug, _, err := b.as(ctx, bot, actionDocumentWrite)
 	if err != nil {
 		return err
 	}

@@ -3,7 +3,9 @@
 > Status: accepted; superseded in part by
 > [ADR-0367](./0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
 > (decisions 2 and 3: every bot is named, and garam is asked with an
-> exchanged token)
+> exchanged token) and by
+> [ADR-0374](./0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
+> (the connection token is asked for with a delegated token)
 > Date: 2026-12-19
 
 Drafted for #2991. The issue asked for a PC section added to ADR-0344;

@@ -25,8 +25,7 @@ type Service interface {
 	// List answers this PC's registrations, oldest first.
 	List(ctx context.Context) ([]Registration, error)
 	// Sync reads where each open registration stands. An accepted one
-	// gets its local bot, its tag and its credential; an ended one is
-	// unlinked.
+	// gets its local bot and its tag; an ended one is unlinked.
 	Sync(ctx context.Context) error
 	// End ends the registration id with the organization and unlinks
 	// its bot, which stays on this PC as it is with its memory.
@@ -34,17 +33,15 @@ type Service interface {
 	// Leave ends, on this PC alone, every registration with the
 	// organization this PC left, through the same unlink as an end the
 	// organization made (ADR-0251): the bot has no standing at once, its
-	// tag and credential go, and the owner is told. The organization is
+	// tag goes, and the owner is told. The organization is
 	// not asked, for this PC has left it. A registration already ended
 	// stays so.
 	Leave(ctx context.Context, organization string) error
 	// Deliver is the carrier: the organization's mail to each active
-	// registered bot's inbox, and the bot's replies back, with the bot's
-	// own credential. A registration that fails does not stop the others.
+	// registered bot's inbox, and the bot's replies back, as the bot. A registration that fails does not stop the others.
 	Deliver(ctx context.Context) error
 	// Present is the heartbeat: it says to each organization that each
-	// active registered bot is online while this PC runs it, with the
-	// bot's own credential, so the organization's People shows the bot's
+	// active registered bot is online while this PC runs it, so the organization's People shows the bot's
 	// dot (ADR-0279). Nothing says offline when the PC closes: a report
 	// holds 90 seconds and ages out. A registration that fails does not
 	// stop the others.
@@ -59,19 +56,18 @@ type Service interface {
 	// ADR 0082).
 	Active(ctx context.Context, bot string) (Registration, bool, error)
 	// Acting answers the organization an active registered bot acts in
-	// and the credential it presents there, which the platform checks
-	// the bot's own permissions against (ADR-0275). A bot with no
-	// active registration is ErrNotRegistered, one whose credential
-	// this PC does not hold ErrNoCredential.
+	// and its slug there, which the platform checks the bot's own
+	// permissions against by the delegated token the session asks for
+	// (ADR-0275, garam-server ADR-0374). A bot with no active
+	// registration is ErrNotRegistered.
 	Acting(ctx context.Context, bot string) (Acting, error)
-	// Trace tells the organization of e, with the bot's credential.
+	// Trace tells the organization of e, as the bot.
 	botaccess.Tracer
 }
 
 type service struct {
 	repository    Repository
 	platform      Platform
-	credentials   Credentials
 	hub           Hub
 	organizations Organizations
 	now           func() time.Time
@@ -80,11 +76,11 @@ type service struct {
 // NewService returns the Service over its parts, which tells the time
 // by now.
 func NewService(
-	repository Repository, platform Platform, credentials Credentials, hub Hub, organizations Organizations,
+	repository Repository, platform Platform, hub Hub, organizations Organizations,
 	now func() time.Time,
 ) Service {
 	return &service{
-		repository: repository, platform: platform, credentials: credentials, hub: hub,
+		repository: repository, platform: platform, hub: hub,
 		organizations: organizations, now: now,
 	}
 }
@@ -125,14 +121,7 @@ func (s *service) Acting(ctx context.Context, bot string) (Acting, error) {
 	if !ok {
 		return Acting{}, ErrNotRegistered
 	}
-	if !r.Credentialed {
-		return Acting{}, ErrNoCredential
-	}
-	token, err := s.credentials.Get(ctx, r.ID)
-	if err != nil {
-		return Acting{}, err
-	}
-	return Acting{Organization: r.Organization, Slug: r.Slug, Token: token}, nil
+	return Acting{Organization: r.Organization, Slug: r.Slug}, nil
 }
 
 // kept makes the registration of remote, which this PC keeps under

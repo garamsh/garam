@@ -22,13 +22,19 @@ const (
 // harness's name.
 const movingFolder = "moving"
 
+// ErrLeftBehind is a folder that is there again after it was set aside. It stays as it is, and no later
+// call sets it aside: the account goes on with its login folder, signed in anew where it has none, and
+// what the folder holds since is the caller's to copy (Records) and to tell the person of.
+var ErrLeftBehind = errors.New("the folder was set aside before")
+
 // SetAside makes the login folder of a claude-code account out of folder, the whole Claude Code folder
 // workspaces shared before (bot ADR 0109): the login file goes to the account's login folder and all
 // else to the folder aside, which no workspace is shown. No file is opened or deleted. Cut short, it
-// goes on where it stopped when it is called again, and once done it does nothing. No workspace runs
-// on the account while it works, and it refuses where one does. The three folders are of one file
-// system. Where folder is there again after it was set aside, as an older daemon makes it, it is
-// refused and left as it is, unless it holds a login alone and the account has no login folder.
+// goes on where it stopped when it is called again, and once done it does nothing. It refuses where a
+// workspace runs on the account, one of before the login folders included (Shown), and where that
+// cannot be told. The three folders are of one file system. Where folder is there again after it was
+// set aside, as an older daemon makes it, it is left as it is and the answer is ErrLeftBehind, unless
+// it holds a login alone and the account has no login folder.
 func (p *Provider) SetAside(ctx context.Context, account, folder, aside string) error {
 	if !accountID.MatchString(account) {
 		return fmt.Errorf("the account %q is not one this place keeps", account)
@@ -52,6 +58,11 @@ func (p *Provider) SetAside(ctx context.Context, account, folder, aside string) 
 	if !alone {
 		return fmt.Errorf("a workspace runs on the account %q, whose folder is not set aside then", account)
 	}
+	for _, dir := range []string{folder, filepath.Join(moving, login.Folder)} {
+		if err := Shown(ClaudeHarness, dir); err != nil {
+			return err
+		}
+	}
 	done, err := isFolder(aside)
 	if err != nil {
 		return err
@@ -59,12 +70,14 @@ func (p *Provider) SetAside(ctx context.Context, account, folder, aside string) 
 	if there, err := isFolder(folder); err != nil {
 		return err
 	} else if there {
-		if kept, err := isFolder(place); err != nil || kept {
-			return errors.Join(fmt.Errorf("%s is there beside the account's login folder", folder), err)
+		if kept, err := isFolder(place); err != nil {
+			return err
+		} else if kept {
+			return fmt.Errorf("%w: %s is there beside the account's login folder", ErrLeftBehind, folder)
 		}
 		if done {
 			if err := holdsLoginAlone(folder, login.File); err != nil {
-				return err
+				return errors.Join(ErrLeftBehind, err)
 			}
 		}
 	}

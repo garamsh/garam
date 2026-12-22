@@ -428,7 +428,7 @@ func TestSignIn_TakesTheAccountsPlaceOnceItLeftALogin(t *testing.T) {
 			}
 			before := held()
 
-			code, said := ran(p.SignIn, map[string]string{"EXIT": "3", "LEAVES": e.file})
+			code, said := ran(signInOf(p), map[string]string{"EXIT": "3", "LEAVES": e.file})
 			assert.Equal(t, 3, code)
 			assert.Equal(t, e.signIn, said[2], "a sign-in runs in a folder no Bot has seen")
 			assert.Equal(t, before, held(), "a sign-in that failed changes nothing")
@@ -439,7 +439,7 @@ func TestSignIn_TakesTheAccountsPlaceOnceItLeftALogin(t *testing.T) {
 			assert.ErrorContains(t, err, "left no login")
 			assert.Equal(t, before, held())
 
-			code, _ = ran(p.SignIn, map[string]string{"EXIT": "0", "LEAVES": e.file})
+			code, _ = ran(signInOf(p), map[string]string{"EXIT": "0", "LEAVES": e.file})
 			assert.Zero(t, code)
 			assert.Equal(t, "fresh\n", held())
 			waitPhase(t, p, "w", v1alpha1.PhaseStopped)
@@ -535,7 +535,7 @@ func TestLogins_AFolderABotShutStopsNoStartAndNoSignIn(t *testing.T) {
 			// A sign-in replaces a folder a Bot shut while it ran, twice, and leaves no old login.
 			for range 2 {
 				shut(t, filepath.Join(account, "z"))
-				code, _ := ran(p.SignIn, map[string]string{"EXIT": "0", "LEAVES": e.file})
+				code, _ := ran(signInOf(p), map[string]string{"EXIT": "0", "LEAVES": e.file})
 				assert.Zero(t, code)
 				names, err := foldersOf(filepath.Dir(account))
 				require.NoError(t, err)
@@ -543,7 +543,7 @@ func TestLogins_AFolderABotShutStopsNoStartAndNoSignIn(t *testing.T) {
 			}
 			// What a sign-in that was killed left is removed by the next.
 			shut(t, account+signInSuffix+"1")
-			_, _ = ran(p.SignIn, map[string]string{"EXIT": "3"})
+			_, _ = ran(signInOf(p), map[string]string{"EXIT": "3"})
 			assert.NoDirExists(t, account+signInSuffix+"1")
 		})
 	}
@@ -599,6 +599,40 @@ func TestLogins_KeepsAHeldLockAndNothingInIt(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEmpty(t, login, "a lock that is the login file by another name is removed and not emptied")
 	o.untouched(t)
+}
+
+// signInOf is SignIn of a place with one provider.
+func signInOf(p *Provider) func(context.Context, EngineCommand) (int, error) {
+	return func(ctx context.Context, c EngineCommand) (int, error) { return p.SignIn(ctx, c) }
+}
+
+// TestSignIn_StopsTheAccountsWorkspacesOfEveryProviderOfThePlace holds that the login of a sign-in that
+// ended well is kept though a workspace of the provider beside it, the one with no network, runs.
+func TestSignIn_StopsTheAccountsWorkspacesOfEveryProviderOfThePlace(t *testing.T) {
+	requireSandbox(t)
+	p, account, _ := aPlaceOfAnEngine(t, ClaudeHarness, anOwner(t))
+	cfg := testConfig(t)
+	cfg.Logins = p.cfg.Logins
+	other := newTestProvider(t, cfg)
+	running(t, p, "w", engineSpec(ClaudeHarness, DefaultAccount))
+	running(t, other, "beside", engineSpec(ClaudeHarness, DefaultAccount))
+	running(t, other, "second", engineSpec(ClaudeHarness, "second"))
+	signIn := func(leaves string, exit string) error {
+		_, err := p.SignIn(t.Context(), EngineCommand{Harness: ClaudeHarness, Account: DefaultAccount, Env: map[string]string{"EXIT": exit, "LEAVES": leaves}}, other)
+		return err
+	}
+	require.NoError(t, signIn("", "1"))
+	waitPhase(t, other, "beside", v1alpha1.PhaseRunning)
+	before, err := os.ReadFile(filepath.Join(account, "login/.credentials.json"))
+	require.NoError(t, err)
+
+	require.NoError(t, signIn("login/.credentials.json", "0"))
+	waitPhase(t, p, "w", v1alpha1.PhaseStopped)
+	waitPhase(t, other, "beside", v1alpha1.PhaseStopped)
+	waitPhase(t, other, "second", v1alpha1.PhaseRunning)
+	after, err := os.ReadFile(filepath.Join(account, "login/.credentials.json"))
+	require.NoError(t, err)
+	assert.NotEqual(t, string(before), string(after))
 }
 
 func TestSignIn_ChangesNoLoginWhileAWorkspaceOfTheAccountGoesOn(t *testing.T) {

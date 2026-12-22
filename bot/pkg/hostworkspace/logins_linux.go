@@ -247,8 +247,9 @@ const signInGrace = 10 * time.Second
 // which no Bot has seen. Where it exits 0 and left a login, the workspaces of the account are
 // stopped, and once each has ended that folder takes the account's place whole, so that each next
 // start is on the new login; otherwise, and where one does not end, the account's folder is as it was.
-// It answers the exit code.
-func (p *Provider) SignIn(ctx context.Context, c EngineCommand) (int, error) {
+// It answers the exit code. others are the place's other providers, whose workspaces of the account are
+// stopped too, and only then: a sign-in takes the person minutes and may fail.
+func (p *Provider) SignIn(ctx context.Context, c EngineCommand, others ...*Provider) (int, error) {
 	if Profiles[c.Harness].Account == nil || !accountID.MatchString(c.Account) {
 		return 0, fmt.Errorf("the place keeps no login folder %q for %s", c.Account, c.Harness)
 	}
@@ -285,13 +286,18 @@ func (p *Provider) SignIn(ctx context.Context, c EngineCommand) (int, error) {
 		return 0, fmt.Errorf("the %s sign-in ended and left no login", c.Harness)
 	}
 	// No workspace of the account starts between the stop and the change.
-	account := p.accounts.of(c.Harness + "/" + c.Account)
-	account.Lock()
-	defer account.Unlock()
-	if err := p.StopAccount(ctx, c.Harness, c.Account, signInGrace); err != nil {
-		return 0, err
+	providers := append([]*Provider{p}, others...)
+	for _, each := range providers {
+		account := each.accounts.of(c.Harness + "/" + c.Account)
+		account.Lock()
+		defer account.Unlock()
 	}
-	// The place's other provider may run a workspace of the account, which its own StopAccount stops.
+	for _, each := range providers {
+		if err := each.StopAccount(ctx, c.Harness, c.Account, signInGrace); err != nil {
+			return 0, err
+		}
+	}
+	// A provider the caller did not name may run one.
 	wait, cancel := context.WithTimeout(ctx, signInGrace)
 	defer cancel()
 	used, _, err := lockLogin(wait, filepath.Join(accounts, c.Account), true)

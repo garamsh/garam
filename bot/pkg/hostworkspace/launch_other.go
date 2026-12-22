@@ -33,12 +33,23 @@ func (p *Provider) LoginFile(context.Context, string, string) (LoginFile, error)
 func (p *Provider) RunEngine(context.Context, EngineCommand) (int, error) { return 0, supported() }
 
 // SignIn refuses: the host sandbox runs on Linux alone.
-func (p *Provider) SignIn(context.Context, EngineCommand) (int, error) { return 0, supported() }
+func (p *Provider) SignIn(context.Context, EngineCommand, ...*Provider) (int, error) {
+	return 0, supported()
+}
 
 // StopAccount refuses: the host sandbox runs on Linux alone.
 func (p *Provider) StopAccount(context.Context, string, string, time.Duration) error {
 	return supported()
 }
+
+// ErrShown and ErrLeftBehind are SetAside's answers on Linux.
+var (
+	ErrShown      = errors.New("a workspace still runs on the folder")
+	ErrLeftBehind = errors.New("the folder was set aside before")
+)
+
+// Shown refuses: the host sandbox runs on Linux alone.
+func Shown(string, string) error { return supported() }
 
 // SetAside refuses: the host sandbox runs on Linux alone.
 func (p *Provider) SetAside(context.Context, string, string, string) error { return supported() }

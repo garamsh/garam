@@ -245,12 +245,15 @@ type garamAnswer struct {
 	body   []byte
 }
 
+// errNoControllerToken is a request made before the first token, or after one expired or was refused.
+var errNoControllerToken = errors.New("the bot holds no controller token")
+
 // request makes one request of the bot at route under its address, with the bot's token and a proof of
 // it. Its error names no URL, so no cursor.
 func (cfg MailboxConfig) request(ctx context.Context, clientOf func() (*http.Client, error), method, route, query string, payload []byte) (garamAnswer, error) {
 	token := cfg.Identity.Token()
 	if token == "" {
-		return garamAnswer{}, errors.New("the bot holds no controller token")
+		return garamAnswer{}, errNoControllerToken
 	}
 	client, err := clientOf()
 	if err != nil {

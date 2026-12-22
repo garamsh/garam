@@ -72,8 +72,30 @@ func differs(current, before, next any) bool {
 
 		return current != nil
 	default:
+		// The API's JSON and the converter give one number different types.
+		if want, ok := number(next); ok {
+			have, ok := number(current)
+
+			return !ok || have != want
+		}
+
 		return current != next
 	}
+}
+
+func number(v any) (float64, bool) {
+	switch n := v.(type) {
+	case int:
+		return float64(n), true
+	case int32:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	case float64:
+		return n, true
+	}
+
+	return 0, false
 }
 
 func isNamed(list []any) bool {

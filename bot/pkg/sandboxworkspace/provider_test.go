@@ -511,6 +511,28 @@ func TestCreate_ASnapshotTheNodeTakesAsTheOldPodEndsIsDroppedWhereTheTemplateCha
 	assert.NotContains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot)
 }
 
+// Under data volume none the snapshot is the only copy of the files.
+func TestCreate_WithoutADataClaimOnlyAChangedImageDropsTheSuspendSnapshot(t *testing.T) {
+	p, f := newTestProvider(t)
+	p.cfg.DataVolume = DataVolumeNone
+	spec := testSpec()
+	_, _, err := p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	holdSnapshot(t, f, `{"snapshotId":"s"}`)
+
+	spec.Resources.CPU = 2
+	spec.Resources.MemoryBytes = 512 << 20
+	spec.Env = map[string]string{"A": "b"}
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.Contains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "a new size and environment keep the files")
+
+	spec.Image = "registry.example/next@sha256:3333333333333333333333333333333333333333333333333333333333333333"
+	_, _, err = p.Create(t.Context(), "ws", spec)
+	require.NoError(t, err)
+	assert.NotContains(t, annotationsOf(t, f, "ws"), annotationSuspendSnapshot, "the node refuses other images")
+}
+
 // The API server's defaults, what others add and the affinity MICA sets are not changes.
 func TestCreate_AReplaceThatLeavesTheTemplateKeepsTheSuspendSnapshot(t *testing.T) {
 	p, f := newTestProvider(t)

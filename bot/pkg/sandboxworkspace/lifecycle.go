@@ -167,19 +167,27 @@ func (p *Provider) refuseAnotherDataVolume(name v1alpha1.Name, existing *unstruc
 // agent-sandbox makes a Pod from the template only when the Sandbox has none, so the Sandbox is
 // suspended with the new template, which ends its Pod and keeps its claim, and set running once the Pod
 // is gone. Where the template changes, the node's suspend snapshot is dropped: the node makes a Pod from
-// it with the old memory, and none at all under other images.
+// it with the old memory, and none at all under other images. Under data volume none the snapshot holds
+// the only copy of the files, so it is dropped where the images change and no other time.
 func (p *Provider) replace(ctx context.Context, name v1alpha1.Name, held, spec v1alpha1.Spec, existing *unstructured.Unstructured) error {
 	next, err := p.sandboxFor(name, spec, modeSuspended)
 	if err != nil {
 		return err
 	}
 	template, _, _ := unstructured.NestedMap(next.Object, "spec", "podTemplate")
-	before, err := p.podTemplate(name, held)
-	if err != nil {
-		return err
+	// discard drops any snapshot the node records; remove drops the one it holds now.
+	var discard, remove bool
+	if p.cfg.DataVolume == DataVolumeNone {
+		remove = !slices.Equal(templateImages(existing.Object), templateImages(next.Object))
+	} else {
+		before, err := p.podTemplate(name, held)
+		if err != nil {
+			return err
+		}
+		current, _, _ := unstructured.NestedMap(existing.Object, "spec", "podTemplate")
+		discard = templateChanged(current, before, template)
+		remove = discard
 	}
-	current, _, _ := unstructured.NestedMap(existing.Object, "spec", "podTemplate")
-	changed := templateChanged(current, before, template)
 	// One JSON patch replaces the template and the labels whole, so nothing of the old workload's
 	// stays, and suspends the Sandbox in the same write.
 	patch := []jsonPatchOp{
@@ -188,7 +196,7 @@ func (p *Provider) replace(ctx context.Context, name v1alpha1.Name, held, spec v
 		{Op: "add", Path: "/spec/podTemplate", Value: template},
 		{Op: "add", Path: "/spec/operatingMode", Value: modeSuspended},
 	}
-	if _, ok := existing.GetAnnotations()[annotationSuspendSnapshot]; ok && changed {
+	if _, ok := existing.GetAnnotations()[annotationSuspendSnapshot]; ok && remove {
 		patch = append(patch, jsonPatchOp{Op: "remove", Path: "/metadata/annotations/" + jsonPointerToken(annotationSuspendSnapshot)})
 	}
 	raw, err := json.Marshal(patch)
@@ -204,7 +212,7 @@ func (p *Provider) replace(ctx context.Context, name v1alpha1.Name, held, spec v
 	// The node snapshots the old Pod as it ends, which can be after the patch above ran, so the record
 	// is dropped or judged again here.
 	drop := p.dropStaleSnapshot
-	if changed {
+	if discard {
 		drop = p.dropSnapshot
 	}
 	if err := drop(ctx, name); err != nil {
@@ -285,6 +293,24 @@ func snapshotIsStale(sandbox *unstructured.Unstructured) bool {
 	}
 
 	return false
+}
+
+// templateImages are the images of a Sandbox's Pod template, its containers' and its image volumes', in
+// the order the template names them.
+func templateImages(sandbox map[string]any) []string {
+	var images []string
+	containers, _, _ := unstructured.NestedSlice(sandbox, "spec", "podTemplate", "spec", "containers")
+	for _, c := range containers {
+		image, _, _ := unstructured.NestedString(c.(map[string]any), "image")
+		images = append(images, image)
+	}
+	volumes, _, _ := unstructured.NestedSlice(sandbox, "spec", "podTemplate", "spec", "volumes")
+	for _, v := range volumes {
+		image, _, _ := unstructured.NestedString(v.(map[string]any), "image", "reference")
+		images = append(images, image)
+	}
+
+	return images
 }
 
 // awaitSuspended waits until agent-sandbox reports the Sandbox's Pod gone, within SettleTimeout.

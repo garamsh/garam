@@ -12,6 +12,7 @@ import {
 import { BotScreen } from "./BotScreen";
 import { BotSettings } from "./BotSettings";
 import { BotWork } from "./BotWork";
+import { CheckTasks } from "./CheckTasks";
 import { DeleteDialog } from "./DeleteDialog";
 import { Dot } from "./Dot";
 import type { ChatBot, HubCore } from "./hub";
@@ -281,6 +282,7 @@ export function BotProfile({
         }
       >
         {chat && <ChatButton chat={chat} />}
+        <CheckTasks core={core} to={name} />
         {admin && startable(bot) && !asked && (
           <Button
             size="sm"
@@ -404,7 +406,7 @@ export function ClusterProfile({
   close,
   chat,
 }: {
-  core: Pick<HubCore, "chatBotAvailability">;
+  core: Pick<HubCore, "chatBotAvailability" | "send">;
   bot: ChatBot;
   close: () => void;
   chat?: () => void;
@@ -440,6 +442,7 @@ export function ClusterProfile({
         }
       >
         {chat && <ChatButton chat={chat} />}
+        <CheckTasks core={core} to={bot.grn} />
       </Top>
     </Panel>
   );

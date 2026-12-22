@@ -2980,3 +2980,7 @@ ADRs:
   and every other tag is refused; only the highest `v0.1.N` is latest;
   the package repositories take no pre-release above the highest
   release; supersedes 0157 and 0376 decision 2 in part; accepted
+- [0400](./adr/0400-a-personal-bots-record-answers-the-name-its-pc-signed-in-with-which-is-shown-and-decides-nothing.md)
+  — a personal bot's record answers the `device_name` of the session
+  that last declared it with its PC, to its owner alone, as a label that
+  decides nothing; adds to 0398; accepted, not built

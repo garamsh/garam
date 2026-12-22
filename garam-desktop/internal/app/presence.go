@@ -25,6 +25,36 @@ type personalList interface {
 	PersonalBots(ctx context.Context) ([]account.PersonalBot, error)
 }
 
+// runnerReports tells garam of this PC's bots. account.RegisteredBots
+// is it.
+type runnerReports interface {
+	ReportRunner(ctx context.Context, r account.RunnerReport) (account.RunnerAnswer, error)
+}
+
+type presenceRunner struct{ garam runnerReports }
+
+// NewPresenceRunner hands presence's reports to garam and reads its
+// answers back.
+func NewPresenceRunner(garam runnerReports) presence.Runner {
+	return presenceRunner{garam: garam}
+}
+
+// ReportRunner implements presence.Runner.
+func (p presenceRunner) ReportRunner(ctx context.Context, r presence.Report) (presence.Answer, error) {
+	report := account.RunnerReport{Revision: r.Revision, All: r.All}
+	for _, c := range r.Changes {
+		report.Changes = append(report.Changes, account.RunnerBot{GRN: c.GRN, State: string(c.State)})
+	}
+	answer, err := p.garam.ReportRunner(ctx, report)
+	if errors.Is(err, account.ErrRunnerUnserved) {
+		return presence.Answer{}, presence.ErrUnserved
+	}
+	if err != nil {
+		return presence.Answer{}, err
+	}
+	return presence.Answer{Revision: answer.Revision, Refused: answer.Refused}, nil
+}
+
 type presenceRoster struct {
 	registered registrations
 	garam      personalList

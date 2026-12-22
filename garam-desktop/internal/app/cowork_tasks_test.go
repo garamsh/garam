@@ -183,6 +183,8 @@ func TestCoworkTaskService_FromChatAnswersTheTasksMadeFromAMessage(t *testing.T)
 	require.NoError(t, err)
 	_, err = own.Give(t.Context(), participant.OwnerID, document.TaskDraft{Title: "b"})
 	require.NoError(t, err)
+	_, err = own.Give(t.Context(), participant.OwnerID, document.TaskDraft{Title: "c", Origin: "page/" + made.Page})
+	require.NoError(t, err)
 
 	got, err := app.NewCoworkTaskService(own, &orgTasks{}).FromChat(t.Context())
 

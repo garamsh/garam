@@ -68,6 +68,19 @@ func (n *narrowing) ForbidToolCalls(_ context.Context, name string, connectors [
 	return nil
 }
 
+func (n *narrowing) Halt(_ context.Context, name string) error {
+	if _, ok := n.hosts[name]; !ok {
+		return place.ErrNotFound
+	}
+	n.order = append(n.order, "halt "+name)
+	return nil
+}
+
+func (n *narrowing) Unnarrow(_ context.Context, name string) error {
+	n.order = append(n.order, "unnarrow "+name)
+	return nil
+}
+
 func (n *narrowing) Describe(_ context.Context, name string) (place.Described, error) {
 	hosts, ok := n.hosts[name]
 	if !ok {

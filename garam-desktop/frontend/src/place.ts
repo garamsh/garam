@@ -176,7 +176,7 @@ export const core = {
     return trouble;
   },
   // Calls ended with the organization and name of a registered bot whose
-  // registration ended and was removed from this PC, and answers what
+  // registration ended, whose bot stays on this PC, and answers what
   // ends that.
   onRegistrationEnded: (
     ended: (registration: { organization: string; name: string }) => void,

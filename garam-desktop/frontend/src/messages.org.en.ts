@@ -33,7 +33,7 @@ export const orgEn = {
   "orgBots.end": "End registration",
   "orgBots.endAsk": "End the registration of {name}?",
   "orgBots.endBody":
-    "{name} stops being a bot of {organization} and is removed from this PC. The bot you offered it from is not touched.",
+    "{name} stops being a bot of {organization}. It stays on this PC with its memory, files and your chats. The bot you offered it from is not touched.",
   "orgBots.endConfirm": "End registration",
   "orgBots.endFailed": "Couldn’t end the registration: {reason}",
   "orgBots.cancel": "Cancel",

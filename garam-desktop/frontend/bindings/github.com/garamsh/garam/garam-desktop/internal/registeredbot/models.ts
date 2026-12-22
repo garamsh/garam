@@ -36,10 +36,10 @@ export interface Registration {
     "workspaceKind": string;
 
     /**
-     * Removed says the bot was deleted from this PC after the
-     * registration ended.
+     * Disconnected says an ended registration's bot was cut off from the
+     * organization. The bot itself stays on this PC.
      */
-    "removed": boolean;
+    "disconnected": boolean;
 }
 
 /**

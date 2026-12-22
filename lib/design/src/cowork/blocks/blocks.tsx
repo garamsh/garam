@@ -103,6 +103,7 @@ export function Blocks({
   extras,
   actions,
   botActions,
+  stamp,
 }: {
   page: Page;
   readOnly: boolean;
@@ -114,6 +115,9 @@ export function Blocks({
   extras?: SlashExtra[];
   actions: BlocksActions;
   botActions: BotBlockActions;
+  // Moves as the page is brought back from its history, which may bring
+  // back the files its lines name: each is asked again.
+  stamp?: number;
 }) {
   const env = useEnv();
   const { t, viewer, omit, tasks: taskEnv, marks, comments } = env;
@@ -165,15 +169,19 @@ export function Blocks({
         ]
       : [],
   );
-  const { files, put: putFile } = useFiles(filePort, [
-    ...new Set(
-      blocks.flatMap((b) =>
-        b.type === "page" && b.ref && !tasks.has(b.ref) ? [b.ref] : [],
+  const { files, put: putFile } = useFiles(
+    filePort,
+    [
+      ...new Set(
+        blocks.flatMap((b) =>
+          b.type === "page" && b.ref && !tasks.has(b.ref) ? [b.ref] : [],
+        ),
       ),
-    ),
-  ]);
+    ],
+    stamp,
+  );
   const sendings = useUploads(filePort).filter(
-    (s) => s.host === page.id && "parent" in s.target,
+    (s) => s.host === page.id && "parent" in s.target && !s.drawer,
   );
   const drafts = useDrafts(page.id);
   // Until the tasks are read, a page line may yet be a task's.

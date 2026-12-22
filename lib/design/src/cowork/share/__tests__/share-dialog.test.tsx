@@ -69,6 +69,28 @@ const row = (name: string) =>
   screen.getByText(name).closest("li") as HTMLElement;
 
 describe("the Share dialog", () => {
+  it("says a drawer shows its words alone where only those are shown", () => {
+    const drawer = makePage("d", { title: "Box", drawer: true });
+    dialog({ page: drawer });
+    const note = screen.getByText("drawer.shareNote");
+    const link = screen.getByRole("checkbox", { name: "share.publicLink" });
+    expect(link.compareDocumentPosition(note)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("does not say it to a member who shares a drawer and has no link", () => {
+    const drawer = makePage("d", { title: "Box", drawer: true });
+    dialog({ page: drawer, role: "edit" });
+    expect(screen.queryByText("drawer.shareNote")).toBeNull();
+  });
+
+  it("says it of a drawer in a person's own Cowork", () => {
+    const drawer = makePage("d", { title: "Box", drawer: true });
+    dialog({ page: drawer, without: ["orgDefault", "setOrgRole"] });
+    expect(screen.getByText("drawer.shareNote")).toBeVisible();
+  });
+
   it("lists the owner, each grant by name and the organization's own line", () => {
     dialog();
     expect(row("Me")).toHaveTextContent("role.manage");

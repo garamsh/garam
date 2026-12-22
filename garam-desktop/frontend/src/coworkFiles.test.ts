@@ -1,6 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { CoworkFileService } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import {
+  CoworkFileService,
+  CoworkPageService,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { filePort } from "./coworkFiles";
 
 vi.mock(
@@ -10,6 +13,7 @@ vi.mock(
       Start: vi.fn(),
       PartAddress: vi.fn(),
     },
+    CoworkPageService: { Pages: vi.fn() },
   }),
 );
 
@@ -80,4 +84,14 @@ test("the key of an upload not finished is kept until dropped", async () => {
 
   await port.dropReply("k");
   expect(await port.readReply("k")).toBe("");
+});
+
+test("a drawer's pages are read from the space, in their order", async () => {
+  vi.mocked(CoworkPageService.Pages).mockResolvedValue([
+    { id: "b", parent: "d" },
+    { id: "x", parent: "other" },
+    { id: "a", parent: "d" },
+  ] as never);
+
+  expect(await filePort("s").listChildren("d")).toEqual(["b", "a"]);
 });

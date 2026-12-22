@@ -12757,6 +12757,8 @@ type ClientInterface interface {
 	//
 	// Who may be told of whom is asked when the stream opens and again each minute. An entry the caller may no longer read is named in `gone`, and the stream ends where `iam:presence.read` itself is refused (garam-server ADR-0395).
 	//
+	// A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
+	//
 	// garam does not serve this yet. A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
 	//
 	// Corresponds with GET /v1/orgs/{org}/presence/stream (the `StreamPresence` operationId).
@@ -20679,6 +20681,8 @@ func (c *Client) ReportPresence(ctx context.Context, org Org, body ReportPresenc
 // A `text/event-stream` that begins with one `list` event, a `PresenceList` as `listPresence` answers it with `states=working`, and then sends a `change` event, a `PresenceChange`, holding the entries that changed since, gathered for one second. A participant that was not heard from for 90 seconds is such a change. garam writes a comment line every 30 seconds besides, so a caller can tell a quiet stream from one that is cut: one that hears nothing for 90 seconds shows no status. A caller that opens it again begins with a new list.
 //
 // Who may be told of whom is asked when the stream opens and again each minute. An entry the caller may no longer read is named in `gone`, and the stream ends where `iam:presence.read` itself is refused (garam-server ADR-0395).
+//
+// A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
 //
 // garam does not serve this yet. A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
 //
@@ -45405,6 +45409,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Who may be told of whom is asked when the stream opens and again each minute. An entry the caller may no longer read is named in `gone`, and the stream ends where `iam:presence.read` itself is refused (garam-server ADR-0395).
 	//
+	// A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
+	//
 	// garam does not serve this yet. A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -66436,6 +66442,8 @@ type StreamPresenceResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -66453,6 +66461,11 @@ func (r StreamPresenceResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r StreamPresenceResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r StreamPresenceResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -78750,6 +78763,8 @@ func (c *ClientWithResponses) ReportPresenceWithResponse(ctx context.Context, or
 // A `text/event-stream` that begins with one `list` event, a `PresenceList` as `listPresence` answers it with `states=working`, and then sends a `change` event, a `PresenceChange`, holding the entries that changed since, gathered for one second. A participant that was not heard from for 90 seconds is such a change. garam writes a comment line every 30 seconds besides, so a caller can tell a quiet stream from one that is cut: one that hears nothing for 90 seconds shows no status. A caller that opens it again begins with a new list.
 //
 // Who may be told of whom is asked when the stream opens and again each minute. An entry the caller may no longer read is named in `gone`, and the stream ends where `iam:presence.read` itself is refused (garam-server ADR-0395).
+//
+// A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
 //
 // garam does not serve this yet. A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
 //
@@ -96832,6 +96847,13 @@ func ParseStreamPresenceResponse(rsp *http.Response) (*StreamPresenceResponse, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

@@ -133,6 +133,11 @@ export function ShareDialog({
   // Only a manager changes who reaches the page; anyone else reads the
   // list as words, with nothing that opens.
   const manages = role === "manage" && !unread;
+  // A public link and a copy of a personal page show a drawer's words
+  // alone. A share within the organization reaches all it holds.
+  const onlyWords = (
+    <p className="text-xs text-muted-foreground">{t("drawer.shareNote")}</p>
+  );
   const restricted = !!from?.restricted;
   const parentTitle = (p: Page | null) => (p ? p.title || t("untitled") : "");
   const reach = below(pages, page.id);
@@ -296,6 +301,7 @@ export function ShareDialog({
           ))}
         </ul>
 
+        {page.drawer && orgDefault === undefined && onlyWords}
         {manages && (restrictable || setPublicLink) && (
           <div className="flex flex-col gap-2 border-t pt-3 text-sm">
             {restrictable && (
@@ -328,6 +334,10 @@ export function ShareDialog({
                 </span>
               </label>
             )}
+            {page.drawer &&
+              orgDefault !== undefined &&
+              setPublicLink &&
+              onlyWords}
             {restrictable && own && (
               <button
                 type="button"

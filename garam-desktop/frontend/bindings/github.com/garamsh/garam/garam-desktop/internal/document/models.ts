@@ -596,6 +596,20 @@ export interface NodeVersion {
 }
 
 /**
+ * OrgRead is how reading one of the person's organizations went.
+ */
+export interface OrgRead {
+    "org": string;
+    "name": string;
+
+    /**
+     * State is `read`, or `slow` or `unavailable` where nothing of the
+     * organization is in the list.
+     */
+    "state": string;
+}
+
+/**
  * PageSharing is who a page is shared with and who it may be shared
  * with. PublicLink is where an organization's
  * published page is read, empty where it is not published. Shared says

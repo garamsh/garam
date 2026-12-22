@@ -1,4 +1,4 @@
-import { ArrowUpRightIcon, GripVerticalIcon } from "lucide-react";
+import { ArrowUpRightIcon, FileIcon, GripVerticalIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { cn } from "../../lib/utils";
@@ -15,12 +15,14 @@ import {
 import { reveal } from "../env/design";
 import { AddProp } from "../props/add-prop";
 import { PropName } from "../props/prop-name";
+import { sizeOf } from "../files/size";
 import { PropValue } from "../props/prop-value";
 import { ValueText } from "../props/value-text";
 import { ScrollRow } from "../page/scroll-row";
 import type { Page } from "../port/model";
 import type { CollectionActions, ViewProps } from "./actions";
 import { lineClass, NewRow, useDropLine } from "./shared";
+import { RowMenu } from "./row-menu";
 import { useTitle } from "./use-title";
 
 // The bot that last set one of a row's values, for the face at its end.
@@ -39,6 +41,8 @@ export function TableView({
   children,
   actions,
   readOnly,
+  sorted,
+  ends,
   fresh,
   done,
   create,
@@ -143,7 +147,7 @@ export function TableView({
               )}
             >
               <td className="relative py-0.5 pr-2">
-                {!readOnly && (
+                {!readOnly && !sorted && (
                   <span
                     draggable
                     onDragStart={() => setDrag({ kind: "row", id: c.id })}
@@ -156,6 +160,12 @@ export function TableView({
                   </span>
                 )}
                 <div className="flex items-center gap-1 px-1.5">
+                  {c.file && (
+                    <FileIcon
+                      aria-hidden
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
+                  )}
                   <TitleCell
                     item={c}
                     readOnly={readOnly}
@@ -175,6 +185,12 @@ export function TableView({
                   >
                     <ArrowUpRightIcon className="size-3.5" />
                   </button>
+                  {c.file && (
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {sizeOf(c.file.size)}
+                    </span>
+                  )}
+                  <RowMenu item={c} actions={actions} readOnly={readOnly} />
                 </div>
               </td>
               {page.sheet.map((d) => (
@@ -214,7 +230,7 @@ export function TableView({
           ))}
         </tbody>
       </table>
-      {!readOnly && <NewRow onClick={() => create()} />}
+      {!readOnly && ends && <NewRow onClick={() => create()} />}
     </ScrollRow>
   );
 }

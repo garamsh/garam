@@ -40,6 +40,7 @@ test("the chat list is in Korean", () => {
       unread={new Map([["b", 3]])}
       choose={vi.fn()}
       reading={false}
+      rows={new Map()}
     />,
   );
 

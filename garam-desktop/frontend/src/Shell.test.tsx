@@ -921,6 +921,9 @@ test("the search opened in Cowork says where a page is, under one name for its c
 test("marks Chat's row while something is unread and its list is not out", async () => {
   await show(
     stubCore({
+      participants: async () => [
+        { id: "ada", name: "Ada", kind: "bot", role: "", look: "" } as never,
+      ],
       conversations: async () => [
         {
           with: "ada",

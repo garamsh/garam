@@ -19,7 +19,7 @@ type orgMails struct {
 	asked *string
 }
 
-func (o *orgMails) MyOrgMail(_ context.Context, pageToken string) (account.OrgMailPage, error) {
+func (o *orgMails) MyOrgMail(_ context.Context, _, pageToken string) (account.OrgMailPage, error) {
 	if o.asked != nil {
 		*o.asked = pageToken
 	}

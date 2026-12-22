@@ -117,6 +117,7 @@ export type {
     MemoryView,
     MixedOrganizations,
     Offer,
+    OrgInbox,
     OrgKeys,
     OrganizationDecisions,
     PersonalBotSwitch,

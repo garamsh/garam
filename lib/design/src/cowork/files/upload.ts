@@ -10,6 +10,9 @@ import type {
 
 // The parts of one file sent at once.
 const AT_ONCE = 3;
+// The files sent at once into a drawer (ADR-0388 decision 6); into a
+// body they go one by one, so their lines stand in the order chosen.
+const DRAWER_AT_ONCE = 3;
 
 export type SendingState =
   | "waiting"
@@ -39,6 +42,8 @@ export interface Sending {
   refusal?: FileRefusal;
   // Set once done.
   file?: FileAbout;
+  // A file of a drawer: no line of its words names it.
+  drawer: boolean;
 }
 
 interface Job extends Sending {
@@ -47,6 +52,9 @@ interface Job extends Sending {
   keep?: string;
   upload?: string;
   abort: AbortController;
+  // The files sent into a drawer with this one, and its place among
+  // them.
+  batch?: { of: Batch; at: number };
 }
 
 export interface SendingFile {
@@ -54,10 +62,111 @@ export interface SendingFile {
   after: string | null;
   target: UploadTarget;
   blob: File;
+  drawer?: boolean;
   // Names the signed-in person and organization; without it an upload
   // does not survive a reload.
   who?: { person: string; org: string };
 }
+
+// The files let go on a drawer together: the pages they made, by the
+// order they were chosen in, and those pages in the order they are in as
+// far as the sending knows: as made, then as moved.
+interface Batch {
+  drawer: string;
+  made: (string | undefined)[];
+  stand: string[];
+  // What the drawer held when they were let go.
+  older: Promise<string[]>;
+  // The pages whose place has been seen to; they are not moved again.
+  placed: Set<string>;
+  // One file of the batch is finished at a time, so that `stand` is the
+  // order the pages were made in.
+  finishing: Promise<unknown>;
+}
+
+// For each number, the length of the longest rising run ending at it.
+function runs(values: number[]): number[] {
+  const ends: number[] = [];
+  return values.map((value) => {
+    let low = 0;
+    let high = ends.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (ends[mid] < value) low = mid + 1;
+      else high = mid;
+    }
+    ends[low] = value;
+    return low + 1;
+  });
+}
+
+// The pages of `expected` that a person surely did not take elsewhere:
+// those in every longest run of them still in that order in `now`. Where
+// two pages changed places, nothing says which one was moved, and both
+// are left alone.
+function inOrder(expected: string[], now: string[]): Set<string> {
+  const at = new Map(now.map((page, i) => [page, i]));
+  const here = expected.filter((page) => at.has(page));
+  const places = here.map((page) => at.get(page)!);
+  const upTo = runs(places);
+  const from = runs(places.map((place) => -place).reverse()).reverse();
+  const longest = Math.max(0, ...upTo);
+  const onOne = here.map((_, i) => upTo[i] + from[i] - 1 === longest);
+  const rivals = new Map<number, number>();
+  upTo.forEach((length, i) => {
+    if (onOne[i]) rivals.set(length, (rivals.get(length) ?? 0) + 1);
+  });
+  return new Set(here.filter((_, i) => onOne[i] && rivals.get(upTo[i]) === 1));
+}
+
+// The next move that puts a page made where it was chosen to be, among
+// the pages of the drawer as it stands `now`. A page no longer there, or
+// one a person took elsewhere, is left alone, and so is every page seen
+// to before. `stand` and `placed` are left as the move puts them.
+export function nextMove(
+  chosen: string[],
+  older: string[],
+  stand: string[],
+  now: string[],
+  placed: Set<string>,
+): { page: string; after: string } | undefined {
+  const made = new Set(stand);
+  const kept = inOrder(
+    [...older.filter((page) => !made.has(page)), ...stand],
+    now,
+  );
+  const settled = (page: string) => placed.has(page) && kept.has(page);
+  for (const [at, page] of chosen.entries()) {
+    if (placed.has(page)) continue;
+    placed.add(page);
+    if (!kept.has(page)) continue;
+    const before = chosen.slice(0, at).filter(settled).pop();
+    const next = chosen.slice(at + 1).find(settled);
+    const i = now.indexOf(page);
+    const early = before !== undefined && now.indexOf(before) > i;
+    const late = next !== undefined && now.indexOf(next) < i;
+    if (!early && !late) continue;
+    // With none chosen before it, it goes ahead of the next one, first
+    // in the drawer where that one is.
+    const after = before ?? now[now.indexOf(next!) - 1] ?? "";
+    stand.splice(stand.indexOf(page), 1);
+    stand.splice(
+      before ? stand.indexOf(before) + 1 : stand.indexOf(next!),
+      0,
+      page,
+    );
+    return { page, after };
+  }
+  return undefined;
+}
+
+// A file that is neither made nor waiting for a person.
+const MOVING: SendingState[] = [
+  "waiting",
+  "sending",
+  "finishing",
+  "cancelling",
+];
 
 const unknown = (e: unknown) =>
   (e as FileRefusal | null)?.code === "cowork.upload_unknown";
@@ -79,8 +188,10 @@ function uploads(port: FilePort): Uploads {
   const jobs: Job[] = [];
   const listeners = new Set<() => void>();
   let shown: readonly Sending[] = [];
-  let busy = false;
   let count = 0;
+  // One drawer's order is mended at a time: a move is over before the
+  // next is asked for.
+  let mending = Promise.resolve();
 
   const notify = () => {
     shown = jobs.map((job) => ({ ...job }));
@@ -95,6 +206,49 @@ function uploads(port: FilePort): Uploads {
     if (at >= 0) jobs.splice(at, 1);
     notify();
   };
+  // Once none of the files let go together is on its way, mends their
+  // order and takes the lines of those made. It waits on no screen: the
+  // drawer may be closed (ADR-0388 decision 6).
+  const settle = (batch: Batch) => {
+    mending = mending.then(async () => {
+      const of = jobs.filter((j) => j.batch?.of === batch);
+      if (of.some((j) => MOVING.includes(j.state))) return;
+      await mend(batch);
+      for (const job of of) if (job.state === "done") remove(job);
+    });
+  };
+  // The drawer is read again before each move: a person may have moved
+  // its files meanwhile.
+  const mend = async (batch: Batch) => {
+    const chosen = batch.made.filter((page) => page !== undefined);
+    const older = await batch.older;
+    while (chosen.some((page) => !batch.placed.has(page))) {
+      // Where the drawer cannot be read, nothing is moved.
+      const now = await port.listChildren(batch.drawer).catch(() => []);
+      const move = nextMove(chosen, older, batch.stand, now, batch.placed);
+      if (!move) return;
+      // A move refused leaves that page where it was made.
+      await port.movePage(move.page, batch.drawer, move.after).catch(() => {});
+    }
+  };
+
+  // The files of a drawer's batch are made one after another; their
+  // parts still go together.
+  const finish = (job: Job): Promise<FileAbout> => {
+    const ask = async () => {
+      const file = await port.finishUpload(job.upload!);
+      if (job.batch) {
+        job.batch.of.made[job.batch.at] = file.page;
+        job.batch.of.stand.push(file.page);
+      }
+      return file;
+    };
+    if (!job.batch) return ask();
+    const made = job.batch.of.finishing.then(ask);
+    job.batch.of.finishing = made.catch(() => {});
+    return made;
+  };
+
   const forget = async (job: Job) => {
     if (job.keep) await port.dropReply(job.keep);
   };
@@ -111,6 +265,7 @@ function uploads(port: FilePort): Uploads {
     }
     await forget(job);
     remove(job);
+    if (job.batch) settle(job.batch.of);
   };
 
   // The upload kept for this file, or a new one.
@@ -189,7 +344,7 @@ function uploads(port: FilePort): Uploads {
         }
         set(job, { state: "finishing", sent: job.size });
         try {
-          const file = await port.finishUpload(job.upload!);
+          const file = await finish(job);
           await forget(job);
           set(job, { state: "done", file });
           return;
@@ -207,17 +362,20 @@ function uploads(port: FilePort): Uploads {
     }
   };
 
-  // One file at a time, so that no more than one upload is open.
+  const running = new Set<Job>();
   const pump = () => {
-    if (busy) return;
-    const job = jobs.find((j) => j.state === "waiting");
-    if (!job) return;
-    busy = true;
-    set(job, { state: "sending" });
-    void send(job).finally(() => {
-      busy = false;
-      pump();
-    });
+    for (const job of jobs) {
+      if (job.state !== "waiting") continue;
+      const among = [...running].filter((j) => j.drawer === job.drawer);
+      if (among.length >= (job.drawer ? DRAWER_AT_ONCE : 1)) continue;
+      running.add(job);
+      set(job, { state: "sending" });
+      void send(job).finally(() => {
+        running.delete(job);
+        if (job.batch) settle(job.batch.of);
+        pump();
+      });
+    }
   };
 
   return {
@@ -227,7 +385,8 @@ function uploads(port: FilePort): Uploads {
       return () => listeners.delete(listener);
     },
     add(files) {
-      for (const { host, after, target, blob, who } of files) {
+      const batches = new Map<string, Batch>();
+      for (const { host, after, target, blob, who, drawer = false } of files) {
         const to =
           "parent" in target
             ? `in/${target.parent}`
@@ -242,12 +401,30 @@ function uploads(port: FilePort): Uploads {
           if (same.state === "failed") this.retry(same.key);
           continue;
         }
+        let batch: Job["batch"];
+        if (drawer) {
+          let of = batches.get(host);
+          if (!of) {
+            of = {
+              drawer: host,
+              made: [],
+              stand: [],
+              older: port.listChildren(host).catch(() => []),
+              placed: new Set(),
+              finishing: Promise.resolve(),
+            };
+            batches.set(host, of);
+          }
+          batch = { of, at: of.made.push(undefined) - 1 };
+        }
         jobs.push({
+          batch,
           key: `up${++count}`,
           host,
           after,
           target,
           blob,
+          drawer,
           keep,
           name: blob.name,
           size: blob.size,

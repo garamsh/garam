@@ -140,6 +140,21 @@ test("draws the status a member reported, and none for one who reported nothing"
   ).toBeDefined();
 });
 
+test("draws a bot at work with the mark that turns", async () => {
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["bot/kai"] },
+      { presence: async () => [{ who: "bot/kai", status: "working" }] },
+    ),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+
+  const rows = await screen.findByRole("list", { name: "Members" });
+  const mark = await within(rows).findByRole("img", { name: "In progress" });
+  expect(mark.dataset.status).toBe("working");
+});
+
 test("narrows a team's members to bots and by name", async () => {
   show(acme([team("dev")], { dev: ["u/ann", "bot/kai"] }));
   fireEvent.click(await screen.findByRole("button", { name: "dev" }));
@@ -189,26 +204,26 @@ test("lays 200 teams out as a tree opened team by team, past five deep", async (
   );
 
   const list = await screen.findByRole("list", { name: "Teams" });
-  expect(within(list).getAllByRole("listitem")).toHaveLength(195);
-  for (const id of ["a", "b", "c", "d", "e"])
-    fireEvent.click(
-      within(list).queryByRole("button", { name: `Teams under ${id}` }) ?? list,
-    );
+  // Looked up by label and text: a lookup by role and name reads every
+  // one of these rows' buttons each time, and takes most of a test's time.
+  const fold = (id: string) =>
+    within(list).queryByLabelText(`Teams under ${id}`);
+  const named = (name: string) =>
+    within(list).getByText(name, { selector: "button" });
+  expect(list.children).toHaveLength(195);
+  for (const id of ["a", "b", "c", "d", "e"]) {
+    const button = fold(id);
+    if (button) fireEvent.click(button);
+  }
   // What is deeper than the platform makes a tree is shown too.
-  expect(within(list).getByRole("button", { name: "f" })).toBeDefined();
-  expect(
-    within(list).queryByRole("button", { name: "Teams under f" }),
-  ).toBeNull();
+  expect(named("f")).toBeDefined();
+  expect(fold("f")).toBeNull();
 
   // Found by name from anywhere in the tree.
-  fireEvent.change(screen.getByRole("searchbox", { name: "Find a team" }), {
+  fireEvent.change(screen.getByLabelText("Find a team"), {
     target: { value: "f" },
   });
-  expect(
-    within(screen.getByRole("list", { name: "Teams" })).getByRole("button", {
-      name: "f",
-    }),
-  ).toBeDefined();
+  expect(named("f")).toBeDefined();
 });
 
 test("shows 300 members of one team, and a long name", async () => {

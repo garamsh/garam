@@ -21,7 +21,8 @@ const one = (id: string) => ({ id, name: id }) as Participant;
 const names = (list: HTMLElement) =>
   within(list)
     .getAllByRole("button")
-    .map((button) => button.textContent);
+    // Without the line under the name, which says these are the owner's.
+    .map((button) => button.textContent?.replace(/YMy bot$/, ""));
 
 test("lists the starred chats first, one with no chat yet among them, and each once", () => {
   render(
@@ -38,6 +39,7 @@ test("lists the starred chats first, one with no chat yet among them, and each o
         unread={new Map()}
         choose={vi.fn()}
         reading={false}
+        rows={new Map()}
       />,
     ),
   );

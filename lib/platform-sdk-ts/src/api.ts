@@ -751,11 +751,14 @@ export interface paths {
         };
         /**
          * List an organization's groups. Requires the `member` role.
-         * @description Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last.
+         * @description Authorized on `iam:group.read` on the organization. With `member=me` it answers only the groups the signed-in caller belongs to, in the same order and paged the same way, so a caller learns its own teams in one request rather than one per group. The filter names the caller alone: who else belongs to a group is `listGroupMembers`', which is authorized per group. Leaves out each group whose own `iam:group.read` the caller is denied. The page is filtered as read: `pageSize` counts stored entries, so a page can hold fewer than `pageSize` with more after it, and only a page without `nextPageToken` is the last. Each group's `parent` is what a client draws the tree of groups from, and may be on another page.
          */
         get: operations["listGroups"];
         put?: never;
-        /** Create a group in an organization. Requires the `admin` role. */
+        /**
+         * Create a group in an organization. Requires the `admin` role.
+         * @description Authorized on `iam:group.create` on the organization, and with `parent` on `iam:group.update` on the group it names too. `parent` is refused as `updateGroup` refuses it. A group made without one stands at the top.
+         */
         post: operations["createGroup"];
         delete?: never;
         options?: never;
@@ -774,11 +777,18 @@ export interface paths {
         get: operations["getGroup"];
         put?: never;
         post?: never;
-        /** Delete a group. Requires the `admin` role. */
+        /**
+         * Delete a group. Requires the `admin` role.
+         * @description The groups directly beneath it go to where it stood, under its `parent` or to the top, with everything beneath them, and none is deleted with it.
+         */
         delete: operations["deleteGroup"];
         options?: never;
         head?: never;
-        /** Rename a group. Requires the `admin` role. */
+        /**
+         * Rename a group or move it under another. Requires the `admin` role.
+         * @description Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+         *     A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
+         */
         patch: operations["updateGroup"];
         trace?: never;
     };
@@ -6192,6 +6202,13 @@ export interface components {
             grn: string;
             name: string;
             orgGrn: string;
+            /**
+             * @description The GRN of the group this one stands directly under; null at the top, and where the caller may not read that group, which nothing tells apart.
+             * @example grn:acme/iam/group/commerce
+             */
+            parent: string | null;
+            /** @description The names of the groups this one stands under, the top one first; empty at the top. It begins beneath the nearest one the caller may not read, so it is empty wherever `parent` is null. It is to read: it is no address, no operation takes it, and it changes when a group above is moved or renamed. */
+            path: string[];
             roles: components["schemas"]["ScopedRoles"];
             /** @description The roles the team gives its members on the organization and its projects, ordered by resource GRN. */
             grants: components["schemas"]["GroupGrant"][];
@@ -6247,10 +6264,14 @@ export interface components {
         };
         GroupCreate: {
             name: string;
+            /** @description The GRN of the group to make it under; absent or null for the top. */
+            parent?: string | null;
             roles?: components["schemas"]["ScopedRoles"];
         };
         GroupPatch: {
             name?: string;
+            /** @description The GRN of the group to move this one under, or null to move it to the top. Absent, it stays where it is. */
+            parent?: string | null;
             roles?: components["schemas"]["ScopedRoles"];
         };
         Project: {

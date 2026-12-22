@@ -1,4 +1,4 @@
-import { FileTextIcon } from "lucide-react";
+import { FileTextIcon, LockIcon } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 
 import { cn } from "../../lib/utils";
@@ -7,7 +7,7 @@ import { plain } from "../editor/blocks";
 import { safeHref } from "../editor/caret";
 import { Editable } from "../editor/editable";
 import { pageOf } from "../editor/inline";
-import { useEnv, useName, useT } from "../env/env";
+import { useEnv, useName } from "../env/env";
 import { Canvas, FileLine } from "../media/media";
 import type { Block } from "../port/model";
 import type { BlocksActions } from "./blocks";
@@ -41,10 +41,14 @@ export function BlockLine({
   alwaysHint,
   close,
   titleOf,
+  shut,
   actions,
   botActions,
 }: {
   titleOf: (id: string) => string | undefined;
+  // Whether a page line names a page the port says the person may not
+  // read.
+  shut: boolean;
   actions: BlocksActions;
   botActions: BotBlockActions;
   b: Block;
@@ -62,15 +66,24 @@ export function BlockLine({
   alwaysHint: boolean;
   close: () => void;
 }) {
-  const { t } = useT();
+  const { t, tasks } = useEnv();
   if (b.type === "divider") return <hr className="my-3 border-border" />;
   if (b.type === "page") {
+    if (shut && tasks)
+      return (
+        <p className="flex items-center gap-2 py-1 text-page text-muted-foreground">
+          <LockIcon aria-hidden className="size-4 shrink-0" />
+          {tasks.t("task.shut")}
+        </p>
+      );
     const target = b.ref ? titleOf(b.ref) : undefined;
     return (
       <button
         type="button"
         onClick={(e) => {
-          if (target === undefined || !b.ref) return;
+          // A page the app holds nothing of may be one of theirs still:
+          // its tree leaves out those under a task.
+          if (!b.ref || (target === undefined && !tasks)) return;
           // Ctrl or Cmd keeps this page and opens the link in a tab.
           if (e.ctrlKey || e.metaKey) open(`#/p/${b.ref}`, "_blank");
           else actions.go(b.ref);

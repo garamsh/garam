@@ -3,9 +3,11 @@ import { createContext, type ReactNode, useContext } from "react";
 import { BotAvatar } from "../../components/bot-avatar";
 import type { BotLook } from "../../lib/bot-look";
 import { cn } from "../../lib/utils";
+import type { Marks } from "../editor/format-bubble";
 import { DEFAULT_DESIGN, type Design } from "./design";
 import type { BlockType, Role } from "../port/model";
-import type { CoworkPort } from "../port/port";
+import type { CoworkPort, TaskPort } from "../port/port";
+import type { TaskWord } from "../task/words";
 import type { Word } from "./words";
 
 export type Lang = "ko" | "en";
@@ -27,9 +29,16 @@ export interface Team {
   members: string[];
 }
 
+// An app's tasks (ADR-0377): what they are read and written through, and
+// their words, which an app without them does not hold.
+export interface TaskEnv {
+  port: TaskPort & Pick<CoworkPort, "getPage">;
+  t: (word: TaskWord, vars?: Record<string, string | number>) => string;
+}
+
 // What a screen asks of the app that mounts it (ADR-0370 decision 3):
 // its words, its language, who the person is and whom a page may name.
-export interface CoworkEnv {
+interface ScreenEnv {
   t: T;
   lang: Lang;
   // The person's own ID.
@@ -39,6 +48,9 @@ export interface CoworkEnv {
   design?: Design;
   // The app's port, for what @ and # offer; without it they are letters.
   find?: Pick<CoworkPort, "findPages" | "findPeople">;
+  // The marks and the link offered over chosen words. An app that has no
+  // words for them leaves it out, and they are not offered there.
+  marks?: Marks;
   // The title of a page a property names.
   titleOf?: (id: string) => string | undefined;
   // The kinds of line the app cannot keep. Every kind is offered unless
@@ -50,6 +62,23 @@ export interface CoworkEnv {
   // The roles a grant may hold, where the app keeps fewer than four.
   shareRoles?: readonly Role[];
 }
+
+// The account that is signed in and the organization shown, which is
+// empty for a person's own Cowork: what is written and not sent is kept
+// by the two. `viewer` may be the same for two accounts.
+export interface SignedIn {
+  person: string;
+  org: string;
+}
+
+// An app with tasks says who is signed in, and says undefined while it
+// does not know: nothing unsent is kept or shown then. One without them
+// draws and offers no task.
+export type CoworkEnv = ScreenEnv &
+  (
+    | { tasks?: undefined; signedIn?: SignedIn }
+    | { tasks: TaskEnv | undefined; signedIn: SignedIn | undefined }
+  );
 
 const EnvContext = createContext<CoworkEnv | null>(null);
 
@@ -104,7 +133,16 @@ const tint = (id: string) =>
   TINTS[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % TINTS.length];
 
 // A person's face: a bot's own look, a person's initial.
-export function Face({ id, size = 18 }: { id: string; size?: number }) {
+export function Face({
+  id,
+  called,
+  size = 18,
+}: {
+  id: string;
+  // The name of someone who may not be among the app's people.
+  called?: string;
+  size?: number;
+}) {
   const name = useName();
   const who = usePerson()(id);
   if (who?.bot)
@@ -120,7 +158,7 @@ export function Face({ id, size = 18 }: { id: string; size?: number }) {
         tint(id),
       )}
     >
-      {name(id).slice(0, 1)}
+      {(called ?? name(id)).slice(0, 1)}
     </span>
   );
 }

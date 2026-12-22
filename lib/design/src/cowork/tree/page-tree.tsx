@@ -44,7 +44,9 @@ export interface TreeMove {
 // middle goes inside it, onto its edge beside it. The tree is one Tab
 // stop, on the page open (or the first row); Up and Down move along the
 // rows in sight, Right folds a row's pages out and then enters them,
-// Left folds them in and then goes to the parent, Enter opens it.
+// Left folds them in and then goes to the parent, Enter opens it. It
+// draws every page it is given and hides none: an app with tasks reads
+// `pages` without them (`listPages`' `withoutTasks`).
 export function PageTree({
   pages,
   current,

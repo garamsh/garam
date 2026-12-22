@@ -60,6 +60,8 @@ export type BlockType =
   | "quote"
   | "divider"
   | "page"
+  // Where a question of the page's task is drawn; `ref` names it.
+  | "question"
   | "bot"
   | "canvas"
   | "table"
@@ -79,8 +81,11 @@ export interface Block {
   // line says the same.
   source?: { markdown: string; place: number };
   checked?: boolean;
-  // A page block's page.
+  // A page block's page, or a question block's question.
   ref?: string;
+  // Set on a page block whose page is a task: its title is not written
+  // in the body, whose readers may not all read the task (ADR-0377).
+  task?: true;
   // A bot block: who was asked, what, and whether it is done.
   bot?: {
     who: string;
@@ -176,4 +181,147 @@ export interface Version {
 // reads and writes.
 export interface Pages {
   pages: Record<string, Page>;
+}
+
+// Someone a task or a comment names, in the name garam knows them by,
+// which is empty where it keeps none.
+export interface Party {
+  id: string;
+  name: string;
+  bot: boolean;
+}
+
+// Where a task stands for whoever reads it (ADR-0377 decision 2).
+export const STAGES = [
+  "yours",
+  "delivered",
+  "doing",
+  "waiting",
+  "done",
+] as const;
+export type Stage = (typeof STAGES)[number];
+
+export type TaskMoveKind =
+  | "assign"
+  | "take"
+  | "progress"
+  | "wait"
+  | "ask"
+  | "return"
+  | "finish"
+  | "reopen";
+
+// How much an answer's button stands out. Its colour is the screen's.
+export const BUTTON_KINDS = ["primary", "default", "danger"] as const;
+export type ButtonKind = (typeof BUTTON_KINDS)[number];
+
+// An answer a question offers. It picks that answer and runs nothing.
+export interface TaskButton {
+  label: string;
+  kind: ButtonKind;
+  note?: string;
+}
+
+export interface QuestionDraft {
+  text: string;
+  buttons: TaskButton[];
+}
+
+// One of the question's buttons by its place, or one's own words.
+export type AnswerDraft = { button: number } | { words: string };
+
+export type Answer = { by: Party; at: number } & (
+  { button: number; label: string } | { words: string }
+);
+
+// A question sent with a task. It is not changed once sent.
+export interface Question extends QuestionDraft {
+  id: string;
+  by: Party;
+  at: number;
+  // Whether it is open and the person may answer it now.
+  yours: boolean;
+  withdrawnAt?: number;
+  answer?: Answer;
+}
+
+// One thing that happened to a task.
+export interface TaskMove {
+  id: string;
+  move: TaskMoveKind | "answer" | "withdraw" | "unassign" | "change";
+  by: Party;
+  at: number;
+  status: Status;
+  to?: Party;
+  note?: string;
+  question?: string;
+}
+
+// A page with an assignee, as a task (ADR-0377). It holds none of the
+// page's body.
+export interface Task {
+  // Empty for a task of a personal Cowork.
+  org: string;
+  orgName: string;
+  page: string;
+  title: string;
+  status: Status;
+  stage: Stage;
+  assignee: Party;
+  requestedBy: Party;
+  accountable?: Party;
+  next?: Party;
+  due?: Span;
+  origin?: string;
+  last: TaskMove;
+  // The question answered last, with its answer.
+  answered?: Question;
+  // How many of its questions are open.
+  questions: number;
+  // The moves the person may make now.
+  moves: TaskMoveKind[];
+  later?: number;
+  doneAt?: number;
+}
+
+export interface TaskMoveDraft {
+  move: TaskMoveKind;
+  // The task's last move as the person saw it; empty for an `assign` of
+  // a page that is no task yet.
+  over: string;
+  to?: string;
+  note?: string;
+  ask?: QuestionDraft;
+}
+
+// A task as it is sent. garam knows nothing of it before.
+export interface NewTask {
+  title: string;
+  // Markdown.
+  body?: string;
+  ask?: QuestionDraft;
+  assignee?: string;
+  due?: string;
+  parent?: string;
+  origin?: string;
+}
+
+// A task being written on a page: kept on this device, for its writer
+// alone, until it is sent.
+export interface TaskDraft {
+  id: string;
+  // Who writes it and in which organization: it is shown to nobody else
+  // who signs in on this device.
+  writer: string;
+  // The page it is written on, and the line it stands after there. A
+  // body read again may give that line another ID: its text then tells
+  // it, and its place among the lines where the text does not.
+  page: string;
+  after: { id: string; text: string; at: number };
+  title: string;
+  assignee: string;
+  text: string;
+  buttons: TaskButton[];
+  // The task it was sent as, where its line is not in the body yet.
+  sent?: string;
 }

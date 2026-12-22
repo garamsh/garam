@@ -21,8 +21,8 @@ export interface Rebased {
 
 // What a line says, in one string, so two lines compare by that and not
 // by the order their keys were written in. Who wrote it, who is writing
-// it and how it was read are not what it says.
-const APART = new Set(["by", "writing", "source"]);
+// it, how it was read and whether it names a task are not what it says.
+const APART = new Set(["by", "writing", "source", "task"]);
 const said = (b: Block): string =>
   JSON.stringify(b, (k, x: unknown) =>
     APART.has(k)

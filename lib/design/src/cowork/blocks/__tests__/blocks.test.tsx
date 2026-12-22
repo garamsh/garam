@@ -583,6 +583,17 @@ describe("naming a page or a person in a line", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
+  it("takes the character still being composed into the chip that is pressed", async () => {
+    const said = keep("");
+    const el = write("@m");
+    const minji = await screen.findByRole("option", { name: /Minji/ });
+    fireEvent.compositionStart(el);
+    write("@mi");
+    fireEvent.click(minji);
+    expect(toMarkdown(said(), String)).toBe("[@Minji](person:grn:user/minji) ");
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
   it("puts the page chosen after # as a chip that opens it, and not a heading", async () => {
     const said = keep("");
     write("see #pl");

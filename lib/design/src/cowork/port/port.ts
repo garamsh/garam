@@ -1,8 +1,14 @@
 import type {
+  AnswerDraft,
   Block,
   Grant,
+  NewTask,
   Page,
+  Question,
   Role,
+  Task,
+  TaskDraft,
+  TaskMoveDraft,
   Value,
   Version,
   ViewType,
@@ -22,6 +28,51 @@ export interface Days {
   to: string;
 }
 
+// Where an app keeps what is written and not sent: on this device, and
+// told to nobody. `key` names whoever wrote it and their organization
+// beside what it is about, so one account is never given another's. The
+// app empties it as the person signs out.
+export interface ReplyStore {
+  readReply(key: string): Promise<string>;
+  keepReply(key: string, text: string): Promise<void>;
+  dropReply(key: string): Promise<void>;
+}
+
+// What the screens of tasks (ADR-0377) reach. An app that has them gives
+// them all, in `CoworkEnv.tasks` too; one that does not draws no task.
+// A call garam refuses rejects with an Error that holds garam's `code`
+// beside its `status`. Every call ends: one that gets no answer in the
+// time the app gives it rejects with status 0, since a screen waits for
+// it with what was sent held shut.
+export interface TaskPort extends ReplyStore {
+  // The tasks the page's body names. One the person may not read is
+  // left out, and its line drawn as a page they may not open.
+  listPageTasks(page: string): Promise<Task[]>;
+  // Rejects with 400 `cowork.task` for a page that is no task.
+  getTask(page: string): Promise<Task>;
+  // Every question of the page's task, the first first, those answered
+  // and withdrawn included.
+  listQuestions(page: string): Promise<Question[]>;
+  createTask(task: NewTask): Promise<Task>;
+  moveTask(page: string, move: TaskMoveDraft): Promise<Task>;
+  // Rejects with QuestionSettled where the question has its answer or
+  // was withdrawn.
+  answerQuestion(
+    page: string,
+    question: string,
+    answer: AnswerDraft,
+  ): Promise<Task>;
+  withdrawQuestion(page: string, question: string): Promise<Task>;
+  // Goes to the task's page.
+  openTask(page: string): void;
+
+  // The tasks being written on a page: kept on this device, told to
+  // nobody and emptied as the person signs out.
+  readTaskDrafts(page: string): Promise<TaskDraft[]>;
+  keepTaskDraft(draft: TaskDraft): Promise<void>;
+  dropTaskDraft(id: string): Promise<void>;
+}
+
 // The one door the shared Cowork screens reach their data through
 // (ADR-0370). The console implements it over platform-sdk-ts and the
 // desktop over its Wails bindings; a screen imports neither. Its
@@ -32,11 +83,13 @@ export interface Days {
 // HTTP status it answered (403 where the person may not, 409 where the
 // page has moved on from the version named). One that never reached it
 // rejects with status 0, or with the TypeError a fetch throws.
-export interface CoworkPort {
+export interface CoworkPort extends Partial<TaskPort> {
   // Pages.
   listPages(
     parent: string | null,
-    options?: { trashed?: boolean },
+    // Without tasks, the port leaves out the pages that are tasks and
+    // those under them, as the tree is read; a screen hides none itself.
+    options?: { trashed?: boolean; withoutTasks?: boolean },
   ): Promise<Page[]>;
   getPage(id: string): Promise<Page>;
   createPage(parent: string | null, after?: string): Promise<Page>;
@@ -59,7 +112,8 @@ export interface CoworkPort {
 
   // What # offers as a page's name is typed in a line, and @ as a
   // person's or a bot's: the best few first. Without them the two are
-  // letters like any other.
+  // letters like any other. No task is among the pages: the title of one
+  // named in a line would be written in the body (ADR-0377 decision 9).
   findPages?(query: string): Promise<Named[]>;
   findPeople?(query: string): Promise<Named[]>;
 
@@ -100,4 +154,22 @@ export function refusalOf(error: unknown): Refusal {
   if (status === 0 || (status === undefined && error instanceof TypeError))
     return "offline";
   return "failed";
+}
+
+// garam's own name for why it refused a call, where it gave one.
+export const codeOf = (error: unknown): string | undefined =>
+  error &&
+  typeof error === "object" &&
+  "code" in error &&
+  typeof error.code === "string"
+    ? error.code
+    : undefined;
+
+// An answer refused because the question has one already or was
+// withdrawn, with the question as it stands.
+export class QuestionSettled extends Error {
+  readonly status = 409;
+  constructor(readonly question: Question) {
+    super("the question was answered or withdrawn");
+  }
 }

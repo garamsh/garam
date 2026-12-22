@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { block } from "../blocks";
+import { fromMarkdown, toMarkdown } from "../markdown";
 import type { Page, Pages } from "../../port/model";
 import { applyStep, changedPages, pageBack } from "../undo";
 
@@ -84,6 +85,33 @@ describe("undo", () => {
     );
     expect(out.title).toBe("was");
     expect(out.blocks.map((l) => l.id)).toEqual([a.id, theirs.id]);
+  });
+
+  it("brings back no title of a task, only its link", () => {
+    const titled = { ...block("page", "me", "", { ref: "t1" }), id: "l" };
+    const known = { ...titled, task: true as const };
+    const out = pageBack(
+      page("x", { blocks: [known] }),
+      page("x", { blocks: [titled, a] }),
+      page("x", { blocks: [known] }),
+    );
+    expect(toMarkdown(out.blocks, () => "A secret")).toBe(
+      `[](node:t1)\n${a.text}`,
+    );
+  });
+
+  it("brings back no title that was read of a page nobody asked about", () => {
+    const [titled] = fromMarkdown("[A secret](node:t1)", "me");
+    const out = pageBack(
+      page("x", { blocks: [a] }),
+      page("x", { blocks: [titled, a] }),
+      page("x", { blocks: [a] }),
+    );
+    // The app's tree holds no task.
+    expect(toMarkdown(out.blocks, () => "")).toBe(`[](node:t1)\n${a.text}`);
+    expect(toMarkdown(out.blocks, () => "A page")).toBe(
+      `[A page](node:t1)\n${a.text}`,
+    );
   });
 
   it("sets values back one by one", () => {

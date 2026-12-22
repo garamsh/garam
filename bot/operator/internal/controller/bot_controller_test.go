@@ -664,8 +664,8 @@ func projectedTokens(spec corev1.PodSpec) []corev1.ServiceAccountTokenProjection
 func botPodOf(set *appsv1.StatefulSet, namespace string) *corev1.Pod {
 	GinkgoHelper()
 	template := getIn(namespace, "mira", &appsv1.StatefulSet{}).Spec.Template
-	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "mira-0", Namespace: namespace, Labels: template.Labels},
-		Spec: template.Spec}
+	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "mira-0", Namespace: namespace, Labels: template.Labels,
+		Annotations: template.Annotations}, Spec: template.Spec}
 	if set != nil {
 		pod.OwnerReferences = []metav1.OwnerReference{{APIVersion: "apps/v1", Kind: "StatefulSet", Name: set.Name,
 			UID: set.UID, Controller: ptr.To(true)}}

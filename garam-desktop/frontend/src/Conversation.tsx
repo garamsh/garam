@@ -67,6 +67,8 @@ export function Conversation({
   profile,
   profiled = false,
   sent,
+  unchosen = false,
+  onWrote,
   notice,
   files: attaches = true,
   cluster = false,
@@ -90,6 +92,10 @@ export function Conversation({
   profile?: () => void;
   // The other's profile is open beside the chat.
   profiled?: boolean;
+  // Nobody chose this chat, so showing it does not mark it read.
+  unchosen?: boolean;
+  // Told when the owner wrote here.
+  onWrote?: () => void;
   // Told when a message went, for the list to show it.
   sent: () => void;
   // What stops the other from answering, said above the message box.
@@ -140,16 +146,21 @@ export function Conversation({
   // not mark stays marked unread in the list, and the next message tries
   // again.
   const inUse = useWindowInUse();
+  // A cluster's chat is read on the platform, up to a message of it.
+  const upTo = cluster ? entries?.at(-1)?.id : undefined;
   useEffect(() => {
-    if (!count || !inUse) return;
-    core.markChatRead(other.id).then(
+    if (!count || !inUse || unchosen) return;
+    (upTo
+      ? core.readOrgChat(other.id, upTo)
+      : core.markChatRead(other.id)
+    ).then(
       () => {
         dispatchEvent(new Event(CHAT_READ));
         sent();
       },
       () => {},
     );
-  }, [core, other.id, count, inUse]);
+  }, [core, other.id, count, inUse, upTo, unchosen]);
 
   const [now, setNow] = useState(Date.now);
   const { marks, waiting, next } = unanswered(entries ?? [], cluster, now);
@@ -181,6 +192,7 @@ export function Conversation({
         setSending(false);
         refresh();
         sent();
+        onWrote?.();
       },
       (error) => {
         setSendFailure(

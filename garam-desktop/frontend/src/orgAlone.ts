@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { OrgMailPage } from "./orgMail";
 import { type OrgRead, unreadOrg } from "./orgReads";
@@ -10,16 +10,26 @@ import { usePolled } from "./usePolled";
 export type OrgPart = Partial<OrgInbox> & { mail?: OrgMailPage };
 
 // The organizations asked for again, each read alone as often as the
-// lists are, until the list of every organization holds it (ADR-0398
-// decision 7). read must keep its identity between renders.
-export function useOrgsAlone(read: (org: string) => Promise<OrgPart>) {
+// lists are, or every so often where that is given, until the list of
+// every organization holds it (ADR-0398 decision 7). One that fails
+// keeps its last answer and holds no other back. read must keep its
+// identity between renders.
+export function useOrgsAlone<P = OrgPart>(
+  read: (org: string) => Promise<P>,
+  every?: number,
+) {
   const [asked, setAsked] = useState<string[]>([]);
-  const readAsked = useCallback(
-    () =>
-      Promise.all(asked.map(async (org) => [org, await read(org)] as const)),
-    [asked, read],
-  );
-  const { data, refresh } = usePolled(readAsked);
+  const last = useRef(new Map<string, P>());
+  const readAsked = useCallback(async () => {
+    await Promise.allSettled(
+      asked.map(async (org) => last.current.set(org, await read(org))),
+    );
+    return asked.flatMap((org) => {
+      const part = last.current.get(org);
+      return part === undefined ? [] : [[org, part] as const];
+    });
+  }, [asked, read]);
+  const { data, refresh } = usePolled(readAsked, every);
   const parts = (data ?? []).flatMap(([org, part]) =>
     asked.includes(org) ? [part] : [],
   );
@@ -39,7 +49,7 @@ export function useOrgsAlone(read: (org: string) => Promise<OrgPart>) {
         : was.filter((org) => still.includes(org)),
     );
   }, []);
-  return { parts, retry, keep };
+  return { parts, retry, keep, refresh };
 }
 
 // Drops from those read alone what the lists of every organization now

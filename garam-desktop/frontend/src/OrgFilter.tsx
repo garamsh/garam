@@ -21,7 +21,7 @@ export interface FilteredOrg {
 // Above this many, the organizations are one button's menu.
 const CHIPS = 4;
 
-const Mark = ({ org }: { org: FilteredOrg }) => (
+export const Mark = ({ org }: { org: { id: string; name: string } }) => (
   <span
     aria-hidden
     className={`flex size-3.5 shrink-0 items-center justify-center rounded-sm text-badge font-semibold uppercase ${orgColor(org.id)}`}

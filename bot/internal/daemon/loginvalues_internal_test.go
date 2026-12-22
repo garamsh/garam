@@ -58,6 +58,7 @@ func TestAccounts_NamesTheBotsThatWaitForASignIn_ACCT6(t *testing.T) {
 	putClaudeBot(t, s, "declares-a-key", `,"auth":"apiKey"`)
 	putClaudeBot(t, s, "has-a-key", "")
 	putClaudeBot(t, s, "declares-a-login", `,"auth":"subscription"`)
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(keys), 0o700))
 	key := []egresssocket.Model{{Provider: "anthropic", Secret: "gkey", Placeholder: "garam-secret-k"}}
 	require.NoError(t, egresssocket.WriteModels(keys, "has-a-key", key))
 	require.NoError(t, egresssocket.WriteModels(keys, "declares-a-login", key))
@@ -136,6 +137,8 @@ func TestLoginChanges_NameEveryBotThatRan_ACCT7(t *testing.T) {
 	e := &loginEngine{}
 	s, _ := guardedPlace(t, e)
 	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	_, err := s.EngineAccount("ada")
+	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, environmentOf(t, s).Code)
 	e.put("another")
 	require.Equal(t, http.StatusServiceUnavailable, environmentOf(t, s).Code)
@@ -161,6 +164,7 @@ func TestLeftRecords_NamesTheFoldersThatHoldSomethingAndTellsAWatcher_ACCT8(t *t
 	s, g := guardedPlace(t, &loginEngine{})
 	s.SetLoginFolders(&WorkspaceProvider{Guard: g, Logins: m})
 	loginState(t, s, v1alpha1.LoginMissing)
+	require.NoError(t, g.Close(), "so that no news of the guard's is taken for the folders'")
 	before := s.State(true).Cursor
 	ready(t, m, "gb-ada", "ada", accounts.DefaultID)
 

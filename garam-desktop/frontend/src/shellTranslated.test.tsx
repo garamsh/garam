@@ -148,7 +148,7 @@ test("the conversation's header and composer are in Korean", () => {
       sent={() => {}}
     />,
   );
-  screen.getByText("대기 중");
+  screen.getByText("내 봇");
   screen.getByTitle("프로필");
   screen.getByRole("button", { name: "별표" });
   screen.getByRole("textbox", { name: "Ada에게 메시지" });

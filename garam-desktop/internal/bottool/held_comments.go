@@ -2,6 +2,7 @@ package bottool
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -64,6 +65,10 @@ var (
 	// answer. It stays as TaskUnknown until the owner drops it.
 	ErrCommentUnsure = errorx.NewWithCode(errorx.KindFailedPrecondition, "held_comment.unsure",
 		"it is not known whether this was made, so it is not made again", nil)
+	// ErrCommentNotAllowed is a comment that was made and whose approval
+	// for good could not be kept.
+	ErrCommentNotAllowed = errorx.NewWithCode(errorx.KindUnavailable, "held_comment.not_allowed",
+		"the comment was made, but it could not be kept that it is always allowed", nil)
 )
 
 // Comments answers the held comments, the oldest first.
@@ -89,16 +94,63 @@ func (h *HeldTasks) Comments(ctx context.Context) ([]HeldComment, error) {
 	return out, nil
 }
 
-// ApproveComment makes the held comment id as its bot wrote it, once,
-// as Approve does a held task.
+// heldComment answers the held comment id, once every approval cut short is
+// settled. deciding is held.
+func (h *HeldTasks) heldComment(ctx context.Context, id string) (keptTask, error) {
+	all, err := h.settleAll(ctx)
+	if err != nil {
+		return keptTask{}, err
+	}
+	i := slices.IndexFunc(all, func(k keptTask) bool { return k.ID == id && k.Comment != nil })
+	if i < 0 {
+		return keptTask{}, ErrCommentNotHeld
+	}
+	return all[i], nil
+}
+
+// ApproveComment makes the held comment id as its bot wrote it, once, as
+// Approve does a held task.
 func (h *HeldTasks) ApproveComment(ctx context.Context, id string, forGood bool) error {
-	return h.approve(ctx, id, forGood, true)
+	h.deciding.Lock()
+	defer h.deciding.Unlock()
+	k, err := h.heldComment(ctx, id)
+	if err != nil {
+		return err
+	}
+	if k.State == TaskUnknown {
+		return ErrCommentUnsure
+	}
+	if err := h.stand(ctx, id, TaskRunning); err != nil {
+		return err
+	}
+	if err := h.do(ctx, k); err != nil {
+		// A write can fail after the comment was made.
+		if made, _, madeErr := h.did(ctx, k); madeErr != nil || !made {
+			return h.ended(ctx, id, commentReasons, err)
+		}
+	}
+	h.end(ctx, id)
+	if !forGood {
+		return nil
+	}
+	for _, to := range k.Comment.Reached {
+		if err := h.allow(ctx, k.Bot, to); err != nil {
+			slog.WarnContext(ctx, "a made comment's approval for good was not kept", "error", err)
+			return ErrCommentNotAllowed
+		}
+	}
+	return nil
 }
 
 // RefuseComment drops the held comment id, which is not made, or which
 // the owner has looked into where that is not known.
 func (h *HeldTasks) RefuseComment(ctx context.Context, id string) error {
-	return h.refuse(ctx, id, true)
+	h.deciding.Lock()
+	defer h.deciding.Unlock()
+	if _, err := h.heldComment(ctx, id); err != nil {
+		return err
+	}
+	return h.drop(ctx, id)
 }
 
 // comment makes the held comment k as its bot.

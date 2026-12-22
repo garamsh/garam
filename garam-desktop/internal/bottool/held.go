@@ -228,12 +228,12 @@ func (h *HeldTasks) stand(ctx context.Context, id string, state TaskState) error
 	})
 }
 
-// settle answers the held tasks once each approval that did not reach
-// its end is settled: the app closed in it, or its end could not be
-// kept. The personal Cowork says whether it did one, by its ID, so that
+// settleAll answers everything held once each approval that did not
+// reach its end is settled: the app closed in it, or its end could not
+// be kept. The personal Cowork says whether it did one, by its ID, so that
 // one is dropped or waits again. An organization's says nothing, so
 // that one is unknown for good. deciding is held.
-func (h *HeldTasks) settle(ctx context.Context) ([]keptTask, error) {
+func (h *HeldTasks) settleAll(ctx context.Context) ([]keptTask, error) {
 	all, err := h.read(ctx)
 	if err != nil {
 		return nil, err
@@ -275,13 +275,19 @@ func (h *HeldTasks) settle(ctx context.Context) ([]keptTask, error) {
 	return settled(all)
 }
 
+// settle is settleAll with the held tasks alone.
+func (h *HeldTasks) settle(ctx context.Context) ([]keptTask, error) {
+	all, err := h.settleAll(ctx)
+	return slices.DeleteFunc(all, func(k keptTask) bool { return k.Comment != nil }), err
+}
+
 // waiting answers everything held, the oldest first.
 func (h *HeldTasks) waiting(ctx context.Context) ([]keptTask, error) {
 	read := h.read
 	// While one is being done, what else there is was settled before it.
 	if h.deciding.TryLock() {
 		defer h.deciding.Unlock()
-		read = h.settle
+		read = h.settleAll
 	}
 	return read(ctx)
 }
@@ -309,52 +315,38 @@ func (h *HeldTasks) List(ctx context.Context) ([]HeldTask, error) {
 // may have been done or not is ErrHeldUnsure, now and at each approval
 // after.
 func (h *HeldTasks) Approve(ctx context.Context, id string, forGood bool) error {
-	return h.approve(ctx, id, forGood, false)
-}
-
-// approve does what waits under id, a comment or else a task.
-func (h *HeldTasks) approve(ctx context.Context, id string, forGood, comment bool) error {
-	why := reasonsOf(comment)
 	h.deciding.Lock()
 	defer h.deciding.Unlock()
 	all, err := h.settle(ctx)
 	if err != nil {
 		return err
 	}
-	i := slices.IndexFunc(all, func(k keptTask) bool { return k.ID == id && (k.Comment != nil) == comment })
+	i := slices.IndexFunc(all, func(k keptTask) bool { return k.ID == id })
 	if i < 0 {
-		return why.unknown
+		return ErrNotHeld
 	}
 	k := all[i]
 	if k.State == TaskUnknown {
-		return why.unsure
+		return ErrHeldUnsure
 	}
 	if err := h.stand(ctx, id, TaskRunning); err != nil {
 		return err
 	}
 	err = h.do(ctx, k)
-	if err != nil && !k.Organization {
-		// A write can fail after it was done.
-		if did, _, didErr := h.did(ctx, k); didErr == nil && did {
+	if err != nil && !k.Organization && h.coworks.PersonalTasks != nil {
+		// A write can fail after it gave the task.
+		if did, didErr := h.coworks.PersonalTasks.Did(ctx, k.Page, k.ID); didErr == nil && did {
 			err = nil
 		}
 	}
 	if err != nil {
-		return h.failed(ctx, id, why, err)
+		return h.failed(ctx, id, err)
 	}
 	h.end(ctx, id)
 	if !forGood {
 		return nil
 	}
-	if k.Comment == nil {
-		return h.allow(ctx, k.Bot, k.Reached)
-	}
-	for _, to := range k.Comment.Reached {
-		if err := h.allow(ctx, k.Bot, to); err != nil {
-			return err
-		}
-	}
-	return nil
+	return h.allow(ctx, k.Bot, k.Reached)
 }
 
 // did says whether the personal Cowork did k, by its ID, and false in
@@ -373,7 +365,12 @@ func (h *HeldTasks) did(ctx context.Context, k keptTask) (did, known bool, err e
 
 // failed keeps what became of the held task id, whose doing failed with
 // err, and answers the owner's error.
-func (h *HeldTasks) failed(ctx context.Context, id string, why reasons, err error) error {
+func (h *HeldTasks) failed(ctx context.Context, id string, err error) error {
+	return h.ended(ctx, id, taskReasons, err)
+}
+
+// ended is failed with the reasons why of what is held.
+func (h *HeldTasks) ended(ctx context.Context, id string, why reasons, err error) error {
 	reason, ended := why.ends(err)
 	state, unsure := TaskHeld, errors.Is(err, ErrUnsure)
 	switch {
@@ -404,17 +401,15 @@ func (h *HeldTasks) end(ctx context.Context, id string) {
 
 // Refuse drops the held task id, which nobody is given, or which the
 // owner has looked into where that is not known.
-func (h *HeldTasks) Refuse(ctx context.Context, id string) error { return h.refuse(ctx, id, false) }
-
-func (h *HeldTasks) refuse(ctx context.Context, id string, comment bool) error {
+func (h *HeldTasks) Refuse(ctx context.Context, id string) error {
 	h.deciding.Lock()
 	defer h.deciding.Unlock()
 	all, err := h.settle(ctx)
 	if err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(all, func(k keptTask) bool { return k.ID == id && (k.Comment != nil) == comment }) {
-		return reasonsOf(comment).unknown
+	if !slices.ContainsFunc(all, func(k keptTask) bool { return k.ID == id }) {
+		return ErrNotHeld
 	}
 	return h.drop(ctx, id)
 }
@@ -455,28 +450,21 @@ func (h *HeldTasks) do(ctx context.Context, k keptTask) error {
 // reasons are the owner's errors of what is held, a task's or a
 // comment's.
 type reasons struct {
-	unknown, moved, nobody, noPage, unsure error
+	moved, nobody, noPage, unsure error
 	// refused is the code of whatever else the Cowork refuses.
 	refused string
 }
 
 var (
 	taskReasons = reasons{
-		unknown: ErrNotHeld, moved: ErrHeldMoved, nobody: ErrHeldNobody, noPage: ErrHeldNoPage, unsure: ErrHeldUnsure,
+		moved: ErrHeldMoved, nobody: ErrHeldNobody, noPage: ErrHeldNoPage, unsure: ErrHeldUnsure,
 		refused: "held_task.refused",
 	}
 	commentReasons = reasons{
-		unknown: ErrCommentNotHeld, moved: ErrCommentMoved, nobody: ErrCommentNobody, noPage: ErrCommentNoPage,
+		moved: ErrCommentMoved, nobody: ErrCommentNobody, noPage: ErrCommentNoPage,
 		unsure: ErrCommentUnsure, refused: "held_comment.refused",
 	}
 )
-
-func reasonsOf(comment bool) reasons {
-	if comment {
-		return commentReasons
-	}
-	return taskReasons
-}
 
 // ends says whether err is why what is held can never be done, and that
 // reason.

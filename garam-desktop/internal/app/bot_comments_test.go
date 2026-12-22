@@ -44,6 +44,8 @@ type post struct {
 	hold    bool
 	reached []string
 	allowed []string
+	// allowFails is what keeping a grant for good answers.
+	allowFails error
 }
 
 func (*post) OwnersChat(_ context.Context, _, task string) (bool, error) { return task == "chat", nil }
@@ -84,7 +86,7 @@ func (o *office) open(store bottool.HeldStore) {
 	registered := func(_ context.Context, bot string) (bool, error) { return bot == "reg", nil }
 	o.held = bottool.NewHeldTasks(store, coworks, registered, func(_ context.Context, bot, to string) error {
 		o.post.allowed = append(o.post.allowed, bot+">"+to)
-		return nil
+		return o.post.allowFails
 	}, time.Now)
 	o.tools = bottool.NewService(o.post, o.folk, nil, nil, coworks, nil, nil, registered, bottool.WithHeldTasks(o.held))
 }
@@ -426,6 +428,19 @@ func TestHeldComments_AreMadeOnceAsTheyWereWritten(t *testing.T) {
 		[]string{list.Comments[0].Author, list.Comments[0].Body, list.Threads[0].Place.Quote})
 	inbox := o.call(t, "noor", bottool.ListInbox, map[string]any{})
 	assert.Equal(t, 1, strings.Count(inbox.Text, `"kind":"mentioned"`), inbox.Text)
+}
+
+// TestHeldComments_MadeAndNotKeptAsAllowedSayJustThat holds that a
+// comment that was made does not wait to be made again.
+func TestHeldComments_MadeAndNotKeptAsAllowedSayJustThat(t *testing.T) {
+	o := newOffice(t, "Ship it.")
+	o.post.hold, o.post.allowFails = true, errFull
+	a := o.call(t, "mira", bottool.CommentOnPage, map[string]any{"page": o.page.ID, "text": mention("noor")})
+	require.Contains(t, a.Text, `"state":"held"`)
+
+	require.ErrorIs(t, o.held.ApproveComment(t.Context(), o.waiting(t)[0].ID, true), bottool.ErrCommentNotAllowed)
+	assert.Len(t, o.kept(t), 1)
+	assert.Empty(t, o.waiting(t))
 }
 
 var errFull = errors.New("no space left on device")

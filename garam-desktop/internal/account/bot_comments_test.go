@@ -43,6 +43,20 @@ type commentGaram struct {
 	silent, lose bool
 }
 
+// made is how many comments the platform took.
+func (g *commentGaram) made() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return len(g.said)
+}
+
+// set changes how the platform answers from now on.
+func (g *commentGaram) set(change func()) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	change()
+}
+
 func person(id, name string, bot bool) map[string]any {
 	return map[string]any{"id": id, "name": name, "bot": bot}
 }
@@ -316,12 +330,12 @@ func TestHeldComments_OfAnOrganizationAreMadeOnce(t *testing.T) {
 	require.Contains(t, do(bottool.CommentOnPage, bring).Text, `"state":"held"`)
 	waits, err = held.Comments(t.Context())
 	require.NoError(t, err)
-	g.lose = true
+	g.set(func() { g.lose = true })
 	require.ErrorIs(t, held.ApproveComment(t.Context(), waits[0].ID, false), bottool.ErrCommentUnsure)
-	made := len(g.said)
-	g.lose = false
+	made := g.made()
+	g.set(func() { g.lose = false })
 	require.ErrorIs(t, held.ApproveComment(t.Context(), waits[0].ID, false), bottool.ErrCommentUnsure)
-	assert.Len(t, g.said, made, "it is not made again")
+	assert.Equal(t, made, g.made(), "it is not made again")
 	waits, err = held.Comments(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, bottool.TaskUnknown, waits[0].State)

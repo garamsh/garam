@@ -3,10 +3,12 @@ import {
   fireEvent,
   render,
   screen,
+  within,
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { Standing } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { HeldMessage } from "./HeldMessage";
 import type { HubCore } from "./hub";
 import { LanguageProvider } from "./i18n";
@@ -122,6 +124,7 @@ const mail = (id: string) =>
 const thread = (
   <InboxThread
     other={{ id: "ada", name: "Ada", bot: true, who: "" }}
+    head={null}
     mails={[mail("m1")]}
     reader="owner"
     organizationsOf={() => []}
@@ -132,7 +135,7 @@ const thread = (
 test("a thread is in Korean", () => {
   korean(thread);
 
-  expect(screen.getByText("나중에 확인")).toBeTruthy();
+  expect(screen.queryByText("나중에 확인")).toBeNull();
   expect(screen.getByRole("textbox", { name: "Ada에게 답장" })).toBeTruthy();
   expect(screen.getByText(/^Ada은\(는\) 다음에 일할 때 읽습니다/)).toBeTruthy();
 });
@@ -217,8 +220,10 @@ test("an organization's mail is in Korean", async () => {
   expect(
     await screen.findByRole("heading", { name: "휴무 안내" }),
   ).toBeTruthy();
-  expect(screen.getByText("Acme의 Sam", { exact: false })).toBeTruthy();
-  expect(screen.getByText("조직 메일", { exact: false })).toBeTruthy();
+  const opened = within(screen.getByRole("region", { name: "열린 항목" }));
+  expect(opened.getByText("Sam")).toBeTruthy();
+  expect(opened.getByText("Acme")).toBeTruthy();
+  expect(screen.getByText("조직 메일")).toBeTruthy();
   expect(screen.getByText(/답장할 수 없습니다/)).toBeTruthy();
 });
 
@@ -261,4 +266,24 @@ test("an application a bot asks to send is in Korean in the list and opened", as
   fireEvent.click(line);
 
   expect(screen.getByRole("button", { name: "신청 보내기" })).toBeTruthy();
+});
+
+test("a row says why it came and marks an unverified sender in Korean", async () => {
+  korean(
+    <Inbox
+      core={{
+        ...core,
+        exchanged: async () => [
+          {
+            ...(mail("m1") as object),
+            standing: Standing.StandingUnknown,
+          } as never,
+        ],
+      }}
+    />,
+  );
+
+  const row = await screen.findByRole("button", { name: /메시지 보기/ });
+  expect(within(row).getByText("확인 안 됨")).toBeTruthy();
+  expect(within(row).getByText("메시지")).toBeTruthy();
 });

@@ -150,7 +150,13 @@ The app around them is [desktop-app.md](./desktop-app.md).
   chat's last word is its own, which opens that chat. A held message
   shows, on the owner's asking, the chat between its sender and its
   recipient. "Other inboxes on this PC" shows a bot's threads, where
-  the owner writes nothing and marks nothing read. The screens say
+  the owner writes nothing and marks nothing read. A row is two lines,
+  the title and time, then the sender, their organization and why it
+  came; no chip says a sender is of the organization, and one the server
+  did not find there shows "Unverified" or "Outside your organization"
+  and no organization
+  ([ADR-0377](./adr/0377-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)).
+  The screens say
   "message", never "mail". A settings screen changes the settings of
   decision 13. All of it reads the core again 2 seconds after each
   answer, but the settings, read as the screen opens.

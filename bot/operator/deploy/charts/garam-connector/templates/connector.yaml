@@ -162,6 +162,9 @@ spec:
             - --agent-sandbox-runtime-class={{ required "workspaces.agentSandbox.runtimeClass is required where workspaces.agentSandbox.namespace is set" .runtimeClass }}
             - --agent-sandbox-stop-grace={{ required "workspaces.agentSandbox.stopGrace is required where workspaces.agentSandbox.namespace is set" .stopGrace }}
             - --agent-sandbox-data-volume={{ .dataVolume }}
+            {{- with .storageClass }}
+            - --agent-sandbox-storage-class={{ . }}
+            {{- end }}
             - --agent-sandbox-egress-llm-url={{ required "workspaces.agentSandbox.egressLLMURL is required where workspaces.agentSandbox.namespace is set" .egressLLMURL }}
             - --agent-sandbox-tool-proxy-url={{ required "workspaces.agentSandbox.toolProxyURL is required where workspaces.agentSandbox.namespace is set and toolProxy is off" (include "garam-connector.sandboxToolProxyURL" $) }}
             {{- with .egressProxyURL }}

@@ -337,6 +337,7 @@ export function Chat({
               : working.has(open.id)
           }
           files={!placed}
+          cluster={placed}
           draft={drafts[open.id] ?? ""}
           setDraft={(next) =>
             setDrafts((now) => ({

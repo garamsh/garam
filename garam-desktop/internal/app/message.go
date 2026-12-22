@@ -33,8 +33,9 @@ type ClusterChat interface {
 	// ChatBots lists the bots org placed on its clusters that the
 	// person may chat with.
 	ChatBots(ctx context.Context, org string) ([]account.ChatBot, error)
-	// PostChat says body to the bot to in org's chat.
-	PostChat(ctx context.Context, org, to, body string) (account.ChatMessage, error)
+	// PostChat says body to the bot to in org's chat, answering the
+	// message repliedTo where that is one.
+	PostChat(ctx context.Context, org, to, body, repliedTo string) (account.ChatMessage, error)
 	// ChatMessages answers the latest page of the person's chat with
 	// the bot with in org, oldest first.
 	ChatMessages(ctx context.Context, org, with string) ([]account.ChatMessage, error)
@@ -84,12 +85,15 @@ func (s *MessageService) ChatBots(ctx context.Context, org string) ([]account.Ch
 }
 
 // sendCluster says body to the bot placed on a cluster of org, as the
-// owner, and answers it as the hub answers a chat it sent.
-func (s *MessageService) sendCluster(ctx context.Context, org, bot, body string) (message.Message, error) {
+// owner, answering the message repliedTo where that is one, and answers
+// it as the hub answers a chat it sent.
+func (s *MessageService) sendCluster(
+	ctx context.Context, org, bot, body, repliedTo string,
+) (message.Message, error) {
 	if s.cluster == nil {
 		return message.Message{}, organization.ErrSignedOut
 	}
-	sent, err := s.cluster.PostChat(ctx, org, bot, body)
+	sent, err := s.cluster.PostChat(ctx, org, bot, body, repliedTo)
 	if err != nil {
 		return message.Message{}, err
 	}
@@ -138,7 +142,7 @@ func (s *MessageService) opened(ctx context.Context, bot string, target botacces
 // organization decides whether the owner may (ADR-0303).
 func (s *MessageService) SendMessage(ctx context.Context, bot, body string) (message.Message, error) {
 	if org, ok := clusterBot(bot); ok {
-		return s.sendCluster(ctx, org, bot, body)
+		return s.sendCluster(ctx, org, bot, body, "")
 	}
 	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body})
 }
@@ -150,11 +154,34 @@ func (s *MessageService) SendMessage(ctx context.Context, bot, body string) (mes
 // from any other task is.
 func (s *MessageService) CheckTasks(ctx context.Context, bot, instruction string) (message.Message, error) {
 	if org, ok := clusterBot(bot); ok {
-		return s.sendCluster(ctx, org, bot, instruction)
+		return s.sendCluster(ctx, org, bot, instruction, "")
 	}
 	return s.messages.Send(ctx, message.Draft{
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot, Body: instruction,
 	})
+}
+
+// SendAgain sends the owner's chat id to the bot once more, as a reply
+// to it, so both the app and the console read the first as sent again.
+// What an automation sent goes out as that automation's still.
+func (s *MessageService) SendAgain(ctx context.Context, bot, id string) (message.Message, error) {
+	org, ok := clusterBot(bot)
+	if !ok {
+		return s.messages.Send(ctx, message.Draft{Sender: participant.OwnerID, Recipient: bot, Again: id})
+	}
+	if s.cluster == nil {
+		return message.Message{}, organization.ErrSignedOut
+	}
+	said, err := s.cluster.ChatMessages(ctx, org, bot)
+	if err != nil {
+		return message.Message{}, err
+	}
+	for _, m := range said {
+		if m.ID == id && m.Sender != bot {
+			return s.sendCluster(ctx, org, bot, m.Body, id)
+		}
+	}
+	return message.Message{}, errorx.Wrap(message.ErrUnknown, "send the chat again")
 }
 
 // SendMessageWithFiles keeps the owner's chat to the bot with the
@@ -166,7 +193,7 @@ func (s *MessageService) SendMessageWithFiles(
 		if len(files) > 0 {
 			return message.Message{}, ErrClusterBotFiles
 		}
-		return s.sendCluster(ctx, org, bot, body)
+		return s.sendCluster(ctx, org, bot, body, "")
 	}
 	return s.send(ctx, message.Draft{
 		Kind: message.KindChat, Recipient: bot, Body: body, Files: files,

@@ -29,6 +29,11 @@ export interface Comment {
     "author": string;
     "name": string;
     "bot": boolean;
+
+    /**
+     * For is the assignee whose errand the bot that wrote it was on.
+     */
+    "for"?: CommentPerson | null;
     "body": string;
     "at": string;
     "editedAt"?: string | null;
@@ -197,6 +202,15 @@ export interface CommentsState {
 }
 
 /**
+ * CoworkErrandAuthor is a bot that wrote on an errand and the assignee
+ * it wrote for.
+ */
+export interface CoworkErrandAuthor {
+    "bot": CommentPerson;
+    "for": CommentPerson;
+}
+
+/**
  * CoworkFile is what a page's file is.
  */
 export interface CoworkFile {
@@ -309,6 +323,11 @@ export interface CoworkPageVersion {
     "at": string;
     "editor": string;
     "authors": string[] | null;
+
+    /**
+     * Errands are those of Authors that wrote on an errand.
+     */
+    "errands"?: CoworkErrandAuthor[] | null;
     "name"?: string;
     "title": string;
     "body"?: string | null;

@@ -189,6 +189,8 @@ export interface Version {
   authors: string[];
   // The work the change was for: a bot's task, or a restore.
   cause?: string;
+  // Those of `authors` that wrote on an errand, with whose it was.
+  errands?: { bot: Party; for: Party }[];
   // A name someone gave this version.
   tag?: string;
   // Where a bot's task starts and ends: the history shows the versions
@@ -367,6 +369,8 @@ export interface Comment {
   // The conversation it is in, by its first comment's ID.
   thread: string;
   by: Party;
+  // The assignee whose errand the bot that wrote it was on.
+  for?: Party;
   // Markdown, with a mention as `[@name](person:<id>)`; empty where it
   // was deleted.
   body: string;

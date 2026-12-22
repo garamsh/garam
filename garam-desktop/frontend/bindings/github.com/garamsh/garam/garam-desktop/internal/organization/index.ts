@@ -7,5 +7,8 @@ export type {
     Member,
     Organization,
     Overview,
+    Presence,
+    Team,
+    TeamBot,
     UsageNotice
 } from "./models.js";

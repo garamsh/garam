@@ -53,6 +53,14 @@ func (s *service) accountChoiceLocked(bot *declaration.Bot) (accounts.Choice, er
 	if s.heldBackLocked(bot, order) {
 		return accounts.Choice{}, nil
 	}
+	if s.guard != nil {
+		for _, a := range order {
+			// It may be what changed the login, and waits for the answer there.
+			if s.guard.unsure(bot.Spec.Agent.Harness, a.ID, bot.Name) {
+				return accounts.Choice{ID: a.ID}, nil
+			}
+		}
+	}
 
 	return s.opts.Accounts.Choose(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts, bot.Spec.Agent.PaidKeys)
 }

@@ -304,6 +304,18 @@ func (g *LoginGuard) Refused(harness string) map[string][]string {
 	return refused
 }
 
+// unsure reports whether the Bot ran on the account's login and the engine has yet to say whose that is
+// now, asked since a task failed on it or with no answer so far.
+func (g *LoginGuard) unsure(harness, account, botName string) bool {
+	key := harness + "/" + account
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	l := g.kept.Logins[key]
+	_, unanswered := g.unanswered[key]
+
+	return l != nil && l.Refused == "" && (l.Suspect || unanswered) && slices.Contains(l.Bots, botName)
+}
+
 // unlisted are the harness's accounts that were signed in to and whose mark the place did not write.
 func (g *LoginGuard) unlisted(harness string) []string {
 	g.mu.Lock()

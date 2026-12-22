@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -357,6 +358,47 @@ func TestFolderLogin_ATaskThatFailedOnALoginTheBotChangedMovesItToNoOther(t *tes
 			assert.Equal(t, accounts.StateExpired, list[0].State, "nor is it a rest that ends by itself")
 		})
 	}
+}
+
+// A usage limit moved her to an account whose login she then changes, and the first is usable again before
+// the engine answers.
+func TestFolderLogin_ABotWaitsForTheAnswerThoughTheRestOfAnotherAccountEnded(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	s, g, e, second := twoAccounts(t)
+	now := time.Now()
+	var mu sync.Mutex
+	s.opts.Accounts = accounts.Open(func() time.Time { mu.Lock(); defer mu.Unlock(); return now }).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
+	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, now.Add(time.Hour)))
+	account, err := s.EngineAccount("ada")
+	require.NoError(t, err)
+	require.Equal(t, second, account.ID)
+	stays := func() {
+		t.Helper()
+		_, err := s.EngineAccount("ada")
+		assert.ErrorIs(t, err, ErrAuthExhausted)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.moveBotsLocked(harness)
+		assert.Equal(t, second, s.using["ada"])
+	}
+	retry := failOn(t, s, "m1", saidRefused, func() {
+		e.set(func() { e.owner, e.err = "", errors.New("the provider is not reached") })
+	})
+	mu.Lock()
+	now = now.Add(time.Hour)
+	mu.Unlock()
+	list, err := s.opts.Accounts.List(harness)
+	require.NoError(t, err)
+	require.Equal(t, accounts.StateReady, list[0].State, "its rest ended")
+	stays()
+	assert.Equal(t, bot.RetryAsked, retry(), "the engine has not answered")
+	e.set(func() { e.err = nil })
+	require.Eventually(t, func() bool { return len(g.Refused(harness)) == 1 && retry() != bot.RetryAsked }, 5*time.Second, time.Millisecond)
+	stays()
+	assert.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, second, "good").State)
+	account, err = s.EngineAccount("ada")
+	require.NoError(t, err)
+	assert.Equal(t, accounts.DefaultID, account.ID, "the person signed in, and her order counts again")
 }
 
 func TestFolderLogin_ATaskThatFailedOnTheOwnersLoginMovesTheBotForALimitAlone(t *testing.T) {

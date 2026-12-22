@@ -12,7 +12,10 @@ import (
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
-var _ toolproxy.Sink = (*Service)(nil)
+var (
+	_ toolproxy.Sink       = (*Service)(nil)
+	_ toolproxy.Instructed = (*Service)(nil)
+)
 
 // offered is the tools the entry serves, the one place they are listed.
 func offered() []daemon.Tool {
@@ -32,8 +35,25 @@ func (s *Service) ControllerTools(ctx context.Context, bot toolproxy.Bot, tool s
 	return offered(), nil
 }
 
-// held is the Bot the token's bot still is: the same object, declaring the entry, applied from a
-// declaration held now.
+// ControllerInstructions implements toolproxy.Instructed: who the Bot is, as garam names it now.
+func (s *Service) ControllerInstructions(ctx context.Context, bot toolproxy.Bot, tool string) (string, error) {
+	held, err := s.held(ctx, bot, tool)
+	if err != nil {
+		return "", err
+	}
+	listed := offered()
+	names := make([]string, 0, len(listed))
+	for _, t := range listed {
+		names = append(names, t.Name)
+	}
+	return tasktool.Instructions(tasktool.Identity{
+		Name: held.Name, Role: held.Role, Organization: held.Organization,
+		// A declared bot is its organization's (garam root ADR-0374).
+		Owner: held.Organization, RunsOn: tasktool.BotCluster(held.Cluster),
+	}, names), nil
+}
+
+// held is the Bot the token's bot still is: the same object, applied from a declaration held now.
 func (s *Service) held(ctx context.Context, bot toolproxy.Bot, tool string) (Bot, error) {
 	if tool != Tool {
 		return Bot{}, toolproxy.ErrUnknown

@@ -1168,3 +1168,25 @@ test("the built-in templates are named in the person's language", async () => {
     expect(screen.getByRole("button", { name })).toBeTruthy();
   localStorage.removeItem("garam-desktop:language");
 });
+
+test("the share dialog's link box publishes an organization's page and takes it back", async () => {
+  const space = fakeCowork(
+    [coworkNode("Plan", NodeType.NodePage, { body: "Ship it." })],
+    "server",
+  );
+  show(space, "Acme", "acme");
+
+  fireEvent.click(await row("Plan"));
+  await screen.findByRole("textbox", { name: "Title" });
+  fireEvent.click(await screen.findByRole("button", { name: /^Share/ }));
+  const box = () =>
+    within(screen.getByRole("dialog")).getByRole<HTMLInputElement>("checkbox", {
+      name: /link/i,
+    });
+  fireEvent.click(box());
+  await waitFor(() => expect(box().checked).toBe(true));
+  expect(space.sharings.get("n-Plan")?.publicLink).toBeTruthy();
+  fireEvent.click(box());
+  await waitFor(() => expect(box().checked).toBe(false));
+  expect(space.sharings.get("n-Plan")?.publicLink).toBeUndefined();
+});

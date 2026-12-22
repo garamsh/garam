@@ -1,6 +1,10 @@
 # ADR 0373: A personal bot is declared to garam as it is made and deleted with it, its switch is garam's alone, and disconnecting a device empties its keychain
 
-> Status: accepted
+> Status: accepted;
+> superseded in part by
+> [ADR-0398](./0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
+> (decision 1: a record is the PC's that declared it, and one of the
+> same name on another PC is not deleted, not built)
 > Date: 2026-12-22
 
 Drafted for the desktop's screens and automatic declaration of the bot

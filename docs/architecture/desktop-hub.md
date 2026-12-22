@@ -34,7 +34,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - `internal/store/` opens `$XDG_DATA_HOME/garam/desktop/hub.db`
   (`~/.local/share` where that is unset or relative), the file 0600 in
   a 0700 directory, and applies the migrations beyond its
-  `user_version`, refusing a database a newer app wrote.
+  `user_version`, refusing a database a newer app wrote. That version
+  counts the migrations applied, so a new one takes the number after
+  dev's last, which the package's test holds.
 - `internal/participant/` holds the participant and creating a bot,
   with its SQLite code in `sqlite/` and its daemon code in `daemon/`.
   The app keeps the owner at start, and `internal/app/` binds creating
@@ -84,7 +86,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   supersedes ADR 0230's topic conversations; migration 0039 folded the
   topics kept into it), and a bot's `send_chat` answers it.
   `internal/app/` binds sending, conversations, the inbox, held
-  messages, grant requests and the settings to the page.
+  messages, grant requests and the settings to the page. A chat a bot
+  sent the owner is unread until the page shows the chat
+  (`MessageService.MarkChatRead`), and `Conversations` answers each
+  one's unread count
+  ([ADR 0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)).
 - The owner's chat carries up to 10 files, each up to 10 MiB and all up
   to 25 MiB (`MessageService.SendMessageWithFiles`). The hub keeps each
   file's name, type and bytes in `message_files` with the message; an
@@ -670,6 +676,27 @@ once the registered bot's record carries the value (#2779;
   rows, with its owner and the owner's other bots, and garam answers a
   bot in an organization, which is shown none of them. What an entry
   says of itself is material.
+- **Decided, not built: a personal bot does a task its owner is the
+  assignee of** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+  The owner's pick starts a chat of garam's fixed words and the task's
+  ID, as "check now" does; the task's words reach the bot as material
+  alone. It runs in a workspace of that task and that bot, with the
+  bot's role, instructions, model and skills, and with no memory and
+  none of the person's connectors, secrets, documents or chats. It has
+  no shell and runs no hook, reaches the engine's addresses alone, and
+  runs on the engines and sign-ins ADR-0398 decision 12 lists. A write
+  that holds a long copy of the instructions or a skill waits for the
+  owner. The workspace is deleted 7 days after the task is finished.
+  What needs a program is handed back to the owner with what is left.
+  One press is one run: a failure, a comment, a schedule and another bot
+  start none. A run that failed, or that the app's restart cut off, is
+  told to garam. It waits for the engine's folder to be divided between
+  bots, and a PC in developer mode runs none.
+- **Decided, not built: the core tells garam what its bots are doing**
+  when that changes, in one request for all of them, and every 30
+  seconds that it is still there (ADR-0398 decisions 5 and 6). A daemon
+  that has not answered for 15 seconds makes them offline. An
+  organization is told what is done in its own workspace alone.
 - Mail garam carries here keeps the mark the message server put on it
   (`messages.standing`: `in_org`, `out_of_org` or `unknown`), which the
   hub stores and never works out. The Inbox shows it on each message
@@ -797,7 +824,11 @@ hub decides is how a bot reaches them:
 - **A bot works tasks through the nine tools of `bot/api/tasktool`**
   (ADR 0377 decisions 5 and 13), which holds their names, schemas, calls
   and the form of an answer, so that a cluster's connector serves the
-  same ones. `bottool.PersonalTasks` answers them from
+  same ones. The list the desktop puts on each bot's `hub` carries the
+  same package's words on who the bot is, and is put again where a name
+  or a role changes
+  ([ADR 0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)).
+  `bottool.PersonalTasks` answers them from
   `document.TaskService` and `account.BotTasks` from the platform, with
   a delegated token for `iam:document.read` to list, read and answer,
   `iam:document.write` for the rest, and `iam:message.send` beside it
@@ -927,6 +958,19 @@ hub decides is how a bot reaches them:
 - Joining reads the account's organizations at that moment and refuses
   one it does not list; it makes the joined one current. Joining one
   already joined takes its new name and keeps its settings.
+- **Decided, not built: a bot joins an organization by a seat**
+  ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)).
+  A request to fill one is in the Inbox with its instructions whole; the
+  owner accepts on one PC with an AI account, a model and a new bot or
+  one of their own, which works there in a workspace apart: its memory
+  kept on this PC, and none of the owner's memory, connectors or
+  secrets. A PC is signed in to an engine once, in a login folder all
+  its bots use, and each bot has an engine folder of its own, which is
+  built first and for a person's own bots too. Changed instructions
+  wait for the owner. A bot that leaves is stopped and stays on the PC
+  until its owner deletes it; no answer of a server deletes one, which
+  is put right before the rest. The PC tells garam which AI runs each
+  such bot. What is below on registering is how it is until then.
 - A joined organization is shown a registered bot and no other: a
   registered bot is a second local bot made from a SOUL, and the
   owner's own bots are never shown
@@ -1002,9 +1046,25 @@ hub decides is how a bot reaches them:
   `RegisteredBots` speaks to garam, with the owner's session for the
   handshake (and for telling the organization how the bot is isolated
   when that changes) and the bot's delegated token for mail and the trace.
-  Ending a registration, by either side, removes the bot from this PC
-  and tells the owner on screen (`registeredbot:ended`); it never
-  becomes a personal bot, and what it built belongs to the organization.
+  Ending a registration, by either side or by leaving the
+  organization, deletes nothing (part of ADR-0394 decision 14,
+  [#3331](https://github.com/garamsh/garam/pull/3331)). The bot is
+  stopped, its app connections, tool forbid and egress narrowing are
+  lifted, and it stays on this PC with its memory, files and chats until
+  its owner deletes it; its owner alone talks with it, and it never
+  becomes a personal bot. It is stopped once (`halted`): while a later
+  step of the end fails and is repeated, a bot its owner started again
+  runs on. A sync, an end and a leave run one at a time, and each round
+  of the egress narrowing lifts what an ended bot still carries, so one
+  that finished after the end does not stay. The screen tells the owner
+  (`registeredbot:ended`) and the bot list marks it as disconnected from
+  the organization; neither says who ended it, which no answer tells.
+  Only an answer that says the registration ended does this: a read
+  that answers `ended`, or a 410 whose body says
+  `registration_state: "ended"`. Any other answer, a 404 included,
+  changes nothing. An ended registration is not read again, so the part
+  of the decision that connects a bot again on a later answer is not
+  built.
   A registered bot is served the messaging, board and Cowork tools alone
   (`bottool.Restricted`, a required argument of `bottool.NewService`; its list holds those tools alone).
 - A registered bot uses its organization's app connections through
@@ -1097,6 +1157,10 @@ signs.
   entries go: the desktop keeps and reads none, and deletes the entries
   an earlier release wrote at each start (ADR-0374).
 - The desktop declares a bot to garam when it makes one.
+- **Decided, not built:** a declaration names the PC by an ID it drew,
+  and a PC binds, replaces and deletes its own records alone. A personal
+  bot's token for garam's own routes names the errand it is for
+  (ADR-0398 decisions 13 and 15).
 - Three switches stop a bot: its owner, this PC's session, and the one
   bot, which is apart from the daemon's stop flag.
 
@@ -1107,9 +1171,15 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
+  — not built: a personal bot does its owner's task in an organization,
+  apart from the person's things
 - [ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
   — not built: what a bot may do to other bots is switches on its
   profile, a PC's kept in `hub.db`
+- [ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
+  — not built: a bot joins an organization by a seat both sides agree
+  to, and stays on the PC when it leaves
 - [ADR-0374](./adr/0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
   — the desktop calls garam as a registered bot with a delegated DPoP
   token for the one action each path needs and keeps no credential

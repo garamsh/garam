@@ -179,11 +179,15 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 	}
 	trust := ""
 	if t.place.Tools != nil && len(held) > 0 {
-		if trust, err = t.place.Tools.ToolTrust(r.Context()); err != nil {
-			return fmt.Errorf("read the tool proxy's trust: %w", err)
-		}
-		if err := access.CheckTrust(trust); err != nil {
-			return fmt.Errorf("the tool proxy's trust is not one TRUST-1 takes: %w", err)
+		if trust, err = toolTrust(r.Context(), t.place.Tools); err != nil {
+			// A Bot that declares no tool is answered the place's own alone, which it goes without rather
+			// than without its workspace.
+			if len(c.declared.Tools) > 0 {
+				return err
+			}
+			s.cfg.Log.Warn("the Bot goes without the place's tools for now", "namespace", c.bot.Namespace,
+				"bot", c.bot.Name, "error", err)
+			held = nil
 		}
 	}
 	tools := make([]access.Tool, 0, len(held))
@@ -208,6 +212,18 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 		Attachment: c.attachment, Phase: knownPhase(ws.Status.Phase), Reason: ws.Status.Reason, Model: model, Tools: tools, Services: services,
 	})
 	return nil
+}
+
+// toolTrust is the tool proxy's trust, where TRUST-1 takes it.
+func toolTrust(ctx context.Context, issuer ToolIssuer) (string, error) {
+	trust, err := issuer.ToolTrust(ctx)
+	if err != nil {
+		return "", fmt.Errorf("read the tool proxy's trust: %w", err)
+	}
+	if err := access.CheckTrust(trust); err != nil {
+		return "", fmt.Errorf("the tool proxy's trust is not one TRUST-1 takes: %w", err)
+	}
+	return trust, nil
 }
 
 // routeURL is the egress gateway's LLM listener's path for route, below listener: the one path at which

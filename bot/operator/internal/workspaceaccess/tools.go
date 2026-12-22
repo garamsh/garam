@@ -20,12 +20,11 @@ const maxTokensBody = 64*access.MaxSubjectBytes + 64<<10
 
 // toolsOf answers the tools WS-1 answers the caller at t, by name. Where the place has a tool issuer,
 // they are the tools it holds available that the Bot declares, less a federated tool of an audience of
-// the place's own (TOK-1). Where it has none, they are each tool the Bot declares, for which TOK-1
-// waits. A Bot that declares none has none, and its place is not asked.
+// the place's own (TOK-1), and the controller-mode entries the place serves the Bot, declared or not
+// (garam ADR-0386), under whose names no declared server is answered. Where it has none, they are each
+// tool the Bot declares, for which TOK-1 waits. A Bot that declares none has its place's own alone, and
+// the place's tool issuer is not asked.
 func (s *service) toolsOf(ctx context.Context, c caller, t target) ([]PlaceTool, error) {
-	if len(c.declared.Tools) == 0 {
-		return nil, nil
-	}
 	if t.place.Tools == nil {
 		tools := make([]PlaceTool, 0, len(c.declared.Tools))
 		for _, name := range slices.Sorted(slices.Values(c.declared.Tools)) {
@@ -33,30 +32,41 @@ func (s *service) toolsOf(ctx context.Context, c caller, t target) ([]PlaceTool,
 		}
 		return tools, nil
 	}
-	held, err := t.place.Tools.Tools(ctx, c.bot, c.declared.UID)
-	if err != nil {
-		return nil, fmt.Errorf("read the Bot's tools at its tool proxy: %w", err)
-	}
-	issuer, err := s.credentials.issuerURL(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("read the API server's issuer: %w", err)
-	}
-	own := append([]string{s.cfg.Audience}, s.cfg.PlaceAudiences...)
-	tools := make([]PlaceTool, 0, len(held))
-	for _, tool := range held {
-		if slices.Contains(c.declared.Tools, tool.Name) &&
-			(tool.Audience == "" || !ownaudience.Holds(own, issuer, tool.Audience)) {
-			tools = append(tools, tool)
-		}
-	}
-	if t.place.Controllers != nil && len(c.declared.ControllerTools) > 0 {
-		served, err := t.place.Controllers.Served(ctx, c.bot, c.declared.UID, c.declared.ControllerTools)
-		if err != nil {
+	var served, reserved []string
+	if t.place.Controllers != nil {
+		var err error
+		if served, err = t.place.Controllers.Served(ctx, c.bot, c.declared.UID); err != nil {
 			return nil, fmt.Errorf("read the Bot's controller-mode tools: %w", err)
 		}
-		for _, name := range served {
-			tools = append(tools, PlaceTool{Name: name, Controller: true})
+		reserved = t.place.Controllers.Reserved()
+	}
+	var tools []PlaceTool
+	if len(c.declared.Tools) > 0 {
+		held, err := t.place.Tools.Tools(ctx, c.bot, c.declared.UID)
+		if err != nil {
+			return nil, fmt.Errorf("read the Bot's tools at its tool proxy: %w", err)
 		}
+		issuer, err := s.credentials.issuerURL(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("read the API server's issuer: %w", err)
+		}
+		own := append([]string{s.cfg.Audience}, s.cfg.PlaceAudiences...)
+		for _, tool := range held {
+			if !slices.Contains(c.declared.Tools, tool.Name) {
+				continue
+			}
+			if slices.Contains(reserved, tool.Name) {
+				s.cfg.Log.Warn("a declared tool server has the name of a tool the place serves every Bot itself, "+
+					"and is not reached: rename it", "namespace", c.bot.Namespace, "bot", c.bot.Name, "tool", tool.Name)
+				continue
+			}
+			if tool.Audience == "" || !ownaudience.Holds(own, issuer, tool.Audience) {
+				tools = append(tools, tool)
+			}
+		}
+	}
+	for _, name := range served {
+		tools = append(tools, PlaceTool{Name: name, Controller: true})
 	}
 	slices.SortFunc(tools, func(a, b PlaceTool) int { return cmp.Compare(a.Name, b.Name) })
 	return tools, nil

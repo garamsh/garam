@@ -49,6 +49,9 @@ type Config struct {
 	// TrustPolicyAccess is the right the chart gave the connector on the cluster's TrustPolicy: none,
 	// read or write (REP-13). Empty is none.
 	TrustPolicyAccess string
+	// ServesHub is true where the connector serves hub to every Bot it applied, which the report says
+	// (REP-17).
+	ServesHub bool
 	// RuntimeClass is the RuntimeClass the connector's workspaces run on, whose announced capabilities
 	// every report carries (REP-16). Empty is none: the report names none.
 	RuntimeClass string
@@ -68,6 +71,8 @@ type Service interface {
 	Run(ctx context.Context) error
 	// Status answers what the last pass found, and false before the first full set was applied.
 	Status() (Status, bool)
+	// Names answers what the latest declarations answer called the organization and the record (DECL-20).
+	Names() Names
 	// Bot answers the Bot this record applied at namespace/name for a declaration still held, and
 	// false for any other: one no declaration held names there, one whose declaration moved or was
 	// tombstoned, and one another writer made in the place of the object the connector made. What an
@@ -101,6 +106,8 @@ type service struct {
 	// trustPolicy is the organization's trusted signers the latest declarations answer carried, nil where
 	// it carried none (DECL-17).
 	trustPolicy *connection.TrustPolicySpec
+	// names are the latest declarations answer's (DECL-20).
+	names Names
 }
 
 // NewService returns a Service under cfg.
@@ -176,6 +183,19 @@ func (s *service) Status() (Status, bool) {
 		return Status{}, false
 	}
 	return *s.status, true
+}
+
+func (s *service) Names() Names {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.names
+}
+
+// holdNames holds what a declarations answer called the organization and the record.
+func (s *service) holdNames(names Names) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.names = names
 }
 
 // replace holds a full set in place of everything held. A full set names every live declaration, so

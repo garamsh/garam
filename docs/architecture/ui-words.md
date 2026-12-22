@@ -40,9 +40,15 @@ it showed before.
 | Mailbox | Inbox |
 | Grant, permission of a bot | "What this bot can do", a section of its profile ([ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md), not built) |
 | Management switches | "Make bots", "Change other bots", "Start and stop", "Give connectors and secrets", "Change permissions", "Delete bots", "Manage bots with more rights than this one", and "Turn all on" above them (not built) |
+| Registration of a personal bot | Seat; "Add" for making or filling one, "Remove" for its end; never "register" ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md), not built) |
+| What a seat does | "Job"; never "role", which is IAM's (ADR-0394, not built) |
+| A seat with no bot | "Empty", with who is responsible for it (ADR-0394, not built) |
+| `member_pc`, a declared bot's instance | "Personal PC", "Organization cluster" (ADR-0394, not built) |
 | Directory of people, bots and teams | Contacts ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md), not built) |
 | Whoever receives a team's mail | Team contact (not built) |
 | The team a team stands under | Parent team (not built) |
+| Errand, a task its assignee has their own bot do | "Assign to my bot", "내 봇에게 할당", and the bot's name once picked ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md), not built) |
+| Presence of a person or a bot | "Online", "Working", "Offline": "온라인", "작업 중", "오프라인" (not built) |
 
 ## Bot state
 

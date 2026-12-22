@@ -263,7 +263,10 @@ workflows that build and test them (ADR-0334).
 
 - `.github/workflows/ci.yml` and `.github/workflows/bot-ci.yml`
   trigger on `pull_request` into `main`, `dev` or a `goal/**` branch
-  and on nothing else. `.github/workflows/release.yml` triggers on a
+  and on nothing else. `.github/workflows/cache.yml` triggers on a
+  push to `dev`, and on a pull request into `dev` that changes the
+  caching itself, and `.github/workflows/dev-packages.yml` on a push to
+  `dev`. `.github/workflows/release.yml` triggers on a
   `v*` tag (ADR-0039); `bot-release.yml` on a `bot/v*` tag and
   `operator-release.yml` on a `bot/operator/v*` tag.
   `operator-checks.yml` and `operator-test-e2e.yml` run only when
@@ -274,15 +277,23 @@ workflows that build and test them (ADR-0334).
   reports them (#1661).** `ci.yml`'s `changes` job runs
   `make affected` against the pull request's base, which prints each
   module it selects with its reason: changed, depending on a changed
-  one, or a root file changed (`tooling/ci/affected.sh`, over the
-  table `tooling/ci/modules`). One `ci (<module>)` job runs
+  one, a root file changed, or a file it does not know changed
+  (`tooling/ci/affected.sh`, over the table `tooling/ci/modules`). One
+  `ci (<module>)` job runs
   `make -C <module> ci` for each selected module, and
   `desktop-package` and `bundle-package` build and install-test the
-  packages when `garam-desktop` is selected. `ci-ok` needs all of them
-  and fails when one failed, was cancelled, or was skipped while
-  modules were selected for it. A promotion into `main` selects every
-  module. Requiring `ci-ok` is a repository setting and so the
-  account owner's.
+  packages unless the change holds only documents, tests and test
+  data, which the same script judges. `ci-ok` needs all of them and
+  fails when one failed, was cancelled, or was skipped while selected. A promotion into `main`
+  selects every module and packages, and
+  `.github/workflows/dev-packages.yml` packages after every push to
+  `dev`. Requiring `ci-ok` is a repository
+  setting and so the account owner's
+  ([ADR-0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)).
+- **Caches are saved on `dev` and restored elsewhere (ADR-0392).**
+  `.github/workflows/cache.yml` runs on a push to `dev` and saves the
+  Go caches and the pnpm store that `ci.yml` and `bot-ci.yml` restore.
+  `tooling/ci/cache-key.sh` names their folders and keys.
 - **A superseded run is cancelled; a release run is not.** `ci.yml` and
   `bot-ci.yml` each declare a concurrency group keyed on
   `github.workflow` and `github.ref` — under their one trigger that ref
@@ -2849,7 +2860,8 @@ ADRs:
   nine tools, which its connector serves with a delegated token bound to
   its own key, the workspace holding a ten-minute tool token relayed by
   the tool proxy; supersedes 0377 decision 11 in part; added to by
-  0389; accepted, the server's rule not built
+  0389; accepted, the server's rule not built; superseded in part by
+  0386
 - [0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
   — the `.deb` attaches an AppArmor profile to `/usr/bin/garam-desktop`
   that allows user namespaces and confines nothing, so the app's
@@ -2860,6 +2872,11 @@ ADRs:
   gives no key, says so with a button that asks again, and holds nothing
   in memory as if kept; supersedes 0371 decision 4, and what 0377 and
   0379 say of holding it in memory, in part; accepted
+- [0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)
+  — every bot of a connected cluster is served `hub`, declared or not, no
+  Pod replaced for it, and garam tells every bot who
+  it is as that server's instructions; supersedes 0383 decision 2 in
+  part; accepted
 - [0387](./adr/0387-a-cowork-page-keeps-a-file-of-any-kind-sent-in-parts-one-registry-of-renderers-shows-it-and-what-runs-code-is-shown-from-another-origin.md)
   — a Cowork page of kind `file` keeps a file of any kind, sent in parts
   of 4 MiB and read by range, and a body only links it; one registry in
@@ -2887,6 +2904,16 @@ ADRs:
   — the Cowork's column holds its pins and pages alone; the trash, the
   home and new nodes are reached from its row, the palette and a page's
   command menu; supersedes 0291 in part; accepted
+- [0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)
+  — the desktop's Chat rows and menu row are marked unread with a dot
+  from read state the core keeps and a chat starts in a dialog; amends
+  0264, 0292, 0362 and 0365; accepted
+- [0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)
+  — a pull request skips packaging only where it changes nothing but
+  documents, tests and test data; every push to `dev` and every
+  promotion packages; the pipeline's caches are saved on `dev` alone
+  and restored elsewhere; a package download on a runner is bounded;
+  accepted
 - [0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)
   — a bot makes, changes, starts and stops, gives to, permits and
   deletes other bots by switches on its profile, off at first and done
@@ -2898,6 +2925,16 @@ ADRs:
   organization's; the desktop's allows of connectors and secrets move
   beside them, and messages between a PC's bots need none; amends 0227,
   0321 and 0365 in part; accepted, not built
+- [0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
+  — an organization keeps a seat with a job, an address, teams and
+  instructions, that it asks a member to fill or a member applies for;
+  the member's acceptance on one PC fills it; the bot leaves with its
+  owner, and the seat, its tasks and what waits for it stay; rights pass
+  only as an administrator confirms them; the bot works apart from its
+  owner's own; a PC signs in to an engine once, in a login folder its
+  bots share while each has its own engine folder; no server's answer
+  deletes a bot; every bot shows its AI and where it runs; supersedes
+  0335 and 0251 in part, amends 0295; accepted, not built
 - [0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — garam updates inside the app: each bot's workspace is run by a
   runner in a unit of its own that a new daemon takes over, versions lie
@@ -2917,3 +2954,16 @@ ADRs:
   an introduction and a name are material, and a name alone is no close
   match; what a policy forbids is not shown or counted; bounds on what a
   bot sends; supersedes 0258 in part; accepted, not built
+- [0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
+  — the menu's upper group is the person's own and the same whichever
+  organization is chosen (Chat, Inbox, My bots, My documents) and its
+  lower the chosen organization's (Teams, Cowork, Manage); one mark in
+  `lib/design` shows online, working and offline, which a PC tells when
+  it changes and which ends 90 seconds after the PC's last word; every
+  organization is read apart and fails alone; a task's assignee picks a
+  personal bot of theirs, which starts, works in a workspace of that
+  task and that bot with its role and skills and no memory and no shell,
+  on the engines a table lists, reads what every reader of the task may
+  read and more only by its owner's press, and stops when it is let go;
+  one press is one run; a personal bot belongs to one PC; supersedes
+  0362, 0365, 0373 and 0377 in part; accepted, not built

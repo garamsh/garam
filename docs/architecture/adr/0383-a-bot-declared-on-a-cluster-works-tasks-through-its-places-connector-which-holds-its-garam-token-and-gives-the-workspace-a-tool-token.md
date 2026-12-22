@@ -1,6 +1,9 @@
 # ADR 0383: A bot declared on a cluster works tasks through its place's connector, which holds its garam token and gives the workspace a tool token
 
-> Status: accepted; decisions 2 and 6 added to by
+> Status: accepted; superseded in part by
+> [ADR-0386](./0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)
+> (decision 2's "declared as the Bot's controller-mode tool `hub`");
+> decisions 2 and 6 added to by
 > [ADR-0389](./0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)
 > Date: 2026-12-22
 

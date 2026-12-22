@@ -10,7 +10,7 @@ import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon, ChevronUpIcon, MailIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { sentWhen } from "./ChatList";
+import { sentWhen } from "./sentWhen";
 import type { CoworkCore } from "./cowork";
 import { GrantAsk, grantAsk } from "./GrantAsk";
 import { HeldCommentRequest } from "./HeldComment";

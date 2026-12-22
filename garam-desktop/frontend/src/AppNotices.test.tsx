@@ -189,7 +189,7 @@ test("an organization with no name known is told without its ID, which is under 
 
   const notice = screen.getByRole("status");
   expect(notice.querySelector("p")!.textContent).toBe(
-    "An organization ended the registration of Scout.",
+    "Scout’s connection to an organization has ended. The bot is paused, and its memory, files and your chats stay on this PC. You can go on using it or delete it.",
   );
   expect(notice.querySelector("details")!.textContent).toContain(
     "af4eee092b3c595b",

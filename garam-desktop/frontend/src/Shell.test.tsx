@@ -735,3 +735,58 @@ test("the search opened in Cowork says where a page is, under one name for its c
     document.querySelector('[data-slot="dialog-overlay"]')?.className,
   ).toContain("flat-shade");
 });
+
+test("marks Chat's row while something is unread and its list is not out", async () => {
+  await show(
+    stubCore({
+      conversations: async () => [
+        {
+          with: "ada",
+          unread: 2,
+          last: {
+            id: "1",
+            kind: "chat",
+            sender: "ada",
+            recipient: "owner",
+            group: "",
+            body: "Hi",
+            repliedTo: "",
+            sentAt: "2026-12-11T10:00:00Z",
+            state: "sent",
+            task: "",
+          },
+        } as never,
+      ],
+    }),
+  );
+
+  // Leaving Chat takes its list away.
+  click("Inbox");
+
+  expect(
+    await within(spaceMenu()).findByRole("button", {
+      name: /^Chat ?2 unread$/,
+    }),
+  ).toBeDefined();
+});
+
+test("Ctrl+K on a Cowork page offers its views, and runs the one chosen", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  await show(searched());
+  toMenu("Cowork");
+  fireEvent.click(await screen.findByRole("treeitem", { name: /Roadmap/ }));
+  await screen.findByRole("textbox", { name: "Title" });
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find, go, create/ });
+  typeIn("view: table");
+  fireEvent.click(within(palette()).getByRole("option", { name: /Table/ }));
+
+  expect(await screen.findByRole("tab", { name: "Table" })).toBeTruthy();
+});

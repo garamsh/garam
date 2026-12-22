@@ -4,7 +4,7 @@ import { Textarea } from "@garam/design/ui/textarea";
 import { ArrowRightIcon, MessageSquareIcon } from "lucide-react";
 import { useState } from "react";
 
-import { sentWhen } from "./ChatList";
+import { sentWhen } from "./sentWhen";
 import { type Mail, Standing } from "./hub";
 import { useFormat, useT } from "./i18n";
 import type { Word } from "./messages.en";

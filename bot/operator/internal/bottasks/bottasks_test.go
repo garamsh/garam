@@ -207,6 +207,37 @@ func TestService_OffersTheToolsToADeclaredBotAlone(t *testing.T) {
 }
 
 // TestService_ActsAsTheCallersBotAlone holds that the token alone names who acts: no argument does.
+// The instructions name the Bot as it is held at this call, so a change is told from the next one, and
+// carry nothing of where garam is reached or of the token it is reached by (garam ADR-0386).
+func TestService_TellsABotWhoItIs(t *testing.T) {
+	held := bots{keeper: {
+		GRN: tasktooltest.Bot, Name: keeper.Name, Role: "librarian", Organization: "Acme", Cluster: "seoul",
+	}}
+	s := serve(t, http.NotFoundHandler(), held, &delegation{}, &clock{now: time.Now()})
+
+	said, err := s.ControllerInstructions(t.Context(), keeper, bottasks.Tool)
+
+	require.NoError(t, err)
+	for _, value := range []string{
+		`"keeper"`, `"librarian"`, `"organization":"Acme"`, `"owner":"Acme"`, "the bot cluster seoul",
+		tasktool.ListTasks, "garam", "no tool that makes a new bot",
+	} {
+		assert.Contains(t, said, value)
+	}
+	for _, private := range []string{"://", "@", "127.0.0.1", "token.", tasktooltest.Bot} {
+		assert.NotContains(t, said, private)
+	}
+
+	held[keeper] = bottasks.Bot{GRN: tasktooltest.Bot, Name: keeper.Name, Role: "editor"}
+	said, err = s.ControllerInstructions(t.Context(), keeper, bottasks.Tool)
+
+	require.NoError(t, err)
+	assert.Contains(t, said, `"editor"`)
+	assert.NotContains(t, said, "librarian")
+	_, err = s.ControllerInstructions(t.Context(), other, bottasks.Tool)
+	assert.ErrorIs(t, err, toolproxy.ErrUnknown)
+}
+
 func TestService_ActsAsTheCallersBotAlone(t *testing.T) {
 	d := &delegation{}
 	var proofs, authorizations []string

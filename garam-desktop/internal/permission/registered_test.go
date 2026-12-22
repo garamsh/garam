@@ -43,7 +43,7 @@ func registered(t *testing.T, st standings) (permission.Service, map[string]stri
 	require.NoError(t, people.EnsureCorrespondent(t.Context(), "org:acme", "acme"))
 	require.NoError(t, people.EnsureCorrespondent(t.Context(), "org:other", "other"))
 	ids := map[string]string{"owner": participant.OwnerID, "acme": "org:acme", "other": "org:other"}
-	for _, name := range []string{"personal", "reg", "reg2", "gone"} {
+	for _, name := range []string{"personal", "reg", "reg2", "gone", "left"} {
 		b, err := people.CreateBot(t.Context(), participant.NewBot{Name: name})
 		require.NoError(t, err)
 		ids[name] = b.ID
@@ -51,6 +51,7 @@ func registered(t *testing.T, st standings) (permission.Service, map[string]stri
 	standing := map[string]permission.Standing{}
 	for name, s := range map[string]permission.Standing{
 		"reg": permission.StandingActive, "reg2": permission.StandingActive, "gone": permission.StandingEnded,
+		"left": permission.StandingLeft,
 	} {
 		standing[ids[name]] = s
 	}
@@ -99,6 +100,20 @@ func TestARegisteredBotIsSentToOnlyByTheOwnerAndItsChannel(t *testing.T) {
 func TestABotWhoseRegistrationEndedSendsAndIsSentNothing(t *testing.T) {
 	svc, ids := registered(t, standings{})
 	for _, pair := range [][2]string{{"gone", "owner"}, {"owner", "gone"}, {"personal", "gone"}, {"gone", "acme"}} {
+		answer, err := svc.Check(t.Context(), ids[pair[0]], permission.ActionChatSend, ids[pair[1]], permission.About{})
+		require.NoError(t, err)
+		assert.Equal(t, permission.AnswerDeny, answer, "%v", pair)
+	}
+}
+
+func TestABotThatLeftItsOrganizationTalksWithItsOwnerAlone(t *testing.T) {
+	svc, ids := registered(t, standings{})
+	for _, pair := range [][2]string{{"left", "owner"}, {"owner", "left"}} {
+		answer, err := svc.Check(t.Context(), ids[pair[0]], permission.ActionChatSend, ids[pair[1]], permission.About{})
+		require.NoError(t, err)
+		assert.Equal(t, permission.AnswerAllow, answer, "%v", pair)
+	}
+	for _, pair := range [][2]string{{"personal", "left"}, {"left", "personal"}, {"left", "acme"}, {"acme", "left"}} {
 		answer, err := svc.Check(t.Context(), ids[pair[0]], permission.ActionChatSend, ids[pair[1]], permission.About{})
 		require.NoError(t, err)
 		assert.Equal(t, permission.AnswerDeny, answer, "%v", pair)

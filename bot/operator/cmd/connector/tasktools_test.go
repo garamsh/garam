@@ -30,6 +30,10 @@ func (d *taskDeclarations) Status() (declaration.Status, bool) {
 	return declaration.Status{}, !d.unread
 }
 
+func (d *taskDeclarations) Names() declaration.Names {
+	return declaration.Names{Organization: "Acme", Cluster: "seoul"}
+}
+
 func (d *taskDeclarations) Bot(_, name string) (declaration.AppliedBot, bool) {
 	applied, ok := d.applied[name]
 	return applied, ok
@@ -66,8 +70,13 @@ func started(t *testing.T, declarations declaration.Service, bots workspaceacces
 // listed is the relayed surface's answer to a tools/list under token.
 func listed(t *testing.T, tasks *taskTools, path, token string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path,
-		strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	return asked(t, tasks, path, token, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+}
+
+// asked is the relayed surface's answer to body under token.
+func asked(t *testing.T, tasks *taskTools, path, token, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
@@ -81,21 +90,22 @@ func declaredMira() (*taskDeclarations, taskBots) {
 	return &taskDeclarations{applied: map[string]declaration.AppliedBot{
 		brokerBot: {DeclarationID: brokerDeclaration, UID: brokerBotUID},
 	}}, taskBots{held: map[string]workspaceaccess.Declared{
-		brokerBot: {UID: brokerBotUID, ControllerTools: []string{bottasks.Tool}},
+		brokerBot: {UID: brokerBotUID, Role: "release manager"},
 	}}
 }
 
 var mira = workspaceaccess.Bot{Namespace: brokerBotNamespace, Name: brokerBot}
 
-func TestTaskTools_ServeTheHubEntryOfADeclaredBotAlone(t *testing.T) {
+func TestTaskTools_ServeTheHubEntryOfEveryDeclaredBot(t *testing.T) {
 	declarations, bots := declaredMira()
 	tasks := started(t, declarations, bots)
 	served := func(uid string) []string {
-		names, err := tasks.Served(t.Context(), mira, uid, []string{bottasks.Tool, "mail"})
+		names, err := tasks.Served(t.Context(), mira, uid)
 		require.NoError(t, err)
 		return names
 	}
-	assert.Equal(t, []string{bottasks.Tool}, served(brokerBotUID))
+	assert.Equal(t, []string{bottasks.Tool}, served(brokerBotUID), "a Bot that declares no tool is served it")
+	assert.Equal(t, []string{bottasks.Tool}, tasks.Reserved())
 	assert.Empty(t, served("made-again"))
 
 	declarations.unread = true
@@ -106,13 +116,50 @@ func TestTaskTools_ServeTheHubEntryOfADeclaredBotAlone(t *testing.T) {
 	for name, change := range map[string]func(){
 		"no declaration held": func() { delete(declarations.applied, brokerBot) },
 		"the Bot gone":        func() { delete(bots.held, brokerBot) },
-		"the entry dropped":   func() { bots.held[brokerBot] = workspaceaccess.Declared{UID: brokerBotUID} },
 	} {
 		applied := declarations.applied[brokerBot]
 		change()
 		assert.Empty(t, served(brokerBotUID), name)
 		declarations.applied[brokerBot], bots.held[brokerBot] = applied, held
 	}
+}
+
+// A connector with no garam serves no entry and reserves no name.
+func TestTaskTools_WithoutGaramServeAndReserveNothing(t *testing.T) {
+	tasks := &taskTools{}
+
+	names, err := tasks.Served(t.Context(), mira, brokerBotUID)
+
+	require.NoError(t, err)
+	assert.Empty(t, names)
+	assert.Empty(t, tasks.Reserved())
+}
+
+func TestTaskTools_TellTheBotWhoItIsAsTheServersInstructions(t *testing.T) {
+	declarations, bots := declaredMira()
+	tasks := started(t, declarations, bots)
+	token, err := tasks.ControllerToken(t.Context(), mira, brokerBotUID, bottasks.Tool)
+	require.NoError(t, err)
+	initialize := func() string {
+		answer := asked(t, tasks, interface8.ControllerPath+bottasks.Tool, token.Token,
+			`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",`+
+				`"capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`)
+		require.Equal(t, http.StatusOK, answer.Code, answer.Body.String())
+		return answer.Body.String()
+	}
+
+	said := initialize()
+
+	for _, value := range []string{
+		brokerBot, "release manager", "Acme", "the bot cluster seoul", "list_tasks", "no tool that makes a new bot",
+	} {
+		assert.Contains(t, said, value)
+	}
+	assert.NotContains(t, said, "garam.invalid", "no address of the server")
+	assert.NotContains(t, said, token.Token)
+
+	bots.held[brokerBot] = workspaceaccess.Declared{UID: brokerBotUID, Role: "scribe"}
+	assert.Contains(t, initialize(), "scribe", "a changed role is told from the next initialize")
 }
 
 func TestTaskTools_TakeATokenOfTheBotAtTheRelayedPathAndSurviveARestart(t *testing.T) {
@@ -149,16 +196,15 @@ func TestTaskTools_TakeATokenOfTheBotAtTheRelayedPathAndSurviveARestart(t *testi
 func TestTaskTools_SayABotTheyCannotYetReadIsUnread(t *testing.T) {
 	declarations, bots := declaredMira()
 	tasks := started(t, declarations, bots)
-	unread := func(declared ...string) bool { return tasks.Unread(t.Context(), mira, brokerBotUID, declared) }
-	assert.False(t, unread(bottasks.Tool))
+	unread := func() bool { return tasks.Unread(t.Context(), mira, brokerBotUID) }
+	assert.False(t, unread())
 
 	declarations.unread = true
-	assert.True(t, unread(bottasks.Tool))
-	assert.False(t, unread("mail"), "a Bot with no task tools waits for nothing here")
-	_, err := tasks.Served(t.Context(), mira, brokerBotUID, []string{bottasks.Tool})
+	assert.True(t, unread())
+	_, err := tasks.Served(t.Context(), mira, brokerBotUID)
 	require.NoError(t, err)
 	declarations.unread = false
-	assert.True(t, unread(bottasks.Tool), "the read between the two calls of one renewal is not missed")
+	assert.True(t, unread(), "the read between the two calls of one renewal is not missed")
 
-	assert.False(t, started(t, declarations, bots).Unread(t.Context(), mira, brokerBotUID, []string{bottasks.Tool}))
+	assert.False(t, started(t, declarations, bots).Unread(t.Context(), mira, brokerBotUID))
 }

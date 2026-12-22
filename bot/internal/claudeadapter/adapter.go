@@ -260,7 +260,7 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	if err := cmd.Start(); err != nil {
 		return failed("the harness cannot start: " + err.Error())
 	}
-	end := readStream(out, emit)
+	end := readStream(out, s.cfg.Log.With("task", task.ID), emit)
 	werr := cmd.Wait()
 	if end.Seen {
 		return end

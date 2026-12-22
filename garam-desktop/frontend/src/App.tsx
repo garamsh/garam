@@ -20,6 +20,7 @@ import {
   SettingsIcon,
   Trash2Icon,
   UserIcon,
+  ZapIcon,
 } from "lucide-react";
 import { Skeleton } from "@garam/design/ui/skeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,7 +37,10 @@ import {
   strandedCowork,
   type Written,
 } from "./Cowork";
+import { VIEW_KEYS, VIEWS } from "@garam/design/cowork/editor/keys";
+import type { ViewType } from "@garam/design/cowork/port/model";
 import { Chat } from "./Chat";
+import type { OfferViews } from "./CoworkPageScreen";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { BotList } from "./BotList";
 import { BotProfile, ClusterProfile } from "./BotProfile";
@@ -71,7 +75,12 @@ import {
   Unsupported,
 } from "./PlaceState";
 import { OProducts } from "./OProducts";
-import { useHeldCount, useWaitingCount, useYoursCount } from "./waiting";
+import {
+  useHeldCount,
+  useUnreadChats,
+  useWaitingCount,
+  useYoursCount,
+} from "./waiting";
 import {
   SECTIONS as SETTINGS_WORDS,
   Settings,
@@ -167,7 +176,7 @@ function Screens({ core }: { core: Core }) {
   // The Store, as the column's foot opens it, is the screen of the
   // products.
   const [inStore, setInStore] = useState(false);
-  // Whether the Chat list is finding someone to start a chat with.
+  // Whether the dialog a chat is started from is open.
   const [finding, setFinding] = useState(false);
   // Whether the Inbox shows a new message being written.
   const [composing, setComposing] = useState(false);
@@ -299,6 +308,7 @@ function Screens({ core }: { core: Core }) {
           : view;
   const yours = useYoursCount(core.tasks, shown);
   const held = useHeldCount(core, shown);
+  const unread = useUnreadChats(core, orgChat?.bots, shown);
   const joined = overview?.joined?.find((one) => one.id === org?.id);
 
   useEffect(() => {
@@ -654,6 +664,12 @@ function Screens({ core }: { core: Core }) {
   // screens.
   const [newOpen, setNewOpen] = useState(false);
   const [commandsOpen, setCommandsOpen] = useState(false);
+  // How the open Cowork page shows its pages another way.
+  const [showView, setShowView] = useState<(view: ViewType) => void>();
+  const offerViews = useCallback<OfferViews>(
+    (show) => setShowView(() => show),
+    [],
+  );
   const menus = menuOf(space, admin);
   const more = menus.filter(
     (menu) => !openTabs.some((tab) => tabKey(tab) === tabKey({ space, menu })),
@@ -733,6 +749,16 @@ function Screens({ core }: { core: Core }) {
         setOpening({ id: page.id });
       },
     })),
+    ...(shownTab?.menu === "cowork" && showView ? VIEWS : []).map(
+      (view, i): Command => ({
+        key: `view:${view}`,
+        label: t("commands.viewAs", { view: t(`cowork.ui.view.${view}`) }),
+        group: "view",
+        icon: <ZapIcon />,
+        keys: VIEW_KEYS[i],
+        run: () => showView?.(view),
+      }),
+    ),
     ...(state.read?.bots ?? []).map((bot): Command => ({
       key: `bot:${bot.name}`,
       label: bot.name,
@@ -898,6 +924,7 @@ function Screens({ core }: { core: Core }) {
                   pick={(menu) => enter({ space, menu })}
                   waiting={space === YOU ? 0 : waiting}
                   yours={yours + held}
+                  unread={unread}
                   search={() => setCommandsOpen(true)}
                   store={
                     signedIn ? () => enter({ space, menu: "store" }) : undefined
@@ -930,10 +957,10 @@ function Screens({ core }: { core: Core }) {
                         size="icon-xs"
                         aria-label={t("chat.new")}
                         title={t("chat.new")}
-                        aria-expanded={finding}
+                        aria-haspopup="dialog"
                         onClick={() => {
                           setFolded(false);
-                          setFinding(!finding);
+                          setFinding(true);
                         }}
                       >
                         <PlusIcon aria-hidden />
@@ -1143,6 +1170,7 @@ function Screens({ core }: { core: Core }) {
                   }
                   opening={opening}
                   openLink={core.openLink}
+                  offerViews={offerViews}
                   account={person?.id}
                   accountFailure={personFailure && t("shell.readPersonFailed")}
                   readAccount={() => setPersonAsked((n) => n + 1)}

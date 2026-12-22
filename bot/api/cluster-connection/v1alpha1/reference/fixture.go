@@ -143,7 +143,7 @@ func (s *Server) setPlace(grn GRN, place Place) (PlaceSet, error) {
 		return PlaceSet{}, errNoCluster
 	}
 	c.place = nil
-	if place.Organization != "" || place.Cluster != "" || len(place.Bots) > 0 {
+	if place != (Place{}) {
 		c.place = &place
 	}
 	c.notify()

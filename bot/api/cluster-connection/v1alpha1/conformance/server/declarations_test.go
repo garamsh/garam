@@ -299,11 +299,6 @@ func carriesPlaceNames(t *testing.T) {
 		assert.Equal(t, want, page.Place, "DECL-20: the full set carries it")
 	}
 	assert.Equal(t, want, target.Poll(t, bearer, cursor, 0).Page(t).Place, "DECL-20: a later answer carries it")
-
-	named := target.FullSet(t, bearer)[0].Changes[0].GRN
-	target.NameBot(t, record.Cluster, "Acme", "seoul", named, "Mira")
-	assert.Equal(t, map[string]any{"organization": "Acme", "cluster": "seoul", "bots": map[string]any{named: "Mira"}},
-		target.Poll(t, bearer, cursor, 0).Page(t).Place, "DECL-20: a Bot's name, by its GRN")
 	target.SetPlace(t, record.Cluster, "", "")
 	assert.Nil(t, target.Poll(t, bearer, cursor, 0).Page(t).Place, "DECL-20: left out where neither has a name")
 }

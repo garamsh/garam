@@ -38,9 +38,10 @@ A change of the bot image empties `/workspace` (garam#3319).
    goes on naming `hub` in the declarations it writes, as an earlier
    connector serves it only to those.
 5. **The connector may name the record to its bots.** A declarations
-   answer carries the organization's and the cluster's names and each
-   bot's shown name, so a bot renamed in garam is told the new one
-   (cluster-connection release 0.19.0).
+   answer carries the organization's and the cluster's names
+   (cluster-connection release 0.19.0). A bot declared on a cluster has
+   no name but its declared one: it holds no bot record, which is what
+   renaming writes.
 6. **garam tells each bot who it is as the instructions of the `hub` MCP
    server**: its name, role, organization, owner and where it runs, that
    it is in garam, its garam tools and that it has no tool that makes a

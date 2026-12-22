@@ -84,8 +84,6 @@ type DeclarationPage struct {
 type Place struct {
 	Organization string `json:"organization,omitempty"`
 	Cluster      string `json:"cluster,omitempty"`
-	// Bots are what a person calls the record's Bots, by their GRNs.
-	Bots map[GRN]string `json:"bots,omitempty"`
 }
 
 // declaredObject is DeclaredObject of openapi.yaml: what DECL-7 lets a declaration carry, and no more.

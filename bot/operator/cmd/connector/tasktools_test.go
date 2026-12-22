@@ -14,7 +14,6 @@ import (
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 
 	"github.com/garamsh/garam/bot/operator/internal/bottasks"
-	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
@@ -25,8 +24,6 @@ type taskDeclarations struct {
 	declaration.Service
 	unread  bool
 	applied map[string]declaration.AppliedBot
-	// shown are the names a person gave the Bots, by their GRNs.
-	shown map[string]string
 }
 
 func (d *taskDeclarations) Status() (declaration.Status, bool) {
@@ -34,7 +31,7 @@ func (d *taskDeclarations) Status() (declaration.Status, bool) {
 }
 
 func (d *taskDeclarations) Names() declaration.Names {
-	return declaration.Names{Organization: "Acme", Cluster: "seoul", Bots: d.shown}
+	return declaration.Names{Organization: "Acme", Cluster: "seoul"}
 }
 
 func (d *taskDeclarations) Bot(_, name string) (declaration.AppliedBot, bool) {
@@ -160,11 +157,6 @@ func TestTaskTools_TellTheBotWhoItIsAsTheServersInstructions(t *testing.T) {
 
 	bots.held[brokerBot] = workspaceaccess.Declared{UID: brokerBotUID, Role: "scribe"}
 	assert.Contains(t, initialize(), "scribe", "a changed role is told from the next initialize")
-
-	made, err := bottoken.BotGRN(clusterRecord, brokerDeclaration)
-	require.NoError(t, err)
-	declarations.shown = map[string]string{string(made): "Mira Kim"}
-	assert.Contains(t, initialize(), "Mira Kim", "a Bot a person named is told that name")
 }
 
 func TestTaskTools_TakeATokenOfTheBotAtTheRelayedPathAndSurviveARestart(t *testing.T) {

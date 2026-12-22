@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -75,7 +74,7 @@ func (h hubBots) Bot(ctx context.Context, bot toolproxy.Bot) (bottasks.Bot, bool
 	}
 	names := h.declarations.Names()
 	return bottasks.Bot{
-		GRN: grn, Name: cmp.Or(names.Bots[grn], bot.Name), Role: declared.Role,
+		GRN: grn, Name: bot.Name, Role: declared.Role,
 		Organization: names.Organization, Cluster: names.Cluster,
 	}, true, nil
 }

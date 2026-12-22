@@ -36,7 +36,7 @@ func TestAPIOperations_PlaceEveryOperationOfTheSpecification(t *testing.T) {
 	}{
 		// The counts docs/architecture/cli.md §Coverage states; an
 		// operation added or removed changes both.
-		{"../../../api/openapi.yaml", "commands.yaml", apiOperations, 360},
+		{"../../../api/openapi.yaml", "commands.yaml", apiOperations, 366},
 	} {
 		t.Run(tc.config, func(t *testing.T) {
 			raw, err := os.ReadFile(tc.spec)
@@ -448,4 +448,27 @@ func TestNounCommand_RefusesAnUnknownWordAsAUsageError(t *testing.T) {
 	require.NoError(t, err, stderr)
 	assert.Contains(t, stdout, "Globex")
 	assert.Equal(t, int32(1), asked.Load())
+}
+
+// TestCoworkNodesFileGet_SendsTheRangeAsHeaders: a header parameter is
+// a flag named after it, and its value reaches the request.
+func TestCoworkNodesFileGet_SendsTheRangeAsHeaders(t *testing.T) {
+	var got *http.Request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Clone(r.Context())
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write([]byte("{}"))
+	}))
+	t.Cleanup(srv.Close)
+	signedInTo(t, srv.URL)
+
+	_, stderr, _, err := runRoot(t, "cowork", "nodes", "file", "get", "n1",
+		"--version", "2", "--range", "bytes=0-1", "--if-range", `"tag"`, "--endpoint", srv.URL)
+	require.NoError(t, err, stderr)
+
+	require.NotNil(t, got)
+	assert.Equal(t, "bytes=0-1", got.Header.Get("Range"))
+	assert.Equal(t, `"tag"`, got.Header.Get("If-Range"))
+	assert.Equal(t, "2", got.URL.Query().Get("version"))
 }

@@ -1959,8 +1959,13 @@ var apiOperations = []apiOperation{
 		ID: "getCoworkFile", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/file",
 		Words: []string{"cowork", "nodes", "file"}, Verb: "get", Short: "Download a file node's file. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "query", Kind: "integer", Required: false, Help: "The version of the page whose file is read; the latest where absent."},
+			{Name: "Range", In: "header", Kind: "string", Required: false, Help: "The bytes wanted, as RFC 9110 writes them."},
+			{Name: "If-Range", In: "header", Kind: "string", Required: false, Help: "An `ETag` answered earlier."},
+		},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewGetCoworkFileRequest(server, path[0], path[1])
+			return sdk.NewGetCoworkFileRequest(server, path[0], path[1], nil)
 		},
 	},
 	{
@@ -1991,7 +1996,7 @@ var apiOperations = []apiOperation{
 		ID: "getCoworkUsage", Method: "GET", Path: "/v1/orgs/{org}/cowork/usage",
 		Words: []string{"cowork", "usage"}, Verb: "get", Short: "How much the organization's Cowork holds. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"bytes", "limit"},
+		Columns: []string{"bytes", "limit", "files.available", "files.used", "files.reserved", "files.returning", "files.returnsAt", "files.limit", "files.fileLimit"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetCoworkUsageRequest(server, path[0])
 		},
@@ -2390,6 +2395,63 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "startCoworkUpload", Method: "POST", Path: "/v1/orgs/{org}/cowork/uploads",
+		Words: []string{"cowork", "uploads"}, Verb: "start", Short: "Start sending a file in parts. Requires `iam:document.write` on the page the file goes to.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: "The file's name."},
+			{Name: "size", In: "body", Kind: "integer", Required: true, Help: "The file's exact size in bytes, which its parts add up to."},
+			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The ID of the page the new page goes under."},
+			{Name: "page", In: "body", Kind: "string", Required: false, Help: "The ID of the page of kind `file` whose file is replaced."},
+			{Name: "version", In: "body", Kind: "integer", Required: false, Help: "The version the file was written over."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "size", "partSize", "expiresAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewStartCoworkUploadRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "getCoworkUpload", Method: "GET", Path: "/v1/orgs/{org}/cowork/uploads/{upload}",
+		Words: []string{"cowork", "uploads"}, Verb: "get", Short: "Read an upload and the parts it holds. Requires `iam:document.write` on the page the file goes to.",
+		Args: []string{"upload"}, FromOrg: true,
+		Columns: []string{"id", "size", "partSize", "expiresAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetCoworkUploadRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "cancelCoworkUpload", Method: "DELETE", Path: "/v1/orgs/{org}/cowork/uploads/{upload}",
+		Words: []string{"cowork", "uploads"}, Verb: "cancel", Short: "Give an upload up. Requires `iam:document.write` on the page the file goes to.",
+		Args: []string{"upload"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCancelCoworkUploadRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "putCoworkUploadPart", Method: "PUT", Path: "/v1/orgs/{org}/cowork/uploads/{upload}/parts/{part}",
+		Words: []string{"cowork", "uploads", "parts"}, Verb: "put", Short: "Send one part of a file. Requires `iam:document.write` on the page the file goes to.",
+		Args: []string{"upload", "part"}, FromOrg: true,
+		BodyType: "application/octet-stream",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			p2, err := strconv.Atoi(path[2])
+			if err != nil {
+				return nil, err
+			}
+			return sdk.NewPutCoworkUploadPartRequestWithBody(server, path[0], path[1], p2, contentType, body)
+		},
+	},
+	{
+		ID: "finishCoworkUpload", Method: "POST", Path: "/v1/orgs/{org}/cowork/uploads/{upload}/finish",
+		Words: []string{"cowork", "uploads"}, Verb: "finish", Short: "Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.",
+		Args: []string{"upload"}, FromOrg: true,
+		Columns: []string{"bot", "at", "outcome", "note"},
+		Rows:    "runs",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewFinishCoworkUploadRequest(server, path[0], path[1])
+		},
+	},
+	{
 		ID: "listCoworkPages", Method: "GET", Path: "/v1/orgs/{org}/cowork/pages",
 		Words: []string{"cowork", "pages"}, Verb: "list", Short: "List the children of a page of the organization's Cowork, or its trash. Requires `iam:document.read`.",
 		Args: []string(nil), FromOrg: true,
@@ -2657,6 +2719,15 @@ var apiOperations = []apiOperation{
 		Rows:     "runs",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPutCoworkPageFileRequestWithBody(server, path[0], path[1], nil, contentType, body)
+		},
+	},
+	{
+		ID: "viewCoworkFile", Method: "POST", Path: "/v1/orgs/{org}/cowork/pages/{page}/file/view",
+		Words: []string{"cowork", "pages", "file"}, Verb: "view", Short: "Get an address that shows a page's file in isolation. Requires `iam:document.read`.",
+		Args: []string{"page"}, FromOrg: true,
+		Columns: []string{"url", "expiresAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewViewCoworkFileRequest(server, path[0], path[1])
 		},
 	},
 	{

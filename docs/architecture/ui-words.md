@@ -64,6 +64,16 @@ yet") are garam-server's; the desktop's organization Bots derives the
 same states for a bot on a cluster from its availability as the
 console does, and says them in `BOT_STATUS`'s words (ADR-0303).
 
+## Model names
+
+`lib/design/src/lib/models.ts` is authoritative for the name and maker a
+model ID is shown by, the models known for an engine that lists none,
+and the one chosen ahead. An ID it does not hold is shown as the ID and
+can be picked. Which models may be used is not decided there: the screen
+takes them from a cluster's model route or from the engine, and
+`lib/design/src/components/model-picker.tsx` draws the choice. No
+maker's logo is drawn.
+
 ## Notices
 
 A problem shows where it is: a screen's own stays on that screen. Only

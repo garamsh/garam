@@ -87,6 +87,7 @@ var tests = []suite.Test{
 	{Name: "server/reports/resends-tombstone-for-orphan", Run: resendsTombstoneForOrphan},
 	{Name: "server/reports/resends-no-tombstone-for-orphan-never-deleted", Run: resendsNoTombstoneForOrphanNeverDeleted},
 	{Name: "server/reports/keeps-contact-interval", Run: keepsContactInterval},
+	{Name: "server/reports/keeps-hub", Run: keepsHub},
 	{Name: "server/reports/keeps-definitions-release", Run: keepsDefinitionsRelease},
 	{Name: "server/reports/refuses-malformed-definitions-release", Run: refusesMalformedDefinitionsRelease},
 	{Name: "server/reports/accepts-report-without-definitions", Run: acceptsReportWithoutDefinitions},

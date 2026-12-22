@@ -33,20 +33,25 @@ A change of the bot image empties `/workspace` (garam#3319).
    up when its Pod is next made, and the manager's Pod template is the
    previous version's, which a test holds. The workspace outlives its
    Pod.
-4. **The connector may name the record to its bots.** A declarations
-   answer carries the organization's and the cluster's names
+4. **The connector says it does.** A report carries `connector.hub`
+   (cluster-connection REP-17), and where a cluster's does not, the web
+   goes on naming `hub` in the declarations it writes, as an earlier
+   connector serves it only to those.
+5. **The connector may name the record to its bots.** A declarations
+   answer carries the organization's and the cluster's names and each
+   bot's shown name, so a bot renamed in garam is told the new one
    (cluster-connection release 0.19.0).
-5. **garam tells each bot who it is as the instructions of the `hub` MCP
+6. **garam tells each bot who it is as the instructions of the `hub` MCP
    server**: its name, role, organization, owner and where it runs, that
    it is in garam, its garam tools and that it has no tool that makes a
    bot. `bot/api/tasktool` words it for a cluster and a PC alike. The
    bot's own instructions are not touched. What a person wrote is given
    as values of a JSON object, on one line each, cut to 256 characters,
    and a value that reads as an address or an email is left out.
-6. **A PC's daemon takes the words with the tool list** (interface 12
+7. **A PC's daemon takes the words with the tool list** (interface 12
    release 0.27.0), from the desktop, which puts the list again where a
    name or a role changes.
-7. **No bot image changes.** The connector, the manager, the tool proxy's
+8. **No bot image changes.** The connector, the manager, the tool proxy's
    relay, the daemon and the apps carry the whole of it.
 
 ## Rejected alternatives

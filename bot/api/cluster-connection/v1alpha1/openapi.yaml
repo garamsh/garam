@@ -393,6 +393,12 @@ components:
               type: array
               description: Watched namespaces with no claim, or a claim naming another release (CLAIM-2).
               items: { type: string }
+            hub:
+              type: boolean
+              description: >-
+                True where the client serves the tool `hub` to every Bot it applied from a declaration, declared or not
+                (REP-17, release 0.19.0). A server reads a report without it as a client that serves it to the Bots that
+                declare it.
             trustPolicyAccess:
               enum: [none, read, write]
               description: >-

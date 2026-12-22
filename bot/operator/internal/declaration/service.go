@@ -49,6 +49,9 @@ type Config struct {
 	// TrustPolicyAccess is the right the chart gave the connector on the cluster's TrustPolicy: none,
 	// read or write (REP-13). Empty is none.
 	TrustPolicyAccess string
+	// ServesHub is true where the connector serves hub to every Bot it applied, which the report says
+	// (REP-17).
+	ServesHub bool
 	// RuntimeClass is the RuntimeClass the connector's workspaces run on, whose announced capabilities
 	// every report carries (REP-16). Empty is none: the report names none.
 	RuntimeClass string

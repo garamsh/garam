@@ -632,6 +632,88 @@ describe("a new task", () => {
     await waitFor(() => expect(body()).toBe("first\n[](node:made)\nlast"));
   });
 
+  it("is not made twice where the page was left before the answer", async () => {
+    const tasks = taskEnv();
+    // The answer never comes; the task is made all the same.
+    tasks.port.createTask.mockImplementationOnce(() => new Promise(() => {}));
+    await drafted(tasks);
+    await userEvent.type(field("task.title"), "Deploy");
+    await userEvent.click(button("task.send"));
+    await waitFor(() => expect(tasks.port.createTask).toHaveBeenCalled());
+    const kept = tasks.port.keepTaskDraft.mock.lastCall as unknown as [
+      TaskDraft,
+    ];
+    expect(kept[0].tried).toBeDefined();
+    cleanup();
+    // As a page loaded anew holds it: nothing is known to be on its way.
+    const lost = { ...kept[0], id: `${kept[0].id}-reloaded` };
+    const made = makeTask("made", { title: "Deploy", assignee: me });
+    made.last.at = Date.now();
+    const later = taskEnv({ drafts: [lost], tasks: [made] });
+    later.port.listPages.mockResolvedValue([
+      makePage("made", { parent: "pg", title: "Deploy" }),
+    ]);
+    show("first\n\nlast", later);
+    await waitFor(() => expect(body()).toBe("first\n[](node:made)\nlast"));
+    expect(screen.queryByText("task.writing")).toBeNull();
+    expect(later.port.createTask).not.toHaveBeenCalled();
+  });
+
+  it("is sent again where no task was made of it", async () => {
+    const draft: TaskDraft = {
+      id: "unanswered",
+      writer: "me team",
+      page: "pg",
+      after: { id: "gone", text: "", at: 1 },
+      title: "Deploy",
+      assignee: "me",
+      text: "",
+      buttons: [],
+      tried: Date.now(),
+    };
+    const tasks = taskEnv({ drafts: [draft] });
+    show("first\n\nlast", tasks);
+    await userEvent.click(await line(/Deploy/));
+    expect(screen.getByRole("alert")).toHaveTextContent("task.unsure");
+    expect(tasks.port.createTask).not.toHaveBeenCalled();
+    await userEvent.click(button("task.send"));
+    await waitFor(() => expect(body()).toBe("first\n[](node:made)\nlast"));
+    expect(tasks.port.createTask).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the window of a line pressed before its task is read", async () => {
+    let read = () => {};
+    const tasks = taskEnv({ tasks: [makeTask("t1")] });
+    const list = tasks.port.listPageTasks.getMockImplementation()!;
+    tasks.port.listPageTasks.mockImplementation(async () => {
+      await new Promise<void>((done) => (read = done));
+      return list();
+    });
+    show("[](node:t1)\n[A plain page](node:plain)", tasks);
+    await userEvent.click(button(/task\.untitled|untitled/));
+    expect(go).not.toHaveBeenCalled();
+    expect(shown()).toBeNull();
+    await waitFor(() => expect(tasks.port.listPageTasks).toHaveBeenCalled());
+    await act(async () => read());
+    expect(await screen.findByRole("dialog")).toBeVisible();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("goes to a plain page pressed before the tasks are read", async () => {
+    let read = () => {};
+    const tasks = taskEnv();
+    tasks.port.listPageTasks.mockImplementation(async () => {
+      await new Promise<void>((done) => (read = done));
+      return [];
+    });
+    show("[A plain page](node:plain)", tasks);
+    await userEvent.click(button(/A plain page/));
+    expect(go).not.toHaveBeenCalled();
+    await waitFor(() => expect(tasks.port.listPageTasks).toHaveBeenCalled());
+    await act(async () => read());
+    await waitFor(() => expect(go).toHaveBeenCalledWith("plain"));
+  });
+
   it("is not sent past its limits, and says why", async () => {
     const tasks = taskEnv();
     await drafted(tasks);

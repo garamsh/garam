@@ -50,6 +50,12 @@ describe("the tree of pages", () => {
     expect(row(/Beta/)).not.toHaveAttribute("aria-expanded");
   });
 
+  it("holds rows and their groups, with no list item between", () => {
+    tree({ current: "a1" });
+    expect(screen.getByRole("tree")).toContainElement(row(/Child/));
+    expect(screen.queryAllByRole("listitem")).toEqual([]);
+  });
+
   it("keeps the page open in sight by unfolding the pages above it", () => {
     tree({ current: "a1" });
     expect(row(/Alpha/)).toHaveAttribute("aria-expanded", "true");

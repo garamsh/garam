@@ -330,7 +330,7 @@ func TestSetAside_AFolderMadeAgainAfterItWasSetAsideIsRefusedAndKept(t *testing.
 			before, kept, logins := filesOf(t, folder), filesOf(t, aside), filesOf(t, p.cfg.Logins)
 
 			for range 2 {
-				require.Error(t, p.SetAside(t.Context(), "0a1b", folder, aside))
+				require.ErrorIs(t, p.SetAside(t.Context(), "0a1b", folder, aside), ErrLeftBehind)
 				assert.Equal(t, before, filesOf(t, folder))
 				assert.Equal(t, kept, filesOf(t, aside))
 			}
@@ -338,6 +338,26 @@ func TestSetAside_AFolderMadeAgainAfterItWasSetAsideIsRefusedAndKept(t *testing.
 			delete(got, "claude-code/0a1b.used")
 			delete(logins, "claude-code/0a1b.used")
 			assert.Equal(t, logins, got)
+		})
+	}
+}
+
+func TestSetAside_AnAccountsEmptyLoginFolderIsNoSignThatItWasSetAside(t *testing.T) {
+	requireSandbox(t)
+	for name, below := range map[string]string{"empty": "", "with the empty folder of a login": "login"} {
+		t.Run(name, func(t *testing.T) {
+			o := anOwner(t)
+			p := newTestProvider(t, loginsConfig(t, o))
+			state := filepath.Dir(p.cfg.StateDir)
+			folder, aside := filepath.Join(state, "claude-accounts", "0a1b"), filepath.Join(state, "set-aside", "0a1b")
+			aClaudeFolder(t, o, folder)
+			place := filepath.Join(p.cfg.Logins, ClaudeHarness, "0a1b")
+			require.NoError(t, os.MkdirAll(filepath.Join(place, below), 0o700))
+			login := filesOf(t, folder)[".credentials.json"]
+
+			require.NoError(t, p.SetAside(t.Context(), "0a1b", folder, aside))
+			assert.Equal(t, map[string]string{"login/.credentials.json": login}, filesOf(t, place))
+			assert.Equal(t, "one", filesOf(t, aside)["projects/-workspace-tasks-1/s.jsonl"])
 		})
 	}
 }
@@ -351,7 +371,7 @@ func TestSetAside_ALoginMadeAgainBesideTheAccountsStaysWhereItIs(t *testing.T) {
 	require.NoError(t, p.SetAside(t.Context(), "0a1b", folder, aside))
 	writeFiles(t, folder, map[string]string{".credentials.json": "newer"})
 
-	require.ErrorContains(t, p.SetAside(t.Context(), "0a1b", folder, aside), "beside the account's login folder")
+	require.ErrorIs(t, p.SetAside(t.Context(), "0a1b", folder, aside), ErrLeftBehind)
 	assert.Equal(t, map[string]string{".credentials.json": "newer"}, filesOf(t, folder))
 	assert.Equal(t, map[string]string{"login/.credentials.json": "older"}, filesOf(t, filepath.Join(p.cfg.Logins, ClaudeHarness, "0a1b")))
 }
@@ -447,4 +467,46 @@ func TestCopyRecords_TakesOnlyTheRecordsThatWereFoundAndWaitsForAStart(t *testin
 	}
 	start.Unlock()
 	require.NoError(t, <-done)
+}
+
+// TestSetAside_WaitsForTheWorkspacesOfBeforeOnTheFolder runs one as a place without login folders does,
+// by another provider, as a daemon that was not stopped well leaves one.
+func TestSetAside_WaitsForTheWorkspacesOfBeforeOnTheFolder(t *testing.T) {
+	requireSandbox(t)
+	o := anOwner(t)
+	p := newTestProvider(t, loginsConfig(t, o))
+	state := filepath.Dir(p.cfg.StateDir)
+	folder, aside := filepath.Join(state, "claude accounts", "0a1b"), filepath.Join(state, "set-aside", "0a1b")
+	aClaudeFolder(t, o, folder)
+	old := testConfig(t)
+	old.ClaudeAccounts = filepath.Dir(folder)
+	earlier := newTestProvider(t, old)
+	running(t, earlier, "w", engineSpec(ClaudeHarness, "0a1b"))
+	before := filesOf(t, folder)
+
+	require.ErrorIs(t, p.SetAside(t.Context(), "0a1b", folder, aside), ErrShown)
+	assert.Equal(t, before, filesOf(t, folder))
+	require.NoDirExists(t, aside)
+	require.NoError(t, Shown(ClaudeHarness, filepath.Join(o.dir, ".claude")), "a folder no workspace is on")
+
+	// The folder named through a link to one it lies in, as where /home is a link to /var/home.
+	linked := filepath.Join(t.TempDir(), "home")
+	require.NoError(t, os.Symlink(state, linked))
+	through := filepath.Join(linked, "claude accounts", "0a1b")
+	require.ErrorIs(t, Shown(ClaudeHarness, through), ErrShown)
+	require.ErrorIs(t, p.SetAside(t.Context(), "0a1b", through, filepath.Join(linked, "set-aside", "0a1b")), ErrShown)
+	assert.Equal(t, before, filesOf(t, folder))
+
+	// Cut short, the folder has another name, and the workspace goes on writing in it.
+	moving := filepath.Join(p.cfg.Logins, movingFolder, "0a1b", "login")
+	require.NoError(t, os.MkdirAll(filepath.Dir(moving), 0o700))
+	require.NoError(t, os.Rename(folder, moving))
+	require.ErrorIs(t, p.SetAside(t.Context(), "0a1b", folder, aside), ErrShown)
+	require.NoError(t, os.Rename(moving, folder))
+
+	_, err := earlier.Stop(t.Context(), "w", time.Second)
+	require.NoError(t, err)
+	waitPhase(t, earlier, "w", v1alpha1.PhaseStopped)
+	require.NoError(t, p.SetAside(t.Context(), "0a1b", folder, aside))
+	assert.Equal(t, "one", filesOf(t, aside)["projects/-workspace-tasks-1/s.jsonl"])
 }

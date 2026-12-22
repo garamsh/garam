@@ -257,6 +257,16 @@ describe("the lines of other kinds", () => {
   });
 });
 
+describe("a file line of an older body", () => {
+  it("is drawn as a file's card, with nothing to take", () => {
+    body([p("f", "", { type: "file", file: { name: "old.pdf" } })]);
+
+    const card = screen.getByRole("figure", { name: "old.pdf" });
+    expect(card).toHaveTextContent("old.pdf");
+    expect(within(card).queryByRole("button")).toBeNull();
+  });
+});
+
 describe("a line's handle", () => {
   it("moves a line down from its menu, and offers no move up for the first", async () => {
     const { a } = body([p("a", "one"), p("b", "two")]);

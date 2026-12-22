@@ -8,7 +8,7 @@ const MOST = 5 * 1024 * 1024;
 
 // A row's height before one is measured, and how many are drawn past
 // each edge of those in sight.
-const ROW = 36;
+const ROW = 33;
 const PAST = 10;
 const SIGHT = 640;
 
@@ -59,7 +59,8 @@ export function Csv({ file, port, large, fail }: FileViewProps) {
   const [head = [], ...body] = rows;
   const first = Math.max(0, Math.floor(top / height) - PAST);
   const shown = body.slice(first, first + Math.ceil(sight / height) + 2 * PAST);
-  const cell = "w-40 truncate px-3 text-left whitespace-nowrap";
+  // Drawn as the table of a page is (collection/table-view.tsx).
+  const cell = "h-8 w-40 truncate px-1.5 text-left whitespace-nowrap";
   const cells = Array.from({ length: columns }, (_, i) => i);
   // Holds the place of the rows not drawn.
   const gap = (count: number) =>
@@ -78,19 +79,24 @@ export function Csv({ file, port, large, fail }: FileViewProps) {
           setTop(e.currentTarget.scrollTop);
           setSight(e.currentTarget.clientHeight || SIGHT);
         }}
-        className={cn(
-          "overflow-auto rounded-md border border-border",
-          large ? "max-h-[70vh]" : "max-h-80",
-        )}
+        className={cn("overflow-auto", large ? "max-h-[70vh]" : "max-h-80")}
       >
         <table
           aria-rowcount={rows.length}
           className="w-max min-w-full table-fixed border-collapse text-sm"
         >
-          <thead className="sticky top-0 bg-muted">
-            <tr className="h-row">
+          <thead
+            className={cn(
+              "sticky top-0",
+              large ? "bg-popover" : "bg-background",
+            )}
+          >
+            <tr className="border-b border-border/70">
               {cells.map((i) => (
-                <th key={i} className={cn(cell, "font-semibold")}>
+                <th
+                  key={i}
+                  className={cn(cell, "font-normal text-muted-foreground")}
+                >
                   {head[i]}
                 </th>
               ))}
@@ -109,7 +115,7 @@ export function Csv({ file, port, large, fail }: FileViewProps) {
                       }
                     : undefined
                 }
-                className="h-row border-t border-border"
+                className="border-b border-border/50"
               >
                 {cells.map((i) => (
                   <td key={i} className={cell}>

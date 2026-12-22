@@ -123,7 +123,7 @@ describe("csv", () => {
     expect(within(table).queryByText("row4999")).toBeNull();
     expect(within(table).getAllByRole("row").length).toBeLessThan(100);
     const region = screen.getByRole("region", { name: "a.csv" });
-    Object.defineProperty(region, "scrollTop", { value: 4999 * 36 });
+    Object.defineProperty(region, "scrollTop", { value: 4999 * 33 });
     fireEvent.scroll(region);
     expect(within(table).getByText("row4999")).toBeVisible();
     expect(within(table).queryByText("row0")).toBeNull();

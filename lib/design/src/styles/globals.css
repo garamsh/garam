@@ -336,6 +336,14 @@
   background-color: oklch(0 0 0 / 60%);
 }
 
+/* A window of Cowork only tints the page, which stays sharp and read:
+   a tenth of black in either theme. */
+[data-slot="dialog-overlay"].flat-shade,
+[data-slot="sheet-overlay"].flat-shade {
+  background-color: oklch(0 0 0 / 10%);
+  backdrop-filter: none;
+}
+
 /* Table density, for every table the CLI's primitive renders: 13px
    text in tabular figures, and 36px rows. */
 [data-slot="table"] {

@@ -42,6 +42,18 @@ describe("a file's line", () => {
     expect(await screen.findByText("contents of a.thing")).toBeVisible();
   });
 
+  it("opens large over a shade that leaves the page sharp", async () => {
+    const { port } = memoryFiles();
+    mount(<FileLine file={file()} port={port} />, {
+      renderers: [drawing(["x/thing"])],
+    });
+    await userEvent.click(openButton()!);
+
+    expect(document.querySelector('[data-slot="dialog-overlay"]')).toHaveClass(
+      "flat-shade",
+    );
+  });
+
   it("draws nothing of a picture where the table has no entry for one", async () => {
     const { port } = memoryFiles();
     mount(<FileLine file={file({ type: "image/png" })} port={port} />, {

@@ -57,6 +57,40 @@ function View({ renderer, ...props }: FileViewProps & { renderer: Renderer }) {
   return Loaded ? <Loaded {...props} /> : null;
 }
 
+// The card a file is drawn in: its name, what is said of it, and what
+// is done with it over its contents.
+export function FileCard({
+  name,
+  said,
+  tools,
+  children,
+}: {
+  name: string;
+  said?: string;
+  tools?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <figure
+      aria-label={name}
+      className="my-1 flex min-w-0 flex-col gap-2 rounded-lg border border-border p-2"
+    >
+      <figcaption className="flex min-h-7 min-w-0 items-center gap-2 text-sm">
+        <FileIcon
+          aria-hidden
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+        <span className="truncate">{name}</span>
+        {said && (
+          <span className="shrink-0 text-xs text-muted-foreground">{said}</span>
+        )}
+        {tools && <span className="ml-auto flex shrink-0">{tools}</span>}
+      </figcaption>
+      {children}
+    </figure>
+  );
+}
+
 // A file's name and size, what is done with it, and its contents where a
 // renderer draws them. Where none does or it fails, the first two are
 // all there is: a file to download.
@@ -83,20 +117,11 @@ function Drawn({ file, port }: { file: FileAbout; port: FilePort }) {
     port.download(file.page).catch(() => setUnsaved(true));
   };
   return (
-    <figure
-      aria-label={file.name}
-      className="my-1 flex min-w-0 flex-col gap-2 rounded-lg border border-border p-2"
-    >
-      <figcaption className="flex min-w-0 items-center gap-2 text-sm">
-        <FileIcon
-          aria-hidden
-          className="size-4 shrink-0 text-muted-foreground"
-        />
-        <span className="truncate">{file.name}</span>
-        <span className="shrink-0 text-xs text-muted-foreground">
-          {sizeOf(file.size)}
-        </span>
-        <span className="ml-auto flex shrink-0">
+    <FileCard
+      name={file.name}
+      said={sizeOf(file.size)}
+      tools={
+        <>
           {renderer && <LargeView name={file.name}>{view(true)}</LargeView>}
           <Button
             variant="ghost"
@@ -108,15 +133,16 @@ function Drawn({ file, port }: { file: FileAbout; port: FilePort }) {
           >
             <DownloadIcon />
           </Button>
-        </span>
-      </figcaption>
+        </>
+      }
+    >
       {unsaved && (
         <p role="alert" className="text-xs text-destructive">
           {t("file.notDownloaded")}
         </p>
       )}
       {view(false)}
-    </figure>
+    </FileCard>
   );
 }
 

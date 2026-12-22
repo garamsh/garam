@@ -34,3 +34,6 @@ const HIDDEN = {
 
 export const reveal = (design: Design, group: keyof typeof HIDDEN) =>
   design.chrome === "always" ? "opacity-70" : HIDDEN[group];
+
+// The shade behind a window of Cowork (globals.css).
+export const FLAT_SHADE = "flat-shade";

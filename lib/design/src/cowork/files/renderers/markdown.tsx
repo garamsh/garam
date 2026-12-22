@@ -87,7 +87,8 @@ export function Markdown({ file, port, large, fail }: FileViewProps) {
         aria-label={file.name}
         role="document"
         className={cn(
-          "overflow-auto rounded-md bg-muted/50 p-3 [&_a]:underline [&_code]:font-mono",
+          // The first line is the file's top: a heading has no space over it.
+          "overflow-auto rounded-md bg-muted/50 p-3 *:first:mt-0 [&_a]:underline [&_code]:font-mono",
           large ? "max-h-[70vh]" : "max-h-80",
         )}
       >

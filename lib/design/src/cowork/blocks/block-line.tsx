@@ -1,4 +1,4 @@
-import { FileIcon, FileTextIcon, LockIcon } from "lucide-react";
+import { FileTextIcon, LockIcon } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 
 import { cn } from "../../lib/utils";
@@ -8,7 +8,7 @@ import { safeHref } from "../editor/caret";
 import { Editable } from "../editor/editable";
 import { pageOf } from "../editor/inline";
 import { useEnv, useName } from "../env/env";
-import { FileLine } from "../files/file-line";
+import { FileCard, FileLine } from "../files/file-line";
 import type { FileAbout } from "../files/port";
 import { Canvas } from "../media/media";
 import type { Block } from "../port/model";
@@ -116,17 +116,14 @@ export function BlockLine({
         set={(strokes) => patch({ strokes })}
       />
     );
+  // A file line of an older body: a name, with nothing kept to draw or
+  // take.
   if (b.type === "file")
     return (
-      <p className="flex items-center gap-2 py-1 text-page">
-        <FileIcon aria-hidden className="size-4 text-muted-foreground" />
-        {b.file?.name}
-        {b.file?.onPC && (
-          <span className="text-xs text-muted-foreground">
-            {t("file.onPC")}
-          </span>
-        )}
-      </p>
+      <FileCard
+        name={b.file?.name ?? ""}
+        said={b.file?.onPC ? t("file.onPC") : undefined}
+      />
     );
   if (b.type === "table" && b.rows?.length) {
     const [head, ...rows] = b.rows;

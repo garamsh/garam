@@ -9,6 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "../../ui/dialog";
+import { FLAT_SHADE } from "../env/design";
 import { useT } from "../env/env";
 import { Shut } from "../page/shut";
 
@@ -37,6 +38,7 @@ export function LargeView({
       </DialogTrigger>
       <DialogContent
         showCloseButton={false}
+        overlayClassName={FLAT_SHADE}
         className="max-h-[90vh] grid-cols-1 overflow-auto sm:max-w-5xl"
       >
         <DialogTitle className="truncate pr-10">{name}</DialogTitle>

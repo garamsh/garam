@@ -146,10 +146,6 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.export.markdown": "Markdown (.md)",
   "cowork.export.pdf": "PDF",
   "cowork.export.html": "HTML",
-  "cowork.comments": "댓글",
-  "cowork.commentsNone": "아직 댓글이 없습니다.",
-  "cowork.commentOn": "{name}에 댓글 달기",
-  "cowork.comment": "댓글 달기",
   "cowork.ask": "봇에게 묻기",
   "cowork.askTitle": "{name}에 대해 봇에게 묻기",
   "cowork.askNote": "페이지가 봇과의 채팅에 Markdown 파일로 붙어 갑니다.",
@@ -172,4 +168,13 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.damaged": "열지 못한 노트가 있습니다: {reason}",
   "cowork.onlyYou": "나만",
   "cowork.youAnd": "나 외 {n}명",
+  "cowork.earlierComments": "이전 댓글은 공유되지 않음",
+  "cowork.copyUnread": "공유 사본의 댓글을 읽지 못했습니다.",
+  "cowork.ownUnread": "이 PC의 댓글을 읽지 못했습니다.",
+  "cowork.forgetShare": "공유 표시 잊기",
+  "cowork.forgetShareNote":
+    "이 PC에서 공유했다는 표시만 지웁니다. 페이지와 이 PC의 댓글은 남고, 페이지는 공유되지 않은 개인 페이지가 됩니다. 사본에서 아직 읽어 오지 않은 댓글은 가져오지 않습니다. 다른 계정으로 공유했다면 잊지 말고, 그 계정으로 로그인해 공유를 끝내세요. 잊으면 그 공유는 계속됩니다.",
+  "cowork.setAsideComments": "옮기고 새로 시작",
+  "cowork.setAsideCommentsNote":
+    "열리지 않는 댓글 파일을 지우지 않고 다른 이름으로 옮긴 뒤 새로 시작합니다. 그 파일의 댓글은 화면에 보이지 않게 됩니다. 페이지 본문, 공유 상태, 공유 사본의 댓글은 그대로입니다.",
 };

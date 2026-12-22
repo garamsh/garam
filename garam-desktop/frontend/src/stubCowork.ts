@@ -327,7 +327,6 @@ export function fakeCowork(
         recipients: [
           { id: "grn:acme/iam/user/bob", name: "Bob", bot: false, org: "acme" },
         ],
-        comments: [],
         shared: false,
         bytes: 0,
         limit: 100 << 20,
@@ -370,6 +369,9 @@ export function fakeCowork(
     >(),
     sharings: new Map<string, PageSharing>(),
     sharing: async (id: string) => ({ ...sharingOf(id) }),
+    ...(storage === "pc" && {
+      shared: async (id: string) => !!sharingOf(id).shared,
+    }),
     setShares: async (
       id: string,
       shares: Parameters<CoworkSpace["setShares"]>[1],
@@ -386,21 +388,6 @@ export function fakeCowork(
         at: "2026-12-14T09:00:00Z",
       }));
       s.shared = storage === "pc" && shares.length > 0;
-      return { ...s };
-    },
-    comment: async (id: string, body: string) => {
-      const s = sharingOf(id);
-      s.comments = [
-        ...(s.comments ?? []),
-        {
-          id: `c-${(s.comments ?? []).length + 1}`,
-          author: me,
-          name: named(me).name,
-          bot: false,
-          body,
-          at: "2026-12-14T09:05:00Z",
-        },
-      ];
       return { ...s };
     },
     ...(storage === "server"

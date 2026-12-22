@@ -21,6 +21,9 @@ export const inboxEn = {
   "inbox.reasonAssigned": "Assigned",
   "inbox.reasonReview": "Review",
   "inbox.reasonDone": "Done",
+  "inbox.pageUnopened": "The page could not be opened: {reason}",
+  "inbox.sharedElsewhere":
+    "A page shared with you cannot be opened in this app.",
   "inbox.needs": "Needs you",
   "inbox.earlier": "Earlier",
   "inbox.unread": "Unread",

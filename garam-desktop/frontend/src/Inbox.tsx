@@ -272,7 +272,7 @@ export function Inbox({
   cowork?: CoworkCore;
   // Who is signed in.
   account?: string;
-  openCowork?: (space: string, page: string) => void;
+  openCowork?: (space: string, page: string, comment?: string) => void;
   // Opens an address outside the app.
   openLink?: (url: string) => void;
   // Reads the newest page of the mail the organizations sent to every
@@ -349,6 +349,17 @@ export function Inbox({
   const [selected, setSelected] = useState<string>();
   const [others, setOthers] = useState(false);
   const [markFailure, setMarkFailure] = useState<string>();
+
+  // Why the notice of a comment last pressed opened no page.
+  const [unopened, setUnopened] = useState<string>();
+  const pressed = useRef("");
+  // An answer that comes once the Inbox is left moves no screen.
+  useEffect(
+    () => () => {
+      pressed.current = "";
+    },
+    [],
+  );
 
   const threads = useMemo(() => threadsOf(mails ?? [], box), [mails, box]);
   const notices: Notice[] = mine
@@ -503,6 +514,7 @@ export function Inbox({
   }, [selected, composing]);
 
   const open = (key: string, pointer: boolean) => {
+    pressed.current = key;
     setByPointer(pointer);
     opened.current = true;
     setComposing(false);
@@ -523,8 +535,28 @@ export function Inbox({
         setMarkFailure(t("inbox.markFailed", { reason: message(error) })),
     );
   };
+  // Opens the page at the conversation a comment's notice names, once
+  // the page is read: permission is asked at each read (ADR-0379
+  // decision 8).
+  const openConversation = (one: Notice) => {
+    pressed.current = noticeKey(one);
+    setUnopened(undefined);
+    if (!("cowork" in one) || !cowork || !openCowork) return;
+    const { org = "", page, thread } = one.cowork;
+    if (!page || !thread) return;
+    answeredInTime(cowork.coworkSpace(org).pages.get(page)).then(
+      () => {
+        if (pressed.current === noticeKey(one)) openCowork(org, page, thread);
+      },
+      (error: unknown) => {
+        if (pressed.current === noticeKey(one))
+          setUnopened(t("inbox.pageUnopened", { reason: message(error, t) }));
+      },
+    );
+  };
   const openNotice = (one: Notice, pointer: boolean) => {
     open(noticeKey(one), pointer);
+    openConversation(one);
     if (!("cowork" in one) || one.cowork.read || !calls) return;
     answeredInTime(
       calls.readNotice(!!one.cowork.fromServer, one.cowork.id),
@@ -1016,15 +1048,27 @@ export function Inbox({
                       variant="outline"
                       size="sm"
                       className="self-start"
-                      onClick={() =>
-                        openCowork(
-                          notice.cowork.org ?? "",
-                          notice.cowork.page ?? "",
-                        )
-                      }
+                      onClick={() => {
+                        if (notice.cowork.thread) openConversation(notice);
+                        else
+                          openCowork(
+                            notice.cowork.org ?? "",
+                            notice.cowork.page ?? "",
+                          );
+                      }}
                     >
                       {t("inbox.openInCowork")}
                     </Button>
+                  )}
+                  {notice.cowork.share && (
+                    <p className="text-sm text-muted-foreground">
+                      {t("inbox.sharedElsewhere")}
+                    </p>
+                  )}
+                  {unopened && (
+                    <p role="alert" className="text-xs text-danger">
+                      {unopened}
+                    </p>
                   )}
                 </>
               )}

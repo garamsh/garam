@@ -23,6 +23,7 @@ import {
   type Sheet,
   type StoredPage,
 } from "./cowork";
+import { answeredInTime } from "./tasks";
 
 // The shared screens' one door to a space's pages (ADR-0370), over the
 // core's bindings.
@@ -111,6 +112,9 @@ const valuesOf = (stored: StoredPage): Record<string, Value> =>
 // search for a page leave out.
 export const isTask = (page: Pick<Page, "values">) => !!page.values.assignee;
 
+// How often an organization's open page is asked for new comments.
+export const COMMENTS_POLL = 15_000;
+
 // The pages that are neither a task nor under one.
 export const withoutTasks = (pages: Page[]) => {
   const under = new Map(pages.map((page) => [page.id, page]));
@@ -130,6 +134,9 @@ export interface Port extends CoworkPort {
   page: (stored: StoredPage) => Page;
   findPages: (query: string) => Promise<Named[]>;
   findPeople: (query: string) => Promise<Named[]>;
+  // Whether the last share of the page made a copy that was not given
+  // the comments this PC holds; it is said once.
+  tookEarlier: (id: string) => boolean;
 }
 
 export function coworkPort(
@@ -139,6 +146,7 @@ export function coworkPort(
   titleOf: (id: string) => string,
 ): Port {
   const held = new Map<string, StoredPage>();
+  const earlier = new Set<string>();
   // The lines of each body read or written, with the text they are of.
   const bodies = new Map<string, { text: string; blocks: Block[] }>();
   const moments = new Map<string, Map<number, number>>();
@@ -193,6 +201,7 @@ export function coworkPort(
       collection,
       ...choice,
       order: stored.order,
+      ...(stored.commentsState && { commentsState: stored.commentsState }),
       by: stored.editor,
       at: Date.parse(stored.changedAt),
       trashed: !!stored.trashedAt,
@@ -219,13 +228,21 @@ export function coworkPort(
   const gone = (error: unknown) =>
     [403, 404].includes((error as { status?: number }).status ?? 0);
 
-  const getPage = async (id: string) => {
-    const stored = await call(cowork.pages.get(id)).catch((e: unknown) => {
+  // The revision of the comments each page was last given out with.
+  const given = new Map<string, number | undefined>();
+
+  const fetched = async (id: string, asked: Promise<StoredPage>) => {
+    const stored = await call(asked).catch((e: unknown) => {
       if (gone(e)) forget(id);
       throw e;
     });
     // A page read whole with no body has an empty one.
     return keep({ ...stored, body: stored.body ?? "" });
+  };
+  const getPage = async (id: string) => {
+    const page = await fetched(id, cowork.pages.get(id));
+    given.set(id, page.commentsState?.revision);
+    return page;
   };
 
   const all = async (trashed = false) => {
@@ -341,14 +358,52 @@ export function coworkPort(
     movePage: async (id, parent, after) => {
       keep(await call(cowork.pages.move(id, parent ?? "", after ?? "")));
     },
-    openLive: (id, onChange, onLost) => ({
-      close: cowork.pages.watch(id, () => {
-        getPage(id).then(onChange, (e: Error) => {
-          // A read that only failed is read again at the next change.
-          if (gone(e)) onLost?.(e);
-        });
-      }),
-    }),
+    openLive: (id, onChange, onLost) => {
+      const lost = (e: Error) => {
+        // A read that only failed is read again at the next change.
+        if (gone(e)) onLost?.(e);
+      };
+      // What the screen was last told, which a list read in between does
+      // not move.
+      let told = given.get(id);
+      const tell = (page: Page) => {
+        told = page.commentsState?.revision;
+        onChange(page);
+      };
+      const stop = cowork.pages.watch(id, () => {
+        getPage(id).then(tell, lost);
+      });
+      // The live document of an organization's page does not tell of a
+      // comment, which moves the page's revision and nothing else. The
+      // next read is asked once the one before it is over.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let closed = false;
+      const poll = () => {
+        timer = setTimeout(() => {
+          fetched(id, answeredInTime(cowork.pages.get(id)))
+            .then(
+              (page) => {
+                if (!closed && page.commentsState?.revision !== told)
+                  tell(page);
+              },
+              (e: Error) => {
+                if (!closed) lost(e);
+              },
+            )
+            .finally(() => {
+              if (!closed) poll();
+            });
+        }, COMMENTS_POLL);
+      };
+      if (cowork.storage === "server") poll();
+      return {
+        close: () => {
+          closed = true;
+          clearTimeout(timer);
+          stop();
+        },
+      };
+    },
     queryView: async (id, view) =>
       // The core answers a calendar every page inside, so the days it
       // shows are not asked for.
@@ -370,8 +425,9 @@ export function coworkPort(
         role: s.role as Role,
       }));
     },
+    tookEarlier: (id) => earlier.delete(id),
     setShares: async (id, shares) => {
-      await call(
+      const sharing = await call(
         cowork.setShares(
           id,
           // Each role goes as it came: one left alone stays what it was.
@@ -381,6 +437,7 @@ export function coworkPort(
           })),
         ),
       );
+      if (sharing.earlierComments) earlier.add(id);
     },
     listVersions: async (id) => {
       const kept = await call(cowork.pages.versions(id));

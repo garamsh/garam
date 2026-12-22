@@ -23,6 +23,8 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.reasonAssigned": "담당 지정",
   "inbox.reasonReview": "리뷰",
   "inbox.reasonDone": "완료",
+  "inbox.pageUnopened": "페이지를 열 수 없습니다: {reason}",
+  "inbox.sharedElsewhere": "공유받은 페이지는 이 앱에서 열 수 없습니다.",
   "inbox.needs": "확인 필요",
   "inbox.earlier": "이전",
   "inbox.unread": "읽지 않음",

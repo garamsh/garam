@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,10 +10,10 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
-import type { CoworkCore } from "./cowork";
+import { type CoworkCore, NodeType } from "./cowork";
 import { Inbox } from "./Inbox";
 import { stubCore } from "./stubCore";
-import { fakeCowork } from "./stubCowork";
+import { coworkNode, fakeCowork } from "./stubCowork";
 import { TASK_WAIT, type TaskCalls, taskCalls } from "./tasks";
 
 afterEach(() => {
@@ -65,12 +66,15 @@ const calls = (over: Partial<TaskCalls>): TaskCalls => ({
 const show = (
   over: Partial<TaskCalls>,
   openCowork: (space: string, page: string) => void = () => {},
+  space = fakeCowork([coworkNode("Plan", NodeType.NodePage)]),
 ) => {
   const cowork: CoworkCore = {
-    coworkSpace: () => fakeCowork([]),
+    coworkSpace: () => space,
     tasks: calls(over),
   };
-  render(<Inbox core={stubCore({})} cowork={cowork} openCowork={openCowork} />);
+  return render(
+    <Inbox core={stubCore({})} cowork={cowork} openCowork={openCowork} />,
+  );
 };
 
 const rowOf = async (name: RegExp) =>
@@ -302,4 +306,81 @@ test("keeps a task open over a read the organizations did not answer", async () 
   );
 
   expect(screen.getByRole("heading", { name: "Pick a day" })).toBeDefined();
+});
+
+const commentNotice = (over: object) => ({
+  id: "c1",
+  page: "n-Plan",
+  title: "Launch plan",
+  comment: "m2",
+  thread: "m1",
+  kind: "mentioned",
+  by: bot,
+  at: "2026-12-22T09:00:00Z",
+  read: false,
+  ...over,
+});
+
+const pressNotice = async (
+  notice: object,
+  openCowork: (space: string, page: string, comment?: string) => void,
+  space?: ReturnType<typeof fakeCowork>,
+) => {
+  const screened = show(
+    {
+      notices: async () => ({
+        notices: [notice as never],
+        orgsUnread: false,
+      }),
+      readNotice: async () => {},
+    },
+    openCowork,
+    space,
+  );
+  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+  fireEvent.click(await rowOf(/Launch plan/));
+  return screened;
+};
+
+test.each([
+  ["mentioned", "Mention"],
+  ["replied", "Reply"],
+])("a comment notice says %s in its own word", async (kind, word) => {
+  await pressNotice(commentNotice({ org: "acme", kind }), () => {});
+
+  expect((await rowOf(/Launch plan/)).textContent?.includes(word)).toBeTruthy();
+});
+
+test("pressing a notice of a personal page's comment opens its conversation", async () => {
+  const openCowork = vi.fn();
+
+  await pressNotice(commentNotice({ kind: "replied" }), openCowork);
+
+  await waitFor(() =>
+    expect(openCowork).toHaveBeenCalledWith("", "n-Plan", "m1"),
+  );
+});
+
+test("a notice of a page that cannot be read says so and opens nothing", async () => {
+  const openCowork = vi.fn();
+
+  await pressNotice(commentNotice({ page: "n-gone" }), openCowork);
+
+  expect(await screen.findByText(/could not be opened/i)).toBeTruthy();
+  expect(openCowork).not.toHaveBeenCalled();
+});
+
+test("an answer that comes after the Inbox is left moves no screen", async () => {
+  const openCowork = vi.fn();
+  const space = fakeCowork([coworkNode("Plan", NodeType.NodePage)]);
+  const get = space.pages.get;
+  let answer = () => {};
+  space.pages.get = (id) =>
+    new Promise((done) => (answer = () => done(get(id))));
+  const screened = await pressNotice(commentNotice({}), openCowork, space);
+
+  screened.unmount();
+  await act(async () => answer());
+
+  expect(openCowork).not.toHaveBeenCalled();
 });

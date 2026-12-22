@@ -32,9 +32,9 @@ func sharesOf(drafts []document.ShareDraft) platformsdk.CoworkShareList {
 	return out
 }
 
-// orgSharing reads an organization's page's sharing and its comments
-// into what the page shows.
-func (c *Client) orgSharing(ctx context.Context, api *platformsdk.ClientWithResponses, org, id string, s platformsdk.CoworkSharing) (document.PageSharing, error) {
+// orgSharing reads an organization's page's sharing into what the page
+// shows.
+func (c *Client) orgSharing(s platformsdk.CoworkSharing) (document.PageSharing, error) {
 	var out document.PageSharing
 	if err := convert(s, &out); err != nil {
 		return document.PageSharing{}, err
@@ -42,22 +42,11 @@ func (c *Client) orgSharing(ctx context.Context, api *platformsdk.ClientWithResp
 	if s.Publication != nil {
 		out.PublicLink = c.publicLink(s.Publication.Token)
 	}
-	resp, err := api.ListCoworkCommentsWithResponse(ctx, org, id, nil)
-	if err != nil {
-		return document.PageSharing{}, errorx.Wrap(err, "read the comments", errorx.KindUnavailable)
-	}
-	var comments struct {
-		Comments []document.Comment `json:"comments"`
-	}
-	if err := decoded(resp.HTTPResponse, resp.Body, resp.JSON200, &comments); err != nil {
-		return document.PageSharing{}, err
-	}
-	out.Comments = comments.Comments
 	return out, nil
 }
 
 // OrgCoworkSharing reads who a page of the organization is shared with,
-// its public link and its comments.
+// and its public link.
 func (c *Client) OrgCoworkSharing(ctx context.Context, org, id string) (document.PageSharing, error) {
 	ctx, cancel := c.bounded(ctx)
 	defer cancel()
@@ -72,7 +61,7 @@ func (c *Client) OrgCoworkSharing(ctx context.Context, org, id string) (document
 	if resp.JSON200 == nil {
 		return document.PageSharing{}, refusal(resp.HTTPResponse, resp.Body)
 	}
-	return c.orgSharing(ctx, api, org, id, *resp.JSON200)
+	return c.orgSharing(*resp.JSON200)
 }
 
 // SetOrgCoworkShares sets who an organization's page is shared with.
@@ -90,7 +79,7 @@ func (c *Client) SetOrgCoworkShares(ctx context.Context, org, id string, shares 
 	if resp.JSON200 == nil {
 		return document.PageSharing{}, refusal(resp.HTTPResponse, resp.Body)
 	}
-	return c.orgSharing(ctx, api, org, id, *resp.JSON200)
+	return c.orgSharing(*resp.JSON200)
 }
 
 // PublishOrgCoworkNode publishes a page of the organization at a public
@@ -126,25 +115,6 @@ func (c *Client) UnpublishOrgCoworkNode(ctx context.Context, org, id string) (do
 		return document.PageSharing{}, errorx.Wrap(err, "unpublish the page", errorx.KindUnavailable)
 	}
 	if resp.StatusCode() != http.StatusNoContent {
-		return document.PageSharing{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	return c.OrgCoworkSharing(ctx, org, id)
-}
-
-// CommentOrgCoworkNode comments on a page of the organization as the
-// person, and answers its sharing.
-func (c *Client) CommentOrgCoworkNode(ctx context.Context, org, id, body string) (document.PageSharing, error) {
-	ctx, cancel := c.bounded(ctx)
-	defer cancel()
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return document.PageSharing{}, err
-	}
-	resp, err := api.CommentCoworkNodeWithResponse(ctx, org, id, platformsdk.CoworkCommentDraft{Body: body})
-	if err != nil {
-		return document.PageSharing{}, errorx.Wrap(err, "comment", errorx.KindUnavailable)
-	}
-	if resp.JSON201 == nil {
 		return document.PageSharing{}, refusal(resp.HTTPResponse, resp.Body)
 	}
 	return c.OrgCoworkSharing(ctx, org, id)
@@ -280,25 +250,6 @@ func (c *Client) SetSharedCopyShares(ctx context.Context, source string, shares 
 	}
 	var out document.SharedCopy
 	return out, decoded(resp.HTTPResponse, resp.Body, resp.JSON200, &out)
-}
-
-// CommentSharedCopy comments on the copy of the personal page source as
-// its owner.
-func (c *Client) CommentSharedCopy(ctx context.Context, source, body string) error {
-	ctx, cancel := c.bounded(ctx)
-	defer cancel()
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return err
-	}
-	resp, err := api.CommentCoworkCopyWithResponse(ctx, source, platformsdk.CoworkCommentDraft{Body: body})
-	if err != nil {
-		return errorx.Wrap(err, "comment", errorx.KindUnavailable)
-	}
-	if resp.JSON201 == nil {
-		return refusal(resp.HTTPResponse, resp.Body)
-	}
-	return nil
 }
 
 // CoworkRecipients reads who the person may share a personal page with:

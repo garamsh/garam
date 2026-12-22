@@ -12,6 +12,7 @@ import {
 import { Events } from "@wailsio/runtime";
 
 import { type LiveCalls, type LiveEditor, openLive } from "./liveEditor";
+import { type CommentCalls, commentCalls } from "./comments";
 import { type TaskCalls, taskCalls } from "./tasks";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type { Sheet } from "../bindings/github.com/garamsh/garam/lib/cowork";
@@ -49,7 +50,6 @@ export type PageSharing = document.PageSharing;
 export type PageShare = document.Share;
 export type ShareDraft = document.ShareDraft;
 export type ShareRecipient = document.Recipient;
-export type PageComment = document.Comment;
 export type ExportFile = document.ExportFile;
 export type StoredPage = document.CoworkPage;
 export type StoredVersion = document.CoworkPageVersion;
@@ -114,7 +114,13 @@ export interface CoworkSpace {
   // personal space has no publish.
   sharing: (id: string) => Promise<PageSharing>;
   setShares: (id: string, shares: ShareDraft[]) => Promise<PageSharing>;
-  comment: (id: string, body: string) => Promise<PageSharing>;
+  // Whether this PC's record says it shares a personal page, which is
+  // answered signed out and offline too.
+  shared?: (id: string) => Promise<boolean>;
+  // The ways out of a personal page's comments that cannot be read, each
+  // taken only once the person confirms it.
+  forgetShare?: (id: string) => Promise<void>;
+  setAsideComments?: (id: string) => Promise<void>;
   publish?: (id: string) => Promise<PageSharing>;
   unpublish?: (id: string) => Promise<PageSharing>;
   exportPage: (
@@ -169,7 +175,7 @@ export interface CoworkPages {
 const pagesOf = (space: string) => ({
   list: async (trashed: boolean) =>
     (await CoworkPageService.Pages(space, trashed)) ?? [],
-  get: async (id: string) => await CoworkPageService.Page(space, id),
+  get: (id: string) => CoworkPageService.Page(space, id),
   create: async (parent: string, after: string) =>
     await CoworkPageService.Create(space, parent, after),
   change: async (
@@ -272,8 +278,9 @@ const personal: CoworkSpace = {
   sharing: async (id) => await CoworkShareService.CoworkSharing(id),
   setShares: async (id, shares) =>
     await CoworkShareService.SetCoworkShares(id, shares),
-  comment: async (id, body) =>
-    await CoworkShareService.CommentCoworkPage(id, body),
+  shared: async (id) => await CoworkShareService.CoworkShared(id),
+  forgetShare: async (id) => await CoworkShareService.ForgetCoworkShare(id),
+  setAsideComments: commentCalls.setAside,
   exportPage: async (id, format) =>
     await CoworkShareService.ExportCoworkPage(id, format),
   askableBots,
@@ -366,7 +373,6 @@ const organization = (org: string): CoworkSpace => ({
   sharing: async (id) => await OrgCoworkService.Sharing(org, id),
   setShares: async (id, shares) =>
     await OrgCoworkService.SetShares(org, id, shares),
-  comment: async (id, body) => await OrgCoworkService.Comment(org, id, body),
   publish: async (id) => await OrgCoworkService.Publish(org, id),
   unpublish: async (id) => await OrgCoworkService.Unpublish(org, id),
   exportPage: async (id, format) =>
@@ -404,12 +410,14 @@ export const coworkCore: CoworkCore = {
   coworkSpace: (space: string): CoworkSpace =>
     space === "" ? personal : organization(space),
   tasks: taskCalls,
+  comments: commentCalls,
 };
 
 export interface CoworkCore {
   coworkSpace: (space: string) => CoworkSpace;
   // The tasks of the spaces; absent, the screens draw and offer none.
   tasks?: TaskCalls;
+  comments?: CommentCalls;
 }
 
 // The depth of a path: how many names it has.

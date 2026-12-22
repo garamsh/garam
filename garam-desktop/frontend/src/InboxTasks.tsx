@@ -223,7 +223,7 @@ export function TaskPane({
   task: document.Task;
   // Who is signed in; an organization's unsent words are kept by them.
   account?: string;
-  openCowork?: (space: string, page: string) => void;
+  openCowork?: (space: string, page: string, comment?: string) => void;
   openLink: (url: string) => void;
   changed: () => void;
 }) {

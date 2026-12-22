@@ -6,6 +6,7 @@ import { portFor } from "./Cowork";
 import type { CoworkCore } from "./cowork";
 import { useLanguage, useT } from "./i18n";
 import type { Word } from "./messages.en";
+import { useCommentEnv } from "./useCommentEnv";
 import { useTaskEnv } from "./useTaskEnv";
 
 // The person's own space is theirs: the core names its owner.
@@ -24,7 +25,7 @@ export function useTaskScreenEnv({
   space: string;
   // Who is signed in; an organization's unsent words are kept by them.
   account?: string;
-  openCowork?: (space: string, page: string) => void;
+  openCowork?: (space: string, page: string, comment?: string) => void;
   openLink: (url: string) => void;
 }): CoworkEnv {
   const t = useT();
@@ -56,12 +57,11 @@ export function useTaskScreenEnv({
   }, [cowork]);
   const open = useRef<(page: string) => void>(() => {});
   open.current = (page) => openCowork?.(space, page);
-  const tasks = useTaskEnv(
-    core,
-    space,
-    open,
-    portFor(core, space, account ?? "").getPage,
-  );
+  const pages = portFor(core, space, account ?? "");
+  const tasks = useTaskEnv(core, space, open, pages.getPage);
+  const openComment = useRef<(page: string, comment: string) => void>(() => {});
+  openComment.current = (page, comment) => openCowork?.(space, page, comment);
+  const comments = useCommentEnv(core, space, openComment, pages.roleOn!);
   return {
     openExternal: (url) => {
       if (/^(https?|mailto):/i.test(url)) openLink(url);
@@ -71,6 +71,7 @@ export function useTaskScreenEnv({
     viewer: space === "" ? OWNER : (people.find((one) => one.you)?.id ?? ""),
     signedIn: person ? { person, org: space } : undefined,
     tasks,
+    comments,
     people: people.map(({ id, name, bot }) => ({ id, name, bot })),
     teams: [],
   };

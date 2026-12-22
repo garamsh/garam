@@ -10,6 +10,7 @@ import { orgEn } from "./messages.org.en";
 import { shellEn } from "./messages.shell.en";
 import { storeEn } from "./messages.store.en";
 import { taskWordsEn } from "./messages.tasks.en";
+import { commentWordsEn } from "./messages.comments.en";
 
 // The app's words in English, the language every other is written from.
 // A key is where the word is used; {name} is filled in by the caller.
@@ -330,6 +331,7 @@ export const en = {
   ...coworkEn,
   ...prefixed("cowork.ui.", coworkWordsEn),
   ...prefixed("cowork.task.", taskWordsEn),
+  ...prefixed("cowork.", commentWordsEn),
 } as const;
 
 // A word of the app.

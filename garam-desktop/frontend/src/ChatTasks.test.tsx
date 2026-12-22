@@ -94,7 +94,12 @@ const made = (over: object = {}) =>
     ...over,
   }) as unknown as document.Task;
 
-const show = (space: string, over: Partial<TaskCalls>, pages = {}) => {
+const show = (
+  space: string,
+  over: Partial<TaskCalls>,
+  pages = {},
+  comments?: CoworkCore["comments"],
+) => {
   const calls: TaskCalls = {
     ...taskCalls,
     fromChat: async () => [],
@@ -112,6 +117,7 @@ const show = (space: string, over: Partial<TaskCalls>, pages = {}) => {
       ...pages,
     }),
     tasks: calls,
+    comments,
   };
   render(
     <ChatTasks
@@ -297,6 +303,37 @@ test.each([403, 404])(
     ).toBeDefined();
   },
 );
+
+test("a task's window takes a reply where the core keeps comments", async () => {
+  show(
+    "",
+    {
+      fromChat: async () => [made()],
+      task: async () => made(),
+      pageTasks: async () => [],
+      questions: async () => [],
+      reply: async () => "",
+      keepReply: async () => {},
+      dropReply: async () => {},
+    },
+    // The reply box is for someone who may comment on the task's page.
+    spacePages(async () => ({ ...page, role: "edit" })),
+    {
+      list: async () =>
+        ({ threads: [], comments: [], version: 1, revision: 0 }) as never,
+      add: vi.fn(),
+      change: vi.fn(),
+      remove: vi.fn(),
+      setAside: vi.fn(),
+    },
+  );
+
+  await openCard();
+
+  expect(
+    await screen.findByRole("textbox", { name: /comment|reply/i }),
+  ).toBeDefined();
+});
 
 const refusal = (status: number) => new Error("no", { cause: { status } });
 

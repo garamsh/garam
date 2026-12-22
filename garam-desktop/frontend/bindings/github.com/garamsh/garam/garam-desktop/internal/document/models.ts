@@ -539,8 +539,8 @@ export interface NodeVersion {
 }
 
 /**
- * PageSharing is who a page is shared with, who it may be shared with
- * and what is said about it. PublicLink is where an organization's
+ * PageSharing is who a page is shared with and who it may be shared
+ * with. PublicLink is where an organization's
  * published page is read, empty where it is not published. Shared says
  * a personal page keeps a copy on the platform, SyncedAt when this PC
  * last brought it in step, and Bytes of Limit what the person's copies
@@ -549,7 +549,6 @@ export interface NodeVersion {
 export interface PageSharing {
     "shares": Share[] | null;
     "recipients": Recipient[] | null;
-    "comments": Comment[] | null;
     "publicLink"?: string;
     "shared": boolean;
     "syncedAt"?: string | null;
@@ -910,6 +909,19 @@ export interface TaskNotice {
      */
     "fromServer"?: boolean;
     "page"?: string;
+
+    /**
+     * Share is set in Page's place on one of a page shared with the
+     * person.
+     */
+    "share"?: string;
+
+    /**
+     * Comment and Thread are set on one a comment tells (ADR-0379
+     * decision 8): the comment and its conversation.
+     */
+    "comment"?: string;
+    "thread"?: string;
     "title": string;
     "kind": string;
     "by": TaskPerson;

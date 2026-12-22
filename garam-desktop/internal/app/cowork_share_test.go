@@ -150,8 +150,6 @@ func (p *platformCopies) SetSharedCopyShares(_ context.Context, source string, s
 	return p.copyOf(source, p.copies[source]), nil
 }
 
-func (p *platformCopies) CommentSharedCopy(context.Context, string, string) error { return nil }
-
 func (p *platformCopies) Who(context.Context) (account.Person, error) {
 	return p.who, nil
 }

@@ -41,7 +41,7 @@ export interface ChatTasksProps {
   // The organization whose chat it is, empty for the person's own.
   space: string;
   account?: string;
-  openCowork?: (space: string, page: string) => void;
+  openCowork?: (space: string, page: string, comment?: string) => void;
   openLink: (url: string) => void;
 }
 

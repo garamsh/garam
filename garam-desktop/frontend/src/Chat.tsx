@@ -73,7 +73,7 @@ export function Chat({
   cowork?: CoworkCore;
   // Who is signed in.
   account?: string;
-  openCowork?: (space: string, page: string) => void;
+  openCowork?: (space: string, page: string, comment?: string) => void;
   openLink?: (url: string) => void;
   // The organization whose chat this is: its id, its name and the bots
   // of this PC it chats with, by id.

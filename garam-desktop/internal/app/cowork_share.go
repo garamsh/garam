@@ -326,8 +326,8 @@ func (s *CoworkShareService) change(ctx context.Context, n document.Node, shares
 // admit readies the copy for shares. Where they give it to someone who
 // does not read it now, the page as it stands is put there first,
 // taking in what was written there, so that the new reader gets nothing
-// since deleted here. Taking someone off or changing a role waits for no
-// body. The page is held.
+// since deleted here. Taking someone off or changing a role waits for
+// no body. The page is held.
 func (s *CoworkShareService) admit(ctx context.Context, id string, state document.ShareState, shares []document.ShareDraft) error {
 	c, err := s.copies.SharedCopy(ctx, id)
 	if err != nil {

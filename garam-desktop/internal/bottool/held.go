@@ -124,11 +124,11 @@ var (
 	// good could not be kept.
 	ErrHeldNotAllowed = errorx.NewWithCode(errorx.KindUnavailable, "held_task.not_allowed",
 		"the task was sent, but it could not be kept that it is always allowed", nil)
-	// What a bot is told that calls again for a task the owner approved.
-	errTaskRunning = errorx.New(errorx.KindFailedPrecondition,
-		"your owner approved this same task and it is being sent now, so do not send it again")
-	errTaskUnknown = errorx.New(errorx.KindFailedPrecondition,
-		"your owner approved this same task and it is not known whether it was sent, so it was not sent again: "+
+	// What a bot is told that calls again for what the owner approved.
+	errRunning = errorx.New(errorx.KindFailedPrecondition,
+		"your owner approved this same one and it is being sent now, so do not send it again")
+	errUnknown = errorx.New(errorx.KindFailedPrecondition,
+		"your owner approved this same one and it is not known whether it was sent, so it was not sent again: "+
 			"it waits for your owner to look into it")
 	// errNoHeld is a hub that keeps no held task.
 	errNoHeld = errorx.New(errorx.KindUnavailable,
@@ -197,43 +197,55 @@ func (h *HeldTasks) change(ctx context.Context, f func([]keptTask) ([]keptTask, 
 	return h.store.KeepHeldTasks(ctx, data)
 }
 
-// asks says whether k is the task was, called for again: the same words
-// to the same one, on the page as it was then.
-func (k keptTask) asks(was keptTask) bool {
-	return k.Comment == nil && was.Comment == nil &&
-		k.Bot == was.Bot && k.Organization == was.Organization && k.To == was.To && k.Move == was.Move &&
-		k.Page == was.Page && k.Version == was.Version && k.Over == was.Over && k.Parent == was.Parent &&
-		k.Title == was.Title && k.Body == was.Body && k.Due == was.Due && reflect.DeepEqual(k.Question, was.Question)
+// repeats says whether k is the task or the comment was, called for
+// again: the same words to the same ones, in the same place.
+func (k keptTask) repeats(was keptTask) bool {
+	if k.Bot != was.Bot || k.Organization != was.Organization || k.Page != was.Page {
+		return false
+	}
+	if k.Comment != nil || was.Comment != nil {
+		return k.Comment != nil && was.Comment != nil && k.Comment.Thread == was.Comment.Thread &&
+			k.Comment.Body == was.Comment.Body && reflect.DeepEqual(k.Comment.Place, was.Comment.Place)
+	}
+	return k.To == was.To && k.Move == was.Move && k.Version == was.Version && k.Over == was.Over &&
+		k.Parent == was.Parent && k.Title == was.Title && k.Body == was.Body && k.Due == was.Due &&
+		reflect.DeepEqual(k.Question, was.Question)
 }
 
-// hold keeps k for the owner, once where it waits already. A task that
-// was approved and is not known to be done is refused to its bot, which
-// would else give it twice.
+// again says whether k waits among all already. One that was approved
+// and is not known to be done is refused to its bot, which would else
+// send it twice.
+func (k keptTask) again(all []keptTask) (waits bool, err error) {
+	for _, was := range all {
+		switch {
+		case !k.repeats(was):
+		case was.State == TaskHeld:
+			return true, nil
+		case was.State == TaskRunning:
+			err = errRunning
+		default:
+			err = errUnknown
+		}
+	}
+	return false, err
+}
+
+// hold keeps k for the owner, once where it waits already.
 func (h *HeldTasks) hold(ctx context.Context, k keptTask) error {
 	// The ID names the page a new task of the personal Cowork takes.
 	k.ID, k.State, k.HeldAt = uuid.NewString(), TaskHeld, h.now().UTC()
 	// An approval that was cut short is settled before k is held to it.
-	if _, err := h.waiting(ctx); err != nil {
+	all, err := h.waiting(ctx)
+	if err != nil {
+		return err
+	}
+	if waits, err := k.again(all); waits || err != nil {
 		return err
 	}
 	return h.change(ctx, func(all []keptTask) ([]keptTask, error) {
-		if slices.ContainsFunc(all, k.repeats) {
-			return all, nil
-		}
-		var approved error
-		for _, was := range all {
-			switch {
-			case !k.asks(was):
-			case was.State == TaskHeld:
-				return all, nil
-			case was.State == TaskRunning:
-				approved = errTaskRunning
-			default:
-				approved = errTaskUnknown
-			}
-		}
-		if approved != nil {
-			return nil, approved
+		waits, err := k.again(all)
+		if waits || err != nil {
+			return all, err
 		}
 		return append(all, k), nil
 	})

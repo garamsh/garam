@@ -3,7 +3,6 @@ package bottool
 import (
 	"context"
 	"log/slog"
-	"reflect"
 	"slices"
 	"time"
 
@@ -52,16 +51,6 @@ type keptComment struct {
 	// Reached are the participants the bot's mail to Mentions goes to,
 	// whom approving it for good allows.
 	Reached []string `json:"reached"`
-}
-
-// repeats says whether k is the held comment that waits as was, called
-// for again. One that is unknown may have been made or not, so the same
-// words after it wait on their own.
-func (k keptTask) repeats(was keptTask) bool {
-	return k.Comment != nil && was.Comment != nil && was.State != TaskUnknown &&
-		k.Bot == was.Bot && k.Organization == was.Organization && k.Page == was.Page &&
-		k.Comment.Thread == was.Comment.Thread && k.Comment.Body == was.Comment.Body &&
-		reflect.DeepEqual(k.Comment.Place, was.Comment.Place)
 }
 
 // The refusals of a held comment.

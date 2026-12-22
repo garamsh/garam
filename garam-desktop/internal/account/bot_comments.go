@@ -95,9 +95,11 @@ func (b BotComments) Blocks(ctx context.Context, bot, page string) ([]document.C
 	return out, nil
 }
 
-// Add implements bottool.Comments. A comment that mentions anyone but
-// the bot reaches them as a message does, and so asks for both actions;
-// any other asks for the one alone, which a bot refused messages has.
+// Add implements bottool.Comments. A comment on words of the page asks
+// to read it too, since the answer tells whether the page holds them.
+// One that mentions anyone but the bot reaches them as a message does,
+// and so asks to send; any other does not, which a bot refused messages
+// has.
 func (b BotComments) Add(
 	ctx context.Context, bot string, on document.CommentedPage, d document.CommentDraft,
 ) (document.Comment, error) {
@@ -106,6 +108,9 @@ func (b BotComments) Add(
 		return document.Comment{}, err
 	}
 	scope := []string{actionDocumentComment}
+	if d.Place != nil {
+		scope = append(scope, actionDocumentRead)
+	}
 	if slices.ContainsFunc(document.Mentions(d.Body), func(who string) bool { return who != self }) {
 		scope = append(scope, actionMessageSend)
 	}
@@ -129,11 +134,12 @@ func (b BotComments) Add(
 	return out, err
 }
 
-// Resolve implements bottool.Comments.
+// Resolve implements bottool.Comments. It asks to read too: the answer
+// is the conversation's first comment.
 func (b BotComments) Resolve(
 	ctx context.Context, bot string, on document.CommentedPage, id string, resolved bool,
 ) error {
-	api, a, err := b.as(ctx, bot, actionDocumentComment)
+	api, a, err := b.as(ctx, bot, actionDocumentComment, actionDocumentRead)
 	if err != nil {
 		return err
 	}

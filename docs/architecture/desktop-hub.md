@@ -916,8 +916,11 @@ hub decides is how a bot reaches them:
     the copy, and a conversation whose `unshared` was left out or is not
     so.
   - The token of an organization's bot is for `iam:document.read` to
-    read, `iam:document.comment` to write, and `iam:message.send` beside
-    it only where the comment mentions anyone but the bot.
+    read and `iam:document.comment` to write. `iam:document.read` is
+    beside it where the answer tells what the page says, a comment on a
+    quote and a conversation resolved or reopened, and
+    `iam:message.send` only where the comment mentions anyone but the
+    bot.
   - A comment that mentions someone who has not written in its
     conversation passes the check of a mail to them (`ReachInTask`) and
     counts to its hourly limit. Where that mail would wait, the whole

@@ -132,10 +132,14 @@ func (c comments) Blocks(ctx context.Context, page string) ([]hubtool.Block, err
 	return out, nil
 }
 
-// Add implements hubtool.Comments. A comment that mentions anyone else reaches them as a message does, and
-// so asks for both scopes, and one that brings someone into its conversation counts to the hour's limit.
+// Add implements hubtool.Comments. A comment on words of the page asks to read it too, since the answer
+// tells whether the page holds them. One that mentions anyone else reaches them as a message does, and
+// so asks to send, and one that brings someone into its conversation counts to the hour's limit.
 func (c comments) Add(ctx context.Context, on hubtool.CommentedPage, d hubtool.CommentDraft) (hubtool.Comment, error) {
 	scope := []string{scopeComment}
+	if d.Place != nil {
+		scope = append(scope, scopeRead)
+	}
 	if len(d.Mentions) > 0 {
 		scope = append(scope, scopeSend)
 	}
@@ -149,9 +153,9 @@ func (c comments) Add(ctx context.Context, on hubtool.CommentedPage, d hubtool.C
 	return orgComment(made), err
 }
 
-// Resolve implements hubtool.Comments.
+// Resolve implements hubtool.Comments. It asks to read too: the answer is the conversation's first comment.
 func (c comments) Resolve(ctx context.Context, on hubtool.CommentedPage, id string, resolved bool) error {
-	return c.as.writeAt(ctx, http.MethodPatch, "/cowork/nodes/{}/comments/{}", []string{scopeComment},
+	return c.as.writeAt(ctx, http.MethodPatch, "/cowork/nodes/{}/comments/{}", []string{scopeComment, scopeRead},
 		map[string]bool{"resolved": resolved}, nil, on.Page, id)
 }
 

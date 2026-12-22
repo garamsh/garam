@@ -178,6 +178,9 @@ const (
 	write   = "iam:document.write"
 	say     = "iam:document.comment"
 	mention = "iam:document.comment iam:message.send"
+	// The server asks to read as well where its answer tells what the page says: a comment on words of
+	// it, and a conversation resolved or opened again.
+	onWords = "iam:document.comment iam:document.read"
 
 	cowork = "/v1/orgs/acme/cowork"
 	memory = cowork + "/memory/keeper"
@@ -251,7 +254,7 @@ var examples = []struct {
 		{"GET " + page, read, ""}, {"GET " + page + "/comments?thread=c1", read, ""},
 	}},
 	{"comment", hubtool.CommentOnPage, `{"page":"p","text":"good","quote":"Ship it","after":" today"}`, []request{
-		{"POST " + page + "/comments", say, `{"body":"good","place":{"quote":"Ship it","after":" today"}}`},
+		{"POST " + page + "/comments", onWords, `{"body":"good","place":{"quote":"Ship it","after":" today"}}`},
 	}},
 	{"comment_mention", hubtool.CommentOnPage, `{"page":"p","text":"[@Lee](person:` + lee + `) look"}`, []request{
 		{"POST " + page + "/comments", mention, `{"body":"[@Lee](person:` + lee + `) look"}`},
@@ -261,9 +264,9 @@ var examples = []struct {
 		{"POST " + page + "/comments", mention, `{"body":"[@Kim](person:` + kim + `) yes","thread":"c1"}`},
 	}},
 	{"resolve", hubtool.ResolveConversation, `{"page":"p","thread":"c1"}`,
-		[]request{{"PATCH " + page + "/comments/c1", say, `{"resolved":true}`}}},
+		[]request{{"PATCH " + page + "/comments/c1", onWords, `{"resolved":true}`}}},
 	{"reopen", hubtool.ResolveConversation, `{"page":"p","thread":"c1","reopen":true}`,
-		[]request{{"PATCH " + page + "/comments/c1", say, `{"resolved":false}`}}},
+		[]request{{"PATCH " + page + "/comments/c1", onWords, `{"resolved":false}`}}},
 	{"mark_notices_read", hubtool.MarkNoticesRead, `{"ids":["n1"]}`,
 		[]request{{"POST " + bots + "/notices/read", read, `{"ids":["n1"]}`}}},
 }

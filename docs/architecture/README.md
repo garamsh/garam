@@ -286,7 +286,10 @@ workflows that build and test them (ADR-0334).
   fails when one failed, was cancelled, or was skipped while selected. A promotion into `main`
   selects every module and packages, and
   `.github/workflows/dev-packages.yml` packages after every push to
-  `dev`. Requiring `ci-ok` is a repository
+  `dev`. `bot-ci.yml` selects by path and ends in `bot-ok` the same
+  way; its two suites too short for a runner each, the ACP engines and
+  the privileged Exec cases, share `engines-privileged`
+  (`make -k test-acp-engines test-privileged-container`). Requiring `ci-ok` is a repository
   setting and so the account owner's
   ([ADR-0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)).
 - **Caches are saved on `dev` and restored elsewhere (ADR-0392).**

@@ -7,10 +7,11 @@
 > Date: 2026-12-22
 
 The owner's decision of 2026-12-22 (sauce), with its answers of the same
-day and the findings of a security review, drafted before the code. It
-replaces the one of 2026-12-16 recorded on #2794, "the owner applies and
-an administrator approves", and its "no path starts from the
-organization", which
+day and the findings of a security review, drafted before the code. On
+2026-12-23 the owner chose the one sign-in for each engine account of a
+PC (decision 8). It replaces the one of 2026-12-16 recorded on #2794,
+"the owner applies and an administrator approves", and its "no path
+starts from the organization", which
 [ADR-0335](./0335-an-organization-asks-no-member-for-a-bot-and-an-owner-applies-to-register-their-own.md)
 carries. How garam-server keeps and decides it is garam-server ADR-0393.
 A seat's address and introduction are the directory's,
@@ -241,6 +242,64 @@ gives rights.
      repeats the account it remembers in one that was used. This finds a
      change and does not prevent it: a run that has begun goes on until
      it is stopped.
+   - **After the update nobody has to guess why a bot is quiet.** When
+     the app is opened, it asks once for the sign-ins that are missing,
+     in one window that lists each account its bots use. Closed, the
+     window does not come back by itself. Every bot that waits says that
+     it needs a sign-in, in the list and in its chat, with the button
+     beside it. What is written to it meanwhile is taken and kept, and
+     shown as waiting for the sign-in and not as failed. After the
+     sign-in the bots of that account go on by themselves, with what
+     they were given first. What a bot starts by itself is not made up
+     for: it stays as decision 18 has it.
+   - **A lost sign-in is asked for once for the account, not once for
+     each bot.** However many of its bots meet it at once, there is one
+     notice and one button, and one sign-in starts them all. A task that
+     had done nothing yet waits and runs again. One that had used a tool
+     is not repeated by itself, by the rule of bot ADR 0072, since what
+     it did could be done twice: its chat says where it stopped and why,
+     and the owner tells it to go on.
+   - **What a bot was told and what it remembers stays.** Its chats, its
+     `MEMORY.md` and `memory/` are garam's own, kept for each bot
+     already, and are not moved. What is mixed is the engine's own
+     record of its runs, and that is copied into the bot's new folder
+     where it is known to be the bot's.
+   - **How mixed records are told apart.** A task runs in a folder named
+     by the task, and garam knows which bot had the task. Claude Code
+     names a record's folder by that path, and Codex writes the path in
+     the record's first line. A record is a bot's where that path fits a
+     task of that bot and of no other. garam decides by nothing else,
+     and not by what a conversation says.
+   - **A record whose bot is not known is given to no bot.** To guess
+     would show one bot another's conversation, or the person's. Such
+     are those of a bot or a chat since deleted, those of runs before
+     each task had a folder, and files in which an engine keeps all its
+     runs together. They stay, and the person is told once how many
+     there are and where. What the person did in the engine themselves
+     is not a bot's, is not counted and is not touched.
+   - **Nothing is deleted by the move.** From the person's own engine
+     folder records are copied, with the folder given read-only. The
+     folder of a further Claude account (bot ADR 0077) becomes a login
+     folder, so all in it but the login is first set aside, by renaming,
+     in a folder beside it that no bot is given, and copied from there.
+     While that has not succeeded, the bots of that account do not
+     start, since they would be given each other's records with the
+     login, and the person is told.
+   - **A move that was cut off is taken up at the next start.** Each
+     bot's records are written to a temporary folder and put in their
+     place in one step, and only then is the bot noted as done. At a
+     start a temporary folder is thrown away, a bot not noted is done
+     over, and setting aside goes on with what is left. A bot starts
+     when its own records are done. Where they cannot be copied, as on a
+     full disk, the originals stay where they are, the bot starts
+     without them, the person is told once which bot and where they lie,
+     and the next start tries again, adding only what is not there.
+   - **It is not released before it was run with a real account**:
+     several bots that share the sign-in while it is renewed are not
+     signed out, and a sign-in used in a terminal beside them stays.
+     That is done with the sign-ins kept for tests, and not with one a
+     person uses. For Codex there is none, so its release notes and this
+     record say that it was not checked, until there is.
    - **This is built first, for a person's own bots**, whose gap it
      closes, and seats use it. It changes bot ADR 0099 decisions 1 and 3
      and the default account of bot ADR 0077, by a bot ADR that comes
@@ -578,13 +637,18 @@ failure, which changes nothing.
   with a bot.
 - A person signs in once on each PC, for each engine account their bots
   use, also where they use the engine themselves already. Those with
-  bots today do so once after the update, and their bots wait for it. A
-  further Claude account (bot ADR 0077) needs no new sign-in: its folder
-  is garam's already, and all but the login is moved out of it.
+  bots today do so once after the update. Until then their bots take
+  what they are given and do none of it. A further Claude account (bot
+  ADR 0077) needs no new sign-in: its folder is garam's already.
 - A person's own bots no longer read each other's conversations, nor the
-  person's. A bot's earlier conversation goes on where garam knows which
-  of the engine's records is its own and copies that one over, and
-  otherwise starts anew.
+  person's.
+- Some of an engine's old records reach no bot, since nothing says whose
+  they are. The bots' chats and memory in garam are not among them. If
+  Claude Code kept notes of its own for the bots, they are: it keeps
+  them by repository, and every bot's has the same path. Whether it did
+  is checked before the code is released.
+- Old records take their room twice, in the bot's folder and where they
+  were, until the person deletes the old ones.
 - A task on a page the administrator may not share is not moved to the
   next bot.
 - What the bot learned at the organization stays on its owner's PC after
@@ -603,5 +667,6 @@ failure, which changes nothing.
   look.
 - People connect a bot of theirs and ask why it does not remember.
 - Bots of a PC are signed out together, and nobody signed them out.
+- People ask why a bot is quiet, and it was waiting for a sign-in.
 - An update of Claude Code stops reading the variable that names the
   login folder.

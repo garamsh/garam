@@ -16,7 +16,14 @@ import {
   useState,
 } from "react";
 
-import { EventKind, type HubCore, type Participant, type Upload } from "./hub";
+import { ChatTasks, type ChatTasksProps, type MessageTasks } from "./ChatTasks";
+import {
+  type Entry,
+  EventKind,
+  type HubCore,
+  type Participant,
+  type Upload,
+} from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import { MessagesLoading } from "./Loading";
@@ -61,6 +68,7 @@ export function Conversation({
   sent,
   notice,
   files: attaches = true,
+  tasks,
 }: {
   core: HubCore;
   other: Participant;
@@ -84,6 +92,9 @@ export function Conversation({
   // Whether a message to the other may carry files; a bot on a cluster
   // takes none (ADR-0303).
   files?: boolean;
+  // How tasks are made from and drawn in the chat, where the app keeps
+  // them.
+  tasks?: ChatTasksProps;
 }) {
   const t = useT();
   const format = useFormat();
@@ -150,6 +161,17 @@ export function Conversation({
     );
   };
 
+  const transcript = (of?: (entry: Entry) => MessageTasks) => (
+    <Transcript
+      entries={entries!}
+      left={other.id}
+      names={(id) => (id === other.id ? other.name : t("conversation.you"))}
+      marked={shown?.message}
+      markedRef={marked}
+      tasks={of}
+    />
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b px-7 py-3.5">
@@ -212,17 +234,14 @@ export function Conversation({
               {t("conversation.empty")}
             </p>
           )}
-          {entries && (
-            <Transcript
-              entries={entries}
-              left={other.id}
-              names={(id) =>
-                id === other.id ? other.name : t("conversation.you")
-              }
-              marked={shown?.message}
-              markedRef={marked}
-            />
-          )}
+          {entries &&
+            (tasks ? (
+              <ChatTasks chat={tasks} other={other.id}>
+                {transcript}
+              </ChatTasks>
+            ) : (
+              transcript()
+            ))}
           {events && events.length > 0 && (
             <section>
               <h2 className="sr-only">{t("conversation.activity")}</h2>

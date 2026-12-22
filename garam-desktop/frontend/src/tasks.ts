@@ -50,6 +50,8 @@ export interface TaskCalls {
   // changes tell them, of every space.
   inbox: () => Promise<InboxTasks>;
   done: () => Promise<InboxTasks>;
+  // The personal tasks made from a message of a chat.
+  fromChat: () => Promise<document.Task[]>;
   notices: () => Promise<InboxNotices>;
   readNotice: (org: string, id: string) => Promise<void>;
   // Forgets what was kept unsent of the account's organizations.
@@ -99,6 +101,7 @@ export const taskCalls: TaskCalls = {
     const list = await CoworkTaskService.Done();
     return { ...list, tasks: list.tasks ?? [] };
   },
+  fromChat: async () => (await CoworkTaskService.FromChat()) ?? [],
   notices: async () => {
     const list = await CoworkTaskService.Notices();
     return { ...list, notices: list.notices ?? [] };

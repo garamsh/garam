@@ -1,26 +1,21 @@
-import { CoworkProvider, type CoworkEnv } from "@garam/design/cowork/env/env";
-import type { Word as CoworkWord } from "@garam/design/cowork/env/words";
+import { CoworkProvider } from "@garam/design/cowork/env/env";
 import type { Question } from "@garam/design/cowork/port/model";
 import { type Refusal, refusalOf } from "@garam/design/cowork/port/port";
 import { QuestionCard } from "@garam/design/cowork/task/question";
 import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon, ChevronUpIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { sentWhen } from "./ChatList";
-import { portFor } from "./Cowork";
 import type { CoworkCore } from "./cowork";
-import { useFormat, useLanguage, useT } from "./i18n";
+import { useFormat, useT } from "./i18n";
 import { Avatar, Row } from "./InboxRow";
 import { RowsLoading } from "./Loading";
 import type { Word } from "./messages.en";
 import { questionModel, type InboxTasks, type TaskCalls } from "./tasks";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import { usePolled } from "./usePolled";
-import { useTaskEnv } from "./useTaskEnv";
-
-// The person's own space is theirs: the core names its owner.
-const OWNER = "owner";
+import { useTaskScreenEnv } from "./useTaskScreenEnv";
 
 export const taskKey = (task: document.Task) =>
   `task:${task.org ?? ""}/${task.page}`;
@@ -228,44 +223,15 @@ export function TaskPane({
   changed: () => void;
 }) {
   const t = useT();
-  const { spoken } = useLanguage();
   const space = task.org ?? "";
-  const person = space ? account : OWNER;
-  const cowork = useMemo(() => core.coworkSpace(space), [core, space]);
-  const [people, setPeople] = useState<
-    { id: string; name: string; bot: boolean; you?: boolean }[]
-  >([]);
-  useEffect(() => {
-    let current = true;
-    // Names fall back to the ones the task carries.
-    cowork.people().then(
-      (all) => current && setPeople(all),
-      () => undefined,
-    );
-    return () => {
-      current = false;
-    };
-  }, [cowork]);
-  const open = useRef<(page: string) => void>(() => {});
-  open.current = (page) => openCowork?.(space, page);
-  const tasks = useTaskEnv(
+  const env = useTaskScreenEnv({
     core,
     space,
-    open,
-    portFor(core, space, account ?? "").getPage,
-  );
-  const env: CoworkEnv = {
-    openExternal: (url) => {
-      if (/^(https?|mailto):/i.test(url)) openLink(url);
-    },
-    t: (word: CoworkWord, vars) => t(`cowork.ui.${word}` as Word, vars),
-    lang: spoken,
-    viewer: space === "" ? OWNER : (people.find((one) => one.you)?.id ?? ""),
-    signedIn: person ? { person, org: space } : undefined,
-    tasks,
-    people: people.map(({ id, name, bot }) => ({ id, name, bot })),
-    teams: [],
-  };
+    account,
+    openCowork,
+    openLink,
+  });
+  const tasks = env.tasks;
   const { shown, failed } = useQuestions(core.tasks, task);
   const [moving, setMoving] = useState(false);
   const [refused, setRefused] = useState<Refusal>();

@@ -27,6 +27,7 @@ export const chatEn = {
   "transcript.title": "Conversation",
   "transcript.files": "Files",
   "transcript.said": "{name} said",
+  "transcript.actions": "Message actions",
   "transcript.failed": "{name} couldn’t answer this.",
 
   "waiting.useConnector": "{name} asks to use the connector {connector}",

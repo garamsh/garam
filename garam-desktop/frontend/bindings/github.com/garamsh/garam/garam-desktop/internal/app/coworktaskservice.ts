@@ -44,6 +44,14 @@ export function Done(): $CancellablePromise<$models.TaskInbox> {
 }
 
 /**
+ * FromChat answers the personal tasks made from a message of a chat. An
+ * organization's task names no message this PC alone keeps.
+ */
+export function FromChat(): $CancellablePromise<document$0.Task[] | null> {
+    return $Call.ByID(2996516629);
+}
+
+/**
  * Inbox answers the open tasks that name the person.
  */
 export function Inbox(): $CancellablePromise<$models.TaskInbox> {

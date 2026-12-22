@@ -249,6 +249,17 @@ func (s *CoworkTaskService) Done(ctx context.Context) (TaskInbox, error) {
 	return out, nil
 }
 
+// FromChat answers the personal tasks made from a message of a chat. An
+// organization's task names no message this PC alone keeps.
+func (s *CoworkTaskService) FromChat(ctx context.Context) ([]document.Task, error) {
+	if s.own == nil {
+		return []document.Task{}, nil
+	}
+	return mine(s, func(own *document.TaskService) ([]document.Task, error) {
+		return own.FromChat(ctx, participant.OwnerID)
+	})
+}
+
 // Notices answers what changes tell the person, the latest first.
 func (s *CoworkTaskService) Notices(ctx context.Context) (TaskNoticeInbox, error) {
 	var own []document.TaskNotice

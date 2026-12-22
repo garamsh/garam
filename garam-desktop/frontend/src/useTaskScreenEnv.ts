@@ -1,0 +1,68 @@
+import type { CoworkEnv } from "@garam/design/cowork/env/env";
+import type { Word as CoworkWord } from "@garam/design/cowork/env/words";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { portFor } from "./Cowork";
+import type { CoworkCore } from "./cowork";
+import { useLanguage, useT } from "./i18n";
+import type { Word } from "./messages.en";
+import { useTaskEnv } from "./useTaskEnv";
+
+// The person's own space is theirs: the core names its owner.
+export const OWNER = "owner";
+
+// What the shared task parts ask of a screen that is not a space's
+// Cowork: the Inbox and a chat.
+export function useTaskScreenEnv({
+  core,
+  space,
+  account,
+  openCowork,
+  openLink,
+}: {
+  core: CoworkCore;
+  space: string;
+  // Who is signed in; an organization's unsent words are kept by them.
+  account?: string;
+  openCowork?: (space: string, page: string) => void;
+  openLink: (url: string) => void;
+}): CoworkEnv {
+  const t = useT();
+  const { spoken } = useLanguage();
+  const person = space ? account : OWNER;
+  const cowork = useMemo(() => core.coworkSpace(space), [core, space]);
+  const [people, setPeople] = useState<
+    { id: string; name: string; bot: boolean; you?: boolean }[]
+  >([]);
+  useEffect(() => {
+    let current = true;
+    // Names fall back to the ones a task carries.
+    cowork.people().then(
+      (all) => current && setPeople(all),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [cowork]);
+  const open = useRef<(page: string) => void>(() => {});
+  open.current = (page) => openCowork?.(space, page);
+  const tasks = useTaskEnv(
+    core,
+    space,
+    open,
+    portFor(core, space, account ?? "").getPage,
+  );
+  return {
+    openExternal: (url) => {
+      if (/^(https?|mailto):/i.test(url)) openLink(url);
+    },
+    t: (word: CoworkWord, vars) => t(`cowork.ui.${word}` as Word, vars),
+    lang: spoken,
+    viewer: space === "" ? OWNER : (people.find((one) => one.you)?.id ?? ""),
+    signedIn: person ? { person, org: space } : undefined,
+    tasks,
+    people: people.map(({ id, name, bot }) => ({ id, name, bot })),
+    teams: [],
+  };
+}

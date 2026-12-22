@@ -119,6 +119,8 @@ export const coworkEn = {
   "cowork.room.actionItem": "Action item",
   "cowork.room.addActionItem": "Add to-do",
   "cowork.room.end": "End meeting",
+  "cowork.room.botNotWoken":
+    "A bot signed in with a subscription is not woken when a meeting starts.",
   "cowork.shareCopy":
     "A copy of this page is kept on garam.sh while it is shared, and this PC keeps it in step while garam is open. Stop sharing it with everyone and the copy is deleted.",
   "cowork.shareOrg":

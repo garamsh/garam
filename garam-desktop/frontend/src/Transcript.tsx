@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 
+import type { MessageTasks } from "./ChatTasks";
 import type { Entry } from "./hub";
 import { useT } from "./i18n";
 import { Markdown } from "./Markdown";
@@ -14,12 +15,15 @@ export function Transcript({
   names,
   marked,
   markedRef,
+  tasks,
 }: {
   entries: Entry[];
   left: string;
   names: Names;
   marked?: string;
   markedRef?: Ref<HTMLLIElement>;
+  // What is drawn of tasks for a message, where the app keeps tasks.
+  tasks?: (entry: Entry) => MessageTasks;
 }) {
   const t = useT();
   return (
@@ -27,6 +31,7 @@ export function Transcript({
       {entries.map((entry) => {
         const theirs = entry.sender === left;
         const isMarked = entry.id === marked;
+        const task = tasks?.(entry);
         return (
           <li
             key={entry.id}
@@ -62,6 +67,8 @@ export function Transcript({
                 {t("transcript.failed", { name: names(entry.recipient) })}
               </span>
             )}
+            {task?.cards}
+            {task?.menu}
           </li>
         );
       })}

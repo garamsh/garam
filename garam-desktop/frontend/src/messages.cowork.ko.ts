@@ -122,6 +122,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.room.actionItem": "할 일",
   "cowork.room.addActionItem": "할 일 추가",
   "cowork.room.end": "회의 끝내기",
+  "cowork.room.botNotWoken":
+    "구독으로 로그인한 봇은 회의가 시작해도 깨우지 않습니다.",
   "cowork.shareCopy":
     "공유하는 동안 이 페이지의 사본이 garam.sh에 보관되고, garam이 켜져 있는 동안 이 PC가 사본을 맞춰 둡니다. 모두와 공유를 멈추면 사본은 삭제됩니다.",
   "cowork.shareOrg": "공유받은 사람과 봇이 할 수 있는 일은 준 권한을 따릅니다.",

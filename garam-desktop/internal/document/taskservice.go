@@ -494,6 +494,22 @@ func (s *TaskService) DoneTasks(ctx context.Context, who string) ([]Task, error)
 	return out, nil
 }
 
+// FromChat answers the tasks that name who and were made from a message
+// of a chat, open and done, for the chat to draw a card under each.
+func (s *TaskService) FromChat(ctx context.Context, who string) ([]Task, error) {
+	pages, err := s.named(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	out := []Task{}
+	for _, p := range pages {
+		if o, err := cowork.ParseOrigin(p.Origin); err == nil && o.Kind == cowork.OriginChat {
+			out = append(out, s.task(ctx, p, who))
+		}
+	}
+	return out, nil
+}
+
 // History answers what happened to the task at page, the first first.
 func (s *TaskService) History(ctx context.Context, page string) ([]TaskMove, error) {
 	p, err := s.pages.TaskPage(ctx, page)

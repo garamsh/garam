@@ -29,6 +29,10 @@ func (ownerAndBots) Resolve(_ context.Context, id string) (participant.Participa
 	return participant.Participant{ID: id, Kind: kind, Name: id}, nil
 }
 
+type everyChat struct{}
+
+func (everyChat) ReadsChat(context.Context, string, string) (bool, error) { return true, nil }
+
 // orgTasks answers the organizations' lists with what it holds, or with
 // err, and notes the notices read. A call on one task is not expected.
 type orgTasks struct {
@@ -168,4 +172,22 @@ func TestCoworkUnsentService_RefusesADraftThatNamesNoPage(t *testing.T) {
 	err = s.KeepDraft("", []byte(`{"id":"d"}`))
 
 	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err))
+}
+
+func TestCoworkTaskService_FromChatAnswersTheTasksMadeFromAMessage(t *testing.T) {
+	at := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	own := document.NewTaskService(store, ownerAndBots{}, everyChat{}, func() time.Time { return at })
+	made, err := own.Give(t.Context(), participant.OwnerID, document.TaskDraft{Title: "a", Origin: "chat/m1"})
+	require.NoError(t, err)
+	_, err = own.Give(t.Context(), participant.OwnerID, document.TaskDraft{Title: "b"})
+	require.NoError(t, err)
+
+	got, err := app.NewCoworkTaskService(own, &orgTasks{}).FromChat(t.Context())
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, made.Page, got[0].Page)
+	assert.Equal(t, "chat/m1", got[0].Origin)
 }

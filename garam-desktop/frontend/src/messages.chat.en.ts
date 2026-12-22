@@ -7,7 +7,6 @@ export const chatEn = {
   "chat.bots": "Bots",
   "chat.chats": "Chats",
   "chat.working": "Working",
-  "chat.orgNone": "No bot of {organization} on this PC yet.",
   "chat.unread": "{count} unread",
   "chat.to": "To",
   "chat.nameBot": "Name a bot",
@@ -25,7 +24,7 @@ export const chatEn = {
   "chat.tryAgain": "Try again",
   "chat.missing": "{name} is no longer here.",
   "chat.clusterFailed":
-    "Couldn’t read the bots on the organization’s clusters: {reason}",
+    "Couldn’t read the bots on {organization}’s clusters: {reason}",
   "chat.whereFailed": "Couldn’t read where the bots run: {reason}",
   "chat.enginesFailed": "Couldn’t read which engines there are: {reason}",
   "chat.workingFailed": "Couldn’t read which bots are working: {reason}",

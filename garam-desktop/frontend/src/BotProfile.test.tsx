@@ -182,7 +182,7 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
 // Opens the bot's profile from the list of Bots.
 async function openBot(core: Core) {
   render(<App core={core} />);
-  fireEvent.click(screen.getByRole("button", { name: "Bots" }));
+  fireEvent.click(screen.getByRole("button", { name: "My bots" }));
   fireEvent.click(
     within(await screen.findByRole("navigation", { name: "Bots" })).getByRole(
       "button",
@@ -327,7 +327,7 @@ test("pauses after the task by default, and undoes it", async () => {
   expect(row()).toContain("Working");
 });
 
-test("pauses a registered bot from its organization's Bots, and the shell undoes it", async () => {
+test("pauses a registered bot from its organization's Teams, and the shell undoes it", async () => {
   const core = {
     ...fake(busy),
     ...organizationsOf([{ id: "o1", name: "Acme" }], "o1"),
@@ -343,8 +343,8 @@ test("pauses a registered bot from its organization's Bots, and the shell undoes
   const stop = core.stop;
   const start = core.start;
   render(<App core={core} />);
-  await screen.findByRole("navigation", { name: "Acme menu" });
-  toMenu("Bots");
+  await screen.findByRole("button", { name: "Acme home" });
+  toMenu("Teams");
   fireEvent.click(
     within(
       await screen.findByRole("navigation", { name: "Bots of Acme" }),
@@ -581,7 +581,7 @@ test("opens the profile beside the list, with Chat, and closes it", async () => 
 test("the profile takes focus as it opens, Escape closes it and focus goes back to its row", async () => {
   const user = userEvent.setup();
   render(<App core={fake(busy)} />);
-  fireEvent.click(screen.getByRole("button", { name: "Bots" }));
+  fireEvent.click(screen.getByRole("button", { name: "My bots" }));
   const name = await within(await screen.findByRole("table")).findByRole(
     "button",
     { name: /reviewer/ },

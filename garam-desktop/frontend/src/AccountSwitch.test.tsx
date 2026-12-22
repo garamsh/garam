@@ -15,7 +15,7 @@ import { App } from "./App";
 import { CloseGuard } from "./CloseGuard";
 import { NodeType } from "./cowork";
 import { Cowork, keepCowork } from "./Cowork";
-import { toMenu, toSpace } from "./shellTesting";
+import { toMenu } from "./shellTesting";
 import { stubCore } from "./stubCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { organizationsOf } from "./stubOrganization";
@@ -160,9 +160,8 @@ test("signing out asks about an organization's unsaved writing, keeps the person
   toMenu("Cowork");
   await openReadme();
   await write("A's words");
-  toSpace("You");
+  toMenu("My documents");
   await settled();
-  toMenu("Cowork");
   await openReadme();
   await write("My words");
   const out = async () => {

@@ -473,6 +473,28 @@ describe("a page the person may no longer read", () => {
   });
 });
 
+describe("writing the person gives up on an open page", () => {
+  it("is replaced by the page as it is read, which writes again or says why not", async () => {
+    const { port, changePage } = portFor();
+    const { result } = await open(port);
+    changePage.mockRejectedValueOnce(refusal(403));
+    act(() => result.current.setTitle("Refused"));
+    await waitFor(() => expect(stranded(port)).toHaveLength(1));
+
+    act(() => discard(port, "p"));
+    await waitFor(() => expect(result.current.page?.title).toBe("First"));
+    act(() => result.current.setTitle("Next"));
+    await waitFor(() => expect(changePage).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.save).toBe("saved"));
+    expect(holdsAny(port)).toBe(false);
+
+    vi.mocked(port.getPage).mockRejectedValue(refusal(404));
+    act(() => discard(port, "p"));
+    await waitFor(() => expect(result.current.fault).toBeTruthy());
+    expect(result.current.page).toBeNull();
+  });
+});
+
 describe("a page brought to another state elsewhere", () => {
   it("shows it, and the next write goes over its version", async () => {
     const { port, changePage } = portFor();

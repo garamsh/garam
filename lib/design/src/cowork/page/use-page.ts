@@ -54,6 +54,8 @@ interface Session {
   gone: boolean;
   // Writes what this opening holds, or tries again to.
   keep?: () => Promise<void>;
+  // Opens the page afresh, where this opening is the one on the screen.
+  reopen?: () => void;
 }
 
 const opened = (id: string): Session => ({
@@ -183,11 +185,14 @@ const forsake = (s: Session) => {
   s.pending = s.out = s.found = null;
 };
 
-// The person gives up what is stranded of the page `id`.
+// The person gives up what is stranded of the page `id`. A screen that
+// still has that page open reads it again.
 export function discard(port: CoworkPort, id: string) {
   lostOn(port).delete(id);
-  for (const s of sessionsOf(port)) if (s.id === id) forsake(s);
+  const given = sessionsOf(port).filter((s) => s.id === id);
+  given.forEach(forsake);
   leftOn(port).delete(id);
+  for (const s of given) s.reopen?.();
 }
 
 // The port is no longer the person's: a signed-out account's. Nothing
@@ -260,6 +265,8 @@ export function usePage(port: CoworkPort, id: string) {
     session: Session;
   } | null>(null);
   const ses = useRef<Session | null>(null);
+  // Counts the times what was on the screen was given up.
+  const [opening, setOpening] = useState(0);
 
   const show = useCallback((s: Session, next: Page) => {
     s.latest = next;
@@ -392,6 +399,15 @@ export function usePage(port: CoworkPort, id: string) {
     const s = opened(id);
     ses.current = s;
     s.keep = () => (s.failed ? again(s) : flush(s));
+    s.reopen = () => {
+      if (ses.current !== s) return;
+      setPage(null);
+      setPack(null);
+      setFault(null);
+      setConflict(null);
+      setSave("saved");
+      setOpening((n) => n + 1);
+    };
     screensOf(port).add(s);
     const watch = { close: () => {} };
     // Sharing may be out of reach where the page is not: the page opens,
@@ -460,9 +476,9 @@ export function usePage(port: CoworkPort, id: string) {
       // and one that was refused is tried once more behind the next page.
       park(port, s);
       screensOf(port).delete(s);
-      if (s.failed) void again(s);
+      if (s.failed && !s.taken) void again(s);
     };
-  }, [port, id, settle, flush, again]);
+  }, [port, id, opening, settle, flush, again]);
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {

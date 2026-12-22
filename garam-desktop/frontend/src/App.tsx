@@ -405,9 +405,7 @@ function Screens({ core }: { core: Core }) {
         },
         (error: unknown) => {
           if (!current) return;
-          setPersonFailure(
-            t("shell.readPersonFailed", { reason: message(error, t) }),
-          );
+          setPersonFailure(message(error, t));
           next = setTimeout(read, REFRESH_MS);
         },
       );
@@ -1066,7 +1064,7 @@ function Screens({ core }: { core: Core }) {
                   opening={opening}
                   openLink={core.openLink}
                   account={person?.id}
-                  accountFailure={personFailure}
+                  accountFailure={personFailure && t("shell.readPersonFailed")}
                   readAccount={() => setPersonAsked((n) => n + 1)}
                 />
               ) : shown === "home" && org && joined ? (

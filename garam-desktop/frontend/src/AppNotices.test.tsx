@@ -97,6 +97,16 @@ test("several problems are one line with the rest behind a count", () => {
   expect(screen.getByText(/Scout is still paused/)).toBeDefined();
 });
 
+test("why the account could not be read is under Details", () => {
+  vi.useFakeTimers();
+  render(<AppNotices {...nothing} personFailure="garam.sh said 503" />);
+  act(() => vi.advanceTimersByTime(QUIET_MS));
+
+  expect(screen.getByRole("alert").querySelector("details")!.textContent).toBe(
+    "Detailsgaram.sh said 503",
+  );
+});
+
 test("an organization's news shows in its space and the person's own, by name", () => {
   let ended: Ended = () => {};
   const core = {

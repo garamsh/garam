@@ -52,7 +52,8 @@ export function AppNotices({
   organizations: ReadonlyMap<string, string>;
   account?: AccountFailure;
   dismissAccount: () => void;
-  // Absent where the screen shown says it itself.
+  // Why the account could not be read. Absent where the screen shown
+  // says it itself.
   personFailure?: string;
   undo?: { name: string; reason: string };
   dismissUndo: () => void;

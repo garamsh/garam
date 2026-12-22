@@ -16,6 +16,7 @@ import { commentWordsKo } from "./messages.comments.ko";
 // The app's words in Korean. Every word of the English is here, which
 // the type checks.
 export const ko: Record<Word, string> = {
+  "admin.roleFailed": "내 역할을 읽지 못했습니다: {reason}",
   "menu.chat": "채팅",
   "menu.products": "제품",
   "menu.mybots": "내 봇",
@@ -36,7 +37,7 @@ export const ko: Record<Word, string> = {
   "shell.menu": "메뉴",
   "shell.home": "{name} 홈",
   "shell.switchOrg": "조직 바꾸기",
-  "shell.search": "검색",
+  "shell.search": "찾기",
   "shell.tabs": "열린 화면",
   "shell.closeTab": "{name} 닫기",
   "shell.newTab": "새 탭",

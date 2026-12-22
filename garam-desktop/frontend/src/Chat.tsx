@@ -1,5 +1,5 @@
 import { Button } from "@garam/design/ui/button";
-import { BotMessageSquareIcon } from "lucide-react";
+import { MessageCircleIcon } from "lucide-react";
 import {
   type ReactNode,
   useCallback,
@@ -37,6 +37,7 @@ import {
 } from "./place";
 import { PlaceStateContext } from "./PlaceState";
 import { atWork } from "./state";
+import { answeredInTime } from "./tasks";
 import { usePolled } from "./usePolled";
 
 // What the chat screen asks of the core besides the hub: which bots
@@ -52,19 +53,16 @@ export type ChatCore = HubCore &
 // profile of the bot a chat is with beside it (ADR-0365): this PC's by
 // its name, a cluster's by itself. finding shows the dialog a chat is
 // started from.
-// The cluster bots read, and the organizations that could not be.
-interface Clusters {
-  bots: (ChatBot & { organization: string })[];
-  failures: { organization: string; reason: string }[];
-}
-const NO_CLUSTERS: Clusters = { bots: [], failures: [] };
+// What one organization answered when asked for its clusters' bots.
+type Answer = { bots: ChatBot[] } | { failure: string };
 const NONE: readonly { id: string; name: string }[] = [];
 
 // The chats are every one of the person's (ADR-0398): the bots this PC
 // runs, and the bots each organization placed on its clusters that the
 // person may chat with (ADR-0303), each named by the place it runs on
-// as the console names it. An organization whose bots could not be read
-// is named, and the others are kept.
+// as the console names it. Each organization is drawn as it answers: one
+// that does not is named with a way to ask it again, and holds nothing
+// else back.
 export function Chat({
   core,
   opened,
@@ -74,7 +72,6 @@ export function Chat({
   finding,
   setFinding,
   organizations = NONE,
-  chosen,
   cowork,
   account,
   openCowork,
@@ -90,9 +87,6 @@ export function Chat({
   openLink?: (url: string) => void;
   // The organizations joined.
   organizations?: readonly { id: string; name: string }[];
-  // The one chosen, which a task made of a message with a bot of this
-  // PC goes to.
-  chosen?: string;
   opened?: OpenedChat;
   profile: (
     bot: { id: string; cluster?: ChatBot },
@@ -137,51 +131,62 @@ export function Chat({
     core.participants().then(setAll, (error) => setFailure(message(error)));
   }, [core]);
   useEffect(read, [read]);
-  // The bots the organizations placed on their clusters, undefined
-  // until the platform has answered for each.
-  const [clusters, setClusters] = useState<Clusters>();
+  // What each organization answered, by its id; none while it is asked.
+  const [answers, setAnswers] = useState<ReadonlyMap<string, Answer>>(
+    new Map(),
+  );
+  const readCluster = useCallback(
+    (id: string) => {
+      const answer = (next?: Answer) =>
+        setAnswers((was) => {
+          const now = new Map(was);
+          if (next) now.set(id, next);
+          else now.delete(id);
+          return now;
+        });
+      answer();
+      answeredInTime(core.chatBots(id)).then(
+        (bots) => answer({ bots }),
+        (error) => answer({ failure: message(error) }),
+      );
+    },
+    [core],
+  );
   // Which organizations are asked, so a later read of the same ones
   // asks nothing again.
   const asked = organizations.map((one) => one.id).join(" ");
   useEffect(() => {
-    const ids = asked ? asked.split(" ") : [];
-    setClusters(ids.length ? undefined : NO_CLUSTERS);
-    if (!ids.length) return;
-    let current = true;
-    void Promise.allSettled(ids.map((id) => core.chatBots(id))).then(
-      (answers) => {
-        if (!current) return;
-        setClusters({
-          bots: answers.flatMap((one, i) =>
-            one.status === "fulfilled"
-              ? one.value.map((bot) => ({ ...bot, organization: ids[i]! }))
-              : [],
-          ),
-          failures: answers.flatMap((one, i) =>
-            one.status === "rejected"
-              ? [{ organization: ids[i]!, reason: message(one.reason) }]
-              : [],
-          ),
-        });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [core, asked]);
+    for (const id of asked ? asked.split(" ") : []) readCluster(id);
+  }, [asked, readCluster]);
+  const pending = organizations.some((one) => !answers.has(one.id));
+  const placedBots = useMemo(
+    () =>
+      (asked ? asked.split(" ") : []).flatMap((id) => {
+        const one = answers.get(id);
+        return one && "bots" in one
+          ? one.bots.map((bot) => ({ ...bot, organization: id }))
+          : [];
+      }),
+    [asked, answers],
+  );
+  const failed = organizations.flatMap((one) => {
+    const answer = answers.get(one.id);
+    return answer && "failure" in answer
+      ? [{ ...one, reason: answer.failure }]
+      : [];
+  });
   // A cluster's bot by its grn, which is the id it is chatted with by.
   const onCluster = useMemo(
-    () => new Map((clusters?.bots ?? []).map((one) => [one.grn, one] as const)),
-    [clusters],
+    () => new Map(placedBots.map((one) => [one.grn, one] as const)),
+    [placedBots],
   );
   // Everyone the owner can chat with: the bots it runs, on this PC or
-  // a cluster.
+  // a cluster that has answered.
   const bots = useMemo(
     () =>
-      all &&
-      clusters && [
+      all && [
         ...all.filter((one) => one.kind === "bot"),
-        ...clusters.bots.map((one): Participant => ({
+        ...placedBots.map((one): Participant => ({
           id: one.grn,
           kind: Kind.KindBot,
           name: one.name,
@@ -189,7 +194,7 @@ export function Chat({
           look: "",
         })),
       ],
-    [all, clusters],
+    [all, placedBots],
   );
   // What the core could not say about where the bots run or which
   // engines there are, on which signing in to Claude hangs.
@@ -316,17 +321,21 @@ export function Chat({
   // there is none yet.
   useEffect(() => {
     if (open || opened || !bots || !chatsRead.data) return;
+    // The latest chat may be with a bot still to be answered for.
+    const latest = chatsRead.data[0]?.with;
+    if (latest && pending && !bots.some((one) => one.id === latest)) return;
     const first = chats[0] ?? bots[0];
     if (first) setOpen(first);
-  }, [open, opened, bots, chatsRead.data, chats]);
+  }, [open, opened, bots, chatsRead.data, chats, pending]);
   useEffect(() => {
     if (!opened || !bots || acted.current === opened) return;
-    acted.current = opened;
     const other = bots.find((one) => one.id === opened.participant);
+    if (!other && pending) return;
+    acted.current = opened;
     setOpen(other);
     setShown(other && opened);
     setMissing(other ? undefined : opened.participant);
-  }, [opened, bots]);
+  }, [opened, bots, pending]);
   // Opens one as the owner chooses, with no message a click named.
   const choose = (one: Participant) => {
     setShown(undefined);
@@ -376,7 +385,10 @@ export function Chat({
             openLink && {
               cowork,
               calls: cowork.tasks,
-              space: onCluster.get(open.id)?.organization ?? chosen ?? "",
+              // The chat's own, whatever organization is chosen: a bot
+              // of this PC is the person's, a cluster's its
+              // organization's.
+              space: onCluster.get(open.id)?.organization ?? "",
               account,
               openCowork,
               openLink,
@@ -418,17 +430,19 @@ export function Chat({
         />
       );
     }
-    if (!bots && !failure) {
+    if (!failure && (!bots || (bots.length === 0 && pending))) {
       return (
         <div className="mx-auto w-full max-w-3xl px-7 py-7">
           <MessagesLoading />
         </div>
       );
     }
-    if (bots?.length === 0) {
+    // Where an organization did not answer, whether there is a bot is
+    // not known.
+    if (bots?.length === 0 && failed.length === 0) {
       return (
         <EmptyPane
-          icon={BotMessageSquareIcon}
+          icon={MessageCircleIcon}
           heading
           line={t("chat.noneTitle")}
           action={<Button onClick={newBot}>{t("chat.newBot")}</Button>}
@@ -445,7 +459,10 @@ export function Chat({
         unread={unread}
         open={open?.id}
         choose={choose}
-        reading={!failure && (!bots || !chatsRead.data)}
+        reading={
+          !failure &&
+          (!bots || !chatsRead.data || (bots.length === 0 && pending))
+        }
       />
       {finding && (
         <NewChat
@@ -466,14 +483,6 @@ export function Chat({
             whereFailure && t("chat.whereFailed", { reason: whereFailure }),
             enginesFailure &&
               t("chat.enginesFailed", { reason: enginesFailure }),
-            ...(clusters?.failures ?? []).map((one) =>
-              t("chat.clusterFailed", {
-                organization:
-                  organizations.find((org) => org.id === one.organization)
-                    ?.name ?? "",
-                reason: one.reason,
-              }),
-            ),
             listing.failure &&
               t("chat.workingFailed", { reason: listing.failure }),
             chatsRead.failure &&
@@ -489,6 +498,23 @@ export function Chat({
                 {line}
               </p>
             ))}
+          {failed.map((one) => (
+            <div key={one.id} className="flex items-center gap-2 px-7 pt-3">
+              <p role="alert" className="text-xs text-danger">
+                {t("chat.clusterFailed", {
+                  organization: one.name,
+                  reason: one.reason,
+                })}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => readCluster(one.id)}
+              >
+                {t("chat.tryAgain")}
+              </Button>
+            </div>
+          ))}
           {failure && (
             <div className="flex flex-col items-start gap-2 px-7 pt-3">
               <p role="alert" className="text-xs text-danger">

@@ -15,6 +15,7 @@ import {
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { Chat } from "./Chat";
+import { TASK_WAIT } from "./tasks";
 import {
   type Entry,
   EventKind,
@@ -1508,4 +1509,81 @@ test("counts another bot's answer as no tool used", async () => {
   );
 
   expect(await screen.findByText("Tools used: 1")).toBeDefined();
+});
+
+const bothOrgs = [
+  { id: "acme", name: "Acme" },
+  { id: "globex", name: "Globex" },
+];
+
+const chatOf = (core: ReturnType<typeof hubOf>) =>
+  render(
+    <Chat
+      finding={true}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      organizations={bothOrgs}
+      core={core}
+    />,
+  );
+
+test("draws this PC's bots and each organization's as it answers, and names one that does not in time", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let calls = 0;
+  chatOf(
+    hubOf({
+      participants: async () => [ada, owner],
+      conversations: said("ada"),
+      chatBots: (org) => {
+        if (org === "acme") return Promise.resolve([placed]);
+        calls += 1;
+        return new Promise(() => {});
+      },
+    }),
+  );
+
+  const everyone = await screen.findByRole("group", { name: "Bots" });
+  await within(everyone).findByRole("radio", { name: /Cleo/ });
+  expect(within(everyone).getByRole("radio", { name: /Ada/ })).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  await act(() => vi.advanceTimersByTimeAsync(TASK_WAIT));
+
+  const line = screen.getByText(
+    "Couldn’t read the bots on Globex’s clusters: no answer in time",
+  );
+  fireEvent.click(
+    within(line.parentElement!).getByRole("button", {
+      name: "Try again",
+      // The dialog a chat is started from is over the screen.
+      hidden: true,
+    }),
+  );
+  expect(calls).toBe(2);
+  expect(screen.queryByText(/no answer in time/)).toBeNull();
+});
+
+test("says nothing of having no bot while an organization is asked or has not answered", async () => {
+  let fail = (_: Error) => {};
+  chatOf(
+    hubOf({
+      participants: async () => [owner],
+      chatBots: (org) =>
+        org === "acme"
+          ? Promise.resolve([])
+          : new Promise((_, reject) => (fail = reject)),
+    }),
+  );
+  const none = "No bot to chat with yet";
+  await act(async () => {});
+  expect(screen.queryByText(none)).toBeNull();
+
+  await act(async () => fail(new Error("offline")));
+
+  await screen.findByText(
+    "Couldn’t read the bots on Globex’s clusters: offline",
+  );
+  expect(screen.queryByText(none)).toBeNull();
 });

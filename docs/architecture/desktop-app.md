@@ -74,7 +74,10 @@ documents, the same whichever organization is chosen, and under a rule
 the chosen one's Teams, Cowork and Manage. Teams holds the
 organization's bots and its people, a tab each (`Teams.tsx`). Manage
 holds the administration's sections for an owner or admin, the products
-among them, and the products alone for anyone else. A screen of an
+among them, and the products alone for anyone else; neither is shown
+before the role is read, and a role that could not be read is said, with
+a way to read it again. Picked while its row counts items waiting on the
+products' boards, an owner's or admin's Manage opens on the products. A screen of an
 organization stays that organization's: choosing another changes the
 lower group and leaves every tab as it was, and a screen of another
 organization than the chosen one marks no row and keeps its list beside
@@ -112,8 +115,8 @@ folded in or out (ADR-0364 decision 6). Chat carries a
 dot while something is unread and its list is not out
 ([ADR-0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)).
 Up and Down walk the rows, Right folds out and Left folds in. The
-palette finds the pages of the Cowork shown or of the screen's
-organization, the person's bots, the chosen organization's people and
+palette finds the pages of the screen's organization's Cowork, or on a
+screen of the person's own their documents, the person's bots, the chosen organization's people and
 the settings by name, and lists the menus, the Cowork's
 commands and the tab commands; the keys alone choose and open one.
 Opened while the Cowork is shown it lists pages before a word is typed,
@@ -143,7 +146,11 @@ person's: the bots this PC runs, and the bots each organization placed
 on its clusters that the person may
 chat with, named by the place each runs on as the console names them
 ([ADR-0303](./adr/0303-a-person-chats-with-the-bots-an-organization-placed-on-a-cluster-that-iam-bot-chat-allows-through-the-organizations-chat.md)); an
-organization whose bots cannot be read is named above the chat; a chat with
+organization's bots are listed as it answers, and one that fails or does
+not answer in time is named above the chat with a way to ask it again. A
+task made from a chat's message is in the chat's space, the person's own
+for a bot of this PC and the organization's for a cluster's, whichever
+organization is chosen. A chat with
 one shows no working dot, settings or notice of this PC and its composer
 takes no files. Chat lists, under its row of the menu, those
 the owner has a conversation with, one line each of the face and the
@@ -322,7 +329,7 @@ the access log, read from the platform in one call for every registered
 bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md)), and the organization's settings
 ([ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
 which asks `/v1/me` and the organization's members; one the organization does
-not list, or the core could not read, is a member's. The hub holds the groups
+not list is a member's. The hub holds the groups
 on this PC, under no organization, and every organization chosen shows the
 same ones. The Inbox's Notifications hold the mail an administrator sent to every
 member, read through `OrgMailService`, as notices that only inform, with no reply

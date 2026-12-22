@@ -15,6 +15,7 @@ import { commentWordsEn } from "./messages.comments.en";
 // The app's words in English, the language every other is written from.
 // A key is where the word is used; {name} is filled in by the caller.
 export const en = {
+  "admin.roleFailed": "Couldn’t read your role: {reason}",
   "menu.chat": "Chat",
   "menu.products": "Products",
   "menu.mybots": "My bots",
@@ -35,7 +36,7 @@ export const en = {
   "shell.menu": "Menu",
   "shell.home": "{name} home",
   "shell.switchOrg": "Switch organization",
-  "shell.search": "Search",
+  "shell.search": "Find",
   "shell.tabs": "Open screens",
   "shell.closeTab": "Close {name}",
   "shell.newTab": "New tab",

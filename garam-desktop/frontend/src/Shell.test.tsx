@@ -198,6 +198,105 @@ test("shows no sections of Manage while the role is unread, or when it could not
   }
 });
 
+test("keeps a chat with this PC's bot in the person's own space, whatever organization is chosen", async () => {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const cards = vi.fn(async () => ({}));
+  const fromChat = vi.fn(async () => [
+    {
+      page: "t1",
+      title: "Ship the notes",
+      status: "planned",
+      stage: "delivered",
+      assignee: { id: "ada", name: "Ada", bot: true },
+      requestedBy: { id: "owner", name: "Sam", bot: false },
+      last: { id: "m1", move: "assign", at: "2026-12-22T09:00:00Z" },
+      questions: 0,
+      moves: [],
+      origin: "chat/m7",
+    } as never,
+  ]);
+  const said = {
+    id: "m7",
+    kind: "chat",
+    sender: "ada",
+    recipient: "owner",
+    group: "",
+    body: "Ship the notes",
+    repliedTo: "",
+    sentAt: "2026-12-11T10:00:00Z",
+    state: "sent",
+    task: "",
+  } as never;
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      participants: async () => [who("ada", "Ada")],
+      conversations: async () => [{ with: "ada", unread: 0, last: said }],
+      conversation: async () => [said],
+      tasks: { ...taskCalls, fromChat, cards },
+    }),
+  );
+  toMenu("Chat");
+  await screen.findByRole("button", { name: /Ship the notes/ });
+
+  toOrg("Globex");
+  await screen.findByRole("button", { name: "Globex home" });
+  await act(async () => {});
+
+  expect(screen.getByRole("button", { name: /Ship the notes/ })).toBeDefined();
+  expect(cards).not.toHaveBeenCalled();
+});
+
+test("lands an administrator on the boards that hold what Manage's row counts", async () => {
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      organizationRole: async () => "admin",
+      orgProducts: async () =>
+        [{ id: "p1", name: "Shop", openItems: 2 }] as never,
+    }),
+  );
+  await within(spaceMenu()).findByText("2");
+
+  fireEvent.click(within(spaceMenu()).getByRole("button", { name: /^Manage/ }));
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Products" }),
+  ).toBeDefined();
+});
+
+test("says an administrator's role could not be read, and reads it again, showing no screen of either", async () => {
+  let fails = true;
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      organizationRole: async () => {
+        if (fails) throw new Error("refused");
+        return "admin";
+      },
+    }),
+  );
+  toMenu("Manage");
+
+  await screen.findByText("Couldn’t read your role: refused");
+  expect(
+    screen.queryByRole("heading", { level: 1, name: "Products" }),
+  ).toBeNull();
+
+  fails = false;
+  click("Try again");
+
+  expect(
+    await screen.findByRole("navigation", { name: /^Admin of/ }),
+  ).toBeDefined();
+});
+
 test("folds a menu's list out under its row and back, the place marked either way", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
@@ -476,6 +575,7 @@ const options = () =>
 
 test("Ctrl+K lists the ways to go and the commands with their keys before a word is typed", async () => {
   await show(searched());
+  toMenu("Teams");
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
   await screen.findByRole("dialog", { name: /Find a page/ });
@@ -516,8 +616,9 @@ test("Ctrl+K finds a group's screens by the start of its name", async () => {
 
 test("Ctrl+K finds pages, people and settings by name and opens one by the keys alone", async () => {
   await show(searched());
+  toMenu("Teams");
 
-  fireEvent.click(screen.getByRole("button", { name: /^Search/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Find/ }));
   await screen.findByRole("dialog", { name: /Find a page/ });
   await vi.waitFor(() => {
     typeIn("ro");
@@ -613,7 +714,7 @@ test("moves between the tabs by the arrows, Home and End, with only the shown on
   expect(screen.queryByRole("tab", { name: /Manage/ })).toBeNull();
 });
 
-test("goes to an chats by the menu, with nothing floating over the screen", async () => {
+test("goes to the chats by the menu, with nothing floating over the screen", async () => {
   await show(
     stubCore({
       ...organizationsOf(orgs, "o1"),
@@ -645,7 +746,7 @@ test("words the column, the menu and the tabs in Korean", async () => {
 
   expect(screen.getByRole("button", { name: "Acme 홈" })).toBeDefined();
   expect(screen.getByRole("button", { name: "조직 바꾸기" })).toBeDefined();
-  expect(screen.getByRole("button", { name: /^검색/ })).toBeDefined();
+  expect(screen.getByRole("button", { name: /^찾기/ })).toBeDefined();
   expect(screen.getByRole("button", { name: "스토어" })).toBeDefined();
   expect(screen.getByRole("button", { name: "설정" })).toBeDefined();
   expect(screen.getByRole("tablist", { name: "열린 화면" })).toBeDefined();
@@ -665,8 +766,43 @@ test("words the column, the menu and the tabs in Korean", async () => {
   ]);
 });
 
+test.each(["Chat", "Inbox", "My bots", "My documents"])(
+  "Ctrl+K on %s finds and makes the person's own documents, whatever organization is chosen",
+  async (screenName) => {
+    const spaces: string[] = [];
+    await show(
+      stubCore({
+        ...organizationsOf(orgs, "o1"),
+        coworkSpace: (space: string) => {
+          spaces.push(space);
+          return fakeCowork([
+            coworkNode(space ? "Theirs" : "Mine", NodeType.NodePage),
+          ]);
+        },
+      }),
+    );
+    toMenu(screenName);
+    spaces.length = 0;
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    await screen.findByRole("dialog", { name: /Find|go|create/ });
+    const words = () => options().map(([text]) => text);
+    await vi.waitFor(() => {
+      typeIn("mine");
+      // In Cowork a page is told apart by the one above it, none here.
+      expect(words()).toEqual([
+        screenName === "My documents" ? "Mine" : "MineMy documents",
+      ]);
+    });
+    typeIn("new page");
+    expect(words()).toEqual(["New pageMy documents"]);
+    expect(spaces).not.toContain("o1");
+  },
+);
+
 test("forgets what the search opened once another screen is shown", async () => {
   await show(searched());
+  toMenu("Teams");
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
   await screen.findByRole("dialog", { name: /Find a page/ });

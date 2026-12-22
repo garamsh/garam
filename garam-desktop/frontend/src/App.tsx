@@ -56,6 +56,7 @@ import { OrgHome } from "./OrgHome";
 import { OrgPeople } from "./OrgPeople";
 import { Teams, type TeamsPart } from "./Teams";
 import { orgColor } from "@garam/design/lib/org-color";
+import { RowsLoading } from "./Loading";
 import { message } from "./message";
 import { type Participant, Kind } from "./hub";
 import { HubAvatar, LooksContext } from "./HubAvatar";
@@ -284,19 +285,26 @@ function Screens({ core }: { core: Core }) {
     [orgs],
   );
   // The signed-in person's role in the screen's organization, once the
-  // core has said.
-  const [role, setRole] = useState<{ org: string; role: string }>();
+  // core has said; a failure where it could not be read.
+  const [role, setRole] = useState<{
+    org: string;
+    role: string;
+    failure?: string;
+  }>();
+  const [roleAsked, setRoleAsked] = useState(0);
   useEffect(() => {
     if (!screenOrgId) return;
     let current = true;
     core.organizationRole(screenOrgId).then(
       (answer) => current && setRole({ org: screenOrgId, role: answer }),
-      () => current && setRole({ org: screenOrgId, role: "" }),
+      (error: unknown) =>
+        current &&
+        setRole({ org: screenOrgId, role: "", failure: message(error, t) }),
     );
     return () => {
       current = false;
     };
-  }, [core, screenOrgId]);
+  }, [core, screenOrgId, roleAsked, t]);
   const admin = role?.org === screenOrgId && administers(role?.role);
   // With no organization there is nothing of one to be on.
   const shown = ofOrganization(view) && !screenOrg ? "bots" : view;
@@ -672,9 +680,10 @@ function Screens({ core }: { core: Core }) {
     w: closeShown,
     k: () => setCommandsOpen((now) => !now),
   });
-  // The Cowork the commands act on: the documents where they are shown
-  // or there is no organization.
-  const coworkAt = shown === "documents" ? YOU : (screenOrg?.id ?? YOU);
+  // The Cowork the commands act on: the screen's organization's, and on
+  // a screen of the person's own their documents, whatever organization
+  // is chosen.
+  const coworkAt = ofOrganization(shown) ? (screenOrg?.id ?? YOU) : YOU;
   const inCowork = shown === "cowork" || shown === "documents";
   // Shows Cowork and has it do one thing of its own.
   const askCowork = (ask: Extract<CoworkOpening, { ask: unknown }>["ask"]) => {
@@ -920,7 +929,13 @@ function Screens({ core }: { core: Core }) {
                   administers={admin && screenOrgId === orgId}
                   open={!folded}
                   fold={(out) => setFolded(!out)}
-                  pick={(menu) => enter(tabOf(menu, orgId))}
+                  pick={(menu) => {
+                    // The count beside Manage is of what waits on the
+                    // products' boards.
+                    if (menu === "admin" && waiting > 0)
+                      setAdminSection("products");
+                    enter(tabOf(menu, orgId));
+                  }}
                   waiting={org ? waiting : 0}
                   yours={yours + held}
                   unread={unread}
@@ -1115,7 +1130,6 @@ function Screens({ core }: { core: Core }) {
                     enter(tabOf("settings"), { drill: true, section: "ai" })
                   }
                   organizations={orgs}
-                  chosen={orgId}
                   cowork={core}
                   account={person?.id}
                   openCowork={openCowork}
@@ -1236,7 +1250,28 @@ function Screens({ core }: { core: Core }) {
                   )}
                 </Teams>
               ) : shown === "admin" && screenOrg ? (
-                admin ? (
+                // Which of the two is shown hangs on the role, so
+                // neither is until it is read.
+                role?.org !== screenOrg.id ? (
+                  <div className="p-6">
+                    <RowsLoading />
+                  </div>
+                ) : role.failure ? (
+                  <div className="flex flex-col items-start gap-2 p-6">
+                    <p role="alert" className="text-xs text-danger">
+                      {t("admin.roleFailed", { reason: role.failure })}
+                    </p>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setRole(undefined);
+                        setRoleAsked((n) => n + 1);
+                      }}
+                    >
+                      {t("chat.tryAgain")}
+                    </Button>
+                  </div>
+                ) : admin ? (
                   <OrgAdmin
                     key={screenOrg.id}
                     core={core}

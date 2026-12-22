@@ -230,9 +230,9 @@ func (h *HeldTasks) stand(ctx context.Context, id string, state TaskState) error
 
 // settleAll answers everything held once each approval that did not
 // reach its end is settled: the app closed in it, or its end could not
-// be kept. The personal Cowork says whether it did one, by its ID, so that
-// one is dropped or waits again. An organization's says nothing, so
-// that one is unknown for good. deciding is held.
+// be kept. The personal Cowork says whether it did one, by its ID, so
+// that one is dropped or waits again. An organization's says nothing,
+// so that one is unknown for good. deciding is held.
 func (h *HeldTasks) settleAll(ctx context.Context) ([]keptTask, error) {
 	all, err := h.read(ctx)
 	if err != nil {

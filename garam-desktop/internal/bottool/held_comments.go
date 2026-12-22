@@ -94,8 +94,8 @@ func (h *HeldTasks) Comments(ctx context.Context) ([]HeldComment, error) {
 	return out, nil
 }
 
-// heldComment answers the held comment id, once every approval cut short is
-// settled. deciding is held.
+// heldComment answers the held comment id, once every approval cut
+// short is settled. deciding is held.
 func (h *HeldTasks) heldComment(ctx context.Context, id string) (keptTask, error) {
 	all, err := h.settleAll(ctx)
 	if err != nil {
@@ -108,8 +108,8 @@ func (h *HeldTasks) heldComment(ctx context.Context, id string) (keptTask, error
 	return all[i], nil
 }
 
-// ApproveComment makes the held comment id as its bot wrote it, once, as
-// Approve does a held task.
+// ApproveComment makes the held comment id as its bot wrote it, once,
+// as Approve does a held task.
 func (h *HeldTasks) ApproveComment(ctx context.Context, id string, forGood bool) error {
 	h.deciding.Lock()
 	defer h.deciding.Unlock()

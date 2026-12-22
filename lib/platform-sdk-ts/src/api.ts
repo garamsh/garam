@@ -1445,6 +1445,7 @@ export interface paths {
          * Declare a personal bot of the signed-in person.
          * @description Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
          *     `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
+         *     A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
          */
         post: operations["declarePersonalBot"];
         delete?: never;
@@ -7572,6 +7573,8 @@ export interface components {
             grn: string;
             name: string;
             pc?: components["schemas"]["PCID"];
+            /** @description The `device_name` the session that last declared the bot with this `pc` signed in with (ADR-0400), told to the bot's owner alone. It is a label to show: which PC a bot is of is `pc`'s to say. Absent where the session gave no name or the record has no `pc`, and a screen then shows none. */
+            pcName?: string;
             /** Format: date-time */
             createdAt: string;
             /**

@@ -729,7 +729,7 @@ var apiOperations = []apiOperation{
 		ID: "listPersonalBots", Method: "GET", Path: "/v1/me/bots",
 		Words: []string{"me", "bots"}, Verb: "list", Short: "List the signed-in person's personal bots.",
 		Args: []string(nil), FromOrg: false,
-		Columns: []string{"grn", "name", "pc", "createdAt", "switchedOffAt", "status"},
+		Columns: []string{"grn", "name", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListPersonalBotsRequest(server)
@@ -744,7 +744,7 @@ var apiOperations = []apiOperation{
 			{Name: "pc", In: "body", Kind: "string", Required: false, Help: "An ID a PC drew once at random and keeps (ADR-0398 decision 15)."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "pc", "createdAt", "switchedOffAt", "status"},
+		Columns:  []string{"grn", "name", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewDeclarePersonalBotRequestWithBody(server, contentType, body)
 		},
@@ -764,7 +764,7 @@ var apiOperations = []apiOperation{
 		ID: "switchOffPersonalBot", Method: "PUT", Path: "/v1/me/bots/{bot}/switch-off",
 		Words: []string{"me", "bots"}, Verb: "switch-off", Short: "Switch one of the signed-in person's personal bots off.",
 		Args: []string{"bot"}, FromOrg: false,
-		Columns: []string{"grn", "name", "pc", "createdAt", "switchedOffAt", "status"},
+		Columns: []string{"grn", "name", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSwitchOffPersonalBotRequest(server, path[0])
 		},
@@ -773,7 +773,7 @@ var apiOperations = []apiOperation{
 		ID: "switchOnPersonalBot", Method: "DELETE", Path: "/v1/me/bots/{bot}/switch-off",
 		Words: []string{"me", "bots"}, Verb: "switch-on", Short: "Switch one of the signed-in person's personal bots on again.",
 		Args: []string{"bot"}, FromOrg: false,
-		Columns: []string{"grn", "name", "pc", "createdAt", "switchedOffAt", "status"},
+		Columns: []string{"grn", "name", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSwitchOnPersonalBotRequest(server, path[0])
 		},

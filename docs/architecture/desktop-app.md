@@ -343,8 +343,10 @@ person's task done by their bot** ([ADR-0398](./adr/0398-the-menu-holds-the-pers
 One function of the core is to decide, from what the daemon says, the
 mark of this PC's bots, which the page decides for now. A task whose
 assignee is the person is to
-have "Assign to my bot", which lists their personal bots and starts the
-one picked.
+have "Assign to my bot", which lists their personal bots, each with the
+name of its PC where garam has one
+([ADR-0400](./adr/0400-a-personal-bots-record-answers-the-name-its-pc-signed-in-with-which-is-shown-and-decides-nothing.md)),
+and starts the one picked.
 
 Settings holds the person's sections (profile, AI accounts, notifications,
 look), this PC's (connectors, secrets, groups, automations, workspaces,

@@ -1247,3 +1247,85 @@ test("says in a bot's chat that Claude Code is not installed, how to install it,
   fireEvent.click(screen.getByRole("button", { name: "Check again" }));
   await screen.findByRole("button", { name: "Sign in to Claude" });
 });
+
+const openPlaced = (core: Partial<Core>) =>
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      opened={{ participant: placed.grn, message: "" }}
+      scope={{ id: "acme", name: "Acme", bots: new Set() }}
+      core={hubOf({
+        participants: async () => [ada, owner],
+        chatBots: async () => [placed],
+        ...core,
+      })}
+    />,
+  );
+
+// The owner's words to the bot on a cluster, and its answer to them.
+const asked = (id: string, body: string, over: Partial<Entry> = {}) =>
+  entry({ id, body, recipient: placed.grn, ...over });
+const replied = (id: string, repliedTo: string) =>
+  entry({
+    id,
+    body: "done",
+    sender: placed.grn,
+    recipient: "owner",
+    repliedTo,
+  });
+
+test("marks a message to a cluster bot a later one's answer passed by, and takes the mark off once it was sent again", async () => {
+  let said = [asked("1", "first"), asked("2", "second"), replied("3", "2")];
+  const send = vi.fn(async (_: string, body: string) => {
+    said = [...said, asked("4", body, { sentAt: new Date().toISOString() })];
+  });
+  openPlaced({ send, conversation: async () => said });
+
+  expect(await screen.findByText("No answer came.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Send again" }));
+
+  await waitFor(() => expect(screen.queryByText("No answer came.")).toBeNull());
+  expect(send).toHaveBeenCalledWith(placed.grn, "first");
+  expect(screen.getByRole("status").textContent).toBe("Waiting for Cleo…");
+});
+
+test("marks nothing where one answer, naming no message, followed several", async () => {
+  openPlaced({
+    conversation: async () => [
+      asked("1", "first"),
+      asked("2", "second"),
+      replied("3", ""),
+    ],
+  });
+
+  expect(await screen.findByText("done")).toBeDefined();
+  expect(screen.queryByText("No answer came.")).toBeNull();
+});
+
+test("sends a failed message of a bot here again", async () => {
+  let said = [entry({ task: TaskState.TaskFailed })];
+  const send = vi.fn(async () => {
+    said = [...said, entry({ id: "2", task: TaskState.TaskPending })];
+  });
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={hubOf({ send, conversation: async () => said })}
+    />,
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Send again" }));
+
+  await waitFor(() =>
+    expect(screen.queryByText("Ada couldn’t answer this.")).toBeNull(),
+  );
+  expect(send).toHaveBeenCalledWith("ada", "Hello");
+});

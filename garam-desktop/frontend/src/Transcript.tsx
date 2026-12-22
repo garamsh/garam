@@ -1,3 +1,5 @@
+import { Button } from "@garam/design/ui/button";
+import { RotateCwIcon } from "lucide-react";
 import type { Ref } from "react";
 
 import type { MessageTasks } from "./ChatTasks";
@@ -5,6 +7,7 @@ import type { Entry } from "./hub";
 import { useT } from "./i18n";
 import { Markdown } from "./Markdown";
 import type { Names } from "./names";
+import type { Unanswered } from "./unanswered";
 
 // The messages of a chat in order: left's on the left, the other one's
 // on the right. The message marked, where there is one, stands out and
@@ -16,6 +19,9 @@ export function Transcript({
   marked,
   markedRef,
   tasks,
+  marks,
+  again,
+  sending = false,
 }: {
   entries: Entry[];
   left: string;
@@ -24,6 +30,12 @@ export function Transcript({
   markedRef?: Ref<HTMLLIElement>;
   // What is drawn of tasks for a message, where the app keeps tasks.
   tasks?: (entry: Entry) => MessageTasks;
+  // Which messages got no answer; where absent, those whose tasks
+  // failed.
+  marks?: Unanswered["marks"];
+  // Sends a marked message again, where the reader wrote these.
+  again?: (entry: Entry) => void;
+  sending?: boolean;
 }) {
   const t = useT();
   return (
@@ -32,6 +44,11 @@ export function Transcript({
         const theirs = entry.sender === left;
         const isMarked = entry.id === marked;
         const task = tasks?.(entry);
+        const mark = marks
+          ? marks.get(entry.id)
+          : entry.task === "failed"
+            ? "failed"
+            : undefined;
         return (
           <li
             key={entry.id}
@@ -62,10 +79,26 @@ export function Transcript({
                 ))}
               </ul>
             )}
-            {entry.task === "failed" && (
-              <span className="text-xs text-danger">
-                {t("transcript.failed", { name: names(entry.recipient) })}
+            {mark && (
+              <span
+                className={`text-xs ${mark === "failed" ? "text-danger" : "text-muted-foreground"}`}
+              >
+                {mark === "failed"
+                  ? t("transcript.failed", { name: names(entry.recipient) })
+                  : t("transcript.noAnswer")}
               </span>
+            )}
+            {/* Words alone are sent again, so none with files. */}
+            {mark && again && !entry.files?.length && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={sending}
+                onClick={() => again(entry)}
+              >
+                <RotateCwIcon aria-hidden />
+                {t("transcript.sendAgain")}
+              </Button>
             )}
             {task?.cards}
             {task?.menu}

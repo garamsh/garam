@@ -32,6 +32,8 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "transcript.said": "{name}의 말",
   "transcript.actions": "메시지 메뉴",
   "transcript.failed": "{name}이(가) 이 메시지에 답하지 못했습니다.",
+  "transcript.noAnswer": "답을 받지 못했습니다.",
+  "transcript.sendAgain": "다시 보내기",
 
   "waiting.useConnector": "{name}이(가) {connector} 커넥터의 사용을 요청합니다",
   "waiting.asksFor":

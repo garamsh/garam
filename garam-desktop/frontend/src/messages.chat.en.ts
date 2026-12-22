@@ -31,6 +31,8 @@ export const chatEn = {
   "transcript.said": "{name} said",
   "transcript.actions": "Message actions",
   "transcript.failed": "{name} couldn’t answer this.",
+  "transcript.noAnswer": "No answer came.",
+  "transcript.sendAgain": "Send again",
 
   "waiting.useConnector": "{name} asks to use the connector {connector}",
   "waiting.asksFor": "{name} asks for {action} on {resource}",

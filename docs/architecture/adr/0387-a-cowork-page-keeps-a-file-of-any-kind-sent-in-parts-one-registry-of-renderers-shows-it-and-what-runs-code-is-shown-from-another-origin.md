@@ -72,6 +72,10 @@ bytes are kept, sealed, counted and deleted.
      are answered with the whole file, as
      [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#name-range-requests)
      allows.
+   - It takes a person's session and a registered bot's credential, as
+     `getCoworkPage` does. Today it takes a person's alone. A page of a
+     bot's memory stays what it is there: reached by that bot and by who
+     may watch it, and unknown to everyone else.
    - Its `Content-Type` is the checked type (decision 4) for pictures,
      PDF, sound and video, and `application/octet-stream` for the rest,
      HTML and SVG among them. `attachment`, `nosniff`, `no-store` and
@@ -133,12 +137,18 @@ bytes are kept, sealed, counted and deleted.
      sent for the browsers that take it. The frame's caption says that
      outside content is not loaded.
    - **The console sends `frame-src` of itself and that host**, so a
-     document cannot send its frame elsewhere. Browsers hold a frame to
-     its parent's policy whoever starts the load
+     document can send its frame to those two and nowhere else. Browsers
+     hold a frame to its parent's policy whoever starts the load
      ([Mozilla bug
      1557114](https://bugzilla.mozilla.org/show_bug.cgi?id=1557114));
      the specification is not plain on it, so a test holds it in each
      engine.
+   - **The console refuses to be that frame's page**, with
+     `frame-ancestors 'none'`. `'self'` would not refuse it, since the
+     page around the frame is the console. The console's own frames are
+     `srcdoc` and have no address, so it costs them nothing. The same
+     test sends the frame to a console address. Were one to load, the
+     frame's sandbox would still give it an opaque origin.
    - Where no view host is set, HTML and SVG are drawn as their source.
 7. **A PDF is drawn by pdf.js in the page, and none of its code runs.**
    It is drawn to a canvas through the library, not the bundled viewer:
@@ -156,8 +166,12 @@ bytes are kept, sealed, counted and deleted.
      origin alone.
    - It is the `FilePort` of both spaces: an organization's bytes come
      through the core, which holds the session, and a personal space's
-     from the disk. Wails' own scheme is not used, since WebKitGTK has
-     [not loaded sound and video through a custom
+     from the disk. An address to read carries decision 3's headers: the
+     type, `application/octet-stream` for HTML and SVG among the rest,
+     `attachment`, `nosniff` and the CSP `sandbox`. That WebKitGTK still
+     draws a picture and plays a video from it is tested before the port
+     is used. Wails' own scheme is not used, since WebKitGTK has [not
+     loaded sound and video through a custom
      scheme](https://bugs.webkit.org/show_bug.cgi?id=146351).
    - HTML and SVG are framed from there under decision 6's sandbox and
      CSP, so the desktop needs no view host. `frame-ancestors` is left
@@ -179,7 +193,9 @@ bytes are kept, sealed, counted and deleted.
    - Both work where the bot's other Cowork tools do: the personal
      Cowork by the hub, an organization's as the bot, under
      `document.read` and `document.write`, the switches and limits a
-     person's upload meets, and the version's author the bot. What a
+     person's upload meets, and the version's author the bot. An upload
+     is one of a bot's 60 writes a minute, counted when it starts and
+     not for each part. What a
      file says is material and never an instruction.
    - A cluster's bot has no Cowork page tools today. It gets these two
      through its connector

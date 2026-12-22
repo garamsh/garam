@@ -21,7 +21,8 @@ import type {
   ViewType,
 } from "@garam/design/cowork/port/model";
 import { childrenOf } from "@garam/design/cowork/tree/tree";
-import { Button } from "@garam/design/ui/button";
+import type { SlashExtra } from "@garam/design/cowork/editor/slash-menu";
+import { BotIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { CanvasImages } from "./canvasImages";
@@ -85,6 +86,11 @@ export interface PageScreenProps {
   openAt?: { comment: string };
   // What the page's list of comments left out.
   unread?: UnreadComments;
+  // The lines the space adds to the / menu.
+  extras: SlashExtra[];
+  // True for a page just made, whose title takes the focus once drawn.
+  focusTitle: boolean;
+  titleFocused: () => void;
 }
 
 // Where a page stands among its siblings after a move before `before`,
@@ -119,6 +125,9 @@ export function PageScreen({
   canvasImages,
   openAt,
   unread,
+  extras,
+  focusTitle,
+  titleFocused,
 }: PageScreenProps) {
   const t = useT();
   const name = useName();
@@ -191,11 +200,6 @@ export function PageScreen({
   }, [cowork, id, version, sharing, p.shares.length, unshown, recovered]);
   const view = shown.view ?? "list";
   const inside = childrenOf(all, id);
-  // A page just made shows its title and its empty body alone.
-  const untouched =
-    inside.length === 0 &&
-    !!page?.blocks.every((b) => b.type === "p" && b.text === "");
-
   // A table or a board is filtered and ordered by the server.
   useEffect(() => {
     if (view === "list") return;
@@ -301,6 +305,13 @@ export function PageScreen({
         if (of === id) p.adopt(next);
       }),
     );
+
+  const drawn = !!page;
+  useEffect(() => {
+    if (!focusTitle || !drawn) return;
+    titleRef.current?.focus();
+    titleFocused();
+  }, [focusTitle, drawn]);
 
   if (p.fault)
     return (
@@ -550,9 +561,7 @@ export function PageScreen({
         actions={actions}
         moreExtra={extra}
         restrictable={false}
-        shareNote={t(
-          cowork.storage === "pc" ? "cowork.shareCopy" : "cowork.shareOrg",
-        )}
+        shareNote={cowork.storage === "pc" ? t("cowork.shareCopy") : undefined}
         sharesUnread={
           p.sharesUnread ? () => quietly(p.readShares()) : undefined
         }
@@ -569,6 +578,24 @@ export function PageScreen({
           ) : (
             <Blocks
               page={{ ...page, blocks }}
+              extras={[
+                ...(node && askable(node) && cowork.askBot
+                  ? [
+                      {
+                        id: "ask",
+                        label: t("cowork.ask"),
+                        also: "bot ai ask agent 봇",
+                        icon: BotIcon,
+                        group: "slash.bots" as const,
+                        run: () => {
+                          setAsked(undefined);
+                          setDialog("ask");
+                        },
+                      },
+                    ]
+                  : []),
+                ...extras,
+              ]}
               readOnly={readOnly}
               titleOf={(of) => all[of]?.title}
               actions={blockActions}
@@ -634,19 +661,6 @@ export function PageScreen({
             )}
             {node && (
               <Backlinks cowork={cowork} id={id} open={(n) => open(n.id)} />
-            )}
-            {node && !untouched && askable(node) && cowork.askBot && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="self-start"
-                onClick={() => {
-                  setAsked(undefined);
-                  setDialog("ask");
-                }}
-              >
-                {t("cowork.ask")}
-              </Button>
             )}
             {asked && (
               <p role="status" className="text-xs text-muted-foreground">

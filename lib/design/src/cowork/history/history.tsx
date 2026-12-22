@@ -16,6 +16,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "../../ui/sheet";
+import { NO_BLUR } from "../env/design";
 import { ago, Face, useName, useT } from "../env/env";
 import { Shut } from "../page/shut";
 import type { Version } from "../port/model";
@@ -141,8 +142,8 @@ export function History({
   return (
     <Sheet open={open} onOpenChange={(o) => !o && close()}>
       <SheetContent
-        className="w-[26rem] sm:max-w-md"
         showCloseButton={false}
+        overlayClassName={NO_BLUR}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
           closed();

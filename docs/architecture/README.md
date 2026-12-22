@@ -2853,3 +2853,7 @@ ADRs:
   gives no key, says so with a button that asks again, and holds nothing
   in memory as if kept; supersedes 0371 decision 4, and what 0377 and
   0379 say of holding it in memory, in part; accepted
+- [0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
+  — the Cowork's column holds its pins and pages alone; the trash, the
+  home and new nodes are reached from its row, the palette and a page's
+  command menu; supersedes 0291 in part; accepted

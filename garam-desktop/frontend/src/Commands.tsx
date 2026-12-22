@@ -1,3 +1,4 @@
+import { NO_BLUR } from "@garam/design/cowork/env/design";
 import { cn } from "@garam/design/lib/utils";
 import {
   Dialog,
@@ -48,7 +49,11 @@ export function Commands({
   commands,
   open,
   setOpen,
+  cowork = false,
 }: {
+  // Whether Cowork is the menu shown: its pages are listed before a
+  // word is typed, on lines the height of its tree's.
+  cowork?: boolean;
   commands: Command[];
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -71,9 +76,11 @@ export function Commands({
             one.group === group &&
             (asked
               ? named || one.label.toLowerCase().includes(asked)
-              : group === "go" || group === "commands"),
+              : group === "go" ||
+                group === "commands" ||
+                (cowork && group === "pages")),
         )
-        .slice(0, asked ? EACH : undefined);
+        .slice(0, asked || group === "pages" ? EACH : undefined);
     },
   );
   const at = Math.min(chosen, Math.max(found.length - 1, 0));
@@ -105,16 +112,16 @@ export function Commands({
       run(found[at]);
     }
   };
+  const ask = t(cowork ? "commands.findInCowork" : "commands.find");
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent
         showCloseButton={false}
-        className="top-[18%] translate-y-0 gap-0 overflow-hidden p-0 shadow-2xl sm:max-w-xl"
+        overlayClassName={NO_BLUR}
+        className="top-1/3 translate-y-0 gap-0 overflow-hidden p-0 shadow-2xl sm:max-w-xl"
       >
-        <DialogTitle className="sr-only">{t("commands.find")}</DialogTitle>
-        <DialogDescription className="sr-only">
-          {t("commands.find")}
-        </DialogDescription>
+        <DialogTitle className="sr-only">{ask}</DialogTitle>
+        <DialogDescription className="sr-only">{ask}</DialogDescription>
         <div className="flex items-center gap-3 border-b px-4">
           <SearchIcon
             aria-hidden
@@ -126,8 +133,8 @@ export function Commands({
             aria-expanded
             aria-controls="commands-found"
             aria-activedescendant={found[at] && `command-${found[at].key}`}
-            aria-label={t("commands.find")}
-            placeholder={t("commands.find")}
+            aria-label={ask}
+            placeholder={ask}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -161,7 +168,8 @@ export function Commands({
                 onMouseMove={() => setChosen(index)}
                 onClick={() => run(one)}
                 className={cn(
-                  "flex h-10 cursor-default items-center gap-3 rounded-lg px-2.5 text-sm transition-colors duration-75",
+                  "flex cursor-default items-center gap-3 rounded-lg px-2.5 text-sm transition-colors duration-75",
+                  cowork ? "h-8 touch:h-11" : "h-10",
                   index === at && "bg-muted",
                 )}
               >

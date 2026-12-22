@@ -8,10 +8,10 @@ import {
   within,
 } from "@testing-library/react";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { CloseGuard } from "./CloseGuard";
-import { Cowork, dropCowork, keepCowork } from "./Cowork";
+import { Cowork, type CoworkOpening, dropCowork, keepCowork } from "./Cowork";
 import {
   type CoworkSpace,
   DrawerView,
@@ -23,6 +23,23 @@ import { LanguageProvider } from "./i18n";
 import { stubCore } from "./stubCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { taskCalls } from "./tasks";
+
+beforeEach(() => {
+  // jsdom lays nothing out: a range has no box of its own, and nothing
+  // is measured or scrolled.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  Element.prototype.scrollIntoView = vi.fn();
+  Range.prototype.getClientRects = () =>
+    [] as unknown as ReturnType<Range["getClientRects"]>;
+  Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+});
 
 afterEach(() => {
   cleanup();
@@ -43,16 +60,39 @@ vi.mock("@garam/design/cowork/window/unsent", async (original) => ({
 }));
 
 const openLink = vi.fn();
-const show = (space: CoworkSpace, title = "You", id = "") =>
-  render(
+const show = (space: CoworkSpace, title = "You", id = "") => {
+  const core = { coworkSpace: () => space };
+  const screenOf = (opening?: CoworkOpening) => (
     <Cowork
       openLink={openLink}
       account="grn:user:sam"
-      core={{ coworkSpace: () => space }}
+      core={core}
       space={id}
       title={title}
-    />,
+      opening={opening}
+    />
   );
+  const { rerender } = render(screenOf());
+  // What the app's menu or palette asks of the Cowork.
+  return (opening: CoworkOpening) => rerender(screenOf(opening));
+};
+
+// Types "/" and `query` into the page's last line, opening its menu.
+const command = (query: string) => {
+  const el = screen.getAllByRole("textbox", { name: "Text" }).at(-1)!;
+  for (const typed of ["/", `/${query}`]) {
+    el.textContent = typed;
+    const range = document.createRange();
+    range.setStart(el.firstChild!, typed.length);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(range);
+    fireEvent.input(el);
+  }
+};
+const slash = (query: string, name: RegExp) => {
+  command(query);
+  fireEvent.click(screen.getByRole("option", { name }));
+};
 
 // A row of the page tree, by its page's title.
 const row = async (name: string) =>
@@ -70,25 +110,16 @@ const more = async () => {
   });
 };
 
-test("opens on the space's agenda and its pages, with where they are kept", async () => {
+test("opens on the space's agenda, its column holding the pages alone", async () => {
   show(sample());
 
   expect(await screen.findByText("My schedule")).toBeTruthy();
   expect(screen.getByText("My to-dos")).toBeTruthy();
   expect(await row("Readme")).toBeTruthy();
-  expect(screen.getByText("Stored on this PC")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Bot memory" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Trash" })).toBeTruthy();
-});
-
-test("an organization's Cowork says it is kept on its server", async () => {
-  show(fakeCowork([], "server"), "Acme", "o1");
-
-  expect(await screen.findByText("Stored on Acme server")).toBeTruthy();
-  button("Bot memory");
-  expect(
-    screen.getByText("A bot’s memory is read by the bot and its owner."),
-  ).toBeTruthy();
+  const column = within(screen.getByRole("navigation", { name: "You" }));
+  expect(column.queryByRole("button", { name: "New page" })).toBeNull();
+  expect(column.queryByRole("button", { name: "Trash" })).toBeNull();
+  expect(screen.queryByText("Stored on this PC")).toBeNull();
 });
 
 test("a page shows its lines, and a title written is kept", async () => {
@@ -113,28 +144,33 @@ test("a page shows its lines, and a title written is kept", async () => {
   );
 });
 
-test("a new page is made at the top and opened", async () => {
+test("a new page asked for is made at the top, its title holding the focus", async () => {
   const space = sample();
-  show(space);
+  const ask = show(space);
   await row("Readme");
 
-  button("New page");
+  ask({ ask: "top" });
 
   await waitFor(() => expect(space.nodes).toHaveLength(5));
-  expect(await screen.findByRole("textbox", { name: "Title" })).toBeTruthy();
+  const title = await screen.findByRole("textbox", { name: "Title" });
+  await waitFor(() => expect(document.activeElement).toBe(title));
 });
 
-test("a room, a schedule or a canvas is made by its name and type", async () => {
+test("a room is made by its name from a page's command line", async () => {
   const space = sample();
   show(space);
-  await row("Readme");
 
-  button("New room, schedule or canvas");
-  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.click(await row("Readme"));
+  await screen.findByText("There.");
+  slash("chat", /New chat room/);
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(
+    (dialog.getByRole("radio", { name: /^Chat room/ }) as HTMLInputElement)
+      .checked,
+  ).toBe(true);
   fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), {
     target: { value: "Lobby" },
   });
-  fireEvent.click(dialog.getByRole("radio", { name: /^Chat room/ }));
   fireEvent.click(dialog.getByRole("button", { name: "Create" }));
 
   await waitFor(() =>
@@ -145,24 +181,13 @@ test("a room, a schedule or a canvas is made by its name and type", async () => 
   expect(await screen.findByRole("region", { name: "Lobby" })).toBeTruthy();
 });
 
-test("the palette makes a chat room or a canvas by its name", async () => {
-  // The palette's list measures itself, which jsdom cannot.
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  Element.prototype.scrollIntoView = vi.fn();
+test("a canvas asked for by the app is made by its name", async () => {
   const space = sample();
-  show(space);
+  const ask = show(space);
   await row("Readme");
 
-  button("Search");
-  fireEvent.click(await screen.findByText("New canvas"));
-  const dialog = within(screen.getByRole("dialog"));
+  ask({ ask: NodeType.NodeCanvas });
+  const dialog = within(await screen.findByRole("dialog"));
   expect(
     (dialog.getByRole("radio", { name: /^Canvas/ }) as HTMLInputElement)
       .checked,
@@ -199,7 +224,7 @@ test("pins from the page's menu, and lists the pinned pages", async () => {
 
 test("moves a page to the trash, restores it, and deletes one for good once asked", async () => {
   const space = sample();
-  show(space);
+  const ask = show(space);
 
   fireEvent.click(await row("Readme"));
   await screen.findByText("There.");
@@ -215,14 +240,14 @@ test("moves a page to the trash, restores it, and deletes one for good once aske
     ).toBeNull(),
   );
 
-  button("Trash");
+  ask({ ask: "trash" });
   fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
   expect(await screen.findByText("The trash is empty")).toBeTruthy();
   expect(await row("Readme")).toBeTruthy();
 
   await space.pages.trash("n-Standup");
-  button("Bot memory");
-  button("Trash");
+  fireEvent.click(await row("Readme"));
+  ask({ ask: "trash" });
   fireEvent.click(
     await screen.findByRole("button", { name: "Delete for good" }),
   );
@@ -259,11 +284,10 @@ test("a locked Cowork says so, takes no writing and asks the keyring again", asy
   expect(
     screen.getByText("Unlock this PC's keyring to use your Cowork."),
   ).toBeTruthy();
-  expect(screen.queryByText("Stored on this PC")).toBeNull();
-  expect(screen.queryByRole("button", { name: "New page" })).toBeNull();
+  expect(screen.queryByRole("tree")).toBeNull();
 
   fireEvent.click(unlock);
-  expect(await screen.findByText("Stored on this PC")).toBeTruthy();
+  expect(await screen.findByRole("tree")).toBeTruthy();
   expect(asked).toBe(1);
   expect(screen.queryByRole("button", { name: "Unlock keyring" })).toBeNull();
 });
@@ -283,7 +307,7 @@ test("a Cowork opened while its keyring was unlocked elsewhere is drawn", async 
   locked = "";
   act(() => changed());
 
-  expect(await screen.findByText("Stored on this PC")).toBeTruthy();
+  expect(await screen.findByRole("tree")).toBeTruthy();
 });
 
 test("an unlock the keyring refuses is said in the person's words", async () => {
@@ -321,9 +345,6 @@ test("the Cowork is in Korean", async () => {
 
   expect(await screen.findByText("내 일정")).toBeTruthy();
   expect(screen.getByText("내 할 일")).toBeTruthy();
-  expect(screen.getByText("이 PC에 저장")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "새 페이지" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "휴지통" })).toBeTruthy();
 });
 
 test("a canvas, as a document drawn on this PC became, is drawn and not shown as text", async () => {
@@ -558,7 +579,6 @@ test("a page with nothing inside shows no view until one is put on it or a page 
   fireEvent.click(await row("Notes"));
   await screen.findByRole("textbox", { name: "Title" });
   expect(screen.queryByRole("tab", { name: "Table" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Ask a bot" })).toBeNull();
   fireEvent.keyDown(window, { code: "Digit2", ctrlKey: true, altKey: true });
   expect(await screen.findByRole("tab", { name: "Table" })).toBeTruthy();
 
@@ -671,11 +691,12 @@ test("a personal page is asked of a bot, and a schedule has no ask", async () =>
 
   fireEvent.click(await row("Standup"));
   await screen.findByRole("textbox", { name: "Title" });
-  expect(screen.queryByRole("button", { name: "Ask a bot" })).toBeNull();
+  command("ask");
+  expect(screen.queryByRole("option", { name: /Ask a bot/ })).toBeNull();
 
   fireEvent.click(await row("Readme"));
-  await screen.findByRole("textbox", { name: "Title" });
-  fireEvent.click(screen.getByRole("button", { name: "Ask a bot" }));
+  await screen.findByText("There.");
+  slash("ask", /Ask a bot/);
   const dialog = within(await screen.findByRole("dialog"));
   expect(dialog.getByText(/Markdown file in your chat/)).toBeTruthy();
   await dialog.findByRole("option", { name: "Loa" });
@@ -703,7 +724,8 @@ test("an organization's refusal to hand its page to a bot is said and nothing is
   show(space, "Acme", "acme");
 
   fireEvent.click(await row("Plan"));
-  fireEvent.click(await screen.findByRole("button", { name: "Ask a bot" }));
+  await screen.findByText("Ship it.");
+  slash("ask", /Ask a bot/);
   const dialog = within(await screen.findByRole("dialog"));
   expect(dialog.getByText(/server first decides/)).toBeTruthy();
   await dialog.findByRole("option", { name: "Loa" });
@@ -725,7 +747,7 @@ test("a page of one's own has no organization line in its sharing", async () => 
   fireEvent.click(await screen.findByRole("button", { name: /^Share/ }));
 
   const dialog = within(await screen.findByRole("dialog"));
-  expect(dialog.queryByText(/organization.s settings/)).toBeNull();
+  expect(dialog.queryByText(/organization.s default role/)).toBeNull();
 });
 
 test("an organization's page says the role its members have", async () => {
@@ -738,7 +760,7 @@ test("an organization's page says the role its members have", async () => {
   fireEvent.click(await screen.findByRole("button", { name: /^Share/ }));
 
   const dialog = within(await screen.findByRole("dialog"));
-  expect(dialog.getByText(/organization.s settings/)).toBeTruthy();
+  expect(dialog.getByText(/organization.s default role/)).toBeTruthy();
 });
 
 test("a view looked at is the person's own until it is made the page's", async () => {

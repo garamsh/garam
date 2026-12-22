@@ -28,7 +28,8 @@ type PageStore interface {
 	NamePageVersion(ctx context.Context, id string, version int, name string) error
 	RevertPage(ctx context.Context, editor, id string, version int, under bool) (document.CoworkPage, error)
 	TakeBackPage(ctx context.Context, editor, id, who string, since int) (document.CoworkPage, error)
-	QueryPageView(ctx context.Context, id string, layout cowork.Layout) ([]document.CoworkPage, error)
+	QueryPageView(ctx context.Context, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error)
+	CreateDrawer(ctx context.Context, author, after string) (document.CoworkPage, error)
 	// Locked is why the Cowork takes no writing, nil where it is open,
 	// Unlock asks the keychain for its key again, and Damaged names the
 	// files that did not open.
@@ -53,7 +54,8 @@ type OrgPages interface {
 	OrgNamePageVersion(ctx context.Context, org, id string, version int, name string) error
 	OrgRevertPage(ctx context.Context, org, id string, version int, under bool) (document.CoworkPage, error)
 	OrgTakeBackPage(ctx context.Context, org, id, who string, since int) (document.CoworkPage, error)
-	OrgQueryPageView(ctx context.Context, org, id string, layout cowork.Layout) ([]document.CoworkPage, error)
+	OrgQueryPageView(ctx context.Context, org, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error)
+	OrgCreateDrawer(ctx context.Context, org, after string) (document.CoworkPage, error)
 }
 
 // CoworkPageService is what the page's CoworkPort calls: the pages of
@@ -166,6 +168,16 @@ func (s *CoworkPageService) Create(ctx context.Context, space, parent, after str
 	})
 }
 
+// CreateDrawer makes a blank drawer at the top after the sibling after.
+func (s *CoworkPageService) CreateDrawer(ctx context.Context, space, after string) (document.CoworkPage, error) {
+	if space != "" {
+		return s.orgs.OrgCreateDrawer(ctx, space, after)
+	}
+	return s.written(func() (document.CoworkPage, error) {
+		return s.own.CreateDrawer(ctx, participant.OwnerID, after)
+	})
+}
+
 // Change writes a page's title, body or both over the version named.
 func (s *CoworkPageService) Change(ctx context.Context, space, id string, edit document.CoworkPageEdit) (document.CoworkPage, error) {
 	if space != "" {
@@ -271,10 +283,11 @@ func (s *CoworkPageService) TakeBack(ctx context.Context, space, id, who string,
 	})
 }
 
-// QueryView answers a page's children as its view of layout has them.
-func (s *CoworkPageService) QueryView(ctx context.Context, space, id string, layout cowork.Layout) ([]document.CoworkPage, error) {
+// QueryView answers a page's children as its view of layout has them,
+// in the order of sort where one is given.
+func (s *CoworkPageService) QueryView(ctx context.Context, space, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error) {
 	if space == "" {
-		return s.own.QueryPageView(ctx, id, layout)
+		return s.own.QueryPageView(ctx, id, layout, sort)
 	}
-	return s.orgs.OrgQueryPageView(ctx, space, id, layout)
+	return s.orgs.OrgQueryPageView(ctx, space, id, layout, sort)
 }

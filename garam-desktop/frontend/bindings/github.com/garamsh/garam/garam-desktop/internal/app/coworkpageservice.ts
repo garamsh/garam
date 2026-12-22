@@ -40,6 +40,13 @@ export function Create(space: string, parent: string, after: string): $Cancellab
 }
 
 /**
+ * CreateDrawer makes a blank drawer at the top after the sibling after.
+ */
+export function CreateDrawer(space: string, after: string): $CancellablePromise<document$0.CoworkPage> {
+    return $Call.ByID(2821198856, space, after);
+}
+
+/**
  * Move puts a page under parent after the sibling after.
  */
 export function Move(space: string, id: string, parent: string, after: string): $CancellablePromise<document$0.CoworkPage> {
@@ -84,10 +91,11 @@ export function Purge(id: string): $CancellablePromise<void> {
 }
 
 /**
- * QueryView answers a page's children as its view of layout has them.
+ * QueryView answers a page's children as its view of layout has them,
+ * in the order of sort where one is given.
  */
-export function QueryView(space: string, id: string, layout: cowork$0.Layout): $CancellablePromise<document$0.CoworkPage[] | null> {
-    return $Call.ByID(2982714214, space, id, layout);
+export function QueryView(space: string, id: string, layout: cowork$0.Layout, sort: cowork$0.SortKey | null): $CancellablePromise<document$0.CoworkPage[] | null> {
+    return $Call.ByID(2982714214, space, id, layout, sort);
 }
 
 /**

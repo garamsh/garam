@@ -38,6 +38,14 @@ type CoworkPage struct {
 	Role string `json:"role"`
 	// CommentsState is nil where nothing tells of the page's comments.
 	CommentsState *CommentsState `json:"commentsState,omitempty"`
+	// File is set on a file page.
+	File *CoworkPageFile `json:"file,omitempty"`
+}
+
+// CoworkPageFile is what a list tells of a file page's file.
+type CoworkPageFile struct {
+	Type string `json:"type"`
+	Size int64  `json:"size"`
 }
 
 // CoworkPageEdit is a change of a page's title, its body or both, over

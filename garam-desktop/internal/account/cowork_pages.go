@@ -31,6 +31,11 @@ func orgPage(p platformsdk.CoworkPage, order int) (document.CoworkPage, error) {
 	}
 	out.Order = order
 	out.Role = string(p.Access.Role)
+	// The platform words a file's facts its own way.
+	out.File = nil
+	if p.File != nil {
+		out.File = &document.CoworkPageFile{Type: p.File.MediaType, Size: int64(p.File.Bytes)}
+	}
 	return out, nil
 }
 
@@ -135,6 +140,21 @@ func (c *Client) OrgCreatePage(ctx context.Context, org, parent, after string) (
 		return document.CoworkPage{}, err
 	}
 	resp, err := api.CreateCoworkPageWithResponse(ctx, org, platformsdk.CoworkPageDraft{Parent: optional(parent), After: optional(after)})
+	if err != nil {
+		return answeredPage(err, nil, nil, nil)
+	}
+	return answeredPage(nil, resp.HTTPResponse, resp.Body, resp.JSON201)
+}
+
+// OrgCreateDrawer makes a blank drawer at the top after the sibling
+// after.
+func (c *Client) OrgCreateDrawer(ctx context.Context, org, after string) (document.CoworkPage, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return document.CoworkPage{}, err
+	}
+	drawer := true
+	resp, err := api.CreateCoworkPageWithResponse(ctx, org, platformsdk.CoworkPageDraft{Drawer: &drawer, After: optional(after)})
 	if err != nil {
 		return answeredPage(err, nil, nil, nil)
 	}
@@ -321,14 +341,19 @@ func (c *Client) OrgTakeBackPage(ctx context.Context, org, id, who string, since
 }
 
 // OrgQueryPageView answers a page's children as its view of layout
-// filters and sorts them, and in their order where its sheet has no
-// such view or the view is a calendar, which asks for a span.
-func (c *Client) OrgQueryPageView(ctx context.Context, org, id string, layout cowork.Layout) ([]document.CoworkPage, error) {
+// filters and sorts them, or in the order of sort, and in their order
+// where its sheet has no such view and no sort is given, or the view is
+// a calendar, which asks for a span. A sort over a layout the sheet has
+// no view of goes over its first view that is none.
+func (c *Client) OrgQueryPageView(ctx context.Context, org, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error) {
 	page, err := c.OrgPage(ctx, org, id)
 	if err != nil {
 		return nil, err
 	}
 	i := slices.IndexFunc(page.Sheet.Views, func(v cowork.View) bool { return v.Layout == layout })
+	if i < 0 && sort != nil {
+		i = slices.IndexFunc(page.Sheet.Views, func(v cowork.View) bool { return v.Layout != cowork.LayoutCalendar })
+	}
 	if i < 0 || layout == cowork.LayoutCalendar {
 		return c.orgPageList(ctx, org, platformsdk.ListCoworkPagesParams{Parent: &id})
 	}
@@ -337,6 +362,10 @@ func (c *Client) OrgQueryPageView(ctx context.Context, org, id string, layout co
 		return nil, err
 	}
 	query := platformsdk.CoworkViewQuery{TimeZone: localZone()}
+	if sort != nil {
+		keys := []platformsdk.CoworkSortKey{{Property: string(sort.Property), Direction: platformsdk.CoworkSortDirection(sort.Direction)}}
+		query.Sort = &keys
+	}
 	out := []document.CoworkPage{}
 	for {
 		resp, err := api.QueryCoworkViewWithResponse(ctx, org, id, page.Sheet.Views[i].ID, query)

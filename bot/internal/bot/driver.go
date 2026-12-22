@@ -566,9 +566,6 @@ func (d *Driver) watchesLogin() bool {
 	return d.cfg.LoginFolders && d.cfg.Records != nil && ValidTaskID(d.current.ID)
 }
 
-// loginEnded is what the result of a task says that its engine's login cut short.
-const loginEnded = "The sign-in of this bot's AI account ended or changed while the task ran, so the task stopped here. It had already used tools, so it is not run again by itself."
-
 // loginStopWait is how long a failed run waits for the end of a workspace that the daemon said it stops.
 // Past it the workspace was not stopped after all, and the failure is the run's own.
 const loginStopWait = time.Minute
@@ -623,7 +620,10 @@ func (d *Driver) loginStopped() (stopped, acted bool, err error) {
 // endByLogin ends the current message as one its engine's login cut short, having said said.
 func (d *Driver) endByLogin(ctx context.Context, said []string) error {
 	d.cfg.Logger.Warn("task stopped with its engine's login after it called a tool; not run again", "task", d.current.ID)
-	d.said[d.run] = append(said, loginEnded)
+	if err := d.cfg.Records.EndedByLogin(d.current.ID); err != nil {
+		return err
+	}
+	d.said[d.run] = said
 	if err := d.finish(ctx, agent.OutcomeFailed); err != nil {
 		return err
 	}

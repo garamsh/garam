@@ -1,0 +1,141 @@
+package daemon
+
+import (
+	"maps"
+	"slices"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+)
+
+// usesLoginLocked reports whether the Bot runs on a login: it declares no model key, and the place lists
+// none for it. A Bot whose keys cannot be read waits for them, and so for no sign-in. s.mu is held.
+func (s *service) usesLoginLocked(bot *declaration.Bot) bool {
+	agent := bot.Spec.Agent
+	if agent.Auth != "" || s.modelKeys == "" {
+		return agent.Auth != declaration.AuthAPIKey
+	}
+	_, key, err := modelKeyOf(s.modelKeys, bot.Name, agent.Harness, agent.Model)
+
+	return err == nil && !key
+}
+
+// signInWaitLocked is the account whose sign-in the Bot waits for, needed or maybe so (ACCT-6), and empty
+// where it waits for none: it goes on at a good account, is stopped, runs on no login, or waits for a rest to end. s.mu is
+// held.
+func (s *service) signInWaitLocked(bot *declaration.Bot) string {
+	harness := bot.Spec.Agent.Harness
+	if s.guard == nil || !s.accountEngine(harness) || s.stops[bot.Name] == stopDone || !s.usesLoginLocked(bot) || s.goesOnLocked(bot) {
+		return ""
+	}
+	choice, err := s.accountChoiceLocked(bot)
+	switch {
+	case err != nil, choice.ResumesAt != nil:
+		return ""
+	case choice.ID != "":
+		if s.guard.Doubted(harness, choice.ID) {
+			return choice.ID
+		}
+		return ""
+	}
+	order, err := s.opts.Accounts.Ordered(harness, bot.Spec.Agent.Accounts)
+	if err != nil {
+		return ""
+	}
+	if held := s.heldBackLocked(bot, order); held != "" {
+		return held
+	}
+	if i := slices.IndexFunc(order, func(a accounts.Account) bool { return a.State == accounts.StateExpired }); i >= 0 {
+		return order[i].ID
+	}
+
+	return ""
+}
+
+// waitingBots are the Bots that wait for a sign-in to each account of the harness, sorted.
+func (s *service) waitingBots(harness string) map[string][]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	waiting := map[string][]string{}
+	for _, o := range s.objects {
+		bot, ok := o.value.(*declaration.Bot)
+		if !ok || bot.Spec.Agent.Harness != harness {
+			continue
+		}
+		if account := s.signInWaitLocked(bot); account != "" {
+			waiting[account] = append(waiting[account], bot.Name)
+		}
+	}
+	for _, bots := range waiting {
+		slices.Sort(bots)
+	}
+
+	return waiting
+}
+
+// signInOf is what the person is asked about the account's login (ACCT-6), nothing at a place that keeps
+// no login folders.
+func (s *service) signInOf(harness string, a accounts.Account) string {
+	s.mu.Lock()
+	guard := s.guard
+	s.mu.Unlock()
+	switch {
+	case guard == nil:
+		return ""
+	case a.State == accounts.StateExpired:
+		return v1alpha1.SignInNeeded
+	case guard.Doubted(harness, a.ID):
+		return v1alpha1.SignInMayBeNeeded
+	default:
+		return ""
+	}
+}
+
+func (s *service) LoginChanges(harness string) ([]v1alpha1.LoginChange, error) {
+	if _, err := s.accountsOf(harness); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	guard := s.guard
+	s.mu.Unlock()
+	out := []v1alpha1.LoginChange{}
+	if guard == nil {
+		return out, nil
+	}
+	for _, c := range guard.Changes() {
+		if c.Harness != harness {
+			continue
+		}
+		view := v1alpha1.LoginChange{Account: c.Account, Change: string(c.Kind), At: c.At, Bots: c.Bots}
+		if !c.Since.IsZero() {
+			view.Since = &c.Since
+		}
+		out = append(out, view)
+	}
+
+	return out, nil
+}
+
+func (s *service) LeftRecords(harness string) ([]v1alpha1.LeftRecords, error) {
+	if _, err := s.accountsOf(harness); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	moves := s.moves
+	s.mu.Unlock()
+	out := []v1alpha1.LeftRecords{}
+	if moves == nil {
+		return out, nil
+	}
+	kept := moves.Kept(harness)
+	for _, folder := range slices.Sorted(maps.Keys(kept)) {
+		k := kept[folder]
+		out = append(out, v1alpha1.LeftRecords{
+			Folder: folder, Account: k.Account, Unknown: k.Unknown, Unread: k.Unread,
+			LeftBehind: k.LeftBehind, EngineNotes: k.Notes, NotCopied: k.NotCopied,
+		})
+	}
+
+	return out, nil
+}

@@ -1,6 +1,6 @@
 # ADR 0400: A personal bot's record answers the name its PC signed in with, which is shown and decides nothing
 
-> Status: accepted, not built; adds to ADR-0398 (decisions 8 and 15)
+> Status: accepted; adds to ADR-0398 (decisions 8 and 15)
 > Date: 2026-12-23
 
 ## Context

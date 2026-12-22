@@ -384,22 +384,24 @@ export function PageScreen({
           go(parent);
         }),
       ),
-    duplicate: () =>
-      quietly(
-        inTurn(async () => {
-          const from = await port.getPage(id);
-          const made = await port.createPage(from.parent, id);
-          await port.changePage(
-            made.id,
-            {
-              title: t("cowork.copyOf", { name: from.title }),
-              blocks: from.blocks,
-            },
-            made.version,
-          );
-          open(made.id);
-        }),
-      ),
+    ...(stored?.kind !== "file" && {
+      duplicate: () =>
+        quietly(
+          inTurn(async () => {
+            const from = await port.getPage(id);
+            const made = await port.createPage(from.parent, id);
+            await port.changePage(
+              made.id,
+              {
+                title: t("cowork.copyOf", { name: from.title }),
+                blocks: from.blocks,
+              },
+              made.version,
+            );
+            open(made.id);
+          }),
+        ),
+    }),
     applyTemplate: () => {},
     setShare: (grants) =>
       quietly(

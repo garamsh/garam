@@ -45,11 +45,18 @@ stores is garam-server ADR-0394.
    bots and teams are entries of one kind. The bot's tools, the
    recipient of a message, the @ of a page, the assignee of a task and
    Ctrl+K all read it.
-2. **An address is the GRN**: `grn:root/iam/user/<id>`,
-   `grn:<org>/iam/bot/<id>` and `grn:<org>/iam/group/<id>`. It is what
-   `to` takes in `send_mail` and `send_chat`, what a mention holds and
-   what a task is assigned to. A name is never an address. No later part
-   of this decision changes an address.
+2. **An address is the GRN**:
+
+   | Of | Address |
+   |---|---|
+   | a person | `grn:root/iam/user/<id>` |
+   | a bot the organization declares | `grn:<org>/iam/bot/<id>` |
+   | a member's bot | `grn:<org>/iam/seat/<id>`, its seat's (decision 18) |
+   | a team | `grn:<org>/iam/group/<id>` |
+
+   It is what `to` takes in `send_mail` and `send_chat`, what a mention
+   holds and what a task is assigned to. A name is never an address. No
+   later part of this decision changes an address.
 3. **What a bot's contacts show by themselves**, in this order:
    - **own**: every member of each team it is in, people and bots, and
      the person who answers for it. In no team, that person alone.
@@ -73,28 +80,29 @@ stores is garam-server ADR-0394.
    the organization, a policy or a bot's instructions.
 6. **An introduction is one line, up to 200 characters: what it does and
    when to write to it**, in Korean and in English where both are used.
-   Until one is written, a bot's is its role: the
-   `persona.role` of a declared bot, the role of the seat a member's bot
-   fills (ADR-0394). A person or a team with none has none.
+   Until one is written, a declared bot's is its
+   `persona.role` and a seat's is its job (ADR-0394). A person or a team
+   with none has none.
 
    | Introduction of | Written by |
    |---|---|
    | a bot the organization declares | who may configure that bot |
-   | a member's bot in a seat | the seat's role, which both sides agreed to; no other |
+   | a seat a member's bot fills | who may register a bot with the organization |
    | a team | who may change the team |
    | a person, for one organization | that person |
 
    No bot writes one, its own included (ADR-0393 decision 7).
 7. **A team is written to at its own address, and the team says who
    receives.** The team names one member, a person or a bot, as its
-   contact. Whoever that is reads what waits, so a change of contact
-   moves the waiting mail and no sender learns a new address. An answer
-   comes from the team and says who wrote it.
-   - **With no contact named, or one that left, was suspended or was
-     switched off, the organization's administrators and owners
-     receive.** garam has no manager of a team, and an organization
-     always has an owner who is not suspended, so there is always
-     someone. The team's page says that nobody is named.
+   contact; a member's bot is named by its seat. Whoever that is reads
+   what waits, so a change of contact moves the waiting mail and no
+   sender learns a new address. An answer comes from the team and says
+   who wrote it.
+   - **With no contact named, or one that left, was suspended, was
+     switched off or is an empty seat, the organization's administrators
+     and owners receive.** garam has no manager of a team, and an
+     organization always has an owner who is not suspended, so there is
+     always someone. The team's page says that nobody is named.
    - **The first to take a piece of mail holds it**, by one write that
      succeeds once. Two administrators, or later a whole team, cannot
      both answer.
@@ -126,7 +134,8 @@ stores is garam-server ADR-0394.
     were in both languages (garam-server ADR-0394).
 11. **A contact in a tool's answer** has the members `id`, `name`,
     `kind`, `about`, `aboutBy`, `teams`, `answersFor`, `sendBy`,
-    `presence`, `alike`, in a search `match`, and, kept, `note`.
+    `presence`, `alike`, in a search `match`, kept, `note`, and of a
+    seat `filledBy` or `vacant`.
     - `sendBy` names the tools that reach it from this caller:
       `send_mail`, `send_chat`, or nothing where it is switched off or
       suspended. It is what a send would be decided by at that moment,
@@ -142,7 +151,8 @@ stores is garam-server ADR-0394.
     (`GET /v1/orgs/{org}/contacts/search`) and `lookupContacts`
     (`GET /v1/orgs/{org}/contacts/lookup`), which takes up to 50 ids and
     answers each. Each takes a person's session or a bot's delegated
-    token. `sendTeamMail` is `POST /v1/orgs/{org}/groups/{group}/mail`.
+    token. `sendTeamMail` is `POST /v1/orgs/{org}/groups/{group}/mail`
+    and `sendSeatMail` is `POST /v1/orgs/{org}/seats/{seat}/mail`.
     A bot reads, takes and answers a team's mail by the mail routes it
     has, where such mail names its `team`; a person by `listMyTeamMail`,
     `takeTeamMail` and `replyTeamMail`.
@@ -150,7 +160,7 @@ stores is garam-server ADR-0394.
     instead**, only to a caller who exchanged something with them. A
     send to them is refused with `contact.gone` and an entry `instead`,
     and is not passed on: it was written to someone else. Instead is, in
-    this order, the bot that fills the seat now, the team the bot or the
+    this order, the seat the bot was in, the team the bot or the
     person was in, the person who answered for the bot, and the
     organization's administrators. To any other caller they are not
     found, as one that never was.
@@ -186,6 +196,27 @@ stores is garam-server ADR-0394.
     specification names curated catalogs as a way of discovery and
     defines no search for them, so there is no interface to follow. A
     bot that gets an endpoint later gets its card from this entry.
+18. **A member's bot is found and written to as its seat, from the first
+    release.** The seat (ADR-0394) keeps its name, introduction, teams
+    and address while bots come and go, so the seat is the entry, of the
+    kind `bot`, and is what a team lists as its member. The bot has no
+    entry of its own.
+    - Filled, the entry names the bot in `filledBy`, and `answersFor` is
+      the bot's owner. What is sent reaches that bot.
+    - Empty, it has `vacant`, and `answersFor` is the seat's keeper.
+      `send_mail` still reaches it: the answer is `waiting`, and the
+      next bot reads it.
+    - **Before seats are built, a bot registered today already has the
+      address of the seat it will get.** Its id is the bot's own, less
+      the `reg-` it begins with: `grn:<org>/iam/bot/reg-<x>` is found
+      as `grn:<org>/iam/seat/<x>`. garam takes that address to the bot.
+      When the seats are made, each of these bots gets a seat of that
+      id, so nobody's address changes. A seat made later draws an id of
+      its own, and so does each next bot.
+    - **The bot's own GRN stays what it signs in, writes and is decided
+      on by.** It stands in mail it wrote and in pages. Given as `to`,
+      it reaches the bot while the bot fills the seat. After that it is
+      someone gone (decision 13), and `instead` is the seat.
 
 ## What each caller sees
 
@@ -242,6 +273,8 @@ stores is garam-server ADR-0394.
 - **Sending to the best match when it is clear.** The bot would then
   send to whoever wrote the most fitting introduction.
 - **Passing on mail for someone gone.** Its writer chose the reader.
+- **A member's bot found by its own GRN until seats are built.** Every
+  contact, note and team contact would then change address on one day.
 - **Waking the bot that receives for a team.** ADR-0321 stands.
 
 ## Consequences

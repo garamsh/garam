@@ -49,7 +49,8 @@ How garam-server stores, wakes and judges these is garam-server's
   by itself it sees the members of its teams and the address of every
   other team, and it searches for anyone else by name or by work. A team
   is written to at its GRN, and its named contact receives, or the
-  organization's administrators where none is named. garam-server
+  organization's administrators where none is named. A member's bot is
+  written to at its seat's address, which outlives the bot. garam-server
   ADR-0394 decides what is shown and keeps the mail.
 - **No plan and no limit counted in bot run time**
   ([ADR-0326](./adr/0326-garam-has-no-plan-or-limit-counted-in-bot-run-time.md)).

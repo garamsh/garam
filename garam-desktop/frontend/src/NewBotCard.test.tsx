@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -15,11 +16,15 @@ import { type Core, ListingState, LoginState } from "./place";
 import { PlaceStateContext } from "./PlaceState";
 import { stubCore } from "./stubCore";
 import { catalog } from "./stubSettings";
+import type { WorkspaceKind } from "./workspaceKind";
 
 stubLocalStorage();
 
+const openAccounts = vi.fn();
+
 afterEach(() => {
   cleanup();
+  openAccounts.mockClear();
   localStorage.clear();
 });
 
@@ -37,7 +42,12 @@ test("words the worker model in Korean where the account speaks it", async () =>
   };
   render(
     <LanguageProvider core={language as never}>
-      <NewBotCard core={core} created={() => {}} cancel={() => {}} />
+      <NewBotCard
+        core={core}
+        created={() => {}}
+        openAccounts={openAccounts}
+        cancel={() => {}}
+      />
     </LanguageProvider>,
   );
 
@@ -74,21 +84,29 @@ function codexCard(core: Core, language = "en") {
   };
   render(
     <LanguageProvider core={languages as never}>
-      <NewBotCard core={core} created={() => {}} cancel={() => {}} />
+      <NewBotCard
+        core={core}
+        created={() => {}}
+        openAccounts={openAccounts}
+        cancel={() => {}}
+      />
     </LanguageProvider>,
   );
 }
 
 const codexOnly = async () => catalog.filter((each) => each.id === "codex");
 
-test("says the bot runs on this PC's own Codex login, with nothing to hand over", async () => {
+test("leads to the AI accounts for a Codex bot, with no command to run", async () => {
   codexCard(stubCore({ engines: codexOnly }));
 
   expect(
     await screen.findByText(
-      "This bot uses this PC’s own Codex login, as you use it yourself. If you have not signed in yet, run “codex login” on this PC.",
+      "This bot works on this PC’s Codex account. If you have not signed in yet, sign in under AI accounts in Settings.",
     ),
   ).toBeDefined();
+  expect(screen.queryByText(/codex login/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Open AI accounts" }));
+  expect(openAccounts).toHaveBeenCalledOnce();
   expect(screen.queryByText(/engine-login/)).toBeNull();
   expect(screen.queryByRole("button", { name: /login$/ })).toBeNull();
 });
@@ -97,16 +115,50 @@ test("says the same in Korean", async () => {
   codexCard(stubCore({ engines: codexOnly }), "ko");
   expect(
     await screen.findByText(
-      "이 봇은 직접 쓰실 때와 같은 이 PC의 Codex 로그인을 씁니다. 아직 로그인하지 않았다면 이 PC에서 “codex login”를 실행하세요.",
+      "이 봇은 이 PC의 Codex 계정으로 일합니다. 아직 로그인하지 않았다면 설정의 AI 계정에서 로그인하세요.",
     ),
   ).toBeDefined();
+  expect(screen.getByRole("button", { name: "AI 계정 열기" })).toBeDefined();
+});
+
+test("names the command of an engine the app does not sign in", async () => {
+  codexCard(
+    stubCore({
+      engines: async () =>
+        catalog
+          .filter((each) => each.id === "opencode")
+          .map((each) => ({ ...each, installed: true })),
+    }),
+  );
+  expect(await screen.findByText(/run “opencode auth login”/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Open AI accounts" })).toBeNull();
+});
+
+test("names no login of this PC for a Codex bot that works apart from it", async () => {
+  const workspaceDefault = vi.fn(async () => "microvm" as WorkspaceKind);
+  codexCard(
+    stubCore({
+      engines: codexOnly,
+      workspaceDefault,
+    }),
+  );
+  await screen.findByRole("button", { name: "Create bot" });
+  await waitFor(() => expect(workspaceDefault).toHaveBeenCalled());
+  await act(async () => {});
+  expect(screen.queryByText(/this PC’s Codex account/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Open AI accounts" })).toBeNull();
 });
 
 // The card in English over core, with the window's place state.
 function card(core: Core, place?: ListingState, cancel?: () => void) {
   render(
     <PlaceStateContext.Provider value={place}>
-      <NewBotCard core={core} created={() => {}} cancel={cancel} />
+      <NewBotCard
+        core={core}
+        created={() => {}}
+        openAccounts={openAccounts}
+        cancel={cancel}
+      />
     </PlaceStateContext.Provider>,
   );
 }

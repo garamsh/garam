@@ -12,6 +12,7 @@ import {
   type Engine,
   SignInKind,
 } from "./place";
+import { SIGNS_IN } from "./signIns";
 
 // The owner of the place's own Bot, the one the app may write.
 const OWN = "cluster";
@@ -197,8 +198,14 @@ export function EngineSetting({
             )}
           {signIn?.kind === SignInKind.SignInCommand && (
             <p className="text-xs text-muted-foreground">
-              {t("engine.signInWith")} <code>{signIn.command}</code>
-              {t("engine.onThisPc")}
+              {SIGNS_IN.includes(picked) ? (
+                t("engine.signInSettings", { engine: target?.name ?? "" })
+              ) : (
+                <>
+                  {t("engine.signInWith")} <code>{signIn.command}</code>
+                  {t("engine.onThisPc")}
+                </>
+              )}
             </p>
           )}
         </AskDialog>

@@ -109,6 +109,9 @@ export const en = {
   "transcript.keyNotUsable": "Waiting: this bot can’t use its key now",
   "transcript.noKey": "Waiting: this bot has no key yet",
   "claude.invalid": "The code is not one line of text. Check it and try again.",
+  "newBot.accountLogin":
+    "This bot works on this PC’s {engine} account. If you have not signed in yet, sign in under AI accounts in Settings.",
+  "newBot.openAccounts": "Open AI accounts",
   "newBot.engineLogin":
     "This bot uses this PC’s own {engine} login, as you use it yourself. If you have not signed in yet, run “{command}” on this PC.",
   "settings.notifications": "Notifications",

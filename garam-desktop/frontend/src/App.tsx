@@ -650,6 +650,8 @@ function Screens({ core }: { core: Core }) {
     else go(to.menu);
     if (how.opening) setOpening(how.opening);
   };
+  const openAccounts = () =>
+    enter(tabOf("settings"), { drill: true, section: "ai" });
   // Which Cowork a page is in: an organization's, or the person's own
   // documents.
   const coworkOf = (space: string): OpenTab => ({
@@ -1160,6 +1162,7 @@ function Screens({ core }: { core: Core }) {
                   <NewBotCard
                     core={core}
                     created={created}
+                    openAccounts={openAccounts}
                     cancel={() => go("bots")}
                   />
                 ) : shown === "chat" ? (
@@ -1169,9 +1172,7 @@ function Screens({ core }: { core: Core }) {
                     setFinding={setFinding}
                     opened={openedChat}
                     newBot={newBot}
-                    signInToClaude={() =>
-                      enter(tabOf("settings"), { drill: true, section: "ai" })
-                    }
+                    signInToClaude={openAccounts}
                     organizations={orgs}
                     cowork={core}
                     account={person?.id}

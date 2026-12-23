@@ -14,6 +14,7 @@ import type { Participant } from "./hub";
 import { message } from "./message";
 import { type Core, type Engine, ListingState, SignInKind } from "./place";
 import { PlaceStateContext } from "./PlaceState";
+import { SIGNS_IN } from "./signIns";
 import { WorkspaceKind, worksApart } from "./workspaceKind";
 
 // The most characters of a bot's role (the Bot declaration's limit).
@@ -32,10 +33,13 @@ const forgetDraft = () =>
 export function NewBotCard({
   core,
   created,
+  openAccounts,
   cancel,
 }: {
   core: Core;
   created: (bot: Participant) => void;
+  // Opens Settings' AI accounts.
+  openAccounts: () => void;
   cancel?: () => void;
 }) {
   const [name, setName] = useState(draft.name);
@@ -179,6 +183,22 @@ export function NewBotCard({
         <p className="text-sm text-muted-foreground">{t("botSignIn.after")}</p>
       ) : signsInHere ? (
         <ClaudeLogin core={core} waiting={false} choose={setNeedsSignIn} />
+      ) : // A bot that works apart from the PC uses no login of it.
+      inWorkspace ? null : SIGNS_IN.includes(engine.id) ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">
+            {t("newBot.accountLogin", { engine: engine.name })}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={openAccounts}
+          >
+            {t("newBot.openAccounts")}
+          </Button>
+        </div>
       ) : (
         <p className="text-sm text-muted-foreground">
           {t("newBot.engineLogin", {

@@ -184,7 +184,7 @@ test("shows nothing where the bots are signed in and none waits", async () => {
 
 test.each([
   [LoginState.LoginDaemonOlder, "too old to sign bots in"],
-  [LoginState.LoginNone, "Run `claude auth login` in a terminal"],
+  [LoginState.LoginNone, "sign in under AI accounts in Settings"],
 ] as const)(
   "says why a waiting bot cannot be signed in where the daemon answers %s",
   async (state, why) => {

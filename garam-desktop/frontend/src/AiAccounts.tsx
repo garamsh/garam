@@ -33,6 +33,7 @@ import {
   needsSignIn,
   NEW_ACCOUNT,
   type ShownAccount,
+  SIGNS_IN,
   type UsageLimit,
   useAccounts,
 } from "./signIns";
@@ -41,10 +42,8 @@ import { SIGN_IN, SignInButton, SignInStep } from "./SignIns";
 // The codes of a daemon this account cannot use at all.
 const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
 
-// The engine the app adds further accounts of (ACCT-5), and the ones it
-// can sign in; the others take the engine's own command.
+// The engine the app adds further accounts of (ACCT-5).
 const ADDS = "claude-code";
-const SIGNS_IN = ["claude-code", "codex"];
 
 const WINDOWS: Record<UsageLimit["window"], Word> = {
   fiveHour: "aiAccounts.fiveHour",

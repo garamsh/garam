@@ -19715,6 +19715,11 @@ components:
             Answered only where the request asks for it.
           items:
             type: string
+        managersPartial:
+          type: boolean
+          description: >-
+            True where more might manage the page than the server asked
+            about, so `managers` is not all of them. Absent otherwise.
     CoworkComment:
       type: object
       required: [id, author, name, bot, body, at]

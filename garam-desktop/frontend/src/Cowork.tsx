@@ -489,6 +489,17 @@ function SpaceCowork({
     to: string | null,
   ) => {
     try {
+      // A page's own narrowing goes with it; one from above does not.
+      const narrowed = async (at: string | null) => {
+        if (!at) return false;
+        const sharing = await cowork.sharing(at);
+        return sharing.listedOnly || !!sharing.listedAbove;
+      };
+      if (
+        !(await cowork.sharing(id)).listedOnly &&
+        (await narrowed(from)) !== (await narrowed(to))
+      )
+        return true;
       if ((await port.listShares(id)).length) return false;
       return (await reach(from)) !== (await reach(to));
     } catch {

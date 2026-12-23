@@ -5536,8 +5536,11 @@ type CoworkSharing struct {
 	ListedOnly bool `json:"listedOnly"`
 
 	// Managers The GRNs of the people who manage the page now, by their role in the organization or by a share, as many as the server asked about. Their names are those `shares` and `recipients` give. Answered only where the request asks for it.
-	Managers    *[]string          `json:"managers,omitempty"`
-	Publication *CoworkPublication `json:"publication,omitempty"`
+	Managers *[]string `json:"managers,omitempty"`
+
+	// ManagersPartial True where more might manage the page than the server asked about, so `managers` is not all of them. Absent otherwise.
+	ManagersPartial *bool              `json:"managersPartial,omitempty"`
+	Publication     *CoworkPublication `json:"publication,omitempty"`
 
 	// Recipients Who it may be shared with.
 	Recipients []CoworkRecipient `json:"recipients"`

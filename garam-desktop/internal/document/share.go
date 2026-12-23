@@ -57,6 +57,13 @@ type Recipient struct {
 	Org  string `json:"org"`
 }
 
+// PageManagers is who manages a page of an organization, by their GRNs.
+// Partial is set where more might than the platform asked about.
+type PageManagers struct {
+	Who     []string `json:"who"`
+	Partial bool     `json:"partial"`
+}
+
 // PageSharing is who a page is shared with and who it may be shared
 // with. PublicLink is where an organization's
 // published page is read, empty where it is not published. Shared says

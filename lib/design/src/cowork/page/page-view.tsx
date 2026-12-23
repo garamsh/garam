@@ -28,6 +28,7 @@ import type {
   Block,
   Grant,
   Kind,
+  Managers,
   Page,
   PropDef,
   Role,
@@ -40,6 +41,7 @@ import {
   canEdit,
   childrenOf,
   grantsOf,
+  narrowedAbove,
   type Pages,
 } from "../tree/tree";
 import {
@@ -163,7 +165,7 @@ export function PageView({
   orgDefault?: Role;
   owner: string;
   // Who manages the page; see ShareDialog.
-  managers?: { read: () => Promise<string[] | null>; of: unknown };
+  managers?: { read: () => Promise<Managers | null>; of: unknown };
   restrictionUnread?: boolean;
   save: SaveState;
   // Who else has the page open now, bots writing in it included.
@@ -520,7 +522,7 @@ export function PageView({
           sharesUnread
             ? ""
             : shareSummary(t, access, {
-                above: !!page.restrictedBy,
+                above: !!narrowedAbove(pages, page),
                 managers: reached?.page === page.id ? reached.who : undefined,
                 teams,
               })

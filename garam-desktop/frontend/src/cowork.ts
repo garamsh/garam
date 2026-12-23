@@ -1,4 +1,5 @@
 import type { FilePort } from "@garam/design/cowork/files/port";
+import type { Managers } from "@garam/design/cowork/port/model";
 
 import {
   ClosingService,
@@ -125,7 +126,7 @@ export interface CoworkSpace {
   ) => Promise<PageSharing>;
   // Who manages an organization's page, null where its platform does
   // not tell; absent for a page of one's own.
-  managers?: (id: string) => Promise<string[] | null>;
+  managers?: (id: string) => Promise<Managers | null>;
   // Whether this PC's record says it shares a personal page, which is
   // answered signed out and offline too.
   shared?: (id: string) => Promise<boolean>;
@@ -409,7 +410,10 @@ const organization = (org: string): CoworkSpace => ({
   sharing: async (id) => await OrgCoworkService.Sharing(org, id),
   setShares: async (id, shares, listedOnly) =>
     await OrgCoworkService.SetShares(org, id, shares, listedOnly ?? null),
-  managers: (id) => OrgCoworkService.Managers(org, id),
+  managers: async (id) => {
+    const is = await OrgCoworkService.Managers(org, id);
+    return is && { who: is.who ?? [], partial: is.partial };
+  },
   publish: async (id) => await OrgCoworkService.Publish(org, id),
   unpublish: async (id) => await OrgCoworkService.Unpublish(org, id),
   exportPage: async (id, format) =>

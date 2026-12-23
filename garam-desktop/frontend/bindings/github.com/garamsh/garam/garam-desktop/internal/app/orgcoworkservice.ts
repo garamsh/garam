@@ -69,7 +69,7 @@ export function Export(org: string, id: string, format: document$0.ExportFormat)
 /**
  * Managers answers who manages a page of the organization.
  */
-export function Managers(org: string, id: string): $CancellablePromise<string[] | null> {
+export function Managers(org: string, id: string): $CancellablePromise<document$0.PageManagers | null> {
     return $Call.ByID(468873784, org, id);
 }
 

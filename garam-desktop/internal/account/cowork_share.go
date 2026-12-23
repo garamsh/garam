@@ -68,7 +68,7 @@ func (c *Client) OrgCoworkSharing(ctx context.Context, org, id string) (document
 
 // OrgCoworkManagers reads who manages a page of the organization, by
 // their GRNs: nil where the platform says nothing of it.
-func (c *Client) OrgCoworkManagers(ctx context.Context, org, id string) ([]string, error) {
+func (c *Client) OrgCoworkManagers(ctx context.Context, org, id string) (*document.PageManagers, error) {
 	ctx, cancel := c.bounded(ctx)
 	defer cancel()
 	api, err := c.session.SignedIn(ctx)
@@ -86,7 +86,8 @@ func (c *Client) OrgCoworkManagers(ctx context.Context, org, id string) ([]strin
 	if resp.JSON200.Managers == nil {
 		return nil, nil
 	}
-	return *resp.JSON200.Managers, nil
+	partial := resp.JSON200.ManagersPartial != nil && *resp.JSON200.ManagersPartial
+	return &document.PageManagers{Who: *resp.JSON200.Managers, Partial: partial}, nil
 }
 
 // SetOrgCoworkShares sets who an organization's page is shared with, and,

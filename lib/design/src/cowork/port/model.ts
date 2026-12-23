@@ -125,6 +125,12 @@ export interface Grant {
   role: Role;
 }
 
+// Who manages a page. `partial` where more might than were asked about.
+export interface Managers {
+  who: string[];
+  partial?: boolean;
+}
+
 // The order a drawer's list is in (ADR-0388 decision 7): the one people
 // dragged it into, or by a fact of each page. The choice is the
 // person's and is never written in the sheet.

@@ -675,6 +675,15 @@ export interface OrgRead {
 }
 
 /**
+ * PageManagers is who manages a page of an organization, by their GRNs.
+ * Partial is set where more might than the platform asked about.
+ */
+export interface PageManagers {
+    "who": string[] | null;
+    "partial": boolean;
+}
+
+/**
  * PageSharing is who a page is shared with and who it may be shared
  * with. PublicLink is where an organization's
  * published page is read, empty where it is not published. Shared says

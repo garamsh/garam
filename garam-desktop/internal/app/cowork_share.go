@@ -26,7 +26,7 @@ import (
 // signed-in account reaches it.
 type OrgCoworkSharing interface {
 	OrgCoworkSharing(ctx context.Context, org, id string) (document.PageSharing, error)
-	OrgCoworkManagers(ctx context.Context, org, id string) ([]string, error)
+	OrgCoworkManagers(ctx context.Context, org, id string) (*document.PageManagers, error)
 	SetOrgCoworkShares(ctx context.Context, org, id string, shares []document.ShareDraft, listedOnly *bool) (document.PageSharing, error)
 	PublishOrgCoworkNode(ctx context.Context, org, id string) (document.PageSharing, error)
 	UnpublishOrgCoworkNode(ctx context.Context, org, id string) (document.PageSharing, error)
@@ -40,7 +40,7 @@ func (s *OrgCoworkService) Sharing(ctx context.Context, org, id string) (documen
 }
 
 // Managers answers who manages a page of the organization.
-func (s *OrgCoworkService) Managers(ctx context.Context, org, id string) ([]string, error) {
+func (s *OrgCoworkService) Managers(ctx context.Context, org, id string) (*document.PageManagers, error) {
 	return s.cowork.OrgCoworkManagers(ctx, org, id)
 }
 

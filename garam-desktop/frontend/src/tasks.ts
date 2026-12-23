@@ -53,6 +53,12 @@ export interface TaskCalls {
   ) => Promise<document.Task>;
   releaseErrand: (space: string, page: string) => Promise<void>;
   errandBots: () => Promise<document.ErrandBot[]>;
+  answerErrand: (
+    errand: string,
+    question: string,
+    draft: document.ErrandAnswerDraft,
+  ) => Promise<document.Task>;
+  restartErrand: (errand: string, run: number) => Promise<document.Task>;
   drafts: (space: string, page: string) => Promise<TaskDraft[]>;
   keepDraft: (space: string, draft: TaskDraft) => Promise<void>;
   dropDraft: (space: string, id: string) => Promise<void>;
@@ -126,6 +132,9 @@ export const taskCalls: TaskCalls = {
     CoworkTaskService.AssignErrand(space, page, draft),
   releaseErrand: (space, page) => CoworkTaskService.ReleaseErrand(space, page),
   errandBots: () => CoworkTaskService.ErrandBots().then((bots) => bots ?? []),
+  answerErrand: (errand, question, draft) =>
+    CoworkTaskService.AnswerErrand(errand, question, draft),
+  restartErrand: (errand, run) => CoworkTaskService.RestartErrand(errand, run),
   drafts: (space, page) =>
     CoworkUnsentService.Drafts(space, page).then((all) => all ?? []),
   keepDraft: (space, draft) => CoworkUnsentService.KeepDraft(space, draft),
@@ -269,7 +278,7 @@ export const TASK_CHANGED = "garam:task-changed";
 
 // Raised whatever the call answered, since one that went unanswered may
 // have been done.
-const telling = <T>(work: Promise<T>): Promise<T> =>
+export const telling = <T>(work: Promise<T>): Promise<T> =>
   work.finally(() => window.dispatchEvent(new Event(TASK_CHANGED)));
 
 // The shared screens' task port over one space. `open` shows a task's

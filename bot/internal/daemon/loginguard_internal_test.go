@@ -565,3 +565,28 @@ func TestLoginGuard_LooksAtTheAccountsOnceTheEngineTakesALoginFolder(t *testing.
 	require.Eventually(t, func() bool { return g.SignedInOnce(hostworkspace.ClaudeHarness, accounts.DefaultID) }, 5*time.Second, 5*time.Millisecond,
 		"no Bot asked again")
 }
+
+func TestLoginGuard_ACheckKeepsWhatWasNotedWhileItAsked(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{}
+	e.put("owner")
+	g := openGuard(t, t.TempDir(), e)
+	require.Empty(t, checked(t, g, "ada"))
+	key := harness + "/" + accounts.DefaultID
+	g.mu.Lock()
+	g.kept.Logins[key].Unlisted = true
+	g.mu.Unlock()
+	e.put("owner")
+	e.set(func() {
+		e.running = []string{"zoe"}
+		e.onAsk = func() {
+			assert.NoError(t, g.listed(harness, accounts.DefaultID))
+			assert.NoError(t, g.Admit(harness, accounts.DefaultID, "mira"))
+		}
+	})
+	require.Empty(t, checked(t, g, ""))
+	assert.Empty(t, g.unlisted(harness), "it was listed")
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	assert.ElementsMatch(t, []string{"zoe", "mira"}, g.kept.Logins[key].Bots, "ada runs no more")
+}

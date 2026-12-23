@@ -29,6 +29,13 @@ export function Answer(space: string, page: string, question: string, d: documen
 }
 
 /**
+ * AnswerErrand keeps the person's answer to what their bot asked.
+ */
+export function AnswerErrand(errand: string, question: string, d: document$0.ErrandAnswerDraft): $CancellablePromise<document$0.Task> {
+    return $Call.ByID(576926305, errand, question, d);
+}
+
+/**
  * AssignErrand has a bot of the person's do an organization's task.
  */
 export function AssignErrand(space: string, page: string, d: document$0.TaskErrandDraft): $CancellablePromise<document$0.Task> {
@@ -123,6 +130,13 @@ export function ReadNotice(fromServer: boolean, id: string): $CancellablePromise
  */
 export function ReleaseErrand(space: string, page: string): $CancellablePromise<void> {
     return $Call.ByID(238522300, space, page);
+}
+
+/**
+ * RestartErrand has the person's bot start again on a stopped errand.
+ */
+export function RestartErrand(errand: string, run: number): $CancellablePromise<document$0.Task> {
+    return $Call.ByID(578032106, errand, run);
 }
 
 /**

@@ -1,17 +1,23 @@
-import { StatusFace } from "@garam/design/components/status-mark";
-import { Avatar, AvatarFallback } from "@garam/design/ui/avatar";
+import { StatusFace } from "../components/status-mark";
+import { Avatar, AvatarFallback } from "../ui/avatar";
 
-import { HubAvatar } from "./HubAvatar";
-import { useT } from "./i18n";
-import type { Person, Teamwork } from "./useTeams";
+import { BotAvatar } from "../components/bot-avatar";
+import { parseBotLook } from "../lib/bot-look";
+import { useEnv, useT } from "./env";
+import type { Person, Teamwork } from "./use-teams";
 
 // A member or a bot with the mark of what they last reported; none
 // where they reported nothing.
 export function Face({ person, size }: { person: Person; size: 24 | 32 | 40 }) {
-  const t = useT();
+  const { t, looks, seed } = useEnv();
+  const drawn = person.bot && seed ? seed(person) : person.id;
   const face = person.bot ? (
     <span className="overflow-hidden rounded-full bg-muted">
-      <HubAvatar id={person.id} size={size} />
+      <BotAvatar
+        botId={drawn}
+        look={parseBotLook(looks.get(person.id) ?? "", drawn)}
+        size={size}
+      />
     </span>
   ) : (
     <Avatar size={size === 24 ? "sm" : size === 32 ? "default" : "lg"}>
@@ -50,7 +56,10 @@ export function Faces({
   return (
     <span className="flex min-w-0 items-center gap-2">
       {members.slice(0, most).map((id) => (
-        <Face key={id} person={work.person(id)} size={size} />
+        <span key={id} title={work.person(id).name}>
+          <Face person={work.person(id)} size={size} />
+          <span className="sr-only">{work.person(id).name}</span>
+        </span>
       ))}
       {members.length > most && (
         <span className="text-xs whitespace-nowrap text-muted-foreground">

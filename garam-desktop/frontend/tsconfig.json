@@ -17,7 +17,8 @@
     // The shared Cowork screens are .ts and .tsx under one export pattern,
     // which names no extension for TypeScript to resolve.
     "paths": {
-      "@garam/design/cowork/*": ["../../lib/design/src/cowork/*"]
+      "@garam/design/cowork/*": ["../../lib/design/src/cowork/*"],
+      "@garam/design/teams/*": ["../../lib/design/src/teams/*"]
     }
   },
   "include": ["src", "vite.config.ts"]

@@ -22,6 +22,7 @@ export const ko: Record<Word, string> = {
   "menu.mybots": "내 봇",
   "menu.documents": "내 문서",
   "menu.teams": "팀",
+  "team.reading": "팀을 읽는 중…",
   "menu.bots": "봇",
   "chat.myBot": "내 봇",
   "chat.moreTeams": "외 {count}",

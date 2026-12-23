@@ -14,6 +14,7 @@ export function Composer({
   refuse,
   send,
   tall,
+  locked,
 }: {
   text: string;
   setText: (text: string) => void;
@@ -25,11 +26,13 @@ export function Composer({
   send: (text: string) => Promise<boolean>;
   // The box that stands at the foot of a task beside a list.
   tall?: boolean;
+  // Where something else is being sent, nothing is from here meanwhile.
+  locked?: boolean;
 }) {
   const [sending, setSending] = useState(false);
   const busy = useRef(false);
   const refusal = refuse?.(text);
-  const ready = text.trim() !== "" && !refusal && !sending;
+  const ready = text.trim() !== "" && !refusal && !sending && !locked;
 
   const go = async () => {
     if (!ready || busy.current) return;
@@ -54,7 +57,7 @@ export function Composer({
       <Textarea
         rows={1}
         value={text}
-        readOnly={sending}
+        readOnly={sending || locked}
         aria-label={label}
         placeholder={label}
         aria-invalid={refusal ? true : undefined}

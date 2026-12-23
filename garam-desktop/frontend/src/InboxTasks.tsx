@@ -152,6 +152,13 @@ function partyOf(task: document.Task, me: string | undefined) {
   return next && next.id !== me ? next : undefined;
 }
 
+const ROW_STATES: ReadonlySet<string> = new Set([
+  "waiting",
+  "working",
+  "asking",
+  "stopped",
+]);
+
 // The open tasks under the stage each is at, in the order the core
 // answers them, and the done ones folded at the end.
 export function TaskRows({
@@ -200,8 +207,10 @@ export function TaskRows({
   };
 
   // What a bot of the person's is at on a task says more than its stage.
-  const errandWord = ({ errand }: document.Task) => {
-    if (!errand || errand.state === "given") return undefined;
+  // Another's bot, and a newer server's state, are told by the stage.
+  const errandWord = ({ errand, org }: document.Task) => {
+    if (!errand || !ROW_STATES.has(errand.state)) return undefined;
+    if (errand.owner.id !== tasks.viewers.get(org ?? "")) return undefined;
     const state =
       errand.question?.kind === "handed_back" && errand.state === "asking"
         ? "handed_back"

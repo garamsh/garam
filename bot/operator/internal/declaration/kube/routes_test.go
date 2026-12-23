@@ -113,6 +113,30 @@ func TestRoutes_ReadsEachRouteByNameAndNeverWhereItsKeyIsKept(t *testing.T) {
 	assert.ErrorIs(t, err, egressroute.ErrUnreadable, "without list, the routes are not known")
 }
 
+// A route's llm may name where its API is, the header its key goes in and whether its model may run
+// tools elsewhere; a report carries none of them and reads the rest of the route as without them.
+func TestRoutes_ReadsAnLLMRouteThatNamesABasePathKeyHeaderAndRemoteTools(t *testing.T) {
+	spec := llm(anthropic, "claude-sonnet")
+	spec["basePath"] = "/api"
+	spec["keyHeader"] = "authorization"
+	spec["remoteTools"] = "deny"
+	egressRoute(t, "relayed", map[string]any{hostsKey: []any{"models.example.com"}, "llm": spec,
+		"secretRef": map[string]any{"name": "relay-key", "key": "api-key"}}, nil)
+	reader := objectsAs(t, "routes-llm-fields", []rbacv1.PolicyRule{{APIGroups: []string{sandboxGroup},
+		Resources: []string{"egressroutes"}, Verbs: []string{verbGet, verbList, verbWatch}}})
+
+	var listed []connection.Route
+	require.Eventually(t, func() bool {
+		var err error
+		listed, err = reader.Routes(context.Background())
+		return err == nil && len(listed) == 1
+	}, eventually, tick, "the binding reaches the authorizer, and the route is listed")
+
+	assert.Equal(t, []connection.Route{{Name: "relayed", Hosts: []string{"models.example.com"},
+		LLM:   &connection.RouteLLM{Provider: anthropic, AllowedModels: []string{"claude-sonnet"}},
+		Ready: connection.RouteReady{Status: connection.RouteReadyUnknown}}}, listed)
+}
+
 // The connector reads the capabilities its RuntimeClass announces in the annotation
 // sandbox.garam.sh/capabilities and reports the valid entries as announced (cluster-connection REP-16);
 // it holds the right on that class alone, so another class is unreadable.

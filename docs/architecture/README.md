@@ -2984,3 +2984,7 @@ ADRs:
   — a personal bot's record answers the `device_name` of the session
   that last declared it with its PC, to its owner alone, as a label that
   decides nothing; adds to 0398; accepted
+- [0401](./adr/0401-a-personal-bots-record-holds-a-display-name-which-is-what-people-read-as-the-bots-name-and-decides-nothing.md)
+  — a declaration may carry a `displayName`, shown to people in place of
+  the bot's `name` wherever garam shows it, by which nothing is found or
+  decided; adds to 0398; accepted

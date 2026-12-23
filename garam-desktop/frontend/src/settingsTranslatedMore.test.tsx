@@ -159,6 +159,7 @@ test("the Claude login is in Korean", async () => {
 });
 
 const settingsCore = {
+  secrets: async () => [],
   readBot: async () => ({
     owner: "cluster",
     origin: "",

@@ -14,6 +14,7 @@ import {
   type Participant,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 
+import { TaskRows } from "./InboxTasks";
 import { TaskErrand } from "./TaskErrand";
 import { type TaskCalls, taskCalls } from "./tasks";
 
@@ -283,6 +284,43 @@ test("says so where the task could not be taken back", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe(
     "That did not go through. Try again.",
   );
+});
+
+const listed = (of: core.Task) =>
+  render(
+    <TaskRows
+      participants={here}
+      open={vi.fn()}
+      tasks={
+        {
+          open: { data: { tasks: [of], counts: { done: 0 } } },
+          done: {},
+          doneOpen: false,
+          viewers: new Map([["acme", "u-1"]]),
+        } as unknown as Parameters<typeof TaskRows>[0]["tasks"]
+      }
+    />,
+  );
+const bot2 = { id: "bot-2", name: "bot-2", bot: true };
+const mine = errand().owner;
+const another = { id: "u-2", name: "Kim", bot: false };
+
+test.each([
+  ["a bot of the person's by its name", mine, "working", "나루"],
+  ["another's bot by the stage alone", another, "working", undefined],
+  ["a newer server's state by the stage", mine, "resting", undefined],
+])("tells on a row %s", (_, owner, state, name) => {
+  const { container } = listed(
+    task({
+      stage: "yours" as core.Task["stage"],
+      title: "Fees",
+      assignee: owner,
+      requestedBy: mine,
+      errand: errand({ bot: bot2, owner, state: state as "working" }),
+    }),
+  );
+  expect(container.textContent?.includes("나루")).toBe(!!name);
+  expect(container.textContent).not.toContain("errand.");
 });
 
 const asking = (

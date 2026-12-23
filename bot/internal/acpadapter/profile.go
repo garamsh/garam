@@ -36,6 +36,10 @@ type Profile struct {
 	// so is not the volume's, which the Bot keeps. Nil, the agent has no folder of the Bot's own, and
 	// a session with config files is refused (ADR 0074 decision 4).
 	ConfigDir func(home string) string
+	// Records is the folder the agent keeps its sessions in, relative to the session's own folder, where
+	// that is the folder Gateway points it at. Under a home it is the volume's, so a conversation
+	// outlives the session (interface 2's CONV-1). Empty, the agent keeps them in its HOME.
+	Records string
 	// Prepare makes the agent read the user's login the daemon seeded in the agent's home, before the
 	// agent starts, with the environment the agent is given. Nil, the agent reads the login where the
 	// daemon wrote it. Its error carries no part of a credential.
@@ -70,6 +74,7 @@ var codex = Profile{
 	Command:   []string{"codex-acp"},
 	LoginEnv:  []string{"CODEX_HOME"},
 	ConfigDir: codexHome,
+	Records:   ".codex/sessions",
 	Gateway: func(home, base, _ string) ([]string, error) {
 		dir := codexHome(home)
 		if err := os.MkdirAll(dir, 0o700); err != nil {

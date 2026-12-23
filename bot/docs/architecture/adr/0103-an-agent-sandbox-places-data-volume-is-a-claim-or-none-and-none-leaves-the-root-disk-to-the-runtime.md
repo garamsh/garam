@@ -24,6 +24,7 @@ The same holds for the data volume: a Sandbox made under one value is not given 
 
 - A cluster whose runtime keeps the root disk runs the provider without a StorageClass on its nodes.
 - Under `none` the data survives a stop and a start on the same node (DATA-1) and a replace that goes through a suspend (LIFE-7, which the provider does), and is lost when the Pod is deleted while running, when the Sandbox is deleted and made again, or when the node is drained; a stopped workspace cannot move to another node. A disk is not grown or shrunk (LIFE-8), so `GrowDisk` stays false.
+- Under `none` the suspend snapshot is the only copy of the files, so a replace that changes no image keeps it, though it drops it under `claim`. The node may make the Pod from that snapshot with the old memory, so a new size or environment may not reach the workspace (garamsh/garam#3405).
 
 ## Signs the decision was wrong
 

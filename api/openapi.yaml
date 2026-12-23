@@ -3295,6 +3295,11 @@ paths:
         A declaration with `pc` also sets `pcName` to the name its
         session signed in with, or removes it where the session gave
         none (ADR-0400).
+
+        A declaration sets `displayName` to the one it carries, or
+        removes it where it carries none, and a bot whose person renames
+        it is declared again with the same `name` and `pc` (ADR-0401). A
+        garam of before does not read `displayName` and answers none.
       requestBody:
         required: true
         content:
@@ -10277,7 +10282,7 @@ paths:
     put:
       operationId: assignTaskToMyBot
       tags: [cowork]
-      summary: Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+      summary: Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.
       description: >-
         The assignee picks a personal bot of theirs, and it does the
         task for them (ADR-0398 decisions 8 and 9). The person stays
@@ -10528,7 +10533,7 @@ paths:
     post:
       operationId: restartMyErrand
       tags: [cowork]
-      summary: Have the bot start again on a stopped errand.
+      summary: Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
       description: >-
         The owner's press (ADR-0398 decision 14): a `stopped` errand is
         `waiting` for its PC again, for 7 days. `run` is the number of the
@@ -16748,9 +16753,24 @@ components:
           type: string
           minLength: 1
           maxLength: 128
-          description: What the person calls the bot. Not part of its GRN.
+          description: >-
+            What names the bot among the person's bots, and what a
+            screen shows for it where the record has no `displayName`.
+            Not part of its GRN.
         pc:
           $ref: '#/components/schemas/PCID'
+        displayName:
+          $ref: '#/components/schemas/BotDisplayName'
+    BotDisplayName:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: >-
+        What people read as the bot's name (ADR-0401): where the record
+        has one, garam shows it wherever it shows the bot's `name` to a
+        person. Nothing is found, matched or decided by it. 400 where it
+        starts or ends with white space, or holds a control character or
+        a character that reorders the text around it.
     PCID:
       type: string
       pattern: '^[A-Za-z0-9_-]{16,64}$'
@@ -16767,6 +16787,8 @@ components:
           description: '`grn:root/iam/bot/<id>`, `<id>` drawn by garam.'
         name:
           type: string
+        displayName:
+          $ref: '#/components/schemas/BotDisplayName'
         pc:
           $ref: '#/components/schemas/PCID'
         pcName:

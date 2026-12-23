@@ -1,3 +1,4 @@
+import { modelLabel } from "@garam/design/lib/models";
 import { useEffect, useMemo, useState } from "react";
 
 import { useT } from "./i18n";
@@ -54,7 +55,7 @@ export function useAIWords(core: Pick<Core, "engines">) {
         (ai.declared && engine?.company) ||
         t("ai.companyUnknown", { engine: name });
       const model = ai.model
-        ? (engine?.models?.find((one) => one.id === ai.model)?.name ?? ai.model)
+        ? modelLabel(ai.model).name
         : t("model.engineOwn", { engine: name });
       return `${company} · ${model}`;
     },

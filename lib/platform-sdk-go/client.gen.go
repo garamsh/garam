@@ -3462,6 +3462,9 @@ type BotContact struct {
 	Public bool `json:"public"`
 }
 
+// BotDisplayName What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it.
+type BotDisplayName = string
+
 // BotEvent One change of a bot's state.
 type BotEvent struct {
 	At time.Time `json:"at"`
@@ -7629,6 +7632,9 @@ type PermissionResourceType string
 type PersonalBot struct {
 	CreatedAt time.Time `json:"createdAt"`
 
+	// DisplayName What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it.
+	DisplayName *BotDisplayName `json:"displayName,omitempty"`
+
 	// Grn `grn:root/iam/bot/<id>`, `<id>` drawn by garam.
 	Grn  string `json:"grn"`
 	Name string `json:"name"`
@@ -7648,7 +7654,10 @@ type PersonalBot struct {
 
 // PersonalBotDeclaration defines model for PersonalBotDeclaration.
 type PersonalBotDeclaration struct {
-	// Name What the person calls the bot. Not part of its GRN.
+	// DisplayName What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it.
+	DisplayName *BotDisplayName `json:"displayName,omitempty"`
+
+	// Name What names the bot among the person's bots, and what a screen shows for it where the record has no `displayName`. Not part of its GRN.
 	Name string `json:"name"`
 
 	// Pc An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone.
@@ -10398,6 +10407,7 @@ type ClientInterface interface {
 	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10409,6 +10419,7 @@ type ClientInterface interface {
 	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10795,7 +10806,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/me/errands/{errand}/questions/{question}/answer (the `AnswerErrandQuestion` operationId).
 	AnswerErrandQuestion(ctx context.Context, errand ErrandId, question QuestionId, body AnswerErrandQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RestartMyErrandWithBody Have the bot start again on a stopped errand.
+	// RestartMyErrandWithBody Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 	// garam does not serve this yet, and a garam of before answers 404.
@@ -10805,7 +10816,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/me/errands/{errand}/restart (the `RestartMyErrand` operationId).
 	RestartMyErrandWithBody(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RestartMyErrand Have the bot start again on a stopped errand.
+	// RestartMyErrand Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 	// garam does not serve this yet, and a garam of before answers 404.
@@ -12446,7 +12457,7 @@ type ClientInterface interface {
 	// Corresponds with DELETE /v1/orgs/{org}/cowork/tasks/{page}/errand (the `ReleaseTaskFromMyBot` operationId).
 	ReleaseTaskFromMyBot(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AssignTaskToMyBotWithBody Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+	// AssignTaskToMyBotWithBody Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.
 	//
 	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
@@ -12457,7 +12468,7 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/cowork/tasks/{page}/errand (the `AssignTaskToMyBot` operationId).
 	AssignTaskToMyBotWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AssignTaskToMyBot Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+	// AssignTaskToMyBot Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.
 	//
 	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
@@ -15126,6 +15137,7 @@ func (c *Client) ListPersonalBots(ctx context.Context, reqEditors ...RequestEdit
 // Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 // `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15147,6 +15159,7 @@ func (c *Client) DeclarePersonalBotWithBody(ctx context.Context, contentType str
 // Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 // `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15993,7 +16006,7 @@ func (c *Client) AnswerErrandQuestion(ctx context.Context, errand ErrandId, ques
 	return c.Client.Do(req)
 }
 
-// RestartMyErrandWithBody Have the bot start again on a stopped errand.
+// RestartMyErrandWithBody Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 // garam does not serve this yet, and a garam of before answers 404.
@@ -16013,7 +16026,7 @@ func (c *Client) RestartMyErrandWithBody(ctx context.Context, errand ErrandId, c
 	return c.Client.Do(req)
 }
 
-// RestartMyErrand Have the bot start again on a stopped errand.
+// RestartMyErrand Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 // garam does not serve this yet, and a garam of before answers 404.
@@ -19564,7 +19577,7 @@ func (c *Client) ReleaseTaskFromMyBot(ctx context.Context, org Org, coworkPageID
 	return c.Client.Do(req)
 }
 
-// AssignTaskToMyBotWithBody Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+// AssignTaskToMyBotWithBody Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.
 //
 // The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
@@ -19585,7 +19598,7 @@ func (c *Client) AssignTaskToMyBotWithBody(ctx context.Context, org Org, coworkP
 	return c.Client.Do(req)
 }
 
-// AssignTaskToMyBot Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+// AssignTaskToMyBot Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.
 //
 // The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
@@ -43795,6 +43808,7 @@ type ClientWithResponsesInterface interface {
 	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43806,6 +43820,7 @@ type ClientWithResponsesInterface interface {
 	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44234,7 +44249,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/me/errands/{errand}/questions/{question}/answer (the `AnswerErrandQuestion` operationId).
 	AnswerErrandQuestionWithResponse(ctx context.Context, errand ErrandId, question QuestionId, body AnswerErrandQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerErrandQuestionResponse, error)
 
-	// RestartMyErrandWithBodyWithResponse Have the bot start again on a stopped errand.
+	// RestartMyErrandWithBodyWithResponse Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 	// garam does not serve this yet, and a garam of before answers 404.
@@ -44244,7 +44259,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/me/errands/{errand}/restart (the `RestartMyErrand` operationId).
 	RestartMyErrandWithBodyWithResponse(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestartMyErrandResponse, error)
 
-	// RestartMyErrandWithResponse Have the bot start again on a stopped errand.
+	// RestartMyErrandWithResponse Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 	// garam does not serve this yet, and a garam of before answers 404.
@@ -46067,7 +46082,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v1/orgs/{org}/cowork/tasks/{page}/errand (the `ReleaseTaskFromMyBot` operationId).
 	ReleaseTaskFromMyBotWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ReleaseTaskFromMyBotResponse, error)
 
-	// AssignTaskToMyBotWithBodyWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+	// AssignTaskToMyBotWithBodyWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.
 	//
 	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
@@ -46078,7 +46093,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/cowork/tasks/{page}/errand (the `AssignTaskToMyBot` operationId).
 	AssignTaskToMyBotWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AssignTaskToMyBotResponse, error)
 
-	// AssignTaskToMyBotWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+	// AssignTaskToMyBotWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.
 	//
 	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
@@ -76138,6 +76153,7 @@ func (c *ClientWithResponses) ListPersonalBotsWithResponse(ctx context.Context, 
 // Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 // `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76155,6 +76171,7 @@ func (c *ClientWithResponses) DeclarePersonalBotWithBodyWithResponse(ctx context
 // Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 // `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76859,7 +76876,7 @@ func (c *ClientWithResponses) AnswerErrandQuestionWithResponse(ctx context.Conte
 	return ParseAnswerErrandQuestionResponse(rsp)
 }
 
-// RestartMyErrandWithBodyWithResponse Have the bot start again on a stopped errand.
+// RestartMyErrandWithBodyWithResponse Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 // garam does not serve this yet, and a garam of before answers 404.
@@ -76875,7 +76892,7 @@ func (c *ClientWithResponses) RestartMyErrandWithBodyWithResponse(ctx context.Co
 	return ParseRestartMyErrandResponse(rsp)
 }
 
-// RestartMyErrandWithResponse Have the bot start again on a stopped errand.
+// RestartMyErrandWithResponse Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 // garam does not serve this yet, and a garam of before answers 404.
@@ -79854,7 +79871,7 @@ func (c *ClientWithResponses) ReleaseTaskFromMyBotWithResponse(ctx context.Conte
 	return ParseReleaseTaskFromMyBotResponse(rsp)
 }
 
-// AssignTaskToMyBotWithBodyWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+// AssignTaskToMyBotWithBodyWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.
 //
 // The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
@@ -79871,7 +79888,7 @@ func (c *ClientWithResponses) AssignTaskToMyBotWithBodyWithResponse(ctx context.
 	return ParseAssignTaskToMyBotResponse(rsp)
 }
 
-// AssignTaskToMyBotWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.errand`.
+// AssignTaskToMyBotWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.
 //
 // The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.

@@ -6,13 +6,31 @@ import type { T } from "../env/env";
 // glance.
 export const MORE_LIMIT = 7;
 
-export interface MoreItem {
+// One line of a page's menu, wherever the menu opens.
+export interface MenuEntry {
+  id: string;
+  label: string;
+  run: () => void;
+  // The letter of Ctrl+Alt that runs it from the open page.
+  key?: string;
+  // The keys shown at its right.
+  shortcut?: string;
+  destructive?: boolean;
+}
+
+export interface MoreItem extends MenuEntry {
   // The screen's own items, or one the app adds.
   id: "history" | "markdown" | "template" | "duplicate" | (string & {});
-  label: string;
   key: string;
-  run: () => void;
 }
+
+// What puts a page in the trash, the one line every page's menu shares.
+export const trashEntry = (t: T, run: () => void): MenuEntry => ({
+  id: "trash",
+  label: t("toTrash"),
+  destructive: true,
+  run,
+});
 
 export function moreItems(
   t: T,

@@ -19,6 +19,7 @@ import (
 	"go/format"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -123,6 +124,7 @@ type field struct {
 	In       string // path, query, header or body
 	Kind     string // string, integer, boolean, strings, json
 	Required bool
+	Nullable bool
 	Format   string
 	Help     string
 }
@@ -265,6 +267,13 @@ func typeOf(schema *yaml.Node) string {
 	return t.Value
 }
 
+// nullable is whether a schema's type is a list that has null.
+func nullable(schema *yaml.Node) bool {
+	t := get(schema, "type")
+	return t != nil && t.Kind == yaml.SequenceNode &&
+		slices.ContainsFunc(t.Content, func(v *yaml.Node) bool { return v.Value == "null" })
+}
+
 func (s spec) properties(schema *yaml.Node, in string) []field {
 	required := map[string]bool{}
 	if r := get(schema, "required"); r != nil {
@@ -281,6 +290,7 @@ func (s spec) properties(schema *yaml.Node, in string) []field {
 		name, p := props.Content[i].Value, props.Content[i+1]
 		f := field{Name: name, In: in, Required: required[name]}
 		f.Kind, f.Format = s.kind(p)
+		f.Nullable = nullable(s.deref(p))
 		if d := get(s.deref(p), "description"); d != nil {
 			f.Help = d.Value
 		}
@@ -529,7 +539,11 @@ var %s = []apiOperation{
 		if len(fields) > 0 {
 			b.WriteString("\t\tFields: []apiField{\n")
 			for _, f := range fields {
-				fmt.Fprintf(&b, "\t\t\t{Name: %q, In: %q, Kind: %q, Required: %v, Help: %q},\n", f.Name, f.In, f.Kind, f.Required, firstSentence(f.Help))
+				null := ""
+				if f.Nullable {
+					null = "Nullable: true, "
+				}
+				fmt.Fprintf(&b, "\t\t\t{Name: %q, In: %q, Kind: %q, Required: %v, %sHelp: %q},\n", f.Name, f.In, f.Kind, f.Required, null, firstSentence(f.Help))
 			}
 			b.WriteString("\t\t},\n")
 		}

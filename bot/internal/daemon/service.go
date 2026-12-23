@@ -103,6 +103,9 @@ type Service interface {
 	ReportTask(instance, bot, id string, task hosting.Task) error
 	// ReportItem takes the host instance's report of an item of one Bot's task (interface 9's ITEM-1).
 	ReportItem(instance, bot, task, id string, item hosting.Item) error
+	// ReportUsage takes the host instance's report of what the harness of one Bot's task said of its
+	// account's usage limits (interface 9's USAGE-1).
+	ReportUsage(instance, bot, task string, said hosting.Usage) error
 
 	// Workspaces lists the place's workspaces (WS-1).
 	Workspaces() []v1alpha1.Workspace
@@ -269,6 +272,9 @@ type service struct {
 	// ranOn is the account of the Bot's task in hand, by Bot: the one the Bot used when the task
 	// started, which a failure of that task is charged to (bot ADR 0070).
 	ranOn map[string]taskAccount
+	// signIns is how many sign-ins an account's own folder was given, by harness/account; the guard counts
+	// those of a login folder.
+	signIns map[string]int
 	// held are the Bots that were refused an account when their workspaces were last asked for.
 	held map[string]bool
 	// switchers are the providers whose running workspaces move to the next account.
@@ -343,6 +349,7 @@ func NewService(opts Options) (Service, error) {
 		environments:  map[string]map[string]map[string]string{},
 		using:         map[string]string{},
 		ranOn:         map[string]taskAccount{},
+		signIns:       map[string]int{},
 		held:          map[string]bool{},
 		workspaces:    map[string]v1alpha1.Workspace{},
 		botUIDs:       map[string]string{},

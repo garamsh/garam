@@ -308,7 +308,7 @@ components:
         from: { type: string, description: "Who sent it, as the bot's mailbox records them." }
     EventType:
       type: string
-      enum: [message, toolCall, toolResult, conversationStarted, taskDone]
+      enum: [message, toolCall, toolResult, conversationStarted, usage, taskDone]
       description: What an Event reports. A caller skips a type it does not know (VER-2).
     Outcome:
       type: string
@@ -327,6 +327,26 @@ components:
         outcome: { $ref: "#/components/schemas/Outcome" }
         reason: { type: string, description: "A taskDone's reason, for an outcome failed or stopped." }
         parent: { type: string, description: "The ID of the call that started the subagent whose event this is, absent for an event of the harness's own (SUB-1). Since 0.10.0." }
+        usage: { $ref: "#/components/schemas/Usage" }
+    Usage:
+      type: object
+      required: [limits]
+      description: What the harness said of the usage limits of the account it runs on (USE-1). Since 0.14.0.
+      properties:
+        limits:
+          type: array
+          items: { $ref: "#/components/schemas/UsageLimit" }
+          description: The limits the harness named, each window once.
+        refused: { type: boolean, description: "True where the provider refuses the account's requests over a limit." }
+        resumesAt: { type: string, format: date-time, description: "When it takes them again, where the harness named it." }
+    UsageLimit:
+      type: object
+      required: [window]
+      properties:
+        window: { type: string, description: "What the limit counts over: fiveHour or week, an open enumeration." }
+        percent: { type: number, minimum: 0, maximum: 100, description: "How much of it is used, absent where the harness named none." }
+        limited: { type: boolean, description: "True where the limit is reached." }
+        resetsAt: { type: string, format: date-time, description: "When the window begins anew, absent where the harness named none." }
     ToolCall:
       type: object
       required: [id, tool, name]

@@ -46,9 +46,10 @@ How garam-server stores, wakes and judges these is garam-server's
   each change (garam-server ADR-0392); the tools are its connector's.
 - **Decided, not built: every bot shows which AI runs it and where**
   ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md) decision 19):
-  the company and the model, and a personal PC or an organization's
-  cluster. A cluster's is read from the declaration; a PC's is what the
-  PC reports, and says so.
+  the model, and this PC or an organization's cluster. A cluster's is
+  read from the declaration; a PC's is what the PC reports, which no
+  screen says
+  ([ADR-0412](./adr/0412-a-screen-says-the-model-a-bot-runs-on-alone-and-not-that-its-pc-reported-it.md)).
 - **Decided, not built: a bot has contacts and finds the rest**
   ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)):
   by itself it sees the members of its teams and the addresses of the

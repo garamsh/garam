@@ -230,7 +230,6 @@ function Bots({
           avatar={request.slug}
           state={t(stateWord(request.state))}
           ai={words(request.ai)}
-          toldAt={request.ai.engine ? request.aiToldAt : undefined}
           close={close}
         >
           {request.bot && (

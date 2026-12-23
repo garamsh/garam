@@ -237,6 +237,9 @@ type taskAccount struct {
 	signIns int
 	// letRun is set once the guard let the task run, and no longer once the Bot was found to wait.
 	letRun bool
+	// refusedUntil is set while the engine's last word is that the account's requests are refused over a
+	// limit (interface 9's USAGE-1): when it is to be tried again.
+	refusedUntil time.Time
 }
 
 // taskStartedLocked notes the account the Bot's task starts on: a limit or a refusal the task meets
@@ -245,10 +248,15 @@ type taskAccount struct {
 func (s *service) taskStartedLocked(name, task string) {
 	decl, held := s.botLocked(name)
 	if id, ok := s.using[name]; ok && held {
-		s.ranOn[name] = taskAccount{task: task, account: id, signIns: s.guard.signInsTo(decl.Spec.Agent.Harness, id)}
+		s.ranOn[name] = taskAccount{task: task, account: id, signIns: s.signInsToLocked(decl.Spec.Agent.Harness, id)}
 		return
 	}
 	delete(s.ranOn, name)
+}
+
+// signInsToLocked is how many sign-ins gave the account a login since the daemon started. s.mu is held.
+func (s *service) signInsToLocked(harness, account string) int {
+	return s.guard.signInsTo(harness, account) + s.signIns[harness+"/"+account]
 }
 
 // accountFailedLocked reads a failed task of a Bot that ran on an engine account, the account the task
@@ -264,11 +272,12 @@ func (s *service) taskStartedLocked(name, task string) {
 // to since: its host is held until the person signed in (LoginWaits). s.mu is held.
 func (s *service) accountFailedLocked(decl *declaration.Bot, name, task, messageID string) {
 	f, ok := s.accountFailureLocked(decl, name, task, messageID)
-	if guard := s.guard; ok && guard != nil && f.verdict.Cause != accounts.CauseNone {
-		if f.renewed {
-			s.answerRetryLocked(f, false)
-			return
-		}
+	limited := ok && f.verdict.Cause != accounts.CauseNone
+	if limited && f.renewed {
+		s.answerRetryLocked(f, false)
+		return
+	}
+	if guard := s.guard; limited && guard != nil {
 		confirm := guard.Suspect(f.harness, f.account)
 		guard.work.Go(func() { s.confirmFailure(confirm, f) })
 		return
@@ -344,7 +353,15 @@ func (s *service) accountFailureLocked(decl *declaration.Bot, name, task, messag
 	}
 	f.account, f.tried = ran.account, append(slices.Clone(record.Tried), ran.account)
 	f.verdict = accounts.Classify(f.harness, said, s.opts.Now())
-	f.renewed = ran.signIns != s.guard.signInsTo(f.harness, ran.account)
+	if ran.refusedUntil.After(s.opts.Now()) && f.verdict.Cause != accounts.CauseUnauthorized {
+		// What the provider answered is surer than the engine's words of it.
+		f.verdict = accounts.Verdict{Cause: accounts.CauseUsageLimit, ResumesAt: ran.refusedUntil}
+	}
+	f.renewed = ran.signIns != s.signInsToLocked(f.harness, ran.account)
+	if s.guard == nil && f.verdict.Cause == accounts.CauseNone {
+		// A sign-in ends no workspace here, so it is not what the task failed of.
+		f.renewed = false
+	}
 
 	return f, true
 }
@@ -437,7 +454,12 @@ func (s *service) refreshAccountBotsLocked() {
 
 // accountView is an account as interface 12 answers it.
 func accountView(a accounts.Account) v1alpha1.Account {
-	return v1alpha1.Account{ID: a.ID, Label: a.Label, Kind: string(a.Kind), State: string(a.State), RestUntil: a.RestUntil}
+	view := v1alpha1.Account{ID: a.ID, Label: a.Label, Kind: string(a.Kind), State: string(a.State), RestUntil: a.RestUntil}
+	for _, u := range a.Usage {
+		view.Usage = append(view.Usage, v1alpha1.AccountUsage(u))
+	}
+
+	return view
 }
 
 // accountError is the daemon's refusal for the store's.

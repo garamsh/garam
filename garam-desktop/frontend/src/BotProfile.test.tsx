@@ -184,10 +184,9 @@ async function openBot(core: Core) {
   render(<App core={core} />);
   fireEvent.click(screen.getByRole("button", { name: "My bots" }));
   fireEvent.click(
-    within(await screen.findByRole("navigation", { name: "Bots" })).getByRole(
-      "button",
-      { name: /^reviewer/ },
-    ),
+    within(
+      await screen.findByRole("navigation", { name: "My bots" }),
+    ).getByRole("button", { name: /^reviewer/ }),
   );
 }
 
@@ -211,7 +210,8 @@ const press = (name: string) =>
     fireEvent.click(screen.getByRole("button", { name }));
   });
 
-const row = () => screen.getByRole("navigation", { name: "Bots" }).textContent;
+const row = () =>
+  screen.getByRole("navigation", { name: "My bots" }).textContent;
 
 test("shows the task in hand and the finished ones with outcomes", async () => {
   const core = fake(busy);
@@ -562,7 +562,7 @@ test("opens the profile beside the list, with Chat, and closes it", async () => 
   expect(within(profile).getByRole("button", { name: "Chat" })).toBeDefined();
   // The list marks the bot whose profile is open, and only it.
   expect(
-    within(screen.getByRole("navigation", { name: "Bots" }))
+    within(screen.getByRole("navigation", { name: "My bots" }))
       .getByRole("button", { name: /^reviewer/ })
       .getAttribute("aria-current"),
   ).toBe("true");
@@ -573,7 +573,7 @@ test("opens the profile beside the list, with Chat, and closes it", async () => 
     screen.queryByRole("complementary", { name: "Profile of reviewer" }),
   ).toBeNull();
   expect(
-    within(screen.getByRole("navigation", { name: "Bots" }))
+    within(screen.getByRole("navigation", { name: "My bots" }))
       .getByRole("button", { name: /^reviewer/ })
       .getAttribute("aria-current"),
   ).toBeNull();

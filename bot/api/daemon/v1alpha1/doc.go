@@ -178,6 +178,15 @@ const (
 	MaxStep      = 128
 )
 
+// The windows of an account's usage limits (ACCT-9), an open enumeration (VER-5), and the most limits an
+// account's usage names. Since 0.31.0.
+const (
+	UsageFiveHour = "fiveHour"
+	UsageWeek     = "week"
+
+	MaxUsageLimits = 16
+)
+
 // ItemRunning is the state of an item that has not ended (ACT-9); an ended item's state is its
 // outcome. The enumeration is open (VER-5). Since 0.19.0.
 const ItemRunning = "running"

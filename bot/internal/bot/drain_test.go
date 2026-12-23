@@ -2,6 +2,7 @@ package bot_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -91,6 +92,11 @@ func (r *taskReports) Item(_, summary string, outcome bot.TaskOutcome, steps []s
 	r.add(strings.TrimSpace("item " + summary + " " + string(outcome) + " " + strings.Join(steps, ",")))
 }
 
+func (r *taskReports) Usage(said agent.Usage) {
+	raw, _ := json.Marshal(said)
+	r.add("usage " + string(raw))
+}
+
 func (r *taskReports) add(told string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -166,6 +172,19 @@ func TestDriver_ReportsASubagentAsAnItemOfItsTaskNamedByItsKindWithTheToolsItCal
 		"item Subagent Explore  Grep",
 		"item Subagent Explore done Grep",
 		"ended done",
+	}, told.all())
+}
+
+func TestDriver_ReportsWhatTheHarnessSaysOfItsAccountsUsageBeforeTheTasksEnd(t *testing.T) {
+	p := startAdapter(t)
+	mailbox, told := newFakeMailbox(), &taskReports{}
+	startReporting(t, p, mailbox, told, nil)
+
+	mailbox.order("1", agentfake.UsageText)
+
+	require.Eventually(t, func() bool { return len(told.all()) == 3 }, 5*time.Second, time.Millisecond)
+	assert.Equal(t, []string{
+		"started Message", `usage {"limits":[{"window":"fiveHour","percent":42}]}`, "ended done",
 	}, told.all())
 }
 

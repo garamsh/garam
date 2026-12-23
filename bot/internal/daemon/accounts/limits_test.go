@@ -20,8 +20,12 @@ func TestClassify_ReadsEachEnginesUsageLimitAndItsReset(t *testing.T) {
 	}{
 		"claude epoch":      {"claude-code", "Claude AI usage limit reached|1797080400", time.Unix(1797080400, 0)},
 		"claude clock":      {"claude-code", "You've hit your limit · resets 3pm", time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)},
-		"claude clock past": {"claude-code", "5-hour limit reached ∙ resets 9am", time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)},
-		"claude none":       {"claude-code", "Credit balance is too low", time.Time{}},
+		"claude clock past": {"claude-code", "Weekly limit reached ∙ resets 9am", time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)},
+		"claude session":    {"claude-code", "You've hit your session limit · resets 3pm", time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)},
+		"claude zone":       {"claude-code", "You've hit your 5-hour limit · resets 9:10pm (Asia/Seoul)", time.Date(2026, 12, 12, 12, 10, 0, 0, time.UTC)},
+		"claude zone past":  {"claude-code", "You've hit your weekly limit · resets 8pm (Asia/Seoul)", time.Date(2026, 12, 13, 11, 0, 0, 0, time.UTC)},
+		"claude model":      {"claude-code", "Opus limit reached ∙ resets 3pm", time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)},
+		"claude none":       {"claude-code", "You've hit your usage limit", time.Time{}},
 		"codex duration":    {"codex", "You've hit your usage limit. Upgrade to Pro or try again in 4 days 5 hours 3 minutes.", noon.Add(4*24*time.Hour + 5*time.Hour + 3*time.Minute)},
 		"codex date":        {"codex", "You've hit your usage limit. Try again at Dec 14th, 2026 3:45 PM.", time.Date(2026, 12, 14, 15, 45, 0, 0, time.UTC)},
 		"codex code":        {"codex", `{"error":{"type":"usage_limit_reached","resets_in_seconds":100}}`, time.Time{}},
@@ -59,6 +63,8 @@ func TestClassify_LeavesAnOrdinaryFailureAndAnUnknownEngineAlone(t *testing.T) {
 func TestClassify_LeavesFreeTextThatOnlyMentionsALimitOrAStatusAlone(t *testing.T) {
 	for name, c := range map[string]struct{ harness, text string }{
 		"claude 401 in a test log":        {"claude-code", "FAIL: expected 200, got 401\nGET /me 401 Unauthorized"},
+		"claude money that ran out":       {"claude-code", "Credit balance is too low"},
+		"claude a spend limit":            {"claude-code", "You've hit your monthly spend limit"},
 		"claude prose on a limit":         {"claude-code", "I added a handler for when the usage limit reached message arrives"},
 		"codex 401 in a test log":         {"codex", "request failed with status 401 Unauthorized from the fixture server"},
 		"codex unauthorized word":         {"codex", "the Unauthorized error type is declared in errors.go"},

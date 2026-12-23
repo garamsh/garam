@@ -1,9 +1,12 @@
 package v1alpha1
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.13.0"
+const SpecRelease = "0.14.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -208,6 +211,9 @@ const (
 	// adapter held no record of it or the harness could not continue it (CONV-2). It comes before
 	// what the harness said. Since 0.13.0.
 	EventConversationStarted EventType = "conversationStarted"
+	// EventUsage is what the harness said of the usage limits of the account it runs on: Usage (USE-1).
+	// Since 0.14.0.
+	EventUsage EventType = "usage"
 	// EventTaskDone is the task's end, its last event: Outcome and Reason (EVT-2).
 	EventTaskDone EventType = "taskDone"
 )
@@ -239,6 +245,36 @@ type Event struct {
 	// Parent is the ID of the call that started the subagent whose event this is, empty for an event
 	// of the harness's own (SUB-1). Since 0.10.0.
 	Parent string `json:"parent,omitempty"`
+	// Usage is an EventUsage's. Since 0.14.0.
+	Usage *Usage `json:"usage,omitempty"`
+}
+
+// Usage is what a harness said of its account's usage limits (USE-1). Since 0.14.0.
+type Usage struct {
+	// Limits are the limits it named, each window once.
+	Limits []UsageLimit `json:"limits"`
+	// Refused is true where the provider refuses the account's requests over a limit, and ResumesAt when
+	// it takes them again, where the harness named it.
+	Refused   bool       `json:"refused,omitempty"`
+	ResumesAt *time.Time `json:"resumesAt,omitempty"`
+}
+
+// The windows of a usage limit. The enumeration is open.
+const (
+	UsageFiveHour = "fiveHour"
+	UsageWeek     = "week"
+)
+
+// UsageLimit is one of an account's usage limits.
+type UsageLimit struct {
+	// Window is what the limit counts over: UsageFiveHour or UsageWeek.
+	Window string `json:"window"`
+	// Percent is how much of it is used, 0 to 100, absent where the harness named none.
+	Percent *float64 `json:"percent,omitempty"`
+	// Limited is true where the limit is reached.
+	Limited bool `json:"limited,omitempty"`
+	// ResetsAt is when the window begins anew, absent where the harness named none.
+	ResetsAt *time.Time `json:"resetsAt,omitempty"`
 }
 
 // ToolCall is a call to a tool, as the harness made it.

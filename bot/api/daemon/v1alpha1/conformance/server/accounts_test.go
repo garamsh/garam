@@ -8,6 +8,7 @@ import (
 	"path"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -32,6 +33,11 @@ func since0110(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T
 // since0280 is since0100 for a test of release 0.28.0.
 func since0280(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
 	return sinceAccounts(28, "0.28.0", test)
+}
+
+// since0310 is since0100 for a test of release 0.31.0.
+func since0310(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
+	return sinceAccounts(31, "0.31.0", test)
 }
 
 func sinceAccounts(minor int, release string, test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
@@ -212,5 +218,28 @@ func accountsRefuseASession(t *testing.T, _ []v1alpha1.Account) {
 		}
 		// Control: the refusal started no session.
 		assert.Equal(t, before, loginOf(t, l.Harness).Session, l.Harness)
+	}
+}
+
+// accountsSayTheirUsage holds ACCT-9: each window once, a percent of 0 to 100, when the engine said so,
+// and no window that began anew since.
+func accountsSayTheirUsage(t *testing.T, held []v1alpha1.Account) {
+	for _, a := range held {
+		assert.LessOrEqual(t, len(a.Usage), v1alpha1.MaxUsageLimits, a.ID)
+		seen := map[string]bool{}
+		for _, u := range a.Usage {
+			assert.NotEmpty(t, u.Window, a.ID)
+			assert.False(t, seen[u.Window], "%s names %s twice", a.ID, u.Window)
+			seen[u.Window] = true
+			assert.True(t, u.Percent != nil || u.Limited, "%s says nothing of %s", a.ID, u.Window)
+			if u.Percent != nil {
+				assert.GreaterOrEqual(t, *u.Percent, 0.0, a.ID)
+				assert.LessOrEqual(t, *u.Percent, 100.0, a.ID)
+			}
+			assert.False(t, u.AsOf.IsZero(), a.ID)
+			if u.ResetsAt != nil {
+				assert.True(t, u.ResetsAt.After(time.Now()), "%s: %s began anew", a.ID, u.Window)
+			}
+		}
 	}
 }

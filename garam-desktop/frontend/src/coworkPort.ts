@@ -184,6 +184,8 @@ export interface Port extends CoworkPort {
   drawers: () => boolean;
   // The page as the core last answered it.
   stored: (id: string) => StoredPage | undefined;
+  // Whom a block made here is by.
+  viewer: () => string;
   // How a page shows the pages inside it on this PC.
   choose: (id: string, choice: ViewChoice) => void;
   // The order picked for a page's list, kept on this PC (ADR-0388).
@@ -431,6 +433,7 @@ export function coworkPort(
       },
     },
     stored: (id) => held.get(id),
+    viewer,
     page: keep,
     choose: (id, choice) => {
       try {

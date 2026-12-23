@@ -186,6 +186,7 @@ export function AssignMenu({
                 >
                   <ErrandFace
                     id={bot.face ?? bot.id}
+                    look={bot.look}
                     status={bot.status}
                     size={32}
                     face={face}
@@ -243,6 +244,7 @@ export function AssignMenu({
             <>
               <ErrandFace
                 id={holder.face ?? holder.id}
+                look={holder.look}
                 status={holder.status}
                 size={24}
                 face={face}

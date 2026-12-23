@@ -1,3 +1,4 @@
+import type { AnsweredLook } from "@garam/design/lib/bot-look";
 import {
   InboxInitial,
   inboxRow,
@@ -89,13 +90,17 @@ export function Avatar({
   id,
   bot,
   name,
+  look,
   size = "row",
 }: {
   id: string;
   bot: boolean;
+  // A bot's, as garam answered it.
+  look?: AnsweredLook | null;
   name: string;
   size?: "row" | "head";
 }) {
-  if (bot) return <HubAvatar id={id} size={size === "row" ? 36 : 38} />;
+  if (bot)
+    return <HubAvatar id={id} look={look} size={size === "row" ? 36 : 38} />;
   return <InboxInitial name={name} size={size} />;
 }

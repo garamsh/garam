@@ -34,7 +34,14 @@ export function ErrandWrote({
   }).split(HERE);
   return (
     <p className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
-      <ErrandFace id={bot.id} size={24} status={status} face={face} t={t} />
+      <ErrandFace
+        id={bot.id}
+        look={bot.look}
+        size={24}
+        status={status}
+        face={face}
+        t={t}
+      />
       <span className="min-w-0 flex-1 wrap-anywhere">
         {before}
         <span className="font-semibold text-foreground">{bot.name}</span>

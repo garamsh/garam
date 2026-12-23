@@ -61,7 +61,8 @@ export function SetEngine(bot: string, engine: string): $CancellablePromise<part
 }
 
 /**
- * SetLook changes how the bot id is drawn.
+ * SetLook changes how the bot id is drawn, here and for whoever reads
+ * what it wrote.
  */
 export function SetLook(id: string, look: string): $CancellablePromise<void> {
     return $Call.ByID(3635612159, id, look);

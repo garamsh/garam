@@ -16,6 +16,7 @@ import {
   type Participant,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 
+import { LooksContext } from "./HubAvatar";
 import { TaskRows } from "./InboxTasks";
 import { TaskErrand } from "./TaskErrand";
 import { TASK_CHANGED, type TaskCalls, taskCalls } from "./tasks";
@@ -77,6 +78,7 @@ function show(
   openChat?: (participant: string) => void,
   viewer = "u-1",
   answerIn?: HTMLElement,
+  looks: ReadonlyMap<string, string> = new Map(),
   signedIn?: CoworkEnv["signedIn"],
 ) {
   const calls: TaskCalls = {
@@ -97,19 +99,21 @@ function show(
   };
   const changed = vi.fn();
   const view = render(
-    <CoworkProvider env={{ ...env, signedIn }}>
-      <TaskErrand
-        calls={calls}
-        task={of}
-        participants={here}
-        viewer={viewer}
-        answerIn={answerIn}
-        buttonAt={document.body}
-        newBot={vi.fn()}
-        changed={changed}
-        openChat={openChat}
-      />
-    </CoworkProvider>,
+    <LooksContext.Provider value={looks}>
+      <CoworkProvider env={{ ...env, signedIn }}>
+        <TaskErrand
+          calls={calls}
+          task={of}
+          participants={here}
+          viewer={viewer}
+          answerIn={answerIn}
+          buttonAt={document.body}
+          newBot={vi.fn()}
+          changed={changed}
+          openChat={openChat}
+        />
+      </CoworkProvider>
+    </LooksContext.Provider>,
   );
   return { calls, changed, ...view };
 }
@@ -411,11 +415,19 @@ test("keeps an answer being typed as its screen is left and come back to", () =>
   const signedIn = { person: "u-1", org: "acme" };
   const of = task({ errand: asking() });
   const box = () => screen.getByRole("textbox", { name: "Answer loa" });
-  const { unmount } = show(of, {}, undefined, "u-1", undefined, signedIn);
+  const { unmount } = show(
+    of,
+    {},
+    undefined,
+    "u-1",
+    undefined,
+    undefined,
+    signedIn,
+  );
   fireEvent.change(box(), { target: { value: "Ask the carrier" } });
 
   unmount();
-  show(of, {}, undefined, "u-1", undefined, signedIn);
+  show(of, {}, undefined, "u-1", undefined, undefined, signedIn);
 
   expect((box() as HTMLTextAreaElement).value).toBe("Ask the carrier");
   forgetUnsent();
@@ -631,4 +643,142 @@ test("offers no bot for a task that is done", () => {
   const { calls } = show(task({ status: "done" as core.Task["status"] }));
   expect(screen.queryByRole("button")).toBeNull();
   expect(calls.errandBots).not.toHaveBeenCalled();
+});
+
+const layers = (at: Element) =>
+  Array.from(at.querySelectorAll("img"), (one) => one.dataset.layer);
+
+test("draws another's bot with the look garam answered", () => {
+  const look = { color: "rose", tool: "pencil" };
+  const { container } = show(
+    task({
+      mayErrand: "not_assignee",
+      errand: errand({
+        bot: { id: "grn:naru", name: "bot-2", bot: true, look },
+      }),
+    }),
+    {},
+    undefined,
+    "u-2",
+  );
+  expect(layers(container)).toEqual(["body-rose", "tool-pencil"]);
+});
+
+const NOW = new Map([
+  ["bot-2", '{"color":"teal","head":"cap","face":null,"tool":null}'],
+]);
+const PICKED = {
+  id: "grn:naru",
+  name: "bot-2",
+  bot: true,
+  look: { color: "rose" },
+};
+
+test.each([
+  ["line", task({ errand: errand({ bot: PICKED }) })],
+  [
+    "question",
+    task({
+      errand: errand({
+        bot: PICKED,
+        state: "asking",
+        question: {
+          id: "q-1",
+          kind: "question",
+          text: "Which one?",
+          by: PICKED,
+          yours: true,
+        } as unknown as core.ErrandQuestion,
+      }),
+    }),
+  ],
+])("draws this PC's bot on the errand's %s as it was picked", async (_, of) => {
+  const { container } = show(of, {}, undefined, "u-1", undefined, NOW);
+  expect(layers(container)).toEqual(["body-rose"]);
+  // The button that names the bot that has the task stands in the body.
+  expect(layers(screen.getByRole("button", { name: /나루/ }))).toEqual([
+    "body-rose",
+  ]);
+});
+
+test("draws the bot that has the task as it was picked where the list has it otherwise", async () => {
+  const { container } = show(
+    task({ errand: errand({ bot: PICKED }) }),
+    {
+      errandBots: vi.fn(async () => [
+        {
+          grn: "grn:naru",
+          name: "bot-2",
+          off: false,
+          status: "online",
+          look: { color: "lime" },
+        },
+      ]),
+    },
+    undefined,
+    "u-1",
+    undefined,
+    NOW,
+  );
+  // The bot's status comes with the list.
+  await waitFor(() =>
+    expect(screen.getAllByRole("img", { name: /.+/ }).length).toBeGreaterThan(
+      0,
+    ),
+  );
+  expect(layers(container)).toEqual(["body-rose"]);
+  expect(layers(screen.getByRole("button", { name: /나루/ }))).toEqual([
+    "body-rose",
+  ]);
+});
+
+test("draws this PC's bot as it is now where garam answered no look, and in the menu", async () => {
+  const { container } = show(
+    task({ errand: errand({ bot: { ...PICKED, look: null } }) }),
+    {},
+    undefined,
+    "u-1",
+    undefined,
+    NOW,
+  );
+  expect(layers(container)).toEqual(["body-teal", "head-cap"]);
+  cleanup();
+
+  show(
+    task(),
+    {
+      errandBots: vi.fn(async () => [
+        { grn: "grn:naru", name: "bot-2", off: false, look: { color: "lime" } },
+      ]),
+    },
+    undefined,
+    "u-1",
+    undefined,
+    NOW,
+  );
+  await menu();
+  expect(layers(rows()[0])).toEqual(["body-teal", "head-cap"]);
+});
+
+test("draws a bot of another PC in the menu with the look garam answered", async () => {
+  show(task(), {
+    errandBots: vi.fn(async () => [
+      { grn: "grn:loa", name: "loa", off: false, look: { color: "lime" } },
+    ]),
+  });
+  await menu();
+  expect(layers(rows()[0])).toEqual(["body-lime"]);
+});
+
+test("draws an errand's bot on a row of the inbox with the look garam answered", () => {
+  const by = { ...PICKED, id: "grn:naru" };
+  const { container } = listed(
+    task({
+      stage: "yours" as core.Task["stage"],
+      assignee: mine,
+      requestedBy: another,
+      last: { id: "m1", move: "return", by, at: "2026-12-01T09:00:00Z" },
+    } as unknown as Partial<core.Task>),
+  );
+  expect(layers(container)).toEqual(["body-rose"]);
 });

@@ -174,35 +174,58 @@ export function PageScreen({
   // Why the page's sharing could not be read, kept for the account it
   // names to be signed in to.
   const [unshown, setUnshown] = useState<unknown>();
+  // The pages this one is under, which its sharing is said of: what was
+  // read under others is read again.
+  // Where it is, the tree says: a move made there leaves the open page's
+  // own parent as it was.
+  const lies = pages[id] ? pages[id].parent : p.page?.parent;
+  const under: string[] = [];
+  for (let at = lies; at; at = pages[at]?.parent) under.push(at);
+  const place = under.join("/");
   const readSharing = useCallback(
     () =>
       cowork.sharing(id).then(
         (read) => {
           setUnshown(undefined);
-          return read;
+          return { place, read };
         },
         (error: unknown) => {
           setUnshown(() => error);
           throw error;
         },
       ),
-    [cowork, id],
+    [cowork, id, place],
   );
   const [earlier, setEarlier] = useState(false);
   // Counts the recoveries, each of which reads the comments anew.
   const [recovered, setRecovered] = useState(0);
   const sharingRead = useRead(readSharing);
-  const [written, setWritten] = useState<PageSharing>();
-  const sharing = written ?? sharingRead.data;
+  // What the last write answered.
+  const [written, setWritten] = useState<typeof sharingRead.data>();
+  useEffect(() => setWritten(undefined), [place]);
+  const sharing = [written, sharingRead.data].find(
+    (last) => last?.place === place,
+  )?.read;
+  // A write sent before a move answers of where the page was: its
+  // sharing is read again.
+  const placeNow = useRef(place);
+  placeNow.current = place;
+  const wrote = (read: PageSharing | undefined) => {
+    if (placeNow.current !== place) sharingRead.refresh();
+    else setWritten(read && { place, read });
+  };
   useEffect(() => shared(sharing), [sharing]);
 
   const shown = useShownView(p.page);
   const page = p.page && {
     ...p.page,
+    ...(pages[id] && { parent: pages[id].parent }),
     ...(shown.picked && { collection: true }),
     // A drawer shows its collection before there is anything in it.
     ...(node?.type === NodeType.NodeDrawer && { collection: true }),
     ...(p.shares.length > 0 && { share: p.shares }),
+    ...(sharing?.listedOnly && { restricted: true, share: p.shares }),
+    ...(sharing?.listedAbove && { restrictedBy: sharing.listedAbove }),
     ...(sharing?.publicLink && { publicLink: true }),
   };
   const all = page ? { ...pages, [id]: page } : pages;
@@ -535,13 +558,13 @@ export function PageScreen({
     ...((stored?.kind ?? "page") === "page" && {
       starts: { write: p.write, gather },
     }),
-    setShare: (grants) =>
+    setShare: (grants, restricted) =>
       quietly(
-        write(p.share(grants ?? [])).then(() => {
+        // No grants is "same as above", which narrows nothing.
+        write(p.share(grants ?? [], grants ? restricted : false)).then(() => {
           if (port.tookEarlier(id)) setEarlier(true);
-          // The public link is read from the sharing.
-          setWritten(undefined);
-          sharingRead.refresh();
+          // The write answers the sharing as it now stands.
+          wrote(port.wrote(id));
         }),
       ),
     // Publishing is the sharing's public link (ADR-0299): the ⋯ holds
@@ -552,7 +575,7 @@ export function PageScreen({
       sharing && {
         setPublicLink: (on: boolean) => {
           const change = on ? cowork.publish : cowork.unpublish;
-          if (change) quietly(change(id).then(setWritten));
+          if (change) quietly(change(id).then(wrote));
         },
       }),
     retrySave: () => void p.retry(),
@@ -755,7 +778,14 @@ export function PageScreen({
         titleRef={titleRef}
         actions={actions}
         moreExtra={extra}
-        restrictable={false}
+        restrictable={!owner}
+        restrictionUnread={!sharing}
+        managers={
+          cowork.managers && {
+            read: () => cowork.managers!(id),
+            of: sharing,
+          }
+        }
         shareable={!node || shareable(node)}
         shareNote={cowork.storage === "pc" ? t("cowork.shareCopy") : undefined}
         sharesUnread={
@@ -914,7 +944,7 @@ export function PageScreen({
           cowork={cowork}
           node={node}
           sharing={sharing}
-          changed={setWritten}
+          changed={wrote}
           close={() => setDialog(undefined)}
         />
       )}

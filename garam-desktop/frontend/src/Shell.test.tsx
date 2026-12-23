@@ -437,9 +437,9 @@ test("shows beside Inbox how much waits for the person", async () => {
   });
 
   // Three tasks and a held comment.
-  expect((await screen.findByLabelText("4 waiting for you")).textContent).toBe(
-    "4",
-  );
+  expect(
+    (await screen.findByText("4 waiting for you")).previousSibling?.textContent,
+  ).toBe("4");
 });
 
 test("keeps the Store at the foot with no organization", async () => {

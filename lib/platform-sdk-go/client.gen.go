@@ -4183,7 +4183,7 @@ type CoworkComment struct {
 	// Resolved On the first comment of a conversation, who resolved it; absent while it is open.
 	Resolved *CoworkResolution `json:"resolved,omitempty"`
 
-	// Thread The conversation it is in, by its first comment's ID, which is this one's own where it began one. garam answers it on every comment once it serves ADR-0379.
+	// Thread The conversation it is in, by its first comment's ID, which is this one's own where it began one (ADR-0379).
 	Thread *string `json:"thread,omitempty"`
 
 	// Unreached Whom it mentions that may not read the page, by GRN, so they were not told. Only the answer to the write that newly mentions them carries it, and it is kept nowhere.
@@ -4219,7 +4219,7 @@ type CoworkCommentList struct {
 	// Revision The `revision` of the page's `CoworkCommentsState` this was read at.
 	Revision *int64 `json:"revision,omitempty"`
 
-	// Threads The conversations. garam answers it once it serves ADR-0379.
+	// Threads The conversations (ADR-0379).
 	Threads *[]CoworkThread `json:"threads,omitempty"`
 
 	// Version The page's version whose body the places are in.
@@ -4905,6 +4905,9 @@ type CoworkPage struct {
 	// Runs The runs of the bots it was assigned to, the oldest first; absent where none ran.
 	Runs *[]CoworkRun `json:"runs,omitempty"`
 
+	// Shared Whether the page itself is shared with anyone but the caller, a person, a bot or a team. Absent where it is not.
+	Shared *bool `json:"shared,omitempty"`
+
 	// Sheet What a page says of its children (ADR-0356 decision 2).
 	Sheet CoworkSheet `json:"sheet"`
 
@@ -5573,9 +5576,18 @@ type CoworkSharedPageList struct {
 
 // CoworkSharing defines model for CoworkSharing.
 type CoworkSharing struct {
+	// ListedAbove The ID of the nearest page above this one that only those listed reach, which narrows this page too. Absent where none does.
+	ListedAbove *string `json:"listedAbove,omitempty"`
+
 	// ListedOnly Whether only those listed reach the page and the pages under it.
-	ListedOnly  bool               `json:"listedOnly"`
-	Publication *CoworkPublication `json:"publication,omitempty"`
+	ListedOnly bool `json:"listedOnly"`
+
+	// Managers The GRNs of the people who manage the page now, by their role in the organization or by a share, as many as the server asked about. Their names are those `shares` and `recipients` give. Answered only where the request asks for it.
+	Managers *[]string `json:"managers,omitempty"`
+
+	// ManagersPartial True where more might manage the page than the server asked about, so `managers` is not all of them. Absent otherwise.
+	ManagersPartial *bool              `json:"managersPartial,omitempty"`
+	Publication     *CoworkPublication `json:"publication,omitempty"`
 
 	// Recipients Who it may be shared with.
 	Recipients []CoworkRecipient `json:"recipients"`
@@ -7868,7 +7880,7 @@ type PresenceEntry struct {
 	// SeenAt When the participant last reported.
 	SeenAt time.Time `json:"seenAt"`
 
-	// Since Since when the status holds. Absent until garam serves garam-server ADR-0395.
+	// Since Since when the status holds. Absent where garam does not know.
 	Since *time.Time `json:"since,omitempty"`
 
 	// Status What a participant is told to be. `working` is a bot's alone: it has a task in hand and waits for nobody. A bot that waits for a person is `online`.
@@ -8360,7 +8372,7 @@ type RunnerReport struct {
 
 // RunnerState defines model for RunnerState.
 type RunnerState struct {
-	// Errands True where a task that the caller gave to a bot of this PC waits to be taken. garam gives none yet, and answers false.
+	// Errands True where a task that the caller gave to a bot of this PC waits to be taken.
 	Errands bool `json:"errands"`
 
 	// Refused The GRNs of the bots the caller may not report for, whose entries were not kept.
@@ -9171,6 +9183,12 @@ type ListCoworkRoomMessagesParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// GetCoworkSharingParams defines parameters for GetCoworkSharing.
+type GetCoworkSharingParams struct {
+	// Managers Whether to answer `managers` too. The server asks who manages one person at a time, so a caller asks for it only to show it.
+	Managers *bool `form:"managers,omitempty" json:"managers,omitempty"`
+}
+
 // SearchCoworkPagesParams defines parameters for SearchCoworkPages.
 type SearchCoworkPagesParams struct {
 	Q string `form:"q" json:"q"`
@@ -9351,7 +9369,7 @@ type ListPluginVersionsParams struct {
 
 // ListPresenceParams defines parameters for ListPresence.
 type ListPresenceParams struct {
-	// States The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that and its entry may have `work`. Any other word is 400. garam does not read this yet, and answers as without it.
+	// States The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that and its entry may have `work`. Any other word is 400.
 	States *[]ListPresenceParamsStates `form:"states,omitempty" json:"states,omitempty"`
 }
 
@@ -10466,7 +10484,7 @@ type ClientInterface interface {
 
 	// ListPersonalBots List the signed-in person's personal bots.
 	//
-	// The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1). `status` is what the PC that runs it said by `reportMyRunner`, all it does for anyone counted, `offline` where none did in the last 90 seconds; it is told to the owner alone, and is absent until garam serves that route.
+	// The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1). `status` is what the PC that runs it said by `reportMyRunner`, all it does for anyone counted, `offline` where none did in the last 90 seconds; it is told to the owner alone.
 	//
 	// Corresponds with GET /v1/me/bots (the `ListPersonalBots` operationId).
 	ListPersonalBots(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10634,7 +10652,7 @@ type ClientInterface interface {
 
 	// ListMyCoworkNotices List what others' changes in Cowork tell the caller, in every organization.
 	//
-	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
+	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
 	//
 	// Corresponds with GET /v1/me/cowork/notices (the `ListMyCoworkNotices` operationId).
 	ListMyCoworkNotices(ctx context.Context, params *ListMyCoworkNoticesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10757,9 +10775,7 @@ type ClientInterface interface {
 	//
 	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
 	//
-	// garam reads every organization as one: one that cannot be read fails the whole answer, `org` is not read, and `orgs` is absent.
-	//
-	// Once it serves garam-server ADR-0395 decision 7, each organization is read by itself and `orgs` says how each went. One that could not be read then keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
+	// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
 	//
 	// Corresponds with GET /v1/me/cowork/tasks (the `ListMyCoworkTasks` operationId).
 	ListMyCoworkTasks(ctx context.Context, params *ListMyCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10921,7 +10937,7 @@ type ClientInterface interface {
 	//
 	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 	// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
-	// Once garam reads each organization by itself, organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; until then this is one read of them all, `org` is not read, and `orgs` is absent. `orgs` is to have those the caller is a member of now; the mail of one they left is answered without `org` alone.
+	// Organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
 	//
 	// Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 	ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12023,7 +12039,7 @@ type ClientInterface interface {
 	// A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `GetCoworkSharing` operationId).
-	GetCoworkSharing(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetCoworkSharing(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetCoworkSharesWithBody Set who a page is shared with. Requires `iam:document.manage`.
 	//
@@ -13207,8 +13223,9 @@ type ClientInterface interface {
 	// RegisterOperatorWithBody Register an operator of an organization. Requires the `admin` role.
 	//
 	// Records that this organization has an operator under the identifier given (ADR-0045). The identifier is supplied and not minted: the operator is configured with it before it is registered.
+	// An operator that manages others is registered with its control service, by `controlService`: both are recorded or neither is, and the answer is the manager. `manager` registers the control service of a manager that is registered already. Without either, one operator is registered, with no control service (ADR-0124).
 	// The record is what the operator authenticates on. Every request presenting its token is read against this record, so `deleteOperator` stops the operator rather than only tidying a list (ADR-0070).
-	// It issues nothing: an operator enters by a key, which `issueOperatorKey` issues on the registration and answers once (ADR-0102, ADR-0117).
+	// It issues nothing: an operator, a control service too, enters by a key of its own, which `issueOperatorKey` issues on its registration and answers once (ADR-0102, ADR-0117).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -13218,8 +13235,9 @@ type ClientInterface interface {
 	// RegisterOperator Register an operator of an organization. Requires the `admin` role.
 	//
 	// Records that this organization has an operator under the identifier given (ADR-0045). The identifier is supplied and not minted: the operator is configured with it before it is registered.
+	// An operator that manages others is registered with its control service, by `controlService`: both are recorded or neither is, and the answer is the manager. `manager` registers the control service of a manager that is registered already. Without either, one operator is registered, with no control service (ADR-0124).
 	// The record is what the operator authenticates on. Every request presenting its token is read against this record, so `deleteOperator` stops the operator rather than only tidying a list (ADR-0070).
-	// It issues nothing: an operator enters by a key, which `issueOperatorKey` issues on the registration and answers once (ADR-0102, ADR-0117).
+	// It issues nothing: an operator, a control service too, enters by a key of its own, which `issueOperatorKey` issues on its registration and answers once (ADR-0102, ADR-0117).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -13511,14 +13529,14 @@ type ClientInterface interface {
 	//
 	// The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278). A person's own bot is in no organization's list; `listPersonalBots` has its status.
 	//
-	// garam answers every participant to whoever holds `iam:presence.read`, reads no `states`, and sends neither `since` nor `work`. Once it serves garam-server ADR-0395, an entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot. A bot at work is then told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
+	// An entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot (garam-server ADR-0395). A bot at work is told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
 	//
 	// Corresponds with GET /v1/orgs/{org}/presence (the `ListPresence` operationId).
 	ListPresence(ctx context.Context, org Org, params *ListPresenceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReportPresenceWithBody Report a participant's status. Requires `iam:presence.report`.
 	//
-	// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+	// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -13527,7 +13545,7 @@ type ClientInterface interface {
 
 	// ReportPresence Report a participant's status. Requires `iam:presence.report`.
 	//
-	// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+	// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14309,7 +14327,7 @@ type ClientInterface interface {
 
 	// ReportRegisteredBotPresenceWithBody Report that a registered bot is online, away or offline. Presents the bot's credential.
 	//
-	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400. A desktop tells its bots together by `reportMyRunner` once garam serves that, and here until then. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a desktop tells its bots together, with what they work on, by `reportMyRunner`. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14318,7 +14336,7 @@ type ClientInterface interface {
 
 	// ReportRegisteredBotPresence Report that a registered bot is online, away or offline. Presents the bot's credential.
 	//
-	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400. A desktop tells its bots together by `reportMyRunner` once garam serves that, and here until then. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a desktop tells its bots together, with what they work on, by `reportMyRunner`. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15188,7 +15206,7 @@ func (c *Client) ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesP
 
 // ListPersonalBots List the signed-in person's personal bots.
 //
-// The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1). `status` is what the PC that runs it said by `reportMyRunner`, all it does for anyone counted, `offline` where none did in the last 90 seconds; it is told to the owner alone, and is absent until garam serves that route.
+// The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1). `status` is what the PC that runs it said by `reportMyRunner`, all it does for anyone counted, `offline` where none did in the last 90 seconds; it is told to the owner alone.
 //
 // Corresponds with GET /v1/me/bots (the `ListPersonalBots` operationId).
 func (c *Client) ListPersonalBots(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15556,7 +15574,7 @@ func (c *Client) SetCoworkCopyShares(ctx context.Context, coworkCopySource Cowor
 
 // ListMyCoworkNotices List what others' changes in Cowork tell the caller, in every organization.
 //
-// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
+// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
 //
 // Corresponds with GET /v1/me/cowork/notices (the `ListMyCoworkNotices` operationId).
 func (c *Client) ListMyCoworkNotices(ctx context.Context, params *ListMyCoworkNoticesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15829,9 +15847,7 @@ func (c *Client) ExportCoworkSharedPage(ctx context.Context, coworkShareID Cowor
 //
 // The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
 //
-// garam reads every organization as one: one that cannot be read fails the whole answer, `org` is not read, and `orgs` is absent.
-//
-// Once it serves garam-server ADR-0395 decision 7, each organization is read by itself and `orgs` says how each went. One that could not be read then keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
+// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
 //
 // Corresponds with GET /v1/me/cowork/tasks (the `ListMyCoworkTasks` operationId).
 func (c *Client) ListMyCoworkTasks(ctx context.Context, params *ListMyCoworkTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16163,7 +16179,7 @@ func (c *Client) TakeMyErrand(ctx context.Context, errand ErrandId, body TakeMyE
 //
 // Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 // What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
-// Once garam reads each organization by itself, organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; until then this is one read of them all, `org` is not read, and `orgs` is absent. `orgs` is to have those the caller is a member of now; the mail of one they left is answered without `org` alone.
+// Organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
 //
 // Corresponds with GET /v1/me/org-mail (the `ListMyOrgMail` operationId).
 func (c *Client) ListMyOrgMail(ctx context.Context, params *ListMyOrgMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -18539,8 +18555,8 @@ func (c *Client) PostCoworkRoomMessage(ctx context.Context, org Org, coworkNodeI
 // A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `GetCoworkSharing` operationId).
-func (c *Client) GetCoworkSharing(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetCoworkSharingRequest(c.Server, org, coworkNodeID)
+func (c *Client) GetCoworkSharing(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkSharingRequest(c.Server, org, coworkNodeID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -21148,8 +21164,9 @@ func (c *Client) ListOperators(ctx context.Context, org Org, reqEditors ...Reque
 // RegisterOperatorWithBody Register an operator of an organization. Requires the `admin` role.
 //
 // Records that this organization has an operator under the identifier given (ADR-0045). The identifier is supplied and not minted: the operator is configured with it before it is registered.
+// An operator that manages others is registered with its control service, by `controlService`: both are recorded or neither is, and the answer is the manager. `manager` registers the control service of a manager that is registered already. Without either, one operator is registered, with no control service (ADR-0124).
 // The record is what the operator authenticates on. Every request presenting its token is read against this record, so `deleteOperator` stops the operator rather than only tidying a list (ADR-0070).
-// It issues nothing: an operator enters by a key, which `issueOperatorKey` issues on the registration and answers once (ADR-0102, ADR-0117).
+// It issues nothing: an operator, a control service too, enters by a key of its own, which `issueOperatorKey` issues on its registration and answers once (ADR-0102, ADR-0117).
 //
 // Takes any type of body and a specified content type.
 //
@@ -21169,8 +21186,9 @@ func (c *Client) RegisterOperatorWithBody(ctx context.Context, org Org, contentT
 // RegisterOperator Register an operator of an organization. Requires the `admin` role.
 //
 // Records that this organization has an operator under the identifier given (ADR-0045). The identifier is supplied and not minted: the operator is configured with it before it is registered.
+// An operator that manages others is registered with its control service, by `controlService`: both are recorded or neither is, and the answer is the manager. `manager` registers the control service of a manager that is registered already. Without either, one operator is registered, with no control service (ADR-0124).
 // The record is what the operator authenticates on. Every request presenting its token is read against this record, so `deleteOperator` stops the operator rather than only tidying a list (ADR-0070).
-// It issues nothing: an operator enters by a key, which `issueOperatorKey` issues on the registration and answers once (ADR-0102, ADR-0117).
+// It issues nothing: an operator, a control service too, enters by a key of its own, which `issueOperatorKey` issues on its registration and answers once (ADR-0102, ADR-0117).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -21772,7 +21790,7 @@ func (c *Client) ListPlugins(ctx context.Context, org Org, reqEditors ...Request
 //
 // The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278). A person's own bot is in no organization's list; `listPersonalBots` has its status.
 //
-// garam answers every participant to whoever holds `iam:presence.read`, reads no `states`, and sends neither `since` nor `work`. Once it serves garam-server ADR-0395, an entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot. A bot at work is then told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
+// An entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot (garam-server ADR-0395). A bot at work is told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
 //
 // Corresponds with GET /v1/orgs/{org}/presence (the `ListPresence` operationId).
 func (c *Client) ListPresence(ctx context.Context, org Org, params *ListPresenceParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21789,7 +21807,7 @@ func (c *Client) ListPresence(ctx context.Context, org Org, params *ListPresence
 
 // ReportPresenceWithBody Report a participant's status. Requires `iam:presence.report`.
 //
-// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
 //
 // Takes any type of body and a specified content type.
 //
@@ -21808,7 +21826,7 @@ func (c *Client) ReportPresenceWithBody(ctx context.Context, org Org, contentTyp
 
 // ReportPresence Report a participant's status. Requires `iam:presence.report`.
 //
-// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -23568,7 +23586,7 @@ func (c *Client) TakeRegisteredBotMail(ctx context.Context, org Org, registeredB
 
 // ReportRegisteredBotPresenceWithBody Report that a registered bot is online, away or offline. Presents the bot's credential.
 //
-// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400. A desktop tells its bots together by `reportMyRunner` once garam serves that, and here until then. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a desktop tells its bots together, with what they work on, by `reportMyRunner`. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 //
 // Takes any type of body and a specified content type.
 //
@@ -23587,7 +23605,7 @@ func (c *Client) ReportRegisteredBotPresenceWithBody(ctx context.Context, org Or
 
 // ReportRegisteredBotPresence Report that a registered bot is online, away or offline. Presents the bot's credential.
 //
-// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400. A desktop tells its bots together by `reportMyRunner` once garam serves that, and here until then. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a desktop tells its bots together, with what they work on, by `reportMyRunner`. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -32167,7 +32185,7 @@ func NewPostCoworkRoomMessageRequestWithBody(server string, org Org, coworkNodeI
 }
 
 // NewGetCoworkSharingRequest constructs an http.Request for the GetCoworkSharing method
-func NewGetCoworkSharingRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+func NewGetCoworkSharingRequest(server string, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -32197,6 +32215,33 @@ func NewGetCoworkSharingRequest(server string, org Org, coworkNodeID CoworkNodeI
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Managers != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "managers", *params.Managers, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -43869,7 +43914,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListPersonalBotsWithResponse List the signed-in person's personal bots.
 	//
-	// The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1). `status` is what the PC that runs it said by `reportMyRunner`, all it does for anyone counted, `offline` where none did in the last 90 seconds; it is told to the owner alone, and is absent until garam serves that route.
+	// The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1). `status` is what the PC that runs it said by `reportMyRunner`, all it does for anyone counted, `offline` where none did in the last 90 seconds; it is told to the owner alone.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44057,7 +44102,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyCoworkNoticesWithResponse List what others' changes in Cowork tell the caller, in every organization.
 	//
-	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
+	// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44194,9 +44239,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
 	//
-	// garam reads every organization as one: one that cannot be read fails the whole answer, `org` is not read, and `orgs` is absent.
-	//
-	// Once it serves garam-server ADR-0395 decision 7, each organization is read by itself and `orgs` says how each went. One that could not be read then keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
+	// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44368,7 +44411,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 	// What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
-	// Once garam reads each organization by itself, organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; until then this is one read of them all, `org` is not read, and `orgs` is absent. `orgs` is to have those the caller is a member of now; the mail of one they left is answered without `org` alone.
+	// Organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45606,7 +45649,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `GetCoworkSharing` operationId).
-	GetCoworkSharingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkSharingResponse, error)
+	GetCoworkSharingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams, reqEditors ...RequestEditorFn) (*GetCoworkSharingResponse, error)
 
 	// SetCoworkSharesWithBodyWithResponse Set who a page is shared with. Requires `iam:document.manage`.
 	//
@@ -46922,8 +46965,9 @@ type ClientWithResponsesInterface interface {
 	// RegisterOperatorWithBodyWithResponse Register an operator of an organization. Requires the `admin` role.
 	//
 	// Records that this organization has an operator under the identifier given (ADR-0045). The identifier is supplied and not minted: the operator is configured with it before it is registered.
+	// An operator that manages others is registered with its control service, by `controlService`: both are recorded or neither is, and the answer is the manager. `manager` registers the control service of a manager that is registered already. Without either, one operator is registered, with no control service (ADR-0124).
 	// The record is what the operator authenticates on. Every request presenting its token is read against this record, so `deleteOperator` stops the operator rather than only tidying a list (ADR-0070).
-	// It issues nothing: an operator enters by a key, which `issueOperatorKey` issues on the registration and answers once (ADR-0102, ADR-0117).
+	// It issues nothing: an operator, a control service too, enters by a key of its own, which `issueOperatorKey` issues on its registration and answers once (ADR-0102, ADR-0117).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -46933,8 +46977,9 @@ type ClientWithResponsesInterface interface {
 	// RegisterOperatorWithResponse Register an operator of an organization. Requires the `admin` role.
 	//
 	// Records that this organization has an operator under the identifier given (ADR-0045). The identifier is supplied and not minted: the operator is configured with it before it is registered.
+	// An operator that manages others is registered with its control service, by `controlService`: both are recorded or neither is, and the answer is the manager. `manager` registers the control service of a manager that is registered already. Without either, one operator is registered, with no control service (ADR-0124).
 	// The record is what the operator authenticates on. Every request presenting its token is read against this record, so `deleteOperator` stops the operator rather than only tidying a list (ADR-0070).
-	// It issues nothing: an operator enters by a key, which `issueOperatorKey` issues on the registration and answers once (ADR-0102, ADR-0117).
+	// It issues nothing: an operator, a control service too, enters by a key of its own, which `issueOperatorKey` issues on its registration and answers once (ADR-0102, ADR-0117).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -47250,7 +47295,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278). A person's own bot is in no organization's list; `listPersonalBots` has its status.
 	//
-	// garam answers every participant to whoever holds `iam:presence.read`, reads no `states`, and sends neither `since` nor `work`. Once it serves garam-server ADR-0395, an entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot. A bot at work is then told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
+	// An entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot (garam-server ADR-0395). A bot at work is told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -47259,7 +47304,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReportPresenceWithBodyWithResponse Report a participant's status. Requires `iam:presence.report`.
 	//
-	// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+	// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -47268,7 +47313,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReportPresenceWithResponse Report a participant's status. Requires `iam:presence.report`.
 	//
-	// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+	// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -48122,7 +48167,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReportRegisteredBotPresenceWithBodyWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
 	//
-	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400. A desktop tells its bots together by `reportMyRunner` once garam serves that, and here until then. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a desktop tells its bots together, with what they work on, by `reportMyRunner`. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -48131,7 +48176,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReportRegisteredBotPresenceWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
 	//
-	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400. A desktop tells its bots together by `reportMyRunner` once garam serves that, and here until then. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+	// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a desktop tells its bots together, with what they work on, by `reportMyRunner`. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -76210,7 +76255,7 @@ func (c *ClientWithResponses) ListMyBotRepliesWithResponse(ctx context.Context, 
 
 // ListPersonalBotsWithResponse List the signed-in person's personal bots.
 //
-// The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1). `status` is what the PC that runs it said by `reportMyRunner`, all it does for anyone counted, `offline` where none did in the last 90 seconds; it is told to the owner alone, and is absent until garam serves that route.
+// The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1). `status` is what the PC that runs it said by `reportMyRunner`, all it does for anyone counted, `offline` where none did in the last 90 seconds; it is told to the owner alone.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -76518,7 +76563,7 @@ func (c *ClientWithResponses) SetCoworkCopySharesWithResponse(ctx context.Contex
 
 // ListMyCoworkNoticesWithResponse List what others' changes in Cowork tell the caller, in every organization.
 //
-// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
+// One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -76745,9 +76790,7 @@ func (c *ClientWithResponses) ExportCoworkSharedPageWithResponse(ctx context.Con
 //
 // The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
 //
-// garam reads every organization as one: one that cannot be read fails the whole answer, `org` is not read, and `orgs` is absent.
-//
-// Once it serves garam-server ADR-0395 decision 7, each organization is read by itself and `orgs` says how each went. One that could not be read then keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
+// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -77021,7 +77064,7 @@ func (c *ClientWithResponses) TakeMyErrandWithResponse(ctx context.Context, erra
 //
 // Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
 // What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
-// Once garam reads each organization by itself, organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; until then this is one read of them all, `org` is not read, and `orgs` is absent. `orgs` is to have those the caller is a member of now; the mail of one they left is answered without `org` alone.
+// Organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -79031,8 +79074,8 @@ func (c *ClientWithResponses) PostCoworkRoomMessageWithResponse(ctx context.Cont
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `GetCoworkSharing` operationId).
-func (c *ClientWithResponses) GetCoworkSharingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkSharingResponse, error) {
-	rsp, err := c.GetCoworkSharing(ctx, org, coworkNodeID, reqEditors...)
+func (c *ClientWithResponses) GetCoworkSharingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams, reqEditors ...RequestEditorFn) (*GetCoworkSharingResponse, error) {
+	rsp, err := c.GetCoworkSharing(ctx, org, coworkNodeID, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -81205,8 +81248,9 @@ func (c *ClientWithResponses) ListOperatorsWithResponse(ctx context.Context, org
 // RegisterOperatorWithBodyWithResponse Register an operator of an organization. Requires the `admin` role.
 //
 // Records that this organization has an operator under the identifier given (ADR-0045). The identifier is supplied and not minted: the operator is configured with it before it is registered.
+// An operator that manages others is registered with its control service, by `controlService`: both are recorded or neither is, and the answer is the manager. `manager` registers the control service of a manager that is registered already. Without either, one operator is registered, with no control service (ADR-0124).
 // The record is what the operator authenticates on. Every request presenting its token is read against this record, so `deleteOperator` stops the operator rather than only tidying a list (ADR-0070).
-// It issues nothing: an operator enters by a key, which `issueOperatorKey` issues on the registration and answers once (ADR-0102, ADR-0117).
+// It issues nothing: an operator, a control service too, enters by a key of its own, which `issueOperatorKey` issues on its registration and answers once (ADR-0102, ADR-0117).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -81222,8 +81266,9 @@ func (c *ClientWithResponses) RegisterOperatorWithBodyWithResponse(ctx context.C
 // RegisterOperatorWithResponse Register an operator of an organization. Requires the `admin` role.
 //
 // Records that this organization has an operator under the identifier given (ADR-0045). The identifier is supplied and not minted: the operator is configured with it before it is registered.
+// An operator that manages others is registered with its control service, by `controlService`: both are recorded or neither is, and the answer is the manager. `manager` registers the control service of a manager that is registered already. Without either, one operator is registered, with no control service (ADR-0124).
 // The record is what the operator authenticates on. Every request presenting its token is read against this record, so `deleteOperator` stops the operator rather than only tidying a list (ADR-0070).
-// It issues nothing: an operator enters by a key, which `issueOperatorKey` issues on the registration and answers once (ADR-0102, ADR-0117).
+// It issues nothing: an operator, a control service too, enters by a key of its own, which `issueOperatorKey` issues on its registration and answers once (ADR-0102, ADR-0117).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -81725,7 +81770,7 @@ func (c *ClientWithResponses) ListPluginsWithResponse(ctx context.Context, org O
 //
 // The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278). A person's own bot is in no organization's list; `listPersonalBots` has its status.
 //
-// garam answers every participant to whoever holds `iam:presence.read`, reads no `states`, and sends neither `since` nor `work`. Once it serves garam-server ADR-0395, an entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot. A bot at work is then told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
+// An entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot (garam-server ADR-0395). A bot at work is told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -81740,7 +81785,7 @@ func (c *ClientWithResponses) ListPresenceWithResponse(ctx context.Context, org 
 
 // ReportPresenceWithBodyWithResponse Report a participant's status. Requires `iam:presence.report`.
 //
-// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -81755,7 +81800,7 @@ func (c *ClientWithResponses) ReportPresenceWithBodyWithResponse(ctx context.Con
 
 // ReportPresenceWithResponse Report a participant's status. Requires `iam:presence.report`.
 //
-// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+// Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -83196,7 +83241,7 @@ func (c *ClientWithResponses) TakeRegisteredBotMailWithResponse(ctx context.Cont
 
 // ReportRegisteredBotPresenceWithBodyWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
 //
-// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400. A desktop tells its bots together by `reportMyRunner` once garam serves that, and here until then. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a desktop tells its bots together, with what they work on, by `reportMyRunner`. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -83211,7 +83256,7 @@ func (c *ClientWithResponses) ReportRegisteredBotPresenceWithBodyWithResponse(ct
 
 // ReportRegisteredBotPresenceWithResponse Report that a registered bot is online, away or offline. Presents the bot's credential.
 //
-// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400. A desktop tells its bots together by `reportMyRunner` once garam serves that, and here until then. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+// The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a desktop tells its bots together, with what they work on, by `reportMyRunner`. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

@@ -26,7 +26,8 @@ import (
 // signed-in account reaches it.
 type OrgCoworkSharing interface {
 	OrgCoworkSharing(ctx context.Context, org, id string) (document.PageSharing, error)
-	SetOrgCoworkShares(ctx context.Context, org, id string, shares []document.ShareDraft) (document.PageSharing, error)
+	OrgCoworkManagers(ctx context.Context, org, id string) (*document.PageManagers, error)
+	SetOrgCoworkShares(ctx context.Context, org, id string, shares []document.ShareDraft, listedOnly *bool) (document.PageSharing, error)
 	PublishOrgCoworkNode(ctx context.Context, org, id string) (document.PageSharing, error)
 	UnpublishOrgCoworkNode(ctx context.Context, org, id string) (document.PageSharing, error)
 	ExportOrgCoworkNode(ctx context.Context, org, id string, format document.ExportFormat) (document.ExportFile, error)
@@ -38,9 +39,15 @@ func (s *OrgCoworkService) Sharing(ctx context.Context, org, id string) (documen
 	return s.cowork.OrgCoworkSharing(ctx, org, id)
 }
 
-// SetShares sets who a page of the organization is shared with.
-func (s *OrgCoworkService) SetShares(ctx context.Context, org, id string, shares []document.ShareDraft) (document.PageSharing, error) {
-	return s.cowork.SetOrgCoworkShares(ctx, org, id, shares)
+// Managers answers who manages a page of the organization.
+func (s *OrgCoworkService) Managers(ctx context.Context, org, id string) (*document.PageManagers, error) {
+	return s.cowork.OrgCoworkManagers(ctx, org, id)
+}
+
+// SetShares sets who a page of the organization is shared with, and,
+// where listedOnly is given, whether only those listed reach it.
+func (s *OrgCoworkService) SetShares(ctx context.Context, org, id string, shares []document.ShareDraft, listedOnly *bool) (document.PageSharing, error) {
+	return s.cowork.SetOrgCoworkShares(ctx, org, id, shares, listedOnly)
 }
 
 // Publish publishes a page of the organization at a public link.

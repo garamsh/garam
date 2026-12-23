@@ -121,8 +121,8 @@ export function EngineSetting({
       {current && (
         <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
           {choosable ? (
-            <div className="flex flex-1 items-center justify-between gap-3">
-              <div className="flex flex-col">
+            <div className="flex flex-1 flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-40 flex-1 flex-col">
                 <label htmlFor={id} className="font-semibold">
                   {t("engine.label")}
                 </label>
@@ -139,7 +139,7 @@ export function EngineSetting({
                   setFailure(undefined);
                   setPicked(event.target.value);
                 }}
-                className="h-8 rounded-md border bg-background px-2 text-sm"
+                className="h-8 max-w-full rounded-md border bg-background px-2 text-sm"
               >
                 {engines.map((engine) => {
                   const missing = lack(engine, loginEngine === engine.id);

@@ -25,6 +25,10 @@ const (
 // be tried on every task, short enough to be tried again within the usual window of a limit.
 const DefaultRest = time.Hour
 
+// MaxRest is longer than the window of any usage limit. An engine that names a later reset, or a Bot that
+// has it seem to, is rested for DefaultRest.
+const MaxRest = 32 * 24 * time.Hour
+
 // maxScanned is how much of a failed turn's text is read: the end of it, where an engine puts its
 // last error.
 const maxScanned = 8 << 10
@@ -59,7 +63,7 @@ const (
 
 var matchers = map[string]matcher{
 	"claude-code": {
-		limit:        regexp.MustCompile(line + `(?:claude(?: ai)? usage limit reached|you(?:'|’)ve hit your (?:usage )?limit|(?:5-hour|weekly|session|opus|sonnet) limit reached|credit balance is too low)`),
+		limit:        regexp.MustCompile(line + `(?:claude(?: ai)? usage limit reached|you(?:'|’)ve hit your (?:(?:usage|5-hour|session|weekly|opus|sonnet|haiku|fable) )?limit\b|(?:5-hour|weekly|session|opus|sonnet) limit reached)`),
 		unauthorized: regexp.MustCompile(line + `(?:401\b|invalid api key|oauth token has (?:expired|been revoked)|please run /login)|` + jsonError + `authentication_error)"`),
 	},
 	"codex": {
@@ -78,8 +82,9 @@ var (
 	// durationIn is "try again in 4 days 5 hours 3 minutes".
 	durationIn   = regexp.MustCompile(`(?i)(?:try again|resets?) in ((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\s*(?:and\s*)?)+)`)
 	durationPart = regexp.MustCompile(`(?i)(\d+)\s*(days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b`)
-	// clockAt is "resets 3pm", "resets at 3:45 PM", "try again at 3:45 PM".
-	clockAt = regexp.MustCompile(`(?i)(?:resets?|try again)(?: at)? (\d{1,2})(?::(\d{2}))?\s*([ap]m)`)
+	// clockAt is "resets 3pm", "resets at 3:45 PM", "try again at 3:45 PM", with the zone it is of where the
+	// engine names one: "resets 7:10pm (Asia/Seoul)".
+	clockAt = regexp.MustCompile(`(?i)(?:resets?|try again)(?: at)? (\d{1,2})(?::(\d{2}))?\s*([ap]m)(?: \(([A-Za-z0-9_+/-]{1,64})\))?`)
 	// dateAt is "try again at Dec 14th, 2026 3:45 PM".
 	dateAt = regexp.MustCompile(`(?i)try again at ([A-Za-z]{3,9}) (\d{1,2})(?:st|nd|rd|th)?,? (\d{4}) (\d{1,2}):(\d{2})\s*([ap]m)`)
 )
@@ -152,6 +157,9 @@ func resetOf(text string, now time.Time) time.Time {
 			hour %= 12
 			if strings.EqualFold(m[3], "pm") {
 				hour += 12
+			}
+			if zone, err := time.LoadLocation(m[4]); m[4] != "" && err == nil {
+				now = now.In(zone)
 			}
 			at := time.Date(now.Year(), now.Month(), now.Day(), hour, minute, 0, 0, now.Location())
 			if !at.After(now) {

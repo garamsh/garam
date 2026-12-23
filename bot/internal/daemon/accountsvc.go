@@ -172,6 +172,10 @@ type taskAccount struct {
 	signIns int
 	// letRun is set once the guard let the task run, and no longer once the Bot was found to wait.
 	letRun bool
+	// refused is set while the engine's last word is that the account's requests are refused over a limit,
+	// until resumesAt where it named that (interface 9's USAGE-1).
+	refused   bool
+	resumesAt *time.Time
 }
 
 // taskStartedLocked notes the account the Bot's task starts on: a limit or a refusal the task meets
@@ -279,6 +283,13 @@ func (s *service) accountFailureLocked(decl *declaration.Bot, name, task, messag
 	}
 	f.account, f.tried = ran.account, append(slices.Clone(record.Tried), ran.account)
 	f.verdict = accounts.Classify(f.harness, said, s.opts.Now())
+	if ran.refused && f.verdict.Cause != accounts.CauseUnauthorized {
+		// What the provider answered is surer than the engine's words of it.
+		f.verdict.Cause = accounts.CauseUsageLimit
+		if at := ran.resumesAt; at != nil && at.After(s.opts.Now()) {
+			f.verdict.ResumesAt = *at
+		}
+	}
 	f.renewed = ran.signIns != s.guard.signInsTo(f.harness, ran.account)
 
 	return f, true
@@ -290,7 +301,7 @@ func (s *service) markFailureLocked(f accountFailure) bool {
 	switch f.verdict.Cause {
 	case accounts.CauseUsageLimit:
 		until := f.verdict.ResumesAt
-		if until.IsZero() {
+		if until.IsZero() || until.After(s.opts.Now().Add(accounts.MaxRest)) {
 			until = s.opts.Now().Add(accounts.DefaultRest)
 		}
 		if err := s.opts.Accounts.Rest(f.harness, f.account, until); err != nil {
@@ -372,7 +383,12 @@ func (s *service) refreshAccountBotsLocked() {
 
 // accountView is an account as interface 12 answers it.
 func accountView(a accounts.Account) v1alpha1.Account {
-	return v1alpha1.Account{ID: a.ID, Label: a.Label, Kind: string(a.Kind), State: string(a.State), RestUntil: a.RestUntil}
+	view := v1alpha1.Account{ID: a.ID, Label: a.Label, Kind: string(a.Kind), State: string(a.State), RestUntil: a.RestUntil}
+	for _, u := range a.Usage {
+		view.Usage = append(view.Usage, v1alpha1.AccountUsage(u))
+	}
+
+	return view
 }
 
 // accountError is the daemon's refusal for the store's.

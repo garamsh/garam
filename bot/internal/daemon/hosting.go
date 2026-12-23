@@ -128,6 +128,8 @@ func NewHostingHandler(opts HostingOptions) (http.Handler, error) {
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.TasksSegment+"{task}", s.authenticated(s.task))
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.TasksSegment+"{task}"+hosting.ItemsSegment+"{item}",
 		s.authenticated(s.item))
+	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.TasksSegment+"{task}"+hosting.UsageSuffix,
+		s.authenticated(s.usage))
 	mux.HandleFunc("GET "+hosting.BotsPath+"{name}"+hosting.MessagesSegment+"{message}"+hosting.EnvironmentSuffix,
 		s.authenticated(s.environment))
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.MessagesSegment+"{message}"+hosting.FilesSuffix,
@@ -280,6 +282,16 @@ func (s *hostingServer) item(w http.ResponseWriter, r *http.Request, session Hos
 		return
 	}
 	taken(w, session.Place.ReportItem(session.Instance, name, task, id, body))
+}
+
+// usage takes what the harness of a Bot's task said of its account's usage limits (USAGE-1).
+func (s *hostingServer) usage(w http.ResponseWriter, r *http.Request, session HostingSession) {
+	name, task := r.PathValue("name"), r.PathValue("task")
+	var body hosting.Usage
+	if !assignedBody(w, r, session, name, maxTaskBytes, &body, func() error { return hosting.CheckUsage(task, body) }) {
+		return
+	}
+	taken(w, session.Place.ReportUsage(session.Instance, name, task, body))
 }
 
 // environment answers the variables the place holds for one message of an assigned Bot, {} where it

@@ -75,6 +75,8 @@ type Account struct {
 	Kind      Kind       `json:"kind"`
 	State     State      `json:"state"`
 	RestUntil *time.Time `json:"restUntil,omitempty"`
+	// Usage is what the account's engine last said of its usage limits that still holds.
+	Usage []Usage `json:"usage,omitempty"`
 }
 
 type meta struct {
@@ -102,6 +104,8 @@ type meta struct {
 	// Removed is set on an adopted account the person removed, whose earlier folder may still be there
 	// and is not adopted again.
 	Removed bool `json:"removed,omitempty"`
+	// Usage is what the account's engine last said of each usage limit.
+	Usage []Usage `json:"usage,omitempty"`
 }
 
 // Store is a place's accounts of the engines with login folders (bot ADR 0109), Claude Code and Codex.
@@ -262,7 +266,7 @@ func (s *Store) build(harness, id, label string, kind Kind) Account {
 		m.Email = ""
 	}
 	label = cmp.Or(m.Label, m.Email, label)
-	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil}
+	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil, Usage: holding(m.Usage, s.now())}
 	if a.State == StateResting && m.RestUntil != nil && !m.RestUntil.After(s.now()) {
 		a.State, a.RestUntil = StateReady, nil
 	}
@@ -573,19 +577,30 @@ func (s *Store) Rest(harness, id string, until time.Time) error {
 // Expire records that the account's provider refused its login.
 func (s *Store) Expire(harness, id string) error { return s.mark(harness, id, StateExpired, nil) }
 
-// Renewed records that the account's login works again, since the person signed it in or a task ran
-// on it: an expired one is ready.
-func (s *Store) Renewed(harness, id string) error {
+// Renewed records that the account's login works again, since a task ran on it: an expired one is ready.
+func (s *Store) Renewed(harness, id string) error { return s.renewed(harness, id, false) }
+
+// SignedIn records that the person signed the account in: an expired one is ready, and what was known of
+// its usage is forgotten, since the login may be another provider account's.
+func (s *Store) SignedIn(harness, id string) error { return s.renewed(harness, id, true) }
+
+func (s *Store) renewed(harness, id string, forget bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.known(harness); err != nil {
 		return err
 	}
 	m := s.readMeta(harness, id)
-	if m.State != StateExpired {
+	forget = forget && len(m.Usage) > 0
+	if m.State != StateExpired && !forget {
 		return nil
 	}
-	m.State = StateReady
+	if m.State == StateExpired {
+		m.State = StateReady
+	}
+	if forget {
+		m.Usage = nil
+	}
 
 	return s.writeMeta(harness, id, m)
 }

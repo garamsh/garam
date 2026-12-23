@@ -18,8 +18,11 @@ const defaultAccount = "default"
 // seedAccounts gives the reference place the default account and one more of AccountHarness, which
 // needs a sign-in, in that order.
 func seedAccounts() []v1alpha1.Account {
+	used, resets := 42.0, time.Date(2126, 12, 23, 9, 0, 0, 0, time.UTC)
 	return []v1alpha1.Account{
-		{ID: defaultAccount, Label: "Owner", Kind: "subscription", State: "ready"},
+		{ID: defaultAccount, Label: "Owner", Kind: "subscription", State: "ready", Usage: []v1alpha1.AccountUsage{
+			{Window: v1alpha1.UsageFiveHour, Percent: &used, ResetsAt: &resets, AsOf: resets.AddDate(-100, 0, 0)},
+		}},
 		{ID: "second", Label: "Second", Kind: "subscription", State: "expired", SignIn: v1alpha1.SignInNeeded},
 	}
 }

@@ -11,6 +11,7 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
 - Reports
 - Tasks
 - Items
+- Usage
 - A message's environment
 - Drain
 - Limits
@@ -162,6 +163,17 @@ Since 0.6.0. An item is a worker or subagent the harness of a Bot's task in hand
 
 A place that keeps no activity takes the reports and answers 204.
 
+## Usage
+
+Since 0.7.0. What the harness of a Bot's task says of the usage limits of the account it runs on, which the Bot's agent adapter reports (interface 2's USE-1), so the place shows its owner how much is used and knows a limit that was reached for certain (garam-bot ADR 0112).
+
+- **USAGE-1.** `PUT .../bots/{name}/tasks/{task}/usage` takes a `Usage` for a Bot assigned to the instance, and answers 204.
+  - **`{task}`** is the task whose harness said it, as TASK-1 names it.
+  - **The members.** `limits`, at most 16, each `window` once; of each `percent`, 0 to 100, `limited` and `resetsAt`, each absent where the harness did not say it; `refused`, true where the provider refuses the account's requests, and with it `resumesAt`.
+  - **What is refused.** What `CheckUsage` refuses is answered 400 `invalid`, and nothing of it is taken. A name the place did not assign to the instance is answered 403 `unknown_bot`.
+- **USAGE-2.** The client MUST report what the adapter reports of the task in hand, in the one order of the bot's task reports, one at a time, as TASK-3 says, so that it is taken before the task's end, and MAY send only the latest of the reports still queued one after another. It adds nothing of its own. A client answered 404, as a server of an earlier release answers, MAY send no more usage reports for the instance's life.
+- **USAGE-3.** A place that keeps the accounts of the Bot's engine, as the daemon does (interface 12's ACCT-9), counts a report to the account the task started on, and none of a task that is not in hand. A place that keeps none takes the reports and answers 204.
+
 ## A message's environment
 
 The Bot's owner may give a Bot a value its own code reads, such as an API key, as an environment variable of its harness; the owner sees that use as not protected (garam-bot ADR 0066). The owner's client gives the variables with the message, over interface 12 (MSG-9), and the host takes them for that message's task alone.
@@ -224,6 +236,8 @@ A client of interface 12 may give a message files, each whole, that the Bot's ta
   - **A client of 0.5.0 at a server of 0.4.0** is answered 404 for the call and gives each task no file, which is what that server holds: a message of interface 12's 0.12.0 reaches a daemon that serves 0.5.0 of this interface, since the daemon serves both in one binary.
 - **Release 0.6.0** adds a task's items (ITEM-1 to ITEM-4), a call (garam-bot ADR 0088).
   - **A client of 0.6.0 at a server of 0.5.0** is answered 404 for an item and does not repeat it (ITEM-3): the Bot's activity holds no items, which is what that server keeps. The daemon serves this interface and runs its client in one binary, so the two move together.
+- **Release 0.7.0** adds what a task's harness says of its account's usage limits (USAGE-1 to USAGE-3), a call (garam-bot ADR 0112).
+  - **A client of 0.7.0 at a server of 0.6.0** is answered 404 for it and does not repeat it (USAGE-2). The daemon serves this interface and runs its client in one binary, so the two move together.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the daemon and the cluster connector.
 

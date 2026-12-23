@@ -644,6 +644,34 @@ test("offers no order while the switch is off", async () => {
   expect(screen.queryByRole("menuitem", { name: "Move down" })).toBeNull();
 });
 
+test("says when a resting account is back beside limits that are not reached", async () => {
+  const asOf = new Date().toISOString();
+  await show(
+    core([
+      account({
+        state: "resting",
+        restUntil: new Date(Date.now() + 3_600_000).toISOString(),
+        usage: [{ window: "week", percent: 57, asOf }],
+      }),
+    ]),
+  );
+
+  expect(screen.getByText("57%")).toBeDefined();
+  expect(screen.getByText(/^Back at /)).toBeDefined();
+});
+
+test("draws no limit over a window it does not know", async () => {
+  const asOf = new Date().toISOString();
+  const usage = [
+    { window: "month", percent: 12, asOf },
+    { window: "week", percent: 57, asOf },
+  ];
+  await show(core([{ ...account(), usage } as ShownAccount]));
+
+  expect(screen.getAllByRole("meter")).toHaveLength(1);
+  expect(screen.queryByText("12%")).toBeNull();
+});
+
 test("names each meter by its account", async () => {
   const usage = [
     { window: "week" as const, percent: 1, asOf: new Date().toISOString() },

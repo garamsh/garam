@@ -211,3 +211,145 @@ describe("cancelling", () => {
     expect(uploads.size).toBe(0);
   });
 });
+
+describe("a server that takes few parts at once", () => {
+  const megabytes = (n: number, name: string) =>
+    new File([new Uint8Array(n << 20)], name, { lastModified: 1 });
+  const later = (retryAfter: number) =>
+    refusal("cowork.pieces_held", { status: 429, retryAfter });
+
+  it("is sent four parts at most, however many files are on their way", async () => {
+    const { port, sent } = memoryFiles(4 << 20);
+    const put = port.putPart;
+    let now = 0;
+    let most = 0;
+    port.putPart = async (id, n, blob, signal) => {
+      most = Math.max(most, ++now);
+      await new Promise((r) => setTimeout(r, 5));
+      now--;
+      await put(id, n, blob, signal);
+    };
+    uploadsOf(port).add(
+      ["a.bin", "b.bin"].map((name) =>
+        sending("", {
+          blob: megabytes(9, name),
+          drawer: true,
+          target: { parent: "pg" },
+        }),
+      ),
+    );
+    await vi.waitFor(() => expect(uploadsOf(port).list()).toEqual([]));
+    expect(sent).toHaveLength(6);
+    expect(most).toBe(4);
+  });
+
+  it("is sent a part again once the time it asked for has passed", async () => {
+    const { port, sent } = memoryFiles(2);
+    const put = port.putPart;
+    const asked: number[] = [];
+    port.putPart = async (id, n, blob, signal) => {
+      if (n === 0) {
+        asked.push(Date.now());
+        if (asked.length < 3) throw later(30);
+      }
+      await put(id, n, blob, signal);
+    };
+    uploadsOf(port).add([sending("abcd")]);
+    await done(port);
+    expect(sent.sort()).toEqual(["u1:0", "u1:1"]);
+    expect(asked).toHaveLength(3);
+    expect(asked[2] - asked[0]).toBeGreaterThanOrEqual(50);
+  });
+
+  it("is waited for ten minutes, and then given up on", async () => {
+    vi.useFakeTimers();
+    const { port } = memoryFiles();
+    const put = vi.fn(async () => {
+      throw later(2000);
+    });
+    port.putPart = put;
+    uploadsOf(port).add([sending("ab")]);
+    await vi.advanceTimersByTimeAsync(9 * 60_000);
+    expect(uploadsOf(port).list()[0].state).toBe("sending");
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(uploadsOf(port).list()[0].state).toBe("failed");
+    expect(put).toHaveBeenCalledTimes(301);
+    vi.useRealTimers();
+  });
+
+  // The server takes a place for the finish as for a part, so a small
+  // file's finish is a fifth call where two large ones are on their way.
+  it("finishes in one of the four places, among large files", async () => {
+    const { port } = memoryFiles(4 << 20);
+    let now = 0;
+    let turnedAway = 0;
+    const taken = async <T>(ms: number, work: () => Promise<T>) => {
+      if (now >= 4) {
+        turnedAway++;
+        throw later(10);
+      }
+      now++;
+      try {
+        await new Promise((r) => setTimeout(r, ms));
+        return await work();
+      } finally {
+        now--;
+      }
+    };
+    const put = port.putPart;
+    port.putPart = (id, n, blob, signal) =>
+      taken(20, () => put(id, n, blob, signal));
+    const finish = port.finishUpload;
+    port.finishUpload = (id) => taken(1, () => finish(id));
+    uploadsOf(port).add(
+      [4, 20, 20].map((n) =>
+        sending("", {
+          blob: megabytes(n, `${n}-${Math.random()}.bin`),
+          drawer: true,
+          target: { parent: "pg" },
+        }),
+      ),
+    );
+    await vi.waitFor(() => expect(uploadsOf(port).list()).toEqual([]), 5000);
+    expect(turnedAway).toBe(0);
+  });
+
+  it("is asked to finish again where the finish was turned away", async () => {
+    const { port } = memoryFiles();
+    const asked = vi.fn(port.finishUpload).mockRejectedValueOnce(later(10));
+    port.finishUpload = asked;
+    uploadsOf(port).add([sending("ab")]);
+    await done(port);
+    expect(asked).toHaveBeenCalledTimes(2);
+  });
+
+  it("can be cancelled while its finish waits", async () => {
+    const { port } = memoryFiles();
+    const asked = vi.fn(async (): Promise<never> => {
+      throw later(60_000);
+    });
+    port.finishUpload = asked;
+    const cancelled = vi.spyOn(port, "cancelUpload");
+    uploadsOf(port).add([sending("ab")]);
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    await state(port, "sending");
+    uploadsOf(port).cancel(uploadsOf(port).list()[0].key);
+    await vi.waitFor(() => expect(uploadsOf(port).list()).toEqual([]));
+    expect(cancelled).toHaveBeenCalledWith("u1");
+  });
+
+  it("is waited for no longer once the upload is cancelled", async () => {
+    const { port } = memoryFiles();
+    const put = vi.fn(async () => {
+      throw later(60_000);
+    });
+    port.putPart = put;
+    const cancelled = vi.spyOn(port, "cancelUpload");
+    uploadsOf(port).add([sending("ab")]);
+    await vi.waitFor(() => expect(put).toHaveBeenCalled());
+    uploadsOf(port).cancel(uploadsOf(port).list()[0].key);
+    await vi.waitFor(() => expect(uploadsOf(port).list()).toEqual([]));
+    expect(cancelled).toHaveBeenCalledWith("u1");
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+});

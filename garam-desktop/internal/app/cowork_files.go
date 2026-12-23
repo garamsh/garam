@@ -205,7 +205,7 @@ func partRefusal(err error) error {
 	}
 	out := &fileserve.Refusal{
 		Status: http.StatusBadRequest, Code: code, Limit: number("limit"), Left: number("left"),
-		Returning: number("returning"), ReturnsAt: number("returnsAt"),
+		Returning: number("returning"), ReturnsAt: number("returnsAt"), RetryAfter: number("retryAfter"),
 	}
 	if status := statusOf(err); status != nil && *status != 0 {
 		out.Status = *status

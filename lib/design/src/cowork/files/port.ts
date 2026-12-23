@@ -51,6 +51,8 @@ export interface FileRefusal extends Error {
   left?: number;
   returning?: number;
   returnsAt?: number;
+  // How long the server says to wait before the same call, in ms.
+  retryAfter?: number;
 }
 
 // The one way the screens and their renderers reach the bytes of a file

@@ -45,6 +45,8 @@ type sandboxConfig struct {
 	// claudeCommand is the person's own claude command, which a claude-code workspace runs where the
 	// system's paths hold none (ADR 0099 decision 1); empty, a workspace runs the system's alone.
 	claudeCommand string
+	// personHome is the home of the person whose own service the daemon is, empty where it is no one's.
+	personHome string
 }
 
 // engineHarnesses are the harnesses the host sandbox runs through the ACP adapter, in the order of
@@ -211,6 +213,7 @@ func personsOwn(cfg daemonConfig, uid int) daemonConfig {
 		}
 	}
 	cfg.sandbox.claudeCommand = filepath.Join(home, claudeInstalled)
+	cfg.sandbox.personHome = home
 
 	return cfg
 }
@@ -255,6 +258,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			EgressGateway:  egressGatewayOf(cfg),
 			LoginDir:       cfg.userLoginDir,
 			ClaudeAccounts: cfg.claudeAccountsDir,
+			PersonHome:     sb.personHome,
 			Logins:         cfg.loginsDir,
 			LoginStops:     loginStops,
 			ClaudeCommand:  sb.claudeCommand,

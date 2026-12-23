@@ -144,7 +144,7 @@ func TestKeepUsage_WritesAgainWhatWasSaidWhileItWrote(t *testing.T) {
 	file, err := os.Lstat(s.usagePath("claude-code"))
 	require.NoError(t, err)
 	require.True(t, file.Mode().IsRegular(), "it was not written again")
-	list, err := Open(s.now).WithClaude(s.claudeLogin, s.claudeDir).List("claude-code")
+	list, err := Open(s.now).WithLogins(s.records, s.logins).List("claude-code")
 	require.NoError(t, err)
 	require.Len(t, list[0].Usage, 1)
 	assert.Equal(t, 10.0, *list[0].Usage[0].Percent)

@@ -1,6 +1,7 @@
 package hostworkspace_test
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -229,6 +231,49 @@ func TestEngines_CodexNamesTheWorkspaceItsRunsReachBeforeItRenews(t *testing.T) 
 	other, err := engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, false)
 	require.NoError(t, err)
 	assert.NotEqual(t, owner, other)
+}
+
+// TestEngines_CodexSaysItsUsageBesideWhoseTheLoginIsAndLosesNoLoginToIt has the login need a renewal, and
+// a provider that says the usage at once, too late, or refuses to.
+func TestEngines_CodexSaysItsUsageBesideWhoseTheLoginIsAndLosesNoLoginToIt(t *testing.T) {
+	const harness = "codex"
+	five, week, resets := 42.0, 100.0, time.Unix(hostworkspace.UsageResets, 0).UTC()
+	said := []accounts.Usage{
+		{Window: accounts.WindowFiveHour, Percent: &five, ResetsAt: &resets},
+		{Window: accounts.WindowWeek, Percent: &week, Limited: true, ResetsAt: &resets},
+	}
+	for name, takes := range map[string]time.Duration{"at once": 0, "too late": 20 * time.Second} {
+		for _, renew := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, renewed first %t", name, renew), func(t *testing.T) {
+				t.Parallel()
+				p := hostworkspace.NewEnginePlace(t, harness)
+				p.PutLogin(t, hostworkspace.Tokens{})
+				before := p.EndLogin(t)
+				p.SetUsage(takes)
+				p.SetRenews(3 * time.Second)
+				began := time.Now()
+				owner, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), harness, hostworkspace.DefaultAccount, renew)
+				require.NoError(t, err)
+				assert.NotEmpty(t, owner.ID)
+				if takes == 0 {
+					assert.Equal(t, said, owner.Usage)
+				} else {
+					assert.Empty(t, owner.Usage)
+				}
+				assert.Less(t, time.Since(began), 20*time.Second)
+				renewed, refused, kept := p.Renewals(t)
+				// Codex renews a login that ended by itself, and again where it is asked to.
+				want := before + 1
+				if renew {
+					want++
+				}
+				assert.Equal(t, want, renewed, "the usage takes no renewal")
+				assert.Zero(t, refused)
+				assert.True(t, kept)
+				assert.Zero(t, p.ModelCalls())
+			})
+		}
+	}
 }
 
 // hooks are those of a guard that keeps nothing.

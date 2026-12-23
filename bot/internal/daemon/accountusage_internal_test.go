@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -83,6 +84,24 @@ func TestReportUsage_AfterASignInIsNoWordOfTheNewLogin(t *testing.T) {
 	assert.Empty(t, usageOf(t, s, accounts.DefaultID), "the login may be another provider account's")
 	require.NoError(t, s.ReportUsage("instance-1", "ada", "t-m1", said))
 	assert.Empty(t, usageOf(t, s, accounts.DefaultID), "the task that still runs began on the login of before")
+}
+
+func TestFolderLogin_TheUsageAnEngineSaysOfItsLoginIsTheAccountsUntilTheNextSignIn(t *testing.T) {
+	percent := 42.0
+	e := &loginEngine{usage: []accounts.Usage{{Window: accounts.WindowWeek, Percent: &percent}}}
+	s, g := guardedPlace(t, e)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	g.work.Wait()
+	said := usageOf(t, s, accounts.DefaultID)
+	require.Len(t, said, 1)
+	assert.Equal(t, percent, *said[0].Percent)
+	assert.False(t, said[0].AsOf.IsZero())
+	assert.FileExists(t, filepath.Join(s.opts.Accounts.Dir("claude-code"), ".usage"))
+
+	e.set(func() { e.usage = nil })
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	g.work.Wait()
+	assert.Empty(t, usageOf(t, s, accounts.DefaultID))
 }
 
 func TestAccountFailed_ARefusalTheEngineReportedRestsTheAccountNoLongerThanItsWindow(t *testing.T) {

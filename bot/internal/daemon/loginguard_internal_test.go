@@ -25,6 +25,7 @@ type loginEngine struct {
 	// false where there is none.
 	owner    string
 	email    string // what the owner is known by
+	usage    []accounts.Usage
 	file     hostworkspace.LoginFile
 	err      error // why the engine does not answer
 	stopErr  error
@@ -94,7 +95,7 @@ func (e *loginEngine) Owner(ctx context.Context, _, _ string, renew bool) (Login
 	if owner == "" {
 		return LoginOwner{}, ErrSignedOut
 	}
-	return LoginOwner{ID: owner, Email: e.email}, nil
+	return LoginOwner{ID: owner, Email: e.email, Usage: slices.Clone(e.usage)}, nil
 }
 
 func (e *loginEngine) File(context.Context, string, string) (hostworkspace.LoginFile, error) {

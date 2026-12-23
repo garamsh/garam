@@ -98,6 +98,15 @@ function show(over: Partial<StoreCore> = {}) {
   return core;
 }
 
+// What was typed is drawn only once the form is subscribed to what it
+// holds, and until then its button is off and a click on it does nothing.
+const enabled = (name: string) =>
+  waitFor(() =>
+    expect(
+      (screen.getByRole("button", { name }) as HTMLButtonElement).disabled,
+    ).toBe(false),
+  );
+
 test("shows each published product as a card and searches", async () => {
   const user = userEvent.setup();
   const core = show();
@@ -181,6 +190,7 @@ test("orders in the person's own name without a subject", async () => {
     await screen.findByRole("button", { name: /Hand-made mug/ }),
   );
   await user.type(await screen.findByLabelText("Title"), "One mug");
+  await enabled("Send order");
   await user.click(screen.getByRole("button", { name: "Send order" }));
 
   await waitFor(() =>
@@ -228,6 +238,7 @@ test("says why an order was not sent and keeps the form", async () => {
     await screen.findByRole("button", { name: /Hand-made mug/ }),
   );
   await user.type(await screen.findByLabelText("Title"), "One mug");
+  await enabled("Send order");
   await user.click(screen.getByRole("button", { name: "Send order" }));
 
   expect((await screen.findByRole("alert")).textContent).toContain(
@@ -264,7 +275,11 @@ test("reads a delivered order: steps, result, conversation, and asks for changes
   // A delivered order cannot be withdrawn.
   expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Ask for changes" }));
-  await user.type(screen.getByLabelText("What should change?"), "Greener");
+  await user.type(
+    await screen.findByLabelText("What should change?"),
+    "Greener",
+  );
+  await enabled("Ask for changes");
   await user.click(screen.getByRole("button", { name: "Ask for changes" }));
   await waitFor(() => expect(asked).toHaveBeenCalledWith("o-1", "Greener"));
 });

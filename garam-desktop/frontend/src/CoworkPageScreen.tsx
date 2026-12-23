@@ -20,6 +20,7 @@ import type {
   Kind,
   Page,
   PropDef,
+  Role,
   Value,
   Version,
   ViewType,
@@ -645,7 +646,13 @@ export function PageScreen({
     // A canvas has no lines.
     ...((stored?.kind ?? "page") === "page" && {
       starts: { write: p.write, gather },
-      ...(parent && { saveTemplate: () => saveTemplate(parent) }),
+      // Kept by the page above, so offered to whoever may change that
+      // one, and not from the trash.
+      ...(parent &&
+        !page.trashed &&
+        canEdit((port.stored(parent)?.role ?? null) as Role | null) && {
+          saveTemplate: () => saveTemplate(parent),
+        }),
     }),
     setShare: (grants, restricted) =>
       quietly(

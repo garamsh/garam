@@ -307,18 +307,34 @@ func TestTakeBack_WithAKeyringLockedSinceTheStartIsDone(t *testing.T) {
 	assert.True(t, secrets.GatewayBehind())
 }
 
-// The keyring says nothing of the copies that need no value to go.
-func TestSyncGateway_WithALockedKeyringTakesOutWhatAnOrganizationDeniesNow(t *testing.T) {
-	g := &gateway{held: map[string]kept{}}
-	h := governedWith(t, g)
-	added := github(t, h, "ann", "bob")
-	h.garam.denies.Store(true)
-	h.pass(time.Hour)
-	h.keyring.locked = true
-
-	require.ErrorIs(t, h.SyncGateway(t.Context()), secret.ErrKeyringLocked)
-	assert.Equal(t, []string{secret.GatewayName(added.ID, "bob")}, slices.Sorted(maps.Keys(g.held)))
-	assert.False(t, h.GatewayBehind(), "the rest waits for the keyring")
+// A keyring that gives no value says nothing of the copies that need
+// none to go.
+func TestSyncGateway_WithAKeyringThatDoesNotAnswerTakesOutWhatIsNotAllowedNow(t *testing.T) {
+	broken := errors.New("the keyring did not answer")
+	for name, tt := range map[string]struct {
+		change func(h *governed)
+		err    error
+		behind bool
+	}{
+		"locked, denied": {func(h *governed) { h.garam.denies.Store(true); h.pass(time.Hour); h.keyring.locked = true }, secret.ErrKeyringLocked, false},
+		"broken, denied": {func(h *governed) { h.garam.denies.Store(true); h.pass(time.Hour); h.keyring.fails = broken }, broken, true},
+		"absent, denied": {func(h *governed) {
+			h.garam.denies.Store(true)
+			h.pass(time.Hour)
+			h.keyring.fails = secret.ErrNoKeyring
+		}, secret.ErrNoKeyring, true},
+		"broken, too old": {func(h *governed) { h.garam.silent.Store(true); h.pass(25 * time.Hour); h.keyring.fails = broken }, broken, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := &gateway{held: map[string]kept{}}
+			h := governedWith(t, g)
+			added := github(t, h, "ann", "bob")
+			tt.change(h)
+			require.ErrorIs(t, h.SyncGateway(t.Context()), tt.err)
+			assert.Equal(t, []string{secret.GatewayName(added.ID, "bob")}, slices.Sorted(maps.Keys(g.held)))
+			assert.Equal(t, tt.behind, h.GatewayBehind(), "a locked one is waited for")
+		})
+	}
 }
 
 // A copy that stayed is gone at the next try, with the keyring locked

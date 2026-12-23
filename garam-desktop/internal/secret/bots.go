@@ -22,8 +22,11 @@ func (s *service) Give(ctx context.Context, id, bot string) error {
 // answered, which is asked with the other bots' keys listed.
 func (s *service) Granting(ctx context.Context, id string, grant func(context.Context) error) error {
 	q, granted, err := s.granting(ctx, id, grant)
+	if err != nil {
+		return joined(granted, err)
+	}
 	for _, uses := range [][]use{q.near, q.far} {
-		if err != nil || len(uses) == 0 {
+		if len(uses) == 0 {
 			continue
 		}
 		var left LeftOut

@@ -153,17 +153,23 @@ export function Palette({
           value={query}
           onValueChange={setQuery}
           placeholder={
-            !picking
-              ? t("searchHint")
-              : allow || top
-                ? t("row.moveTo")
-                : t("linkTo")
+            under
+              ? t("search")
+              : !picking
+                ? t("searchHint")
+                : allow || top
+                  ? t("row.moveTo")
+                  : t("linkTo")
           }
         />
         <CommandList className="max-h-96">
-          <CommandEmpty>
-            {trashWord ? t("trashEmpty") : t("nothingFound")}
-          </CommandEmpty>
+          {/* Below one page, nothing is found or missed until the query
+              is answered. */}
+          {(!under || (q && below?.q === q)) && (
+            <CommandEmpty>
+              {trashWord ? t("trashEmpty") : t("nothingFound")}
+            </CommandEmpty>
+          )}
           {inside.length > 0 && (
             <CommandGroup heading={t("pages")}>
               {inside.map((p) => (

@@ -274,6 +274,21 @@ describe("the palette narrowed or picking", () => {
     expect(go).toHaveBeenCalledWith("a");
   });
 
+  // A search below a drawer picks no link and has missed nothing before
+  // it was asked.
+  it("asks to search, and says nothing was found only after looking", async () => {
+    let answer: (named: []) => void = () => {};
+    const under = () => new Promise<[]>((done) => (answer = done));
+    palette({ picking: true, under });
+    const field = screen.getByRole("combobox");
+    expect(field.getAttribute("placeholder")).toBe("search");
+    expect(screen.queryByText("nothingFound")).toBeNull();
+    await userEvent.type(field, "in");
+    expect(screen.queryByText("nothingFound")).toBeNull();
+    answer([]);
+    expect(await screen.findByText("nothingFound")).toBeTruthy();
+  });
+
   it("offers where a page may go, the top among them", async () => {
     const top = vi.fn();
     const allow = moveTargets(held, "d", (p) => p.id !== "o");

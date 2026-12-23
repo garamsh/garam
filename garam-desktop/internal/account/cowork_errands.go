@@ -50,6 +50,47 @@ func (c *Client) OrgReleaseErrand(ctx context.Context, org, page string) error {
 	return nil
 }
 
+// OrgAnswerErrand keeps the person's answer to what their bot asked on
+// an errand, and answers the task.
+func (c *Client) OrgAnswerErrand(ctx context.Context, errand, question string, d document.ErrandAnswerDraft) (document.Task, error) {
+	id, err := uuid.Parse(errand)
+	if err != nil {
+		return document.Task{}, errorx.Wrap(err, "read the errand's id", errorx.KindInvalidArgument)
+	}
+	body := platformsdk.ErrandAnswerDraft{Button: d.Button, Words: optionalText(d.Words)}
+	if d.Press != "" {
+		press := platformsdk.CoworkErrandPress(d.Press)
+		body.Press = &press
+	}
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return document.Task{}, err
+	}
+	resp, err := api.AnswerErrandQuestionWithResponse(ctx, id, question, body)
+	if err != nil {
+		return document.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	return taskAnswer[document.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+}
+
+// OrgRestartErrand has the bot start again on a stopped errand. run is
+// the number of the run that stopped.
+func (c *Client) OrgRestartErrand(ctx context.Context, errand string, run int) (document.Task, error) {
+	id, err := uuid.Parse(errand)
+	if err != nil {
+		return document.Task{}, errorx.Wrap(err, "read the errand's id", errorx.KindInvalidArgument)
+	}
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return document.Task{}, err
+	}
+	resp, err := api.RestartMyErrandWithResponse(ctx, id, platformsdk.ErrandRestart{Run: run})
+	if err != nil {
+		return document.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	return taskAnswer[document.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+}
+
 // ErrandBots answers the person's personal bots, the ones a task can be
 // given to, oldest first.
 func (c *Client) ErrandBots(ctx context.Context) ([]document.ErrandBot, error) {

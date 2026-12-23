@@ -374,6 +374,29 @@ export interface Drawer {
 }
 
 /**
+ * ErrandAnswer is the owner's one answer: Press, Button with Label, or
+ * Words.
+ */
+export interface ErrandAnswer {
+    "press"?: string;
+    "button"?: number | null;
+    "label"?: string;
+    "words"?: string;
+    "by": TaskPerson;
+    "at": string;
+}
+
+/**
+ * ErrandAnswerDraft is an answer to a question of an errand, exactly one
+ * of the three. Press is `let` or `start_over`, a button of garam's own.
+ */
+export interface ErrandAnswerDraft {
+    "press"?: string;
+    "button"?: number | null;
+    "words"?: string;
+}
+
+/**
  * ErrandBot is one personal bot of the person, as garam holds it. Status
  * is what its PC last told of it and PC is that PC's name, each empty
  * where garam says none.
@@ -384,6 +407,64 @@ export interface ErrandBot {
     "off": boolean;
     "status"?: string;
     "pc"?: string;
+}
+
+/**
+ * ErrandHandBack is what the bot says of a task it hands back.
+ */
+export interface ErrandHandBack {
+    "done": string;
+    "left": string;
+    "why": string;
+}
+
+/**
+ * ErrandPage is a page a question of an errand names.
+ */
+export interface ErrandPage {
+    "id": string;
+    "title": string;
+
+    /**
+     * Unreadable is a page the errand's owner may not read, or that is
+     * not there.
+     */
+    "unreadable"?: boolean;
+}
+
+/**
+ * ErrandQuestion is the last thing the bot of an errand asked its owner
+ * (ADR-0398 decision 9). Pages, Readers, Skill and Length are told to the
+ * owner alone.
+ */
+export interface ErrandQuestion {
+    "id": string;
+
+    /**
+     * Kind is `question`, `read`, `readers`, `copy` or `handed_back`.
+     */
+    "kind": string;
+    "text"?: string;
+    "buttons"?: TaskButton[] | null;
+    "pages"?: ErrandPage[] | null;
+    "readers"?: ErrandReader[] | null;
+    "skill"?: string;
+    "length"?: number;
+    "handedBack"?: ErrandHandBack | null;
+    "by": TaskPerson;
+    "at": string;
+    "yours": boolean;
+    "answer"?: ErrandAnswer | null;
+}
+
+/**
+ * ErrandReader is who would come to read: a `person`, a `team`, the
+ * `organization` or whoever has the public `link`.
+ */
+export interface ErrandReader {
+    "kind": string;
+    "id"?: string;
+    "name"?: string;
 }
 
 /**
@@ -1009,7 +1090,12 @@ export interface TaskErrand {
     "owner": TaskPerson;
     "state": string;
     "since"?: string | null;
-    "question"?: TaskQuestion | null;
+
+    /**
+     * Run is how many runs it had, told to its owner alone.
+     */
+    "run"?: number | null;
+    "question"?: ErrandQuestion | null;
 }
 
 /**
@@ -1038,6 +1124,12 @@ export interface TaskMove {
     "to"?: TaskPerson | null;
     "note"?: string;
     "question"?: string;
+
+    /**
+     * For is the assignee whose errand the bot in By made the move on,
+     * absent on any other (ADR-0398 decision 8).
+     */
+    "for"?: TaskPerson | null;
 }
 
 /**

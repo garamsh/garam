@@ -64,6 +64,9 @@ type TaskMove struct {
 	To       *TaskPerson   `json:"to,omitempty"`
 	Note     string        `json:"note,omitempty"`
 	Question string        `json:"question,omitempty"`
+	// For is the assignee whose errand the bot in By made the move on,
+	// absent on any other (ADR-0398 decision 8).
+	For *TaskPerson `json:"for,omitempty"`
 }
 
 // TaskButton is an answer a question offers.
@@ -167,12 +170,77 @@ type Task struct {
 // TaskErrand is a task its assignee has a bot of their own do (ADR-0398
 // decision 8).
 type TaskErrand struct {
-	ID       string        `json:"id"`
-	Bot      TaskPerson    `json:"bot"`
-	Owner    TaskPerson    `json:"owner"`
-	State    string        `json:"state"`
-	Since    *time.Time    `json:"since,omitempty"`
-	Question *TaskQuestion `json:"question,omitempty"`
+	ID    string     `json:"id"`
+	Bot   TaskPerson `json:"bot"`
+	Owner TaskPerson `json:"owner"`
+	State string     `json:"state"`
+	Since *time.Time `json:"since,omitempty"`
+	// Run is how many runs it had, told to its owner alone.
+	Run      *int            `json:"run,omitempty"`
+	Question *ErrandQuestion `json:"question,omitempty"`
+}
+
+// ErrandQuestion is the last thing the bot of an errand asked its owner
+// (ADR-0398 decision 9). Pages, Readers, Skill and Length are told to the
+// owner alone.
+type ErrandQuestion struct {
+	ID string `json:"id"`
+	// Kind is `question`, `read`, `readers`, `copy` or `handed_back`.
+	Kind       string          `json:"kind"`
+	Text       string          `json:"text,omitempty"`
+	Buttons    []TaskButton    `json:"buttons,omitempty"`
+	Pages      []ErrandPage    `json:"pages,omitempty"`
+	Readers    []ErrandReader  `json:"readers,omitempty"`
+	Skill      string          `json:"skill,omitempty"`
+	Length     int             `json:"length,omitempty"`
+	HandedBack *ErrandHandBack `json:"handedBack,omitempty"`
+	By         TaskPerson      `json:"by"`
+	At         time.Time       `json:"at"`
+	Yours      bool            `json:"yours"`
+	Answer     *ErrandAnswer   `json:"answer,omitempty"`
+}
+
+// ErrandPage is a page a question of an errand names.
+type ErrandPage struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// Unreadable is a page the errand's owner may not read, or that is
+	// not there.
+	Unreadable bool `json:"unreadable,omitempty"`
+}
+
+// ErrandReader is who would come to read: a `person`, a `team`, the
+// `organization` or whoever has the public `link`.
+type ErrandReader struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
+}
+
+// ErrandHandBack is what the bot says of a task it hands back.
+type ErrandHandBack struct {
+	Done string `json:"done"`
+	Left string `json:"left"`
+	Why  string `json:"why"`
+}
+
+// ErrandAnswer is the owner's one answer: Press, Button with Label, or
+// Words.
+type ErrandAnswer struct {
+	Press  string     `json:"press,omitempty"`
+	Button *int       `json:"button,omitempty"`
+	Label  string     `json:"label,omitempty"`
+	Words  string     `json:"words,omitempty"`
+	By     TaskPerson `json:"by"`
+	At     time.Time  `json:"at"`
+}
+
+// ErrandAnswerDraft is an answer to a question of an errand, exactly one
+// of the three. Press is `let` or `start_over`, a button of garam's own.
+type ErrandAnswerDraft struct {
+	Press  string `json:"press,omitempty"`
+	Button *int   `json:"button,omitempty"`
+	Words  string `json:"words,omitempty"`
 }
 
 // TaskErrandDraft is one press that gives a task to a bot. ID names the

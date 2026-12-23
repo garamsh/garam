@@ -53,6 +53,8 @@ export function ErrandQuestionCard({
   const hidden =
     !mine && (kind === "read" || kind === "readers" || kind === "copy");
   const open = mine && question.yours && !given;
+  // A page the owner may not read, or that is not there, cannot be let.
+  const lettable = !question.pages?.some((page) => page.unreadable);
 
   const title = hidden
     ? t("errand.askedOwner")
@@ -104,7 +106,9 @@ export function ErrandQuestionCard({
         <ul className="flex flex-col gap-1">
           {question.pages!.map((page) => (
             <li key={page.id} className="font-medium wrap-anywhere">
-              {page.title || t("errand.read.page")}
+              {page.unreadable
+                ? t("errand.read.page")
+                : page.title || t("errand.read.untitled")}
             </li>
           ))}
         </ul>
@@ -137,6 +141,7 @@ export function ErrandQuestionCard({
                 press(b.label, { button: i }, TONE[b.kind], b.label),
               )}
             {kind === "read" &&
+              lettable &&
               press(t("errand.read.let"), { press: "let" }, TONE.primary)}
             {kind === "readers" && (
               <>

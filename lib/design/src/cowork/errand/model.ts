@@ -46,7 +46,7 @@ export interface ErrandQuestion {
   text?: string;
   buttons?: TaskButton[];
   // The title is empty where the owner may not read the page any more.
-  pages?: { id: string; title: string }[];
+  pages?: { id: string; title: string; unreadable?: boolean }[];
   readers?: ErrandReader[];
   skill?: string;
   length?: number;

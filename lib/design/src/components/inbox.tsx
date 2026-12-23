@@ -21,9 +21,9 @@ export function InboxHeading({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 px-3 max-md:-mx-2 max-md:min-h-13 max-md:border-b max-md:px-5">
+    <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 px-3 max-md:-mx-2 max-md:min-h-13 max-md:gap-1.5 max-md:border-b max-md:pr-1.5 max-md:pl-3">
       {lead}
-      <Title className="min-w-0 flex-1 truncate text-lead leading-6 font-title">
+      <Title className="min-w-0 flex-1 truncate text-lead leading-6 font-title max-md:text-base">
         {title}
       </Title>
       {children}
@@ -34,13 +34,9 @@ export function InboxHeading({
 // The classes of the two-part switch beside the heading, for the app's
 // own tab list and tabs.
 export const inboxSegments =
-  "flex shrink-0 gap-0 rounded-row bg-foreground/6 p-0.75 group-data-horizontal/tabs:h-auto";
+  "flex shrink-0 gap-0 rounded-row bg-muted p-0.75 group-data-horizontal/tabs:h-auto";
 export const inboxSegment =
-  "flex items-center justify-center gap-1 rounded-lg px-3 py-1 text-xs leading-4.75 font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:bg-foreground/12 aria-selected:text-foreground touch:min-h-11";
-// An app whose tabs are lib/design's own takes these as well.
-export const inboxSegmentTab =
-  "h-auto flex-none border-0 data-active:bg-foreground/12 dark:data-active:border-transparent dark:data-active:bg-foreground/12 group-data-[variant=default]/tabs-list:data-active:shadow-none";
-
+  "flex items-center justify-center gap-0.75 rounded-lg px-3 py-1 text-xs leading-4.75 font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:bg-background aria-selected:text-foreground dark:aria-selected:bg-foreground/14 touch:min-h-11";
 // A group's heading: its icon and name, and how many it holds at the
 // column's end. The person's own turn stands out.
 export function InboxGroupHeading({
@@ -134,7 +130,7 @@ export function InboxInitial({
 
 // The classes of a row, for the app's own button or link.
 export const inboxRow =
-  "flex w-full min-w-0 items-center gap-3.25 rounded-row px-3 py-2.5 text-left outline-none [--status-surface:var(--background)] hover:bg-muted/60 hover:[--status-surface:var(--muted)] focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-muted aria-[current]:[--status-surface:var(--muted)]";
+  "flex w-full min-w-0 items-center gap-3.25 rounded-row px-3 py-2.5 text-left max-md:min-h-17 outline-none [--status-surface:var(--background)] hover:bg-muted/60 hover:[--status-surface:var(--muted)] focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-muted aria-[current]:[--status-surface:var(--muted)]";
 
 // What a row says: the title and when; under that who sent it, their
 // organization and why it came. A sender that is the organization is

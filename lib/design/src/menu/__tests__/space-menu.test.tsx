@@ -192,3 +192,89 @@ describe("SpaceMenu", () => {
     },
   );
 });
+
+describe("SpaceMenu rows", () => {
+  const chat: MenuRow = {
+    key: "chat",
+    href: "/chat",
+    current: true,
+    here: true,
+    nests: true,
+    list: { out: true, content: null, fold: () => {} },
+    action: { buttons: 1, content: <button type="button">new</button> },
+  };
+
+  it("shows what a chat row offers where nothing can hover", () => {
+    show({ mine: [chat] });
+
+    expect(
+      screen.getByRole("button", { name: "new" }).parentElement,
+    ).toHaveClass("opacity-0", "touch:opacity-100");
+  });
+
+  it("marks the row of the screen shown, until its list marks a chat", () => {
+    show({ mine: [chat] });
+
+    expect(screen.getByRole("link", { name: "menu.chat" })).toHaveClass(
+      "bg-sidebar-accent/60",
+      "group-has-[[data-list]_[aria-current]]/row:not-hover:not-has-data-[pending=true]:bg-transparent",
+    );
+  });
+
+  it("names a row's count and unread mark in the link's own name", () => {
+    show({
+      mine: [
+        { key: "chat", href: "/chat", unread: "2 unread" },
+        {
+          key: "inbox",
+          href: "/inbox",
+          count: { text: "3", label: "3 yours" },
+        },
+      ],
+    });
+
+    expect(
+      screen.getByRole("link", { name: /menu\.chat/ }),
+    ).toHaveAccessibleName(/^menu\.chat ?2 unread$/);
+    expect(
+      screen.getByRole("link", { name: /menu\.inbox/ }),
+    ).toHaveAccessibleName(/^menu\.inbox ?3 yours$/);
+    // A span with no role may not be named: the words are text.
+    expect(document.querySelector("span[aria-label]")).toBeNull();
+  });
+
+  it("marks a row and the home link while their screen is on the way", () => {
+    show({ mine: [chat] });
+
+    for (const name of ["menu.chat", "shell.home Acme"])
+      expect(screen.getByRole("link", { name })).toHaveClass(
+        "has-data-[pending=true]:bg-sidebar-accent",
+      );
+  });
+
+  it("lays the arrow over a folded row's end, where its mark gives way", () => {
+    show({
+      mine: [
+        { key: "chat", href: "/chat", nests: true, unread: "2 unread" },
+        { key: "inbox", href: "/inbox", count: { text: "3", label: "3" } },
+      ],
+    });
+    const part = (name: RegExp, selector: string) =>
+      screen.getByRole("link", { name }).querySelector(selector);
+
+    expect(part(/menu\.chat/, "svg.lucide-chevron-right")).toHaveClass(
+      "absolute",
+      "touch:opacity-100",
+    );
+    expect(part(/menu\.chat/, "[data-slot=unread-dot]")).toHaveClass(
+      "group-hover/row:opacity-0",
+      "touch:opacity-100!",
+    );
+    // Neither row keeps room beside its end, but where nothing hovers.
+    for (const name of [/menu\.chat/, /menu\.inbox/])
+      expect(part(name, "[data-room]")).toHaveClass("hidden", "touch:block");
+    expect(part(/menu\.inbox/, ".tabular-nums")).not.toHaveClass(
+      "group-hover/row:opacity-0",
+    );
+  });
+});

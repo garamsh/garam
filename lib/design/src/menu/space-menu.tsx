@@ -5,8 +5,8 @@ import {
   ChevronsUpDownIcon,
   FileTextIcon,
   InboxIcon,
-  LayoutGridIcon,
   MessageCircleIcon,
+  NotebookTextIcon,
   PlusIcon,
   SearchIcon,
   SettingsIcon,
@@ -50,7 +50,7 @@ export const MENU_ICONS: Record<MenuKey, LucideIcon> = {
   bots: BotIcon,
   documents: FileTextIcon,
   teams: UsersIcon,
-  cowork: LayoutGridIcon,
+  cowork: NotebookTextIcon,
   admin: SettingsIcon,
 };
 

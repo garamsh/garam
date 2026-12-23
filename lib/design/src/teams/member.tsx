@@ -16,10 +16,13 @@ const ROLES: Record<string, Word> = {
 export function TeamMember({
   person,
   team,
+  lead,
   actions,
 }: {
   person: Person;
   team?: string;
+  // Who receives the mail of the team shown.
+  lead?: boolean;
   actions: Action[];
 }) {
   const t = useT();
@@ -31,9 +34,16 @@ export function TeamMember({
     >
       <Face person={person} size={40} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-semibold">
-          {person.name || person.id}
-          {person.you && ` ${t("orgPeople.you")}`}
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-sm font-semibold">
+            {person.name || person.id}
+            {person.you && ` ${t("orgPeople.you")}`}
+          </span>
+          {lead && (
+            <span className="shrink-0 rounded-sm border px-1.5 text-caption text-muted-foreground">
+              {t("team.lead")}
+            </span>
+          )}
         </span>
         {/* A phone has no column for what they are on. */}
         {person.doing && (

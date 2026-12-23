@@ -346,8 +346,8 @@ test("walks the menu by the keys: Up and Down, Right to fold out, Left to fold",
   expect(document.activeElement).toBe(row("Teams"));
   fireEvent.keyDown(row("Teams"), { key: "ArrowUp" });
   expect(document.activeElement).toBe(row("My documents"));
-  fireEvent.keyDown(row("Teams"), { key: "ArrowRight" });
-  expect(current()).toEqual(["Teams"]);
+  // Teams keeps no list under its row, so there is nothing to fold out.
+  expect(row("Teams").hasAttribute("aria-expanded")).toBe(false);
 });
 
 test("opens an organization's home from its name, which gives way to Chat with nothing for today", async () => {
@@ -969,7 +969,14 @@ test("keeps whether Teams shows the dashboard or the list", async () => {
   const core = stubCore({
     ...organizationsOf(orgs, "o1"),
     teams: async () => [
-      { id: "t1", grn: "grn:o1/iam/group/t1", name: "Core", parent: "" },
+      {
+        id: "t1",
+        grn: "grn:o1/iam/group/t1",
+        name: "Core",
+        parent: "",
+        about: "",
+        contact: "",
+      },
     ],
   });
   await show(core);

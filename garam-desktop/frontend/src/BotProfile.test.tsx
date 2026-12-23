@@ -371,9 +371,9 @@ test("pauses a registered bot from its organization's Teams, and the shell undoe
   toMenu("Teams");
   await toTeamsList("Bots");
   fireEvent.click(
-    within(
-      await screen.findByRole("navigation", { name: "Bots of Acme" }),
-    ).getByRole("button", { name: /^reviewer/ }),
+    within(await screen.findByRole("table")).getByRole("button", {
+      name: /^reviewer/,
+    }),
   );
 
   expect(

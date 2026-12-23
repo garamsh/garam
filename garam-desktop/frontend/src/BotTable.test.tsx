@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { type BotRow, BotTable } from "./BotTable";
+import { ListSlot } from "./ListColumn";
 import type { Bot } from "./place";
 
 afterEach(cleanup);
@@ -123,7 +124,12 @@ test("Tab stops once on each row's name, Space picks and Enter opens", async () 
 });
 
 test("the row whose profile is open is marked in the table as in the list", () => {
-  render(table([row("a"), row("b")], vi.fn(), "b"));
+  const slot = document.body.appendChild(document.createElement("div"));
+  render(
+    <ListSlot.Provider value={slot}>
+      {table([row("a"), row("b")], vi.fn(), "b")}
+    </ListSlot.Provider>,
+  );
 
   const marked = within(screen.getByRole("table"))
     .getAllByRole("button")
@@ -135,4 +141,5 @@ test("the row whose profile is open is marked in the table as in the list", () =
       .filter((one) => one.getAttribute("aria-current"))
       .map((one) => one.textContent),
   ).toEqual(["bReady"]);
+  slot.remove();
 });

@@ -133,6 +133,11 @@ export interface Presence {
      * Status is online, away or offline.
      */
     "status": string;
+
+    /**
+     * Doing is the title of the page a bot is working on.
+     */
+    "doing": string;
 }
 
 /**
@@ -156,6 +161,17 @@ export interface Team {
      * the top and where the account may not read that team.
      */
     "parent": string;
+
+    /**
+     * About is what the team does, in one line.
+     */
+    "about": string;
+
+    /**
+     * Contact is the address of who receives the team's mail, empty
+     * where it names nobody and where the account may not change it.
+     */
+    "contact": string;
 }
 
 /**

@@ -22,6 +22,8 @@ const team = (id: string, parent = ""): Team => ({
   grn: `team/${id}`,
   name: id,
   parent: parent && `team/${parent}`,
+  about: "",
+  contact: "",
 });
 
 const person = (id: string, name: string) => ({
@@ -148,7 +150,7 @@ test("draws the status a member reported, and none for one who reported nothing"
       [team("dev")],
       { dev: ["u/ann", "bot/kai"] },
       {
-        presence: async () => [{ who: "bot/kai", status: "online" }],
+        presence: async () => [{ who: "bot/kai", status: "online", doing: "" }],
       },
     ),
   );
@@ -168,7 +170,11 @@ test("draws a bot at work with the mark that turns", async () => {
     acme(
       [team("dev")],
       { dev: ["bot/kai"] },
-      { presence: async () => [{ who: "bot/kai", status: "working" }] },
+      {
+        presence: async () => [
+          { who: "bot/kai", status: "working", doing: "" },
+        ],
+      },
     ),
   );
   fireEvent.click(await screen.findByRole("button", { name: "dev" }));
@@ -179,7 +185,9 @@ test("draws a bot at work with the mark that turns", async () => {
 });
 
 test("narrows a team's members to bots and by name", async () => {
-  show(acme([team("dev")], { dev: ["u/ann", "bot/kai"] }));
+  // More than ten, so the screen offers to find one by name.
+  const others = Array.from({ length: 9 }, (_, i) => `u/${i}`);
+  show(acme([team("dev")], { dev: ["u/ann", "bot/kai", ...others] }));
   fireEvent.click(await screen.findByRole("button", { name: "dev" }));
   const rows = await screen.findByRole("list", { name: "Members" });
   await within(rows).findByText("Ann");
@@ -548,10 +556,10 @@ test("keeps what was unfolded and searched after a team is opened and left", asy
   expect(within(list()).getByRole("button", { name: "web" })).toBeDefined();
 });
 
-test("offers no view to choose where there is no team, and still lists who is there", async () => {
+test("keeps the views where there is no team, and lists who is there", async () => {
   show(acme([], {}), "dashboard");
 
   expect(await screen.findByRole("button", { name: "New team" })).toBeDefined();
-  expect(screen.queryByRole("tab")).toBeNull();
+  expect(screen.getByRole("tab", { name: "List" })).toBeDefined();
   expect(screen.getByRole("region", { name: "In no team" })).toBeDefined();
 });

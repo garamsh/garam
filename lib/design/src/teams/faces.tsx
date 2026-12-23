@@ -54,7 +54,7 @@ export function Faces({
 }) {
   const t = useT();
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 items-center gap-3">
       {members.slice(0, most).map((id) => (
         <span key={id} title={work.person(id).name}>
           <Face person={work.person(id)} size={size} />

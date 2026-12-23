@@ -47,20 +47,27 @@ export function TeamDashboard({
             onContextMenu={openMore}
             className="relative flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-5 [--status-surface:var(--card)]"
           >
-            <div className="flex items-center gap-2">
-              <h2 className="min-w-0 flex-1 truncate text-base font-semibold">
-                <button
-                  type="button"
-                  data-team={team.id}
-                  className="max-w-full truncate after:absolute after:inset-0 after:rounded-xl rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                  onClick={() => open(team)}
-                >
-                  {team.name}
-                </button>
-              </h2>
-              <span className="relative">
-                <TeamMenu team={team} work={work} ask={ask} />
-              </span>
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <h2 className="min-w-0 flex-1 truncate text-base font-semibold">
+                  <button
+                    type="button"
+                    data-team={team.id}
+                    className="max-w-full truncate after:absolute after:inset-0 after:rounded-xl rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    onClick={() => open(team)}
+                  >
+                    {team.name}
+                  </button>
+                </h2>
+                <span className="relative">
+                  <TeamMenu team={team} work={work} ask={ask} />
+                </span>
+              </div>
+              {team.about && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {team.about}
+                </p>
+              )}
             </div>
             {roll.state === "read" ? (
               <Faces work={work} members={roll.members} most={CARD_FACES} />

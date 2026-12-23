@@ -59,7 +59,11 @@ export function BotList({
           icon={BotIcon}
           heading
           line={t("botList.none")}
-          action={<Button onClick={newBot}>{t("chat.newBot")}</Button>}
+          action={
+            <Button variant="outline" onClick={newBot}>
+              {t("chat.newBot")}
+            </Button>
+          }
         />
       </>
     );

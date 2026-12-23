@@ -8,9 +8,11 @@ export interface Team {
   // The GRN of the team above, empty at the top or where the account may
   // not read it.
   parent: string;
-  // What else an app says of a team, such as the roles and the access
-  // it gives, each a short line of its own words.
-  tags?: string[];
+  // What the team does, in one line, where someone wrote it.
+  about?: string;
+  // Who receives the team's mail, by the address of a member or a bot.
+  // The platform names it only to one who may change the team.
+  contact?: string;
 }
 
 export interface TeamBot {
@@ -40,7 +42,11 @@ export interface TeamsPort {
   // app that does not ask, or an answer not had, denies nothing: the
   // platform still decides each change.
   denied?: (org: string, teams: string[]) => Promise<ReadonlySet<string>>;
-  presence: (org: string) => Promise<{ who: string; status: string }[]>;
+  // `doing` is the title of the page a bot or a person is at work on,
+  // where the platform says it and the viewer may read the page.
+  presence: (
+    org: string,
+  ) => Promise<{ who: string; status: string; doing?: string }[]>;
   // What each person is on, by their ID: the title of one task under way
   // that the viewer may read. An app that reads none leaves it out.
   doing?: (org: string) => Promise<ReadonlyMap<string, string>>;

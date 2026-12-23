@@ -19,6 +19,12 @@ type Team struct {
 	Name string
 	// Parent is the GRN of the team above, empty for none read.
 	Parent string
+	// About is what the team does, in one line, empty where nobody wrote
+	// it.
+	About string
+	// Contact is the address of who receives the team's mail, empty
+	// where it names nobody and where the account may not change it.
+	Contact string
 }
 
 // TeamBot is a bot a team may hold, by its GRN.
@@ -31,6 +37,9 @@ type TeamBot struct {
 type Presence struct {
 	Who    string
 	Status string
+	// Doing is the title of the page a bot is working on, empty where the
+	// platform does not tell the account.
+	Doing string
 }
 
 // Teams lists every team of org the signed-in person may read.
@@ -68,7 +77,11 @@ func team(g platformsdk.Group) (Team, error) {
 	if err != nil {
 		return Team{}, err
 	}
-	return Team{ID: id, GRN: g.Grn, Name: g.Name, Parent: text(g.Parent)}, nil
+	out := Team{ID: id, GRN: g.Grn, Name: g.Name, Parent: text(g.Parent), About: text(g.About)}
+	if g.Contact != nil {
+		out.Contact = g.Contact.Id
+	}
+	return out, nil
 }
 
 // TeamMembers lists the GRNs of the members and bots of one team of
@@ -149,7 +162,11 @@ func (c *Client) Presence(ctx context.Context, org string) ([]Presence, error) {
 	}
 	out := make([]Presence, 0, len(resp.JSON200.Entries))
 	for _, p := range resp.JSON200.Entries {
-		out = append(out, Presence{Who: p.Who, Status: string(p.Status)})
+		one := Presence{Who: p.Who, Status: string(p.Status)}
+		if p.Work != nil {
+			one.Doing = p.Work.Title
+		}
+		out = append(out, one)
 	}
 	return out, nil
 }

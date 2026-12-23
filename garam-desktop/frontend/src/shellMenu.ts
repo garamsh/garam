@@ -22,7 +22,6 @@ export const NESTS: ReadonlySet<MenuKey> = new Set([
   "chat",
   "bots",
   "documents",
-  "teams",
   "cowork",
   "admin",
 ]);

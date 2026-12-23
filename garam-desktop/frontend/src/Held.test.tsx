@@ -77,6 +77,8 @@ test("what was typed to find a team is there as Teams is come back to", async ()
         grn: `team/dev${i}`,
         name: `dev${i}`,
         parent: "",
+        about: "",
+        contact: "",
       })),
     teamMembers: async () => [],
   });

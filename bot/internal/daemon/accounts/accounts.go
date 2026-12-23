@@ -5,6 +5,7 @@
 package accounts
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -18,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
@@ -78,7 +80,12 @@ type Account struct {
 }
 
 type meta struct {
-	Label     string     `json:"label"`
+	// Label is what the person named the account, and Email what its engine says its owner is known by,
+	// which names it where the person did not.
+	Label string `json:"label"`
+	Email string `json:"email,omitempty"`
+	// EmailOf is whose login gave the email, as the guard's digest.
+	EmailOf   string     `json:"emailOf,omitempty"`
 	State     State      `json:"state"`
 	RestUntil *time.Time `json:"restUntil,omitempty"`
 	// Made is set on a Claude folder the daemon created, which Remove deletes; a folder the person
@@ -108,6 +115,9 @@ type Store struct {
 	records, logins string
 	now             func() time.Time
 	mu              sync.Mutex
+	// unnamed are the accounts, by harness/id, whose kept email is of a login before and could not be
+	// dropped.
+	unnamed map[string]bool
 	// usage is what the engines said of the accounts' usage limits, by harness.
 	usage map[string]*usageBook
 	// writing is held while usage is written, and never taken with mu held.
@@ -120,7 +130,7 @@ func Open(now func() time.Time) *Store {
 		now = time.Now
 	}
 
-	return &Store{now: now, usage: map[string]*usageBook{}}
+	return &Store{now: now, unnamed: map[string]bool{}, usage: map[string]*usageBook{}}
 }
 
 // WithLogins makes the store keep the accounts of the login folders at logins, one at
@@ -256,12 +266,14 @@ func (s *Store) furtherIDs(harness string) ([]string, error) {
 	return ids, nil
 }
 
-// build is the account as it is listed, by the label unless it was given one.
+// build is the account as it is listed: by the name the person gave it, else by its owner's email, else
+// by the label.
 func (s *Store) build(harness, id, label string, kind Kind) Account {
 	m := s.readMeta(harness, id)
-	if m.Label != "" {
-		label = m.Label
+	if s.unnamed[harness+"/"+id] {
+		m.Email = ""
 	}
+	label = cmp.Or(m.Label, m.Email, label)
 	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil, Usage: s.usageOfLocked(harness, id)}
 	if a.State == StateResting && m.RestUntil != nil && !m.RestUntil.After(s.now()) {
 		a.State, a.RestUntil = StateReady, nil
@@ -502,6 +514,57 @@ func (s *Store) Rename(harness, id, label string) error {
 	m.Label = label
 
 	return s.writeMeta(harness, id, m)
+}
+
+// EmailOf drops the account's email where another login than owner's gave it, or none where owner is
+// empty. A daemon that ended may have left one it could not drop.
+func (s *Store) EmailOf(harness, id, owner string) error {
+	s.mu.Lock()
+	m := s.readMeta(harness, id)
+	s.mu.Unlock()
+	if m.Email == "" || owner != "" && m.EmailOf == owner {
+		return nil
+	}
+	_, err := s.Email(harness, id, "", "")
+
+	return err
+}
+
+// Email keeps the email that owner, whose login the account is, is known by, none where it is empty, and
+// answers whether it is another than before. The one before is shown no more, also where the new one could not be
+// written. One that is no line of a label's length is taken for none, and no error carries it.
+func (s *Store) Email(harness, id, owner, email string) (news bool, err error) {
+	if utf8.RuneCountInString(email) > maxLabel || strings.ContainsFunc(email, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		email = ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.known(harness); err != nil {
+		return false, err
+	}
+	m := s.readMeta(harness, id)
+	key := harness + "/" + id
+	if email == "" {
+		owner = ""
+	}
+	if m.Email == email && m.EmailOf == owner || m.Removed {
+		news = s.unnamed[key]
+		delete(s.unnamed, key)
+		return news, nil
+	}
+	if _, err := os.Stat(s.metaPath(harness, id)); id != DefaultID && err != nil {
+		// The person removed the account meanwhile.
+		return false, nil //nolint:nilerr // there is no account to name
+	}
+	news = m.Email != email || s.unnamed[key]
+	m.Email, m.EmailOf = email, owner
+	if err := s.writeMeta(harness, id, m); err != nil {
+		s.unnamed[key] = true
+		return true, err
+	}
+	delete(s.unnamed, key)
+
+	return news, nil
 }
 
 // mark records the state of an account.

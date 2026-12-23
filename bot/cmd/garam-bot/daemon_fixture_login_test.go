@@ -31,8 +31,8 @@ type fixtureEngine struct {
 
 func (e *fixtureEngine) Takes(context.Context, string) error { return nil }
 
-func (e *fixtureEngine) Owner(context.Context, string, string, bool) (string, error) {
-	return "the person", nil
+func (e *fixtureEngine) Owner(context.Context, string, string, bool) (daemon.LoginOwner, error) {
+	return daemon.LoginOwner{ID: "the person"}, nil
 }
 
 func (e *fixtureEngine) File(_ context.Context, harness, account string) (hostworkspace.LoginFile, error) {

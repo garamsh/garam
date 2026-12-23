@@ -24,6 +24,7 @@ type loginEngine struct {
 	// owner is whose the login is, empty for a file the engine takes no login from; file.Present is
 	// false where there is none.
 	owner    string
+	email    string // what the owner is known by
 	file     hostworkspace.LoginFile
 	err      error // why the engine does not answer
 	stopErr  error
@@ -33,6 +34,7 @@ type loginEngine struct {
 	refusals int // how many answers more are that it takes no login
 	stopped  int
 	onAsk    func() // run while the engine is asked
+	onWait   func() // run where a question waits for the account, with no lock held
 	signIns  []*fakeSignIn
 	noSignIn error
 	placing  chan struct{} // fakeSignIn's
@@ -62,7 +64,16 @@ func (e *loginEngine) put(owner string) {
 	e.set(func() { e.owner, e.file.Present, e.file.Inode = owner, true, e.file.Inode+1 })
 }
 
-func (e *loginEngine) Owner(_ context.Context, _, _ string, renew bool) (string, error) {
+func (e *loginEngine) Owner(ctx context.Context, _, _ string, renew bool) (LoginOwner, error) {
+	e.mu.Lock()
+	waits := e.onWait
+	e.mu.Unlock()
+	if waits != nil {
+		waits()
+	}
+	if err := ctx.Err(); err != nil {
+		return LoginOwner{}, err
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.asked++
@@ -71,19 +82,19 @@ func (e *loginEngine) Owner(_ context.Context, _, _ string, renew bool) (string,
 	}
 	if e.refusals > 0 {
 		e.refusals--
-		return "", ErrSignedOut
+		return LoginOwner{}, ErrSignedOut
 	}
 	if e.err != nil {
-		return "", e.err
+		return LoginOwner{}, e.err
 	}
 	owner := e.owner
 	if e.onAsk != nil {
 		e.onAsk()
 	}
 	if owner == "" {
-		return "", ErrSignedOut
+		return LoginOwner{}, ErrSignedOut
 	}
-	return owner, nil
+	return LoginOwner{ID: owner, Email: e.email}, nil
 }
 
 func (e *loginEngine) File(context.Context, string, string) (hostworkspace.LoginFile, error) {
@@ -399,7 +410,7 @@ func TestLoginGuard_AnAnswerOfTheLoginBeforeASignInLetsNoBotRunOnTheNew(t *testi
 	key := harness + "/" + accounts.DefaultID
 	was := g.kept.Logins[key]
 	assert.Equal(t, []string{"ada", "kai"}, was.Bots)
-	stale := &loginCheck{done: make(chan struct{})}
+	stale := &loginCheck{end: func() {}, done: make(chan struct{})}
 	g.mu.Lock()
 	g.checks[key] = stale
 	g.mu.Unlock()
@@ -433,7 +444,7 @@ func TestLoginGuard_ASuspectedLoginIsAskedOfThoughTheFileLooksAsItWasAndUntilThe
 	e.set(func() { e.err = errors.New("the provider is not reached") })
 	// A check that took the file for the same just before says nothing of it either.
 	key := harness + "/" + accounts.DefaultID
-	stale := &loginCheck{done: make(chan struct{})}
+	stale := &loginCheck{end: func() {}, done: make(chan struct{})}
 	g.mu.Lock()
 	was := g.kept.Logins[key]
 	g.checks[key] = stale

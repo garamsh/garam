@@ -37,11 +37,20 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 		})
 	}
 	guard.expire = s.signInNeeded
+	guard.named = func(harness, account, owner, email string) bool {
+		news, err := s.opts.Accounts.Email(harness, account, owner, email)
+		if err != nil {
+			s.log.Warn("the email of an account was not kept", "harness", harness, "account", account, "error", err)
+		}
+
+		return news
+	}
 	guard.told = func(harness string) {
 		s.refreshFolderLogin(harness)
 		s.afterAccountChange(harness)
 	}
 	for _, harness := range harnesses {
+		s.dropEmails(harness, guard)
 		s.matchGuard(harness, guard)
 		s.dropUnfinished(harness, guard)
 		s.refreshFolderLogin(harness)
@@ -55,6 +64,21 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 			if s.neverSignedIn(harness, a.ID) {
 				guard.look(harness, a.ID)
 			}
+		}
+	}
+}
+
+// dropEmails drops the emails of the harness's accounts that a login before gave and a daemon that ended
+// could not drop.
+func (s *service) dropEmails(harness string, guard *LoginGuard) {
+	list, err := s.opts.Accounts.List(harness)
+	if err != nil {
+		s.log.Warn("the accounts of an engine could not be read", "harness", harness, "error", err)
+		return
+	}
+	for _, a := range list {
+		if err := guard.withOwner(harness, a.ID, func(owner string) error { return s.opts.Accounts.EmailOf(harness, a.ID, owner) }); err != nil {
+			s.log.Warn("the email of a login before was not dropped", "harness", harness, "account", a.ID, "error", err)
 		}
 	}
 }

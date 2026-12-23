@@ -20,10 +20,9 @@ export interface TeamBot {
   owner?: string;
 }
 
-// What a person may change about the teams. `access` is the team's
-// access in the organization.
+// What a person may change about the teams.
 export type TeamAct =
-  "create" | "rename" | "move" | "add" | "remove" | "delete" | "access";
+  "create" | "rename" | "move" | "add" | "remove" | "delete";
 
 export interface TeamsPort {
   teams: (org: string) => Promise<Team[]>;

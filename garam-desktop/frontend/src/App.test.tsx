@@ -193,7 +193,7 @@ test("lists each bot with one state word", async () => {
     bot("scribe", { stopped: true, available: down("Stopped") }),
   ]);
 
-  expect(rows()).toEqual(["reviewerWorking", "helperReady", "scribePaused"]);
+  expect(rows()).toEqual(["reviewerWorking", "helperOnline", "scribePaused"]);
 });
 
 test("words a bot not responding or failed to start in its row", async () => {
@@ -210,7 +210,7 @@ test("words a bot not responding or failed to start in its row", async () => {
   expect(rows()).toEqual([
     "testerNot responding",
     "builderFailed to start",
-    "helperReady",
+    "helperOnline",
   ]);
 });
 
@@ -241,7 +241,7 @@ test("opens a bot's profile on a click, and another on the next", async () => {
 test("says how to get a first bot where the place holds none", async () => {
   const title = await show([]);
 
-  expect(title.textContent).toBe("My bots");
+  expect(title.textContent).toBe("My bots0");
   expect(screen.getByText("No bots on this PC yet")).toBeDefined();
   expect(
     within(screen.getByRole("main")).getByRole("button", { name: "New bot" }),
@@ -269,7 +269,7 @@ test("says who is signed in and where, in the account menu", async () => {
   });
 
   expect((await screen.findByRole("menu")).textContent).toBe(
-    "samAcme, GlobexSign out",
+    "samAcme, GlobexStoreSign out",
   );
 });
 
@@ -296,7 +296,7 @@ test("shows the core's error and reads again on request", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-  await waitFor(() => expect(rows()).toEqual(["helperReady"]));
+  await waitFor(() => expect(rows()).toEqual(["helperOnline"]));
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -315,7 +315,7 @@ test("reads again by itself and keeps the last list where that fails", async () 
   expect(screen.getByRole("alert").textContent).toBe(
     "Couldn’t check just now: the daemon cannot be reached",
   );
-  expect(rows()).toEqual(["helperReady"]);
+  expect(rows()).toEqual(["helperOnline"]);
 });
 
 test("goes back to the chat from its sign-in", async () => {

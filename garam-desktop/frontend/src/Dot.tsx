@@ -1,9 +1,10 @@
+import { StatusMark } from "@garam/design/components/status-mark";
+
 import type { Kind } from "./state";
 
-const DOTS: Record<Kind, string> = {
+const DOTS: Record<Exclude<Kind, "working">, string> = {
   unresponsive: "bg-danger",
   failed: "bg-danger",
-  working: "bg-ok",
   ready: "bg-ok",
   pausing: "bg-info",
   starting: "bg-warn",
@@ -13,8 +14,16 @@ const DOTS: Record<Kind, string> = {
   unreported: "border-2 border-muted-foreground",
 };
 
-// The colour of a state, beside the word that says it.
+// The mark of a state, beside the word that says it: a colour, and a
+// turning ring while the bot works.
 export function Dot({ kind }: { kind: Kind }) {
+  if (kind === "working") {
+    return (
+      <span aria-hidden className="flex shrink-0">
+        <StatusMark kind="bot" status="working" label="" />
+      </span>
+    );
+  }
   return (
     <span
       aria-hidden

@@ -111,9 +111,22 @@ function sorted(rows: Row[], sort?: Sort) {
   );
 }
 
+// The columns' widths where there is room; the name takes the rest.
+const WIDTHS: Record<Column, string> = {
+  "bots.name": "",
+  "bots.state": "xl:w-45.5",
+  "bots.ai": "xl:w-45.5",
+  "bots.where": "xl:w-65.5",
+};
+
 // Which place's bots are listed; no value of a select may be empty, so
 // every place has one of its own that no place is named.
 const EVERYWHERE = "\u0000";
+
+// The box a row is picked by: an empty one is an outline alone, and the
+// browser draws the mark in a ticked one.
+const BOX =
+  "size-4 align-middle accent-primary not-checked:not-indeterminate:appearance-none not-checked:not-indeterminate:rounded-sm not-checked:not-indeterminate:border not-checked:not-indeterminate:border-input";
 
 // Every bot at once, how each is and where it runs (ADR-0365). Rows are
 // picked together where the app has something to do with several.
@@ -192,7 +205,7 @@ export function BotsTable({
         <div
           role="toolbar"
           aria-label={t("bots.picked", { count })}
-          className="flex h-11 max-w-5xl items-center gap-2 rounded-xl border bg-muted pr-2 pl-4"
+          className="flex h-11 items-center gap-2 rounded-xl border bg-muted pr-2 pl-4"
         >
           <span className="mr-1.5 text-sm font-semibold">
             {t("bots.picked", { count })}
@@ -231,11 +244,13 @@ export function BotsTable({
           </Select>
         </div>
       )}
-      <table className="w-full max-w-5xl border-collapse text-sm">
-        <thead>
-          <tr className="h-9 border-b text-left text-[13px] text-muted-foreground">
+      {/* A narrow screen stacks each bot: its name, and under it how it
+          is and where it runs. */}
+      <table className="w-full border-collapse text-sm max-md:block">
+        <thead className="max-md:block">
+          <tr className="h-9 border-b text-left text-[13px] text-muted-foreground max-md:flex max-md:items-center">
             {selection && (
-              <th className="w-10 px-3 font-medium">
+              <th className="w-10 px-3 font-medium max-md:shrink-0">
                 {pickable.length > 0 && (
                   <input
                     ref={pickAll}
@@ -251,7 +266,7 @@ export function BotsTable({
                         ),
                       )
                     }
-                    className="size-4 accent-primary"
+                    className={BOX}
                   />
                 )}
               </th>
@@ -266,9 +281,7 @@ export function BotsTable({
                       ? "descending"
                       : "ascending"
                 }
-                // A narrow screen leaves the AI to the profile, so that
-                // the name is read first.
-                className={`px-2 font-medium sm:px-3 ${column === "bots.name" ? "max-sm:w-full" : ""} ${column === "bots.ai" ? "max-sm:hidden" : ""}`}
+                className={`px-2 font-medium sm:px-3 ${WIDTHS[column]} ${column === "bots.name" ? "" : "max-md:hidden"}`}
               >
                 <button
                   type="button"
@@ -291,16 +304,18 @@ export function BotsTable({
                 </button>
               </th>
             ))}
+            {/* The end of each row, where a row's own menu stands. */}
+            <th aria-hidden className="w-12 max-md:hidden" />
           </tr>
         </thead>
         {shown.map((group) => (
-          <tbody key={group.label ?? ""}>
+          <tbody key={group.label ?? ""} className="max-md:block">
             {group.label && (
-              <tr className="border-b">
+              <tr className="border-b max-md:block">
                 <th
-                  colSpan={columns.length + (selection ? 1 : 0)}
+                  colSpan={columns.length + (selection ? 2 : 1)}
                   scope="colgroup"
-                  className="px-3 pt-4 pb-1 text-left text-caption font-medium text-muted-foreground"
+                  className="px-3 pt-4 pb-1 text-left text-caption font-medium text-muted-foreground max-md:block"
                 >
                   {group.label}
                 </th>
@@ -309,22 +324,24 @@ export function BotsTable({
             {group.rows.map((row) => (
               <tr
                 key={row.id}
-                className={`h-13 border-b ${row.id === chosen ? "bg-muted/50" : ""}`}
+                className={`h-13 border-b max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:px-3 max-md:pt-3.5 max-md:pb-2.75 ${row.id === chosen ? "bg-muted/50" : ""}`}
               >
                 {selection && (
-                  <td className="px-2 sm:px-3">
+                  <td className="px-2 sm:px-3 max-md:w-10 max-md:shrink-0 max-md:px-0">
                     {row.pickable && (
                       <input
                         type="checkbox"
                         aria-label={t("bots.pick", { name: row.name })}
                         checked={selection.picked.has(row.id)}
                         onChange={(event) => pick(row.id, event.target.checked)}
-                        className="size-4 accent-primary"
+                        className={BOX}
                       />
                     )}
                   </td>
                 )}
-                <td className="px-2 sm:px-3">
+                <td
+                  className={`px-2 sm:px-3 max-md:min-w-0 max-md:px-0 ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
+                >
                   <Name row={row} chosen={chosen} choose={choose} />
                   {row.note && (
                     <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 align-middle text-xs font-medium text-muted-foreground">
@@ -332,20 +349,23 @@ export function BotsTable({
                     </span>
                   )}
                 </td>
-                <td className="px-2 sm:px-3">
+                <td
+                  className={`px-2 sm:px-3 max-md:mt-2 max-md:px-0 ${selection ? "max-md:ml-19.5" : "max-md:ml-9.5"}`}
+                >
                   <span className="flex items-center gap-1.5 whitespace-nowrap">
                     {row.dot}
                     {row.word}
                   </span>
                 </td>
                 {withAI && (
-                  <td className="px-2 text-muted-foreground max-sm:hidden sm:px-3">
+                  <td className="px-2 text-muted-foreground max-md:hidden sm:px-3">
                     {row.ai}
                   </td>
                 )}
-                <td className="px-2 sm:px-3">
-                  <div className="flex max-w-20 sm:max-w-56">{row.place}</div>
+                <td className="px-2 sm:px-3 max-md:mt-2 max-md:ml-3 max-md:min-w-0 max-md:px-0">
+                  <div className="flex max-w-56">{row.place}</div>
                 </td>
+                <td aria-hidden className="max-md:hidden" />
               </tr>
             ))}
           </tbody>

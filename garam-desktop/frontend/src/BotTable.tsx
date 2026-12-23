@@ -1,4 +1,5 @@
 import { BotsTable, usePicked } from "@garam/design/bots/table";
+import { ScreenAction, ScreenHead } from "@garam/design/components/screen-head";
 import { Button } from "@garam/design/ui/button";
 import { type HeldAbout, useHeldScroll } from "@garam/design/hooks/use-held";
 import { PauseIcon, PlayIcon } from "lucide-react";
@@ -130,17 +131,13 @@ export function BotTable({
     <div className="flex min-h-0 flex-1">
       <div
         ref={scrolled}
-        className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-7 sm:px-10"
+        className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-7.5 md:px-10 md:pt-7.5"
       >
-        <div className="flex items-center gap-3">
-          <h1 className="screen-title">{title}</h1>
-          <span className="mt-1.5 text-muted-foreground">{rows.length}</span>
+        <ScreenHead title={title} count={rows.length}>
           {newBot && (
-            <Button variant="outline" className="ml-auto" onClick={newBot}>
-              {t("chat.newBot")}
-            </Button>
+            <ScreenAction onClick={newBot}>{t("chat.newBot")}</ScreenAction>
           )}
-        </div>
+        </ScreenHead>
         {above}
         <BotWords>
           <BotsTable

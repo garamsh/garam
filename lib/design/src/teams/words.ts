@@ -10,7 +10,6 @@ export type Word =
   | "team.access"
   | "team.actions"
   | "team.add.action"
-  | "team.all.bots"
   | "team.add.choose"
   | "team.add.title"
   | "team.add.who"

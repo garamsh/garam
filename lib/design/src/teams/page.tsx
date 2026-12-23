@@ -51,7 +51,7 @@ export function TeamPage({
   // A message to this team was just sent.
   mailed: boolean;
 }) {
-  const { t } = useEnv();
+  const { t, menu } = useEnv();
   const [all, setAll] = useState(
     () => work.tree.under(team).findIndex((one) => one.id === back) >= SUBTEAMS,
   );
@@ -78,27 +78,29 @@ export function TeamPage({
     );
   const parent = work.tree.above(team).at(-1);
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 max-md:gap-5.5">
       {/* On a phone the way up is one bar, with the team's menu. */}
       <div
-        className="-mx-4 -mt-7 flex items-center gap-2 border-b px-2 py-2 sm:hidden"
+        data-own-bar={menu ? "" : undefined}
+        className="-mx-4 -mb-1.5 flex h-13 shrink-0 items-center gap-1.5 border-b pr-1.5 pl-1 md:hidden"
         onContextMenu={openMore}
       >
         <Button
           variant="ghost"
           size="icon"
+          className="size-11"
           aria-label={t("team.back", { name: parent?.name ?? t("menu.teams") })}
           onClick={() => open(parent)}
         >
           <ChevronLeftIcon aria-hidden />
         </Button>
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+        <span className="min-w-0 flex-1 truncate text-base font-semibold">
           {parent?.name ?? t("menu.teams")}
         </span>
         <TeamMenu team={team} work={work} ask={ask} />
       </div>
-      <header className="flex flex-col gap-2">
-        <Breadcrumb className="max-sm:hidden">
+      <header className="flex flex-col gap-3.5">
+        <Breadcrumb className="max-md:hidden">
           <BreadcrumbList>
             {[undefined, ...work.tree.above(team)].map((one) => (
               <Fragment key={one?.id ?? ""}>
@@ -117,12 +119,12 @@ export function TeamPage({
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <div className="flex items-start gap-3" onContextMenu={openMore}>
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex items-start gap-3 max-md:flex-wrap max-md:gap-x-2.5 max-md:gap-y-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 max-md:basis-full">
             <h1
               ref={title}
               tabIndex={-1}
-              className="screen-title break-words outline-none focus-visible:ring-0"
+              className="screen-title break-words outline-none focus-visible:ring-0 max-md:text-2xl"
             >
               {team.name}
             </h1>
@@ -130,20 +132,21 @@ export function TeamPage({
           </div>
           <ActionButton
             variant="outline"
+            size="lg"
+            className="px-3.5 max-md:h-10 max-md:w-full"
+            holder="max-md:flex-1"
             allowed={work.may("add", team)}
             onClick={() => ask({ kind: "add", team })}
           >
             {t("team.add.action")}
           </ActionButton>
           <Button
-            className="bg-foreground text-background hover:bg-foreground/85"
+            size="lg"
+            className="bg-foreground px-3.5 text-background hover:bg-foreground/85 max-md:h-10 max-md:flex-1"
             onClick={() => ask({ kind: "mail", team })}
           >
             {t("team.mail.action")}
           </Button>
-          <span className="max-sm:hidden">
-            <TeamMenu team={team} work={work} ask={ask} />
-          </span>
         </div>
       </header>
       {mailed && (

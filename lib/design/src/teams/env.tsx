@@ -16,6 +16,9 @@ export interface TeamsEnv {
   seed?: (bot: { id: string; name: string }) => string;
   // Opens what a team may do in the organization, where an app has that.
   access?: (team: Team) => void;
+  // The button that opens the app's menu, where the app has no bar of its
+  // own over a narrow screen.
+  menu?: ReactNode;
 }
 
 const EnvContext = createContext<TeamsEnv | null>(null);

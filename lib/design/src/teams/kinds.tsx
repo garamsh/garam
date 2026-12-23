@@ -25,9 +25,7 @@ export function KindChoice({
           key={one}
           size="sm"
           variant={kind === one ? "secondary" : "ghost"}
-          className={
-            kind === one ? "rounded-full" : "rounded-full border-border"
-          }
+          className={`rounded-full max-md:h-9 max-md:px-3.5 ${kind === one ? "bg-foreground/10" : "border-border"}`}
           aria-pressed={kind === one}
           onClick={() => choose(one)}
         >

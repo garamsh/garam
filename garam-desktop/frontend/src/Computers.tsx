@@ -27,9 +27,12 @@ const day = (at: string) => new Date(at).toLocaleDateString();
 export function Computers({
   core,
   org,
+  orgBots,
 }: {
   core: Pick<Core, "computers">;
   org: string;
+  // Opens the organization's bots, where one is offered to it.
+  orgBots: () => void;
 }) {
   const t = useT();
   const { data, failure, refresh } = useRead(
@@ -46,8 +49,11 @@ export function Computers({
           variant="outline"
           size="sm"
           className="ml-auto"
-          onClick={refresh}
+          onClick={orgBots}
         >
+          {t("orgBots.command")}
+        </Button>
+        <Button variant="outline" size="sm" onClick={refresh}>
           {t("permissions.reload")}
         </Button>
       </div>

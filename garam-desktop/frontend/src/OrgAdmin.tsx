@@ -48,6 +48,7 @@ export function OrgAdmin({
   role,
   section,
   show,
+  orgBots,
   changed,
 }: {
   core: Core;
@@ -55,6 +56,8 @@ export function OrgAdmin({
   role: string;
   section: AdminSection;
   show: (section: AdminSection) => void;
+  // Opens the organization's bots, where one is offered to it.
+  orgBots: () => void;
   changed: () => void;
 }) {
   const t = useT();
@@ -122,7 +125,9 @@ export function OrgAdmin({
             }
           />
         )}
-        {section === "bots" && <Computers core={core} org={org.id} />}
+        {section === "bots" && (
+          <Computers core={core} org={org.id} orgBots={orgBots} />
+        )}
         {section === "products" && <OProducts core={core} org={org.id} />}
         {section === "requests" && <OrgRequests core={core} org={org.id} />}
         {section === "access" && (

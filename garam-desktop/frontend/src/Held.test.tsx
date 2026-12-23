@@ -14,7 +14,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { App } from "./App";
 import { dropCowork } from "./Cowork";
 import { NodeType } from "./coworkCore";
-import { spaceMenu, toMenu, toPeople } from "./shellTesting";
+import { spaceMenu, toMenu, toPeople, toStore } from "./shellTesting";
 import { stubCore } from "./stubCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { organizationsOf } from "./stubOrganization";
@@ -149,7 +149,7 @@ async function writeOrder(over: Parameters<typeof stubCore>[0] = {}) {
     storeProduct: vi.fn(async () => mug),
     ...over,
   });
-  fireEvent.click(screen.getByRole("button", { name: "Store" }));
+  toStore();
   fireEvent.click(await screen.findByRole("button", { name: /Hand-made mug/ }));
   fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
     target: { value: "Two mugs" },
@@ -161,7 +161,7 @@ async function writeOrder(over: Parameters<typeof stubCore>[0] = {}) {
 
 async function leaveAndReturnToStore() {
   toMenu("My bots");
-  fireEvent.click(screen.getByRole("button", { name: "Store" }));
+  toStore();
   await screen.findByRole("textbox", { name: "Title" });
 }
 

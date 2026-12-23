@@ -14,7 +14,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { App } from "./App";
 import { LanguageProvider } from "./i18n";
 import { Kind, type Participant } from "./hub";
-import { spaceMenu, toMenu, toPeople, toOrg } from "./shellTesting";
+import { spaceMenu, toMenu, toPeople, toOrg, toStore } from "./shellTesting";
 import { orgColor, orgInitial } from "@garam/design/lib/org-color";
 import { stubCore } from "./stubCore";
 import { TASK_WAIT, taskCalls } from "./tasks";
@@ -402,21 +402,14 @@ test("opens Manage on its sections for an administrator, Products among them", a
   ).toBeDefined();
 });
 
-test("opens the Store from the column's foot in an organization's space", async () => {
+test("opens the Store from Ctrl+K in an organization's space", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "") }));
 
-  click("Store");
+  toStore();
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Store" }),
   ).toBeDefined();
-  await vi.waitFor(() =>
-    expect(
-      screen
-        .getByRole("button", { name: "Store" })
-        .getAttribute("aria-current"),
-    ).toBe("true"),
-  );
 });
 test("shows beside Inbox how much waits for the person", async () => {
   const counts = { yours: 3, delivered: 0, doing: 0, waiting: 0, done: 0 };
@@ -434,10 +427,10 @@ test("shows beside Inbox how much waits for the person", async () => {
   ).toBe("4");
 });
 
-test("keeps the Store at the foot with no organization", async () => {
+test("opens the Store with no organization", async () => {
   await show();
 
-  click("Store");
+  toStore();
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Store" }),
@@ -531,6 +524,8 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
     ["Teams", "false"],
     ["Cowork", "false"],
     ["Manage", "false"],
+    ["Organization bots", "false"],
+    ["Store", "false"],
     ["HomeCowork", "false"],
     ["New pageCowork", "false"],
     ["New chat roomCowork", "false"],
@@ -651,7 +646,6 @@ test("words the column and the menu in Korean", async () => {
   expect(screen.getByRole("button", { name: "Acme 홈" })).toBeDefined();
   expect(screen.getByRole("button", { name: "조직 바꾸기" })).toBeDefined();
   expect(screen.getByRole("button", { name: /^찾기/ })).toBeDefined();
-  expect(screen.getByRole("button", { name: "스토어" })).toBeDefined();
   expect(screen.getByRole("button", { name: "설정" })).toBeDefined();
   expect(
     within(screen.getByRole("navigation", { name: "메뉴" }))

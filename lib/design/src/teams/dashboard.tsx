@@ -80,11 +80,23 @@ export function TeamDashboard({
               <ul className="flex flex-col gap-3 border-t pt-4 text-sm">
                 {doing.map((one) => (
                   <li key={one.id} className="flex items-center gap-2">
-                    <StatusMark
-                      kind="bot"
-                      status="working"
-                      label={t("team.status.working")}
-                    />
+                    {/* Only a bot is ever at work. */}
+                    {one.bot ? (
+                      <StatusMark
+                        kind="bot"
+                        status="working"
+                        label={t("team.status.working")}
+                      />
+                    ) : (
+                      one.status &&
+                      one.status !== "working" && (
+                        <StatusMark
+                          kind="person"
+                          status={one.status}
+                          label={t(`team.status.${one.status}`)}
+                        />
+                      )
+                    )}
                     <span className="min-w-0 flex-1 truncate">{one.doing}</span>
                     <span className="max-w-24 truncate text-xs text-muted-foreground">
                       {one.name}

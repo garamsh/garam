@@ -20,6 +20,8 @@ import {
   SettingsIcon,
   Trash2Icon,
   ArchiveIcon,
+  BotIcon,
+  StoreIcon,
   UserIcon,
   ZapIcon,
 } from "lucide-react";
@@ -636,6 +638,12 @@ function Screens({ core }: { core: Core }) {
   // A task's page is read in its space's Cowork.
   const openCowork = (space: string, page: string, comment?: string) =>
     enter(coworkOf(space), { drill: true, opening: { id: page, comment } });
+  // The organization's bots, where one of them is offered to it: a list
+  // under Teams, which no menu row opens.
+  const openOrgBots = () => {
+    enter(screenOf("teams", orgId));
+    chooseTeamsPart("bots");
+  };
   // Ctrl+K lists the screens and what they can do.
   const [commandsOpen, setCommandsOpen] = useState(false);
   // How the open Cowork page shows its pages another way.
@@ -801,6 +809,24 @@ function Screens({ core }: { core: Core }) {
         run: () => enter(screenOf(menu, orgId)),
       };
     }),
+    ...(org
+      ? [
+          {
+            key: "org:bots",
+            label: t("orgBots.command"),
+            group: "go" as const,
+            icon: <BotIcon />,
+            run: openOrgBots,
+          },
+        ]
+      : []),
+    {
+      key: "go:store",
+      label: t("menu.store"),
+      group: "go",
+      icon: <StoreIcon />,
+      run: () => enter(screenOf("store")),
+    },
     ...(
       [
         ["home", "cowork.home", <HouseIcon />],
@@ -923,10 +949,6 @@ function Screens({ core }: { core: Core }) {
                       yoursPartial={yoursPartial}
                       unread={unread}
                       search={() => setCommandsOpen(true)}
-                      store={
-                        signedIn ? () => enter(screenOf("store")) : undefined
-                      }
-                      storeCurrent={active === "store"}
                       settings={() => enter(screenOf("settings"))}
                       settingsCurrent={active === "settings"}
                       account={
@@ -944,6 +966,7 @@ function Screens({ core }: { core: Core }) {
                                 person={person}
                                 signIn={() => setSigningIn(true)}
                                 signOut={signOut}
+                                store={() => enter(screenOf("store"))}
                               />
                             )}
                         </>
@@ -1248,6 +1271,7 @@ function Screens({ core }: { core: Core }) {
                         role={role?.role ?? ""}
                         section={adminSection}
                         show={setAdminSection}
+                        orgBots={openOrgBots}
                         changed={readOrganizations}
                       />
                     ) : (

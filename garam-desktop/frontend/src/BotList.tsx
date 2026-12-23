@@ -1,3 +1,5 @@
+import { BotsEmpty } from "@garam/design/bots/empty";
+import { ScreenHead } from "@garam/design/components/screen-head";
 import { Button } from "@garam/design/ui/button";
 
 import { declaredAI, useAIWords } from "./botAI";
@@ -57,17 +59,16 @@ export function BotList({
         {notice}
         {/* The title and its count stay; one line and the button
             sit in the middle (ADR-0398). */}
-        <div className="flex min-h-0 flex-1 flex-col gap-6 px-4 py-7 sm:px-10">
-          <div className="flex items-center gap-3">
-            <h1 className="screen-title">{t("menu.mybots")}</h1>
-            <span className="mt-1.5 text-muted-foreground">0</span>
-          </div>
-          <div className="flex flex-1 flex-col items-center justify-center gap-4">
-            <p className="text-sm text-muted-foreground">{t("botList.none")}</p>
-            <Button variant="outline" onClick={newBot}>
-              {t("chat.newBot")}
-            </Button>
-          </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-6 px-4 pb-7.5 md:px-10 md:pt-7.5">
+          <ScreenHead title={t("menu.mybots")} count={0} />
+          <BotsEmpty
+            line={t("botList.none")}
+            action={
+              <Button variant="outline" size="lg" onClick={newBot}>
+                {t("chat.newBot")}
+              </Button>
+            }
+          />
         </div>
       </>
     );
@@ -78,7 +79,8 @@ export function BotList({
       id: bot.name,
       name: names(bot.name),
       avatar: bot.name,
-      word: t(`state.${kind}`),
+      // A list of every bot says which are on, not which wait.
+      word: t(kind === "ready" ? "botList.online" : `state.${kind}`),
       dot: <Dot kind={kind} />,
       ai: words(declaredAI(bot)),
       note: left.has(bot.name) ? t("botList.left") : undefined,

@@ -1,6 +1,12 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 
 // The column's menu.
+// The Store has no button in the column; Ctrl+K opens it, signed in or not.
+export function toStore(name = "Store") {
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  fireEvent.click(screen.getByRole("option", { name }));
+}
+
 export const spaceMenu = () => screen.getByRole("navigation", { name: "Menu" });
 
 // Opens a menu from its row in the column; a row
@@ -13,14 +19,19 @@ export function toMenu(name: string) {
   if (row.getAttribute("aria-current") !== "page") fireEvent.click(row);
 }
 
-// Goes to the list of teams, or from it to the organization's bots.
+// Goes to the list of teams, or to the organization's bots.
 export async function toTeamsList(kind: "Teams" | "Bots") {
+  if (kind === "Bots") {
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    fireEvent.click(
+      await screen.findByRole("option", { name: "Organization bots" }),
+    );
+    return;
+  }
   await screen.findByRole("heading", { name: /^Teams/ });
   fireEvent.mouseDown(await screen.findByRole("tab", { name: "List" }), {
     button: 0,
   });
-  if (kind === "Teams") return;
-  fireEvent.click(await screen.findByRole("button", { name: "All bots" }));
 }
 
 // Goes from the list of teams to the people, through a person's row.

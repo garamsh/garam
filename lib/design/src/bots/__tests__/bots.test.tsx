@@ -78,7 +78,7 @@ test("a narrow screen leaves the AI to the profile and gives a name two lines", 
     screen.getByRole("columnheader", { name: "bots.ai" }),
     screen.getByRole("cell", { name: "one" }),
   ]) {
-    expect(cell.classList).toContain("max-sm:hidden");
+    expect(cell.classList).toContain("max-md:hidden");
   }
   expect(screen.getByTitle("loa").classList).toContain("line-clamp-2");
 });

@@ -12,9 +12,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
+import { ScreenAction, ScreenHead } from "../components/screen-head";
 import { useHeld, useHeldScroll } from "../hooks/use-held";
 import { type Kind, KindChoice, ofKind } from "./kinds";
-import { useT } from "./env";
+import { useEnv, useT } from "./env";
 import type { Team, TeamsPort } from "./port";
 import { TeamDashboard } from "./dashboard";
 import { ActionButton } from "./denied";
@@ -56,7 +57,7 @@ export function TeamsScreen({
   // The list of the people or of the bots, where one is shown.
   children: React.ReactNode;
 }) {
-  const t = useT();
+  const { t, menu } = useEnv();
   const work = useTeams(port, org);
   const [own, setOwn] = useHeld<string | undefined>(
     { org, screen: "teams", id: "open" },
@@ -120,7 +121,10 @@ export function TeamsScreen({
   };
   const view = part === "dashboard" ? "dashboard" : "list";
   const views = (
-    <TabsList aria-label={t("team.view")} className="max-sm:w-full">
+    <TabsList
+      aria-label={t("team.view")}
+      className="max-md:order-2 max-md:mx-4 max-md:mt-4 max-md:h-10! max-md:basis-full"
+    >
       <TabsTrigger value="dashboard">{t("team.view.dashboard")}</TabsTrigger>
       <TabsTrigger value="list">{t("team.view.list")}</TabsTrigger>
     </TabsList>
@@ -174,41 +178,45 @@ export function TeamsScreen({
     <Tabs
       {...tabs}
       ref={scrolled}
-      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-7 sm:px-10"
+      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-7.5 max-md:gap-4 md:px-10 md:pt-7.5"
     >
       {panels(
         <>
           {!team && (
-            <header className="flex flex-wrap items-center gap-3">
-              <h1 className="screen-title flex flex-1 items-baseline gap-3">
-                {t("menu.teams")}
-                {teams.length > 0 && (
-                  <span className="text-sm font-normal text-muted-foreground">
-                    {work.tree.top.length}
-                  </span>
-                )}
-              </h1>
+            <ScreenHead
+              title={t("menu.teams")}
+              count={work.teams && work.tree.top.length}
+              lead={menu}
+            >
               {teams.length > FINDS && (
                 <Input
                   type="search"
-                  className="w-48"
+                  className="w-48 max-md:order-3 max-md:mx-4 max-md:mt-4 max-md:basis-full"
                   value={find}
                   onChange={(event) => setFind(event.target.value)}
                   placeholder={t("team.find")}
                   aria-label={t("team.find")}
                 />
               )}
-              <span className="max-sm:order-last max-sm:w-full">{views}</span>
-              {work.teams && (
-                <ActionButton
-                  variant="outline"
-                  allowed={work.may("create")}
-                  onClick={() => setChange({ kind: "create", parent: "" })}
-                >
-                  {t("team.create.new")}
-                </ActionButton>
-              )}
-            </header>
+              {views}
+              {work.teams &&
+                (work.may("create") ? (
+                  <ScreenAction
+                    onClick={() => setChange({ kind: "create", parent: "" })}
+                  >
+                    {t("team.create.new")}
+                  </ScreenAction>
+                ) : (
+                  <ActionButton
+                    variant="outline"
+                    size="lg"
+                    allowed={false}
+                    onClick={() => {}}
+                  >
+                    {t("team.create.new")}
+                  </ActionButton>
+                ))}
+            </ScreenHead>
           )}
           {work.failure && (
             <div className="flex flex-wrap items-center gap-3">
@@ -236,7 +244,6 @@ export function TeamsScreen({
             <>
               {/* The people and bots no team holds. */}
               <Unassigned work={work} show={showMember} />
-              {part === "teams" && <Bots show={show} />}
             </>
           ) : team ? (
             <TeamPage
@@ -274,7 +281,6 @@ export function TeamsScreen({
                 />
               )}
               {!wanted && <Unassigned work={work} show={showMember} />}
-              {part === "teams" && <Bots show={show} />}
             </>
           )}
           {change && (
@@ -290,23 +296,6 @@ export function TeamsScreen({
         </>,
       )}
     </Tabs>
-  );
-}
-
-// The way from the list of teams to the organization's bots, in a team
-// or not: a bot is offered to the organization there, and no other
-// screen does that. People are invited and given roles under Admin.
-function Bots({ show }: { show: (part: TeamsPart) => void }) {
-  const t = useT();
-  return (
-    <Button
-      variant="link"
-      size="sm"
-      className="self-start px-0 text-muted-foreground"
-      onClick={() => show("bots")}
-    >
-      {t("team.all.bots")}
-    </Button>
   );
 }
 

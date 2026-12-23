@@ -89,6 +89,7 @@ test("Admin opens its sections from its menu and its cards, Products among them"
       role="admin"
       section="overview"
       show={show}
+      orgBots={() => {}}
       changed={() => {}}
     />,
   );

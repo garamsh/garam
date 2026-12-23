@@ -40,8 +40,6 @@ export function SpaceMenu({
   action,
   search,
   account,
-  store,
-  storeCurrent,
   settings,
   settingsCurrent,
 }: {
@@ -76,9 +74,6 @@ export function SpaceMenu({
   action?: React.ReactNode;
   search: () => void;
   account: React.ReactNode;
-  // Absent where there is no account to order with.
-  store?: () => void;
-  storeCurrent: boolean;
   settings: () => void;
   settingsCurrent: boolean;
 }) {
@@ -153,7 +148,6 @@ export function SpaceMenu({
           org ? items.filter((item) => !UPPER.includes(item)).map(row) : []
         }
         account={account}
-        store={store && { onSelect: store, current: storeCurrent }}
         settings={
           <button
             type="button"

@@ -395,6 +395,9 @@ Responsibility documents:
   browser, a phone or a desktop through the `screen` tools, who
   watches, takes over and stops it, and what each placement needs;
   not yet built
+- [shared-screens.md](./shared-screens.md) — the screens the desktop
+  and the web console both draw: one drawing in `lib/design`, a port and
+  words from each app, and which screens are shared; built in part
 
 ADRs:
 
@@ -2988,3 +2991,6 @@ ADRs:
   — a declaration may carry a `displayName`, shown to people in place of
   the bot's `name` wherever garam shows it, by which nothing is found or
   decided; adds to 0398; accepted
+- [0402](./adr/0402-a-screen-the-desktop-and-the-web-both-have-is-drawn-once-in-lib-design-and-each-app-gives-it-a-port-and-its-words.md)
+  — a screen both the desktop and the web have is drawn once in
+  `lib/design`, and each app gives it a port and its words; accepted

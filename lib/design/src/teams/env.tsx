@@ -1,0 +1,39 @@
+import { createContext, type ReactNode, useContext } from "react";
+
+import type { Team } from "./port";
+import type { Word } from "./words";
+
+// What the Teams screen asks of the app that mounts it besides its port:
+// its words, how it says a failed call, and each bot's saved look. The
+// app gives the same object across draws.
+export interface TeamsEnv {
+  t: (word: Word, values?: Record<string, string>) => string;
+  why: (error: unknown) => string;
+  // The saved look of each bot, by ID; a bot nobody decorated is absent.
+  looks: ReadonlyMap<string, string>;
+  // What a bot's character is picked from where nobody decorated it, its
+  // ID where an app leaves this out.
+  seed?: (bot: { id: string; name: string }) => string;
+  // Opens what a team may do in the organization, where an app has that.
+  access?: (team: Team) => void;
+}
+
+const EnvContext = createContext<TeamsEnv | null>(null);
+
+export function TeamsProvider({
+  env,
+  children,
+}: {
+  env: TeamsEnv;
+  children: ReactNode;
+}) {
+  return <EnvContext.Provider value={env}>{children}</EnvContext.Provider>;
+}
+
+export function useEnv(): TeamsEnv {
+  const env = useContext(EnvContext);
+  if (!env) throw new Error("a Teams screen outside TeamsProvider");
+  return env;
+}
+
+export const useT = () => useEnv().t;

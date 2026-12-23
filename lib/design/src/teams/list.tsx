@@ -1,12 +1,14 @@
-import { Button } from "@garam/design/ui/button";
+import { Button } from "../ui/button";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 
-import { useT } from "./i18n";
-import type { TeamChange } from "./TeamDialog";
-import { Faces } from "./TeamFaces";
-import { TeamMenu } from "./TeamMenu";
-import { rollOf, type Team } from "./teams";
-import type { Teamwork } from "./useTeams";
+import { openMore } from "./context-menu";
+import { useT } from "./env";
+import type { TeamChange } from "./dialog";
+import { Faces } from "./faces";
+import { TeamMenu } from "./menu";
+import type { Team } from "./port";
+import { rollOf } from "./tree";
+import type { Teamwork } from "./use-teams";
 
 const LIST_FACES = 3;
 // A tree this small starts with its top level open; a bigger one, which
@@ -14,8 +16,9 @@ const LIST_FACES = 3;
 const OPEN_ALL = 20;
 // The indent of each level, as far as the list draws one.
 const INDENT = ["", "pl-6", "pl-12", "pl-18", "pl-24"];
+// On a phone the members give up width first, so a team keeps its name.
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_minmax(0,16rem)_auto] items-center gap-4 px-2";
+  "grid grid-cols-[minmax(0,1fr)_minmax(0,9.5rem)_auto] items-center gap-4 px-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_auto]";
 
 // The teams as a tree. `flat` lists just the ones given, as a search
 // finds them.
@@ -64,7 +67,11 @@ export function TeamList({
         {rows.map(({ team, depth, folds }) => {
           const roll = rollOf(work.tree.within(team), work.members);
           return (
-            <li key={team.id} className={`${COLUMNS} min-h-14 border-t`}>
+            <li
+              key={team.id}
+              onContextMenu={openMore}
+              className={`${COLUMNS} min-h-14 border-t`}
+            >
               <div
                 className={`flex min-w-0 items-center gap-1 ${INDENT[Math.min(depth, INDENT.length - 1)]}`}
               >
@@ -85,14 +92,24 @@ export function TeamList({
                     )}
                   </Button>
                 )}
-                <button
-                  type="button"
-                  data-team={team.id}
-                  className="min-w-0 truncate text-left text-sm font-semibold hover:underline"
-                  onClick={() => open(team)}
-                >
-                  {team.name}
-                </button>
+                <span className="flex min-w-0 flex-col">
+                  <button
+                    type="button"
+                    data-team={team.id}
+                    className="truncate text-left text-sm font-semibold hover:underline rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    onClick={() => open(team)}
+                  >
+                    {team.name}
+                  </button>
+                  {!!team.tags?.length && (
+                    <span
+                      className="truncate text-xs text-muted-foreground"
+                      title={team.tags.join(", ")}
+                    >
+                      {team.tags.join(", ")}
+                    </span>
+                  )}
+                </span>
               </div>
               {roll.state === "read" ? (
                 <Faces work={work} members={roll.members} most={LIST_FACES} />
@@ -101,7 +118,7 @@ export function TeamList({
                   {t(`team.members.${roll.state}`)}
                 </span>
               )}
-              <TeamMenu team={team} ask={ask} />
+              <TeamMenu team={team} work={work} ask={ask} />
             </li>
           );
         })}

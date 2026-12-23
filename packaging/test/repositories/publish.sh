@@ -1,7 +1,8 @@
 #!/bin/sh
 # Runs tooling/repo-publish.sh in an Ubuntu container against a release
 # storage that is a directory: the S3 client is a stand-in that copies
-# into it, and a local server answers the public reads. It releases
+# into it, and a local server answers the public reads, or 525 as many
+# times as /tmp/fault says. It releases
 # 0.1.0-dev.1, then 0.1.0-dev.2 and 0.1.0-rc.1, with a run stopped
 # partway, a listing altered in the storage and a package of another
 # key, and leaves the storage as it was after the first release in
@@ -37,7 +38,28 @@ STUB
 chmod +x /bin-stub/aws
 export PATH="/bin-stub:$PATH"
 
-python3 -m http.server --bind 127.0.0.1 --directory /storage 8000 >/dev/null 2>&1 &
+cat >/bin-stub/serve.py <<'STUB'
+import functools
+import http.server
+import pathlib
+
+FAULT = pathlib.Path("/tmp/fault")
+
+
+class Storage(http.server.SimpleHTTPRequestHandler):
+    def send_head(self):
+        left = int(FAULT.read_text()) if FAULT.exists() else 0
+        if left > 0:
+            FAULT.write_text(str(left - 1))
+            self.send_error(525)
+            return None
+        return super().send_head()
+
+
+handler = functools.partial(Storage, directory="/storage")
+http.server.ThreadingHTTPServer(("127.0.0.1", 8000), handler).serve_forever()
+STUB
+python3 /bin-stub/serve.py >/dev/null 2>&1 &
 until curl -s -o /dev/null http://127.0.0.1:8000/; do sleep 0.2; done
 
 export RELEASES_ENDPOINT=http://unused RELEASES_BUCKET=releases RELEASES_PUBLIC=http://127.0.0.1:8000
@@ -103,6 +125,17 @@ for f in rpm/garam.repo arch/x86_64/garam.files arch/x86_64/garam.files.sig; do
 	grep -qx "$RELEASES_PUBLIC/garam/$f" /tmp/purge || fail "$f is not to be purged"
 done
 cp -a /storage /out/first
+
+# One server error is asked again and the run goes on. One that lasts
+# stops the run before anything is uploaded.
+echo 1 >/tmp/fault
+publish 0.1.0-dev.1 2>/tmp/log || fail "one 525 stopped the run: $(cat /tmp/log)"
+grep -q 'answered 525, asking again' /tmp/log || fail 'the 525 was not asked again'
+echo 1000 >/tmp/fault
+publish 0.1.0-dev.1 2>/tmp/log && fail 'a storage that only answers 525 was published to'
+grep -q 'answered 525$' /tmp/log || fail "refused for another reason: $(cat /tmp/log)"
+test ! -s /tmp/uploads || fail 'something was uploaded beside the refusal'
+rm /tmp/fault
 
 # A run stopped before apt's InRelease leaves the listing as it was and
 # every file it names in place.

@@ -45,6 +45,8 @@ die() {
 	exit 1
 }
 
+. "$(dirname "$0")/release-read.sh"
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT INT TERM
 chmod 700 "$work"
@@ -66,7 +68,7 @@ signed_by_us() {
 # none and stops on any other answer, so that an outage is never read as
 # an empty repository.
 get() {
-	status=$(curl --silent --show-error --output "$2" --write-out '%{http_code}' "$RELEASES_PUBLIC/$1?t=$stamp")
+	read_public "$2" "$RELEASES_PUBLIC/$1?t=$stamp"
 	case $status in
 	200) return 0 ;;
 	404) return 1 ;;
@@ -75,7 +77,7 @@ get() {
 }
 
 published() {
-	status=$(curl --silent --show-error --head --output /dev/null --write-out '%{http_code}' "$RELEASES_PUBLIC/$1?t=$stamp")
+	read_public /dev/null "$RELEASES_PUBLIC/$1?t=$stamp" --head
 	case $status in
 	200) return 0 ;;
 	404) return 1 ;;

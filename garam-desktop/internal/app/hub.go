@@ -273,7 +273,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if parts.Daemon != nil {
 		local = parts.Daemon
 	}
-	apps, broker := appsOf(platform2, registered, gateway, local, parts.TokenServices, parts.PersonalRemovals)
+	apps, broker := appsOf(platform2, registered, gateway, local, participants, parts.TokenServices, parts.PersonalRemovals)
 	toolOptions := []bottool.Option{
 		bottool.WithAutomations(automationTasks{messages: kept, automations: automations}),
 		bottool.WithApplications(applicationAsks{

@@ -2987,4 +2987,4 @@ ADRs:
 - [0401](./adr/0401-a-personal-bots-record-holds-a-display-name-which-is-what-people-read-as-the-bots-name-and-decides-nothing.md)
   — a declaration may carry a `displayName`, shown to people in place of
   the bot's `name` wherever garam shows it, by which nothing is found or
-  decided; adds to 0398; accepted, not built
+  decided; adds to 0398; accepted

@@ -144,6 +144,7 @@ export function PageView({
   footer,
   moreExtra,
   restrictable,
+  shareable = true,
   shareNote,
   sharesUnread,
   comments: door,
@@ -188,6 +189,8 @@ export function PageView({
   moreExtra?: MoreItem[];
   // False where the app cannot narrow who a page reaches.
   restrictable?: boolean;
+  // False where this kind of page is shared with nobody.
+  shareable?: boolean;
   // What the app says sharing does, in the Share dialog.
   shareNote?: string;
   // Present where the page's grants could not be read; see ShareDialog.
@@ -504,7 +507,7 @@ export function PageView({
         chatButton={comments?.bubbleRef}
         // Unread grants say nothing of whom the page reaches.
         shareLabel={sharesUnread ? "" : shareSummary(t, access)}
-        openShare={() => setSharing(true)}
+        openShare={shareable ? () => setSharing(true) : undefined}
         shareButton={shareButton}
         more={more}
         canTrash={!readOnly}

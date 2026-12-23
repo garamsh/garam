@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"sync"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/egress"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
@@ -27,7 +29,7 @@ type appPlatform interface {
 // PC's personal bots are known to it. account.RegisteredBots is it.
 type botIdentity interface {
 	ExchangeForBot(ctx context.Context, bot string, proofJWK json.RawMessage, audience string, scope []string) (account.BotToken, error)
-	DeclarePersonalBot(ctx context.Context, name string) (string, error)
+	DeclarePersonalBot(ctx context.Context, name, typed string) (string, error)
 	PersonalBots(ctx context.Context) ([]account.PersonalBot, error)
 	PersonalBotRecords(ctx context.Context) ([]account.PersonalBot, error)
 	ReadsNoPC() bool
@@ -42,13 +44,20 @@ type localBots interface {
 
 var _ localBots = (*place.Client)(nil)
 
+// typedNames reads the names the person gave the bots of this PC, which
+// the hub keeps by the ID the place knows a bot by. participant.Service
+// is it.
+type typedNames interface {
+	List(ctx context.Context) ([]participant.Participant, error)
+}
+
 // appsOf is the binder of the bots' app connections and the gateway's
 // token broker (ADR-0346), both nil where the PC runs no gateway or has
 // no account to read the connections and ask for the tokens with. The
 // services are the connections the broker exchanges for itself
 // (ADR-0372) and are bound to every bot of the PC, the personal ones
 // too.
-func appsOf(platform registeredbot.Platform, registered registeredbot.Service, gateway *egress.Gateway, bots localBots, services map[string]tokenbroker.Service, removed *PersonalRemovals) (*tokenbroker.Binder, *tokenbroker.Broker) {
+func appsOf(platform registeredbot.Platform, registered registeredbot.Service, gateway *egress.Gateway, bots localBots, names typedNames, services map[string]tokenbroker.Service, removed *PersonalRemovals) (*tokenbroker.Binder, *tokenbroker.Broker) {
 	p, ok := platform.(appPlatform)
 	if !ok || gateway == nil {
 		return nil, nil
@@ -59,7 +68,7 @@ func appsOf(platform registeredbot.Platform, registered registeredbot.Service, g
 	if identity, ok := platform.(botIdentity); ok && len(services) > 0 {
 		config.Delegation = delegation{account: identity}
 		if bots != nil {
-			options = append(options, tokenbroker.WithPersonalBots(personalBots{bots: bots, registered: registered, account: identity, log: config.Log, removed: removed}))
+			options = append(options, tokenbroker.WithPersonalBots(personalBots{bots: bots, typed: names, sent: &sync.Map{}, registered: registered, account: identity, log: config.Log, removed: removed}))
 		}
 	}
 	binder := tokenbroker.NewBinder(registered, garam, gateway, options...)
@@ -89,7 +98,12 @@ func (d delegation) Exchange(ctx context.Context, bot string, proofJWK json.RawM
 // made, each by the GRN garam holds it by: the bot's name is the
 // personal bot's, so garam's record is the only one.
 type personalBots struct {
-	bots       localBots
+	bots  localBots
+	typed typedNames
+	// sent are the display names Declare has sent for records that had
+	// another, each sent once while the app runs: a garam that keeps none
+	// answers every record without one.
+	sent       *sync.Map
 	registered registeredbot.Service
 	account    botIdentity
 	log        *slog.Logger
@@ -136,9 +150,10 @@ func (p personalBots) held(ctx context.Context) (map[string]account.PersonalBot,
 }
 
 // Declare has garam hold each personal bot it holds none for on this
-// PC, and names this PC on a record that names none, unless garam is
-// one that reads no PC. One bot that cannot be declared leaves the
-// others declared; the error names each.
+// PC, names this PC on a record that names none, unless garam is one
+// that reads no PC, and declares again a record whose display name is
+// not the one the person gave the bot. One bot that cannot be declared
+// leaves the others declared; the error names each.
 func (p personalBots) Declare(ctx context.Context) error {
 	names, err := p.names(ctx)
 	if err != nil {
@@ -148,17 +163,57 @@ func (p personalBots) Declare(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	typed, err := p.typedByID(ctx)
+	if err != nil {
+		return err
+	}
 	var failed []error
 	for _, name := range names {
 		record, ok := held[name]
-		if record.PC != "" || (ok && p.account.ReadsNoPC()) || p.removed.holds(name) {
+		if (ok && record.PC == "" && p.account.ReadsNoPC()) || p.removed.holds(name) {
 			continue
 		}
-		if _, err := p.account.DeclarePersonalBot(ctx, name); err != nil {
+		shown := account.DisplayName(typed[name])
+		renamed := record.PC != "" && record.DisplayName != shown
+		if record.PC != "" && !renamed {
+			continue
+		}
+		key := [2]string{record.GRN, shown}
+		if _, done := p.sent.Load(key); renamed && done {
+			continue
+		}
+		if _, err := p.account.DeclarePersonalBot(ctx, name, typed[name]); err != nil {
 			failed = append(failed, fmt.Errorf("declare the personal bot %q: %w", name, err))
+		} else if renamed {
+			p.sent.Store(key, true)
 		}
 	}
 	return errors.Join(failed...)
+}
+
+// typedByID reads the names the person gave the bots, by the ID of each.
+func (p personalBots) typedByID(ctx context.Context) (map[string]string, error) {
+	all, err := p.typed.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	typed := make(map[string]string, len(all))
+	for _, one := range all {
+		typed[one.ID] = one.Name
+	}
+	return typed, nil
+}
+
+// declare has garam hold the personal bot name, with the name the person
+// gave it as what people read, and answers its GRN. Where that name is
+// not read, nothing is declared: a declaration without it would remove
+// the one garam holds.
+func (p personalBots) declare(ctx context.Context, name string) (string, error) {
+	typed, err := p.typedByID(ctx)
+	if err != nil {
+		return "", err
+	}
+	return p.account.DeclarePersonalBot(ctx, name, typed[name])
 }
 
 // PersonalBots reads the personal bots garam holds a GRN for, and

@@ -4292,14 +4292,14 @@ type ContactReceiver struct {
 	// Id The team's address, with `team` alone.
 	Id *string `json:"id,omitempty"`
 
-	// Kind `team` is the team `id` names, itself or one above it. `organization` is the organization's owners and administrators, and also a team above that the caller may not read, which nothing tells apart.
+	// Kind `team` is the team `id` names, itself or one above it as the caller reads the teams, which is one its `path` names. `organization` is the organization's owners and administrators, and also any other team above: one the caller may not read, and one it may read that stands above such a team. Nothing tells these apart.
 	Kind ContactReceiverKind `json:"kind"`
 
 	// Name The team's name, with `team` alone.
 	Name *string `json:"name,omitempty"`
 }
 
-// ContactReceiverKind `team` is the team `id` names, itself or one above it. `organization` is the organization's owners and administrators, and also a team above that the caller may not read, which nothing tells apart.
+// ContactReceiverKind `team` is the team `id` names, itself or one above it as the caller reads the teams, which is one its `path` names. `organization` is the organization's owners and administrators, and also any other team above: one the caller may not read, and one it may read that stands above such a team. Nothing tells these apart.
 type ContactReceiverKind string
 
 // ContactSearch defines model for ContactSearch.
@@ -11835,7 +11835,7 @@ type ClientInterface interface {
 
 	// ListContacts List the caller's own contacts. Requires the `member` role, or is a bot of the organization's.
 	//
-	// What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it.
+	// What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it. The caller's own teams are those of them it may see it is in: another makes no member `own` and no team near, and a caller who may see none of its own is answered as one in no team.
 	//
 	// At most 30 of each are answered. Whom the caller exchanged mail or tasks with in the last 30 days comes first, the latest first; then the team above, those beneath, those beside; then by name.
 	//
@@ -14665,7 +14665,7 @@ type ClientInterface interface {
 
 	// SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
-	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14674,7 +14674,7 @@ type ClientInterface interface {
 
 	// SendRegisteredBotMail Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
-	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14757,7 +14757,7 @@ type ClientInterface interface {
 	//
 	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
 	//
-	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A seat the caller may not read is 404, as one that is not there, and as every seat at a garam of before. 403 is for a seat the caller may read and may not write to. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14768,7 +14768,7 @@ type ClientInterface interface {
 	//
 	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
 	//
-	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A seat the caller may not read is 404, as one that is not there, and as every seat at a garam of before. 403 is for a seat the caller may read and may not write to. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -17824,7 +17824,7 @@ func (c *Client) PutConnectionAllowList(ctx context.Context, org Org, connection
 
 // ListContacts List the caller's own contacts. Requires the `member` role, or is a bot of the organization's.
 //
-// What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it.
+// What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it. The caller's own teams are those of them it may see it is in: another makes no member `own` and no team near, and a caller who may see none of its own is answered as one in no team.
 //
 // At most 30 of each are answered. Whom the caller exchanged mail or tasks with in the last 30 days comes first, the latest first; then the team above, those beneath, those beside; then by name.
 //
@@ -23961,7 +23961,7 @@ func (c *Client) ListRegisteredBotMail(ctx context.Context, org Org, registeredB
 
 // SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 //
-// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 //
 // Takes any type of body and a specified content type.
 //
@@ -23980,7 +23980,7 @@ func (c *Client) SendRegisteredBotMailWithBody(ctx context.Context, org Org, reg
 
 // SendRegisteredBotMail Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 //
-// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24153,7 +24153,7 @@ func (c *Client) SearchOrg(ctx context.Context, org Org, params *SearchOrgParams
 //
 // A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
 //
-// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A seat the caller may not read is 404, as one that is not there, and as every seat at a garam of before. 403 is for a seat the caller may read and may not write to. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 //
 // Takes any type of body and a specified content type.
 //
@@ -24174,7 +24174,7 @@ func (c *Client) SendSeatMailWithBody(ctx context.Context, org Org, seatSlug Sea
 //
 // A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
 //
-// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A seat the caller may not read is 404, as one that is not there, and as every seat at a garam of before. 403 is for a seat the caller may read and may not write to. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -45848,7 +45848,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListContactsWithResponse List the caller's own contacts. Requires the `member` role, or is a bot of the organization's.
 	//
-	// What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it.
+	// What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it. The caller's own teams are those of them it may see it is in: another makes no member `own` and no team near, and a caller who may see none of its own is answered as one in no team.
 	//
 	// At most 30 of each are answered. Whom the caller exchanged mail or tasks with in the last 30 days comes first, the latest first; then the team above, those beneath, those beside; then by name.
 	//
@@ -48970,7 +48970,7 @@ type ClientWithResponsesInterface interface {
 
 	// SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
-	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -48979,7 +48979,7 @@ type ClientWithResponsesInterface interface {
 
 	// SendRegisteredBotMailWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
-	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49066,7 +49066,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
 	//
-	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A seat the caller may not read is 404, as one that is not there, and as every seat at a garam of before. 403 is for a seat the caller may read and may not write to. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49077,7 +49077,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
 	//
-	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A seat the caller may not read is 404, as one that is not there, and as every seat at a garam of before. 403 is for a seat the caller may read and may not write to. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -79303,7 +79303,7 @@ func (c *ClientWithResponses) PutConnectionAllowListWithResponse(ctx context.Con
 
 // ListContactsWithResponse List the caller's own contacts. Requires the `member` role, or is a bot of the organization's.
 //
-// What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it.
+// What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it. The caller's own teams are those of them it may see it is in: another makes no member `own` and no team near, and a caller who may see none of its own is answered as one in no team.
 //
 // At most 30 of each are answered. Whom the caller exchanged mail or tasks with in the last 30 days comes first, the latest first; then the team above, those beneath, those beside; then by name.
 //
@@ -84420,7 +84420,7 @@ func (c *ClientWithResponses) ListRegisteredBotMailWithResponse(ctx context.Cont
 
 // SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 //
-// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -84435,7 +84435,7 @@ func (c *ClientWithResponses) SendRegisteredBotMailWithBodyWithResponse(ctx cont
 
 // SendRegisteredBotMailWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 //
-// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -84576,7 +84576,7 @@ func (c *ClientWithResponses) SearchOrgWithResponse(ctx context.Context, org Org
 //
 // A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
 //
-// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A seat the caller may not read is 404, as one that is not there, and as every seat at a garam of before. 403 is for a seat the caller may read and may not write to. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -84593,7 +84593,7 @@ func (c *ClientWithResponses) SendSeatMailWithBodyWithResponse(ctx context.Conte
 //
 // A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
 //
-// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A seat the caller may not read is 404, as one that is not there, and as every seat at a garam of before. 403 is for a seat the caller may read and may not write to. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

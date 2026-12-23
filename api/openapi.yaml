@@ -1793,7 +1793,10 @@ paths:
         last 30 days. Teams at the top stand beside each other, and a
         caller in no team is answered those at the top. A team under one
         the caller may not read is at the top for that caller, as
-        `Group.parent` has it.
+        `Group.parent` has it. The caller's own teams are those of them it
+        may see it is in: another makes no member `own` and no team near,
+        and a caller who may see none of its own is answered as one in no
+        team.
 
 
         At most 30 of each are answered. Whom the caller exchanged mail
@@ -2002,11 +2005,13 @@ paths:
         A person is authorized by `iam:bot.read` on the bot in the seat,
         and a bot by that and by `iam:message.send` on it. A member's bot
         is authorized together with that member. On a seat with no bot in
-        it `iam:bot.read` is asked on the organization. A seat the caller
-        may not read is 404, as one that is not there, and as every seat
-        at a garam of before. 403 is for a seat the caller may read and
-        may not write to. 409 is where the bot takes no mail, and 400
-        `message.self` a bot that mails its own seat.
+        it `iam:bot.read` is asked on the organization. A caller refused
+        any of these is answered 404, as at a seat that is not there and
+        at a garam of before, since the seat is not among its contacts
+        either. 403 says nothing of the seat: the caller is not of the
+        organization, or its token does not carry the action. 409 is where
+        the bot takes no mail, and 400 `message.self` a bot that mails its
+        own seat.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/seat'
@@ -4209,7 +4214,11 @@ paths:
         organization. A bot of the organization mails another with its own
         credential, authorized as `iam:message.send`, and one that mails
         itself is refused 400 `message.self`; the mail starts nothing at the
-        bot that receives it (ADR-0389).
+        bot that receives it (ADR-0389). A bot that may not mail this one,
+        or may not read it by `iam:bot.read`, is answered 404 as where there
+        is none, and 403 only where its token does not carry
+        `iam:message.send` (garam-server ADR-0409). A garam of before
+        answers 403 for the first.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -15160,10 +15169,12 @@ components:
         kind:
           type: string
           description: >-
-            `team` is the team `id` names, itself or one above it.
+            `team` is the team `id` names, itself or one above it as the
+            caller reads the teams, which is one its `path` names.
             `organization` is the organization's owners and
-            administrators, and also a team above that the caller may not
-            read, which nothing tells apart.
+            administrators, and also any other team above: one the caller
+            may not read, and one it may read that stands above such a
+            team. Nothing tells these apart.
           enum: [team, organization]
           x-enum-varnames: [ContactReceiverTeam, ContactReceiverOrganization]
         id:

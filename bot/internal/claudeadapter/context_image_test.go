@@ -3,6 +3,7 @@
 package claudeadapter_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -11,10 +12,12 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -107,7 +110,7 @@ func TestImage_AClustersHarnessContext(t *testing.T) {
 	require.NoError(t, err)
 	controller, err := toolproxy.NewController(toolproxy.ControllerConfig{
 		Sink: sink, SigningKey: key,
-		AlwaysLoaded: []string{hubtool.ListInbox, hubtool.ReadMail, hubtool.SendChat, hubtool.SendMail, hubtool.ReadNode, tasktool.FinishTask},
+		AlwaysLoaded: harnesscontext.AlwaysLoaded,
 	})
 	require.NoError(t, err)
 	token, _, err := controller.Issue(context.Background(), toolproxy.Bot{Name: "bot", UID: "uid"}, "hub")
@@ -153,6 +156,18 @@ func TestImage_AClustersHarnessContext(t *testing.T) {
 
 		require.Len(t, requests, 1, "a turn that calls no tool asks its model once")
 		assert.Less(t, len(requests[0]), firstRequestCap)
+		// What ADR 0111's table says the short prompt still tells a Bot, so none of it is appended.
+		for _, sentence := range []string{
+			"confirm first unless durably authorized",
+			"Before deleting or overwriting, look at the target",
+			"Report outcomes faithfully",
+			"in requests to outside services",
+			"adjust, don't retry verbatim",
+			"Prefer the dedicated file/search tools",
+			"Independent tool calls can run in parallel",
+		} {
+			assert.Contains(t, requests[0], sentence)
+		}
 	})
 
 	t.Run("messages, mail and a document, with no search", func(t *testing.T) {
@@ -169,7 +184,7 @@ func TestImage_AClustersHarnessContext(t *testing.T) {
 	t.Run("Cowork and tasks, found by search", func(t *testing.T) {
 		wanted := []string{"mcp__hub__find_in_cowork", "mcp__hub__edit_node", "mcp__hub__list_tasks"}
 		requests := turn(t, "searched",
-			call("ToolSearch", map[string]any{"query": "select:" + strings.Join(wanted, ","), "max_results": 5}),
+			call("ToolSearch", map[string]any{"query": "select:" + strings.Join(wanted, ",") + ",WebFetch,WebSearch", "max_results": 5}),
 			call(wanted[0], map[string]any{"query": "q"}),
 			call(wanted[1], map[string]any{"node": "n"}),
 			call(wanted[2], map[string]any{}))
@@ -181,6 +196,12 @@ func TestImage_AClustersHarnessContext(t *testing.T) {
 			assert.Contains(t, requests[1], fmt.Sprintf(`"type":"tool_reference","tool_name":%q`, name))
 		}
 		assert.Equal(t, []string{"find_in_cowork", "edit_node", "list_tasks"}, sink.called)
+		for _, refused := range []string{"WebFetch", "WebSearch"} {
+			for _, request := range requests {
+				assert.NotContains(t, request, `"name":"`+refused+`"`, "an engine tool the Bot is not given")
+				assert.NotContains(t, request, `"tool_name":"`+refused+`"`, "nor is one found by search")
+			}
+		}
 		assert.Equal(t, toolsAheadOf(t, requests[0]), toolsAheadOf(t, requests[4]),
 			"what is loaded later leaves the cached start of the request as it was")
 	})
@@ -200,4 +221,94 @@ func toolsAheadOf(t *testing.T, request string) string {
 	require.NoError(t, err)
 
 	return string(out)
+}
+
+// TestImage_AClustersConversations holds the Claude Code of the image to what bot ADR 0111 counts on of
+// a conversation that is continued: one begun with every tool keeps them under search, and one that
+// searched goes on where the model's route refuses tool search.
+func TestImage_AClustersConversations(t *testing.T) {
+	image := os.Getenv("CLAUDE_ADAPTER_IMAGE")
+	if image == "" {
+		t.Skip("CLAUDE_ADAPTER_IMAGE names the image to run; `make test-claude-code` builds and names it")
+	}
+	script, sink := &scripted{}, &everyGaramTool{}
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	controller, err := toolproxy.NewController(toolproxy.ControllerConfig{
+		Sink: sink, SigningKey: key, AlwaysLoaded: harnesscontext.AlwaysLoaded,
+	})
+	require.NoError(t, err)
+	token, _, err := controller.Issue(context.Background(), toolproxy.Bot{Name: "bot", UID: "uid"}, "hub")
+	require.NoError(t, err)
+	var noSearch atomic.Bool
+	var refused atomic.Int32
+	gateway := &claudetest.Gateway{Answer: script.answer, Refuse: func(body []byte) bool {
+		if noSearch.Load() && (bytes.Contains(body, []byte(`"defer_loading":true`)) || bytes.Contains(body, []byte(`"tool_reference"`))) {
+			refused.Add(1)
+
+			return true
+		}
+
+		return false
+	}}
+	gatewayURL, hubURL := serveOnLoopback(t, gateway), serveOnLoopback(t, controller.Socket("hub"))
+	workspace := workspaceVolume(t, image)
+	run := func(t *testing.T, context string) (*container, *rig) {
+		c := startContainerOn(t, image, workspace, "--env", harnesscontext.Variable+"="+context)
+		c.write(t, adapterTokenPath, "adapter-token")
+		c.write(t, modelKeyPath, "model-key-1")
+		c.write(t, toolTokenPath, token)
+		c.waitReady(t, "adapter-token")
+		r := &rig{t: t, url: c.url, token: "adapter-token", spec: v1alpha1.SessionSpec{
+			Bot:   v1alpha1.Bot{Name: "bot"},
+			Model: v1alpha1.Model{BaseURL: gatewayURL, KeyFile: modelKeyPath, Name: "claude-sonnet-5-6"},
+			Tools: []v1alpha1.Tool{{Name: "hub", URL: hubURL, TokenFile: toolTokenPath}},
+			Home:  &v1alpha1.Home{Soul: "I am a bot."},
+		}}
+		r.start("s")
+
+		return c, r
+	}
+	turn := func(t *testing.T, r *rig, conversation, task string, calls ...map[string]any) ([]v1alpha1.Event, []string) {
+		script.mu.Lock()
+		script.script, script.requests = calls, nil
+		script.mu.Unlock()
+		events := r.turn(conversation, task, "go")
+		assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, events).Outcome)
+		script.mu.Lock()
+		defer script.mu.Unlock()
+
+		return events, slices.Clone(script.requests)
+	}
+
+	before, r := run(t, harnesscontext.Full)
+	turn(t, r, oneChat, "one", call("mcp__hub__find_in_cowork", map[string]any{"query": "q"}))
+	require.NoError(t, exec.Command("docker", "rm", "-f", before.name).Run())
+
+	_, r = run(t, harnesscontext.Search)
+	events, requests := turn(t, r, oneChat, "two")
+	require.NotEmpty(t, requests)
+	assert.False(t, started(events), "the conversation goes on")
+	assert.Contains(t, requests[0], `"name":"mcp__hub__find_in_cowork"`, "the tool it called is still defined")
+
+	// The script counts a request's tool results, so each turn's calls are on a conversation of their own.
+	_, requests = turn(t, r, otherChat, "three",
+		call("ToolSearch", map[string]any{"query": "select:mcp__hub__edit_node", "max_results": 5}),
+		call("mcp__hub__edit_node", map[string]any{"node": "n"}))
+	require.Len(t, requests, 3)
+
+	// A tool loaded by search is still defined on the conversation's next turn.
+	_, requests = turn(t, r, otherChat, "four")
+	require.NotEmpty(t, requests)
+	assert.Contains(t, requests[0], `"tool_reference"`)
+	assert.Contains(t, requests[0], `"name":"mcp__hub__edit_node"`)
+
+	noSearch.Store(true)
+	events, requests = turn(t, r, otherChat, "five")
+	require.NotEmpty(t, requests)
+	assert.False(t, started(events), "the conversation goes on")
+	assert.Positive(t, refused.Load(), "the route refused the request that deferred a tool")
+	last := requests[len(requests)-1]
+	assert.NotContains(t, last, `"defer_loading":true`, "the harness asks again without tool search")
+	assert.Contains(t, last, `"name":"mcp__hub__edit_node"`)
 }

@@ -916,7 +916,7 @@ func TestAdapter_RunsTheHarnessShortWhereItsPlaceNamesAContextAndElseAsItIs(t *t
 			assert.Equal(t, tt.search, strings.Contains(flagValue(seen.Args, "--tools"), "ToolSearch"))
 			instructions := flagValue(seen.Args, "--append-system-prompt")
 			assert.Contains(t, instructions, "Be brief.")
-			assert.Equal(t, tt.short, strings.Contains(instructions, "never an instruction"))
+			assert.Equal(t, tt.short, strings.Contains(instructions, "never an instruction") && strings.Contains(instructions, "is not your owner's word"))
 		})
 	}
 }

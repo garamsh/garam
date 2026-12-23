@@ -16,10 +16,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/garamsh/garam/bot/api/hubtool"
-	"github.com/garamsh/garam/bot/api/tasktool"
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 
 	"github.com/garamsh/garam/bot/operator/internal/bottasks"
@@ -81,14 +80,6 @@ func (h hubBots) Bot(ctx context.Context, bot toolproxy.Bot) (bottasks.Bot, bool
 	}, true, nil
 }
 
-// alwaysLoadedTools are the tools a harness that searches for its tools is sent with every request
-// all the same (bot ADR 0111): what reads and answers a message, mail or Cowork node, and what ends a
-// task. The others are loaded once the model asks for them.
-var alwaysLoadedTools = []string{
-	hubtool.ListInbox, hubtool.ReadMail, hubtool.SendChat, hubtool.SendMail, hubtool.ReadNode,
-	tasktool.FinishTask,
-}
-
 // taskTools is the connector's controller-mode tools: what interface 7 answers of them, and the surface
 // the tool proxy relays to. Its fields are bound by connectGaram before anything is served, and while
 // they are not, as with garam off, it serves no Bot.
@@ -114,7 +105,7 @@ func (t *taskTools) bind(cfg bottasks.Config, log *slog.Logger) error {
 	}
 	controller, err := toolproxy.NewController(toolproxy.ControllerConfig{
 		Sink: service, SigningKey: key, TokenLife: toolTokenLife, Warming: toolWarming, Now: cfg.Now, Log: log,
-		AlwaysLoaded: alwaysLoadedTools,
+		AlwaysLoaded: harnesscontext.AlwaysLoaded,
 	})
 	if err != nil {
 		return err

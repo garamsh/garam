@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -186,13 +187,34 @@ type container struct {
 // its token directory and its data volume writable by that user and nothing else.
 func startContainer(t *testing.T, image string, options ...string) *container {
 	t.Helper()
+
+	return startContainerOn(t, image, []string{"--tmpfs", "/workspace:uid=65532,gid=65532,mode=0755"}, options...)
+}
+
+// workspaceVolume is the mount of a volume of the test's own at /workspace, which outlives a container
+// as a workspace's data volume does.
+func workspaceVolume(t *testing.T, image string) []string {
+	t.Helper()
+	name := fmt.Sprintf("claude-adapter-test-%d", time.Now().UnixNano())
+	// Registered before the containers', so it is removed after them.
+	t.Cleanup(func() { _ = exec.Command("docker", "volume", "rm", "-f", name).Run() })
+	mount := []string{"-v", name + ":/workspace"}
+	args := append([]string{"run", "--rm", "--user", "0", "--entrypoint", "chown"}, mount...)
+	out, err := exec.Command("docker", append(args, image, "65532:65532", "/workspace")...).CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	return mount
+}
+
+// startContainerOn is startContainer with workspace as the mount at /workspace.
+func startContainerOn(t *testing.T, image string, workspace []string, options ...string) *container {
+	t.Helper()
 	c := &container{name: fmt.Sprintf("claude-adapter-test-%d", time.Now().UnixNano())}
 	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", c.name).Run() })
 	args := append([]string{"run", "-d", "--name", c.name,
 		"--network", "host",
 		"--tmpfs", "/run/garam-bot:uid=65532,gid=65532,mode=0700",
-		"--tmpfs", "/workspace:uid=65532,gid=65532,mode=0755",
-		"--cap-drop", "ALL", "--security-opt", "no-new-privileges"}, options...)
+		"--cap-drop", "ALL", "--security-opt", "no-new-privileges"}, slices.Concat(workspace, options)...)
 	out, err := exec.Command("docker", append(args, image)...).CombinedOutput()
 	require.NoError(t, err, string(out))
 	c.url = fmt.Sprintf("http://127.0.0.1:%d", v1alpha1.Port)

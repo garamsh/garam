@@ -63,7 +63,7 @@ func digest(s string) string {
 // loopback names alone, which the workspace reaches directly and the proxy cannot (the adapter's own
 // listener for its harness is one). No other name is in it, since a name the workspace reaches
 // directly it cannot reach at all.
-func specOf(image string, class Class, place Place, caps workspace.Capabilities) workspace.Spec {
+func specOf(image, harness string, class Class, place Place, caps workspace.Capabilities) workspace.Spec {
 	spec := workspace.Spec{
 		Image:     image,
 		Resources: class.Resources,
@@ -71,7 +71,8 @@ func specOf(image string, class Class, place Place, caps workspace.Capabilities)
 		Egress:    slices.Clone(place.Egress),
 	}
 	env := map[string]string{}
-	if place.HarnessContext != "" {
+	// Another harness reads no context, so its workspace is not replaced for one.
+	if place.HarnessContext != "" && harness == harnesscontext.Harness {
 		env[harnesscontext.Variable] = place.HarnessContext
 	}
 	if caps.GatewayHosts && place.GatewayProxyURL != "" {

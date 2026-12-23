@@ -63,6 +63,9 @@ type Gateway struct {
 	// Answer, where set, gives the content blocks that answer a request in place of the scripted text,
 	// from the request's whole body. Set it before the gateway serves.
 	Answer func(body []byte) []map[string]any
+	// Refuse, where set, answers a request 400 where it says so of the request's body, as a route does
+	// that takes no request of that shape. Set it before the gateway serves.
+	Refuse func(body []byte) bool
 
 	route struct {
 		sync.Mutex
@@ -130,6 +133,12 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.Unmarshal(body, &req); err != nil || len(req.Messages) == 0 {
 		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if g.Refuse != nil && g.Refuse(body) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]any{"type": "error", "error": map[string]any{"type": "invalid_request_error", "message": "Provider returned error"}})
 		return
 	}
 	signature, refused := g.thinking()

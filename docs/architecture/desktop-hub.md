@@ -1193,6 +1193,10 @@ signs.
   keeps the name the PC signed in with, to be shown to the owner and to
   decide nothing
   ([ADR-0400](./adr/0400-a-personal-bots-record-answers-the-name-its-pc-signed-in-with-which-is-shown-and-decides-nothing.md)).
+- **Decided, not built:** a declaration carries the name the person
+  typed for the bot as `displayName`, again when it is renamed, and
+  garam shows that wherever it would show the ID, deciding nothing by it
+  ([ADR-0401](./adr/0401-a-personal-bots-record-holds-a-display-name-which-is-what-people-read-as-the-bots-name-and-decides-nothing.md)).
 - **Decided, not built:** a personal bot's token for garam's own routes
   names the errand it is for (ADR-0398 decision 13).
 - Three switches stop a bot: its owner, this PC's session, and the one

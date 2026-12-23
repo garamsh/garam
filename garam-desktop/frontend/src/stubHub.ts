@@ -17,6 +17,8 @@ export const stubHub: HubCore = {
   },
   conversationEvents: async () => [],
   conversations: async () => [],
+  setChat: async () => {},
+  deleteChat: async () => ({ keptBy: "" }),
   waiting: async () => [],
   conversationBetween: async () => [],
   send: async () => {},

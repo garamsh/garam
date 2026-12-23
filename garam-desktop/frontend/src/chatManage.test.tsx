@@ -1,0 +1,209 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { Chat } from "./Chat";
+import type { HubCore, Participant } from "./hub";
+import { ListingState, type Core } from "./place";
+import { stubCore } from "./stubCore";
+import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
+import {
+  State,
+  TaskState,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
+import { Kind as MessageKind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
+
+afterEach(cleanup);
+
+const who = (id: string, kind: Participant["kind"], name: string) => ({
+  id,
+  kind,
+  name,
+  role: "",
+  look: "",
+});
+
+const chatWith = (
+  id: string,
+  over: { name?: string; archived?: boolean } = {},
+) => ({
+  with: id,
+  unread: 0,
+  name: "",
+  archived: false,
+  ...over,
+  last: {
+    id: `last-${id}`,
+    kind: MessageKind.KindChat,
+    sender: "owner",
+    recipient: id,
+    group: "",
+    body: "Hello",
+    repliedTo: "",
+    sentAt: "2026-12-11T10:00:00Z",
+    state: State.StateSent,
+    task: TaskState.$zero,
+  },
+});
+
+const listed = (...names: string[]) => ({
+  state: ListingState.ListingRead,
+  bots: names.map((name) => ({
+    name,
+    owner: "",
+    revision: "1",
+    role: "",
+    harness: "claude-code",
+    model: "",
+    stopped: false,
+    stopping: false,
+    activity: { finished: [] },
+  })),
+  detail: "",
+  user: "",
+  daemonOlder: false,
+});
+
+function show(
+  over: Partial<Core & HubCore>,
+  chats: ReturnType<typeof chatWith>[],
+  live: string[] = ["ada", "bo"],
+) {
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={stubCore({
+        participants: async () => [
+          who("ada", Kind.KindBot, "Ada"),
+          who("bo", Kind.KindBot, "Bo"),
+          who("owner", Kind.KindPerson, "Sam"),
+        ],
+        conversations: async () => chats,
+        listBots: async () => listed(...live) as never,
+        ...over,
+      })}
+    />,
+  );
+}
+
+const menuOf = async (name: string, item: string) => {
+  fireEvent.contextMenu(
+    (
+      await screen.findByRole("button", {
+        name: `Manage the chat with ${name}`,
+      })
+    ).closest("li")!,
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+};
+
+test("renames a chat from the row's menu", async () => {
+  const setChat = vi.fn(async () => {});
+  show({ setChat }, [chatWith("ada")]);
+
+  await menuOf("Ada", "Rename");
+  const field = screen.getByRole("textbox", { name: "Chat name" });
+  fireEvent.change(field, { target: { value: " Release notes " } });
+  fireEvent.submit(field);
+
+  await waitFor(() =>
+    expect(setChat).toHaveBeenCalledWith("ada", { name: "Release notes" }),
+  );
+});
+
+test("lists an archived chat only in the archive", async () => {
+  show({}, [chatWith("ada"), chatWith("bo", { archived: true })]);
+
+  const list = await screen.findByRole("list", { name: "Chats" });
+  expect(within(list).queryByText("Bo")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+
+  const archive = screen.getByRole("list", { name: "Archived" });
+  expect(within(archive).getByText("Bo")).toBeDefined();
+  expect(within(archive).queryByText("Ada")).toBeNull();
+});
+
+test("archives the chats picked at once", async () => {
+  const setChat = vi.fn(async () => {});
+  show({ setChat }, [chatWith("ada"), chatWith("bo")]);
+
+  await menuOf("Ada", "Select");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Bo" }));
+  expect(screen.getByRole("status").textContent).toBe("2 selected");
+  fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+
+  await waitFor(() => expect(setChat).toHaveBeenCalledTimes(2));
+  expect(setChat).toHaveBeenCalledWith("bo", { archived: true });
+});
+
+test("asks once before a chat is deleted, and takes it off the list", async () => {
+  const deleteChat = vi.fn(async () => ({ keptBy: "" }));
+  show({ deleteChat }, [chatWith("ada"), chatWith("bo")]);
+
+  await menuOf("Bo", "Delete");
+  const dialog = screen.getByRole("alertdialog");
+  expect(dialog.textContent).toContain("The bot’s memory and documents stay.");
+  expect(deleteChat).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(deleteChat).toHaveBeenCalledWith("bo");
+  expect(
+    within(screen.getByRole("list", { name: "Chats" })).queryByText("Bo"),
+  ).toBeNull();
+});
+
+test("says what did not go and goes on with it when asked again", async () => {
+  const deleteChat = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("The service is not running."))
+    .mockResolvedValue({ keptBy: "" });
+  show({ deleteChat }, [chatWith("ada")]);
+
+  await menuOf("Ada", "Delete");
+  const dialog = screen.getByRole("alertdialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+  expect((await within(dialog).findByRole("alert")).textContent).toContain(
+    "The service is not running.",
+  );
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(deleteChat).toHaveBeenCalledTimes(2);
+});
+
+test("says where an engine keeps its record of a deleted chat", async () => {
+  show({ deleteChat: async () => ({ keptBy: "codex" }) }, [chatWith("ada")]);
+
+  await menuOf("Ada", "Delete");
+  const dialog = screen.getByRole("alertdialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+  expect(
+    await within(dialog).findByText(/codex still keeps its record/),
+  ).toBeDefined();
+  fireEvent.click(within(dialog).getByRole("button", { name: "OK" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+});
+
+test("reads a deleted bot's chat and offers nothing to write it with", async () => {
+  show({}, [chatWith("bo")], ["ada"]);
+
+  const list = await screen.findByRole("list", { name: "Chats" });
+  expect(within(list).getByText("Deleted bot")).toBeDefined();
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Bo" }),
+  ).toBeDefined();
+  expect(screen.queryByRole("textbox")).toBeNull();
+});

@@ -728,3 +728,38 @@ test("starts again a workspace stopped for a full disk, as for its network use",
 
   expect(startWorkspace).toHaveBeenCalledWith("acme", "d-7");
 });
+
+test("deletes the bot's chat with it unless unticked", async () => {
+  const core = fake(busy);
+  const deleteChat = vi.fn(async () => ({ keptBy: "" }));
+  const setChat = vi.fn(async () => {});
+  await openBot({ ...core, deleteChat, setChat });
+  await choose("Delete…");
+
+  expect(
+    screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Delete the chat too",
+    }).checked,
+  ).toBe(true);
+  await press("Delete reviewer");
+
+  expect(deleteChat).toHaveBeenCalledWith("reviewer");
+  expect(setChat).not.toHaveBeenCalled();
+  expect(core.deleteBot).toHaveBeenCalledTimes(1);
+});
+
+test("archives the chat of a deleted bot where it is kept", async () => {
+  const core = fake(busy);
+  const deleteChat = vi.fn(async () => ({ keptBy: "" }));
+  const setChat = vi.fn(async () => {});
+  await openBot({ ...core, deleteChat, setChat });
+  await choose("Delete…");
+
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: "Delete the chat too" }),
+  );
+  await press("Delete reviewer");
+
+  expect(setChat).toHaveBeenCalledWith("reviewer", { archived: true });
+  expect(deleteChat).not.toHaveBeenCalled();
+});

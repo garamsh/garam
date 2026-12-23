@@ -74,6 +74,7 @@ export function Conversation({
   notice,
   files: attaches = true,
   cluster = false,
+  gone = false,
   tasks,
 }: {
   core: HubCore;
@@ -104,6 +105,8 @@ export function Conversation({
   files?: boolean;
   // The other is a bot on a cluster, whose tasks the hub does not hold.
   cluster?: boolean;
+  // The other is deleted: the chat is read and nothing is written.
+  gone?: boolean;
   // How tasks are made from and drawn in the chat, where the app keeps
   // them.
   tasks?: ChatTasksProps;
@@ -353,95 +356,97 @@ export function Conversation({
           <div ref={end} />
         </div>
       </div>
-      <div className="px-6 pt-2 pb-5">
-        <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
-          {notice}
-          {sendFailure && (
-            <p role="alert" className="text-xs text-danger">
-              {sendFailure}
-            </p>
-          )}
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              send();
-            }}
-          >
-            <MessageBox
-              autoFocus
-              aria-label={t("conversation.messageTo", { name: other.name })}
-              placeholder={t("conversation.messageTo", { name: other.name })}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              send={{
-                label: t("conversation.send"),
-                title: t("conversation.send"),
-                disabled: sending || !sendable,
+      {!gone && (
+        <div className="px-6 pt-2 pb-5">
+          <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
+            {notice}
+            {sendFailure && (
+              <p role="alert" className="text-xs text-danger">
+                {sendFailure}
+              </p>
+            )}
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                send();
               }}
-              note={ai}
-              above={
-                files.length > 0 && (
-                  <ul
-                    aria-label={t("conversation.files")}
-                    className="flex flex-wrap gap-1.5 px-1"
-                  >
-                    {files.map((file, index) => (
-                      <li
-                        key={`${file.name}/${index}`}
-                        className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs"
-                      >
-                        <span className="max-w-40 truncate">{file.name}</span>
-                        <button
-                          type="button"
-                          aria-label={t("conversation.detach", {
-                            name: file.name,
-                          })}
-                          onClick={() =>
-                            setFiles((now) =>
-                              now.filter((_, at) => at !== index),
-                            )
-                          }
-                          className="flex size-5 items-center justify-center rounded-sm hover:bg-background"
-                        >
-                          <XIcon aria-hidden className="size-3" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )
-              }
-              start={
-                attaches && (
-                  <>
-                    <input
-                      ref={picker}
-                      type="file"
-                      multiple
-                      hidden
-                      aria-label={t("conversation.attach")}
-                      onChange={(event) => {
-                        const chosen = [...(event.target.files ?? [])];
-                        event.target.value = "";
-                        setFiles((now) => [...now, ...chosen]);
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("conversation.attach")}
-                      title={t("conversation.attach")}
-                      onClick={() => picker.current?.click()}
+            >
+              <MessageBox
+                autoFocus
+                aria-label={t("conversation.messageTo", { name: other.name })}
+                placeholder={t("conversation.messageTo", { name: other.name })}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                send={{
+                  label: t("conversation.send"),
+                  title: t("conversation.send"),
+                  disabled: sending || !sendable,
+                }}
+                note={ai}
+                above={
+                  files.length > 0 && (
+                    <ul
+                      aria-label={t("conversation.files")}
+                      className="flex flex-wrap gap-1.5 px-1"
                     >
-                      <PaperclipIcon aria-hidden />
-                    </Button>
-                  </>
-                )
-              }
-            />
-          </form>
+                      {files.map((file, index) => (
+                        <li
+                          key={`${file.name}/${index}`}
+                          className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs"
+                        >
+                          <span className="max-w-40 truncate">{file.name}</span>
+                          <button
+                            type="button"
+                            aria-label={t("conversation.detach", {
+                              name: file.name,
+                            })}
+                            onClick={() =>
+                              setFiles((now) =>
+                                now.filter((_, at) => at !== index),
+                              )
+                            }
+                            className="flex size-5 items-center justify-center rounded-sm hover:bg-background"
+                          >
+                            <XIcon aria-hidden className="size-3" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                }
+                start={
+                  attaches && (
+                    <>
+                      <input
+                        ref={picker}
+                        type="file"
+                        multiple
+                        hidden
+                        aria-label={t("conversation.attach")}
+                        onChange={(event) => {
+                          const chosen = [...(event.target.files ?? [])];
+                          event.target.value = "";
+                          setFiles((now) => [...now, ...chosen]);
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("conversation.attach")}
+                        title={t("conversation.attach")}
+                        onClick={() => picker.current?.click()}
+                      >
+                        <PaperclipIcon aria-hidden />
+                      </Button>
+                    </>
+                  )
+                }
+              />
+            </form>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

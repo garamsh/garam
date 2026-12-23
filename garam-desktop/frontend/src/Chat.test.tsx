@@ -116,14 +116,28 @@ const entry = (over: Partial<Entry>): Entry => ({
   ...over,
 });
 
-const hubOf = (over: Partial<Core>) =>
-  stubCore({
+// The place lists every bot among the participants, as it does each one
+// that is not deleted, unless a test says what it lists.
+const hubOf = (over: Partial<Core>) => {
+  const participants = over.participants ?? (async () => [ada, owner]);
+  return stubCore({
     ...stubHub,
     ...stubOrganization,
     ...stubRegisteredBots,
-    participants: async () => [ada, owner],
+    listBots: async () => ({
+      state: ListingState.ListingRead,
+      bots: (await participants())
+        .filter((one) => one.kind === Kind.KindBot)
+        // Of which nothing is reported, so no row says how it stands.
+        .map((one) => ({ ...placeBot(one.id, false), available: undefined })),
+      detail: "",
+      user: "",
+      daemonOlder: false,
+    }),
     ...over,
+    participants,
   });
+};
 
 // What the owner has said with each of the bots, the latest first.
 const said = (...ids: string[]) =>
@@ -132,6 +146,8 @@ const said = (...ids: string[]) =>
       ? ids.map((id) => ({
           with: id,
           unread: 0,
+          name: "",
+          archived: false,
           last: entry({
             id: `last-${id}`,
             sender: id,
@@ -707,6 +723,8 @@ test("lists only the bots the owner runs, and no person", async () => {
           {
             with: "org:acme",
             unread: 0,
+            name: "",
+            archived: false,
             last: {
               id: "x1",
               kind: MessageKind.KindChat,
@@ -743,7 +761,10 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
         ...two,
         listBots: async () => ({
           state: ListingState.ListingRead,
-          bots: [placeBot("bo", true)],
+          bots: [
+            { ...placeBot("ada", false), available: undefined },
+            placeBot("bo", true),
+          ],
           detail: "",
           user: "",
           daemonOlder: false,
@@ -754,12 +775,12 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
   fireEvent.change(await screen.findByLabelText("Message to Ada"), {
     target: { value: "For Ada" },
   });
-  // The place lists no Ada, so nothing is said of how it stands.
+  // The place reports nothing of Ada, so nothing is said of how it stands.
   expect(within(await head("Ada")).queryByRole("img")).toBeNull();
 
   fireEvent.click(
     within(screen.getByRole("list", { name: "Chats" })).getByRole("button", {
-      name: /Bo/,
+      name: /^(?!Manage).*Bo/,
     }),
   );
 
@@ -1908,7 +1929,7 @@ test("opens this PC's chat after a moment, without marking it read", async () =>
   expect(markChatRead).not.toHaveBeenCalled();
 
   const list = screen.getByRole("list", { name: "Chats" });
-  fireEvent.click(within(list).getByRole("button", { name: /Ada/ }));
+  fireEvent.click(within(list).getByRole("button", { name: /^Ada/ }));
   await waitFor(() => expect(markChatRead).toHaveBeenCalled());
 });
 

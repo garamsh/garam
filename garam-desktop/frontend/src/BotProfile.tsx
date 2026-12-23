@@ -1,3 +1,4 @@
+import { useStars } from "./stars";
 import { Button } from "@garam/design/ui/button";
 import { useHeldScroll } from "@garam/design/hooks/use-held";
 import { CpuIcon, MessageSquareIcon, ServerIcon, XIcon } from "lucide-react";
@@ -223,6 +224,7 @@ export function BotProfile({
   const format = useFormat();
   const words = useAIWords(core);
   const byPc = useByPc();
+  const stars = useStars();
   const registrations = usePolled(core.registrations);
   const [asking, setAsking] = useState<
     "pause" | "stop-now" | "restart" | "delete"
@@ -405,7 +407,15 @@ export function BotProfile({
         <DeleteDialog
           bot={bot}
           now={now}
-          remove={async () => {
+          remove={async (withChat) => {
+            // The chat goes first, while the bot is there to stop and
+            // to forget what it keeps of it (ADR-0413). One kept is
+            // archived, to be read only.
+            if (withChat) {
+              await core.deleteChat(name);
+              if (stars.starred("chat", name))
+                stars.toggle({ kind: "chat", id: name, name });
+            } else await core.setChat(name, { archived: true });
             const answer = await core.deleteBot(name);
             if (answer.deleted) changed();
             return !answer.afterCurrentUnsupported;

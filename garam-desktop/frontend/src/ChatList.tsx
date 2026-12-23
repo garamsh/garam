@@ -1,4 +1,11 @@
 import {
+  ArchiveFilter,
+  ChatSelectionBar,
+  DeleteChatDialog,
+  ManagedChatRow,
+  RenameChatDialog,
+} from "@garam/design/chat/manage";
+import {
   type BotStatus,
   StatusFace,
 } from "@garam/design/components/status-mark";
@@ -6,6 +13,7 @@ import { UnreadDot } from "@garam/design/components/unread-dot";
 
 import { useState } from "react";
 
+import { CHAT_NAME, type ChatManage } from "./chatManage";
 import { ChatWhose, type Whose } from "./ChatWhose";
 import { StarMark, useFavorites } from "./favorites";
 import type { Participant } from "./hub";
@@ -22,15 +30,23 @@ import { sentWhen } from "./sentWhen";
 export interface ChatRow extends Whose {
   at?: string;
   status?: BotStatus;
+  // The bot's own name, and the one the person gave the chat.
+  own?: string;
+  named?: string;
+  // The bot is deleted, and its chat is read only.
+  gone?: boolean;
 }
 
 // The chats the owner has, one for each bot it runs: the starred first,
 // then the others the latest first. A row is the face with its status,
 // the name, when it was last said and whose it is, with a dot where
-// something is unread.
+// something is unread. Its menu names, archives and deletes the chat,
+// and the archived ones are listed in their place while asked for.
 export function ChatList({
   chats,
+  archived,
   everyone,
+  manage,
   unread,
   rows,
   open,
@@ -40,6 +56,9 @@ export function ChatList({
 }: {
   // Those with a chat, in the order shown.
   chats: Participant[];
+  // The archived chats, in the order shown.
+  archived: Participant[];
+  manage: ChatManage;
   // Everyone the owner can chat with, a starred one with no chat yet
   // among them.
   everyone: Participant[];
@@ -57,7 +76,18 @@ export function ChatList({
 }) {
   const t = useT();
   const format = useFormat();
-  const [favorites] = useFavorites("chat", everyone);
+  const [stars] = useFavorites("chat", everyone);
+  const favorites = stars.filter(
+    (one) => !archived.some((other) => other.id === one.id),
+  );
+  const [inArchive, setInArchive] = useState(false);
+  // The chats picked, while picking.
+  const [picked, setPicked] = useState<ReadonlySet<string>>();
+  const [naming, setNaming] = useState<Participant>();
+  const [removing, setRemoving] = useState<Participant[]>();
+  const [failure, setFailure] = useState<string>();
+  // With nothing archived there is no archive to be in.
+  const archive = inArchive && archived.length > 0;
   const [chosen, setChosen] = useState<string>();
   // A chat that opens, or is asked for, outside the chosen organization
   // brings every organization back, so its row is listed.
@@ -68,13 +98,22 @@ export function ChatList({
       setChosen(undefined);
   }
   // With nothing to list, the fold under the menu stays closed.
-  if (!reading && chats.length === 0 && favorites.length === 0) return null;
-  const listed = [
-    ...favorites,
-    ...chats.filter(
-      (one) => !favorites.some((favorite) => favorite.id === one.id),
-    ),
-  ];
+  if (
+    !reading &&
+    chats.length === 0 &&
+    favorites.length === 0 &&
+    archived.length === 0 &&
+    !removing
+  )
+    return null;
+  const listed = archive
+    ? archived
+    : [
+        ...favorites,
+        ...chats.filter(
+          (one) => !favorites.some((favorite) => favorite.id === one.id),
+        ),
+      ];
   // The organizations the listed chats are of, with what is unread in
   // each.
   const orgs = new Map<string, { id: string; name: string; yours: number }>();
@@ -102,15 +141,50 @@ export function ChatList({
       sum + (ofChosen(one) || one.id === open ? 0 : (unread.get(one.id) ?? 0)),
     0,
   );
-  const starred = favorites.filter(ofChosen);
-  const others = listed.slice(favorites.length).filter(ofChosen);
+  const starred = archive ? [] : favorites.filter(ofChosen);
+  const others = listed.slice(archive ? 0 : favorites.length).filter(ofChosen);
+  const marked = [...starred, ...others].filter((one) => picked?.has(one.id));
+  const stopPicking = () => setPicked(undefined);
+  const flip = (id: string) =>
+    setPicked((was) => {
+      const next = new Set(was);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const archiveThese = (ones: Participant[]) => {
+    setFailure(undefined);
+    void manage.archive(ones, !archive).then(setFailure);
+    stopPicking();
+  };
   const list = (label: string, shown: Participant[], star = false) => (
     <ul aria-label={label} className="flex flex-col">
       {shown.map((one) => {
         const count = one.id === open ? 0 : (unread.get(one.id) ?? 0);
         const row = rows.get(one.id) ?? {};
         return (
-          <li key={one.id}>
+          <ManagedChatRow
+            key={one.id}
+            name={one.name}
+            words={{
+              more: (name) => t("chat.manage", { name }),
+              rename: t("chat.rename"),
+              archive: t("chat.archive"),
+              unarchive: t("chat.unarchive"),
+              select: t("chat.select"),
+              remove: t("chat.delete"),
+            }}
+            archived={archive}
+            selection={
+              picked && {
+                picked: picked.has(one.id),
+                toggle: () => flip(one.id),
+              }
+            }
+            rename={() => setNaming(one)}
+            archive={() => archiveThese([one])}
+            remove={() => setRemoving([one])}
+            select={() => flip(one.id)}
+          >
             <button
               type="button"
               aria-current={one.id === open || undefined}
@@ -139,11 +213,11 @@ export function ChatList({
                   )}
                 </span>
                 <span className="flex items-center gap-1 text-caption font-normal text-muted-foreground">
-                  <ChatWhose whose={row} />
+                  {row.gone ? t("chat.gone") : <ChatWhose whose={row} />}
                 </span>
               </span>
             </button>
-          </li>
+          </ManagedChatRow>
         );
       })}
     </ul>
@@ -167,6 +241,27 @@ export function ChatList({
             />
           </div>
         )}
+        {picked && (
+          <ChatSelectionBar
+            count={marked.length}
+            words={{
+              count: (count) => t("chat.picked", { count }),
+              archive: t("chat.archive"),
+              unarchive: t("chat.unarchive"),
+              remove: t("chat.delete"),
+              cancel: t("chat.cancel"),
+            }}
+            archived={archive}
+            archive={() => archiveThese(marked)}
+            remove={() => setRemoving(marked)}
+            cancel={stopPicking}
+          />
+        )}
+        {failure && (
+          <p role="alert" className="px-2 py-1 text-xs text-danger">
+            {failure}
+          </p>
+        )}
         {reading && <RowsLoading />}
         {starred.length > 0 && (
           <>
@@ -179,8 +274,68 @@ export function ChatList({
             )}
           </>
         )}
-        {list(t("chat.chats"), others)}
+        {list(archive ? t("chat.archived") : t("chat.chats"), others)}
+        {archived.length > 0 && (
+          <div className="flex px-2 py-1">
+            <ArchiveFilter
+              label={t("chat.archived")}
+              on={archive}
+              toggle={() => {
+                setInArchive(!archive);
+                stopPicking();
+              }}
+            />
+          </div>
+        )}
       </nav>
+      {naming && (
+        <RenameChatDialog
+          words={{
+            title: t("chat.rename"),
+            field: t("chat.name"),
+            save: t("chat.save"),
+            cancel: t("chat.cancel"),
+          }}
+          name={rows.get(naming.id)?.named ?? ""}
+          placeholder={rows.get(naming.id)?.own ?? naming.name}
+          maxLength={CHAT_NAME}
+          save={(name) => manage.rename(naming, name)}
+          close={() => setNaming(undefined)}
+        />
+      )}
+      {removing && (
+        <DeleteChatDialog
+          words={{
+            title:
+              removing.length === 1
+                ? t("chat.deleteTitle", { name: removing[0].name })
+                : t("chat.deleteTitleMany", { count: removing.length }),
+            line: t("chat.deleteLine"),
+            action: t("chat.delete"),
+            working: t("chat.deleting"),
+            cancel: t("chat.cancel"),
+            done: t("chat.ok"),
+          }}
+          confirm={async () => {
+            const came = await manage.remove(removing);
+            stopPicking();
+            // Confirming again goes on with what did not go.
+            if (came.left.length > 0) {
+              setRemoving(came.left);
+              return {
+                failure:
+                  came.left.length > 1
+                    ? t("chat.deleteSomeFailed", { count: came.left.length })
+                    : t("chat.deleteFailed", { reason: came.failure ?? "" }),
+              };
+            }
+            return came.keptBy
+              ? { note: t("chat.deleteKept", { engine: came.keptBy }) }
+              : undefined;
+          }}
+          close={() => setRemoving(undefined)}
+        />
+      )}
     </InColumn>
   );
 }

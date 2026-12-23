@@ -342,6 +342,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "delete.working": "지우는 중…",
   "delete.body":
     "{name}은(는) 작업이 끝나면 지침과 기억과 함께 이 PC에서 사라집니다.",
+  "delete.withChat": "대화도 함께 지우기",
   "delete.tooOld":
     "데몬이 오래되어 작업이 끝나기를 기다리지 못해 {name}을(를) 그대로 두었습니다.",
 };

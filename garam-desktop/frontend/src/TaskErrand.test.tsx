@@ -15,6 +15,7 @@ import {
   type Participant,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 
+import { LooksContext } from "./HubAvatar";
 import { TaskRows } from "./InboxTasks";
 import { TaskErrand } from "./TaskErrand";
 import { TASK_CHANGED, type TaskCalls, taskCalls } from "./tasks";
@@ -76,6 +77,7 @@ function show(
   openChat?: (participant: string) => void,
   viewer = "u-1",
   answerIn?: HTMLElement,
+  looks: ReadonlyMap<string, string> = new Map(),
 ) {
   const calls: TaskCalls = {
     ...taskCalls,
@@ -95,19 +97,21 @@ function show(
   };
   const changed = vi.fn();
   const view = render(
-    <CoworkProvider env={env}>
-      <TaskErrand
-        calls={calls}
-        task={of}
-        participants={here}
-        viewer={viewer}
-        answerIn={answerIn}
-        buttonAt={document.body}
-        newBot={vi.fn()}
-        changed={changed}
-        openChat={openChat}
-      />
-    </CoworkProvider>,
+    <LooksContext.Provider value={looks}>
+      <CoworkProvider env={env}>
+        <TaskErrand
+          calls={calls}
+          task={of}
+          participants={here}
+          viewer={viewer}
+          answerIn={answerIn}
+          buttonAt={document.body}
+          newBot={vi.fn()}
+          changed={changed}
+          openChat={openChat}
+        />
+      </CoworkProvider>
+    </LooksContext.Provider>,
   );
   return { calls, changed, ...view };
 }
@@ -615,4 +619,56 @@ test("offers no bot for a task that is done", () => {
   const { calls } = show(task({ status: "done" as core.Task["status"] }));
   expect(screen.queryByRole("button")).toBeNull();
   expect(calls.errandBots).not.toHaveBeenCalled();
+});
+
+const layers = (at: Element) =>
+  Array.from(at.querySelectorAll("img"), (one) => one.dataset.layer);
+
+test("draws another's bot with the look garam answered", () => {
+  const look = { color: "rose", tool: "pencil" };
+  const { container } = show(
+    task({
+      mayErrand: "not_assignee",
+      errand: errand({
+        bot: { id: "grn:naru", name: "bot-2", bot: true, look },
+      }),
+    }),
+    {},
+    undefined,
+    "u-2",
+  );
+  expect(layers(container)).toEqual(["body-rose", "tool-pencil"]);
+});
+
+test("draws this PC's bot with the look kept here", () => {
+  const { container } = show(
+    task({
+      errand: errand({
+        bot: {
+          id: "grn:naru",
+          name: "bot-2",
+          bot: true,
+          look: { color: "rose" },
+        },
+      }),
+    }),
+    {},
+    undefined,
+    "u-1",
+    undefined,
+    new Map([
+      ["bot-2", '{"color":"teal","head":"cap","face":null,"tool":null}'],
+    ]),
+  );
+  expect(layers(container)).toEqual(["body-teal", "head-cap"]);
+});
+
+test("draws a bot of another PC in the menu with the look garam answered", async () => {
+  show(task(), {
+    errandBots: vi.fn(async () => [
+      { grn: "grn:loa", name: "loa", off: false, look: { color: "lime" } },
+    ]),
+  });
+  await menu();
+  expect(layers(rows()[0])).toEqual(["body-lime"]);
 });

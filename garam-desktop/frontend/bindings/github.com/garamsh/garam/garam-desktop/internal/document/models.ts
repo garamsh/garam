@@ -20,6 +20,17 @@ export interface ActionItem {
 }
 
 /**
+ * BotLook is the names of the parts a bot is drawn with, as garam
+ * answers them, each empty where the bot has none.
+ */
+export interface BotLook {
+    "color": string;
+    "head"?: string;
+    "face"?: string;
+    "tool"?: string;
+}
+
+/**
  * Comment is one thing said about a page. Thread is the conversation it
  * is in, by its first comment's ID.
  */
@@ -34,6 +45,11 @@ export interface Comment {
      * For is the assignee whose errand the bot that wrote it was on.
      */
     "for"?: CommentPerson | null;
+
+    /**
+     * Look is that bot's, as it was when it was picked (ADR-0403).
+     */
+    "look"?: BotLook | null;
     "body": string;
     "at": string;
     "editedAt"?: string | null;
@@ -110,6 +126,12 @@ export interface CommentPerson {
     "id": string;
     "name": string;
     "bot": boolean;
+
+    /**
+     * Look is that of a bot on an errand, as it was when the bot was
+     * picked, nil on any other (ADR-0403).
+     */
+    "look"?: BotLook | null;
 }
 
 /**
@@ -407,6 +429,11 @@ export interface ErrandBot {
     "off": boolean;
     "status"?: string;
     "pc"?: string;
+
+    /**
+     * Look is nil where garam holds none.
+     */
+    "look"?: BotLook | null;
 }
 
 /**
@@ -1192,6 +1219,12 @@ export interface TaskPerson {
     "id": string;
     "name": string;
     "bot": boolean;
+
+    /**
+     * Look is that of a bot on an errand, as it was when the bot was
+     * picked, nil on any other (ADR-0403).
+     */
+    "look"?: BotLook | null;
 }
 
 /**

@@ -92,7 +92,14 @@ export function ErrandQuestionCard({
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-xl border p-5">
       <p className="flex items-start gap-2.5 text-lead leading-6 font-title">
-        <ErrandFace id={by.id} size={24} status={status} face={face} t={t} />
+        <ErrandFace
+          id={by.id}
+          look={by.look}
+          size={24}
+          status={status}
+          face={face}
+          t={t}
+        />
         <span className="min-w-0 wrap-anywhere whitespace-pre-wrap">
           {title}
         </span>

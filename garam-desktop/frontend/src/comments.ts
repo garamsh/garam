@@ -52,7 +52,7 @@ const ms = (at: unknown) => Date.parse(at as string);
 const commentModel = (c: document.Comment, thread = c.id): Comment => ({
   id: c.id,
   thread: c.thread || thread,
-  by: { id: c.author, name: c.name, bot: c.bot },
+  by: { id: c.author, name: c.name, bot: c.bot, look: c.look },
   ...(c.for && { for: c.for }),
   body: c.body,
   at: ms(c.at),

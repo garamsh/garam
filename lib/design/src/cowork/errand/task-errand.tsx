@@ -1,18 +1,14 @@
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { inboxHeadAction } from "../../components/inbox";
+import type { AnsweredLook } from "../../lib/bot-look";
 import { useEnv } from "../env/env";
 import { lengthOf, MAX_ANSWER } from "../task/draft";
 import { Composer } from "../window/composer";
 import { useUnsent } from "../window/unsent";
 import { AssignMenu } from "./assign-menu";
+import type { ErrandFaceOf } from "./face";
 import { ErrandLine } from "./line";
 import type {
   AssignBot,
@@ -32,6 +28,7 @@ export interface ErrandBot {
   pc?: string;
   status?: string;
   off?: boolean;
+  look?: AnsweredLook | null;
 }
 
 // What this machine knows of a bot it runs itself.
@@ -142,7 +139,7 @@ export function TaskErrand({
   written?: ErrandWriting;
   // Absent where the app runs no bot itself.
   own?: (name: string) => OwnBot | undefined;
-  face: (id: string, size: number) => ReactNode;
+  face: ErrandFaceOf;
   t: ErrandT;
   newBot: () => void;
   changed: () => void;
@@ -217,6 +214,7 @@ export function TaskErrand({
       id: one.id,
       name: mine?.name ?? one.name,
       face: mine?.id,
+      look: one.look,
       line: mine?.role || one.pc || "",
       status:
         one.status === "working" ||
@@ -245,6 +243,7 @@ export function TaskErrand({
       id: errand.bot.id,
       name: mine?.name ?? errand.bot.name,
       face: mine?.id,
+      look: errand.bot.look,
     };
     bots.push(holder);
   }
@@ -290,13 +289,13 @@ export function TaskErrand({
         <div className="mt-4 max-w-140 shrink-0">
           <ErrandQuestionCard
             // Under the name this machine knows the bot by.
-            question={{ ...asked, by: { id: asked.by.id, name: holder.name } }}
+            question={{ ...asked, by: { ...asked.by, name: holder.name } }}
             mine={theirs}
             status={holder.status}
             answer={(draft) => void answer(draft)}
             chat={chat && openChat ? () => openChat(chat) : undefined}
             busy={busy}
-            face={(_, size) => face(holder.face ?? holder.id, size)}
+            face={(_, size, look) => face(holder.face ?? holder.id, size, look)}
             t={t}
           />
           {asked.yours && asked.kind !== "readers" && (
@@ -322,13 +321,13 @@ export function TaskErrand({
           )}
           <ErrandWrote
             bot={{
-              id: wrote.by.id,
+              ...wrote.by,
               name: here(wrote.by.name, writerIsMine)?.name ?? wrote.by.name,
             }}
             owner={wrote.for}
             at={wrote.at}
-            face={(id, size) =>
-              face(here(wrote.by.name, writerIsMine)?.id ?? id, size)
+            face={(id, size, look) =>
+              face(here(wrote.by.name, writerIsMine)?.id ?? id, size, look)
             }
             t={t}
           />
@@ -339,7 +338,7 @@ export function TaskErrand({
           <ErrandLine
             errand={{
               id: errand.id,
-              bot: { id: errand.bot.id, name: holder.name },
+              bot: { ...errand.bot, name: holder.name },
               owner: errand.owner,
               state: errand.state,
             }}
@@ -352,7 +351,7 @@ export function TaskErrand({
             }
             busy={busy}
             // The face is this PC's bot's, where it is one.
-            face={(_, size) => face(holder.face ?? holder.id, size)}
+            face={(_, size, look) => face(holder.face ?? holder.id, size, look)}
             t={t}
           />
         </div>

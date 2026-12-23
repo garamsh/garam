@@ -50,7 +50,13 @@ function Line({
         </span>
         <span className="shrink-0 text-xs text-muted-foreground">{state}</span>
         <span className="ml-3.75 flex max-w-32 min-w-0 shrink-0 items-center gap-2 text-xs text-muted-foreground">
-          <Face id={who.id} called={called} size={20} />
+          <Face
+            id={who.id}
+            called={called}
+            bot={who.bot}
+            look={who.look}
+            size={20}
+          />
           <span className="truncate max-sm:sr-only">{called}</span>
         </span>
       </button>

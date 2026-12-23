@@ -191,6 +191,7 @@ export function TaskRows({
             <Avatar
               id={who?.id ?? ""}
               bot={!!who?.bot}
+              look={who?.look}
               name={name ?? spaceName(task)}
             />
           }
@@ -456,6 +457,7 @@ export function TaskPane({
             <Avatar
               id={who?.id ?? ""}
               bot={!!who?.bot}
+              look={who?.look}
               name={name}
               size="head"
             />

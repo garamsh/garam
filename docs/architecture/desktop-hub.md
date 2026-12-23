@@ -1248,8 +1248,9 @@ signs.
   reads what the bot wrote sees its face
   ([ADR-0403](./adr/0403-a-personal-bots-record-holds-the-look-it-is-drawn-with-as-names-of-parts-and-an-errand-keeps-it-as-picked.md)).
   A change of look is declared as it is saved, and a bind declares again
-  a record that does not show it, as for the name. No page draws it for
-  another's bot yet.
+  a record that does not show it, as for the name. A page draws a bot of
+  this PC with the look kept here, and any other that garam names on an
+  errand with the look it answers there.
 - **Decided, not built:** a personal bot's token for garam's own routes
   names the errand it is for (ADR-0398 decision 13).
 - Three switches stop a bot: its owner, this PC's session, and the one

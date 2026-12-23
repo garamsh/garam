@@ -4,6 +4,7 @@ import {
   BOT_CHARACTERS,
   type BotLook,
   defaultBotLook,
+  lookOfAnswer,
   parseBotLook,
 } from "../bot-look";
 import drawn from "./drawn-looks.json";
@@ -59,5 +60,27 @@ describe("parseBotLook", () => {
       ...saved,
       head: defaultBotLook("bot-2").head,
     });
+  });
+});
+
+describe("lookOfAnswer", () => {
+  // The default look of bot-2 wears a hard hat and holds a wrench.
+  it.each([{ color: "rose" }, { color: "rose", head: null, tool: null }])(
+    "leaves a slot garam left out empty, and takes none from the default",
+    (answered) => {
+      expect(lookOfAnswer(answered, "bot-2")).toEqual({
+        color: "rose",
+        head: null,
+        face: null,
+        tool: null,
+      });
+    },
+  );
+
+  it("takes a part this kit does not hold from the default look", () => {
+    const { color, head } = defaultBotLook("bot-2");
+    expect(
+      lookOfAnswer({ color: "plaid", head: "crown", tool: "pencil" }, "bot-2"),
+    ).toEqual({ color, head, face: null, tool: "pencil" });
   });
 });

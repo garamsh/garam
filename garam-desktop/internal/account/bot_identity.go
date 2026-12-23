@@ -147,10 +147,14 @@ func personalBot(b platformsdk.PersonalBot) PersonalBot {
 	if b.DisplayName != nil {
 		bot.DisplayName = *b.DisplayName
 	}
-	if l := b.Look; l != nil {
-		bot.Look = Look{Color: l.Color, Head: part(l.Head), Face: part(l.Face), Tool: part(l.Tool)}
+	if b.Look != nil {
+		bot.Look = lookOf(b.Look)
 	}
 	return bot
+}
+
+func lookOf(l *platformsdk.BotLook) Look {
+	return Look{Color: l.Color, Head: part(l.Head), Face: part(l.Face), Tool: part(l.Tool)}
 }
 
 // part is a part of a look garam answered, empty where it has none.

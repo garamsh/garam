@@ -4,6 +4,8 @@
 // 0363). A port answers in these; each app maps its own source onto
 // them.
 
+import type { AnsweredLook } from "../../lib/bot-look";
+
 export type Kind =
   | "text"
   | "number"
@@ -213,6 +215,8 @@ export interface Party {
   id: string;
   name: string;
   bot: boolean;
+  // A bot's on an errand, as it was when it was picked.
+  look?: AnsweredLook | null;
 }
 
 // Where a task stands for whoever reads it (ADR-0377 decision 2).

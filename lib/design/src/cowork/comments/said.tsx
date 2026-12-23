@@ -61,7 +61,13 @@ export function SaidBy({
   const called = calledBy(comment.by);
   return (
     <div className="flex gap-3">
-      <Face id={comment.by.id} called={called} size={28} />
+      <Face
+        id={comment.by.id}
+        called={called}
+        bot={comment.by.bot}
+        look={comment.by.look}
+        size={28}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {children}
         {comment.for && (

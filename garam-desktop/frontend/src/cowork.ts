@@ -116,15 +116,15 @@ export interface CoworkSpace {
   // only an organization's page is published at a public link, so a
   // personal space has no publish.
   sharing: (id: string) => Promise<PageSharing>;
-  // Where `listedOnly` is said, whether only those listed reach the page,
-  // which an organization's page alone is narrowed to.
+  // Where `listedOnly` is said, whether only those listed reach the
+  // page, which an organization's page alone is narrowed to.
   setShares: (
     id: string,
     shares: ShareDraft[],
     listedOnly?: boolean,
   ) => Promise<PageSharing>;
-  // Who manages an organization's page, null where its platform does not
-  // tell; absent for a page of one's own.
+  // Who manages an organization's page, null where its platform does
+  // not tell; absent for a page of one's own.
   managers?: (id: string) => Promise<string[] | null>;
   // Whether this PC's record says it shares a personal page, which is
   // answered signed out and offline too.

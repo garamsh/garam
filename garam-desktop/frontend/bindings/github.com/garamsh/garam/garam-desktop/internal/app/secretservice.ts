@@ -58,7 +58,8 @@ export function Secrets(): $CancellablePromise<secret$0.Secret[] | null> {
 }
 
 /**
- * TakeBack takes a secret back from a bot.
+ * TakeBack takes a secret back from a bot. It needs no keyring, so it
+ * asks for none to be unlocked.
  */
 export function TakeBack(id: string, bot: string): $CancellablePromise<void> {
     return $Call.ByID(1202681749, id, bot);

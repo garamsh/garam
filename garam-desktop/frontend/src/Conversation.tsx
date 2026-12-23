@@ -55,13 +55,13 @@ function upload(file: File): Promise<Upload> {
   });
 }
 
+// How near its end, in pixels, a view still counts as being at it.
+const AT_END = 16;
+
 // The chat between the owner and other, which is the one they have.
 // shown is a message to scroll to and mark, as a clicked notification
 // asks, a new object each click. profile opens or closes the other's
 // profile beside the chat, where other is a bot (ADR-0365).
-// How near its end, in pixels, a view still counts as being at it.
-const AT_END = 16;
-
 export function Conversation({
   core,
   other,

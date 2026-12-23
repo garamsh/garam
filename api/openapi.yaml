@@ -16784,7 +16784,8 @@ components:
         How a bot is drawn (ADR-0403): the names of a body colour and of
         what it wears on its head, on its face and holds, each absent where
         it has none. A screen takes a part it does not know from the bot's
-        default look. Nothing is found, matched or decided by it.
+        default look. garam drops a member it does not know, and answers
+        without it. Nothing is found, matched or decided by it.
       properties:
         color:
           $ref: '#/components/schemas/BotLookPart'

@@ -21,7 +21,8 @@
    `tool` where the bot has one. Each is a lowercase word of at most 32
    characters. garam keeps the words and refuses any other shape with
    400. Which parts there are is the kit's to say, so a part drawn later
-   needs no change of garam.
+   needs no change of garam. A place for a part does: garam drops a
+   member of a look it does not know, and answers the look without it.
 2. **A declaration may carry `look`, and `PersonalBot` answers it.** A
    declaration sets it to what it carries, and removes it where it
    carries none, as it does `displayName`.

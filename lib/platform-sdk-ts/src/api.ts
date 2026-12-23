@@ -7572,7 +7572,7 @@ export interface components {
         };
         /** @description What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it. */
         BotDisplayName: string;
-        /** @description How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. Nothing is found, matched or decided by it. */
+        /** @description How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. garam drops a member it does not know, and answers without it. Nothing is found, matched or decided by it. */
         BotLook: {
             color: components["schemas"]["BotLookPart"];
             head?: components["schemas"]["BotLookPart"];

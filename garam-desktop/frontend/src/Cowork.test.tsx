@@ -23,7 +23,7 @@ import {
 } from "./coworkCore";
 import { LanguageProvider } from "./i18n";
 import { stubCore } from "./stubCore";
-import type { StoredPage } from "./cowork";
+import type { StoredPage } from "./coworkCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { taskCalls } from "./tasks";
 

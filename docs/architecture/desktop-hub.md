@@ -457,7 +457,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   which take those copies out at the next sync. Taking a secret back asks
   nothing: it takes that bot's copy out of the table the gateway was last
   given, with the keyring locked too, as a sync a locked keyring holds
-  back does with each copy that is allowed no longer.
+  back does with each copy that is allowed no longer, those an
+  organization now denies included. A copy the gateway did not take out
+  is tried again each minute, the keyring locked or not. What a bot was
+  allowed before an organization decided for it does not stand after.
   A sync the gateway did not take is tried again each minute, as is one
   whose check denied a bot a secret it was given, and one a locked
   keyring held back once it is unlocked. What each bot may use is asked

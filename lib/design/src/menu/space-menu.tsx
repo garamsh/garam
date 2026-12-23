@@ -17,7 +17,7 @@ import {
 
 import { UnreadDot } from "../components/unread-dot";
 import { openMore } from "../teams/context-menu";
-import { orgColor } from "../lib/org-color";
+import { orgColor, orgInitial } from "../lib/org-color";
 import { cn } from "../lib/utils";
 import {
   DropdownMenu,
@@ -141,11 +141,11 @@ export function SpaceMenu({
     <span
       aria-hidden
       className={cn(
-        "flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold uppercase",
+        "flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold",
         orgColor(one.id),
       )}
     >
-      {[...one.name][0]}
+      {orgInitial(one.name)}
     </span>
   );
   const group = (label: string, rows: readonly MenuRow[]) => (
@@ -353,7 +353,9 @@ function Row({ row }: { row: MenuRow }) {
           {action && (
             <span
               aria-hidden
-              className={action.buttons === 2 ? "w-13" : "w-6"}
+              className={
+                action.buttons === 2 ? "w-13 max-md:w-23" : "w-6 max-md:w-11"
+              }
             />
           )}
           {row.nests && (

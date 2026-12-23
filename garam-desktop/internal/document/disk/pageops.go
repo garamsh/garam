@@ -159,20 +159,25 @@ func (s *Store) SearchPages(_ context.Context, under, query string) ([]document.
 		return nil, err
 	}
 	trashed, q := s.inTrash(top), strings.ToLower(query)
-	out := []document.CoworkPage{}
+	found := []page.Page{}
 	for _, id := range s.under(top.ID) {
 		p := s.pages[id]
 		if !s.visible(p) || s.inTrash(p) && !trashed {
 			continue
 		}
 		if strings.Contains(strings.ToLower(p.Title), q) || strings.Contains(strings.ToLower(p.Body), q) {
-			out = append(out, s.coworkPage(p, false))
+			found = append(found, p)
 		}
 	}
-	slices.SortFunc(out, func(a, b document.CoworkPage) int {
+	slices.SortFunc(found, func(a, b page.Page) int {
 		return cmp.Or(b.ChangedAt.Compare(a.ChangedAt), cmp.Compare(a.ID, b.ID))
 	})
-	return out[:min(len(out), document.SearchResults)], nil
+	// Cut before a page is drawn, which reads its comments.
+	out := []document.CoworkPage{}
+	for _, p := range found[:min(len(found), document.SearchResults)] {
+		out = append(out, s.coworkPage(p, false))
+	}
+	return out, nil
 }
 
 // Page answers the page id with its body.
@@ -370,8 +375,12 @@ func (s *Store) SetPageSheet(_ context.Context, editor, id string, sheet cowork.
 		return document.CoworkPage{}, document.ErrStalePage
 	}
 	sheet = sheet.Keep(p.Sheet)
-	if err := cowork.CheckDrawer(p.Kind, s.parentOf(p), p.Reserved, sheet, p.Sheet); err != nil {
+	if err := cowork.CheckDrawer(p.Kind, s.parentOf(p), p.Reserved, cowork.Tasked(p.Properties), sheet, p.Sheet); err != nil {
 		return document.CoworkPage{}, err
+	}
+	// A page in the trash is turned neither way.
+	if s.inTrash(p) && sheet.Marked() != (p.Sheet != nil && p.Sheet.Marked()) {
+		return document.CoworkPage{}, cowork.ErrDrawer
 	}
 	sheet = sheet.AddList(p.Sheet)
 	// Every page is answered an empty list, which a writer sends back: it
@@ -575,18 +584,15 @@ func (s *Store) NamePageVersion(_ context.Context, id string, version int, name 
 
 // under answers the pages below the page id, all the way down.
 func (s *Store) under(id string) []string {
-	var out []string
-	for i, at := 0, id; ; i++ {
-		for kid, q := range s.pages {
-			if q.Parent == at {
-				out = append(out, kid)
-			}
-		}
-		if i >= len(out) {
-			return out
-		}
-		at = out[i]
+	kids := map[string][]string{}
+	for kid, q := range s.pages {
+		kids[q.Parent] = append(kids[q.Parent], kid)
 	}
+	out := slices.Clone(kids[id])
+	for i := 0; i < len(out); i++ {
+		out = append(out, kids[out[i]]...)
+	}
+	return out
 }
 
 // RevertPage takes a page back to a version: its title, body, values,

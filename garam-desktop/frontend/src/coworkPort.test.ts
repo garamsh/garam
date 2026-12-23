@@ -328,3 +328,40 @@ test("a list in an order of its own is asked of the core", async () => {
     direction: "descending",
   });
 });
+
+test("a list view on the sheet takes the place of the one kept here and of no other choice", async () => {
+  const space = fakeCowork([coworkNode("Papers", NodeType.NodePage)]);
+  const p = port(space);
+  await p.getPage("n-Papers");
+  p.choose("n-Papers", { view: "list", group: "assignee", columns: ["a"] });
+
+  await space.pages.setSheet(
+    "n-Papers",
+    {
+      drawer: true,
+      properties: [],
+      views: [{ id: "list", name: "list", layout: "list" }],
+    } as never,
+    1,
+  );
+  const page = await p.getPage("n-Papers");
+
+  expect(page.view).toBe("list");
+  expect(page.group).toBe("assignee");
+  expect(page.columns).toEqual(["a"]);
+});
+
+test("the order one account picked is not another's on this PC", () => {
+  const of = (account: string) =>
+    coworkPort(
+      fakeCowork([]),
+      "acme",
+      () => account,
+      (id) => id,
+      account,
+    );
+  of("grn:user:sam").sorts.write("p", { by: "title", desc: true });
+
+  expect(of("grn:user:kim").sorts.read("p")).toBeUndefined();
+  expect(of("grn:user:sam").sorts.read("p")?.desc).toBe(true);
+});

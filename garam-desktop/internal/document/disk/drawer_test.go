@@ -1,10 +1,12 @@
 package disk_test
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"testing"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/lib/cowork"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -86,4 +88,82 @@ func TestDrawer_IsStillOneAfterAWriteByPathAndARestartWithNothingInPlaintext(t *
 			assert.Empty(t, plaintextIn(t, dir, word), "a file holds %q", word)
 		}
 	}
+}
+
+func nodeType(t *testing.T, s *disk.Store, id string) document.NodeType {
+	t.Helper()
+	n, err := s.PageNode(t.Context(), id)
+	require.NoError(t, err)
+	return n.Type
+}
+
+func mark(t *testing.T, s *disk.Store, id string, on bool) (document.CoworkPage, error) {
+	t.Helper()
+	p, err := s.Page(t.Context(), id)
+	require.NoError(t, err)
+	sheet := p.Sheet
+	sheet.Drawer = &on
+	return s.SetPageSheet(t.Context(), "owner", id, sheet, p.Version)
+}
+
+func TestSetPageSheet_ADrawerTurnedBackIsAPageAgain(t *testing.T) {
+	s, _ := open(t)
+	p := createPage(t, s, "", "", "Plans")
+	require.Equal(t, document.NodePage, nodeType(t, s, p.ID))
+
+	_, err := mark(t, s, p.ID, true)
+	require.NoError(t, err)
+	require.Equal(t, document.NodeDrawer, nodeType(t, s, p.ID))
+	_, err = mark(t, s, p.ID, false)
+	require.NoError(t, err)
+
+	assert.Equal(t, document.NodePage, nodeType(t, s, p.ID))
+}
+
+func TestSetPageSheet_AToDoStaysOneByItsViewsAndIsNotMarked(t *testing.T) {
+	s, _ := open(t)
+	p := createPage(t, s, "", "", "Ship it")
+	p, err := s.SetPageValues(t.Context(), "owner", p.ID,
+		map[string]json.RawMessage{string(cowork.PropertyStatus): json.RawMessage(`"doing"`)})
+	require.NoError(t, err)
+	createPage(t, s, p.ID, "", "a step")
+	require.Equal(t, document.NodeTodo, nodeType(t, s, p.ID))
+
+	sheet := cowork.NewSheet().AddList(nil)
+	sheet.Views = []cowork.View{{ID: "list", Name: "list", Layout: cowork.LayoutList}}
+	p, err = s.Page(t.Context(), p.ID)
+	require.NoError(t, err)
+	_, err = s.SetPageSheet(t.Context(), "owner", p.ID, sheet, p.Version)
+	require.NoError(t, err)
+	assert.Equal(t, document.NodeTodo, nodeType(t, s, p.ID))
+
+	_, err = mark(t, s, p.ID, true)
+	assert.ErrorIs(t, err, cowork.ErrDrawer)
+	assert.Equal(t, document.NodeTodo, nodeType(t, s, p.ID))
+}
+
+func TestSetPageSheet_APageInTheTrashIsTurnedNeitherWay(t *testing.T) {
+	s, _ := open(t)
+	plain := createPage(t, s, "", "", "plain")
+	d, err := s.CreateDrawer(t.Context(), "owner", "")
+	require.NoError(t, err)
+	require.NoError(t, s.TrashPage(t.Context(), "owner", plain.ID))
+	require.NoError(t, s.TrashPage(t.Context(), "owner", d.ID))
+
+	_, err = mark(t, s, plain.ID, true)
+	assert.ErrorIs(t, err, cowork.ErrDrawer)
+	_, err = mark(t, s, d.ID, false)
+	assert.ErrorIs(t, err, cowork.ErrDrawer)
+}
+
+func TestCreateNode_ADrawerWithNoFieldStaysOneAfterItsViewsAreWritten(t *testing.T) {
+	s, _ := open(t)
+	n := create(t, s, document.NodeDraft{Name: "Box", Type: document.NodeDrawer, Drawer: &document.Drawer{}})
+	p, err := s.Page(t.Context(), n.ID)
+	require.NoError(t, err)
+
+	_, err = s.SetPageSheet(t.Context(), "owner", n.ID, p.Sheet, p.Version)
+	require.NoError(t, err)
+
+	assert.Equal(t, document.NodeDrawer, nodeType(t, s, n.ID))
 }

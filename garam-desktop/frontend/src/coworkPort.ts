@@ -204,6 +204,9 @@ export function coworkPort(
   space: string,
   viewer: () => string,
   titleOf: (id: string) => string,
+  // Whose sign-in an organization's space is read with; the person's own
+  // space has none.
+  account = "",
 ): Port {
   const held = new Map<string, StoredPage>();
   const earlier = new Set<string>();
@@ -212,7 +215,8 @@ export function coworkPort(
   const bodies = new Map<string, { text: string; blocks: Block[] }>();
   const moments = new Map<string, Map<number, number>>();
   const key = (id: string) => `garam-desktop:cowork-view:${space}:${id}`;
-  const sortAt = (id: string) => `garam-desktop:cowork-sort:${space}:${id}`;
+  const sortAt = (id: string) =>
+    `garam-desktop:cowork-sort:${account}:${space}:${id}`;
 
   const chosen = (id: string): ViewChoice => {
     try {
@@ -244,14 +248,13 @@ export function coworkPort(
       stored.kind === "page" && stored.body != null
         ? read(stored.id, stored.body, stored.editor)
         : bodies.get(stored.id)?.blocks;
-    const choice = chosen(stored.id);
+    const { view: kept, ...choice } = chosen(stored.id);
     const sheet = stored.sheet;
     const opens = opensWith(sheet);
     // A view is on the page where someone put one there. The table and
     // the properties of a sheet alone show nothing until a page is inside.
     const first = sheet?.views?.[0];
-    const collection =
-      (!!first && first.id !== "table") || choice.view === "list";
+    const collection = (!!first && first.id !== "table") || kept === "list";
     return {
       id: stored.id,
       version: stored.version,
@@ -268,8 +271,12 @@ export function coworkPort(
       }),
       view: opens ?? (sheet?.properties?.length ? "table" : "list"),
       collection,
+      ...choice,
       // A list kept on this PC gives way to a sheet that holds one.
-      ...(!sheet?.views?.some((v) => String(v.layout) === "list") && choice),
+      ...(kept &&
+        !sheet?.views?.some((v) => String(v.layout) === "list") && {
+          view: kept,
+        }),
       order: stored.order,
       drawer:
         stored.kind === "page" &&

@@ -23,6 +23,7 @@ import {
 } from "./cowork";
 import { LanguageProvider } from "./i18n";
 import { stubCore } from "./stubCore";
+import type { StoredPage } from "./cowork";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { taskCalls } from "./tasks";
 
@@ -1505,6 +1506,92 @@ test("the palette is offered the drawer commands for the page open", async () =>
   await waitFor(() =>
     expect(labels()).toEqual(["New drawer", "Make it a page"]),
   );
+});
+
+test.each([
+  [
+    "a page read only",
+    (page: StoredPage): StoredPage => ({ ...page, role: "view" }),
+  ],
+  [
+    "a to-do",
+    (page: StoredPage): StoredPage => ({
+      ...page,
+      properties: { status: "doing" } as never,
+    }),
+  ],
+  [
+    "a schedule",
+    (page: StoredPage): StoredPage => ({
+      ...page,
+      properties: { when: { start: "2026-12-24" } } as never,
+    }),
+  ],
+])("the palette offers no drawer mark on %s", async (_, as) => {
+  const space = sample();
+  const { list, get } = space.pages;
+  space.pages.list = async (trashed) => {
+    const read = await list(trashed);
+    return { ...read, pages: read.pages.map(as) };
+  };
+  space.pages.get = async (id) => as(await get(id));
+  const offered = vi.fn();
+  render(
+    <Cowork
+      openLink={openLink}
+      account="grn:user:sam"
+      core={{ coworkSpace: () => space }}
+      space=""
+      title="You"
+      offerCommands={offered}
+    />,
+  );
+
+  fireEvent.click(await row("Readme"));
+  await screen.findByRole("textbox", { name: "Title" });
+
+  await waitFor(() =>
+    expect(
+      offered.mock.lastCall?.[0]?.map((one: { label: string }) => one.label),
+    ).toEqual(["New drawer"]),
+  );
+});
+
+test("the palette offers no drawer mark on a page opened in the trash", async () => {
+  // Trashed by someone else: the read of the page says so.
+  const space = sample();
+  const { list, get } = space.pages;
+  const gone = (page: StoredPage): StoredPage =>
+    page.id === "n-Readme"
+      ? { ...page, trashedAt: "2026-12-23T00:00:00Z" }
+      : page;
+  space.pages.list = async (trashed) => {
+    const read = await list(trashed);
+    return { ...read, pages: read.pages.map(gone) };
+  };
+  space.pages.get = async (id) => gone(await get(id));
+  const offered = vi.fn();
+  render(
+    <Cowork
+      openLink={openLink}
+      account="grn:user:sam"
+      core={{ coworkSpace: () => space }}
+      space=""
+      title="You"
+      opening={{ id: "n-Readme" }}
+      offerCommands={offered}
+    />,
+  );
+
+  await waitFor(() =>
+    expect(screen.getByRole("textbox", { name: "Title" }).textContent).toBe(
+      "Readme",
+    ),
+  );
+
+  expect(
+    offered.mock.lastCall?.[0]?.map((one: { label: string }) => one.label),
+  ).toEqual(["New drawer"]);
 });
 
 // The ⋯ of a tree row, opened: its menu.

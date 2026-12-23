@@ -101,6 +101,7 @@ const keptFor = (core: CoworkCore, space: string, account: string): Kept => {
       space,
       () => made.viewer,
       (id) => made.pages[id]?.title ?? "",
+      space === "" ? "" : account,
     ),
     files: core.files?.(space),
     place: { at: "home" },
@@ -585,13 +586,19 @@ function SpaceCowork({
 
   const nodes = tree.data ?? [];
   const current = place.at === "page" ? place.id : null;
+  // What the core marks: a page of that kind, not a file, a room or a
+  // canvas, and no to-do or schedule (ADR-0410).
+  const mayBeDrawer = (p: Page) =>
+    port.stored(p.id)?.kind === "page" &&
+    !["status", "accountable", "when"].some((id) => id in p.values);
   // The palette runs what the tree's button and a row's menu do
   // (ADR-0388 decision 3): the open page's mark where this person may
-  // change it and it is of a kind that is marked.
+  // change it and it is not in the trash.
   const shown = current ? pages[current] : undefined;
   const marked =
     shown &&
-    port.stored(shown.id)?.kind === "page" &&
+    !shown.trashed &&
+    (shown.drawer || mayBeDrawer(shown)) &&
     canEdit((port.stored(shown.id)?.role as Role) ?? null)
       ? shown
       : null;
@@ -772,9 +779,7 @@ function SpaceCowork({
                     void write(port.setDrawer(id, on).catch(drawerRefused))
                 : undefined
             }
-            // What the core marks: a page of that kind, not a file, a
-            // room or a canvas.
-            mayBeDrawer={(p) => port.stored(p.id)?.kind === "page"}
+            mayBeDrawer={mayBeDrawer}
             onFiles={(id, files, folder) => {
               if (folder) setFailure(env.t("drawer.noFolders"));
               sendToDrawer(env, id, files);

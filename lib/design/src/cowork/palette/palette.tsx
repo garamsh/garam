@@ -12,8 +12,8 @@ import {
   CommandDialog,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
+  CommandLineInput,
   CommandList,
   CommandShortcut,
 } from "../../ui/command";
@@ -79,20 +79,29 @@ export function Palette({
     () => findPages(held, q, t("untitled"), allow),
     [held, q, t, allow],
   );
-  const [below, setBelow] = useState<{ q: string; named: Named[] }>();
+  // What was found is one page's: `of` says which, so another's is
+  // never shown.
+  const [below, setBelow] = useState<{
+    of: typeof under;
+    q: string;
+    named: Named[];
+  }>();
+  if (!open && below) setBelow(undefined);
   useEffect(() => {
-    if (!under || !q) return;
+    if (!open || !under || !q) return;
     let current = true;
-    under(q).then(
-      (named) => current && setBelow({ q, named }),
-      () => current && setBelow({ q, named: [] }),
-    );
+    const answer = (named: Named[]) =>
+      current && setBelow({ of: under, q, named });
+    // Asked once the typing stops, not at every key.
+    const wait = setTimeout(() => under(q).then(answer, () => answer([])), 150);
     return () => {
       current = false;
+      clearTimeout(wait);
     };
-  }, [under, q]);
+  }, [open, under, q]);
+  const answered = below?.of === under && below?.q === q;
   const pages = under ? [] : found;
-  const inside = (under && below?.q === q && below.named) || [];
+  const inside = (under && answered && below?.named) || [];
   const { pages: trashed, all: trashWord } = findTrashed(held, q, t("trash"));
   const shownCommands =
     picking || under
@@ -149,7 +158,7 @@ export function Palette({
       overlayClassName={FLAT_SHADE}
     >
       <Command shouldFilter={false} loop>
-        <CommandInput
+        <CommandLineInput
           value={query}
           onValueChange={setQuery}
           placeholder={
@@ -165,7 +174,7 @@ export function Palette({
         <CommandList className="max-h-96">
           {/* Below one page, nothing is found or missed until the query
               is answered. */}
-          {(!under || (q && below?.q === q)) && (
+          {(!under || (q && answered)) && (
             <CommandEmpty>
               {trashWord ? t("trashEmpty") : t("nothingFound")}
             </CommandEmpty>

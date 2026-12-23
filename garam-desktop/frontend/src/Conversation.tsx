@@ -73,6 +73,7 @@ export function Conversation({
   unchosen = false,
   onWrote,
   notice,
+  signInElsewhere,
   files: attaches = true,
   cluster = false,
   limitEnds,
@@ -101,6 +102,9 @@ export function Conversation({
   sent: () => void;
   // What stops the other from answering, said above the message box.
   notice?: ReactNode;
+  // Opens where the other is signed in. Given where it waits for that at
+  // a daemon that names no bot that waits.
+  signInElsewhere?: () => void;
   // Whether a message to the other may carry files; a bot on a cluster
   // takes none (ADR-0303).
   files?: boolean;
@@ -114,7 +118,8 @@ export function Conversation({
 }) {
   const t = useT();
   const accounts = useAccounts();
-  const signInWaiting = !cluster && accounts.waiting.has(other.id);
+  const signInWaiting =
+    !cluster && (accounts.waiting.has(other.id) || !!signInElsewhere);
   const read = useCallback(() => core.conversation(other.id), [core, other.id]);
   const readEvents = useCallback(
     () => core.conversationEvents(other.id),
@@ -354,7 +359,9 @@ export function Conversation({
               {t("conversation.waiting", { name: other.name })}
             </p>
           )}
-          {signInWaiting && <SignInNeeded bot={other.id} />}
+          {signInWaiting && (
+            <SignInNeeded bot={other.id} elsewhere={signInElsewhere} />
+          )}
           <div ref={end} />
         </div>
       </div>

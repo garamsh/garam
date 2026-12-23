@@ -19,6 +19,7 @@ import { type ChatRow, ChatList } from "./ChatList";
 import type { Whose } from "./ChatWhose";
 import { declaredAI, useAIWords } from "./botAI";
 import { Conversation } from "./Conversation";
+import { ADDS, useAccounts } from "./accounts";
 import { EmptyPane } from "./EmptyPane";
 import {
   type ChatBot,
@@ -321,6 +322,13 @@ export function Chat({
     );
   }, [core]);
   useEffect(() => readClaude(), [readClaude, place, open?.id]);
+  // Whether the daemon names the bots that wait for a sign-in. One of an
+  // earlier release, or one whose bots use the PC's own login, does not.
+  const { answer: accounts, failure: accountsFailure } =
+    useAccounts().engines[ADDS] ?? {};
+  const namesWaiting = accounts
+    ? !!accounts.accounts?.some((one) => one.signIn)
+    : !accountsFailure;
   // Whether the service says the host sandbox, which gives a bot its
   // workspace, is not ready (ADR-0361); read as the Claude login is.
   const [noSandbox, setNoSandbox] = useState(false);
@@ -622,6 +630,15 @@ export function Chat({
               openLink,
             }
           }
+          signInElsewhere={
+            !placed &&
+            open.kind === "bot" &&
+            noClaude === "login" &&
+            !namesWaiting &&
+            signsHere.has(open.harness || ADDS)
+              ? signInToClaude
+              : undefined
+          }
           notice={
             placed ? undefined : open.kind === "bot" && noSandbox ? (
               <p
@@ -632,9 +649,8 @@ export function Chat({
               </p>
             ) : (
               open.kind === "bot" &&
-              noClaude &&
-              signsHere.has(open.harness || "claude-code") &&
-              (noClaude === "install" ? (
+              noClaude === "install" &&
+              signsHere.has(open.harness || ADDS) && (
                 <div className="rounded-lg border bg-muted/50 py-2 pr-2 pl-3">
                   <ClaudeInstall
                     openLink={openLink}
@@ -642,17 +658,7 @@ export function Chat({
                     onCheck={readClaude}
                   />
                 </div>
-              ) : (
-                <p
-                  role="status"
-                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-muted/50 py-2 pr-2 pl-3 text-sm"
-                >
-                  <span>{t("chat.noClaude", { name: open.name })}</span>
-                  <Button size="sm" onClick={signInToClaude}>
-                    {t("claude.signIn")}
-                  </Button>
-                </p>
-              ))
+              )
             )
           }
         />

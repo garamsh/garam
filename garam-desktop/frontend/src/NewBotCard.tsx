@@ -182,7 +182,7 @@ export function NewBotCard({
       {signsInWorkspace ? (
         <p className="text-sm text-muted-foreground">{t("botSignIn.after")}</p>
       ) : signsInHere ? (
-        <ClaudeLogin core={core} waiting={false} choose={setNeedsSignIn} />
+        <ClaudeLogin core={core} choose={setNeedsSignIn} />
       ) : // A bot that works apart from the PC uses no login of it.
       inWorkspace ? null : SIGNS_IN.includes(engine.id) ? (
         <div className="flex flex-col gap-2">

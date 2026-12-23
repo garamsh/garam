@@ -143,6 +143,7 @@ export function PageView({
   restrictable,
   shareNote,
   sharesUnread,
+  restrictionUnread,
   comments: door,
 }: {
   page: Page;
@@ -189,6 +190,8 @@ export function PageView({
   shareNote?: string;
   // Present where the page's grants could not be read; see ShareDialog.
   sharesUnread?: () => void;
+  // See ShareDialog.
+  restrictionUnread?: boolean;
   // What the page's comments ask of it (usePage answers `saved` and
   // `reread`), where the app has comments: the bubble at the top then
   // opens them, in place of a conversation of the app's own.
@@ -630,6 +633,7 @@ export function PageView({
         restrictable={restrictable}
         note={shareNote}
         unread={sharesUnread}
+        restrictionUnread={restrictionUnread}
       />
       <MarkdownView
         blocks={page.blocks}

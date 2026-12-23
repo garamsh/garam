@@ -30,6 +30,7 @@ function dialog(
     restricted?: boolean;
     shareRoles?: Role[];
     unread?: () => void;
+    restrictionUnread?: boolean;
     // What an app with no such thing leaves out.
     without?: ("orgDefault" | "setOrgRole")[];
   } = {},
@@ -59,6 +60,7 @@ function dialog(
       }
       setPublicLink={calls.setPublicLink}
       unread={over.unread}
+      restrictionUnread={over.restrictionUnread}
     />,
     { shareRoles: over.shareRoles },
   );
@@ -112,13 +114,10 @@ describe("the Share dialog", () => {
     await userEvent.click(
       screen.getByRole("menuitem", { name: "role.manage" }),
     );
-    expect(setShare).toHaveBeenCalledWith(
-      [
-        { who: "minji", role: "manage" },
-        { who: "team-design", role: "comment" },
-      ],
-      false,
-    );
+    expect(setShare).toHaveBeenCalledWith([
+      { who: "minji", role: "manage" },
+      { who: "team-design", role: "comment" },
+    ]);
   });
 
   it("removes a grant", async () => {
@@ -127,10 +126,9 @@ describe("the Share dialog", () => {
     await userEvent.click(
       screen.getByRole("menuitem", { name: "share.remove" }),
     );
-    expect(setShare).toHaveBeenCalledWith(
-      [{ who: "team-design", role: "comment" }],
-      false,
-    );
+    expect(setShare).toHaveBeenCalledWith([
+      { who: "team-design", role: "comment" },
+    ]);
   });
 
   it("adds a person or a team found by name, as an editor, and not one already there", async () => {
@@ -142,13 +140,10 @@ describe("the Share dialog", () => {
       "lo",
     );
     await userEvent.click(screen.getByRole("button", { name: "Loa" }));
-    expect(setShare).toHaveBeenCalledWith(
-      [
-        { who: "team-design", role: "view" },
-        { who: "loa", role: "edit" },
-      ],
-      false,
-    );
+    expect(setShare).toHaveBeenCalledWith([
+      { who: "team-design", role: "view" },
+      { who: "loa", role: "edit" },
+    ]);
     await userEvent.type(
       screen.getByRole("textbox", { name: "share.add" }),
       "design",
@@ -169,6 +164,14 @@ describe("the Share dialog", () => {
     const { setShare } = dialog();
     await userEvent.click(screen.getAllByRole("checkbox")[0]);
     expect(setShare).toHaveBeenCalledWith(own.share, true);
+  });
+
+  it("locks the narrowing until the page's own is read", () => {
+    dialog({ restrictionUnread: true });
+    expect(screen.getAllByRole("checkbox")[0]).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "share.sameAsAbove" }),
+    ).toBeDisabled();
   });
 
   it("shows a narrowed page as restricted, with no role for the organization", () => {

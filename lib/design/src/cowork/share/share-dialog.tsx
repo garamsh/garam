@@ -93,6 +93,7 @@ export function ShareDialog({
   restrictable = true,
   note,
   unread,
+  restrictionUnread,
 }: {
   page: Page;
   // The pages the screen holds, which the page's grants are read from.
@@ -123,6 +124,9 @@ export function ShareDialog({
   // Present where the page's grants could not be read: it reads them
   // again, and until then nothing here writes.
   unread?: () => void;
+  // The page's own narrowing is not read yet, or could not be: it is
+  // not to be set over.
+  restrictionUnread?: boolean;
 }) {
   const { t } = useT();
   const { teams, people } = useEnv();
@@ -137,7 +141,9 @@ export function ShareDialog({
   const parentTitle = (p: Page | null) => (p ? p.title || t("untitled") : "");
   const reach = below(pages, page.id);
 
-  const write = (next: Grant[], narrow = restricted) => setShare(next, narrow);
+  // A list written says nothing of the narrowing: the screen's value may
+  // be a page above's, or older than what another has set since.
+  const write = (next: Grant[]) => setShare(next);
   const add = (who: string) => {
     setQuery("");
     write([...grants, { who, role: "edit" }]);
@@ -303,7 +309,8 @@ export function ShareDialog({
                 <input
                   type="checkbox"
                   checked={own && restricted}
-                  onChange={(e) => write(grants, e.target.checked)}
+                  disabled={restrictionUnread}
+                  onChange={(e) => setShare(grants, e.target.checked)}
                   className="size-4 accent-primary"
                 />
                 <span className="flex-1">
@@ -331,8 +338,9 @@ export function ShareDialog({
             {restrictable && own && (
               <button
                 type="button"
+                disabled={restrictionUnread}
                 onClick={() => setShare(undefined)}
-                className="flex h-8 items-center self-start rounded px-1.5 text-muted-foreground hover:bg-muted touch:h-11"
+                className="flex h-8 items-center self-start rounded px-1.5 text-muted-foreground hover:bg-muted disabled:opacity-50 touch:h-11"
               >
                 {t("share.sameAsAbove")}
               </button>

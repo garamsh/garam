@@ -41,6 +41,7 @@ pin=${4:-}
 : "${AWS_SECRET_ACCESS_KEY:?release-publish: the storage key is unset: nothing published}"
 
 here=$(dirname "$0")
+. "$here/release-read.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT INT TERM
 
@@ -69,7 +70,7 @@ fi
 
 for file in "$dist"/*; do
 	url=$RELEASES_PUBLIC/garam/$version/${file##*/}
-	status=$(curl --silent --show-error --head --output /dev/null --write-out '%{http_code}' "$url")
+	read_public /dev/null "$url" --head
 	case $status in
 	404) ;;
 	200)
@@ -83,7 +84,7 @@ for file in "$dist"/*; do
 	esac
 done
 
-status=$(curl --silent --show-error --output "$work/current.json" --write-out '%{http_code}' "$RELEASES_PUBLIC/garam/index.json")
+read_public "$work/current.json" "$RELEASES_PUBLIC/garam/index.json"
 case $status in
 200) node "$here/release-index.mjs" "$version" "$prerelease" "$dist" "$work/current.json" >"$work/index.json" ;;
 404) node "$here/release-index.mjs" "$version" "$prerelease" "$dist" >"$work/index.json" ;;

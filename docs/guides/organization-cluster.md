@@ -72,13 +72,13 @@ garam runs no model gateway (garam-bot ADR 0096).
 
 In garam's console, in your organization:
 
-1. Open **Apps** and install **garam-bot connector** over the whole
-   organization, then let it host bots on its page. A cluster is an
-   instance of that installation
+1. Open **Connectors** and, under **Bot clusters**, choose **Register a
+   bot cluster**. The first time, this installs the connector program:
+   install it over the whole organization, then choose **Allow bots to
+   run**. A cluster is an instance of that installation
    ([clusters.md](../architecture/clusters.md)).
-2. Open **Places** and choose **Register a cluster**, which leads to
-   the connector's page, and choose **Create an instance**. Give it a
-   name your organization will know it by.
+2. Choose **Register a bot cluster** and give the cluster a name your
+   organization will know it by.
 3. garam shows, once:
    - the one-time **registration token**, good for one registration
      within the hour;
@@ -87,7 +87,8 @@ In garam's console, in your organization:
    - the **root certificate** garam's certificate chains to.
    Keep the token in a file `token` and the root in `garam-root.pem`.
    garam keeps no copy of the token to show again; if it is lost or
-   expires, reissue it from the instance's page.
+   expires, disconnect the cluster from its row's menu and register it
+   again.
 
 ## 4. Install the chart
 

@@ -335,7 +335,7 @@ test("sends the draft as a chat, with no other way, and names the AI it runs on"
       })}
     />,
   );
-  expect(await screen.findByText("Anthropic · Opus 5.5")).toBeDefined();
+  expect(await screen.findByText("Anthropic · Claude Opus 5.5")).toBeDefined();
   await screen.findByRole("heading", { level: 1, name: "Ada" });
 
   expect(screen.queryByRole("button", { name: "Mail" })).toBeNull();

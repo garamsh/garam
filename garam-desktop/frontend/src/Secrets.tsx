@@ -1,3 +1,4 @@
+import { engineModels, modelLabel } from "@garam/design/lib/models";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
@@ -177,9 +178,66 @@ function SitesField({
   );
 }
 
+// The models a key allows: an Anthropic key's are ticked among those
+// garam knows Claude Code to run, with any the key already holds. garam
+// knows no list of another provider's, so those are written.
+function AllowedModels({
+  provider,
+  models,
+  setModels,
+}: {
+  provider: SecretProvider | undefined;
+  models: string;
+  setModels: (value: string) => void;
+}) {
+  const t = useT();
+  // What the key held when the form opened stays listed once unticked.
+  const [held] = useState(() => modelsOf(models));
+  if (provider !== SecretProvider.ProviderAnthropic) {
+    return (
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        {t("secrets.modelsField")}
+        <Textarea
+          value={models}
+          onChange={(event) => setModels(event.target.value)}
+          spellCheck={false}
+          className="font-mono font-normal"
+        />
+      </label>
+    );
+  }
+  const chosen = modelsOf(models);
+  const listed = [...new Set([...engineModels("claude-code"), ...held])];
+  return (
+    <fieldset className="flex flex-col gap-1.5 text-sm">
+      <legend className="mb-1.5 font-medium">{t("secrets.modelsPick")}</legend>
+      {listed.map((id) => (
+        <label key={id} className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={chosen.includes(id)}
+            onChange={(event) =>
+              setModels(
+                listed
+                  .filter((each) =>
+                    each === id ? event.target.checked : chosen.includes(each),
+                  )
+                  .join("\n"),
+              )
+            }
+            className="size-4 accent-primary"
+          />
+          {modelLabel(id).name}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 // The fields of a model key's own options: the models it allows and its
 // limits, each optional.
 function ModelOptions({
+  provider,
   models,
   setModels,
   requests,
@@ -187,6 +245,7 @@ function ModelOptions({
   tokens,
   setTokens,
 }: {
+  provider: SecretProvider | undefined;
   models: string;
   setModels: (value: string) => void;
   requests: string;
@@ -197,15 +256,11 @@ function ModelOptions({
   const t = useT();
   return (
     <>
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
-        {t("secrets.modelsField")}
-        <Textarea
-          value={models}
-          onChange={(event) => setModels(event.target.value)}
-          spellCheck={false}
-          className="font-mono font-normal"
-        />
-      </label>
+      <AllowedModels
+        provider={provider}
+        models={models}
+        setModels={setModels}
+      />
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {t("secrets.requestsField")}
         <Input
@@ -345,9 +400,11 @@ function NewSecretForm({
               {t("secrets.provider")}
               <select
                 value={provider}
-                onChange={(event) =>
-                  setProvider(event.target.value as SecretProvider)
-                }
+                onChange={(event) => {
+                  setProvider(event.target.value as SecretProvider);
+                  // A model is one provider's name.
+                  setModels("");
+                }}
                 className={SELECT}
               >
                 <option value={SecretProvider.ProviderAnthropic}>
@@ -359,6 +416,8 @@ function NewSecretForm({
               </select>
             </label>
             <ModelOptions
+              key={provider}
+              provider={provider}
               models={models}
               setModels={setModels}
               requests={requests}
@@ -510,9 +569,11 @@ function SecretCard({
       className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
     >
       <h2 className="text-sm font-semibold break-words">{secret.name}</h2>
-      <p className="text-xs text-muted-foreground">
-        {t(`secrets.kind.${secret.kind}` as Word)}
-        {model && ` · ${t(`secrets.provider.${secret.provider}` as Word)}`}
+      <p className="flex gap-3 text-xs text-muted-foreground">
+        <span>{t(`secrets.kind.${secret.kind}` as Word)}</span>
+        {model && (
+          <span>{t(`secrets.provider.${secret.provider}` as Word)}</span>
+        )}
       </p>
       {secret.kind === SecretKind.KindOther && (
         <p role="note" className="text-xs text-muted-foreground">
@@ -529,9 +590,9 @@ function SecretCard({
               {allowed.map((m) => (
                 <li
                   key={m}
-                  className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs break-all"
+                  className="rounded-md bg-muted px-1.5 py-0.5 text-xs break-all"
                 >
-                  {m}
+                  {modelLabel(m).name}
                 </li>
               ))}
             </ul>
@@ -570,6 +631,7 @@ function SecretCard({
         <form onSubmit={saveOptions} aria-label={t("secrets.changeOptions")}>
           <fieldset disabled={busy} className="flex flex-col gap-2">
             <ModelOptions
+              provider={secret.provider}
               models={options.models}
               setModels={(models) => setOptions({ ...options, models })}
               requests={options.requests}

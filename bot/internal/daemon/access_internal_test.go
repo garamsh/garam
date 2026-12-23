@@ -97,6 +97,12 @@ func (p *onePlace) EngineAccount(name string) (EngineAccount, error) {
 	return EngineAccount{}, nil
 }
 
+func (p *onePlace) WorkspaceAsked(name string) {
+	if p.Service != nil {
+		p.Service.WorkspaceAsked(name)
+	}
+}
+
 func (p *onePlace) LeaveEngineAccount(name string) {
 	if p.Service != nil {
 		p.Service.LeaveEngineAccount(name)

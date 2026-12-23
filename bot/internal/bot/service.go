@@ -79,6 +79,8 @@ type Options struct {
 	// of them nil for none. It is called each time a Bot starts, and a host of several calls it from its
 	// parts. A Bot with no workspace has no task.
 	TaskHooks func(BotRef) (TaskReporter, *Drain)
+	// Wake is the Bot's count of the times its login came back; nil where its place says none.
+	Wake *Wake
 	// Environments answers, for each Bot run, where its messages' tasks' environments are read from
 	// (interface 9's ENV-3). Nil, or answering nil, a task is given none.
 	Environments func(BotRef) EnvironmentSource
@@ -325,7 +327,7 @@ func (s *service) placeClients(bot *v1alpha1.Bot, binding *messageBinding) (*Tok
 		space, err = NewWorkspace(WorkspaceConfig{
 			URL: o.ConnectorURL, TrustFile: o.ConnectorTrustFile, CredentialFile: o.WorkspaceCredentialFile,
 			SubjectDir: o.ToolSubjectDir, Attachment: bot.Spec.Workspaces[0].Name, Key: key, Now: o.Now, Sleep: o.Sleep, Bot: s.botHeader,
-			Services: bot.Spec.Permissions.Services, UserLogin: s.userLogin,
+			Services: bot.Spec.Permissions.Services, UserLogin: s.userLogin, Wake: o.Wake,
 		})
 		if err != nil {
 			return nil, nil, err

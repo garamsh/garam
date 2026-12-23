@@ -76,6 +76,8 @@ type WorkspaceConfig struct {
 	Now      func() time.Time
 	// Sleep waits d, or until ctx ends, and answers ctx's error then. Time's own where nil.
 	Sleep func(ctx context.Context, d time.Duration) error
+	// Wake ends the wait after a refusal waiting_for_gateway (interface 9's ASSIGN-4). Nil, none is ended.
+	Wake *Wake
 }
 
 // Workspace drives the Bot's workspace at its place's connector through interface 7: it acquires it
@@ -195,11 +197,15 @@ func (w *Workspace) Rewrite() {
 
 // Run acquires the workspace and keeps its tokens written until ctx ends. A failure leaves it running:
 // report receives it, and it is retried after a back-off from 1 second, doubling to 60, or after the
-// Retry-After the connector answers (REN-1). A 401 waits as AUTH-2 says, before the next request.
+// Retry-After the connector answers (REN-1). A 401 waits as AUTH-2 says, before the next request. The
+// wait after a refusal waiting_for_gateway ends as the Bot's login comes back, and the back-off begins
+// again (interface 9's ASSIGN-4).
 func (w *Workspace) Run(ctx context.Context, report func(error)) {
 	retry := backoff{}
 	acquired := false
 	for ctx.Err() == nil {
+		// Taken before the call, so a login that comes back while it is refused is not missed.
+		wake := w.cfg.Wake.next()
 		renewIn, err := w.pass(ctx, &acquired, report)
 		var refused *refusal7
 		isRefusal := errors.As(err, &refused)
@@ -231,10 +237,42 @@ func (w *Workspace) Run(ctx context.Context, report func(error)) {
 		if isRefusal && refused.Status == http.StatusUnauthorized {
 			continue // AUTH-2 waits before the next request.
 		}
-		if w.cfg.Sleep(ctx, retry.next(err)) != nil {
+		if !isRefusal || refused.Code != access.CodeWaitingForGateway {
+			wake = nil
+		}
+		woken, err := w.sleepUntil(ctx, retry.next(err), wake)
+		if err != nil {
 			return
 		}
+		if woken {
+			retry.reset()
+		}
 	}
+}
+
+// sleepUntil waits d, or until wake closes, and answers whether that ended it, and ctx's error where ctx
+// ended first.
+func (w *Workspace) sleepUntil(ctx context.Context, d time.Duration, wake <-chan struct{}) (woken bool, err error) {
+	if wake == nil {
+		return false, w.cfg.Sleep(ctx, d)
+	}
+	waitCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := make(chan struct{})
+	ended := make(chan bool, 1)
+	go func() {
+		select {
+		case <-wake:
+			cancel()
+			ended <- true
+		case <-stop:
+			ended <- false
+		}
+	}()
+	_ = w.cfg.Sleep(waitCtx, d)
+	close(stop)
+
+	return <-ended, ctx.Err()
 }
 
 // pass acquires the workspace where it is not acquired, and writes a fresh adapter token after every

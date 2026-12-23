@@ -208,6 +208,9 @@ type LoginGuard struct {
 	// told is called with an engine of whose accounts there is news: a login was refused, or found good
 	// for the first time or its email learnt, or came into doubt or out of it. No lock is held.
 	told func(harness string)
+	// back is called with an engine that answered for a login after a check that found no answer, so a Bot
+	// that waited for the answer asks again.
+	back func(harness string)
 
 	mu   sync.Mutex
 	kept keptLogins
@@ -261,7 +264,7 @@ func NewLoginGuard(opts LoginGuardOptions) (*LoginGuard, error) {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
-	g := &LoginGuard{opts: opts, expire: func(string, string) {}, named: func(_, _, _ string, _ LoginOwner) bool { return false }, told: func(string) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}, unanswered: map[string]missedAnswers{}, looking: map[string]bool{}, doubted: map[string]bool{}, signIns: map[string]int{}, removed: map[string]bool{}, unfit: map[string]*unfitEngine{}, fitKnown: map[string]int{}, again: guardAgain, retry: guardRetry, looks: guardLooks, doubts: guardDoubted}
+	g := &LoginGuard{opts: opts, expire: func(string, string) {}, named: func(_, _, _ string, _ LoginOwner) bool { return false }, told: func(string) {}, back: func(string) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}, unanswered: map[string]missedAnswers{}, looking: map[string]bool{}, doubted: map[string]bool{}, signIns: map[string]int{}, removed: map[string]bool{}, unfit: map[string]*unfitEngine{}, fitKnown: map[string]int{}, again: guardAgain, retry: guardRetry, looks: guardLooks, doubts: guardDoubted}
 	raw, err := os.ReadFile(g.path())
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -356,6 +359,9 @@ func (g *LoginGuard) SignedInOnce(harness, account string) bool {
 
 // Doubted reports whether the engine has not said for guardDoubts whose the account's login is.
 func (g *LoginGuard) Doubted(harness, account string) bool {
+	if g == nil {
+		return false
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
@@ -605,8 +611,12 @@ func (g *LoginGuard) ask(harness, account string) *loginCheck {
 		g.work.Go(func() {
 			defer cancel()
 			of, why, unanswered := g.check(ctx, harness, account)
-			if g.answered(harness, account, c, of, why, unanswered) {
+			news, back := g.answered(harness, account, c, of, why, unanswered)
+			if news {
 				g.told(harness)
+			}
+			if back {
+				g.back(harness)
 			}
 		})
 	}
@@ -697,8 +707,8 @@ func (g *LoginGuard) confirm(harness, account string, signIns int) bool {
 }
 
 // answered ends the check c with its answer of the login of, and answers whether the login came into
-// doubt by it or out of it.
-func (g *LoginGuard) answered(harness, account string, c *loginCheck, of *guardedLogin, why string, unanswered bool) bool {
+// doubt by it or out of it, and whether it found an answer after a check that found none.
+func (g *LoginGuard) answered(harness, account string, c *loginCheck, of *guardedLogin, why string, unanswered bool) (news, back bool) {
 	key := harness + "/" + account
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -709,14 +719,15 @@ func (g *LoginGuard) answered(harness, account string, c *loginCheck, of *guarde
 		if g.checks[key] == c {
 			delete(g.checks, key)
 		}
-		return false
+		return false, false
 	}
 	before := g.doubted[key]
 	if !unanswered {
+		_, waited := g.unanswered[key]
 		delete(g.checks, key)
 		delete(g.unanswered, key)
 		delete(g.doubted, key)
-		return before
+		return before, waited
 	}
 	now := g.opts.Now()
 	c.again = now.Add(g.retry)
@@ -731,12 +742,12 @@ func (g *LoginGuard) answered(harness, account string, c *loginCheck, of *guarde
 		g.work.Go(func() { g.lookAgain(harness, account) })
 	}
 	if !before && now.Sub(missed.since) < guardDoubts {
-		return false
+		return false, false
 	}
 	c.why = notConfirmed + ": " + why
 	g.doubted[key] = true
 
-	return !before
+	return !before, false
 }
 
 // lookAgain asks of an account until the engine answers, though no Bot has work.

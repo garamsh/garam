@@ -45,6 +45,11 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 
 		return news
 	}
+	guard.back = func(harness string) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.wakeLocked(harness)
+	}
 	guard.told = func(harness string) {
 		s.refreshFolderLogin(harness)
 		s.afterAccountChange(harness)
@@ -279,6 +284,9 @@ func (s *service) loginWaits(ctx context.Context, name, account string) string {
 	return s.restWaits(name, account)
 }
 
+// accountRests is why a Bot waits whose account's login is good, and whose usage limit is reached.
+const accountRests = "the account rests"
+
 // restWaits answers why the Bot does not run on the account though the login is good: the account rests.
 // A Bot that waited there for the engine's answer has moved on before. It is moved to the next account,
 // where it has one.
@@ -300,7 +308,7 @@ func (s *service) restWaits(name, account string) string {
 	}
 	s.moveBotLocked(bot)
 
-	return "the account rests"
+	return accountRests
 }
 
 func (s *service) neverSignedIn(harness, account string) bool {

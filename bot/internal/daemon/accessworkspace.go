@@ -233,6 +233,10 @@ func (s *accessServer) loginAccount(c caller, t target) (string, error) {
 	if t.provider.Logins != nil {
 		_, key, err := gatewayModel(c, t)
 		if err != nil {
+			var wait keyWait
+			if errors.As(err, &wait) {
+				return "", waiting(wait.Error())
+			}
 			s.log.Warn("a Bot's model keys could not be read", "bot", c.name, "error", err)
 			return "", waiting("the bot's model keys cannot be read")
 		}

@@ -175,11 +175,32 @@ func TestAccessServer_ABotWaitsUntilTheModelKeysAreListed(t *testing.T) {
 	key := newKey(t)
 	answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
 	assert.Equal(t, http.StatusServiceUnavailable, answer.Code)
-	assert.Contains(t, answer.Body.String(), "cannot be read")
+	assert.Contains(t, answer.Body.String(), "has not listed the bots' model keys yet")
 
 	require.NoError(t, egresssocket.MarkModelsListed(dir))
 	account, _ := accountOf(t, s, place, key)
 	assert.Equal(t, "default", account)
+}
+
+// A key the owner gave that the gateway cannot put in is no reason to run on their login, unless
+// another of the same provider can be.
+func TestAccessServer_ABotWithAKeyOfNoUseIsGivenNoLogin(t *testing.T) {
+	for missing, why := range map[string]string{
+		egresssocket.MissingValue: "not in the owner's keyring", egresssocket.MissingRefused: "may not use it now", "aLaterOne": "may not use it now",
+	} {
+		s, place, svc := loginsAccess(t, newMovePlace(t), []egresssocket.Model{{Provider: "anthropic", Missing: missing}})
+		putAdaRuns(t, svc, "claude-code", "")
+		key := newKey(t)
+		answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+		assert.Equal(t, http.StatusServiceUnavailable, answer.Code)
+		assert.Contains(t, answer.Body.String(), why)
+
+		require.NoError(t, egresssocket.WriteModels(s.providers["container"].EgressGateway, "ada", []egresssocket.Model{
+			{Provider: "anthropic", Missing: missing}, {Provider: "anthropic", Secret: "s", Placeholder: "p"},
+		}))
+		_, onAccount := accountOf(t, s, place, key)
+		assert.False(t, onAccount, "it runs on the other key")
+	}
 }
 
 func TestAccessServer_ABotWhoseHarnessTakesNoModelKeyWaitsForNoList(t *testing.T) {

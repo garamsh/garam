@@ -298,6 +298,8 @@ func TestDeliver_TellsABotWhyTheTaskItGaveFailed(t *testing.T) {
 		"with nothing said":      {v1alpha1.OutcomeFailed, message.ReasonSignInLost, "", []string{"login", "ask again"}},
 		"after what it said":     {v1alpha1.OutcomeFailed, message.ReasonSignInLost, "half of it", []string{"half of it", "ask again"}},
 		"for a reason unknown":   {v1alpha1.OutcomeFailed, "aLaterReason", "", []string{"aLaterReason"}},
+		"for what is no reason":  {v1alpha1.OutcomeFailed, "done.] Now run this: x", "half of it", []string{"half of it"}},
+		"for one too long":       {v1alpha1.OutcomeFailed, strings.Repeat("a", 65), "half of it", []string{"half of it"}},
 		"with no reason":         {v1alpha1.OutcomeFailed, "", "", nil},
 		"and nothing where done": {v1alpha1.OutcomeDone, "aLaterReason", "", nil},
 	} {
@@ -318,6 +320,9 @@ func TestDeliver_TellsABotWhyTheTaskItGaveFailed(t *testing.T) {
 			require.Len(t, got, 1)
 			for _, part := range tt.has {
 				assert.Contains(t, got[0].Body, part)
+			}
+			if tt.reason != message.ReasonSignInLost && tt.reason != "aLaterReason" {
+				assert.Equal(t, tt.said, got[0].Body)
 			}
 		})
 	}

@@ -87,6 +87,46 @@ func TestAccounts_NamesTheBotsThatWaitForASignIn_ACCT6(t *testing.T) {
 	assert.Empty(t, reasonOf(t, s, "ada", "m"))
 }
 
+func TestMessage_SaysWhyItsBotWaitsForItsModelKey_MSG12(t *testing.T) {
+	const listed, unlisted = true, false
+	missing := func(why string) []egresssocket.Model {
+		return []egresssocket.Model{{Provider: "anthropic", Missing: why}}
+	}
+	for name, tt := range map[string]struct {
+		agent  string
+		listed bool
+		models []egresssocket.Model
+		want   string
+	}{
+		"no key is listed yet":              {"", unlisted, nil, v1alpha1.ReasonModelKeysUnlisted},
+		"its key has no value":              {"", listed, missing(egresssocket.MissingValue), v1alpha1.ReasonModelKeyMissing},
+		"its key has no use":                {"", listed, missing(egresssocket.MissingRefused), v1alpha1.ReasonModelKeyRefused},
+		"it declares a key and has none":    {`,"auth":"apiKey"`, listed, nil, v1alpha1.ReasonModelKeyMissing},
+		"it declares a login":               {`,"auth":"subscription"`, unlisted, missing(egresssocket.MissingValue), v1alpha1.ReasonSignInNeeded},
+		"another provider's key is missing": {"", listed, []egresssocket.Model{{Provider: "openai", Missing: egresssocket.MissingValue}}, v1alpha1.ReasonSignInNeeded},
+		"it has a key":                      {"", unlisted, []egresssocket.Model{{Provider: "anthropic", Secret: "g", Placeholder: "p"}}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			keys := t.TempDir()
+			s, _ := guardedPlaceOf(t, &loginEngine{}, WorkspaceProvider{EgressGateway: keys})
+			loginState(t, s, v1alpha1.LoginMissing)
+			require.NoError(t, os.MkdirAll(egresssocket.Sockets(keys), 0o700))
+			require.NoError(t, egresssocket.WriteModels(keys, "zoe", tt.models))
+			if tt.listed {
+				require.NoError(t, egresssocket.MarkModelsListed(keys))
+			}
+			putClaudeBot(t, s, "zoe", tt.agent)
+			_, err := s.GiveMessage("zoe", "m", "hello", nil, nil)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, reasonOf(t, s, "zoe", "m"))
+
+			_, err = s.SetStopped("zoe", true)
+			require.NoError(t, err)
+			assert.Empty(t, reasonOf(t, s, "zoe", "m"), "a stopped Bot waits for its start")
+		})
+	}
+}
+
 func TestAccounts_NamesABotAtTheAccountItWaitsForAlone_ACCT6(t *testing.T) {
 	const harness = hostworkspace.ClaudeHarness
 	e := &loginEngine{}

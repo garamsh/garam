@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -76,6 +77,9 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !reasonWord.MatchString(result.Reason) {
+		result.Reason = ""
+	}
 	if !task.Started && !result.Started.IsZero() {
 		if err := s.repository.Started(ctx, id, result.Started); err != nil {
 			return nil, err
@@ -147,6 +151,10 @@ func (s *service) reply(ctx context.Context, task Task, result Result) (Message,
 	m.Chain, m.Depth, m.Result = task.Message.Chain, task.Message.Depth+1, true
 	return m, nil
 }
+
+// reasonWord is the form of every reason a daemon names (MSG-12). What
+// has another form is no reason: it is kept and told to a bot as it is.
+var reasonWord = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]{0,63}$`)
 
 // whyFailed says to a bot why the task it gave failed.
 func whyFailed(reason string) string {

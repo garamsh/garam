@@ -48,6 +48,8 @@ func (g *gateway) HoldNoModelKeys(context.Context) error {
 	return nil
 }
 
+func (g *gateway) UnlistModelKeys(context.Context) error { return nil }
+
 func (g *gateway) Ready(context.Context) (bool, error) { return !g.off, nil }
 
 func (g *gateway) Set(_ context.Context, copies []secret.Copy) error {
@@ -56,6 +58,9 @@ func (g *gateway) Set(_ context.Context, copies []secret.Copy) error {
 	}
 	next := map[string]kept{}
 	for _, c := range copies {
+		if c.Missing != "" {
+			continue
+		}
 		next[c.Binding.Gateway] = kept{value: string(c.Value), sites: slices.Clone(c.Binding.Sites), llm: c.LLM}
 	}
 	for _, name := range slices.Sorted(maps.Keys(g.held)) {
@@ -69,7 +74,7 @@ func (g *gateway) Set(_ context.Context, copies []secret.Copy) error {
 
 // withGateway is a hub over a database of its own whose secrets keep
 // their HTTP values in g too.
-func withGateway(t *testing.T, g *gateway, opts ...secret.Option) (secret.Service, *keyring) {
+func withGateway(t *testing.T, g secret.Gateway, opts ...secret.Option) (secret.Service, *keyring) {
 	t.Helper()
 	secrets, k, _ := withGatewayRepository(t, g, opts...)
 	return secrets, k
@@ -77,7 +82,7 @@ func withGateway(t *testing.T, g *gateway, opts ...secret.Option) (secret.Servic
 
 // withGatewayRepository is withGateway with the repository the hub
 // keeps its secrets in.
-func withGatewayRepository(t *testing.T, g *gateway, opts ...secret.Option) (secret.Service, *keyring, secret.Repository) {
+func withGatewayRepository(t *testing.T, g secret.Gateway, opts ...secret.Option) (secret.Service, *keyring, secret.Repository) {
 	t.Helper()
 	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	require.NoError(t, err)

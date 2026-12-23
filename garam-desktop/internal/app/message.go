@@ -11,7 +11,9 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
 )
@@ -24,6 +26,8 @@ type MessageService struct {
 	opens    Opens
 	cluster  ClusterChat
 	held     *bottool.HeldTasks
+	// granting runs the grant of a secret's use as the secrets do.
+	granting func(ctx context.Context, id string, grant func(context.Context) error) error
 }
 
 // ClusterChat is the signed-in person's chat with the bots their
@@ -161,6 +165,14 @@ func NewMessageService(messages message.Service) *MessageService {
 // rather than a method so the page's bindings do not carry it.
 func NewAccessedMessageService(messages message.Service, opens Opens) *MessageService {
 	return &MessageService{messages: messages, opens: opens}
+}
+
+// WithSecretGrants has the approval of a bot's request for a secret
+// grant it through secrets, whose gateway follows the grants. It is a
+// function rather than a method so the page's bindings do not carry it.
+func WithSecretGrants(s *MessageService, secrets secret.Service) *MessageService {
+	s.granting = secrets.Granting
+	return s
 }
 
 // opened is the owner's open of target of bot, which no bot but another
@@ -444,7 +456,20 @@ func (s *MessageService) GrantRequests(ctx context.Context) ([]message.Request, 
 
 // ApproveGrantRequest grants what the request asks for.
 func (s *MessageService) ApproveGrantRequest(ctx context.Context, id string) error {
-	return s.messages.Grant(ctx, id)
+	grant := func(ctx context.Context) error { return s.messages.Grant(ctx, id) }
+	if s.granting == nil {
+		return grant(ctx)
+	}
+	open, err := s.messages.Requests(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range open {
+		if r.ID == id && r.Action == permission.ActionSecretUse {
+			return s.granting(ctx, r.Resource, grant)
+		}
+	}
+	return grant(ctx)
 }
 
 // RefuseGrantRequest closes the request without a grant.

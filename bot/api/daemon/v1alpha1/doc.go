@@ -236,6 +236,11 @@ const (
 const (
 	ReasonSignInNeeded = "signInNeeded"
 	ReasonSignInLost   = "signInLost"
+	// ReasonModelKeysUnlisted, ReasonModelKeyMissing and ReasonModelKeyRefused are those of a Bot that
+	// waits for its model key. Since 0.29.0.
+	ReasonModelKeysUnlisted = "modelKeysUnlisted"
+	ReasonModelKeyMissing   = "modelKeyMissing"
+	ReasonModelKeyRefused   = "modelKeyRefused"
 )
 
 // The auth kinds of a Bot (OBJ-9). The enumeration is open (VER-5).

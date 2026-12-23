@@ -18,6 +18,10 @@ import (
 // first answer before it goes on.
 const gatewayWait = 30 * time.Second
 
+// gatewayRetry is how often a gateway that was not brought in step is
+// tried again.
+const gatewayRetry = time.Minute
+
 // gatewayStart is the gateway's part of the app's start, once the
 // window is up: the egress gateway started as the owner's process (bot
 // ADR 0096) with the token broker it asks served beside it
@@ -83,11 +87,35 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 		if err := m.secrets.SyncGateway(ctx); err != nil {
 			slog.Error("bring the egress gateway in step", "error", err)
 		}
+		retried := make(chan struct{})
+		go func() {
+			defer close(retried)
+			m.retry(ctx, time.Tick(gatewayRetry))
+		}()
+		defer func() { <-retried }()
 		if m.usage != nil {
 			m.usage.Run(ctx)
 		}
 	}()
 	return nil
+}
+
+// retry brings the gateway in step again at each tick where the last
+// try left bots waiting for their model keys, until ctx ends.
+func (m *gatewayStart) retry(ctx context.Context, tick <-chan time.Time) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick:
+		}
+		if !m.secrets.GatewayBehind() {
+			continue
+		}
+		if err := m.secrets.SyncGateway(ctx); err != nil {
+			slog.Warn("the egress gateway is not in step yet", "error", err)
+		}
+	}
 }
 
 // ServiceShutdown waits for the start to end, and the gateway with it,

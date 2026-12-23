@@ -3,6 +3,7 @@ package secret
 import (
 	"context"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -38,6 +39,9 @@ type Service interface {
 	// Give gives a bot the secret id, which it then holds a stand-in of.
 	// A secret of KindOther is ErrNoRoute.
 	Give(ctx context.Context, id, bot string) error
+	// Granting runs grant, a step that may grant a bot the secret id some
+	// other way than Give, and brings the gateway in step as Give does.
+	Granting(ctx context.Context, id string, grant func(context.Context) error) error
 	// TakeBack takes the secret id back from a bot.
 	TakeBack(ctx context.Context, id, bot string) error
 	// Bindings answers, by bot, what each bot's workspace binds where
@@ -56,6 +60,11 @@ type Service interface {
 	// secret in it with its sites and the value the keyring holds, and
 	// no other.
 	SyncGateway(ctx context.Context) error
+	// GatewayBehind reports whether the last SyncGateway left bots
+	// waiting for their model keys for a reason other than the keyring:
+	// it failed, or the gateway did not answer. The next that succeeds
+	// ends their wait.
+	GatewayBehind() bool
 	// GatewayWaits reports whether the last SyncGateway is waiting for
 	// a locked keyring to be unlocked.
 	GatewayWaits() bool
@@ -67,6 +76,12 @@ type service struct {
 	grants     Grants
 	requests   Requests
 	gateway    Gateway
+	// step holds one change of the secrets, their values and grants, with
+	// the sync after it, at a time, so that no sync marks as listed what
+	// another step changes.
+	step sync.Mutex
+	// behind is set while the gateway did not take the last sync.
+	behind atomic.Bool
 	// waits is set while a locked keyring holds the gateway back.
 	waits atomic.Bool
 	// allowed says whether a bot granted a secret may use it now, the

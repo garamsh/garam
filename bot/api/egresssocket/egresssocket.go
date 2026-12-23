@@ -105,7 +105,18 @@ type Model struct {
 	Provider    string `json:"provider"`
 	Secret      string `json:"secret"`
 	Placeholder string `json:"placeholder"`
+	// Missing says why the bot has no use of a key it was given, one of the reasons below; Secret and
+	// Placeholder are then empty. The bot runs on no login in the key's place.
+	Missing string `json:"missing,omitempty"`
 }
+
+// The reasons of Model.Missing. A reader takes one it does not know for MissingRefused.
+const (
+	// MissingValue is a key whose value the owner's keyring no longer holds.
+	MissingValue = "value"
+	// MissingRefused is a key that names no model, or that the bot may not use now.
+	MissingRefused = "refused"
+)
 
 // WriteHosts writes hosts, each a destination in sluice's grammar (a lowercase name, or "*." and a
 // domain, with an optional port, 443 by default), as bot's destination list in dir, mode 0600, in

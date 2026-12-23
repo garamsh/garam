@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"errors"
 	"maps"
 	"slices"
 
@@ -18,7 +19,31 @@ func (s *service) usesLoginLocked(bot *declaration.Bot) bool {
 	}
 	_, key, err := modelKeyOf(s.modelKeys, bot.Name, agent.Harness, agent.Model)
 
-	return err == nil && !key && modelKeysListed(s.modelKeys, agent.Harness, agent.Model) == nil
+	return err == nil && !key && noModelKey(s.modelKeys, bot.Name, agent.Harness, agent.Model) == nil
+}
+
+// waitReasonLocked is the reason of MSG-12 a waiting message of the Bot's has, empty for none. s.mu is held.
+func (s *service) waitReasonLocked(bot *declaration.Bot) string {
+	agent := bot.Spec.Agent
+	if s.signInWaitLocked(bot) != "" {
+		return v1alpha1.ReasonSignInNeeded
+	}
+	if s.modelKeys == "" || s.stops[bot.Name] == stopDone || agent.Auth == declaration.AuthSubscription {
+		return ""
+	}
+	_, key, err := modelKeyOf(s.modelKeys, bot.Name, agent.Harness, agent.Model)
+	if err != nil || key {
+		return ""
+	}
+	var wait keyWait
+	if errors.As(noModelKey(s.modelKeys, bot.Name, agent.Harness, agent.Model), &wait) {
+		return string(wait)
+	}
+	if agent.Auth == declaration.AuthAPIKey {
+		return v1alpha1.ReasonModelKeyMissing
+	}
+
+	return ""
 }
 
 // signInWaitLocked is the account whose sign-in the Bot waits for, needed or maybe so (ACCT-6), and empty

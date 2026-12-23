@@ -1,17 +1,29 @@
 package daemon
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
-// errModelKeysUnlisted is a gateway's folder the desktop has not listed the Bots' model keys in.
-var errModelKeysUnlisted = errors.New("the desktop has not listed them yet")
+// keyWait is why a Bot waits for its model key: a reason of MSG-12.
+type keyWait string
+
+// Error implements error.
+func (k keyWait) Error() string {
+	switch k {
+	case v1alpha1.ReasonModelKeyMissing:
+		return "the value of the model key the bot was given is not in the owner's keyring"
+	case v1alpha1.ReasonModelKeyRefused:
+		return "the model key the bot was given names no model, or the bot may not use it now"
+	default:
+		return "the desktop has not listed the bots' model keys yet"
+	}
+}
 
 // modelKeyLife is how long a Bot's client keeps the placeholder of its model key before it asks
 // again (TOK-1): the owner may take the key back or give another meanwhile.
@@ -54,22 +66,36 @@ func gatewayModel(c caller, t target) (egresssocket.Model, bool, error) {
 		return m, ok, err
 	}
 
-	return egresssocket.Model{}, false, modelKeysListed(t.provider.EgressGateway, c.bot.Harness, c.bot.Model)
+	return egresssocket.Model{}, false, noModelKey(t.provider.EgressGateway, c.name, c.bot.Harness, c.bot.Model)
 }
 
-// modelKeysListed fails where the harness takes a model key and the desktop has not yet listed every
-// Bot's in the gateway's folder dir: that a Bot has none is not known then, and it does not run on the
-// owner's login in place of a key they gave it.
-func modelKeysListed(dir, harness, model string) error {
-	if _, ok := gatewayProvider(harness, model); !ok {
+// noModelKey fails where it is not known that the Bot name, for whom modelKeyOf found no key in dir, was
+// given none: it does not run on the owner's login in place of a key they gave it. It is a keyWait where
+// the desktop lists the Bot's key as one it has no use of, or has not listed every Bot's yet.
+func noModelKey(dir, name, harness, model string) error {
+	provider, ok := gatewayProvider(harness, model)
+	if !ok {
 		return nil
 	}
-	listed, err := egresssocket.ModelsListed(dir)
-	if err == nil && !listed {
-		err = errModelKeysUnlisted
-	}
+	models, err := egresssocket.ReadModels(dir, name)
 	if err != nil {
 		return fmt.Errorf("the egress gateway's model keys: %w", err)
+	}
+	for _, m := range models {
+		switch {
+		case m.Provider != provider || m.Missing == "":
+		case m.Missing == egresssocket.MissingValue:
+			return keyWait(v1alpha1.ReasonModelKeyMissing)
+		default:
+			return keyWait(v1alpha1.ReasonModelKeyRefused)
+		}
+	}
+	listed, err := egresssocket.ModelsListed(dir)
+	if err != nil {
+		return fmt.Errorf("the egress gateway's model keys: %w", err)
+	}
+	if !listed {
+		return keyWait(v1alpha1.ReasonModelKeysUnlisted)
 	}
 
 	return nil
@@ -87,7 +113,7 @@ func modelKeyOf(dir, name, harness, model string) (egresssocket.Model, bool, err
 		return egresssocket.Model{}, false, fmt.Errorf("the egress gateway's model keys: %w", err)
 	}
 	i := slices.IndexFunc(models, func(m egresssocket.Model) bool {
-		return m.Provider == provider && m.Secret != "" && m.Placeholder != ""
+		return m.Provider == provider && m.Missing == "" && m.Secret != "" && m.Placeholder != ""
 	})
 	if i < 0 {
 		return egresssocket.Model{}, false, nil

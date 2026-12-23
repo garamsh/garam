@@ -238,7 +238,8 @@ type Entry struct {
 	Reason string `json:"reason,omitempty"`
 }
 
-// The reasons of a task that this hub tells a bot of in words.
+// The reasons of a task that this hub knows, as the bot's daemon names
+// them.
 const (
 	// ReasonSignInNeeded is a task that waits until the person signs in
 	// to the account the bot's engine runs on.
@@ -246,6 +247,16 @@ const (
 	// ReasonSignInLost is a task that failed because that account's
 	// login ended after the task had used a tool.
 	ReasonSignInLost = "signInLost"
+	// ReasonModelKeysUnlisted is a task that waits until the hub has
+	// told the daemon of every bot's model key: the egress gateway does
+	// not run, or the keyring is locked.
+	ReasonModelKeysUnlisted = "modelKeysUnlisted"
+	// ReasonModelKeyMissing is a task that waits as the value of the
+	// bot's model key is not in the keyring.
+	ReasonModelKeyMissing = "modelKeyMissing"
+	// ReasonModelKeyRefused is a task that waits as the bot's model key
+	// names no model, or the bot is not allowed it now.
+	ReasonModelKeyRefused = "modelKeyRefused"
 )
 
 // EventKind says what happened in a conversation besides a message.

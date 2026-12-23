@@ -108,8 +108,8 @@ func (s *service) Message(name, id string) (v1alpha1.Message, error) {
 		return v1alpha1.Message{}, err
 	}
 	m := message(record)
-	if bot, ok := s.botLocked(name); ok && record.Outcome == "" && !s.runsLocked(records, name, id) && s.signInWaitLocked(bot) != "" {
-		m.Reason = v1alpha1.ReasonSignInNeeded
+	if bot, ok := s.botLocked(name); ok && record.Outcome == "" && !s.runsLocked(records, name, id) {
+		m.Reason = s.waitReasonLocked(bot)
 	}
 	return m, nil
 }

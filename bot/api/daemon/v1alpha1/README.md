@@ -234,7 +234,7 @@ A client gives a Bot a message, reads how the task it became ended and what it a
   | `givenAt` | time | When it was given |
   | `startedAt` | time | Since 0.13.0, when the Bot's host first began its task (MSG-11). Absent until it does |
   | `doneAt` | time | A done message's: when its task ended |
-  | `reason` | string, open | Since 0.28.0, `signInNeeded` or `signInLost` where its engine's login is why it waits or failed (MSG-12) |
+  | `reason` | string, open | Since 0.28.0, `signInNeeded` or `signInLost` where its engine's login is why it waits or failed. Since 0.29.0, `modelKeysUnlisted`, `modelKeyMissing` or `modelKeyRefused` where its model key is why it waits (MSG-12) |
 
 - **MSG-4.** A task that a stop or the host child's end cut short either ends `cancelled` or leaves its message waiting, to be handled again. A client reads a waiting message again on a change of the Bot's object (ACT-7), and at intervals.
 - **MSG-5.** `result` is the text the Bot's agent said in the task, in order, as its host reports it. Where a task ran again on another engine account (ADR 0072), it is the last run's. It is absent where the agent said none, and the daemon MUST cut it to at most 1 MiB.
@@ -256,11 +256,14 @@ A client gives a Bot a message, reads how the task it became ended and what it a
   - **A client** sends `files` only to a daemon of 0.12.0 or later (VER-3): an earlier one would take the message and drop the member.
 
 - **MSG-11.** Since 0.13.0, a message answers `startedAt`, the time its Bot's host first began its task, as the host reports the start (ACT-1), and the message waiting after that, done or not, keeps it. It is absent while the task has not begun, so a message a Bot holds waiting, or one given to a stopped Bot, has none. A task that runs again on another engine account (ADR 0072) or is reported begun again keeps the first start. The daemon MUST keep it across its restarts as it keeps the message (MSG-6), and a client of a daemon before 0.13.0 reads none (VER-3). The time is the host's start and not the time of the message's `PUT`, which is `givenAt`.
-- **MSG-12.** Since 0.28.0, a message answers `reason`, a string of an open enumeration (VER-5), where its engine's login is why it stands as it does, and none otherwise:
+- **MSG-12.** Since 0.28.0, a message answers `reason`, a string of an open enumeration (VER-5), where its engine's login, or since 0.29.0 its model key, is why it stands as it does, and none otherwise:
   - **`signInNeeded`**, of a waiting message whose task does not run now: its Bot waits for a sign-in, needed or maybe so, as ACCT-6's `waitingBots`. A task that ran before and is held to run again has it too. It is absent again once the person signed in, and the message is then handled with no further call.
   - **`signInLost`**, of a message that is `done` with the outcome `failed`: the login of its account ended or changed while its task ran, after the task had used a tool, so the daemon does not run it again. `result` is what the agent said until then (MSG-5). A client tells the person where it stopped and why, and gives a new message to go on.
+  - **`modelKeysUnlisted`**, since 0.29.0, of a waiting message at a place of login folders: the owner's client has not told the daemon of every Bot's model key, so whether this Bot was given one is not known, and it does not run on the owner's login in its place.
+  - **`modelKeyMissing`**, since 0.29.0, of a waiting message: the Bot was given a model key whose value the owner's client no longer holds, or declares that it runs on one and was given none.
+  - **`modelKeyRefused`**, since 0.29.0, of a waiting message: the model key the Bot was given names no model, or the Bot may not use it now.
 
-  A client that shows either requires release 0.28.0 (VER-3).
+  A client that shows the first two requires release 0.28.0, and one that shows the others 0.29.0 (VER-3). A reason is at most 64 ASCII letters and digits and begins with a letter. A client takes one it does not know for none, or shows it as it is.
 
 ## Tools
 

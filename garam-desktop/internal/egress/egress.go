@@ -122,6 +122,9 @@ type Gateway struct {
 	copies []secret.Copy
 	set    bool
 	apps   []App
+	// listed says that the lists of model keys made of copies are the
+	// hub's: the last Set succeeded, and no UnlistModelKeys came since.
+	listed bool
 }
 
 var _ secret.Gateway = (*Gateway)(nil)
@@ -153,22 +156,46 @@ func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 func (g *Gateway) Set(ctx context.Context, copies []secret.Copy) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if err := g.unlist(); err != nil {
+		return err
+	}
 	if err := g.setTable(ctx, copies, g.apps); err != nil {
 		return err
 	}
-	g.copies, g.set = slices.Clone(copies), true
-	return nil
+	g.copies, g.set, g.listed = slices.Clone(copies), true, true
+	return egresssocket.MarkModelsListed(g.dir)
+}
+
+// UnlistModelKeys implements secret.Gateway.
+func (g *Gateway) UnlistModelKeys(context.Context) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.unlist()
+}
+
+// unlist takes back that the lists of model keys are written, so the
+// daemon runs no bot on the owner's login in place of a key it was not
+// told of.
+func (g *Gateway) unlist() error {
+	g.listed = false
+	return egresssocket.UnmarkModelsListed(g.dir)
 }
 
 // SetApps gives the gateway every app connection each registered bot is
 // allowed, in place of those it kept, beside the copies Set was last
-// given. Before Set was given any, it only keeps them for Set.
+// given. Before Set was given any, it only keeps them for Set. It marks
+// the lists of model keys as written only where the last Set did.
 func (g *Gateway) SetApps(ctx context.Context, apps []App) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.set {
 		if err := g.setTable(ctx, g.copies, apps); err != nil {
 			return err
+		}
+		if g.listed {
+			if err := egresssocket.MarkModelsListed(g.dir); err != nil {
+				return err
+			}
 		}
 	}
 	g.apps = slices.Clone(apps)
@@ -225,6 +252,12 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 	table := egressapi.Table{Forbidden: slices.Clone(forbidden), Workspaces: []egressapi.Workspace{}}
 	byBot := map[string]*egressapi.Workspace{}
 	files := map[string]*botFiles{}
+	filesOf := func(bot string) *botFiles {
+		if files[bot] == nil {
+			files[bot] = &botFiles{}
+		}
+		return files[bot]
+	}
 	var bots []string
 	workspace := func(bot string) *egressapi.Workspace {
 		w := byBot[bot]
@@ -233,11 +266,17 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 			w = &egressapi.Workspace{ID: egresssocket.ID(bot), Socket: egresssocket.Proxy(dir, bot),
 				LLMSocket: egresssocket.LLM(dir, bot), Hosts: []string{}}
 			byBot[bot] = w
-			files[bot] = &botFiles{}
+			filesOf(bot)
 		}
 		return w
 	}
 	for _, c := range copies {
+		if c.Missing != "" {
+			// The daemon is told of it, and the gateway has nothing to put in.
+			f := filesOf(c.Bot)
+			f.models = append(f.models, egresssocket.Model{Provider: string(c.Binding.Model), Missing: string(c.Missing)})
+			continue
+		}
 		for _, site := range c.Binding.Sites {
 			if _, err := egressapi.ParseDestination(site); err != nil {
 				return egressapi.Table{}, nil, errorx.Wrap(ErrSite, site)
@@ -349,14 +388,13 @@ const modelsSuffix = ".models"
 
 // writeFiles writes each bot's files of files, with the CA the gateway
 // answers for it, and removes every other bot's files in the gateway's
-// folder. It marks the lists of model keys as written once all are, and
-// takes the mark back where one was not, so the daemon runs no bot on
-// the owner's login in place of a key it was not told of.
+// folder. Where one was not written it takes the mark of the lists of
+// model keys back.
 func (g *Gateway) writeFiles(ctx context.Context, files map[string]*botFiles) error {
 	if err := g.writeEach(ctx, files); err != nil {
 		return errors.Join(err, egresssocket.UnmarkModelsListed(g.dir))
 	}
-	return egresssocket.MarkModelsListed(g.dir)
+	return nil
 }
 
 // writeEach is writeFiles without the mark.

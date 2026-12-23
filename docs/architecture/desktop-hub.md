@@ -436,10 +436,15 @@ The app around them is [desktop-app.md](./desktop-app.md).
   and the stand-in as the model's key, unless the bot declares a
   subscription. A file of a bot the table no longer names is removed.
   Once every bot's list of model keys is written, `Gateway` marks it
-  (`egresssocket.MarkModelsListed`), and takes the mark back where a
-  write failed: without it a daemon whose bots run on login folders
-  (bot ADR 0109) has a bot wait rather than run on the owner's login. A
-  gateway that does not run is marked too where no bot was given a key.
+  (`egresssocket.MarkModelsListed`): without the mark a daemon whose
+  bots run on login folders (bot ADR 0109) has a bot wait rather than
+  run on the owner's login. `internal/secret/` takes the mark back
+  before it keeps a grant of a model key and at the start of each sync,
+  and one lock holds the grant and its sync. A bot's list also names a
+  key it has no use of, with why. A gateway that does not run is marked
+  too where no bot was given a key. A sync the gateway did not take is
+  tried again each minute, and one a locked keyring held back once it
+  is unlocked.
   `internal/secret/` sets the
   table after an add, a change, a removal, a give and a take-back, so
   a take-back drops that bot's copy at once, answers a table the

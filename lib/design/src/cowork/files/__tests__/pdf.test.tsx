@@ -87,6 +87,8 @@ describe("a PDF", () => {
     expect(pages()).toEqual([]);
     expect(getPage).toHaveBeenCalledTimes(1);
 
+    // The region is drawn before the effect that watches its pages runs.
+    await waitFor(() => expect(watched[2]).toBeDefined());
     await act(async () => watched[2].see(true));
     expect(pages()).toHaveLength(1);
     expect(getPage).toHaveBeenLastCalledWith(3);
@@ -116,6 +118,7 @@ describe("a PDF", () => {
     const open = vi.fn();
     shown(open);
     await screen.findByRole("region", { name: "a.pdf" });
+    await waitFor(() => expect(watched[0]).toBeDefined());
     await act(async () => watched[0].see(true));
     await waitFor(() => expect(screen.getAllByRole("link")).toHaveLength(2));
     const [web] = screen.getAllByRole("link");

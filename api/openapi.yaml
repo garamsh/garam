@@ -8457,6 +8457,14 @@ paths:
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkNode'
+        - name: managers
+          in: query
+          required: false
+          description: >-
+            Whether to answer `managers` too. The server asks who manages one
+            person at a time, so a caller asks for it only to show it.
+          schema:
+            type: boolean
       responses:
         '200':
           description: Its sharing.
@@ -19716,6 +19724,11 @@ components:
         listedOnly:
           type: boolean
           description: Whether only those listed reach the page and the pages under it.
+        listedAbove:
+          type: string
+          description: >-
+            The ID of the nearest page above this one that only those listed
+            reach, which narrows this page too. Absent where none does.
         publication:
           $ref: '#/components/schemas/CoworkPublication'
         recipients:
@@ -19723,6 +19736,20 @@ components:
           description: Who it may be shared with.
           items:
             $ref: '#/components/schemas/CoworkRecipient'
+        managers:
+          type: array
+          description: >-
+            The GRNs of the people who manage the page now, by their role in
+            the organization or by a share, as many as the server asked
+            about. Their names are those `shares` and `recipients` give.
+            Answered only where the request asks for it.
+          items:
+            type: string
+        managersPartial:
+          type: boolean
+          description: >-
+            True where more might manage the page than the server asked
+            about, so `managers` is not all of them. Absent otherwise.
     CoworkComment:
       type: object
       required: [id, author, name, bot, body, at]
@@ -20395,6 +20422,11 @@ components:
           $ref: '#/components/schemas/CoworkSheet'
         access:
           $ref: '#/components/schemas/CoworkPageAccess'
+        shared:
+          type: boolean
+          description: >-
+            Whether the page itself is shared with anyone but the caller, a
+            person, a bot or a team. Absent where it is not.
         commentsState:
           $ref: '#/components/schemas/CoworkCommentsState'
         trashedAt:

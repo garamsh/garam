@@ -28,6 +28,7 @@ import type {
   Block,
   Grant,
   Kind,
+  Managers,
   Page,
   PropDef,
   Role,
@@ -40,6 +41,7 @@ import {
   canEdit,
   childrenOf,
   grantsOf,
+  narrowedAbove,
   type Pages,
 } from "../tree/tree";
 import {
@@ -129,6 +131,8 @@ export function PageView({
   role,
   orgDefault,
   owner,
+  managers,
+  restrictionUnread,
   save,
   here,
   chats,
@@ -160,6 +164,9 @@ export function PageView({
   // Absent where the app has no organization to share with.
   orgDefault?: Role;
   owner: string;
+  // Who manages the page; see ShareDialog.
+  managers?: { read: () => Promise<Managers | null>; of: unknown };
+  restrictionUnread?: boolean;
   save: SaveState;
   // Who else has the page open now, bots writing in it included.
   here: string[];
@@ -202,11 +209,16 @@ export function PageView({
 }) {
   const { t } = useT();
   const env = useEnv();
-  const { viewer } = env;
+  const { viewer, teams } = env;
   const design = useDesign();
   const name = useName();
   const [sharing, setSharing] = useState(false);
   const [markdown, setMarkdown] = useState(false);
+  // Who manages a page, as the share window last read it.
+  const [reached, setReached] = useState<{
+    page: string;
+    who: string[] | null;
+  }>();
   // The properties without a value that this person took up on the page
   // open, kept in sight until they leave it.
   const [taken, setTaken] = useState<{ page: string; props: string[] }>();
@@ -505,8 +517,16 @@ export function PageView({
         toggleChat={comments ? comments.toggleList : actions.toggleChat}
         chatLabel={comments?.label}
         chatButton={comments?.bubbleRef}
-        // Unread grants say nothing of whom the page reaches.
-        shareLabel={sharesUnread ? "" : shareSummary(t, access)}
+        // Unread grants or narrowing say nothing of whom the page reaches.
+        shareLabel={
+          sharesUnread || restrictionUnread
+            ? ""
+            : shareSummary(t, access, {
+                above: !!narrowedAbove(pages, page),
+                managers: reached?.page === page.id ? reached.who : undefined,
+                teams,
+              })
+        }
         openShare={shareable ? () => setSharing(true) : undefined}
         shareButton={shareButton}
         more={more}
@@ -690,6 +710,9 @@ export function PageView({
         pages={pages}
         orgDefault={orgDefault}
         owner={owner}
+        managers={managers}
+        told={(of, who) => setReached({ page: of, who })}
+        restrictionUnread={restrictionUnread}
         open={sharing}
         close={() => setSharing(false)}
         closed={() => shareButton.current?.focus()}

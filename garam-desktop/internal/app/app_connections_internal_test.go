@@ -416,8 +416,10 @@ func TestPersonalBots_DeclareALookThatWasPutBackWhileGaramWasDown(t *testing.T) 
 	looks["bot"] = teal
 	page.redrawn(t.Context(), "bot")
 	page.hasAsked(t, i, 2)
-	i.looks["bot"] = i.drawn["bot"]
 	require.Equal(t, "teal", i.drawn["bot"].Color)
+	require.NoError(t, bind.Declare(t.Context()))
+	require.Equal(t, 2, i.asked, "what garam took last is not sent again, whatever its record shows")
+	i.looks["bot"] = i.drawn["bot"]
 
 	i.down = errors.New("garam.sh did not answer")
 	looks["bot"] = rose
@@ -467,6 +469,7 @@ func TestServiceShutdown_EndsTheLooksBeingSentAndSendsNoMore(t *testing.T) {
 		personal.redrawn(context.Background(), "bot")
 
 		require.NoError(t, personal.ServiceShutdown())
+		assert.Equal(t, 2, i.asked, "the look that waited is over")
 		personal.redrawn(context.Background(), "bot")
 		synctest.Wait()
 

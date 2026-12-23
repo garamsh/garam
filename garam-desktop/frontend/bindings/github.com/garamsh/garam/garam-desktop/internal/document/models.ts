@@ -295,6 +295,12 @@ export interface CoworkPage {
     "role": string;
 
     /**
+     * Shared is set on an organization's page that is shared with anybody
+     * but the person.
+     */
+    "shared"?: boolean;
+
+    /**
      * CommentsState is nil where nothing tells of the page's comments.
      */
     "commentsState"?: CommentsState | null;
@@ -777,6 +783,15 @@ export interface OrgRead {
 }
 
 /**
+ * PageManagers is who manages a page of an organization, by their GRNs.
+ * Partial is set where more might than the platform asked about.
+ */
+export interface PageManagers {
+    "who": string[] | null;
+    "partial": boolean;
+}
+
+/**
  * PageSharing is who a page is shared with and who it may be shared
  * with. PublicLink is where an organization's
  * published page is read, empty where it is not published. Shared says
@@ -789,6 +804,18 @@ export interface PageSharing {
     "recipients": Recipient[] | null;
     "publicLink"?: string;
     "shared": boolean;
+
+    /**
+     * ListedOnly is whether only those listed reach an organization's page
+     * and what is under it.
+     */
+    "listedOnly"?: boolean;
+
+    /**
+     * ListedAbove is the ID of the nearest page above that only those
+     * listed reach, "" where none does.
+     */
+    "listedAbove"?: string;
     "syncedAt"?: string | null;
     "bytes": number;
     "limit": number;

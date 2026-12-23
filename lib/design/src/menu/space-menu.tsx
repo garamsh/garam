@@ -173,7 +173,7 @@ export function SpaceMenu({
               to={home}
               aria-label={t("shell.home", { name: org.name })}
               aria-current={home.current ? "page" : undefined}
-              className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current]:bg-sidebar-accent max-md:h-11"
+              className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring has-data-[pending=true]:bg-sidebar-accent aria-[current]:bg-sidebar-accent max-md:h-11"
             >
               {badge(org, "size-6")}
               <span className="min-w-0 flex-1 truncate text-left text-sm font-semibold">
@@ -311,9 +311,19 @@ function Row({ row }: { row: MenuRow }) {
   const { list, action, count } = row;
   const out = !!list?.out;
   const here = !!(row.here ?? row.current);
-  // The open list of chats marks the chat chosen, so its row is left
-  // unmarked, and what folds it or starts a chat shows on approach.
+  // The open list of chats marks the chat chosen, so its row's own mark
+  // gives way to that one, and what folds it or starts a chat shows on
+  // approach where there is a pointer to approach with.
   const quiet = out && row.key === "chat";
+  // The arrow lies over the row's end. A folded row with nothing beside
+  // it gives it no room, so its count and unread mark, which give way to
+  // the arrow, end where every other row's do. Where nothing can hover
+  // the arrow is always shown, and every row gives it room.
+  const room = !!row.nests && (out || !!action);
+  const giveWay =
+    row.nests && !room
+      ? "group-focus-within/row:opacity-0 group-hover/row:opacity-0 touch:opacity-100!"
+      : undefined;
   return (
     <li className={cn("group/row", row.held && "invisible")}>
       <div className="relative" onContextMenu={openMore}>
@@ -324,14 +334,17 @@ function Row({ row }: { row: MenuRow }) {
           aria-current={row.current ? "page" : undefined}
           aria-expanded={list?.fold ? out : undefined}
           className={cn(
-            "flex h-8.5 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-150 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.99] has-data-[pending=true]:bg-sidebar-accent max-md:h-11",
+            "relative flex h-8.5 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-150 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.99] has-data-[pending=true]:bg-sidebar-accent max-md:h-11",
             row.current &&
               !row.nests &&
               "bg-sidebar-accent font-semibold text-sidebar-accent-foreground",
             // A row whose list folds out is marked a step lighter
             // than the list's own chosen row, open or folded.
             here && row.nests && "font-semibold text-sidebar-accent-foreground",
-            row.current && row.nests && !quiet && "bg-sidebar-accent/60",
+            row.current && row.nests && "bg-sidebar-accent/60",
+            row.current &&
+              quiet &&
+              "group-has-[[data-list]_[aria-current]]/row:not-hover:not-has-data-[pending=true]:bg-transparent",
           )}
         >
           <Icon
@@ -343,14 +356,22 @@ function Row({ row }: { row: MenuRow }) {
           />
           <span className="flex-1 truncate">{t(MENU_WORDS[row.key])}</span>
           {count && (
-            <span
-              aria-label={count.label}
-              className="text-xs font-normal text-muted-foreground tabular-nums"
-            >
-              {count.text}
-            </span>
+            <>
+              <span
+                aria-hidden
+                className={cn(
+                  "text-xs font-normal text-muted-foreground tabular-nums",
+                  giveWay,
+                )}
+              >
+                {count.text}
+              </span>
+              <span className="sr-only">{count.label}</span>
+            </>
           )}
-          {row.unread && !out && <UnreadDot label={row.unread} />}
+          {row.unread && !out && (
+            <UnreadDot label={row.unread} className={giveWay} />
+          )}
           {action && (
             <span
               aria-hidden
@@ -359,11 +380,16 @@ function Row({ row }: { row: MenuRow }) {
               }
             />
           )}
+          <span
+            aria-hidden
+            data-room
+            className={cn("size-4 shrink-0", !room && "hidden touch:block")}
+          />
           {row.nests && (
             <ChevronRightIcon
               aria-hidden
               className={cn(
-                "size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,rotate] duration-200 ease-out group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none",
+                "absolute right-2.5 size-4 text-muted-foreground opacity-0 transition-[opacity,rotate] duration-200 ease-out group-focus-within/row:opacity-100 group-hover/row:opacity-100 touch:opacity-100 motion-reduce:transition-none",
                 out && "rotate-90",
                 out && !quiet && "opacity-100",
               )}
@@ -376,7 +402,7 @@ function Row({ row }: { row: MenuRow }) {
               "absolute top-1/2 flex -translate-y-1/2 items-center gap-1",
               row.nests ? "right-7" : "right-1",
               quiet &&
-                "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 max-md:opacity-100",
+                "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 max-md:opacity-100 touch:opacity-100",
             )}
           >
             {action.content}
@@ -386,6 +412,7 @@ function Row({ row }: { row: MenuRow }) {
       {list && (
         // The fold grows from nothing to its list's height.
         <div
+          data-list
           inert={!out}
           className={cn(
             "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",

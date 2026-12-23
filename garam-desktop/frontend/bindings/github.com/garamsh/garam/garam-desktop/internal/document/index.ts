@@ -58,6 +58,7 @@ export type {
     NodeMove,
     NodeVersion,
     OrgRead,
+    PageManagers,
     PageSharing,
     Person,
     Properties,

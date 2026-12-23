@@ -349,7 +349,7 @@ export function PageTree({
               )}
             </span>
           )}
-          {p.share && (
+          {(p.shared ?? !!p.share) && (
             <span title={t("shareChanged")} className="text-muted-foreground">
               <UsersIcon className="size-3.5" />
             </span>

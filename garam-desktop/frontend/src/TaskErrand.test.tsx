@@ -45,7 +45,7 @@ const task = (over: Partial<core.Task> = {}) =>
   ({
     org: "acme",
     page: "p",
-    last: { id: "m1" },
+    last: { id: "m1", at: "2026-12-01T09:00:00Z" },
     mayErrand: "yes",
     ...over,
   }) as core.Task;
@@ -744,4 +744,17 @@ test("draws a bot of another PC in the menu with the look garam answered", async
   });
   await menu();
   expect(layers(rows()[0])).toEqual(["body-lime"]);
+});
+
+test("draws an errand's bot on a row of the inbox with the look garam answered", () => {
+  const by = { ...PICKED, id: "grn:naru" };
+  const { container } = listed(
+    task({
+      stage: "yours" as core.Task["stage"],
+      assignee: mine,
+      requestedBy: another,
+      last: { id: "m1", move: "return", by, at: "2026-12-01T09:00:00Z" },
+    } as unknown as Partial<core.Task>),
+  );
+  expect(layers(container)).toEqual(["body-rose"]);
 });

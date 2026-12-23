@@ -5529,6 +5529,9 @@ type CoworkSharedPageList struct {
 
 // CoworkSharing defines model for CoworkSharing.
 type CoworkSharing struct {
+	// ListedAbove The ID of the nearest page above this one that only those listed reach, which narrows this page too. Absent where none does.
+	ListedAbove *string `json:"listedAbove,omitempty"`
+
 	// ListedOnly Whether only those listed reach the page and the pages under it.
 	ListedOnly bool `json:"listedOnly"`
 

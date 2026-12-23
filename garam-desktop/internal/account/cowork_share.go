@@ -67,7 +67,7 @@ func (c *Client) OrgCoworkSharing(ctx context.Context, org, id string) (document
 }
 
 // OrgCoworkManagers reads who manages a page of the organization, by
-// their GRNs: empty where the platform says nothing of it.
+// their GRNs: nil where the platform says nothing of it.
 func (c *Client) OrgCoworkManagers(ctx context.Context, org, id string) ([]string, error) {
 	ctx, cancel := c.bounded(ctx)
 	defer cancel()
@@ -84,7 +84,7 @@ func (c *Client) OrgCoworkManagers(ctx context.Context, org, id string) ([]strin
 		return nil, refusal(resp.HTTPResponse, resp.Body)
 	}
 	if resp.JSON200.Managers == nil {
-		return []string{}, nil
+		return nil, nil
 	}
 	return *resp.JSON200.Managers, nil
 }

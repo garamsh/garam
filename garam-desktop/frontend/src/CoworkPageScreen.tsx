@@ -204,6 +204,7 @@ export function PageScreen({
     ...(node?.type === NodeType.NodeDrawer && { collection: true }),
     ...(p.shares.length > 0 && { share: p.shares }),
     ...(sharing?.listedOnly && { restricted: true, share: p.shares }),
+    ...(sharing?.listedAbove && { restrictedBy: sharing.listedAbove }),
     ...(sharing?.publicLink && { publicLink: true }),
   };
   const all = page ? { ...pages, [id]: page } : pages;
@@ -541,9 +542,8 @@ export function PageScreen({
         // No grants is "same as above", which narrows nothing.
         write(p.share(grants ?? [], grants ? restricted : false)).then(() => {
           if (port.tookEarlier(id)) setEarlier(true);
-          // The public link is read from the sharing.
-          setWritten(undefined);
-          sharingRead.refresh();
+          // The write answers the sharing as it now stands.
+          setWritten(port.wrote(id));
         }),
       ),
     // Publishing is the sharing's public link (ADR-0299): the ⋯ holds
@@ -758,6 +758,7 @@ export function PageScreen({
         actions={actions}
         moreExtra={extra}
         restrictable={!owner}
+        restrictionUnread={!sharing}
         managers={
           cowork.managers && {
             read: () => cowork.managers!(id),

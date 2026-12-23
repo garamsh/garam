@@ -9095,6 +9095,8 @@ export interface components {
             shares: components["schemas"]["CoworkShare"][];
             /** @description Whether only those listed reach the page and the pages under it. */
             listedOnly: boolean;
+            /** @description The ID of the nearest page above this one that only those listed reach, which narrows this page too. Absent where none does. */
+            listedAbove?: string;
             publication?: components["schemas"]["CoworkPublication"];
             /** @description Who it may be shared with. */
             recipients: components["schemas"]["CoworkRecipient"][];

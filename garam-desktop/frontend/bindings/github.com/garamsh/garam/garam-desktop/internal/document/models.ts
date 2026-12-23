@@ -693,6 +693,12 @@ export interface PageSharing {
      * and what is under it.
      */
     "listedOnly"?: boolean;
+
+    /**
+     * ListedAbove is the ID of the nearest page above that only those
+     * listed reach, "" where none does.
+     */
+    "listedAbove"?: string;
     "syncedAt"?: string | null;
     "bytes": number;
     "limit": number;

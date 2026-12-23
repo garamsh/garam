@@ -71,9 +71,12 @@ type PageSharing struct {
 	// ListedOnly is whether only those listed reach an organization's page
 	// and what is under it.
 	ListedOnly bool `json:"listedOnly,omitempty"`
-	SyncedAt   *time.Time  `json:"syncedAt,omitempty"`
-	Bytes      int64       `json:"bytes"`
-	Limit      int64       `json:"limit"`
+	// ListedAbove is the ID of the nearest page above that only those
+	// listed reach, "" where none does.
+	ListedAbove string     `json:"listedAbove,omitempty"`
+	SyncedAt    *time.Time `json:"syncedAt,omitempty"`
+	Bytes       int64      `json:"bytes"`
+	Limit       int64      `json:"limit"`
 	// EarlierComments is set by the share that made a personal page's
 	// copy where this PC holds comments on the page: the copy is not
 	// given them.

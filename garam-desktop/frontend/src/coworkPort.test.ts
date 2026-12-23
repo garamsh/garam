@@ -143,6 +143,20 @@ test("saving the grants sends each one left alone with the role it came with", a
   ]);
 });
 
+test("the narrowing goes with a write of the grants only where it is said", async () => {
+  const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
+  const set = vi.spyOn(space, "setShares");
+  const p = port(space);
+
+  await p.setShares("n-Readme", []);
+  await p.setShares("n-Readme", [], true);
+
+  expect(set.mock.calls.map((c) => (c as unknown[])[2])).toEqual([
+    undefined,
+    true,
+  ]);
+});
+
 test("grants that cannot be read are an error, not an empty list", async () => {
   const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
   space.sharing = async () => {

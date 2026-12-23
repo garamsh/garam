@@ -130,6 +130,7 @@ export function PageView({
   orgDefault,
   owner,
   managers,
+  restrictionUnread,
   save,
   here,
   chats,
@@ -163,6 +164,7 @@ export function PageView({
   owner: string;
   // Who manages the page; see ShareDialog.
   managers?: { read: () => Promise<string[] | null>; of: unknown };
+  restrictionUnread?: boolean;
   save: SaveState;
   // Who else has the page open now, bots writing in it included.
   here: string[];
@@ -205,11 +207,16 @@ export function PageView({
 }) {
   const { t } = useT();
   const env = useEnv();
-  const { viewer } = env;
+  const { viewer, teams } = env;
   const design = useDesign();
   const name = useName();
   const [sharing, setSharing] = useState(false);
   const [markdown, setMarkdown] = useState(false);
+  // Who manages a page, as the share window last read it.
+  const [reached, setReached] = useState<{
+    page: string;
+    who: string[] | null;
+  }>();
   // The properties without a value that this person took up on the page
   // open, kept in sight until they leave it.
   const [taken, setTaken] = useState<{ page: string; props: string[] }>();
@@ -509,7 +516,15 @@ export function PageView({
         chatLabel={comments?.label}
         chatButton={comments?.bubbleRef}
         // Unread grants say nothing of whom the page reaches.
-        shareLabel={sharesUnread ? "" : shareSummary(t, access)}
+        shareLabel={
+          sharesUnread
+            ? ""
+            : shareSummary(t, access, {
+                above: !!page.restrictedBy,
+                managers: reached?.page === page.id ? reached.who : undefined,
+                teams,
+              })
+        }
         openShare={shareable ? () => setSharing(true) : undefined}
         shareButton={shareButton}
         more={more}
@@ -694,6 +709,8 @@ export function PageView({
         orgDefault={orgDefault}
         owner={owner}
         managers={managers}
+        told={(of, who) => setReached({ page: of, who })}
+        restrictionUnread={restrictionUnread}
         open={sharing}
         close={() => setSharing(false)}
         closed={() => shareButton.current?.focus()}

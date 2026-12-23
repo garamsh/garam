@@ -2314,7 +2314,7 @@ var apiOperations = []apiOperation{
 		Fields: []apiField{
 			{Name: "managers", In: "query", Kind: "boolean", Required: false, Help: "Whether to answer `managers` too."},
 		},
-		Columns: []string{"listedOnly", "publication.token", "publication.by", "publication.at"},
+		Columns: []string{"listedOnly", "listedAbove", "publication.token", "publication.by", "publication.at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetCoworkSharingRequest(server, path[0], path[1], nil)
 		},
@@ -2328,7 +2328,7 @@ var apiOperations = []apiOperation{
 			{Name: "listedOnly", In: "body", Kind: "boolean", Required: false, Help: "Narrows the page and the pages under it to those listed: the organization's role no longer reaches them, the caller stays listed as manage, and a list that would leave no manager is 400 `cowork.no_manager`."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"listedOnly", "publication.token", "publication.by", "publication.at"},
+		Columns:  []string{"listedOnly", "listedAbove", "publication.token", "publication.by", "publication.at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSetCoworkSharesRequestWithBody(server, path[0], path[1], contentType, body)
 		},

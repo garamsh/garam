@@ -173,6 +173,8 @@ export interface Page {
   // Set where this page narrows what the organization's members get:
   // only the grants here reach it.
   restricted?: boolean;
+  // The page above that narrows this one too, where the app is told.
+  restrictedBy?: string;
   // How its conversations stand; absent where the app keeps none.
   commentsState?: CommentsState;
   // Anyone with the link may read it.

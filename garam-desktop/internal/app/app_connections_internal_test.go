@@ -118,9 +118,13 @@ type identity struct {
 	// declaration carried.
 	shown map[string]string
 	typed map[string]string
+	// looks is the look each record has, the one its name picks where it
+	// is absent, and drawn the one each declaration carried.
+	looks map[string]account.Look
+	drawn map[string]account.Look
 }
 
-func (i *identity) DeclarePersonalBot(_ context.Context, name, typed string) (string, error) {
+func (i *identity) DeclarePersonalBot(_ context.Context, name string, shown account.Shown) (string, error) {
 	if i.down != nil {
 		return "", i.down
 	}
@@ -129,9 +133,9 @@ func (i *identity) DeclarePersonalBot(_ context.Context, name, typed string) (st
 	}
 	i.declared = append(i.declared, name)
 	if i.typed == nil {
-		i.typed = map[string]string{}
+		i.typed, i.drawn = map[string]string{}, map[string]account.Look{}
 	}
-	i.typed[name] = typed
+	i.typed[name], i.drawn[name] = shown.Typed, shown.Look
 	delete(i.unnamed, name)
 	if held, ok := i.held[name]; ok {
 		return held, nil
@@ -153,6 +157,11 @@ func (i *identity) PersonalBots(context.Context) ([]account.PersonalBot, error) 
 		b := account.PersonalBot{Name: name, GRN: i.held[name], Off: i.off[i.held[name]], PC: "this-pc", DisplayName: i.shown[name]}
 		if i.unnamed[name] {
 			b.PC = ""
+		}
+		if look, ok := i.looks[name]; ok {
+			b.Look = look
+		} else {
+			b.Look = account.Look(participant.DrawnAs(name, ""))
 		}
 		bots = append(bots, b)
 	}
@@ -283,6 +292,53 @@ func TestCreateBot_DeclaresTheNewBotWithTheNameThePersonTyped(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "bot", made.ID)
 	assert.Equal(t, map[string]string{"bot": "검토 봇"}, i.typed)
+}
+
+func TestPersonalBots_DeclareAgainARecordThatDoesNotShowTheLook(t *testing.T) {
+	i := &identity{
+		held:  map[string]string{"bot": "grn:root/iam/bot/bot", "bot-2": "grn:root/iam/bot/bot-2"},
+		looks: map[string]account.Look{"bot": {}},
+	}
+	p := personalOf(i, place.Bot{Name: "bot"}, place.Bot{Name: "bot-2"})
+
+	require.NoError(t, p.Declare(t.Context()))
+
+	assert.Equal(t, []string{"bot"}, i.declared, "a record that shows the look is not sent again")
+	assert.Equal(t, account.Look(participant.DrawnAs("bot", "")), i.drawn["bot"], "a bot nobody decorated is sent as it is drawn here")
+
+	// The record still shows none, as at a garam that keeps no look.
+	require.NoError(t, p.Declare(t.Context()))
+	assert.Equal(t, []string{"bot"}, i.declared, "a look is sent once")
+}
+
+func TestSetLook_HasGaramHoldTheNewLookBesideTheName(t *testing.T) {
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, db.Close()) })
+	hub := participant.NewService(participantsqlite.New(db), daemonBots{})
+	i := &identity{held: map[string]string{}}
+	participants := NewParticipantService(hub, NewPersonalBotService(localPlace([]place.Bot{{Name: "bot"}}), hub, registrationList{}, i, nil))
+	_, err = participants.CreateBot(t.Context(), participant.NewBot{Name: "검토 봇"})
+	require.NoError(t, err)
+
+	require.NoError(t, participants.SetLook(t.Context(), "bot", `{"color":"rose","head":null,"face":"glasses","tool":null}`))
+	assert.Equal(t, account.Look{Color: "rose", Face: "glasses"}, i.drawn["bot"])
+	assert.Equal(t, "검토 봇", i.typed["bot"], "the name stays")
+
+	i.down = errors.New("garam.sh did not answer")
+	require.NoError(t, participants.SetLook(t.Context(), "bot", ""), "the look is kept here all the same")
+	i.down = nil
+	require.Error(t, participants.SetLook(t.Context(), "nobody", ""))
+	assert.Len(t, i.declared, 2, "a look that was not kept is not sent")
+}
+
+func TestSetLook_SendsNoLookOfARegisteredBot(t *testing.T) {
+	i := &identity{held: map[string]string{}}
+	personal := &PersonalBotService{personal: personalOf(i, place.Bot{Name: "ann-local"}), removed: OpenPersonalRemovals("")}
+
+	personal.redrawn(t.Context(), "ann-local")
+
+	assert.Empty(t, i.declared)
 }
 
 func TestRetry_GivesTheTypedNameToABotDeclaredBefore(t *testing.T) {

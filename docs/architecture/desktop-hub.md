@@ -1243,10 +1243,13 @@ signs.
   it, each name once while the app runs. Where the hub's names are not
   read, nothing is declared, since a declaration without the name
   removes the one garam holds.
-- **Decided, not built:** a declaration carries the look the PC draws the
-  bot with as `look`, again when it is changed, so that whoever reads
-  what the bot wrote sees its face
+- A declaration carries, as `look`, the look the page draws the bot
+  with, the one its ID picks where nobody decorated it, so that whoever
+  reads what the bot wrote sees its face
   ([ADR-0403](./adr/0403-a-personal-bots-record-holds-the-look-it-is-drawn-with-as-names-of-parts-and-an-errand-keeps-it-as-picked.md)).
+  A change of look is declared as it is saved, and a bind declares again
+  a record that does not show it, as for the name. No page draws it for
+  another's bot yet.
 - **Decided, not built:** a personal bot's token for garam's own routes
   names the errand it is for (ADR-0398 decision 13).
 - Three switches stop a bot: its owner, this PC's session, and the one

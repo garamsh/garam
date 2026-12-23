@@ -29,7 +29,7 @@ type appPlatform interface {
 // PC's personal bots are known to it. account.RegisteredBots is it.
 type botIdentity interface {
 	ExchangeForBot(ctx context.Context, bot string, proofJWK json.RawMessage, audience string, scope []string) (account.BotToken, error)
-	DeclarePersonalBot(ctx context.Context, name, typed string) (string, error)
+	DeclarePersonalBot(ctx context.Context, name string, shown account.Shown) (string, error)
 	PersonalBots(ctx context.Context) ([]account.PersonalBot, error)
 	PersonalBotRecords(ctx context.Context) ([]account.PersonalBot, error)
 	ReadsNoPC() bool
@@ -44,9 +44,9 @@ type localBots interface {
 
 var _ localBots = (*place.Client)(nil)
 
-// typedNames reads the names the person gave the bots of this PC, which
-// the hub keeps by the ID the place knows a bot by. participant.Service
-// is it.
+// typedNames reads the names the person gave the bots of this PC and the
+// looks they are drawn with, which the hub keeps by the ID the place
+// knows a bot by. participant.Service is it.
 type typedNames interface {
 	List(ctx context.Context) ([]participant.Participant, error)
 }
@@ -100,9 +100,9 @@ func (d delegation) Exchange(ctx context.Context, bot string, proofJWK json.RawM
 type personalBots struct {
 	bots  localBots
 	typed typedNames
-	// sent are the display names Declare has sent for records that had
-	// another, each sent once while the app runs: a garam that keeps none
-	// answers every record without one.
+	// sent are what Declare has sent of records that showed something
+	// else, each sent once while the app runs: a garam that keeps no
+	// name or no look answers every record without one.
 	sent       *sync.Map
 	registered registeredbot.Service
 	account    botIdentity
@@ -151,9 +151,10 @@ func (p personalBots) held(ctx context.Context) (map[string]account.PersonalBot,
 
 // Declare has garam hold each personal bot it holds none for on this
 // PC, names this PC on a record that names none, unless garam is one
-// that reads no PC, and declares again a record whose display name is
-// not the one the person gave the bot. One bot that cannot be declared
-// leaves the others declared; the error names each.
+// that reads no PC, and declares again a record that does not show the
+// name the person gave the bot or the look it is drawn with. One bot
+// that cannot be declared leaves the others declared; the error names
+// each.
 func (p personalBots) Declare(ctx context.Context) error {
 	names, err := p.names(ctx)
 	if err != nil {
@@ -163,7 +164,7 @@ func (p personalBots) Declare(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	typed, err := p.typedByID(ctx)
+	looks, err := p.shownByID(ctx)
 	if err != nil {
 		return err
 	}
@@ -173,47 +174,64 @@ func (p personalBots) Declare(ctx context.Context) error {
 		if (ok && record.PC == "" && p.account.ReadsNoPC()) || p.removed.holds(name) {
 			continue
 		}
-		shown := account.DisplayName(typed[name])
-		renamed := record.PC != "" && record.DisplayName != shown
-		if record.PC != "" && !renamed {
+		shown := looks.of(name)
+		changed := record.PC != "" && (record.DisplayName != account.DisplayName(shown.Typed) || record.Look != shown.Look)
+		if record.PC != "" && !changed {
 			continue
 		}
-		key := [2]string{record.GRN, shown}
-		if _, done := p.sent.Load(key); renamed && done {
+		key := sentShown{grn: record.GRN, shown: shown}
+		if _, done := p.sent.Load(key); changed && done {
 			continue
 		}
-		if _, err := p.account.DeclarePersonalBot(ctx, name, typed[name]); err != nil {
+		if _, err := p.account.DeclarePersonalBot(ctx, name, shown); err != nil {
 			failed = append(failed, fmt.Errorf("declare the personal bot %q: %w", name, err))
-		} else if renamed {
+		} else if changed {
 			p.sent.Store(key, true)
 		}
 	}
 	return errors.Join(failed...)
 }
 
-// typedByID reads the names the person gave the bots, by the ID of each.
-func (p personalBots) typedByID(ctx context.Context) (map[string]string, error) {
+// sentShown is what was sent of the record grn.
+type sentShown struct {
+	grn   string
+	shown account.Shown
+}
+
+// shownBots is what people see of the bots of the hub, by the ID of each.
+type shownBots map[string]account.Shown
+
+// of is what people see of the bot id. One the hub does not hold has no
+// typed name, and is drawn as its ID has it.
+func (s shownBots) of(id string) account.Shown {
+	if shown, ok := s[id]; ok {
+		return shown
+	}
+	return account.Shown{Look: account.Look(participant.DrawnAs(id, ""))}
+}
+
+func (p personalBots) shownByID(ctx context.Context) (shownBots, error) {
 	all, err := p.typed.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	typed := make(map[string]string, len(all))
+	shown := make(shownBots, len(all))
 	for _, one := range all {
-		typed[one.ID] = one.Name
+		shown[one.ID] = account.Shown{Typed: one.Name, Look: account.Look(participant.DrawnAs(one.ID, one.Look))}
 	}
-	return typed, nil
+	return shown, nil
 }
 
 // declare has garam hold the personal bot name, with the name the person
-// gave it as what people read, and answers its GRN. Where that name is
-// not read, nothing is declared: a declaration without it would remove
-// the one garam holds.
+// gave it and the look it is drawn with, and answers its GRN. Where the
+// hub is not read, nothing is declared: a declaration without them would
+// remove those garam holds.
 func (p personalBots) declare(ctx context.Context, name string) (string, error) {
-	typed, err := p.typedByID(ctx)
+	looks, err := p.shownByID(ctx)
 	if err != nil {
 		return "", err
 	}
-	return p.account.DeclarePersonalBot(ctx, name, typed[name])
+	return p.account.DeclarePersonalBot(ctx, name, looks.of(name))
 }
 
 // PersonalBots reads the personal bots garam holds a GRN for, and

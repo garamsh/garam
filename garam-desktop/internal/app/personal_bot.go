@@ -123,6 +123,9 @@ type personalRecord interface {
 	// first, so the bot gets a GRN of its own with none of the old
 	// grants. Another PC's of the name is left as it is.
 	made(ctx context.Context, name string)
+	// redrawn has garam hold the look the bot name is now drawn with. One
+	// it does not take is sent again at the next bind.
+	redrawn(ctx context.Context, name string)
 	// isPersonal says whether name is a personal bot, which only a bot
 	// not yet deleted can be told by.
 	isPersonal(ctx context.Context, name string) bool
@@ -206,6 +209,14 @@ func (s *PersonalBotService) made(ctx context.Context, name string) {
 	s.removed.add(name)
 	s.settle(ctx)
 	s.declare(ctx, name)
+}
+
+func (s *PersonalBotService) redrawn(ctx context.Context, name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.isPersonal(ctx, name) {
+		s.declare(ctx, name)
+	}
 }
 
 // declare has garam hold the personal bot name for this PC, unless it

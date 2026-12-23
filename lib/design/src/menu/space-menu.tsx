@@ -173,7 +173,7 @@ export function SpaceMenu({
               to={home}
               aria-label={t("shell.home", { name: org.name })}
               aria-current={home.current ? "page" : undefined}
-              className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current]:bg-sidebar-accent max-md:h-11"
+              className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring has-data-[pending=true]:bg-sidebar-accent aria-[current]:bg-sidebar-accent max-md:h-11"
             >
               {badge(org, "size-6")}
               <span className="min-w-0 flex-1 truncate text-left text-sm font-semibold">

@@ -1614,7 +1614,10 @@ const toMinute: Intl.DateTimeFormatOptions = {
 function OrgMailRead({ mail }: { mail: OrgMail }) {
   const format = useFormat();
   return (
-    <InboxLetter subject={mail.subject} when={format.dateTime(mail.sentAt, toMinute)}>
+    <InboxLetter
+      subject={mail.subject}
+      when={format.dateTime(mail.sentAt, toMinute)}
+    >
       <Markdown text={mail.body} />
     </InboxLetter>
   );

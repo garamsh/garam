@@ -110,7 +110,7 @@ var connectorRights = func() map[right]bool {
 	for _, verb := range readVerbs {
 		all[right{"coordination.k8s.io", "leases", verb}] = true
 	}
-	all[right{"", "pods", readVerbs[0]}] = true
+	all[right{"", resourcePods, readVerbs[0]}] = true
 	all[right{"apps", "statefulsets", readVerbs[0]}] = true
 	return all
 }()

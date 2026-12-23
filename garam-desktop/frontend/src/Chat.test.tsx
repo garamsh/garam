@@ -17,6 +17,7 @@ import {
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { Chat } from "./Chat";
+import { AccountsProvider } from "./SignIns";
 import { useUnreadChats } from "./waiting";
 import { TASK_WAIT, type TaskCalls, taskCalls } from "./tasks";
 import {
@@ -29,6 +30,7 @@ import {
 import {
   type Bot,
   type Core,
+  AccountsState,
   Fault,
   ListingState,
   LoginState,
@@ -2108,4 +2110,65 @@ test("keeps whose an organization's bot is while the organization is asked again
   const top = await head("Cleo");
   expect(top.textContent).toContain("Acme");
   expect(top.textContent).not.toContain("My bot");
+});
+
+test.each([
+  ["follows a sign-in's step from the end", 0, true],
+  ["leaves one who reads above where they are", 500, false],
+])("%s", async (_, below, follows) => {
+  const scrolled = recordScrolls();
+  const core = hubOf({
+    conversation: async () => [entry({ body: "Plan the launch" })],
+    listAccounts: async (harness: string) => ({
+      state: AccountsState.AccountsRead,
+      detail: "",
+      accounts:
+        harness === "claude-code"
+          ? [
+              {
+                id: "default",
+                label: "",
+                kind: "subscription",
+                state: "expired",
+                signIn: "needed",
+                waitingBots: ["ada"],
+              },
+            ]
+          : [],
+    }),
+    startAccountLogin: async () => ({
+      state: LoginState.LoginRead,
+      detail: "",
+      login: {
+        harness: "claude-code",
+        state: "missing",
+        session: { id: "s1", state: "waitingForCode", takesCode: true },
+      } as never,
+    }),
+  });
+  render(
+    <AccountsProvider core={core}>
+      <Chat
+        finding={false}
+        setFinding={() => {}}
+        profile={() => null}
+        newBot={() => {}}
+        signInToClaude={() => {}}
+        core={core}
+        opened={{ participant: "ada", message: "" }}
+      />
+    </AccountsProvider>,
+  );
+  const button = await screen.findByRole("button", { name: "Sign in" });
+  const view = (await screen.findByText("Plan the launch")).closest(
+    ".overflow-y-auto",
+  )!;
+  Object.defineProperty(view, "scrollHeight", { value: below });
+  fireEvent.scroll(view);
+  const before = scrolled.length;
+
+  await act(async () => void fireEvent.click(button));
+
+  expect(screen.getByLabelText("Paste the code")).toBeDefined();
+  expect(scrolled.length > before).toBe(follows);
 });

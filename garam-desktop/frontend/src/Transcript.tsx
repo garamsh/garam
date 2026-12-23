@@ -10,6 +10,13 @@ import { Markdown } from "./Markdown";
 import type { Names } from "./names";
 import type { Unanswered } from "./unanswered";
 
+// Whether a sign-in holds this message. Nothing is said under it: the
+// chat asks for the sign-in itself.
+function awaitsSignIn(entry: Entry, signInWaiting?: boolean) {
+  if (entry.task !== "pending" && entry.task !== "given") return false;
+  return !!signInWaiting;
+}
+
 // The messages of a chat in order: left's on the left under its face
 // and name, the other one's in a bubble on the right. Each day opens
 // with its date. The message marked, where there is one, stands out and
@@ -26,6 +33,7 @@ export function Transcript({
   marks,
   again,
   resent,
+  signInWaiting,
 }: {
   entries: Entry[];
   left: string;
@@ -44,6 +52,8 @@ export function Transcript({
   again?: (entry: Entry) => void;
   // The messages already sent again, whose button takes no second press.
   resent?: ReadonlySet<string>;
+  // The other waits for a sign-in, so what it holds waits with it.
+  signInWaiting?: boolean;
 }) {
   const t = useT();
   const format = useFormat();
@@ -65,6 +75,10 @@ export function Transcript({
           : entry.task === "failed"
             ? "failed"
             : undefined;
+        const held = awaitsSignIn(entry, signInWaiting);
+        // Where the login ended partway the task is not sent again,
+        // which could do a thing twice.
+        const lost = entry.task === "failed" && entry.reason === "signInLost";
         return (
           <li
             key={entry.id}
@@ -127,7 +141,12 @@ export function Transcript({
                     ))}
                   </ul>
                 )}
-                {mark && (
+                {lost && (
+                  <span className="text-xs text-muted-foreground">
+                    {t("transcript.signInLost")}
+                  </span>
+                )}
+                {!held && !lost && mark && (
                   <span
                     className={`text-xs ${mark === "failed" ? "text-danger" : "text-muted-foreground"}`}
                   >
@@ -140,17 +159,22 @@ export function Transcript({
                 )}
                 {/* Words alone are sent again, so none with files; nor
                   one queued, which would then be done twice. */}
-                {mark && mark !== "queued" && again && !entry.files?.length && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={resent?.has(entry.id)}
-                    onClick={() => again(entry)}
-                  >
-                    <RotateCwIcon aria-hidden />
-                    {t("transcript.sendAgain")}
-                  </Button>
-                )}
+                {!held &&
+                  !lost &&
+                  mark &&
+                  mark !== "queued" &&
+                  again &&
+                  !entry.files?.length && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={resent?.has(entry.id)}
+                      onClick={() => again(entry)}
+                    >
+                      <RotateCwIcon aria-hidden />
+                      {t("transcript.sendAgain")}
+                    </Button>
+                  )}
                 {task?.cards}
                 {task?.menu}
                 {!theirs && (

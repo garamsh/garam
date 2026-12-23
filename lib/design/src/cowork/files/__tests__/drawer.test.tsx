@@ -269,6 +269,24 @@ describe("a drawer's list", () => {
     expect(a.showMore).toHaveBeenCalled();
   });
 
+  it("counts a board's column as the least it holds while more is unread", () => {
+    const { port } = memoryFiles();
+    const board = drawer({
+      view: "board",
+      sheet: [{ id: "s", name: "Status", kind: "status" }],
+      groupBy: "s",
+    });
+    const over = {
+      page: board,
+      items: [inside("a", { values: { s: "done" } })],
+    };
+    const { unmount } = list(port, actions(), over);
+    expect(screen.getByText("1")).toBeInTheDocument();
+    unmount();
+    list(port, actions({ showMore: vi.fn() }), over);
+    expect(screen.getByText("1+")).toBeInTheDocument();
+  });
+
   it("lists on another page the files no line names", () => {
     const file = { type: "image/png", size: 1 };
     const kids = [inside("a", { file }), inside("b", { file }), inside("c")];

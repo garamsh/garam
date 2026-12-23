@@ -236,6 +236,8 @@ func (i *Issuer) token(w http.ResponseWriter, r *http.Request, base string) {
 
 // Exchange is what an accepted exchange for a bot carried.
 type Exchange struct {
+	// Errand is the errand the token is for, empty for any other.
+	Errand        string
 	Bot, Audience string
 	Scope         []string
 	// Bound is the thumbprint of the assertion's cnf.jwk.
@@ -304,7 +306,7 @@ func (i *Issuer) exchange(w http.ResponseWriter, r *http.Request, base string, p
 	i.spent["assertion:"+claims.ID] = true
 	jkt := base64.RawURLEncoding.EncodeToString(bound)
 	i.Exchanges = append(i.Exchanges, Exchange{Bot: claims.Subject, Audience: r.Form.Get("audience"),
-		Scope: strings.Fields(r.Form.Get("scope")), Bound: jkt, JWK: sent})
+		Scope: strings.Fields(r.Form.Get("scope")), Bound: jkt, JWK: sent, Errand: r.Form.Get("errand")})
 	now := time.Now()
 	delegated := map[string]any{"iss": base, "sub": Subject, "act": map[string]any{"sub": claims.Subject},
 		"aud": r.Form.Get("audience"), "scope": r.Form.Get("scope"), "client_id": Client, "cnf": map[string]any{"jkt": jkt},

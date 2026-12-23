@@ -17,12 +17,17 @@ export function Place({
   ...props
 }: { to: MenuPlace } & Omit<ComponentPropsWithRef<"a">, "href">) {
   const Link = useEnv().link;
+  const linked = !!Link && to.href !== undefined;
   const click = (event: React.MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event);
-    to.onSelect?.();
+    // A link clicked to open elsewhere leaves this screen as it was.
+    const elsewhere =
+      linked &&
+      (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+    if (!elsewhere) to.onSelect?.();
   };
-  if (Link && to.href !== undefined) {
-    return <Link {...props} href={to.href} onClick={click} />;
+  if (linked) {
+    return <Link {...props} href={to.href!} onClick={click} />;
   }
   return (
     <button

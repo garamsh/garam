@@ -13,3 +13,19 @@ export function orgColor(id: string): string {
   }
   return `${TINTS[hash % TINTS.length]} text-foreground`;
 }
+
+// The mark's letters: the first of the first and last words, one where
+// the name is one word or Hangul, whose syllable fills the tile alone.
+export function orgInitial(name: string): string {
+  const words = name
+    .trim()
+    .split(/[\s_-]+/u)
+    .filter(Boolean);
+  const first = (word?: string) =>
+    Array.from(word ?? "")[0]?.toUpperCase() ?? "";
+  const letters =
+    words.length > 1 && !/^\p{Script=Hangul}/u.test(words[0])
+      ? first(words[0]) + first(words.at(-1))
+      : first(words[0]);
+  return letters || "?";
+}

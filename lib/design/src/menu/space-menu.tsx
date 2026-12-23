@@ -23,7 +23,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { useEnv } from "./env";
@@ -137,11 +136,12 @@ export function SpaceMenu({
 }) {
   const { t } = useEnv();
 
-  const badge = (one: { id: string; name: string }) => (
+  const badge = (one: { id: string; name: string }, size: string) => (
     <span
       aria-hidden
       className={cn(
-        "flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold",
+        "flex shrink-0 items-center justify-center rounded-md text-xs leading-none font-bold",
+        size,
         orgColor(one.id),
       )}
     >
@@ -175,7 +175,7 @@ export function SpaceMenu({
               aria-current={home.current ? "page" : undefined}
               className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current]:bg-sidebar-accent max-md:h-11"
             >
-              {badge(org)}
+              {badge(org, "size-6")}
               <span className="min-w-0 flex-1 truncate text-left text-sm font-semibold">
                 {org.name}
               </span>
@@ -191,19 +191,20 @@ export function SpaceMenu({
               <DropdownMenuContent
                 align="end"
                 collisionPadding={8}
-                className="w-75"
+                className="w-75 p-1.5"
               >
-                <DropdownMenuLabel className="text-xs text-muted-foreground">
-                  {t("shell.organizations")}
-                </DropdownMenuLabel>
                 {orgs.map((one) => (
-                  <DropdownMenuItem key={one.id} asChild className="h-9">
+                  <DropdownMenuItem
+                    key={one.id}
+                    asChild
+                    className="h-9 w-full gap-2.5 px-2.5 aria-[current]:bg-accent max-md:h-11"
+                  >
                     <Place
                       to={one}
                       aria-current={one.id === org.id ? "true" : undefined}
                       data-org={one.id}
                     >
-                      {badge(one)}
+                      {badge(one, "size-4")}
                       <span className="min-w-0 flex-1 truncate text-left">
                         {one.name}
                       </span>

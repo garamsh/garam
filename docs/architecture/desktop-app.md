@@ -98,8 +98,8 @@ before the role is read, and a role that could not be read is said, with
 a way to read it again. Picked while its row counts items waiting on the
 products' boards, an owner's or admin's Manage opens on the products. A screen of an
 organization stays that organization's: choosing another changes the
-lower group and leaves the screen shown as it was, and a screen of another
-organization than the chosen one marks no row and keeps its list beside
+lower group and leaves the screen shown as it was, and a screen of
+another organization than the chosen one marks no row and keeps its list beside
 itself. Opening something from the person's own group chooses nothing.
 The app opens on the chosen organization's home (`OrgHome.tsx`,
 [ADR-0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)

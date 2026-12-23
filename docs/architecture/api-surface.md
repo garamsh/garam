@@ -880,6 +880,11 @@ The browser listener's contract is versioned by its paths
   deprecated operations' headers, once it pins the revision that
   carries them. Each deprecated operation's description names what
   replaces it, and the ADR names what removes it at the sunset.
+- **A page's sheet holds the page's own properties beside its
+  children's**
+  ([ADR-0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)):
+  `ownProperties`, which a write that leaves it out keeps. Not built in
+  garam-server until it pins the revision that carries the field.
 - **Tasks and the Inbox over Cowork pages are specified and not
   built**
   ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).

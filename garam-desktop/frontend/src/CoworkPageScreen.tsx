@@ -310,10 +310,12 @@ export function PageScreen({
     return write(next);
   };
 
+  // Writes what `change` makes of a page's sheet and answers the sheet
+  // as it then stands.
   const changeSheet = (
     of: string,
     change: (sheet: Sheet) => Sheet,
-  ): Promise<PropDef[]> =>
+  ): Promise<Sheet> =>
     inTurn(async () => {
       const stored = await cowork.pages.get(of);
       const answered = await cowork.pages.setSheet(
@@ -323,34 +325,45 @@ export function PageScreen({
       );
       const next = port.page(answered);
       if (of === id) p.adopt(next);
-      return propDefs(answered.sheet);
+      return answered.sheet;
     });
-  const addProp = async (of: string, title: string, kind: Kind) => {
-    const defs = await changeSheet(of, (sheet) => ({
+  // A page's sheet has two lists of definitions: its children's, and
+  // the page's own.
+  type List = "properties" | "ownProperties";
+  const addProp = async (
+    of: string,
+    title: string,
+    kind: Kind,
+    list: List = "properties",
+  ) => {
+    const sheet = await changeSheet(of, (sheet) => ({
       ...sheet,
-      properties: [
-        ...(sheet.properties ?? []),
-        { id: "", name: title, kind } as never,
-      ],
+      [list]: [...(sheet[list] ?? []), { id: "", name: title, kind } as never],
     }));
-    return defs[defs.length - 1];
+    return propDefs(sheet, list).at(-1)!;
   };
   const properties = (
     of: string,
     change: (
       defs: NonNullable<Sheet["properties"]>,
     ) => NonNullable<Sheet["properties"]>,
+    list: List = "properties",
   ) =>
     quietly(
       changeSheet(of, (sheet) => ({
         ...sheet,
-        properties: change(sheet.properties ?? []),
+        [list]: change(sheet[list] ?? []),
       })),
     );
-  const addOption = async (of: string, prop: string, title: string) => {
-    const defs = await changeSheet(of, (sheet) => ({
+  const addOption = async (
+    of: string,
+    prop: string,
+    title: string,
+    list: List = "properties",
+  ) => {
+    const sheet = await changeSheet(of, (sheet) => ({
       ...sheet,
-      properties: (sheet.properties ?? []).map((d) =>
+      [list]: (sheet[list] ?? []).map((d) =>
         d.id === prop
           ? {
               ...d,
@@ -362,7 +375,11 @@ export function PageScreen({
           : d,
       ),
     }));
-    return defs.find((d) => d.id === prop)?.options?.at(-1)?.id ?? "";
+    return (
+      propDefs(sheet, list)
+        .find((d) => d.id === prop)
+        ?.options?.at(-1)?.id ?? ""
+    );
   };
   const setValue = (of: string, prop: string, value: Value | null) =>
     quietly(
@@ -456,6 +473,13 @@ export function PageScreen({
       }),
     );
   };
+  // The sheet and list that define a property of this page's values: the
+  // parent's definition holds where both have its ID.
+  const holds = (prop: string): [string, List] =>
+    !sheetAbove.some((d) => d.id === prop) &&
+    page.own?.some((d) => d.id === prop)
+      ? [id, "ownProperties"]
+      : [parent ?? id, "properties"];
   // A built-in property is renamed and removed nowhere.
   const own = (prop: string) => {
     if (!isBuiltin(prop)) return true;
@@ -525,20 +549,37 @@ export function PageScreen({
     showView: shown.showView,
     setValue: (prop, value) => setValue(id, prop, value),
     handTo: () => setDialog("ask"),
-    addOption: (prop, title) => addOption(parent ?? id, prop, title),
-    ...(parent && {
-      addProp: (title: string, kind: Kind) =>
-        quietly(addProp(parent, title, kind)),
-    }),
+    addOption: (prop, title) => {
+      const [of, list] = holds(prop);
+      return addOption(of, prop, title, list);
+    },
+    // A page with nothing above it takes the property for itself alone,
+    // where whoever keeps the page answers a list of its own.
+    addProp:
+      parent || page.own
+        ? (title: string, kind: Kind) =>
+            (parent
+              ? addProp(parent, title, kind)
+              : addProp(id, title, kind, "ownProperties")
+            ).then(
+              () => true,
+              // The turn said why.
+              () => false,
+            )
+        : undefined,
     renameProp: (prop, title) => {
-      if (own(prop))
-        properties(parent ?? id, (defs) =>
-          defs.map((d) => (d.id === prop ? { ...d, name: title } : d)),
-        );
+      if (!own(prop)) return;
+      const [of, list] = holds(prop);
+      properties(
+        of,
+        (defs) => defs.map((d) => (d.id === prop ? { ...d, name: title } : d)),
+        list,
+      );
     },
     removeProp: (prop) => {
-      if (own(prop))
-        properties(parent ?? id, (defs) => defs.filter((d) => d.id !== prop));
+      if (!own(prop)) return;
+      const [of, list] = holds(prop);
+      properties(of, (defs) => defs.filter((d) => d.id !== prop), list);
     },
     trash: () =>
       quietly(
@@ -561,6 +602,25 @@ export function PageScreen({
               },
               made.version,
             );
+            // The page's own definitions go with it, and their values;
+            // what its parent defines the copy has from there.
+            const ownProperties = port.stored(id)?.sheet.ownProperties;
+            if (ownProperties?.length) {
+              // Written here, as this work already has the turn.
+              const copy = await cowork.pages.get(made.id);
+              await cowork.pages.setSheet(
+                made.id,
+                { ...copy.sheet, ownProperties },
+                copy.version,
+              );
+              const values = Object.fromEntries(
+                Object.entries(from.values).filter(([prop]) =>
+                  ownProperties.some((d) => d.id === prop),
+                ),
+              );
+              if (Object.keys(values).length)
+                await port.setPageValues(made.id, values);
+            }
             open(made.id);
           }),
         ),

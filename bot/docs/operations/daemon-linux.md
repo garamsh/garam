@@ -124,7 +124,7 @@ The first start after the update keeps what your Bots have:
 - **A further Claude account** keeps its login. The rest of its folder is moved to `~/.local/state/garam-bot/set-aside/`.
 - **Your own `~/.claude` and `~/.codex`** are read and not changed, and the login in them is not used: sign in to the default account once.
 
-opencode keeps its login in the database of its conversations, so an opencode Bot without an API key still runs on your own opencode folder and reads what is in it.
+opencode keeps its login in the database of its conversations, so an opencode Bot without an API key still runs on your own opencode folder and reads what is in it. Where there is none yet, such a Bot waits, and goes on by itself once you signed in to opencode on this PC.
 
 A Bot that was given no model key and declares no `auth` waits until the desktop has said once which Bots have one. Where no desktop runs, declare `auth: subscription`.
 
@@ -137,7 +137,7 @@ Two flags name what an earlier daemon gave its Bots, from which the records and 
 
 `--login-uid` names the uids a login is served to in place of your own; it is never the `garam-connector` account's, which the daemon refuses. A daemon that shares its socket (`--socket-group`, `--admit-dir`) takes no folder and no uid by itself. It keeps login folders only where `--login-uid` and one of the two flags above are given, and else no Bot of it runs on a login, which it logs at its start: a Bot with no model key waits there with its messages, but for an opencode Bot whose model needs neither.
 
-`--sandbox-read-only` takes no path that is, holds or lies in an engine's own folder in the daemon's home (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), there or not yet. A daemon that named one before links no host sandbox after the update, and its Bots wait until the flag is changed.
+`--sandbox-read-only` takes no path that is, holds or lies in an engine's own folder in the daemon's home (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), there or not yet, nor in the folder `CLAUDE_CONFIG_DIR` or `CODEX_HOME` names in the daemon's environment. One you set in `~/.bashrc` alone is not in the service's environment, so the daemon does not know that folder and cannot refuse it: do not name it to `--sandbox-read-only`. A daemon that named one before links no host sandbox after the update, and its Bots wait until the flag is changed.
 
 ## The browser target's pin
 

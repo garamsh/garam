@@ -110,6 +110,10 @@ func TestHostEngines_NameThePersonsOwnFolderOfEachEngine(t *testing.T) {
 	assert.Empty(t, engines["opencode"].LoginDir, "no folder, no login")
 	assert.Empty(t, engines["antigravity"].LoginDir, "its login is in the OS keyring")
 
+	cfg.loginsDir = filepath.Join(home, "logins")
+	assert.Equal(t, filepath.Join(home, ".local", "share", "opencode"), hostEngines(cfg)["opencode"].LoginDir, "looked for while a Bot waits")
+	assert.Empty(t, hostEngines(cfg)["antigravity"].LoginDir)
+
 	cfg.userLoginDir = ""
 	for _, e := range hostEngines(cfg) {
 		assert.Empty(t, e.LoginDir, "a place that names no folder of the person's has none")

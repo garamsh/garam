@@ -4,6 +4,7 @@ import (
 	"crypto/ecdsa"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -293,6 +294,26 @@ func TestAccessServer_OpencodeWithNoLoginOnThePCWaitsForAKey_MSG12(t *testing.T)
 
 	require.NoError(t, egresssocket.WriteModels(provider.EgressGateway, "ada", []egresssocket.Model{{Provider: "anthropic", Secret: "s", Placeholder: "p"}}))
 	accountOf(t, s, place, key)
+	assert.Empty(t, reasonOf(t, svc, "ada", "m"))
+}
+
+// The person signs in to opencode after the daemon started, and the Bot that waits goes on by itself.
+func TestAccessServer_OpencodeGoesOnOnceThePersonSignedInOnThePC_MSG12(t *testing.T) {
+	s, place, svc := loginsAccess(t, newMovePlace(t), nil)
+	provider := s.providers["container"]
+	own := filepath.Join(t.TempDir(), "opencode")
+	provider.Logins.opts.Own["opencode"] = own
+	svc.SetLoginFolders(&WorkspaceProvider{Name: "container", Guard: openGuard(t, svc.opts.StateDir, &loginEngine{}), Logins: provider.Logins, EgressGateway: provider.EgressGateway})
+	putAdaRuns(t, svc, "opencode", "anthropic/x")
+	_, err := svc.GiveMessage("ada", "m", "hello", nil, nil)
+	require.NoError(t, err)
+	key := newKey(t)
+	assert.Equal(t, http.StatusServiceUnavailable, send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main").Code)
+	assert.Equal(t, v1alpha1.ReasonNoModelKey, reasonOf(t, svc, "ada", "m"))
+
+	require.NoError(t, os.Mkdir(own, 0o700))
+	account, _ := accountOf(t, s, place, key)
+	assert.Equal(t, "default", account)
 	assert.Empty(t, reasonOf(t, svc, "ada", "m"))
 }
 

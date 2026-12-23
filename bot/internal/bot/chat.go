@@ -23,6 +23,12 @@ import (
 type Chat struct {
 	Sender string
 	Body   string
+	// Conversation is garam's name of the conversation the turn is of, one for a person and a bot, and
+	// empty where garam names none: the turn is then a conversation of its own. It is garam's alone to
+	// choose: nothing of the turn's sender or text, or of the bot, is read for it (ADR 0110).
+	Conversation string
+	// Continued is whether the bot answered a turn of the conversation before this one.
+	Continued bool
 }
 
 func (c Chat) input() []agent.Input {
@@ -80,6 +86,8 @@ type chatDelivery struct {
 		Sender      string `json:"sender"`
 		Body        string `json:"body"`
 		Traceparent string `json:"traceparent"`
+		ContextID   string `json:"contextId"`
+		Continued   bool   `json:"continued"`
 	} `json:"turn"`
 }
 
@@ -134,7 +142,12 @@ func (c *ChatSource) poll(ctx context.Context) (Message, bool, error) {
 		c.mu.Lock()
 		c.held[id] = heldTurn{cursor: d.Cursor, turn: d.Turn.ID}
 		c.mu.Unlock()
-		return Message{ID: id, Content: Chat{Sender: d.Turn.Sender, Body: d.Turn.Body}, Trace: d.Turn.Traceparent}, true, nil
+		turn := Chat{Sender: d.Turn.Sender, Body: d.Turn.Body}
+		// A name the adapter would refuse is none, so the person is answered all the same.
+		if agent.CheckConversation(d.Turn.ContextID) == nil {
+			turn.Conversation, turn.Continued = d.Turn.ContextID, d.Turn.Continued
+		}
+		return Message{ID: id, Content: turn, Trace: d.Turn.Traceparent}, true, nil
 	case http.StatusNoContent:
 		return Message{}, false, nil
 	case http.StatusConflict:
@@ -160,6 +173,9 @@ func (c *ChatSource) Answer(ctx context.Context, m Message, outcome agent.Outcom
 	text := strings.TrimSpace(said)
 	if text == "" {
 		text = "The task ended " + string(taskOutcome(outcome)) + " without an answer."
+	}
+	if turn, ok := m.Content.(Chat); ok && m.renewed && turn.Continued {
+		text = NoticeRenewed + "\n\n" + text
 	}
 	if len(text) > MaxChatAnswer {
 		text = cutUTF8(text, MaxChatAnswer)
@@ -189,6 +205,9 @@ func (c *ChatSource) Answer(ctx context.Context, m Message, outcome agent.Outcom
 	}
 	return last
 }
+
+// NoticeRenewed is the line before the answer of a turn whose conversation could not be continued.
+const NoticeRenewed = "This is a new conversation: the earlier one could not be continued, so I do not remember what was said in it."
 
 // The bounds of an answer.
 const (

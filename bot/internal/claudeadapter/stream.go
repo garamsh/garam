@@ -22,7 +22,12 @@ type streamLine struct {
 	// IsError and Result are the final `result` line's.
 	IsError bool   `json:"is_error"`
 	Result  string `json:"result"`
+	// Errors are the final `result` line's where the harness ended before a turn, such as for a
+	// conversation it does not find.
+	Errors  []string `json:"errors"`
 	Message struct {
+		// Model is the model that wrote the line, noticeModel for one the harness wrote itself.
+		Model string `json:"model"`
 		// Content is an array of blocks, or a string for a user line that replays a prompt.
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
@@ -30,6 +35,10 @@ type streamLine struct {
 	// the harness's own (interface 2's SUB-1).
 	ParentToolUseID string `json:"parent_tool_use_id"`
 }
+
+// noticeModel is the model a line of the harness's own names: a notice of what stopped the turn, such
+// as a conversation too long for the model, and not the model's words.
+const noticeModel = "<synthetic>"
 
 type block struct {
 	Type      string          `json:"type"`
@@ -47,20 +56,31 @@ type outcome struct {
 	Seen    bool
 	Outcome v1alpha1.Outcome
 	Reason  string
+	// Notices are the harness's own notices of the run, which readStream keeps here where it is asked
+	// to, not emitted.
+	Notices []v1alpha1.Event
+	// Answered is whether the model said or did anything, or may have in a line that could not be read.
+	Answered bool
+	// Silent is whether the harness started and ended without reporting an end, and Killed whether a
+	// signal ended it then.
+	Silent, Killed bool
 }
 
 // readStream turns the harness's output into events, calling emit for each in order, until the
 // stream ends. A line of a type the adapter does not read is skipped: the stream is the harness's,
 // and carries more than the interface reports. A line that cannot be read is skipped and logged by
 // its length and what is wrong with it, never by its words, and the lines after it are read.
-func readStream(r io.Reader, log *slog.Logger, emit func(v1alpha1.Event)) outcome {
-	var s stream
+//
+// With hold the harness's own notices are kept in the outcome instead, for a caller that may run the
+// task again.
+func readStream(r io.Reader, log *slog.Logger, hold bool, emit func(v1alpha1.Event)) outcome {
+	s := stream{hold: hold}
 	lines := bufio.NewReader(r)
 	for {
 		raw, err := lines.ReadBytes('\n')
 		if len(bytes.TrimSpace(raw)) > 0 {
 			if unread := s.read(raw, emit); unread != nil {
-				s.skipped = true
+				s.skipped, s.answered = true, true
 				log.Warn("a line of the harness's output could not be read and was skipped", "bytes", len(raw), "error", wordless(unread))
 			}
 		}
@@ -69,7 +89,10 @@ func readStream(r io.Reader, log *slog.Logger, emit func(v1alpha1.Event)) outcom
 				log.Warn("the harness's output broke off", "error", err)
 			}
 
-			return s.end
+			end := s.end
+			end.Notices, end.Answered = s.notices, s.answered
+
+			return end
 		}
 	}
 }
@@ -81,6 +104,10 @@ type stream struct {
 	// not read.
 	said    string
 	skipped bool
+
+	hold     bool
+	notices  []v1alpha1.Event
+	answered bool
 }
 
 // read reads one line and emits its events.
@@ -121,6 +148,12 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 			if e.Type == v1alpha1.EventMessage && e.Parent == "" {
 				s.said, s.skipped = e.Text, false
 			}
+			notice := line.Message.Model == noticeModel
+			if notice && s.hold {
+				s.notices = append(s.notices, e)
+				continue
+			}
+			s.answered = s.answered || !notice
 			emit(e)
 		}
 	}
@@ -215,6 +248,10 @@ func splitTool(name string) (server, tool string) {
 func failure(line streamLine) string {
 	if line.Result != "" {
 		return line.Result
+	}
+
+	if len(line.Errors) > 0 {
+		return strings.Join(line.Errors, "; ")
 	}
 
 	return "the harness ended with " + line.Subtype

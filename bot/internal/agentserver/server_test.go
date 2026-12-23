@@ -1,0 +1,93 @@
+package agentserver_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"testing/synctest"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/agentserver"
+)
+
+const conversation = "0b6f3f0e-5c1c-4a53-9d2e-1f7f6a0c1a11"
+
+// stepped is a harness whose runs and forgets each end when the test says, whatever their context.
+type stepped struct {
+	mu   sync.Mutex
+	did  []string
+	next chan struct{}
+}
+
+func (h *stepped) Info() v1alpha1.Info                                     { return v1alpha1.Info{} }
+func (h *stepped) Check(v1alpha1.SessionSpec) error                        { return nil }
+func (h *stepped) Close()                                                  {}
+func (h *stepped) Start(v1alpha1.SessionSpec) (agentserver.Session, error) { return h, nil }
+
+func (h *stepped) step(what string) {
+	h.mu.Lock()
+	h.did = append(h.did, what+" begins")
+	h.mu.Unlock()
+	<-h.next
+	h.mu.Lock()
+	h.did = append(h.did, what+" ends")
+	h.mu.Unlock()
+}
+
+func (h *stepped) Run(_ context.Context, task v1alpha1.TaskRequest, _ func(v1alpha1.Event)) (v1alpha1.Outcome, string) {
+	h.step(task.ID)
+
+	return v1alpha1.OutcomeCompleted, ""
+}
+
+func (h *stepped) Forget(context.Context, string) error {
+	h.step("forget")
+
+	return nil
+}
+
+func TestServer_ForgetsAConversationBetweenTheRunsBesideIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := &stepped{next: make(chan struct{})}
+		server := agentserver.New(h, agentserver.Config{Token: func() ([]byte, error) { return []byte("token"), nil }})
+		do := func(method, path string, body any) int {
+			raw, err := json.Marshal(body)
+			require.NoError(t, err)
+			r := httptest.NewRequest(method, v1alpha1.PathPrefix+path, strings.NewReader(string(raw)))
+			r.Header.Set("Authorization", "Bearer token")
+			w := httptest.NewRecorder()
+			server.ServeHTTP(w, r)
+
+			return w.Code
+		}
+		task := func(id string) v1alpha1.TaskRequest {
+			return v1alpha1.TaskRequest{ID: id, Conversation: conversation, Input: []v1alpha1.Input{{Text: "hello"}}}
+		}
+		spec := v1alpha1.SessionSpec{Bot: v1alpha1.Bot{Name: "mira"}, Home: &v1alpha1.Home{}, Model: v1alpha1.Model{UserLogin: true}}
+		require.Equal(t, http.StatusCreated, do(http.MethodPut, "sessions/s", spec))
+
+		require.Equal(t, http.StatusAccepted, do(http.MethodPost, "sessions/s/tasks", task("one")))
+		synctest.Wait()
+		// Stopped, the task is over for the caller while its run has not returned.
+		require.Equal(t, http.StatusAccepted, do(http.MethodPost, "sessions/s/tasks/one/stop", nil))
+		forgotten := make(chan int, 1)
+		go func() { forgotten <- do(http.MethodPost, "sessions/s/conversations/"+conversation+"/forget", nil) }()
+		synctest.Wait()
+		require.Equal(t, http.StatusAccepted, do(http.MethodPost, "sessions/s/tasks", task("two")))
+		for range 3 {
+			synctest.Wait()
+			h.next <- struct{}{}
+		}
+		synctest.Wait()
+
+		assert.Equal(t, http.StatusNoContent, <-forgotten)
+		assert.Equal(t, []string{"one begins", "one ends", "forget begins", "forget ends", "two begins", "two ends"}, h.did)
+	})
+}

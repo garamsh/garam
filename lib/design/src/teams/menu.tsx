@@ -40,8 +40,9 @@ export function TeamMenu({
       ? [
           {
             label: t("team.access"),
+            // Never inactive: what a team may do can be read by one who
+            // may not change it.
             run: () => access(team),
-            denied: !work.may("access"),
           },
         ]
       : []),

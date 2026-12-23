@@ -138,14 +138,10 @@ export function useTeams(port: TeamsPort, org: string) {
   }, [data]);
   const tree = useMemo(() => teamTree(data?.teams ?? []), [data]);
   // Whether the account is known not to have `act`, on a team or, for a
-  // new one and for access, on the organization.
+  // new one, on the organization.
   const may = useCallback(
     (act: TeamAct, team?: Team) =>
-      !denied.has(
-        act === "create" || act === "access" || !team
-          ? act
-          : `${act}:${team.id}`,
-      ),
+      !denied.has(act === "create" || !team ? act : `${act}:${team.id}`),
     [denied],
   );
   // Someone a team holds whom no list names goes by the end of their

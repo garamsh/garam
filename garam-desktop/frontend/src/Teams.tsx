@@ -69,7 +69,12 @@ function teamsPort(core: Core): TeamsPort {
               resource: team ?? "",
             })),
           ),
-        );
+          // A part not answered leaves its changes to the platform, and
+          // what the others refused stands.
+        ).catch((error: unknown) => {
+          console.error(error);
+          return [];
+        });
         answers.forEach((one, i) => {
           if (one.decision === "deny") refused.add(part[i][0]);
         });

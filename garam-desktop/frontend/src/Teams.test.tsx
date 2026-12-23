@@ -409,6 +409,28 @@ test("leaves what the account may not do where it is, and says why", async () =>
   expect(deleteTeam).not.toHaveBeenCalled();
 });
 
+test("keeps what one batch of checks refused when another is not answered", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  // Enough teams that their checks take two requests.
+  const teams = Array.from({ length: 11 }, (_, n) => team(`t${n}`));
+  let batches = 0;
+  show(
+    acme(
+      teams,
+      {},
+      {
+        checkPermissions: async (_org, checks) => {
+          if (batches++ > 0) throw new Error("no answer");
+          return checks.map((check) => ({ ...check, decision: "deny" }));
+        },
+      },
+    ),
+  );
+  const make = await screen.findByRole("button", { name: "New team" });
+  await waitFor(() => expect(make.getAttribute("aria-disabled")).toBe("true"));
+  expect(batches).toBe(2);
+});
+
 test("deletes a team once it is confirmed", async () => {
   const deleteTeam = vi.fn(async () => {});
   show(acme([team("dev")], { dev: [] }, { deleteTeam }));

@@ -311,8 +311,9 @@ function Row({ row }: { row: MenuRow }) {
   const { list, action, count } = row;
   const out = !!list?.out;
   const here = !!(row.here ?? row.current);
-  // The open list of chats marks the chat chosen, so its row is left
-  // unmarked, and what folds it or starts a chat shows on approach.
+  // The open list of chats marks the chat chosen, so its row's own mark
+  // gives way to that one, and what folds it or starts a chat shows on
+  // approach where there is a pointer to approach with.
   const quiet = out && row.key === "chat";
   return (
     <li className={cn("group/row", row.held && "invisible")}>
@@ -331,7 +332,10 @@ function Row({ row }: { row: MenuRow }) {
             // A row whose list folds out is marked a step lighter
             // than the list's own chosen row, open or folded.
             here && row.nests && "font-semibold text-sidebar-accent-foreground",
-            row.current && row.nests && !quiet && "bg-sidebar-accent/60",
+            row.current && row.nests && "bg-sidebar-accent/60",
+            row.current &&
+              quiet &&
+              "group-has-[[data-list]_[aria-current]]/row:bg-transparent",
           )}
         >
           <Icon
@@ -343,12 +347,15 @@ function Row({ row }: { row: MenuRow }) {
           />
           <span className="flex-1 truncate">{t(MENU_WORDS[row.key])}</span>
           {count && (
-            <span
-              aria-label={count.label}
-              className="text-xs font-normal text-muted-foreground tabular-nums"
-            >
-              {count.text}
-            </span>
+            <>
+              <span
+                aria-hidden
+                className="text-xs font-normal text-muted-foreground tabular-nums"
+              >
+                {count.text}
+              </span>
+              <span className="sr-only">{count.label}</span>
+            </>
           )}
           {row.unread && !out && <UnreadDot label={row.unread} />}
           {action && (
@@ -366,6 +373,11 @@ function Row({ row }: { row: MenuRow }) {
                 "size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,rotate] duration-200 ease-out group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none",
                 out && "rotate-90",
                 out && !quiet && "opacity-100",
+                // Folded with nothing beside it, it takes no room until
+                // it shows, so a row's mark ends where a count does.
+                !out &&
+                  !action &&
+                  "hidden group-focus-within/row:block group-hover/row:block",
               )}
             />
           )}
@@ -376,7 +388,7 @@ function Row({ row }: { row: MenuRow }) {
               "absolute top-1/2 flex -translate-y-1/2 items-center gap-1",
               row.nests ? "right-7" : "right-1",
               quiet &&
-                "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 max-md:opacity-100",
+                "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 max-md:opacity-100 touch:opacity-100",
             )}
           >
             {action.content}
@@ -386,6 +398,7 @@ function Row({ row }: { row: MenuRow }) {
       {list && (
         // The fold grows from nothing to its list's height.
         <div
+          data-list
           inert={!out}
           className={cn(
             "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",

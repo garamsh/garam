@@ -192,3 +192,52 @@ describe("SpaceMenu", () => {
     },
   );
 });
+
+describe("SpaceMenu rows", () => {
+  const chat: MenuRow = {
+    key: "chat",
+    href: "/chat",
+    current: true,
+    here: true,
+    nests: true,
+    list: { out: true, content: null, fold: () => {} },
+    action: { buttons: 1, content: <button type="button">new</button> },
+  };
+
+  it("shows what a chat row offers where nothing can hover", () => {
+    show({ mine: [chat] });
+
+    expect(
+      screen.getByRole("button", { name: "new" }).parentElement,
+    ).toHaveClass("opacity-0", "touch:opacity-100");
+  });
+
+  it("marks the row of the screen shown, until its list marks a chat", () => {
+    show({ mine: [chat] });
+
+    expect(screen.getByRole("link", { name: "menu.chat" })).toHaveClass(
+      "bg-sidebar-accent/60",
+      "group-has-[[data-list]_[aria-current]]/row:bg-transparent",
+    );
+  });
+
+  it("names a row's count and unread mark in the link's own name", () => {
+    show({
+      mine: [
+        { key: "chat", href: "/chat", unread: "2 unread" },
+        {
+          key: "inbox",
+          href: "/inbox",
+          count: { text: "3", label: "3 yours" },
+        },
+      ],
+    });
+
+    expect(
+      screen.getByRole("link", { name: /menu\.chat/ }),
+    ).toHaveAccessibleName(/^menu\.chat ?2 unread$/);
+    expect(
+      screen.getByRole("link", { name: /menu\.inbox/ }),
+    ).toHaveAccessibleName(/^menu\.inbox ?3 yours$/);
+  });
+});

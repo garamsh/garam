@@ -52,6 +52,11 @@ const (
 	askMuteOnce      = "ask: mute once"
 	askKilled        = "ask: killed"
 	askKilledOnce    = "ask: killed once"
+	askNotice        = "ask: notice " // fails with what follows
+	askToolMute      = "ask: tool, then mute"
+	askUnreadMute    = "ask: unread line, then mute"
+	// askHold starts a process that keeps nothing of the run but its output, and holds.
+	askHold = "ask: hold the output"
 )
 
 // harnessSeen is what the fake harness reports of its run for askEnv.
@@ -105,6 +110,23 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 		return notice("API Error: 400 You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.")
 	case strings.HasPrefix(prompt, askMalformed) && resumed != "":
 		return notice("API Error: 400 " + strings.TrimPrefix(prompt, askMalformed))
+	case strings.HasPrefix(prompt, askNotice) && resumed != "":
+		return notice(strings.TrimPrefix(prompt, askNotice))
+	case prompt == askToolMute && resumed != "":
+		countRun()
+		emit(out, map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{}}}}})
+		return 3
+	case prompt == askUnreadMute && resumed != "":
+		countRun()
+		fmt.Fprintln(out, `{"type":"assistant","message":{"content":[{"type":"tool_use","id":`)
+		return 3
+	case prompt == askHold:
+		child := exec.Command("sh", "-c", "echo $$ > holder; exec sleep 60")
+		child.Env = []string{}
+		child.Stdout = os.Stdout
+		child.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		_ = child.Start()
+		time.Sleep(time.Hour)
 	case prompt == askTooLongCredit && resumed == "":
 		return notice("Credit balance is too low")
 	case prompt == askMute && resumed != "", prompt == askMuteOnce && firstRun():
@@ -189,6 +211,16 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 	emit(out, map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": "ok"})
 
 	return 0
+}
+
+// countRun adds a line to the worktree's file runs.
+func countRun() {
+	f, err := os.OpenFile("runs", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	_, _ = f.WriteString("run\n")
+	_ = f.Close()
 }
 
 // firstRun is whether this is the first run in the worktree that asks.

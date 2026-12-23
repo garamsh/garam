@@ -23,7 +23,7 @@ Decided for garamsh/garam#3400. It changes ADR 0059 decision 5 for a task that n
    - A refused signature of an earlier thinking block is Claude Code's to mend, and needs no new conversation. Such a signature can be refused once the bot's route to its model changes, from Anthropic to OpenRouter for one. Release 2.1.329 takes the thinking blocks out, asks again, and leaves them out of later turns. It does so too where the API's words come inside another error, as in a `metadata.raw`. Only where the request is refused for a signature even then does the conversation begin anew.
    - Any other refusal keeps the conversation and fails the turn. The model's API answers 400 for an account's limit or credit too, so the status says nothing of the conversation.
    - A harness that ends with no word is given the same conversation once more. If it ends so again by itself, the conversation begins anew; if a signal ended it, as for want of memory, the conversation is kept and the turn fails.
-   - The turn is run again in the new conversation only where the model had answered nothing. Where it had, a second run could repeat what it did, so the turn fails and the next one begins anew.
+   - The turn is run again, in the same conversation or a new one, only where the model had answered nothing. Where it had, a second run could repeat what it did, so the turn fails; the next one begins anew where the conversation was the fault, and continues it where the harness died with no word. A line of the harness's output that could not be read counts as an answer, as it may have been a tool call.
    - The new conversation takes the old one's place only once the model answers in it. An account out of credit, a limit or an outage loses nothing.
    - The line is posted only where garam says the bot answered an earlier turn, so a first message is not answered with it.
 6. **Length is the harness's to manage,** by its own compaction. Where that fails, decision 5 holds.
@@ -34,7 +34,7 @@ Decided for garamsh/garam#3400. It changes ADR 0059 decision 5 for a task that n
    - A failure of such a harness while it answers a loaded conversation, its compaction's among them, is reported as the task's and replaces nothing, as no release's words for it were verified.
    - No image of an ACP harness is built for clusters, so no cluster chat reaches one today.
 
-9. **A stopped run leaves nothing running.** Claude Code starts each shell command in a session of its own, so a signal to its process group does not reach them. A stopped run is asked to end by SIGTERM, on which Claude Code 2.1.329 ends them; after five seconds, or where it ended with no result, what is left is found by a variable each of the run's processes carries, and killed. It is found through `/proc`, so on Linux alone.
+9. **A stopped run leaves nothing running.** Claude Code starts each shell command in a session of its own, so a signal to its process group does not reach them. A stopped run is asked to end by SIGTERM, on which Claude Code 2.1.329 ends them; after five seconds, or where it ended with no result, what is left is found by a variable each of the run's processes carries, and killed. It is found through `/proc`, so on Linux alone. A process that left both the session and the environment is not found and runs on, but the adapter stops reading the output it may hold, so the next turn is not kept waiting.
 
 ## Rejected alternatives
 

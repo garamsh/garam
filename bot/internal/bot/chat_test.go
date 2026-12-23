@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -206,7 +207,8 @@ func TestBeside_TakesTheMailboxWhileTheChatCannotBeReached(t *testing.T) {
 	g.post(posted{id: "msg-1", body: "write the release notes"})
 	require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, 10*time.Second, time.Millisecond,
 		"a chat garam does not serve holds up the mailbox")
-	assert.Contains(t, out.String(), "chat failed; polling again")
+	// The chat is polled beside the mailbox, so its failure may be logged after the message's task ends.
+	require.Eventually(t, func() bool { return strings.Contains(out.String(), "chat failed; polling again") }, 10*time.Second, time.Millisecond)
 
 	g.chatDown(0)
 	g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})

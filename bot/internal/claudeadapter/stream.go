@@ -59,7 +59,7 @@ type outcome struct {
 	// Notices are the harness's own notices of the run, which readStream keeps here where it is asked
 	// to, not emitted.
 	Notices []v1alpha1.Event
-	// Answered is whether the model said or did anything.
+	// Answered is whether the model said or did anything, or may have in a line that could not be read.
 	Answered bool
 	// Silent is whether the harness started and ended without reporting an end, and Killed whether a
 	// signal ended it then.
@@ -80,7 +80,7 @@ func readStream(r io.Reader, log *slog.Logger, hold bool, emit func(v1alpha1.Eve
 		raw, err := lines.ReadBytes('\n')
 		if len(bytes.TrimSpace(raw)) > 0 {
 			if unread := s.read(raw, emit); unread != nil {
-				s.skipped = true
+				s.skipped, s.answered = true, true
 				log.Warn("a line of the harness's output could not be read and was skipped", "bytes", len(raw), "error", wordless(unread))
 			}
 		}

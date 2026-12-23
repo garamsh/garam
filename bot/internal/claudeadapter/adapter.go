@@ -265,7 +265,7 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 	if err != nil {
 		return failed("the harness cannot start: " + err.Error())
 	}
-	run := group(cmd)
+	run := group(cmd, out)
 	if err := cmd.Start(); err != nil {
 		return failed("the harness cannot start: " + err.Error())
 	}

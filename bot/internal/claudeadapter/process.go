@@ -3,6 +3,7 @@ package claudeadapter
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,14 +25,16 @@ type processes struct {
 	cmd *exec.Cmd
 	// mark is runVariable's entry in the environment of each.
 	mark string
+	// out is the end of the harness's output the adapter reads.
+	out io.Closer
 	// ended is closed once the harness itself has ended and was waited for.
 	ended chan struct{}
 }
 
-// group has cmd, not started yet, lead a process group, its processes marked, and end by stop where its
-// context does.
-func group(cmd *exec.Cmd) *processes {
-	p := &processes{cmd: cmd, mark: runVariable + "=" + uuid(), ended: make(chan struct{})}
+// group has cmd, not started yet and its output read from out, lead a process group, its processes
+// marked, and end by stop where its context does.
+func group(cmd *exec.Cmd, out io.Closer) *processes {
+	p := &processes{cmd: cmd, out: out, mark: runVariable + "=" + uuid(), ended: make(chan struct{})}
 	cmd.Env = append(cmd.Env, p.mark)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = p.stop
@@ -42,13 +45,15 @@ func group(cmd *exec.Cmd) *processes {
 
 // stop asks the run to end, as Claude Code ends its own shell commands when it is asked, and kills what
 // is left after stopGrace. A process holding the harness's output open would keep the run from ending,
-// so the killing does not wait for the output's end.
+// so the killing does not wait for the output's end. One the killing does not find may hold it still, as
+// one with a session and an environment of its own, so the reading of it is ended too.
 func (p *processes) stop() error {
 	go func() {
 		select {
 		case <-p.ended:
 		case <-time.After(stopGrace):
 			p.kill()
+			_ = p.out.Close()
 		}
 	}()
 

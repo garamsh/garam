@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -148,10 +151,12 @@ func TestAdapter_AConversationIsKeptThroughAFailureThatIsNotItsOwn(t *testing.T)
 
 func TestAdapter_AConversationIsKeptThroughARefusalThatSaysNothingOfIt(t *testing.T) {
 	for name, ask := range map[string]string{
-		"an account's limit answered 400": askLimit,
-		"a refusal of no known words":     askMalformed + "max_tokens: 64000 > 32000",
-		"killed twice":                    askKilled,
-		"no credit in the new one either": askTooLongCredit,
+		"an account's limit answered 400":  askLimit,
+		"a refusal of no known words":      askMalformed + "max_tokens: 64000 > 32000",
+		"killed twice":                     askKilled,
+		"the words of a refused signature": askNotice + "The log says: Invalid `signature` in `thinking` block",
+		"a refusal quoted, not made":       askNotice + "It said API Error: 400 messages.1.content.0: Invalid `signature` in `thinking` block",
+		"no credit in the new one either":  askTooLongCredit,
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := chatRig(t, t.TempDir())
@@ -198,6 +203,29 @@ func TestAdapter_AConversationTheHarnessDiedOnWithNoWordIsContinuedOnceMore(t *t
 	}
 }
 
+func TestAdapter_ATurnThatMayHaveDoneSomethingBeforeTheHarnessDiedIsNotRunAgain(t *testing.T) {
+	for name, ask := range map[string]string{"a tool call": askToolMute, "a line that cannot be read": askUnreadMute} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			r := chatRig(t, root)
+			r.turn(oneChat, "one", "the word is plum")
+
+			second := r.turn(oneChat, "two", ask)
+
+			assert.Equal(t, v1alpha1.OutcomeFailed, done(t, second).Outcome)
+			assert.False(t, started(second))
+			runs, _ := filepath.Glob(filepath.Join(root, "conversations", "*", "runs"))
+			require.Len(t, runs, 1)
+			raw, err := os.ReadFile(runs[0])
+			require.NoError(t, err)
+			assert.Equal(t, "run\n", string(raw))
+			third := r.turn(oneChat, "three", askSaid)
+			assert.False(t, started(third))
+			assert.Equal(t, "before: the word is plum|", said(t, third), "the conversation is kept")
+		})
+	}
+}
+
 func TestAdapter_AConversationTheHarnessTwiceDiesOnByItselfStartsAnew(t *testing.T) {
 	r := chatRig(t, t.TempDir())
 	r.turn(oneChat, "one", "the word is plum")
@@ -229,6 +257,31 @@ func TestAdapter_AStoppedTurnsCommandDoesNotWriteBesideTheNextTurn(t *testing.T)
 
 	require.NoError(t, os.Remove(path))
 	assert.Never(t, func() bool { return len(late()) > 0 }, 300*time.Millisecond, 20*time.Millisecond)
+}
+
+func TestAdapter_AProcessThatHoldsAStoppedTurnsOutputDoesNotHoldTheNextTurn(t *testing.T) {
+	root := t.TempDir()
+	r := chatRig(t, root)
+	status, body := r.do(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{ID: "one", Conversation: oneChat, Input: []v1alpha1.Input{{Text: askHold}}})
+	require.Equal(t, http.StatusAccepted, status, string(body))
+	var holder int
+	require.Eventually(t, func() bool {
+		found, _ := filepath.Glob(filepath.Join(root, "conversations", "*", "holder"))
+		if len(found) == 0 {
+			return false
+		}
+		raw, _ := os.ReadFile(found[0])
+		holder, _ = strconv.Atoi(strings.TrimSpace(string(raw)))
+		return holder > 0
+	}, 10*time.Second, 10*time.Millisecond)
+	t.Cleanup(func() { _ = syscall.Kill(holder, syscall.SIGKILL) })
+
+	status, _ = r.do(http.MethodPost, "sessions/s/tasks/one/stop", nil)
+	require.Equal(t, http.StatusAccepted, status)
+	second := r.turn(oneChat, "two", "hello")
+
+	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, second).Outcome)
+	assert.NoError(t, syscall.Kill(holder, 0), "it holds the output still")
 }
 
 func TestAdapter_AConversationsRecordCopiedFromAnotherIsNoRecord(t *testing.T) {

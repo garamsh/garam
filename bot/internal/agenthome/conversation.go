@@ -116,12 +116,11 @@ func (c Conversation) Forget() error {
 		if err := git(repo, "worktree", "prune"); err != nil {
 			return err
 		}
-		if git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+c.branch()) == nil {
-			// Not `git branch -D`, which refuses a branch another worktree has checked out, as one the Bot
-			// made may.
-			if err := git(repo, "update-ref", "-d", "refs/heads/"+c.branch()); err != nil {
-				return err
-			}
+		// Not `git branch -D`, which refuses a branch another worktree has checked out, as one the Bot made
+		// may. The branch may be a symbolic ref the Bot made too, and what it names is not followed. A branch
+		// that is not there is no error.
+		if err := git(repo, "update-ref", "--no-deref", "-d", "refs/heads/"+c.branch()); err != nil {
+			return err
 		}
 	}
 

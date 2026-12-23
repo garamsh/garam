@@ -7,6 +7,7 @@ import {
 } from "@garam/design/ui/alert-dialog";
 import { Badge } from "@garam/design/ui/badge";
 import { Button } from "@garam/design/ui/button";
+import { useHeld } from "@garam/design/hooks/use-held";
 import { useState } from "react";
 
 import { AutomationForm } from "./AutomationForm";
@@ -39,18 +40,31 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
   const folder = usePolled(core.automationFolder).data;
   const all =
     bot === undefined ? every : every?.filter((one) => one.spec.bot === bot);
-  // "new" for the form of a new one.
-  const [editing, setEditing] = useState<Automation | "new">();
+  // The one being changed, by its id, or "new" for the form of a new
+  // one. What it says is read from the list each time, so the form
+  // never saves over a change made while it was away.
+  const [held, setEditing] = useHeld<string | undefined>(
+    { org: "", screen: "automations", id: bot },
+    undefined,
+  );
+  // One no longer listed, or not read yet, is not being changed.
+  const editing = held === "new" ? held : every?.find((one) => one.id === held);
   const [removing, setRemoving] = useState<Automation>();
   const [turnFailure, setTurnFailure] = useState<string>();
 
   if (editing && bots) {
     const saved = () => {
-      setEditing(undefined);
+      // Another one opened since this save was sent stays open.
+      setEditing((was) => (was === held ? undefined : was));
       refresh();
     };
     return (
       <AutomationForm
+        about={{
+          org: "",
+          screen: "automationForm",
+          id: `${bot ?? ""}/${editing === "new" ? "" : editing.id}`,
+        }}
         bots={bots}
         editing={editing === "new" ? undefined : editing}
         save={(draft) =>
@@ -135,7 +149,7 @@ export function Automations({ core, bot }: { core: HubCore; bot?: string }) {
               <Row
                 one={one}
                 names={names}
-                edit={() => setEditing(one)}
+                edit={() => setEditing(one.id)}
                 turn={() => turn(one)}
                 remove={() => setRemoving(one)}
               />

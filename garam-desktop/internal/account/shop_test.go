@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -27,6 +28,8 @@ type shopAPI struct {
 	answers  map[string]any
 	statuses map[string]int
 	seen     []string
+	// slow is how long a route takes to answer.
+	slow map[string]time.Duration
 }
 
 func (s *shopAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -43,6 +46,7 @@ func (s *shopAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	status := s.statuses[key]
 	answer, ok := s.answers[key]
 	s.mu.Unlock()
+	time.Sleep(s.slow[key])
 	w.Header().Set("Content-Type", "application/json")
 	if status != 0 {
 		w.WriteHeader(status)
@@ -166,6 +170,64 @@ func TestPlaceOrder_SaysAnUploadTheStoreRefusesAndPlacesNothing(t *testing.T) {
 
 	require.Error(t, err)
 	assert.False(t, api.saw("POST /v1/store/products/p-1/orders"))
+}
+
+func TestPlaceOrder_DoesNotSendAgainADocumentThatWentUp(t *testing.T) {
+	uploaded := map[string]any{"id": "f-1", "name": "brief.txt", "mediaType": "text/plain", "size": 5, "role": "attachment", "createdAt": placedAt}
+	api := &shopAPI{
+		answers:  map[string]any{"POST /v1/store/files": uploaded, "POST /v1/store/products/p-1/orders": anOrder},
+		statuses: map[string]int{"POST /v1/store/products/p-1/orders": http.StatusServiceUnavailable},
+	}
+	c := api.client(t)
+	draft := account.OrderDraft{Title: "Two mugs", For: "me", Files: []account.FileUpload{{Name: "brief.txt", Data: []byte("hello")}}}
+	_, err := c.PlaceOrder(t.Context(), "p-1", draft)
+	require.Error(t, err)
+	api.mu.Lock()
+	delete(api.statuses, "POST /v1/store/products/p-1/orders")
+	api.seen = nil
+	api.mu.Unlock()
+
+	_, err = c.PlaceOrder(t.Context(), "p-1", draft)
+
+	require.NoError(t, err)
+	assert.False(t, api.saw("POST /v1/store/files"))
+	assert.True(t, api.saw(`POST /v1/store/products/p-1/orders {"files":["f-1"],`))
+}
+
+func TestPlaceOrder_UploadsAfreshAfterARefusal(t *testing.T) {
+	uploaded := map[string]any{"id": "f-1", "name": "brief.txt", "mediaType": "text/plain", "size": 5, "role": "attachment", "createdAt": placedAt}
+	api := &shopAPI{
+		answers:  map[string]any{"POST /v1/store/files": uploaded},
+		statuses: map[string]int{"POST /v1/store/products/p-1/orders": http.StatusBadRequest},
+	}
+	c := api.client(t)
+	draft := account.OrderDraft{Title: "Two mugs", For: "me", Files: []account.FileUpload{{Name: "brief.txt", Data: []byte("hello")}}}
+	_, err := c.PlaceOrder(t.Context(), "p-1", draft)
+	require.Error(t, err)
+	api.mu.Lock()
+	api.seen = nil
+	api.mu.Unlock()
+
+	_, err = c.PlaceOrder(t.Context(), "p-1", draft)
+
+	require.Error(t, err)
+	assert.True(t, api.saw("POST /v1/store/files hello"))
+}
+
+func TestPlaceOrder_GivesAnUploadLongerThanACall(t *testing.T) {
+	api := &shopAPI{answers: map[string]any{
+		"POST /v1/store/files":               map[string]any{"id": "f-1", "name": "brief.txt", "mediaType": "text/plain", "size": 5, "role": "attachment", "createdAt": placedAt},
+		"POST /v1/store/products/p-1/orders": anOrder,
+	}}
+	api.slow = map[string]time.Duration{"POST /v1/store/files": 700 * time.Millisecond}
+	c := api.client(t)
+	account.SetCallLimit(c, 500*time.Millisecond)
+
+	_, err := c.PlaceOrder(t.Context(), "p-1", account.OrderDraft{
+		Title: "Two mugs", For: "me", Files: []account.FileUpload{{Name: "brief.txt", Data: []byte("hello")}},
+	})
+
+	require.NoError(t, err)
 }
 
 func TestMyOrderFile_ReadsTheBytes(t *testing.T) {

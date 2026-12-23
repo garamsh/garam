@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -17,7 +18,7 @@ vi.mock("./CanvasEditor", () => ({ CanvasEditor: () => null }));
 afterEach(cleanup);
 
 test("says a live edit the platform goes on refusing is not saved", async () => {
-  let tell: (state: LiveState) => void = () => {};
+  let tell: ((state: LiveState) => void) | undefined;
   const cowork = fakeCowork([]);
   cowork.node = async () => ({ body: "", version: 1 }) as never;
   cowork.live = async () => ({
@@ -36,10 +37,11 @@ test("says a live edit the platform goes on refusing is not saved", async () => 
   );
 
   fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-  await screen.findByRole("button", { name: "Done" });
-  act(() => tell("unsaved"));
+  // The editor is listened to after it is drawn.
+  await waitFor(() => expect(tell).toBeDefined());
+  act(() => tell!("unsaved"));
   expect(screen.getByText(/Not saved: the server refuses/)).toBeTruthy();
 
-  act(() => tell("live"));
+  act(() => tell!("live"));
   expect(screen.queryByText(/Not saved/)).toBeNull();
 });

@@ -40,7 +40,8 @@ type LoginMovesOptions struct {
 	// Whole is the folder of the whole Claude Code folders the further accounts had before.
 	Whole string
 	// Own is the person's own folder of each engine, which every Bot of the engine was shown before. For
-	// an engine with no login folder of an account (opencode) it is the login a Bot still runs on.
+	// an engine with no login folder of an account (opencode) it is the login a Bot still runs on. One
+	// that is not there is looked for each time it is asked for, as the person may sign in at any time.
 	Own map[string]string
 	// Provider keeps the place's workspaces, and Isolated those with no network where there is one.
 	Provider, Isolated RecordKeeper
@@ -241,10 +242,28 @@ func (m *LoginMoves) Forget(name workspace.Name) {
 	maps.DeleteFunc(m.moves, func(key string, _ *recordMove) bool { return strings.HasPrefix(key, string(name)+"/") })
 }
 
+// own is the person's own folder of the engine, empty where there is none now. One that cannot be looked
+// at is there: its records are not taken for none.
+func (m *LoginMoves) own(harness string) string {
+	folder := m.opts.Own[harness]
+	if info, err := os.Stat(folder); errors.Is(err, fs.ErrNotExist) || err == nil && !info.IsDir() {
+		return ""
+	}
+
+	return folder
+}
+
 // OwnLogin reports whether a Bot of the harness runs on the person's own login of an engine that keeps
 // it among its conversations, and so in no login folder.
 func (m *LoginMoves) OwnLogin(harness string) bool {
-	return hostworkspace.Profiles[harness].Account == nil && m.opts.Own[harness] != ""
+	return hostworkspace.Profiles[harness].Account == nil && m.own(harness) != ""
+}
+
+// LacksLogin reports whether the harness's engine is one of OwnLogin's, and the PC has no folder of it.
+func (m *LoginMoves) LacksLogin(harness string) bool {
+	p := hostworkspace.Profiles[harness]
+
+	return p.Login != "" && p.Account == nil && m.own(harness) == ""
 }
 
 // Ready answers why the workspace name of the Bot does not run yet, and nothing where it may: the
@@ -325,7 +344,7 @@ type recordFolder struct {
 // foldersOf are the folders the engine's records of before are in, once each account's was tried.
 func (m *LoginMoves) foldersOf(harness string) ([]recordFolder, error) {
 	var folders []recordFolder
-	if own := m.opts.Own[harness]; own != "" {
+	if own := m.own(harness); own != "" {
 		folders = append(folders, recordFolder{path: own, still: true})
 	}
 	if harness != hostworkspace.ClaudeHarness {

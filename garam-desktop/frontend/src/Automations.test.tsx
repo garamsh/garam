@@ -1,3 +1,4 @@
+import { forgetHeld, HeldFor } from "@garam/design/hooks/use-held";
 import {
   cleanup,
   fireEvent,
@@ -24,7 +25,10 @@ import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
 import { stubRegisteredBots } from "./stubRegisteredBots";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  forgetHeld();
+});
 
 const who = (id: string, kind: Participant["kind"], name: string) => ({
   id,
@@ -307,6 +311,41 @@ test("changes an automation's text and keeps the rest", async () => {
     instruction: "Summarise today's mail",
   });
   expect(await screen.findByText("Summarise today's mail")).toBeTruthy();
+});
+
+test("saves only what the person changed over what was changed while the form was left", async () => {
+  const core = hubWith([daily]);
+  const screenOf = (
+    <HeldFor account="sam">
+      <Automations core={core} />
+    </HeldFor>
+  );
+  const first = render(screenOf);
+  fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+  fireEvent.change(screen.getByLabelText("At"), {
+    target: { value: "10:30" },
+  });
+  first.unmount();
+  const spec = {
+    ...daily.spec,
+    on: false,
+    allow: { tools: ["send_mail"], outputs: ["chat"] },
+  };
+  await core.changeAutomation("a1", { spec, instruction: "Said elsewhere" });
+
+  render(screenOf);
+  const text = await screen.findByLabelText<HTMLTextAreaElement>("Instruction");
+  expect(text.value).toBe("Said elsewhere");
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(core.changeAutomation).toHaveBeenLastCalledWith("a1", {
+    spec: {
+      ...spec,
+      schedule: { ...daily.spec.schedule, at: "10:30" },
+      allow: { ...spec.allow, all: false },
+    },
+    instruction: "Said elsewhere",
+  });
 });
 
 test("turns an automation off and on again", async () => {

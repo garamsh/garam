@@ -1,9 +1,10 @@
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
+import { useHeld, useHeldScroll } from "../hooks/use-held";
 import { useT } from "./env";
 import type { Team, TeamsPort } from "./port";
 import { TeamDashboard } from "./dashboard";
@@ -23,6 +24,8 @@ const KINDS = ["teams", "people", "bots"] as const;
 
 // The names are found without asking, above this many.
 const FINDS = 10;
+// No team turned, before any is.
+const NONE: ReadonlySet<string> = new Set();
 
 // The organization's Teams screen (ADR-0398).
 export function TeamsScreen({
@@ -48,11 +51,17 @@ export function TeamsScreen({
 }) {
   const t = useT();
   const work = useTeams(port, org);
-  const [own, setOwn] = useState<string>();
+  const [own, setOwn] = useHeld<string | undefined>(
+    { org, screen: "teams", id: "open" },
+    undefined,
+  );
   const chosen = at ? at.team : own;
   const setChosen = at ? at.go : setOwn;
-  const [find, setFind] = useState("");
-  const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
+  const [find, setFind] = useHeld({ org, screen: "teams", id: "find" }, "");
+  const [turned, setTurned] = useHeld<ReadonlySet<string>>(
+    { org, screen: "teams", id: "turned" },
+    NONE,
+  );
   const turn = (id: string) =>
     setTurned((now) => {
       const next = new Set(now);
@@ -64,7 +73,15 @@ export function TeamsScreen({
   // top, and the one the focus goes back to.
   const pressed = useRef(new Map<string, string>());
   const [back, setBack] = useState<string>();
-  const screen = useRef<HTMLDivElement>(null);
+  const screen = useRef<HTMLDivElement | null>(null);
+  const scroll = useHeldScroll({ org, screen: "teams", id: chosen });
+  const scrolled = useCallback(
+    (box: HTMLDivElement | null) => {
+      screen.current = box;
+      return scroll(box);
+    },
+    [scroll],
+  );
   const teams = work.teams ?? [];
   const team = chosen ? work.tree.find(chosen) : undefined;
   const ofTeams = part === "dashboard" || part === "teams";
@@ -154,7 +171,7 @@ export function TeamsScreen({
   return (
     <Tabs
       {...tabs}
-      ref={screen}
+      ref={scrolled}
       className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-7 sm:px-10"
     >
       {panels(

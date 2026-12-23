@@ -274,6 +274,8 @@ type service struct {
 	// that lists the Bots' model keys. They are set with guard.
 	moves     *LoginMoves
 	modelKeys string
+	// loginProvider is the provider whose workspaces run on the login folders.
+	loginProvider string
 	// guard is set where the place's Bots run on login folders (SetLoginFolders).
 	guard *LoginGuard
 	// signer signs Claude Code in inside a Bot's workspace, nil where the daemon links no provider

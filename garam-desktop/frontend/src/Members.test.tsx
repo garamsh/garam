@@ -6,13 +6,17 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { forgetHeld, HeldFor } from "@garam/design/hooks/use-held";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Members } from "./Members";
 import type { Member } from "./organization";
 import type { Team, TeamBot } from "./teamCore";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  forgetHeld();
+});
 
 // What the select's list asks of jsdom, which it does not have.
 Element.prototype.hasPointerCapture = () => false;
@@ -243,4 +247,34 @@ test("offers to read again where the members were not read", async () => {
 
   expect(await screen.findByRole("table", { name: "Members" })).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a team removed while the screen was away filters nothing", async () => {
+  let teams = [dev];
+  const core = {
+    members: vi.fn(async () => people),
+    setMemberRole: vi.fn(async () => {}),
+    removeMember: vi.fn(async () => {}),
+    transferOwnership: vi.fn(async () => {}),
+    teams: vi.fn(async () => teams),
+    teamBots: vi.fn(async (): Promise<TeamBot[]> => []),
+    teamMembers: vi.fn(async () => ["u-2"]),
+    addTeamMember: vi.fn(async () => {}),
+  };
+  const members = () =>
+    render(
+      <HeldFor account="sam">
+        <Members core={core} org="o1" role="owner" />
+      </HeldFor>,
+    );
+  const first = members();
+  await open(screen.findByRole("combobox", { name: "Team" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Dev" }));
+  await waitFor(() => expect(names()).toEqual(["Bo"]));
+  first.unmount();
+  teams = [];
+
+  members();
+
+  await waitFor(() => expect(names()).toEqual(["Sam", "Bo", "Cy"]));
 });

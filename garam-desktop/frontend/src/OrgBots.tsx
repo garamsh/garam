@@ -1,4 +1,5 @@
 import { BOT_STATUS } from "@garam/design/lib/bot-status";
+import { useHeld } from "@garam/design/hooks/use-held";
 import { Button } from "@garam/design/ui/button";
 import { BotIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -90,7 +91,10 @@ function Bots({
     );
   }, [core, org.id]);
   const placed = useRead(readPlaced);
-  const [chosen, setChosen] = useState<string>();
+  const [chosen, setChosen] = useHeld<string | undefined>(
+    { org: org.id, screen: "bots", id: "open" },
+    undefined,
+  );
   // The bot asked for by another screen, chosen once it is read.
   const answered = useRef<{ id: string }>(undefined);
   // The bot whose profile offers it to the organization.
@@ -311,6 +315,7 @@ function Bots({
       title={t("orgBots.list", { name: org.name })}
       rows={rows}
       chosen={chosen}
+      held={{ org: org.id, screen: "bots" }}
       choose={(id) => {
         setOffering(false);
         setChosen(id);

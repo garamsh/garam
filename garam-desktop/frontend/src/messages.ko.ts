@@ -40,9 +40,6 @@ export const ko: Record<Word, string> = {
   "shell.home": "{name} 홈",
   "shell.switchOrg": "조직 바꾸기",
   "shell.search": "찾기",
-  "shell.tabs": "열린 화면",
-  "shell.closeTab": "{name} 닫기",
-  "shell.newTab": "새 탭",
   "commands.title": "명령",
   "commands.viewAs": "보기: {view}",
   "commands.findInCowork": "찾기, 이동, 만들기…",
@@ -54,7 +51,6 @@ export const ko: Record<Word, string> = {
   "commands.people": "사람",
   "commands.settings": "설정",
   "commands.goTo": "바로 가기",
-  "commands.closeTab": "탭 닫기",
 
   "account.signIn": "로그인",
   "account.account": "계정",
@@ -103,6 +99,11 @@ export const ko: Record<Word, string> = {
   "aiAccounts.openRecords": "옮기지 못한 기록 폴더 열기",
   "aiAccounts.openRecordsFailed": "폴더를 열지 못했어요.",
   "transcript.signInLost": "로그인이 끊겨 멈췄어요",
+  "transcript.keysUnread": "아직 키를 읽지 못해 기다리고 있어요",
+  "transcript.keyNotFound": "저장한 키를 찾지 못해 기다리고 있어요",
+  "transcript.keyNotUsable": "지금 이 봇이 쓸 수 없는 키라서 기다리고 있어요",
+  "transcript.noKey": "이 봇에게 준 키가 없어 기다리고 있어요",
+  "transcript.engineUnanswered": "AI가 답하지 않아 다시 확인하고 있어요",
   "claude.invalid": "코드가 한 줄이 아닙니다. 확인한 뒤 다시 시도하세요.",
   "newBot.engineLogin":
     "이 봇은 직접 쓰실 때와 같은 이 PC의 {engine} 로그인을 씁니다. 아직 로그인하지 않았다면 이 PC에서 “{command}”를 실행하세요.",
@@ -347,4 +348,5 @@ export const ko: Record<Word, string> = {
   ...prefixed("cowork.ui.", coworkWordsKo),
   ...prefixed("cowork.task.", taskWordsKo),
   ...prefixed("cowork.", commentWordsKo),
+  "errand.read.tooMany": "읽게 될 사람이 너무 많아 허락할 수 없습니다.",
 };

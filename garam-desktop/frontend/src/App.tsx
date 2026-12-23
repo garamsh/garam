@@ -9,7 +9,6 @@ import {
 } from "@garam/design/ui/dropdown-menu";
 import {
   CalendarIcon,
-  CommandIcon,
   FilePlusIcon,
   HouseIcon,
   FileTextIcon,
@@ -56,7 +55,7 @@ import { OrgBots } from "./OrgBots";
 import { OrgHome } from "./OrgHome";
 import { OrgPeople } from "./OrgPeople";
 import { Teams, type TeamsPart } from "./Teams";
-import { orgColor } from "@garam/design/lib/org-color";
+import { HeldFor } from "@garam/design/hooks/use-held";
 import { RowsLoading } from "./Loading";
 import { message } from "./message";
 import { type Participant, Kind } from "./hub";
@@ -104,7 +103,6 @@ import { canvasImagesOf } from "./canvasImages";
 import { SpaceMenu } from "./SpaceMenu";
 import { type Command, Commands } from "./Commands";
 import { useShortcuts } from "./shortcuts";
-import { CLOSE_TAB, NEW_TAB, type Tab, TabBar } from "./TabBar";
 import { SignIn } from "./SignIn";
 import { AccountsProvider } from "./SignIns";
 import { Store } from "./Store";
@@ -145,16 +143,16 @@ interface State {
 // is the PC's first.
 type View = MenuKey | "home" | "store" | "settings" | "new" | "first";
 
-// A screen kept open in the tab bar, and the organization it is of,
-// which the person's own screens have none of.
-interface OpenTab {
+// The screen a menu or a page opens: a menu's, an organization's home,
+// the Store or Settings, and the organization it is of, which the
+// person's own screens have none of.
+interface Target {
   space: string;
   menu: MenuKey | "home" | "settings" | "store";
 }
-const tabKey = ({ space, menu }: OpenTab) => `${space}|${menu}`;
 
 // Whether a screen is an organization's.
-const ofOrganization = (menu: View | OpenTab["menu"] | undefined) =>
+const ofOrganization = (menu: View | Target["menu"] | undefined) =>
   menu === "home" || LOWER.some((one) => one === menu);
 
 // The window: the shell holding the column and the screen it names, or
@@ -216,8 +214,6 @@ function Screens({ core }: { core: Core }) {
   const [opening, setOpening] = useState<CoworkOpening>();
   const [member, setMember] = useState<{ id: string }>();
   const forgetMember = useCallback(() => setMember(undefined), []);
-  // The screens kept open in the tab bar, besides the one shown.
-  const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [undo, setUndo] = useState<Undoable>();
   const [undoFailure, setUndoFailure] = useState<{
     name: string;
@@ -590,26 +586,16 @@ function Screens({ core }: { core: Core }) {
 
   // The menu the screen shown is of; absent until the first reads say
   // which screen to open on.
-  const active: OpenTab["menu"] | undefined =
+  const active: Target["menu"] | undefined =
     shown === "new" || shown === "first" ? "bots" : shown;
-  // The tab a menu's screen is, in the organization given where it is
-  // an organization's.
-  const tabOf = (menu: OpenTab["menu"], of = screenOrg?.id): OpenTab => ({
+  // The screen a menu opens, in the organization given where it is an
+  // organization's.
+  const screenOf = (menu: Target["menu"], of = screenOrg?.id): Target => ({
     space: ofOrganization(menu) ? (of ?? YOU) : YOU,
     menu,
   });
-  const shownTab = active && tabOf(active);
-  // A screen of an organization left since is closed with it.
-  const kept = tabs.filter(
-    (tab) => tab.space === YOU || orgs.some((one) => one.id === tab.space),
-  );
-  const openTabs =
-    shownTab && !kept.some((tab) => tabKey(tab) === tabKey(shownTab))
-      ? [...kept, shownTab]
-      : kept;
   const orgName = (id: string) => orgNames.get(id) ?? "";
-  const youInitial = [...(person?.name ?? t("shell.you"))][0] ?? "";
-  const wordOf = (menu: OpenTab["menu"]) =>
+  const wordOf = (menu: Target["menu"]) =>
     t(
       menu === "settings"
         ? "shell.settings"
@@ -620,31 +606,17 @@ function Screens({ core }: { core: Core }) {
             : MENU_WORDS[menu],
     );
 
-  // Opens a screen; it changes no chosen organization. A screen already
-  // in a tab is shown there; any other takes the place of the tab
-  // shown, or a tab of its own where newTab asks for one. The menu's
-  // list then folds out under its row where drill asks.
+  // Opens a screen; it changes no chosen organization. The menu's list
+  // then folds out under its row where drill asks.
   const enter = (
-    to: OpenTab,
+    to: Target,
     how: {
       drill: boolean;
       section?: SettingsSection;
-      newTab?: boolean;
       // The page the screen opens on.
       opening?: CoworkOpening;
     } = { drill: true },
-    from = openTabs,
   ) => {
-    const here = from.findIndex(
-      (tab) => shownTab !== undefined && tabKey(tab) === tabKey(shownTab),
-    );
-    setTabs(
-      from.some((tab) => tabKey(tab) === tabKey(to))
-        ? from
-        : how.newTab || here < 0
-          ? [...from, to]
-          : from.map((tab, i) => (i === here ? to : tab)),
-    );
     setFolded(!how.drill);
     if (to.space !== YOU) setAt(to.space);
     if (to.menu === "settings") showSection(how.section ?? "profile");
@@ -653,31 +625,14 @@ function Screens({ core }: { core: Core }) {
   };
   // Which Cowork a page is in: an organization's, or the person's own
   // documents.
-  const coworkOf = (space: string): OpenTab => ({
+  const coworkOf = (space: string): Target => ({
     space,
     menu: space === YOU ? "documents" : "cowork",
   });
   // A task's page is read in its space's Cowork.
   const openCowork = (space: string, page: string, comment?: string) =>
     enter(coworkOf(space), { drill: true, opening: { id: page, comment } });
-  const closeTab = (key: string) => {
-    const left = openTabs.filter((tab) => tabKey(tab) !== key);
-    setTabs(left);
-    if (shownTab && tabKey(shownTab) === key) {
-      const next =
-        left[
-          Math.min(
-            openTabs.findIndex((tab) => tabKey(tab) === key),
-            left.length - 1,
-          )
-        ];
-      if (next) enter(next, { drill: true }, left);
-    }
-  };
-  // Ctrl+T shows the screens a tab can be opened on, Ctrl+W closes the
-  // tab shown unless it is the last, and Ctrl+K lists these and the
-  // screens.
-  const [newOpen, setNewOpen] = useState(false);
+  // Ctrl+K lists the screens and what they can do.
   const [commandsOpen, setCommandsOpen] = useState(false);
   // How the open Cowork page shows its pages another way.
   const [showView, setShowView] = useState<(view: ViewType) => void>();
@@ -686,24 +641,7 @@ function Screens({ core }: { core: Core }) {
     [],
   );
   const menus = menuOf(!!org);
-  // The screens of the chosen organization and of the person that are
-  // in no tab.
-  const more = menus.filter(
-    (menu) =>
-      !openTabs.some((tab) => tabKey(tab) === tabKey(tabOf(menu, orgId))),
-  );
-  const shownKey = shownTab && tabKey(shownTab);
-  const closeShown = () => {
-    if (shownKey && openTabs.length > 1) closeTab(shownKey);
-  };
-  const newTab = () => {
-    if (more.length > 0) setNewOpen(true);
-  };
-  useShortcuts({
-    t: newTab,
-    w: closeShown,
-    k: () => setCommandsOpen((now) => !now),
-  });
+  useShortcuts({ k: () => setCommandsOpen((now) => !now) });
   // The Cowork the commands act on: the screen's organization's, and on
   // a screen of the person's own their documents, whatever organization
   // is chosen.
@@ -797,7 +735,7 @@ function Screens({ core }: { core: Core }) {
       icon: <HubAvatar id={bot.name} size={18} />,
       where: t("menu.mybots"),
       run: () => {
-        enter(tabOf("bots"));
+        enter(screenOf("bots"));
         setOpen(bot.name);
       },
     })),
@@ -808,7 +746,7 @@ function Screens({ core }: { core: Core }) {
       icon: <UserIcon />,
       where: t("menu.people"),
       run: () => {
-        enter(tabOf("teams", orgId));
+        enter(screenOf("teams", orgId));
         setTeamsPart("people");
         setMember({ id: one.id });
       },
@@ -820,7 +758,7 @@ function Screens({ core }: { core: Core }) {
         group: "settings",
         icon: <SettingsIcon />,
         where: t("shell.settings"),
-        run: () => enter(tabOf("settings"), { drill: true, section: to }),
+        run: () => enter(screenOf("settings"), { drill: true, section: to }),
       }),
     ),
     ...(admin && screenOrgId === orgId ? ADMIN_SECTIONS : []).map(
@@ -831,7 +769,7 @@ function Screens({ core }: { core: Core }) {
         icon: <SettingsIcon />,
         where: t("menu.admin"),
         run: () => {
-          enter(tabOf("admin", orgId));
+          enter(screenOf("admin", orgId));
           setAdminSection(to);
         },
       }),
@@ -843,7 +781,7 @@ function Screens({ core }: { core: Core }) {
         label: wordOf(menu),
         group: "go",
         icon: <Icon />,
-        run: () => enter(tabOf(menu, orgId)),
+        run: () => enter(screenOf(menu, orgId)),
       };
     }),
     ...(
@@ -863,22 +801,6 @@ function Screens({ core }: { core: Core }) {
       where: wordOf(coworkOf(coworkAt).menu),
       run: () => askCowork(ask),
     })),
-    {
-      key: "new",
-      label: t("shell.newTab"),
-      group: "commands",
-      icon: <CommandIcon />,
-      keys: NEW_TAB,
-      run: newTab,
-    },
-    {
-      key: "close",
-      label: t("commands.closeTab"),
-      group: "commands",
-      icon: <CommandIcon />,
-      keys: CLOSE_TAB,
-      run: closeShown,
-    },
   ];
   // The bot's row and screen say what follows a pause.
   const paused = (done: Undoable) => {
@@ -903,513 +825,491 @@ function Screens({ core }: { core: Core }) {
             (state.read ? ListingState.ListingRead : undefined)
           }
         >
-          <AccountsProvider core={core}>
-            <UpdatesProvider core={core}>
-              <Shell
-                bleed={
-                  ((shown === "chat" ||
-                    shown === "settings" ||
-                    shown === "teams" ||
-                    (shown === "admin" && admin) ||
-                    shown === "inbox" ||
-                    shown === "cowork" ||
-                    shown === "documents") &&
-                    !signingIn) ||
-                  // My bots fills the room once it has a bot to show.
-                  (shown === "bots" &&
-                    !signingIn &&
-                    !state.blocked &&
-                    !!state.read?.bots.length)
-                }
-                wide={
-                  (shown === "home" ||
-                    shown === "store" ||
-                    shown === "admin" ||
-                    shown === "chat") &&
-                  !signingIn
-                }
-                // A screen of another organization than the menu's
-                // keeps its list beside itself.
-                nests={
-                  !!active &&
-                  NESTS.has(active as MenuKey) &&
-                  (active !== "admin" || admin) &&
-                  (!ofOrganization(active) || screenOrgId === orgId)
-                }
-                column={
-                  <SpaceMenu
-                    orgs={orgs}
-                    org={org}
-                    // The screen shown stays; the organization's home
-                    // opens from its name.
-                    choose={(id) =>
-                      void core
-                        .chooseOrganization(id)
-                        .then(readOrganizations, readOrganizations)
-                    }
-                    join={() =>
-                      enter(tabOf("settings"), { drill: true, section: "join" })
-                    }
-                    home={() => enter(tabOf("home", orgId))}
-                    homeCurrent={active === "home" && screenOrgId === orgId}
-                    items={menus}
-                    current={
-                      active === "settings" ||
-                      active === "store" ||
-                      active === "home" ||
-                      (ofOrganization(active) && screenOrgId !== orgId)
-                        ? undefined
-                        : active
-                    }
-                    administers={admin && screenOrgId === orgId}
-                    open={!folded}
-                    fold={(out) => setFolded(!out)}
-                    pick={(menu) => {
-                      // The count beside Manage is of what waits on the
-                      // products' boards.
-                      if (menu === "admin" && waiting > 0)
-                        setAdminSection("products");
-                      enter(tabOf(menu, orgId));
-                    }}
-                    waiting={org ? waiting : 0}
-                    yours={yours + held}
-                    yoursPartial={yoursPartial}
-                    unread={unread}
-                    search={() => setCommandsOpen(true)}
-                    store={signedIn ? () => enter(tabOf("store")) : undefined}
-                    storeCurrent={active === "store"}
-                    settings={() => enter(tabOf("settings"))}
-                    settingsCurrent={active === "settings"}
-                    account={
-                      <>
-                        {keyringLocked && (
-                          <KeyringNotice
-                            core={core}
-                            done={() => setUnlockTried((n) => n + 1)}
-                          />
-                        )}
-                        {signedIn !== undefined && (signedIn || !signingIn) && (
-                          <AccountMenu
-                            signedIn={signedIn}
-                            person={person}
-                            signIn={() => setSigningIn(true)}
-                            signOut={signOut}
-                          />
-                        )}
-                      </>
-                    }
-                    action={
-                      active === "chat" ? (
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={t("chat.new")}
-                          title={t("chat.new")}
-                          aria-haspopup="dialog"
-                          onClick={() => {
-                            setFolded(false);
-                            setFinding(true);
-                          }}
-                        >
-                          <PlusIcon aria-hidden />
-                        </Button>
-                      ) : active === "cowork" || active === "documents" ? (
-                        <>
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={t("cowork.ui.newPage")}
-                            title={t("cowork.ui.newPage")}
-                            onClick={() => askCowork("top")}
-                          >
-                            <PlusIcon aria-hidden />
-                          </Button>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                data-more
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label={t("cowork.ui.more")}
-                                title={t("cowork.ui.more")}
-                              >
-                                <MoreHorizontalIcon aria-hidden />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent
-                              align="start"
-                              className="w-auto"
-                            >
-                              <DropdownMenuItem
-                                onSelect={() => askCowork("home")}
-                              >
-                                {t("cowork.home")}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onSelect={() => askCowork("trash")}
-                              >
-                                {t("cowork.trash")}
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </>
-                      ) : active === "inbox" ? (
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={t("inbox.newMessage")}
-                          title={t("inbox.newMessage")}
-                          aria-pressed={composing}
-                          onClick={() => setComposing(!composing)}
-                        >
-                          <PencilIcon aria-hidden />
-                        </Button>
-                      ) : (
-                        (active === "bots" ||
-                          (active === "teams" && teamsPart === "bots")) && (
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={t(
-                              active === "teams"
-                                ? "orgBots.offer"
-                                : "chat.newBot",
-                            )}
-                            title={t(
-                              active === "teams"
-                                ? "orgBots.offer"
-                                : "chat.newBot",
-                            )}
-                            onClick={
-                              active === "teams"
-                                ? () => setOffering(true)
-                                : newBot
-                            }
-                          >
-                            <PlusIcon aria-hidden />
-                          </Button>
-                        )
-                      )
-                    }
-                  />
-                }
-                banner={<ScreenIndicator core={core} />}
-                tabs={
-                  <TabBar
-                    tabs={openTabs.map((tab): Tab => {
-                      const of = tab.space === YOU ? "" : orgName(tab.space);
-                      const label = tab.menu === "home" ? of : wordOf(tab.menu);
-                      return {
-                        key: tabKey(tab),
-                        label,
-                        name:
-                          of && tab.menu !== "home"
-                            ? `${of} · ${label}`
-                            : label,
-                        store: tab.menu === "store",
-                        initial: [...of][0] ?? youInitial,
-                        tint: of ? orgColor(tab.space) : undefined,
-                        current:
-                          shownTab !== undefined &&
-                          tabKey(tab) === tabKey(shownTab),
-                        closable: openTabs.length > 1,
-                      };
-                    })}
-                    select={(key) => {
-                      const tab = openTabs.find((one) => tabKey(one) === key);
-                      if (tab) enter(tab);
-                    }}
-                    close={closeTab}
-                    more={more.map((menu) => ({
-                      key: menu,
-                      label: wordOf(menu),
-                    }))}
-                    open={(key) => {
-                      const menu = menus.find((one) => one === key);
-                      if (menu)
-                        enter(tabOf(menu, orgId), {
+          <HeldFor account={signedIn === false ? "" : person?.id}>
+            <AccountsProvider core={core}>
+              <UpdatesProvider core={core}>
+                <Shell
+                  held={{
+                    org: ofOrganization(shown) ? (screenOrg?.id ?? "") : "",
+                    screen: signingIn ? "signIn" : (shown ?? ""),
+                  }}
+                  bleed={
+                    ((shown === "chat" ||
+                      shown === "settings" ||
+                      shown === "teams" ||
+                      (shown === "admin" && admin) ||
+                      shown === "inbox" ||
+                      shown === "cowork" ||
+                      shown === "documents") &&
+                      !signingIn) ||
+                    // My bots fills the room once it has a bot to show.
+                    (shown === "bots" &&
+                      !signingIn &&
+                      !state.blocked &&
+                      !!state.read?.bots.length)
+                  }
+                  wide={
+                    (shown === "home" ||
+                      shown === "store" ||
+                      shown === "admin" ||
+                      shown === "chat") &&
+                    !signingIn
+                  }
+                  // A screen of another organization than the menu's
+                  // keeps its list beside itself.
+                  nests={
+                    !!active &&
+                    NESTS.has(active as MenuKey) &&
+                    (active !== "admin" || admin) &&
+                    (!ofOrganization(active) || screenOrgId === orgId)
+                  }
+                  column={
+                    <SpaceMenu
+                      orgs={orgs}
+                      org={org}
+                      // The screen shown stays; the organization's home
+                      // opens from its name.
+                      choose={(id) =>
+                        void core
+                          .chooseOrganization(id)
+                          .then(readOrganizations, readOrganizations)
+                      }
+                      join={() =>
+                        enter(screenOf("settings"), {
                           drill: true,
-                          newTab: true,
-                        });
-                    }}
-                    newOpen={newOpen}
-                    setNewOpen={setNewOpen}
-                  />
-                }
-              >
-                <UpdateNotice core={core} />
-                <AppNotices
-                  core={core}
-                  space={ofOrganization(shown) ? (screenOrg?.id ?? YOU) : YOU}
-                  organizations={orgNames}
-                  account={accountFailure}
-                  dismissAccount={() => setAccountFailure(undefined)}
-                  personFailure={personFailure}
-                  personSaid={shown === "cowork"}
-                  undo={undoFailure}
-                  dismissUndo={() => setUndoFailure(undefined)}
-                  keyringLocked={keyringLocked}
-                />
-                {signingIn ? (
-                  <SignIn
+                          section: "join",
+                        })
+                      }
+                      home={() => enter(screenOf("home", orgId))}
+                      homeCurrent={active === "home" && screenOrgId === orgId}
+                      items={menus}
+                      current={
+                        active === "settings" ||
+                        active === "store" ||
+                        active === "home" ||
+                        (ofOrganization(active) && screenOrgId !== orgId)
+                          ? undefined
+                          : active
+                      }
+                      administers={admin && screenOrgId === orgId}
+                      open={!folded}
+                      fold={(out) => setFolded(!out)}
+                      pick={(menu) => {
+                        // The count beside Manage is of what waits on the
+                        // products' boards.
+                        if (menu === "admin" && waiting > 0)
+                          setAdminSection("products");
+                        enter(screenOf(menu, orgId));
+                      }}
+                      waiting={org ? waiting : 0}
+                      yours={yours + held}
+                      yoursPartial={yoursPartial}
+                      unread={unread}
+                      search={() => setCommandsOpen(true)}
+                      store={
+                        signedIn ? () => enter(screenOf("store")) : undefined
+                      }
+                      storeCurrent={active === "store"}
+                      settings={() => enter(screenOf("settings"))}
+                      settingsCurrent={active === "settings"}
+                      account={
+                        <>
+                          {keyringLocked && (
+                            <KeyringNotice
+                              core={core}
+                              done={() => setUnlockTried((n) => n + 1)}
+                            />
+                          )}
+                          {signedIn !== undefined &&
+                            (signedIn || !signingIn) && (
+                              <AccountMenu
+                                signedIn={signedIn}
+                                person={person}
+                                signIn={() => setSigningIn(true)}
+                                signOut={signOut}
+                              />
+                            )}
+                        </>
+                      }
+                      action={
+                        active === "chat" ? (
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={t("chat.new")}
+                            title={t("chat.new")}
+                            aria-haspopup="dialog"
+                            onClick={() => {
+                              setFolded(false);
+                              setFinding(true);
+                            }}
+                          >
+                            <PlusIcon aria-hidden />
+                          </Button>
+                        ) : active === "cowork" || active === "documents" ? (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={t("cowork.ui.newPage")}
+                              title={t("cowork.ui.newPage")}
+                              onClick={() => askCowork("top")}
+                            >
+                              <PlusIcon aria-hidden />
+                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  data-more
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  aria-label={t("cowork.ui.more")}
+                                  title={t("cowork.ui.more")}
+                                >
+                                  <MoreHorizontalIcon aria-hidden />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="start"
+                                className="w-auto"
+                              >
+                                <DropdownMenuItem
+                                  onSelect={() => askCowork("home")}
+                                >
+                                  {t("cowork.home")}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onSelect={() => askCowork("trash")}
+                                >
+                                  {t("cowork.trash")}
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </>
+                        ) : active === "inbox" ? (
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={t("inbox.newMessage")}
+                            title={t("inbox.newMessage")}
+                            aria-pressed={composing}
+                            onClick={() => setComposing(!composing)}
+                          >
+                            <PencilIcon aria-hidden />
+                          </Button>
+                        ) : (
+                          (active === "bots" ||
+                            (active === "teams" && teamsPart === "bots")) && (
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={t(
+                                active === "teams"
+                                  ? "orgBots.offer"
+                                  : "chat.newBot",
+                              )}
+                              title={t(
+                                active === "teams"
+                                  ? "orgBots.offer"
+                                  : "chat.newBot",
+                              )}
+                              onClick={
+                                active === "teams"
+                                  ? () => setOffering(true)
+                                  : newBot
+                              }
+                            >
+                              <PlusIcon aria-hidden />
+                            </Button>
+                          )
+                        )
+                      }
+                    />
+                  }
+                  banner={<ScreenIndicator core={core} />}
+                >
+                  <UpdateNotice core={core} />
+                  <AppNotices
                     core={core}
-                    done={signedInNow}
-                    back={() => setSigningIn(false)}
-                  />
-                ) : shown === "first" ? (
-                  <FirstBot core={core} created={created} />
-                ) : shown === "new" ? (
-                  <NewBotCard
-                    core={core}
-                    created={created}
-                    cancel={() => go("bots")}
-                  />
-                ) : shown === "chat" ? (
-                  <Chat
-                    core={core}
-                    finding={finding}
-                    setFinding={setFinding}
-                    opened={openedChat}
-                    newBot={newBot}
-                    signInToClaude={() =>
-                      enter(tabOf("settings"), { drill: true, section: "ai" })
-                    }
-                    organizations={orgs}
-                    cowork={core}
-                    account={person?.id}
-                    openCowork={openCowork}
-                    openLink={core.openLink}
-                    profile={({ id, cluster }, close, quote) =>
-                      cluster ? (
-                        <ClusterProfile
-                          key={id}
-                          core={core}
-                          bot={cluster}
-                          close={close}
-                        />
-                      ) : (
-                        <BotProfile
-                          key={id}
-                          core={core}
-                          name={id}
-                          bot={state.read?.bots.find((bot) => bot.name === id)}
-                          now={Date.now()}
-                          changed={retry}
-                          paused={paused}
-                          close={close}
-                          quote={quote}
-                        />
-                      )
-                    }
-                  />
-                ) : shown === "inbox" ? (
-                  <Inbox
-                    core={core}
-                    // Signed out, there is no organization mail to
-                    // read.
-                    orgMail={signedIn ? orgMailCore.list : undefined}
-                    olderOrgMail={signedIn ? orgMailCore.older : undefined}
-                    orgMailOf={signedIn ? orgMailCore.ofOrg : undefined}
+                    space={ofOrganization(shown) ? (screenOrg?.id ?? YOU) : YOU}
                     organizations={orgNames}
-                    registrations={core.registrations}
-                    cowork={core}
-                    account={person?.id}
-                    openLink={core.openLink}
-                    openCowork={openCowork}
-                    newBot={newBot}
-                    composing={composing}
-                    setComposing={setComposing}
-                    openChat={(participant, message) => {
-                      go("chat");
-                      setOpenedChat({ participant, message });
-                    }}
+                    account={accountFailure}
+                    dismissAccount={() => setAccountFailure(undefined)}
+                    personFailure={personFailure}
+                    personSaid={shown === "cowork"}
+                    undo={undoFailure}
+                    dismissUndo={() => setUndoFailure(undefined)}
+                    keyringLocked={keyringLocked}
                   />
-                ) : shown === "cowork" || shown === "documents" ? (
-                  <Cowork
-                    key={coworkAt}
-                    core={core}
-                    space={coworkAt}
-                    title={
-                      coworkAt === YOU ? wordOf("documents") : orgName(coworkAt)
-                    }
-                    canvasImages={
-                      coworkAt === YOU
-                        ? (id) => canvasImagesOf(core, id)
-                        : undefined
-                    }
-                    opening={opening}
-                    openLink={core.openLink}
-                    offerViews={offerViews}
-                    account={person?.id}
-                    accountFailure={
-                      personFailure && t("shell.readPersonFailed")
-                    }
-                    readAccount={() => setPersonAsked((n) => n + 1)}
-                  />
-                ) : shown === "home" && screenOrg ? (
-                  <OrgHome
-                    key={screenOrg.id}
-                    core={core}
-                    org={screenOrg}
-                    admin={!!admin}
-                    review={() => {
-                      setAdminSection("requests");
-                      enter(tabOf("admin"));
-                    }}
-                    openNode={(id) => {
-                      enter(tabOf("cowork"));
-                      setOpening({ id });
-                    }}
-                    // With nothing for today the organization opens
-                    // on the chats (ADR-0364, S3·1), unless the
-                    // person has left the home by the time that is
-                    // read.
-                    nothing={() => {
-                      if (askedView.current === "home") enter(tabOf("chat"));
-                    }}
-                  />
-                ) : shown === "teams" && screenOrg ? (
-                  <Teams
-                    key={screenOrg.id}
-                    core={core}
-                    org={screenOrg.id}
-                    part={teamsPart}
-                    show={chooseTeamsPart}
-                    showMember={(id, bot) => {
-                      setTeamsPart(bot ? "bots" : "people");
-                      setMember({ id });
-                    }}
-                  >
-                    {teamsPart === "bots" ? (
-                      <OrgBots
-                        key={screenOrg.id}
-                        core={core}
-                        org={screenOrg}
-                        offering={offering}
-                        setOffering={setOffering}
-                        bots={state.read?.bots}
-                        botsChanged={retry}
-                        paused={paused}
-                        chat={chatWith}
-                        opened={member}
-                        onOpened={forgetMember}
-                      />
-                    ) : (
-                      <OrgPeople
-                        key={screenOrg.id}
-                        core={core}
-                        org={screenOrg}
-                        role={role?.org === screenOrg.id ? role.role : ""}
-                        admin={!!admin}
-                        manage={() => {
-                          setAdminSection("members");
-                          enter(tabOf("admin"));
-                        }}
-                        changed={readOrganizations}
-                        opened={member}
-                        onOpened={forgetMember}
-                        chat={chatWith}
-                      />
-                    )}
-                  </Teams>
-                ) : shown === "admin" && screenOrg ? (
-                  // Which of the two is shown hangs on the role, so
-                  // neither is until it is read.
-                  role?.org !== screenOrg.id ? (
-                    <div className="p-6">
-                      <RowsLoading />
-                    </div>
-                  ) : role.failure ? (
-                    <div className="flex flex-col items-start gap-2 p-6">
-                      <p role="alert" className="text-xs text-danger">
-                        {t("admin.roleFailed", { reason: role.failure })}
-                      </p>
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setRole(undefined);
-                          setRoleAsked((n) => n + 1);
-                        }}
-                      >
-                        {t("chat.tryAgain")}
-                      </Button>
-                    </div>
-                  ) : admin ? (
-                    <OrgAdmin
+                  {signingIn ? (
+                    <SignIn
+                      core={core}
+                      done={signedInNow}
+                      back={() => setSigningIn(false)}
+                    />
+                  ) : shown === "first" ? (
+                    <FirstBot core={core} created={created} />
+                  ) : shown === "new" ? (
+                    <NewBotCard
+                      core={core}
+                      created={created}
+                      cancel={() => go("bots")}
+                    />
+                  ) : shown === "chat" ? (
+                    <Chat
+                      core={core}
+                      finding={finding}
+                      setFinding={setFinding}
+                      opened={openedChat}
+                      newBot={newBot}
+                      signInToClaude={() =>
+                        enter(screenOf("settings"), {
+                          drill: true,
+                          section: "ai",
+                        })
+                      }
+                      organizations={orgs}
+                      cowork={core}
+                      account={person?.id}
+                      openCowork={openCowork}
+                      openLink={core.openLink}
+                      profile={({ id, cluster }, close, quote) =>
+                        cluster ? (
+                          <ClusterProfile
+                            key={id}
+                            core={core}
+                            bot={cluster}
+                            close={close}
+                          />
+                        ) : (
+                          <BotProfile
+                            key={id}
+                            core={core}
+                            name={id}
+                            bot={state.read?.bots.find(
+                              (bot) => bot.name === id,
+                            )}
+                            now={Date.now()}
+                            changed={retry}
+                            paused={paused}
+                            close={close}
+                            quote={quote}
+                          />
+                        )
+                      }
+                    />
+                  ) : shown === "inbox" ? (
+                    <Inbox
+                      core={core}
+                      // Signed out, there is no organization mail to
+                      // read.
+                      orgMail={signedIn ? orgMailCore.list : undefined}
+                      olderOrgMail={signedIn ? orgMailCore.older : undefined}
+                      orgMailOf={signedIn ? orgMailCore.ofOrg : undefined}
+                      organizations={orgNames}
+                      registrations={core.registrations}
+                      cowork={core}
+                      account={person?.id}
+                      openLink={core.openLink}
+                      openCowork={openCowork}
+                      newBot={newBot}
+                      composing={composing}
+                      setComposing={setComposing}
+                      openChat={(participant, message) => {
+                        go("chat");
+                        setOpenedChat({ participant, message });
+                      }}
+                    />
+                  ) : shown === "cowork" || shown === "documents" ? (
+                    <Cowork
+                      key={coworkAt}
+                      core={core}
+                      space={coworkAt}
+                      title={
+                        coworkAt === YOU
+                          ? wordOf("documents")
+                          : orgName(coworkAt)
+                      }
+                      canvasImages={
+                        coworkAt === YOU
+                          ? (id) => canvasImagesOf(core, id)
+                          : undefined
+                      }
+                      opening={opening}
+                      openLink={core.openLink}
+                      offerViews={offerViews}
+                      account={person?.id}
+                      accountFailure={
+                        personFailure && t("shell.readPersonFailed")
+                      }
+                      readAccount={() => setPersonAsked((n) => n + 1)}
+                    />
+                  ) : shown === "home" && screenOrg ? (
+                    <OrgHome
                       key={screenOrg.id}
                       core={core}
                       org={screenOrg}
-                      role={role?.role ?? ""}
-                      section={adminSection}
-                      show={setAdminSection}
-                      changed={readOrganizations}
+                      admin={!!admin}
+                      review={() => {
+                        setAdminSection("requests");
+                        enter(screenOf("admin"));
+                      }}
+                      openNode={(id) => {
+                        enter(screenOf("cowork"));
+                        setOpening({ id });
+                      }}
+                      // With nothing for today the organization opens
+                      // on the chats (ADR-0364, S3·1), unless the
+                      // person has left the home by the time that is
+                      // read.
+                      nothing={() => {
+                        if (askedView.current === "home")
+                          enter(screenOf("chat"));
+                      }}
                     />
-                  ) : (
-                    <OProducts
+                  ) : shown === "teams" && screenOrg ? (
+                    <Teams
                       key={screenOrg.id}
                       core={core}
                       org={screenOrg.id}
+                      part={teamsPart}
+                      show={chooseTeamsPart}
+                      showMember={(id, bot) => {
+                        setTeamsPart(bot ? "bots" : "people");
+                        setMember({ id });
+                      }}
+                    >
+                      {teamsPart === "bots" ? (
+                        <OrgBots
+                          key={screenOrg.id}
+                          core={core}
+                          org={screenOrg}
+                          offering={offering}
+                          setOffering={setOffering}
+                          bots={state.read?.bots}
+                          botsChanged={retry}
+                          paused={paused}
+                          chat={chatWith}
+                          opened={member}
+                          onOpened={forgetMember}
+                        />
+                      ) : (
+                        <OrgPeople
+                          key={screenOrg.id}
+                          core={core}
+                          org={screenOrg}
+                          role={role?.org === screenOrg.id ? role.role : ""}
+                          admin={!!admin}
+                          manage={() => {
+                            setAdminSection("members");
+                            enter(screenOf("admin"));
+                          }}
+                          changed={readOrganizations}
+                          opened={member}
+                          onOpened={forgetMember}
+                          chat={chatWith}
+                        />
+                      )}
+                    </Teams>
+                  ) : shown === "admin" && screenOrg ? (
+                    // Which of the two is shown hangs on the role, so
+                    // neither is until it is read.
+                    role?.org !== screenOrg.id ? (
+                      <div className="p-6">
+                        <RowsLoading />
+                      </div>
+                    ) : role.failure ? (
+                      <div className="flex flex-col items-start gap-2 p-6">
+                        <p role="alert" className="text-xs text-danger">
+                          {t("admin.roleFailed", { reason: role.failure })}
+                        </p>
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setRole(undefined);
+                            setRoleAsked((n) => n + 1);
+                          }}
+                        >
+                          {t("chat.tryAgain")}
+                        </Button>
+                      </div>
+                    ) : admin ? (
+                      <OrgAdmin
+                        key={screenOrg.id}
+                        core={core}
+                        org={screenOrg}
+                        role={role?.role ?? ""}
+                        section={adminSection}
+                        show={setAdminSection}
+                        changed={readOrganizations}
+                      />
+                    ) : (
+                      <OProducts
+                        key={screenOrg.id}
+                        core={core}
+                        org={screenOrg.id}
+                      />
+                    )
+                  ) : shown === "store" ? (
+                    <Store core={core} />
+                  ) : shown === "settings" ? (
+                    <Settings
+                      core={core}
+                      section={section}
+                      show={showSection}
+                      overview={overview}
+                      changed={readOrganizations}
+                      account={{
+                        signedIn,
+                        person,
+                        signIn: () => setSigningIn(true),
+                        signOut,
+                        disconnect,
+                        disconnected,
+                        rename,
+                      }}
                     />
-                  )
-                ) : shown === "store" ? (
-                  <Store core={core} />
-                ) : shown === "settings" ? (
-                  <Settings
-                    core={core}
-                    section={section}
-                    show={showSection}
-                    overview={overview}
-                    changed={readOrganizations}
-                    account={{
-                      signedIn,
-                      person,
-                      signIn: () => setSigningIn(true),
-                      signOut,
-                      disconnect,
-                      disconnected,
-                      rename,
+                  ) : shown === undefined && state.read ? (
+                    <Loading />
+                  ) : (
+                    <Content
+                      newBot={newBot}
+                      state={state}
+                      retry={retry}
+                      core={core}
+                      open={open}
+                      setOpen={setOpen}
+                      paused={paused}
+                      admitAsked={admitAsked}
+                      chat={chatWith}
+                    />
+                  )}
+                  <Commands
+                    commands={commands}
+                    open={commandsOpen}
+                    setOpen={setCommandsOpen}
+                    cowork={inCowork}
+                  />
+                  {undo && (
+                    <Toast done={undo} undo={takeBack} dismiss={dismiss} />
+                  )}
+                  <UnsavedDialog
+                    open={!!parting}
+                    about="shell.unsaved.signOutAbout"
+                    goLabel="shell.unsaved.signOut"
+                    written={parting?.written ?? []}
+                    copy={core.copy}
+                    stay={() => setParting(undefined)}
+                    go={() => {
+                      setParting(undefined);
+                      parting?.end();
                     }}
+                    discarded={() => parting && void part(parting.end)}
                   />
-                ) : shown === undefined && state.read ? (
-                  <Loading />
-                ) : (
-                  <Content
-                    newBot={newBot}
-                    state={state}
-                    retry={retry}
-                    core={core}
-                    open={open}
-                    setOpen={setOpen}
-                    paused={paused}
-                    admitAsked={admitAsked}
-                    chat={chatWith}
-                  />
-                )}
-                <Commands
-                  commands={commands}
-                  open={commandsOpen}
-                  setOpen={setCommandsOpen}
-                  cowork={inCowork}
-                />
-                {undo && (
-                  <Toast done={undo} undo={takeBack} dismiss={dismiss} />
-                )}
-                <UnsavedDialog
-                  open={!!parting}
-                  about="shell.unsaved.signOutAbout"
-                  goLabel="shell.unsaved.signOut"
-                  written={parting?.written ?? []}
-                  copy={core.copy}
-                  stay={() => setParting(undefined)}
-                  go={() => {
-                    setParting(undefined);
-                    parting?.end();
-                  }}
-                  discarded={() => parting && void part(parting.end)}
-                />
-              </Shell>
-            </UpdatesProvider>
-          </AccountsProvider>
+                </Shell>
+              </UpdatesProvider>
+            </AccountsProvider>
+          </HeldFor>
         </PlaceStateContext.Provider>
       </LooksContext.Provider>
     </StarsContext.Provider>

@@ -480,7 +480,18 @@ export interface ErrandQuestion {
     "text"?: string;
     "buttons"?: TaskButton[] | null;
     "pages"?: ErrandPage[] | null;
+
+    /**
+     * Readers is empty where nobody new would come to read, and absent
+     * where they are too many to name.
+     */
     "readers"?: ErrandReader[] | null;
+
+    /**
+     * Presses are garam's own buttons the owner may press now; absent
+     * where the server does not say.
+     */
+    "presses"?: string[] | null;
     "skill"?: string;
     "length"?: number;
     "handedBack"?: ErrandHandBack | null;

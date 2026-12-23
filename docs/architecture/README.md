@@ -3008,6 +3008,12 @@ ADRs:
 - [0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)
   — a page's sealed sheet holds `ownProperties`, definitions of the page
   alone which its children do not take, kept where the page goes and
+  through a version put back and a copy; adds to 0363; accepted,
+  superseded in part by 0410
+- [0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)
+  — a sheet's views do not change what its page is, a drawer turned
+  back is a page again, and a to-do, a schedule or a page in the trash
+  is not turned; supersedes in part 0409; accepted
   through a version put back and a copy; adds to 0363; accepted
 - [0411](./adr/0411-mail-to-a-team-with-no-contact-stays-with-who-received-it-when-it-came-and-moving-such-a-team-asks-the-right-to-add-its-members.md)
   — mail to a team with no contact is for who receives it when it is

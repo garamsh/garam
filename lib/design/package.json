@@ -7,6 +7,7 @@
     "./ui/*": "./src/ui/*.tsx",
     "./cowork/*": "./src/cowork/*",
     "./teams/*": "./src/teams/*",
+    "./inbox/*": "./src/inbox/*",
     "./menu/*": "./src/menu/*",
     "./chat/*": "./src/chat/*",
     "./pdfjs-assets": "./src/pdfjs-assets.mjs",

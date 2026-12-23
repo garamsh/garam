@@ -342,17 +342,36 @@ test("a locked Cowork says so, takes no writing and asks the keyring again", asy
 test("a Cowork opened while its keyring was unlocked elsewhere is drawn", async () => {
   const space = sample();
   let locked = "cowork.locked";
-  let changed = () => {};
-  space.pages.notices = async () => ({ locked, damaged: "" });
+  let changed: (() => void) | undefined;
+  let reads = 0;
+  space.pages.notices = async () => {
+    reads += 1;
+    return { locked, damaged: "" };
+  };
   space.pages.watch = (_, told) => {
     changed = told;
     return () => {};
   };
   show(space);
   await screen.findByRole("button", { name: "Unlock keyring" });
+  // Listening, and the read made on starting to has been asked.
+  await waitFor(() => expect(reads).toBe(2));
 
   locked = "";
-  act(() => changed());
+  act(() => changed!());
+
+  expect(await screen.findByRole("tree")).toBeTruthy();
+});
+
+test("a keyring unlocked before anything listens is not missed", async () => {
+  const space = sample();
+  let asked = 0;
+  space.pages.notices = async () => ({
+    locked: asked++ === 0 ? "cowork.locked" : "",
+    damaged: "",
+  });
+  space.pages.watch = () => () => {};
+  show(space);
 
   expect(await screen.findByRole("tree")).toBeTruthy();
 });

@@ -4018,6 +4018,14 @@ type ChatMessageList struct {
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
+// ChatSettings defines model for ChatSettings.
+type ChatSettings struct {
+	Archived *bool `json:"archived,omitempty"`
+
+	// Name Empty takes the name away.
+	Name *string `json:"name,omitempty"`
+}
+
 // ClientRefreshTokenRequest RFC 6749's refresh request of a native client (ADR-0340).
 type ClientRefreshTokenRequest struct {
 	// ClientId The native client the session was opened for.
@@ -4318,12 +4326,23 @@ type ControlEndpointWrite struct {
 
 // Conversation defines model for Conversation.
 type Conversation struct {
-	Group  bool         `json:"group"`
-	Last   *ChatMessage `json:"last,omitempty"`
-	Unread int          `json:"unread"`
+	// Archived Whether the caller archived the chat; absent means not.
+	Archived *bool `json:"archived,omitempty"`
+
+	// Gone The other one is a bot the organization no longer has; absent means not. Nothing can be said to it.
+	Gone  *bool        `json:"gone,omitempty"`
+	Group bool         `json:"group"`
+	Last  *ChatMessage `json:"last,omitempty"`
+
+	// Name The caller's own name for the chat, absent where they gave none.
+	Name   *string `json:"name,omitempty"`
+	Unread int     `json:"unread"`
 
 	// With The GRN of the other member or bot, or of the group.
 	With string `json:"with"`
+
+	// WithName Of a `gone` bot, the name it had, absent where none was kept.
+	WithName *string `json:"withName,omitempty"`
 }
 
 // CoworkActionItem defines model for CoworkActionItem.
@@ -7243,11 +7262,19 @@ type ModelRouteList struct {
 
 // MyChat A conversation of the caller's, with the organization it is in.
 type MyChat struct {
+	// Archived Whether the caller archived the chat; absent means not.
+	Archived *bool `json:"archived,omitempty"`
+
+	// Gone The other one is a bot the organization no longer has; absent means not. Nothing can be said to it.
+	Gone  *bool        `json:"gone,omitempty"`
 	Group bool         `json:"group"`
 	Last  *ChatMessage `json:"last,omitempty"`
 
 	// MoreTeams How many more there are of those on which the caller holds `iam:group.read`.
 	MoreTeams int `json:"moreTeams"`
+
+	// Name The caller's own name for the chat, absent where they gave none.
+	Name *string `json:"name,omitempty"`
 
 	// Org The organization's identifier.
 	Org     string `json:"org"`
@@ -7260,7 +7287,7 @@ type MyChat struct {
 	// With The GRN of the other member or bot, or of the group.
 	With string `json:"with"`
 
-	// WithName Their name in that organization; absent where they have none to show.
+	// WithName Their name in that organization, or of a `gone` bot the name it had; absent where there is none to show.
 	WithName *string `json:"withName,omitempty"`
 }
 
@@ -9366,6 +9393,12 @@ type ListChangeEventsParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// DeleteChatParams defines parameters for DeleteChat.
+type DeleteChatParams struct {
+	// With The GRN of the other member or bot, or of the group.
+	With ChatWith `form:"with" json:"with"`
+}
+
 // ListChatsParams defines parameters for ListChats.
 type ListChatsParams struct {
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -9394,6 +9427,12 @@ type ReadChatParams struct {
 
 	// UpTo The identifier of the last message of the conversation the caller was shown.
 	UpTo ChatUpTo `form:"upTo" json:"upTo"`
+}
+
+// SetChatSettingsParams defines parameters for SetChatSettings.
+type SetChatSettingsParams struct {
+	// With The GRN of the other member or bot, or of the group.
+	With ChatWith `form:"with" json:"with"`
 }
 
 // ListContactsParams defines parameters for ListContacts.
@@ -9988,6 +10027,9 @@ type PutBotPluginsJSONRequestBody = BotPluginsWrite
 
 // PostChatMessageJSONRequestBody defines body for PostChatMessage for application/json ContentType.
 type PostChatMessageJSONRequestBody = ChatDraft
+
+// SetChatSettingsJSONRequestBody defines body for SetChatSettings for application/json ContentType.
+type SetChatSettingsJSONRequestBody = ChatSettings
 
 // StartConnectionJSONRequestBody defines body for StartConnection for application/json ContentType.
 type StartConnectionJSONRequestBody = ConnectionStart
@@ -11733,9 +11775,16 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/change-events (the `ListChangeEvents` operationId).
 	ListChangeEvents(ctx context.Context, org Org, params *ListChangeEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteChat Delete the caller's chat with a bot. Requires `iam:chat.read`.
+	//
+	// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that names no bot is refused 400, and a caller with no chat with it, because there is none or it is another's, is answered 404.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/chat (the `DeleteChat` operationId).
+	DeleteChat(ctx context.Context, org Org, params *DeleteChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListChats List the caller's conversations. Requires `iam:chat.read`.
 	//
-	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation the caller has not archived, not only the page. An archived conversation is listed all the same, with `archived` (ADR-0413). The conversations of other members are not listed, whatever their role (ADR-0274).
 	//
 	// Corresponds with GET /v1/orgs/{org}/chat (the `ListChats` operationId).
 	ListChats(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11778,6 +11827,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/chat/read (the `ReadChat` operationId).
 	ReadChat(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetChatSettingsWithBody Name or archive one of the caller's chats. Requires `iam:chat.read`.
+	//
+	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+	SetChatSettingsWithBody(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetChatSettings Name or archive one of the caller's chats. Requires `iam:chat.read`.
+	//
+	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+	SetChatSettings(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListConnectionProviders List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
 	//
@@ -17592,9 +17659,26 @@ func (c *Client) ListChangeEvents(ctx context.Context, org Org, params *ListChan
 	return c.Client.Do(req)
 }
 
+// DeleteChat Delete the caller's chat with a bot. Requires `iam:chat.read`.
+//
+// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that names no bot is refused 400, and a caller with no chat with it, because there is none or it is another's, is answered 404.
+//
+// Corresponds with DELETE /v1/orgs/{org}/chat (the `DeleteChat` operationId).
+func (c *Client) DeleteChat(ctx context.Context, org Org, params *DeleteChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteChatRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListChats List the caller's conversations. Requires `iam:chat.read`.
 //
-// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation the caller has not archived, not only the page. An archived conversation is listed all the same, with `archived` (ADR-0413). The conversations of other members are not listed, whatever their role (ADR-0274).
 //
 // Corresponds with GET /v1/orgs/{org}/chat (the `ListChats` operationId).
 func (c *Client) ListChats(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17688,6 +17772,44 @@ func (c *Client) PostChatMessage(ctx context.Context, org Org, body PostChatMess
 // Corresponds with POST /v1/orgs/{org}/chat/read (the `ReadChat` operationId).
 func (c *Client) ReadChat(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReadChatRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetChatSettingsWithBody Name or archive one of the caller's chats. Requires `iam:chat.read`.
+//
+// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+func (c *Client) SetChatSettingsWithBody(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetChatSettingsRequestWithBody(c.Server, org, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetChatSettings Name or archive one of the caller's chats. Requires `iam:chat.read`.
+//
+// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+func (c *Client) SetChatSettings(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetChatSettingsRequest(c.Server, org, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -29710,6 +29832,63 @@ func NewListChangeEventsRequest(server string, org Org, params *ListChangeEvents
 	return req, nil
 }
 
+// NewDeleteChatRequest constructs an http.Request for the DeleteChat method
+func NewDeleteChatRequest(server string, org Org, params *DeleteChatParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/chat"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "with", params.With, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListChatsRequest constructs an http.Request for the ListChats method
 func NewListChatsRequest(server string, org Org, params *ListChatsParams) (*http.Request, error) {
 	var err error
@@ -30006,6 +30185,76 @@ func NewReadChatRequest(server string, org Org, params *ReadChatParams) (*http.R
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewSetChatSettingsRequest calls the generic SetChatSettings builder with application/json body
+func NewSetChatSettingsRequest(server string, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetChatSettingsRequestWithBody(server, org, params, "application/json", bodyReader)
+}
+
+// NewSetChatSettingsRequestWithBody constructs an http.Request for the SetChatSettings method, with any body, and a specified content type
+func NewSetChatSettingsRequestWithBody(server string, org Org, params *SetChatSettingsParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/chat/settings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "with", params.With, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -45732,9 +45981,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/change-events (the `ListChangeEvents` operationId).
 	ListChangeEventsWithResponse(ctx context.Context, org Org, params *ListChangeEventsParams, reqEditors ...RequestEditorFn) (*ListChangeEventsResponse, error)
 
+	// DeleteChatWithResponse Delete the caller's chat with a bot. Requires `iam:chat.read`.
+	//
+	// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that names no bot is refused 400, and a caller with no chat with it, because there is none or it is another's, is answered 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/chat (the `DeleteChat` operationId).
+	DeleteChatWithResponse(ctx context.Context, org Org, params *DeleteChatParams, reqEditors ...RequestEditorFn) (*DeleteChatResponse, error)
+
 	// ListChatsWithResponse List the caller's conversations. Requires `iam:chat.read`.
 	//
-	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation the caller has not archived, not only the page. An archived conversation is listed all the same, with `archived` (ADR-0413). The conversations of other members are not listed, whatever their role (ADR-0274).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45785,6 +46043,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/chat/read (the `ReadChat` operationId).
 	ReadChatWithResponse(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*ReadChatResponse, error)
+
+	// SetChatSettingsWithBodyWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
+	//
+	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+	SetChatSettingsWithBodyWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error)
+
+	// SetChatSettingsWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
+	//
+	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+	SetChatSettingsWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error)
 
 	// ListConnectionProvidersWithResponse List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
 	//
@@ -56150,6 +56426,75 @@ func (r ListChangeEventsResponse) ContentType() string {
 	return ""
 }
 
+type DeleteChatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteChatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteChatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteChatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteChatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteChatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteChatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteChatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteChatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteChatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListChatsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -56503,6 +56848,75 @@ func (r ReadChatResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReadChatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetChatSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetChatSettingsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SetChatSettingsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SetChatSettingsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SetChatSettingsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetChatSettingsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetChatSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetChatSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetChatSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetChatSettingsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -79109,9 +79523,24 @@ func (c *ClientWithResponses) ListChangeEventsWithResponse(ctx context.Context, 
 	return ParseListChangeEventsResponse(rsp)
 }
 
+// DeleteChatWithResponse Delete the caller's chat with a bot. Requires `iam:chat.read`.
+//
+// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that names no bot is refused 400, and a caller with no chat with it, because there is none or it is another's, is answered 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/chat (the `DeleteChat` operationId).
+func (c *ClientWithResponses) DeleteChatWithResponse(ctx context.Context, org Org, params *DeleteChatParams, reqEditors ...RequestEditorFn) (*DeleteChatResponse, error) {
+	rsp, err := c.DeleteChat(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteChatResponse(rsp)
+}
+
 // ListChatsWithResponse List the caller's conversations. Requires `iam:chat.read`.
 //
-// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation the caller has not archived, not only the page. An archived conversation is listed all the same, with `archived` (ADR-0413). The conversations of other members are not listed, whatever their role (ADR-0274).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -79197,6 +79626,36 @@ func (c *ClientWithResponses) ReadChatWithResponse(ctx context.Context, org Org,
 		return nil, err
 	}
 	return ParseReadChatResponse(rsp)
+}
+
+// SetChatSettingsWithBodyWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
+//
+// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+func (c *ClientWithResponses) SetChatSettingsWithBodyWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error) {
+	rsp, err := c.SetChatSettingsWithBody(ctx, org, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetChatSettingsResponse(rsp)
+}
+
+// SetChatSettingsWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
+//
+// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+func (c *ClientWithResponses) SetChatSettingsWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error) {
+	rsp, err := c.SetChatSettings(ctx, org, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetChatSettingsResponse(rsp)
 }
 
 // ListConnectionProvidersWithResponse List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
@@ -90450,6 +90909,63 @@ func ParseListChangeEventsResponse(rsp *http.Response) (*ListChangeEventsRespons
 	return response, nil
 }
 
+// ParseDeleteChatResponse parses an HTTP response from a DeleteChatWithResponse call
+func ParseDeleteChatResponse(rsp *http.Response) (*DeleteChatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteChatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListChatsResponse parses an HTTP response from a ListChatsWithResponse call
 func ParseListChatsResponse(rsp *http.Response) (*ListChatsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -90689,6 +91205,63 @@ func ParseReadChatResponse(rsp *http.Response) (*ReadChatResponse, error) {
 	}
 
 	response := &ReadChatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetChatSettingsResponse parses an HTTP response from a SetChatSettingsWithResponse call
+func ParseSetChatSettingsResponse(rsp *http.Response) (*SetChatSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetChatSettingsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

@@ -1359,6 +1359,9 @@ paths:
         A bot answers a turn into its conversation with
         `replyBotChat`.
 
+        A cursor whose turn went with its chat's deletion (ADR-0413)
+        acknowledges nothing and is not refused.
+
         A cursor whose turn was handed out again since is answered 409
         `failed_precondition`, nothing is acknowledged and nothing is
         claimed; the caller polls again with no cursor. A cursor
@@ -1403,6 +1406,87 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           description: Too many chat calls of this bot held or sent; try again after `Retry-After`.
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /bots/{bot}/chat/forgets:
+    get:
+      operationId: listBotChatForgets
+      tags: [message]
+      security:
+        - botDPoP: []
+      summary: List the conversations a bot's process has yet to forget.
+      description: >-
+        A person who deletes their chat with a bot leaves the bot's
+        workspace holding that conversation's records (ADR-0413). This
+        names the conversations of the bot its token names that were
+        deleted and not yet acknowledged, the oldest first, at most 100.
+        The process has each forgotten and then calls
+        `ackBotChatForget`; one it could not is named again. It asks
+        between tasks, and at its start. The token and the proof are
+        sent, refused and limited as `pollBotChat` takes them.
+      parameters:
+        - $ref: '#/components/parameters/bot'
+      responses:
+        '200':
+          description: The conversations; empty where none is left.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotChatForgetList'
+        '401':
+          $ref: '#/components/responses/BotTokenRefused'
+        '403':
+          $ref: '#/components/responses/Error'
+        '429':
+          description: Too many chat calls of this bot; try again after `Retry-After`.
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /bots/{bot}/chat/forgets/{conversation}:
+    delete:
+      operationId: ackBotChatForget
+      tags: [message]
+      security:
+        - botDPoP: []
+      summary: Say that a deleted chat's conversation is forgotten.
+      description: >-
+        Called once the workspace holds nothing of the conversation. One
+        already acknowledged, or never listed, is answered 204 too.
+      parameters:
+        - $ref: '#/components/parameters/bot'
+        - name: conversation
+          in: path
+          required: true
+          description: A name `listBotChatForgets` answered.
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 128
+            pattern: "^[A-Za-z0-9_-]+$"
+      responses:
+        '204':
+          description: Acknowledged.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BotTokenRefused'
+        '403':
+          $ref: '#/components/responses/Error'
+        '429':
+          description: Too many chat calls of this bot; try again after `Retry-After`.
           headers:
             Retry-After:
               $ref: '#/components/headers/RetryAfter'
@@ -2980,6 +3064,16 @@ components:
           description: >-
             garam's signature over this hand-out, as `Claim`'s
             `signature` is, with the bot as its audience.
+    BotChatForgetList:
+      type: object
+      required: [conversations]
+      properties:
+        conversations:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            description: A `contextId` a turn of the deleted chat was handed out with.
     BotChatDelivery:
       type: object
       description: >-

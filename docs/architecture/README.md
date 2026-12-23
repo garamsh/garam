@@ -3008,3 +3008,8 @@ ADRs:
   — a page's sealed sheet holds `ownProperties`, definitions of the page
   alone which its children do not take, kept where the page goes and
   through a version put back and a copy; adds to 0363; accepted
+- [0413](./adr/0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)
+  — a chat's name, archiving and deletion are kept where the chat is,
+  and deleting it removes its words, files and the engine's records
+  while the bot, its memory and Cowork stay; adds to 0264 and 0274;
+  accepted

@@ -252,8 +252,8 @@ func (s *service) SyncGateway(ctx context.Context) error {
 // given to a bot that names no model is ErrNoModels. A gateway that is
 // not ready is told only that no bot was given a model key, where none
 // was: one given its key waits for the gateway to hold it. The model
-// keys count as listed from its end alone, where it did not fail. s.step
-// is held.
+// keys count as listed from its end alone, where it did not fail.
+// s.step is held.
 func (s *service) sync(ctx context.Context) (err error) {
 	// held is a gateway that does not answer while a bot was given a key.
 	held := false

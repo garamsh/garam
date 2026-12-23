@@ -729,7 +729,7 @@ var apiOperations = []apiOperation{
 		ID: "listPersonalBots", Method: "GET", Path: "/v1/me/bots",
 		Words: []string{"me", "bots"}, Verb: "list", Short: "List the signed-in person's personal bots.",
 		Args: []string(nil), FromOrg: false,
-		Columns: []string{"grn", "name", "displayName", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
+		Columns: []string{"grn", "name", "displayName", "look.color", "look.head", "look.face", "look.tool", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListPersonalBotsRequest(server)
@@ -743,9 +743,10 @@ var apiOperations = []apiOperation{
 			{Name: "name", In: "body", Kind: "string", Required: true, Help: "What names the bot among the person's bots, and what a screen shows for it where the record has no `displayName`."},
 			{Name: "pc", In: "body", Kind: "string", Required: false, Help: "An ID a PC drew once at random and keeps (ADR-0398 decision 15)."},
 			{Name: "displayName", In: "body", Kind: "string", Required: false, Help: "What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person."},
+			{Name: "look", In: "body", Kind: "json", Required: false, Help: "How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "displayName", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
+		Columns:  []string{"grn", "name", "displayName", "look.color", "look.head", "look.face", "look.tool", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewDeclarePersonalBotRequestWithBody(server, contentType, body)
 		},
@@ -765,7 +766,7 @@ var apiOperations = []apiOperation{
 		ID: "switchOffPersonalBot", Method: "PUT", Path: "/v1/me/bots/{bot}/switch-off",
 		Words: []string{"me", "bots"}, Verb: "switch-off", Short: "Switch one of the signed-in person's personal bots off.",
 		Args: []string{"bot"}, FromOrg: false,
-		Columns: []string{"grn", "name", "displayName", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
+		Columns: []string{"grn", "name", "displayName", "look.color", "look.head", "look.face", "look.tool", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSwitchOffPersonalBotRequest(server, path[0])
 		},
@@ -774,7 +775,7 @@ var apiOperations = []apiOperation{
 		ID: "switchOnPersonalBot", Method: "DELETE", Path: "/v1/me/bots/{bot}/switch-off",
 		Words: []string{"me", "bots"}, Verb: "switch-on", Short: "Switch one of the signed-in person's personal bots on again.",
 		Args: []string{"bot"}, FromOrg: false,
-		Columns: []string{"grn", "name", "displayName", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
+		Columns: []string{"grn", "name", "displayName", "look.color", "look.head", "look.face", "look.tool", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSwitchOnPersonalBotRequest(server, path[0])
 		},
@@ -2372,7 +2373,7 @@ var apiOperations = []apiOperation{
 			{Name: "place", In: "body", Kind: "json", Required: false, Help: "Some words of a page's body, exactly as its markdown holds them, markers and line breaks included."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "thread", "author", "name", "bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
+		Columns:  []string{"id", "thread", "author", "name", "bot", "look.color", "look.head", "look.face", "look.tool", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCommentCoworkNodeRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -2386,7 +2387,7 @@ var apiOperations = []apiOperation{
 			{Name: "resolved", In: "body", Kind: "boolean", Required: false, Help: "Refused with 400 `cowork.thread` on a comment that began no conversation."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "thread", "author", "name", "bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
+		Columns:  []string{"id", "thread", "author", "name", "bot", "look.color", "look.head", "look.face", "look.tool", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeCoworkCommentRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},
@@ -3329,7 +3330,7 @@ var apiOperations = []apiOperation{
 			{Name: "place", In: "body", Kind: "json", Required: false, Help: "Some words of a page's body, exactly as its markdown holds them, markers and line breaks included."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "thread", "author", "name", "bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
+		Columns:  []string{"id", "thread", "author", "name", "bot", "look.color", "look.head", "look.face", "look.tool", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCommentCoworkCopyRequestWithBody(server, path[0], contentType, body)
 		},
@@ -3343,7 +3344,7 @@ var apiOperations = []apiOperation{
 			{Name: "resolved", In: "body", Kind: "boolean", Required: false, Help: "Refused with 400 `cowork.thread` on a comment that began no conversation."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "thread", "author", "name", "bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
+		Columns:  []string{"id", "thread", "author", "name", "bot", "look.color", "look.head", "look.face", "look.tool", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeCoworkCopyCommentRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -3380,7 +3381,7 @@ var apiOperations = []apiOperation{
 		ID: "getCoworkSharedPage", Method: "GET", Path: "/v1/me/cowork/shared/{share}",
 		Words: []string{"me", "cowork", "shared"}, Verb: "get", Short: "Read a page shared with the caller.",
 		Args: []string{"share"}, FromOrg: false,
-		Columns: []string{"id", "thread", "author", "name", "bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
+		Columns: []string{"id", "thread", "author", "name", "bot", "look.color", "look.head", "look.face", "look.tool", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
 		Rows:    "comments",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetCoworkSharedPageRequest(server, path[0])
@@ -3395,7 +3396,7 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The page's version the write is over."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "thread", "author", "name", "bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
+		Columns:  []string{"id", "thread", "author", "name", "bot", "look.color", "look.head", "look.face", "look.tool", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
 		Rows:     "comments",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeCoworkSharedPageRequestWithBody(server, path[0], contentType, body)
@@ -3426,7 +3427,7 @@ var apiOperations = []apiOperation{
 			{Name: "place", In: "body", Kind: "json", Required: false, Help: "Some words of a page's body, exactly as its markdown holds them, markers and line breaks included."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "thread", "author", "name", "bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
+		Columns:  []string{"id", "thread", "author", "name", "bot", "look.color", "look.head", "look.face", "look.tool", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCommentCoworkSharedPageRequestWithBody(server, path[0], contentType, body)
 		},
@@ -3440,7 +3441,7 @@ var apiOperations = []apiOperation{
 			{Name: "resolved", In: "body", Kind: "boolean", Required: false, Help: "Refused with 400 `cowork.thread` on a comment that began no conversation."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "thread", "author", "name", "bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
+		Columns:  []string{"id", "thread", "author", "name", "bot", "look.color", "look.head", "look.face", "look.tool", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeCoworkSharedPageCommentRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -3478,7 +3479,7 @@ var apiOperations = []apiOperation{
 		ID: "getBotCoworkSharedPage", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/cowork/shared/{share}",
 		Words: []string{"registered-bots", "cowork", "shared"}, Verb: "get", Short: "Read a page shared with the registered bot. Presents the bot's credential.",
 		Args: []string{"bot", "share"}, FromOrg: true,
-		Columns: []string{"id", "thread", "author", "name", "bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
+		Columns: []string{"id", "thread", "author", "name", "bot", "look.color", "look.head", "look.face", "look.tool", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
 		Rows:    "comments",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetBotCoworkSharedPageRequest(server, path[0], path[1], path[2])
@@ -3493,7 +3494,7 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The page's version the write is over."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "thread", "author", "name", "bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
+		Columns:  []string{"id", "thread", "author", "name", "bot", "look.color", "look.head", "look.face", "look.tool", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
 		Rows:     "comments",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeBotCoworkSharedPageRequestWithBody(server, path[0], path[1], path[2], contentType, body)
@@ -3524,7 +3525,7 @@ var apiOperations = []apiOperation{
 			{Name: "place", In: "body", Kind: "json", Required: false, Help: "Some words of a page's body, exactly as its markdown holds them, markers and line breaks included."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "thread", "author", "name", "bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
+		Columns:  []string{"id", "thread", "author", "name", "bot", "look.color", "look.head", "look.face", "look.tool", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCommentBotCoworkSharedPageRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},
@@ -3538,7 +3539,7 @@ var apiOperations = []apiOperation{
 			{Name: "resolved", In: "body", Kind: "boolean", Required: false, Help: "Refused with 400 `cowork.thread` on a comment that began no conversation."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "thread", "author", "name", "bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
+		Columns:  []string{"id", "thread", "author", "name", "bot", "look.color", "look.head", "look.face", "look.tool", "for.id", "for.name", "for.bot", "body", "at", "editedAt", "deleted", "resolved.at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeBotCoworkSharedPageCommentRequestWithBody(server, path[0], path[1], path[2], path[3], contentType, body)
 		},

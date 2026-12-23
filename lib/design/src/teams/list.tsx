@@ -16,8 +16,9 @@ const LIST_FACES = 3;
 const OPEN_ALL = 20;
 // The indent of each level, as far as the list draws one.
 const INDENT = ["", "pl-6", "pl-12", "pl-18", "pl-24"];
+// On a phone the members give up width first, so a team keeps its name.
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_minmax(0,16rem)_auto] items-center gap-4 px-2";
+  "grid grid-cols-[minmax(0,1fr)_minmax(0,9.5rem)_auto] items-center gap-4 px-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_auto]";
 
 // The teams as a tree. `flat` lists just the ones given, as a search
 // finds them.

@@ -132,7 +132,7 @@ export function TeamsScreen({
   return (
     <div
       ref={screen}
-      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-10 py-7"
+      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-7 sm:px-10"
     >
       {!team && (
         <header className="flex flex-col gap-3">

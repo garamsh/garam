@@ -3097,7 +3097,7 @@ export interface paths {
         post?: never;
         /**
          * Delete the caller's chat with a bot. Requires `iam:chat.read`.
-         * @description Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that names no bot is refused 400, and a caller with no chat with it, because there is none or it is another's, is answered 404.
+         * @description Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that is not the GRN of a bot, judged by its form alone, is refused 400; a bot that does not exist, and one the caller has no chat with, because there is none or it is another's, are answered 404.
          */
         delete: operations["deleteChat"];
         options?: never;
@@ -3113,16 +3113,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Name or archive one of the caller's chats. Requires `iam:chat.read`.
-         * @description The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
-         */
-        put: operations["setChatSettings"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Name or archive one of the caller's chats. Requires `iam:chat.read`.
+         * @description The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+         */
+        patch: operations["setChatSettings"];
         trace?: never;
     };
     "/v1/orgs/{org}/chat/messages": {

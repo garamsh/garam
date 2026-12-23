@@ -7121,8 +7121,9 @@ paths:
         removed by the bot's process, which `listBotChatForgets` of the
         machine API tells, when it next asks. All the rest is done or none
         of it is. A bot that is gone is deleted from alike. A `with` that
-        names no bot is refused 400, and a caller with no chat with it,
-        because there is none or it is another's, is answered 404.
+        is not the GRN of a bot, judged by its form alone, is refused 400;
+        a bot that does not exist, and one the caller has no chat with,
+        because there is none or it is another's, are answered 404.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/chatWith'
@@ -7140,7 +7141,7 @@ paths:
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/chat/settings:
-    put:
+    patch:
       operationId: setChatSettings
       tags: [chat]
       summary: Name or archive one of the caller's chats. Requires `iam:chat.read`.
@@ -7148,8 +7149,9 @@ paths:
         The caller's own name for the chat with `with`, and whether it is
         archived; nobody else is shown either (ADR-0413). A field left out
         stays as it is, and an empty `name` takes the name away. A message
-        of an archived chat, sent or received, takes it out of the archive.
-        A caller with no chat with `with` is answered 404.
+        the caller or the other one writes in an archived chat takes it out
+        of the archive; a notice the server writes there does not. A caller
+        with no chat with `with` is answered 404.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/chatWith'

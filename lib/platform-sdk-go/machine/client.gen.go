@@ -698,6 +698,9 @@ type BotChatDelivery struct {
 // BotChatForgetList defines model for BotChatForgetList.
 type BotChatForgetList struct {
 	Conversations []string `json:"conversations"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
 // BotChatReply The chat message a bot's answer to a turn is.
@@ -1380,6 +1383,12 @@ type PollBotChatParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListBotChatForgetsParams defines parameters for ListBotChatForgets.
+type ListBotChatForgetsParams struct {
+	// PageToken Reads the page after the one that answered it.
+	PageToken *string `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
 // RecoverBotCredentialParams defines parameters for RecoverBotCredential.
 type RecoverBotCredentialParams struct {
 	// ExecutionContractVersion `execution-fence.v2` (ADR-0100, ADR-0118); any other value is refused with 400 naming it.
@@ -1683,8 +1692,7 @@ type ClientInterface interface {
 	// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
 	// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
 	// A bot answers a turn into its conversation with `replyBotChat`.
-	// A cursor whose turn went with its chat's deletion (ADR-0413) acknowledges nothing and is not refused.
-	// A cursor whose turn was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+	// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
 	// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
 	//
 	// Corresponds with POST /bots/{bot}/chat (the `PollBotChat` operationId).
@@ -1692,14 +1700,14 @@ type ClientInterface interface {
 
 	// ListBotChatForgets List the conversations a bot's process has yet to forget.
 	//
-	// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, at most 100. The process has each forgotten and then calls `ackBotChatForget`; one it could not is named again. It asks between tasks, and at its start. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, 100 to a page, so one that cannot be forgotten holds none behind it. The process has each forgotten and, once its workspace answered so, calls `ackBotChatForget`; one it could not is named again. It asks at its start and between tasks, while idle too, each time it polls. It runs no turn of a name it was told to forget, one it already holds included. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 	//
 	// Corresponds with GET /bots/{bot}/chat/forgets (the `ListBotChatForgets` operationId).
-	ListBotChatForgets(ctx context.Context, botGrn BotGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListBotChatForgets(ctx context.Context, botGrn BotGrn, params *ListBotChatForgetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AckBotChatForget Say that a deleted chat's conversation is forgotten.
 	//
-	// Called once the workspace holds nothing of the conversation. One already acknowledged, or never listed, is answered 204 too.
+	// Called once the workspace holds nothing of the conversation. It acknowledges only a name of the bot its token names. One already acknowledged, or never listed, is answered 204 too.
 	//
 	// Corresponds with DELETE /bots/{bot}/chat/forgets/{conversation} (the `AckBotChatForget` operationId).
 	AckBotChatForget(ctx context.Context, botGrn BotGrn, conversation string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2333,8 +2341,7 @@ func (c *Client) GetBotAvailability(ctx context.Context, botGrn BotGrn, params *
 // A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
 // The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
 // A bot answers a turn into its conversation with `replyBotChat`.
-// A cursor whose turn went with its chat's deletion (ADR-0413) acknowledges nothing and is not refused.
-// A cursor whose turn was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
 // The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
 //
 // Corresponds with POST /bots/{bot}/chat (the `PollBotChat` operationId).
@@ -2352,11 +2359,11 @@ func (c *Client) PollBotChat(ctx context.Context, botGrn BotGrn, params *PollBot
 
 // ListBotChatForgets List the conversations a bot's process has yet to forget.
 //
-// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, at most 100. The process has each forgotten and then calls `ackBotChatForget`; one it could not is named again. It asks between tasks, and at its start. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, 100 to a page, so one that cannot be forgotten holds none behind it. The process has each forgotten and, once its workspace answered so, calls `ackBotChatForget`; one it could not is named again. It asks at its start and between tasks, while idle too, each time it polls. It runs no turn of a name it was told to forget, one it already holds included. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 //
 // Corresponds with GET /bots/{bot}/chat/forgets (the `ListBotChatForgets` operationId).
-func (c *Client) ListBotChatForgets(ctx context.Context, botGrn BotGrn, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListBotChatForgetsRequest(c.Server, botGrn)
+func (c *Client) ListBotChatForgets(ctx context.Context, botGrn BotGrn, params *ListBotChatForgetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotChatForgetsRequest(c.Server, botGrn, params)
 	if err != nil {
 		return nil, err
 	}
@@ -2369,7 +2376,7 @@ func (c *Client) ListBotChatForgets(ctx context.Context, botGrn BotGrn, reqEdito
 
 // AckBotChatForget Say that a deleted chat's conversation is forgotten.
 //
-// Called once the workspace holds nothing of the conversation. One already acknowledged, or never listed, is answered 204 too.
+// Called once the workspace holds nothing of the conversation. It acknowledges only a name of the bot its token names. One already acknowledged, or never listed, is answered 204 too.
 //
 // Corresponds with DELETE /bots/{bot}/chat/forgets/{conversation} (the `AckBotChatForget` operationId).
 func (c *Client) AckBotChatForget(ctx context.Context, botGrn BotGrn, conversation string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3569,7 +3576,7 @@ func NewPollBotChatRequest(server string, botGrn BotGrn, params *PollBotChatPara
 }
 
 // NewListBotChatForgetsRequest constructs an http.Request for the ListBotChatForgets method
-func NewListBotChatForgetsRequest(server string, botGrn BotGrn) (*http.Request, error) {
+func NewListBotChatForgetsRequest(server string, botGrn BotGrn, params *ListBotChatForgetsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -3592,6 +3599,33 @@ func NewListBotChatForgetsRequest(server string, botGrn BotGrn) (*http.Request, 
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -4943,8 +4977,7 @@ type ClientWithResponsesInterface interface {
 	// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
 	// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
 	// A bot answers a turn into its conversation with `replyBotChat`.
-	// A cursor whose turn went with its chat's deletion (ADR-0413) acknowledges nothing and is not refused.
-	// A cursor whose turn was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+	// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
 	// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -4954,16 +4987,16 @@ type ClientWithResponsesInterface interface {
 
 	// ListBotChatForgetsWithResponse List the conversations a bot's process has yet to forget.
 	//
-	// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, at most 100. The process has each forgotten and then calls `ackBotChatForget`; one it could not is named again. It asks between tasks, and at its start. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, 100 to a page, so one that cannot be forgotten holds none behind it. The process has each forgotten and, once its workspace answered so, calls `ackBotChatForget`; one it could not is named again. It asks at its start and between tasks, while idle too, each time it polls. It runs no turn of a name it was told to forget, one it already holds included. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /bots/{bot}/chat/forgets (the `ListBotChatForgets` operationId).
-	ListBotChatForgetsWithResponse(ctx context.Context, botGrn BotGrn, reqEditors ...RequestEditorFn) (*ListBotChatForgetsResponse, error)
+	ListBotChatForgetsWithResponse(ctx context.Context, botGrn BotGrn, params *ListBotChatForgetsParams, reqEditors ...RequestEditorFn) (*ListBotChatForgetsResponse, error)
 
 	// AckBotChatForgetWithResponse Say that a deleted chat's conversation is forgotten.
 	//
-	// Called once the workspace holds nothing of the conversation. One already acknowledged, or never listed, is answered 204 too.
+	// Called once the workspace holds nothing of the conversation. It acknowledges only a name of the bot its token names. One already acknowledged, or never listed, is answered 204 too.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -8550,8 +8583,7 @@ func (c *ClientWithResponses) GetBotAvailabilityWithResponse(ctx context.Context
 // A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
 // The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
 // A bot answers a turn into its conversation with `replyBotChat`.
-// A cursor whose turn went with its chat's deletion (ADR-0413) acknowledges nothing and is not refused.
-// A cursor whose turn was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
 // The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -8567,13 +8599,13 @@ func (c *ClientWithResponses) PollBotChatWithResponse(ctx context.Context, botGr
 
 // ListBotChatForgetsWithResponse List the conversations a bot's process has yet to forget.
 //
-// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, at most 100. The process has each forgotten and then calls `ackBotChatForget`; one it could not is named again. It asks between tasks, and at its start. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, 100 to a page, so one that cannot be forgotten holds none behind it. The process has each forgotten and, once its workspace answered so, calls `ackBotChatForget`; one it could not is named again. It asks at its start and between tasks, while idle too, each time it polls. It runs no turn of a name it was told to forget, one it already holds included. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /bots/{bot}/chat/forgets (the `ListBotChatForgets` operationId).
-func (c *ClientWithResponses) ListBotChatForgetsWithResponse(ctx context.Context, botGrn BotGrn, reqEditors ...RequestEditorFn) (*ListBotChatForgetsResponse, error) {
-	rsp, err := c.ListBotChatForgets(ctx, botGrn, reqEditors...)
+func (c *ClientWithResponses) ListBotChatForgetsWithResponse(ctx context.Context, botGrn BotGrn, params *ListBotChatForgetsParams, reqEditors ...RequestEditorFn) (*ListBotChatForgetsResponse, error) {
+	rsp, err := c.ListBotChatForgets(ctx, botGrn, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -8582,7 +8614,7 @@ func (c *ClientWithResponses) ListBotChatForgetsWithResponse(ctx context.Context
 
 // AckBotChatForgetWithResponse Say that a deleted chat's conversation is forgotten.
 //
-// Called once the workspace holds nothing of the conversation. One already acknowledged, or never listed, is answered 204 too.
+// Called once the workspace holds nothing of the conversation. It acknowledges only a name of the bot its token names. One already acknowledged, or never listed, is answered 204 too.
 //
 // Returns a wrapper object for the known response body format(s).
 //

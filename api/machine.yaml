@@ -1359,10 +1359,8 @@ paths:
         A bot answers a turn into its conversation with
         `replyBotChat`.
 
-        A cursor whose turn went with its chat's deletion (ADR-0413)
-        acknowledges nothing and is not refused.
-
-        A cursor whose turn was handed out again since is answered 409
+        A cursor whose turn was handed out again since, or went with its
+        chat's deletion (ADR-0413), is answered 409
         `failed_precondition`, nothing is acknowledged and nothing is
         claimed; the caller polls again with no cursor. A cursor
         already acknowledged acknowledges nothing more and is not
@@ -1426,13 +1424,22 @@ paths:
         A person who deletes their chat with a bot leaves the bot's
         workspace holding that conversation's records (ADR-0413). This
         names the conversations of the bot its token names that were
-        deleted and not yet acknowledged, the oldest first, at most 100.
-        The process has each forgotten and then calls
-        `ackBotChatForget`; one it could not is named again. It asks
-        between tasks, and at its start. The token and the proof are
-        sent, refused and limited as `pollBotChat` takes them.
+        deleted and not yet acknowledged, the oldest first, 100 to a page,
+        so one that cannot be forgotten holds none behind it. The process
+        has each forgotten and, once its workspace answered so, calls
+        `ackBotChatForget`; one it could not is named again. It asks at
+        its start and between tasks, while idle too, each time it polls.
+        It runs no turn of a name it was told to forget, one it already
+        holds included. The token and the proof are sent, refused and
+        limited as `pollBotChat` takes them.
       parameters:
         - $ref: '#/components/parameters/bot'
+        - name: pageToken
+          in: query
+          required: false
+          description: Reads the page after the one that answered it.
+          schema:
+            type: string
       responses:
         '200':
           description: The conversations; empty where none is left.
@@ -1463,8 +1470,9 @@ paths:
         - botDPoP: []
       summary: Say that a deleted chat's conversation is forgotten.
       description: >-
-        Called once the workspace holds nothing of the conversation. One
-        already acknowledged, or never listed, is answered 204 too.
+        Called once the workspace holds nothing of the conversation. It
+        acknowledges only a name of the bot its token names. One already
+        acknowledged, or never listed, is answered 204 too.
       parameters:
         - $ref: '#/components/parameters/bot'
         - name: conversation
@@ -3074,6 +3082,9 @@ components:
           items:
             type: string
             description: A `contextId` a turn of the deleted chat was handed out with.
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
     BotChatDelivery:
       type: object
       description: >-

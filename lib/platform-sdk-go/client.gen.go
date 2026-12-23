@@ -11777,7 +11777,7 @@ type ClientInterface interface {
 
 	// DeleteChat Delete the caller's chat with a bot. Requires `iam:chat.read`.
 	//
-	// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that names no bot is refused 400, and a caller with no chat with it, because there is none or it is another's, is answered 404.
+	// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that is not the GRN of a bot, judged by its form alone, is refused 400; a bot that does not exist, and one the caller has no chat with, because there is none or it is another's, are answered 404.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/chat (the `DeleteChat` operationId).
 	DeleteChat(ctx context.Context, org Org, params *DeleteChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11830,20 +11830,20 @@ type ClientInterface interface {
 
 	// SetChatSettingsWithBody Name or archive one of the caller's chats. Requires `iam:chat.read`.
 	//
-	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 	//
 	// Takes any type of body and a specified content type.
 	//
-	// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+	// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
 	SetChatSettingsWithBody(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetChatSettings Name or archive one of the caller's chats. Requires `iam:chat.read`.
 	//
-	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 	//
 	// Takes a body of the `application/json` content type.
 	//
-	// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+	// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
 	SetChatSettings(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListConnectionProviders List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
@@ -17661,7 +17661,7 @@ func (c *Client) ListChangeEvents(ctx context.Context, org Org, params *ListChan
 
 // DeleteChat Delete the caller's chat with a bot. Requires `iam:chat.read`.
 //
-// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that names no bot is refused 400, and a caller with no chat with it, because there is none or it is another's, is answered 404.
+// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that is not the GRN of a bot, judged by its form alone, is refused 400; a bot that does not exist, and one the caller has no chat with, because there is none or it is another's, are answered 404.
 //
 // Corresponds with DELETE /v1/orgs/{org}/chat (the `DeleteChat` operationId).
 func (c *Client) DeleteChat(ctx context.Context, org Org, params *DeleteChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17784,11 +17784,11 @@ func (c *Client) ReadChat(ctx context.Context, org Org, params *ReadChatParams, 
 
 // SetChatSettingsWithBody Name or archive one of the caller's chats. Requires `iam:chat.read`.
 //
-// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 //
 // Takes any type of body and a specified content type.
 //
-// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
 func (c *Client) SetChatSettingsWithBody(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetChatSettingsRequestWithBody(c.Server, org, params, contentType, body)
 	if err != nil {
@@ -17803,11 +17803,11 @@ func (c *Client) SetChatSettingsWithBody(ctx context.Context, org Org, params *S
 
 // SetChatSettings Name or archive one of the caller's chats. Requires `iam:chat.read`.
 //
-// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 //
 // Takes a body of the `application/json` content type.
 //
-// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
 func (c *Client) SetChatSettings(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetChatSettingsRequest(c.Server, org, params, body)
 	if err != nil {
@@ -30249,7 +30249,7 @@ func NewSetChatSettingsRequestWithBody(server string, org Org, params *SetChatSe
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
-	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -45983,7 +45983,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteChatWithResponse Delete the caller's chat with a bot. Requires `iam:chat.read`.
 	//
-	// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that names no bot is refused 400, and a caller with no chat with it, because there is none or it is another's, is answered 404.
+	// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that is not the GRN of a bot, judged by its form alone, is refused 400; a bot that does not exist, and one the caller has no chat with, because there is none or it is another's, are answered 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -46046,20 +46046,20 @@ type ClientWithResponsesInterface interface {
 
 	// SetChatSettingsWithBodyWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
 	//
-	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+	// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
 	SetChatSettingsWithBodyWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error)
 
 	// SetChatSettingsWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
 	//
-	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+	// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
 	SetChatSettingsWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error)
 
 	// ListConnectionProvidersWithResponse List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
@@ -79525,7 +79525,7 @@ func (c *ClientWithResponses) ListChangeEventsWithResponse(ctx context.Context, 
 
 // DeleteChatWithResponse Delete the caller's chat with a bot. Requires `iam:chat.read`.
 //
-// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that names no bot is refused 400, and a caller with no chat with it, because there is none or it is another's, is answered 404.
+// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that is not the GRN of a bot, judged by its form alone, is refused 400; a bot that does not exist, and one the caller has no chat with, because there is none or it is another's, are answered 404.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -79630,11 +79630,11 @@ func (c *ClientWithResponses) ReadChatWithResponse(ctx context.Context, org Org,
 
 // SetChatSettingsWithBodyWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
 //
-// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
 func (c *ClientWithResponses) SetChatSettingsWithBodyWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error) {
 	rsp, err := c.SetChatSettingsWithBody(ctx, org, params, contentType, body, reqEditors...)
 	if err != nil {
@@ -79645,11 +79645,11 @@ func (c *ClientWithResponses) SetChatSettingsWithBodyWithResponse(ctx context.Co
 
 // SetChatSettingsWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
 //
-// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message of an archived chat, sent or received, takes it out of the archive. A caller with no chat with `with` is answered 404.
+// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with PUT /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
 func (c *ClientWithResponses) SetChatSettingsWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error) {
 	rsp, err := c.SetChatSettings(ctx, org, params, body, reqEditors...)
 	if err != nil {

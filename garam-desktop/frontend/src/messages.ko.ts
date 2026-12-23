@@ -347,4 +347,5 @@ export const ko: Record<Word, string> = {
   ...prefixed("cowork.ui.", coworkWordsKo),
   ...prefixed("cowork.task.", taskWordsKo),
   ...prefixed("cowork.", commentWordsKo),
+  "errand.read.tooMany": "읽게 될 사람이 너무 많아 허락할 수 없습니다.",
 };

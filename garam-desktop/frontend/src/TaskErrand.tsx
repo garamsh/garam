@@ -147,6 +147,7 @@ const questionOf = (one: document.ErrandQuestion): ErrandQuestion => ({
   buttons: (one.buttons ?? undefined) as ErrandQuestion["buttons"],
   pages: one.pages ?? undefined,
   readers: (one.readers ?? undefined) as ErrandQuestion["readers"],
+  presses: (one.presses ?? undefined) as ErrandQuestion["presses"],
   skill: one.skill,
   length: one.length,
   handedBack: one.handedBack ?? undefined,

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/hostnet"
@@ -41,7 +42,9 @@ type Config struct {
 	// with the workspace's environment. The workspace ends when it ends.
 	Entrypoint []string
 	// ReadOnly are host paths a workspace sees read-only at the same path beside the system's, such as
-	// the folder the harness is installed in.
+	// the folder the harness is installed in. New refuses one that is, holds or lies in a folder of the
+	// place's own, and leaves out and logs one of which that is true of an engine folder of the person's:
+	// it names no workspace, so which of them needs the path cannot be told. Developer mode leaves none out.
 	ReadOnly []string
 	// Env is the environment every workspace starts with, beneath what its spec sets.
 	Env map[string]string
@@ -61,33 +64,25 @@ type Config struct {
 	// destination is held to the rules above as without it. Its tools trust the CA the gateway makes
 	// for the Bot (egresssocket.CAFile) beside the host's roots. Empty, no workspace reaches a gateway.
 	EgressGateway string
-	// LoginDir is the PC's own Claude Code configuration folder, the default account (bot ADR 0077).
-	// A claude-code workspace sees its account's folder read-write at .claude below its HOME, with
-	// the configuration in it read-only (bot ADR 0099). The daemon writes nothing to it and reads
-	// nothing in it.
-	LoginDir string
-	// ClaudeAccounts is a folder of the host holding one Claude Code configuration folder for each
-	// further Claude account, each named by a random id with no dot. It does not need LoginDir: a
-	// place may keep further accounts only. A claude-code workspace sees the folder its LabelAccount
-	// label names in LoginDir's place; a switch changes
-	// the label the next start reads.
-	ClaudeAccounts string
-	// Hidden are further folders of the host that no workspace is shown, there or not yet: New refuses a
-	// ReadOnly path that is, holds or lies in one.
+	// LoginDir is the person's own Claude Code configuration folder, and ClaudeAccounts the folder of the
+	// whole Claude Code folders an earlier daemon kept for each further account. Neither is shown to a
+	// workspace: New refuses a Logins that holds or lies in one of them, and a workspace is refused a
+	// path of ClaudeAccounts.
+	LoginDir, ClaudeAccounts string
+	// Hidden are further folders of the person's engines, there or not yet, that no workspace is shown.
 	Hidden []string
 	// Logins, where set, is the folder of the engine accounts' login folders, one for each account at
 	// <harness>/<account>, and turns the place to them (bot ADR 0109): a workspace sees its engine
 	// folder and HOME, its own alone, and the login folder of the account its LabelAccount label
-	// names. A workspace whose label names none has no login, and LoginDir and ClaudeAccounts are
-	// not bound. New refuses it with ErrFollowsLinks on a host that cannot keep the logins safe from
-	// a workspace's links. Empty, a workspace's engine folder is the person's own.
+	// names. A workspace whose label names none has no login. New refuses it with ErrFollowsLinks on a host that cannot keep the logins safe from
+	// a workspace's links. Empty, no workspace has a login.
 	Logins string
 	// LoginStops, where set, is told of each Bot whose running workspace is about to be stopped because
 	// its account was signed in to anew, lost its login or gave way to another.
 	LoginStops func(bot string)
 	// Engines are the other harnesses' adapters, by the harness a spec's HarnessLabel names, each
-	// with the person's login folder for that engine where there is one (bot ADR 0099). A spec with no label is
-	// claude-code's, which Entrypoint and LoginDir serve.
+	// with the person's own folder for that engine where there is one. A spec with no label is
+	// claude-code's, which Entrypoint serves.
 	Engines map[string]Engine
 	// Unsandboxed is developer mode: no namespace but the mounts, no Landlock and no proxy.
 	Unsandboxed bool
@@ -121,6 +116,9 @@ type Provider struct {
 	// login's place, by harness and account. A lock of starts is taken before one of accounts, and
 	// both before mu.
 	starts, accounts locks
+	// renewalWait is the constant of its name, but for a test's.
+	renewalWait time.Duration
+	renewals    renewals
 }
 
 // locks are locks by a key, each made when it is first asked for.
@@ -174,26 +172,39 @@ func New(cfg Config) (*Provider, error) {
 			return nil, fmt.Errorf("hostworkspace: engine %q: login folder %q is not a clean absolute path below the root", harness, e.LoginDir)
 		}
 	}
+	if cfg.Logger == nil {
+		cfg.Logger = slog.Default()
+	}
+	shown := make([]string, 0, len(cfg.ReadOnly))
 	for _, p := range cfg.ReadOnly {
 		if !filepath.IsAbs(p) || filepath.Clean(p) != p || p == "/" {
 			return nil, fmt.Errorf("hostworkspace: read-only path %q is not a clean absolute path below the root", p)
 		}
-		if other, ok := cfg.otherPrincipalsPath(p); ok {
-			return nil, fmt.Errorf("hostworkspace: read-only path %q holds or lies in %q, where other bots' folders are, and no workspace reaches another's by path", p, other)
+		if other, ok := overlapping(p, cfg.placeFolders()); ok {
+			return nil, fmt.Errorf("hostworkspace: read-only path %q holds or lies in %q, which holds what no workspace is shown by path: other bots' folders", p, other)
 		}
+		// Developer mode shows a workspace the person's folders whether or not the path is named, and
+		// writable where it is not.
+		other, ok := overlapping(p, cfg.personsFolders())
+		switch {
+		case ok && cfg.Unsandboxed:
+			cfg.Logger.Warn("developer mode: every workspace sees the person's own engine folder, with their login and conversations, and this path of it read-only", "path", p, "folder", other)
+		case ok:
+			cfg.Logger.Error("no workspace is shown this read-only path: it holds or lies in the person's own engine folder, with their login and conversations", "path", p, "folder", other)
+			continue
+		}
+		shown = append(shown, p)
 	}
+	cfg.ReadOnly = shown
 	if cfg.ClaudeCommand != "" && (!filepath.IsAbs(cfg.ClaudeCommand) || filepath.Clean(cfg.ClaudeCommand) != cfg.ClaudeCommand) {
 		return nil, fmt.Errorf("hostworkspace: the claude command %q is not a clean absolute path", cfg.ClaudeCommand)
-	}
-	if cfg.Logger == nil {
-		cfg.Logger = slog.Default()
 	}
 	for _, dir := range []string{cfg.placeDir(), cfg.RuntimeDir} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return nil, fmt.Errorf("hostworkspace: %w", err)
 		}
 	}
-	p := &Provider{cfg: cfg, bubblewrap: box, log: cfg.Logger, live: map[v1alpha1.Name]*process{}}
+	p := &Provider{cfg: cfg, bubblewrap: box, log: cfg.Logger, live: map[v1alpha1.Name]*process{}, renewalWait: renewalWait}
 	if cfg.Unsandboxed {
 		p.log.Warn("developer mode: workspaces run on the host with no sandbox, its files and network open to them")
 	}
@@ -245,14 +256,37 @@ func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) 
 
 // otherPrincipalsPath answers the folder of the host that holds what belongs to more than one bot, or
 // to a bot other than the one that asks: the state folder with every workspace's data, the runtime
-// folder with their sockets, the engine accounts' folders and the egress gateway's folder with every
+// folder with their sockets, the engine accounts' folders, the person's own engine folders with their
+// login and conversations, and the egress gateway's folder with every
 // Bot's proxy and LLM sockets, its control socket and the desktop's token broker. It answers it
 // where path is that folder, holds it or lies in it, since a bind of such a path shows a workspace
 // what another bot keeps. Both are compared as written and as the host resolves them, since a bind
 // follows a link at its source.
 func (c Config) otherPrincipalsPath(path string) (string, bool) {
+	return overlapping(path, append(c.placeFolders(), c.personsFolders()...))
+}
+
+// placeFolders are the folders of the place's own that no workspace is shown by path.
+func (c Config) placeFolders() []string {
+	return []string{c.StateDir, c.RuntimeDir, c.Logins, c.EgressGateway}
+}
+
+// personsFolders are the person's own engine folders and those of the engine accounts an earlier daemon
+// kept, there or not yet.
+func (c Config) personsFolders() []string {
+	dirs := append([]string{c.LoginDir, c.ClaudeAccounts}, c.Hidden...)
+	for _, e := range c.Engines {
+		dirs = append(dirs, e.LoginDir)
+	}
+
+	return dirs
+}
+
+// overlapping answers the one of dirs that path is, holds or lies in, as written or as the host resolves
+// them.
+func overlapping(path string, dirs []string) (string, bool) {
 	paths := []string{path, resolve(path)}
-	for _, dir := range append([]string{c.StateDir, c.RuntimeDir, c.ClaudeAccounts, c.Logins, c.EgressGateway}, c.Hidden...) {
+	for _, dir := range dirs {
 		if dir == "" {
 			continue
 		}

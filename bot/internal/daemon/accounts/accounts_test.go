@@ -13,16 +13,12 @@ import (
 
 var t0 = time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
 
-// aPlace makes a store of Claude accounts whose default is the PC's folder, with a clock the test
-// moves.
+// aPlace makes a store of the accounts of login folders, with a clock the test moves.
 func aPlace(t *testing.T) (*Store, *time.Time) {
 	t.Helper()
 	now := t0
 	root := t.TempDir()
-	login := filepath.Join(root, "pc-claude")
-	require.NoError(t, os.Mkdir(login, 0o700))
-	s := Open(func() time.Time { return now }).WithClaude(login, filepath.Join(root, "claude-accounts"))
-	return s, &now
+	return Open(func() time.Time { return now }).WithLogins(filepath.Join(root, "accounts"), filepath.Join(root, "logins")), &now
 }
 
 func ids(list []Account) []string {
@@ -95,8 +91,10 @@ func TestRemove_DeletesTheLoginAndTheDefaultStays(t *testing.T) {
 	require.NoError(t, s.SetOrder("claude-code", []string{a.ID, DefaultID}))
 	assert.ErrorIs(t, s.Remove("claude-code", DefaultID), ErrDefault)
 	assert.ErrorIs(t, s.Remove("claude-code", "../x"), ErrNotFound)
+	login := filepath.Join(s.logins, "claude-code", a.ID)
+	require.NoError(t, os.MkdirAll(login, 0o700))
 	require.NoError(t, s.Remove("claude-code", a.ID))
-	assert.NoDirExists(t, filepath.Join(s.Dir("claude-code"), a.ID))
+	assert.NoDirExists(t, login)
 	list, _ := s.List("claude-code")
 	assert.Equal(t, []string{DefaultID}, ids(list))
 	assert.ErrorIs(t, s.Remove("claude-code", a.ID), ErrNotFound)
@@ -122,22 +120,18 @@ func TestRest_RefusesAResetThatIsNotInTheFuture(t *testing.T) {
 	assert.ErrorIs(t, s.Rest("claude-code", "nope", t0.Add(time.Hour)), ErrNotFound)
 }
 
-// aClaudePlace makes a store that keeps Claude accounts, the PC's folder holding the default.
-func aClaudePlace(t *testing.T) (*Store, string) {
-	t.Helper()
-	root := t.TempDir()
-	login := filepath.Join(root, "pc-claude")
-	require.NoError(t, os.Mkdir(login, 0o700))
-
-	return Open(func() time.Time { return t0 }).WithClaude(login, filepath.Join(root, "claude-accounts")), login
+func TestOpen_KeepsNoAccountsWithoutLoginFolders(t *testing.T) {
+	assert.False(t, Open(nil).Keeps("claude-code"))
+	_, err := Open(nil).Create("")
+	assert.ErrorIs(t, err, ErrNotFound)
+	s, _ := aPlace(t)
+	assert.True(t, s.Keeps("claude-code"))
+	assert.True(t, s.Keeps("codex"))
+	assert.False(t, s.Keeps("opencode"), "its login is in the folder of its conversations (bot ADR 0109 decision 9)")
 }
 
-func TestClaudeStore_KeepsFoldersAsAccountsAndThePCsFolderAsTheDefault(t *testing.T) {
-	s, _ := aClaudePlace(t)
-	list, err := s.List("claude-code")
-	require.NoError(t, err)
-	require.Equal(t, []string{DefaultID}, ids(list))
-
+func TestCreate_NamesAnAccountByARandomIdAndMakesItNoLoginFolder(t *testing.T) {
+	s, _ := aPlace(t)
 	a, err := s.Create("Work")
 	require.NoError(t, err)
 	b, err := s.Create("")
@@ -145,85 +139,26 @@ func TestClaudeStore_KeepsFoldersAsAccountsAndThePCsFolderAsTheDefault(t *testin
 	assert.Regexp(t, `^[0-9a-f]{12}$`, a.ID, "a random id with no dot")
 	assert.Equal(t, "Work", a.Label)
 	assert.Equal(t, "Account "+b.ID[:4], b.Label)
-	info, err := os.Stat(filepath.Join(s.claudeDir, a.ID))
-	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
-	entries, err := os.ReadDir(filepath.Join(s.claudeDir, a.ID))
-	require.NoError(t, err)
-	assert.Empty(t, entries, "the store writes nothing in the folder the person signs in to")
-
-	require.NoError(t, s.SetOrder("claude-code", []string{b.ID, DefaultID, a.ID}))
-	list, err = s.List("claude-code")
-	require.NoError(t, err)
-	assert.Equal(t, []string{b.ID, DefaultID, a.ID}, ids(list), "the order is kept")
-
-	require.NoError(t, s.Rest("claude-code", b.ID, t0.Add(time.Hour)))
-	c, err := s.Choose("claude-code", nil, false)
-	require.NoError(t, err)
-	assert.Equal(t, DefaultID, c.ID, "an account at its limit is passed over for the next in the order")
-	require.NoError(t, s.Expire("claude-code", DefaultID))
-	c, err = s.Choose("claude-code", nil, false)
-	require.NoError(t, err)
-	assert.Equal(t, a.ID, c.ID)
-	require.NoError(t, s.Rename("claude-code", a.ID, "Home"))
-
-	require.NoError(t, s.Remove("claude-code", a.ID))
-	assert.NoDirExists(t, filepath.Join(s.claudeDir, a.ID))
-	assert.ErrorIs(t, s.Remove("claude-code", DefaultID), ErrDefault)
+	assert.NoDirExists(t, s.logins, "its sign-in makes it")
 }
 
-func TestClaudeStore_AccountsFolderAloneKeepsAccountsWithNoDefault(t *testing.T) {
-	s := Open(nil).WithClaude("", filepath.Join(t.TempDir(), "accounts"))
-	assert.True(t, s.Keeps("claude-code"))
-	list, err := s.List("claude-code")
-	require.NoError(t, err)
-	assert.Empty(t, list)
+func TestList_OpensNoLogin(t *testing.T) {
+	s, _ := aPlace(t)
 	a, err := s.Create("")
 	require.NoError(t, err)
-	list, err = s.List("claude-code")
-	require.NoError(t, err)
-	assert.Equal(t, []string{a.ID}, ids(list))
-
-	assert.False(t, Open(nil).Keeps("claude-code"), "no Claude folder, no Claude accounts")
-	_, err = Open(nil).Create("")
-	assert.ErrorIs(t, err, ErrNotFound)
-	assert.False(t, Open(nil).Keeps("codex"), "another engine has the PC's one login and no accounts (bot ADR 0099)")
-}
-
-func TestClaudeStore_ReadsNoFileOfTheAccountFolder(t *testing.T) {
-	s, login := aClaudePlace(t)
-	a, err := s.Create("")
-	require.NoError(t, err)
-	for _, dir := range []string{login, filepath.Join(s.claudeDir, a.ID)} {
-		require.NoError(t, os.WriteFile(filepath.Join(dir, ".credentials.json"), []byte("{"), 0o000))
+	for _, id := range []string{DefaultID, a.ID} {
+		dir := filepath.Join(s.logins, "claude-code", id)
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "login"), []byte("{"), 0o000))
 	}
-
 	list, err := s.List("claude-code")
 	require.NoError(t, err)
-	assert.Len(t, list, 2, "an unreadable credential file changes nothing, because none is opened")
-}
-
-func TestRemove_ClaudeDeletesAFolderItMadeAndSetsAsideOneThePersonMade(t *testing.T) {
-	s, _ := aClaudePlace(t)
-	made, err := s.Create("Made")
-	require.NoError(t, err)
-	theirs := filepath.Join(s.claudeDir, "aabbccddeeff")
-	require.NoError(t, os.Mkdir(theirs, 0o700))
-	secret := filepath.Join(theirs, "state")
-	require.NoError(t, os.WriteFile(secret, []byte("the person's sign-in"), 0o600))
-
-	require.NoError(t, s.Remove("claude-code", made.ID))
-	assert.NoDirExists(t, filepath.Join(s.claudeDir, made.ID))
-	require.NoError(t, s.Remove("claude-code", "aabbccddeeff"))
-	list, err := s.List("claude-code")
-	require.NoError(t, err)
-	assert.NotContains(t, ids(list), "aabbccddeeff", "the account is gone from the place")
-	assert.FileExists(t, filepath.Join(theirs+".kept", "state"), "the person's folder is kept, not deleted")
+	assert.Len(t, list, 2, "an unreadable login changes nothing, because none is opened")
 }
 
 // TestNoDaemonPackageNamesACredentialFile fails if the code of the daemon, the providers or the
 // Claude adapter names a file Claude Code keeps a login in, so none can open one (bot ADR 0077). It
-// is a name check, so it cannot see a path built at run time: TestClaudeStore_ReadsNoFileOfTheAccountFolder is its
+// is a name check, so it cannot see a path built at run time: TestList_OpensNoLogin is its
 // behavioural twin, which runs the store over a folder that cannot be read. The host sandbox's
 // profiles name the file, to keep it when they clear its folder and to see that it changed (bot ADR
 // 0109), and that package's TestLogins_OpensNoLoginFile is their twin.
@@ -252,4 +187,88 @@ func TestNoDaemonPackageNamesACredentialFile(t *testing.T) {
 		}))
 	}
 	assert.Positive(t, checked)
+}
+
+func TestRename_NamesTheDefaultAccountToo_ACCT3(t *testing.T) {
+	for _, letter := range []string{"a", "가"} {
+		records, logins := t.TempDir(), t.TempDir()
+		long := strings.Repeat(letter, 128)
+		require.NoError(t, Open(nil).WithLogins(records, logins).Rename("codex", DefaultID, long))
+		list, err := Open(nil).WithLogins(records, logins).List("codex")
+		require.NoError(t, err)
+		require.Len(t, list, 1)
+		assert.Equal(t, long, list[0].Label)
+		assert.ErrorIs(t, Open(nil).WithLogins(records, logins).Rename("codex", DefaultID, long+letter), ErrInvalid)
+	}
+}
+
+func TestEmail_NamesNoAccountTheStoreDoesNotHoldAndTakesOneLineAlone(t *testing.T) {
+	s := Open(nil).WithLogins(t.TempDir(), t.TempDir())
+	news, err := s.Email("claude-code", "gone", "ada", "me@example.invalid")
+	require.NoError(t, err)
+	assert.False(t, news)
+	list, err := s.List("claude-code")
+	require.NoError(t, err)
+	require.Len(t, list, 1, "a removed account does not come back")
+	own := list[0].Label
+	for email, label := range map[string]string{
+		"me@example.invalid":            "me@example.invalid",
+		"me@example.invalid\nand more":  own,
+		"\x1b[31mme@example.invalid":    own,
+		strings.Repeat("a", maxLabel+1): own,
+	} {
+		_, err := s.Email("claude-code", DefaultID, "", "")
+		require.NoError(t, err)
+		news, err := s.Email("claude-code", DefaultID, "ada", email)
+		require.NoError(t, err)
+		assert.Equal(t, label != own, news)
+		list, err := s.List("claude-code")
+		require.NoError(t, err)
+		assert.Equal(t, label, list[0].Label)
+	}
+}
+
+func TestEmail_OfALoginBeforeIsNotShownWhereItCouldNotBeDropped(t *testing.T) {
+	const email = "me@example.invalid"
+	s := Open(nil).WithLogins(t.TempDir(), t.TempDir())
+	label := func() string {
+		t.Helper()
+		list, err := s.List("codex")
+		require.NoError(t, err)
+		return list[0].Label
+	}
+	own := label()
+	_, err := s.Email("codex", DefaultID, "ada", email)
+	require.NoError(t, err)
+	require.Equal(t, email, label())
+
+	// A folder where the file is written first.
+	require.NoError(t, os.Mkdir(s.metaPath("codex", DefaultID)+".tmp", 0o700))
+	_, err = s.Email("codex", DefaultID, "", "")
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), email)
+	assert.Equal(t, own, label())
+
+	news, err := s.Email("codex", DefaultID, "ada", email)
+	require.NoError(t, err)
+	assert.True(t, news)
+	assert.Equal(t, email, label(), "the same person signed in again")
+
+	// A store opened again knows of no drop that failed.
+	for owner, want := range map[string]string{"ada": email, "": own, "kai": own} {
+		s = Open(nil).WithLogins(s.records, s.logins)
+		require.Equal(t, email, label())
+		require.Equal(t, want == own, s.EmailOf("codex", DefaultID, owner) != nil)
+		assert.Equal(t, want, label(), "%q", owner)
+	}
+}
+
+func TestCreate_TakesALabelOf128Characters_ACCT3(t *testing.T) {
+	s := Open(nil).WithLogins(t.TempDir(), t.TempDir())
+	long := strings.Repeat("가", 128)
+	a, err := s.Create(long)
+	require.NoError(t, err)
+	assert.Equal(t, long, a.Label)
+	_, err = s.Create(long + "가")
+	assert.ErrorIs(t, err, ErrInvalid)
 }

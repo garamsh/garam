@@ -11,17 +11,16 @@ import (
 // LabelBotName is the label that names the Bot a workspace is of.
 const LabelBotName = "bot.garam.sh/bot-name"
 
-// LabelAccount is the label of a claude-code workspace's spec that names the Claude account the
-// daemon chose for it: a folder of Config.ClaudeAccounts, or DefaultAccount for Config.LoginDir (bot
-// ADR 0077). A spec without it is the default account's.
+// LabelAccount is the label of a workspace's spec that names the engine account the daemon chose for
+// it, whose login folder it is shown (bot ADR 0109). A spec without it is given no login.
 const LabelAccount = "bot.garam.sh/engine-account"
 
-// DefaultAccount is the account that is the PC's own Claude folder.
+// DefaultAccount is the account every engine has.
 const DefaultAccount = "default"
 
 // SwitchAccount moves the claude-code workspaces of the Bot bot to the Claude account id, so their
-// next start binds that account's folder (bot ADR 0077 decision 4). It answers how many workspaces it
-// moved. Another engine has one login folder, the PC's own, and no account to switch to.
+// next start binds that account's login folder. It answers how many workspaces it moved. Another engine has one
+// account, and none to switch to.
 func (p *Provider) SwitchAccount(ctx context.Context, bot, id string) (int, error) {
 	return p.switchClaude(ctx, bot, id)
 }
@@ -42,18 +41,12 @@ const claudeSwitchGrace = 10 * time.Second
 
 // switchClaude moves the Claude workspaces of the Bot bot, running or not, to the account id: it
 // rewrites the account label of each one's record and stops one that runs, so its next start binds
-// the folder of id. A folder is bound at start and the person's sign-in in it is Claude Code's, so
-// the daemon neither copies nor reads anything in it (bot ADR 0077 decision 4). It answers how many
-// workspaces it moved.
+// the login folder of id. It answers how many workspaces it moved.
 func (p *Provider) switchClaude(ctx context.Context, bot, id string) (int, error) {
-	if !p.claudeFolders() {
+	if p.cfg.Logins == "" {
 		return 0, nil
 	}
-	folder := p.claudeAccountFolder
-	if p.cfg.Logins != "" {
-		folder = func(id string) (string, error) { return p.accountFolder(ClaudeHarness, id) }
-	}
-	if _, err := folder(id); err != nil {
+	if _, err := p.accountFolder(ClaudeHarness, id); err != nil {
 		return 0, err
 	}
 	p.mu.Lock()
@@ -90,15 +83,8 @@ func (p *Provider) moveClaude(ctx context.Context, name v1alpha1.Name, bot, id s
 		return false, err
 	}
 	have := rec.Spec.Labels[LabelAccount]
-	if have == "" && p.cfg.Logins != "" {
-		// It runs on no login, and is given none here.
-		p.mu.Unlock()
-		return false, nil
-	}
-	if have == "" {
-		have = DefaultAccount
-	}
-	if p.engine(rec.Spec) != nil || rec.Spec.Labels[LabelBotName] != bot || have == id {
+	// One whose label names no account runs on no login, and is given none here.
+	if have == "" || p.engine(rec.Spec) != nil || rec.Spec.Labels[LabelBotName] != bot || have == id {
 		p.mu.Unlock()
 		return false, nil
 	}

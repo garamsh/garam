@@ -67,6 +67,8 @@ type AccountLogin struct {
 	// Locks are the folders the engine makes as locks, as Kept has files: Claude Code holds a lock by
 	// an empty folder.
 	Locks []string
+	// RenewsAt is the one of the profile's Hosts where the engine renews its login.
+	RenewsAt string
 	// Variable, where set, is the environment variable that names the login file's folder to the
 	// engine. Where it is empty, a link of the login file's name in the engine folder leads there.
 	Variable string
@@ -102,6 +104,7 @@ var Profiles = map[string]Profile{
 				"login/.credentials.json.tmp." + claudeTemp, "login/.oauth_refresh.lock.owner", "login/.oauth_refresh.lock.owner.tmp." + claudeTemp,
 			},
 			Locks:    []string{"login.lock", "login/.oauth_refresh.lock", "login/.storage-write.lock"},
+			RenewsAt: "platform.claude.com",
 			Variable: "CLAUDE_SECURESTORAGE_CONFIG_DIR",
 		},
 		Records: guest.RecordsByFolder,
@@ -115,6 +118,7 @@ var Profiles = map[string]Profile{
 			File:           "auth.json",
 			Kept:           []string{".auth-??????"},
 			LockFiles:      []string{"auth.json.lock", "auth.lock"},
+			RenewsAt:       "auth.openai.com",
 			SignInVariable: "CODEX_HOME",
 			Settings: map[string]string{
 				// Codex otherwise asks the system's keyring first, which no sandbox shows.

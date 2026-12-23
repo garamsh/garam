@@ -52,7 +52,6 @@ type provider struct {
 	down    bool          // it answers nothing but that it is not there
 	renews  time.Duration // how long a renewal takes
 	slow    time.Duration // how long it takes to name a token's owner
-	onNamed func()        // run once, when it is first asked whose a token is
 	onRenew func()        // run once a renewal token was taken, before it is answered
 }
 
@@ -197,13 +196,6 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event["type"], raw)
 		}
 	case strings.Contains(path, "profile"):
-		p.mu.Lock()
-		named := p.onNamed
-		p.onNamed = nil
-		p.mu.Unlock()
-		if named != nil {
-			named()
-		}
 		time.Sleep(slow)
 		if !known {
 			answer(http.StatusUnauthorized, map[string]any{"type": "error", "error": map[string]string{"type": "authentication_error", "message": "Invalid authentication credentials"}})
@@ -522,4 +514,91 @@ echo "$answer"
 	_, err = p.TryLogin(t.Context(), EngineCommand{Harness: ClaudeHarness, Stdout: &out}, []byte("{}"))
 	require.NoError(t, err)
 	assert.Contains(t, out.String(), " 403 ")
+}
+
+// renewingOne is a place where the engine of the workspace "one" renews its login: the stand-in has taken
+// the renewal token and answers after takes.
+func renewingOne(t *testing.T, harness string, takes time.Duration) (p *Provider, own *provider, file string) {
+	t.Helper()
+	e := realEngineOf(t, harness)
+	own = aProvider(t)
+	taken := make(chan struct{})
+	own.onRenew = sync.OnceFunc(func() {
+		close(taken)
+		time.Sleep(takes)
+	})
+	p = e.aPlaceOf(t, harness, own)
+	raw, err := json.Marshal(e.expired)
+	require.NoError(t, err)
+	account := filepath.Join(p.cfg.Logins, harness, DefaultAccount)
+	writeFiles(t, account, map[string]string{e.file: string(raw)})
+	running(t, p, "one", engineSpec(harness, DefaultAccount))
+	now := time.Now()
+	p.Renewed(t.Context())
+	assert.Less(t, time.Since(now), time.Second, "nothing renews yet")
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		_ = e.answers(t, p, "one") // the end of the workspace may cut it short
+	}()
+	t.Cleanup(func() { <-ended })
+	<-taken
+
+	return p, own, filepath.Join(account, e.file)
+}
+
+// TestEngines_NothingThatEndsAWorkspaceLosesARenewal ends a workspace in each way a place has while its
+// engine renews the login: the login kept is the one renewed.
+func TestEngines_NothingThatEndsAWorkspaceLosesARenewal(t *testing.T) {
+	for _, harness := range []string{ClaudeHarness, "codex"} {
+		for name, end := range map[string]func(t *testing.T, p *Provider){
+			"the place": func(t *testing.T, p *Provider) {
+				p.Renewed(t.Context())
+				require.NoError(t, p.Close())
+			},
+			"a stop": func(t *testing.T, p *Provider) {
+				_, err := p.Stop(t.Context(), "one", 0)
+				require.NoError(t, err)
+				waitPhase(t, p, "one", v1alpha1.PhaseStopped)
+			},
+			"a delete": func(t *testing.T, p *Provider) {
+				require.NoError(t, p.Delete(t.Context(), "one"))
+			},
+			"another spec": func(t *testing.T, p *Provider) {
+				spec := engineSpec(harness, DefaultAccount)
+				spec.Env, spec.Resources = map[string]string{"OTHER": "1"}, resources
+				_, _, err := p.Create(t.Context(), "one", spec)
+				require.NoError(t, err)
+			},
+		} {
+			t.Run(harness+" "+name, func(t *testing.T) {
+				t.Parallel()
+				p, own, file := renewingOne(t, harness, 3*time.Second)
+				gone, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+				defer cancel()
+				p.Renewed(gone)
+				require.Error(t, gone.Err(), "the renewal is under way")
+				now := time.Now()
+				end(t, p)
+				assert.Less(t, time.Since(now), 10*time.Second, "it waits for no more than the renewal")
+				left, err := os.ReadFile(file)
+				require.NoError(t, err)
+				own.mu.Lock()
+				defer own.mu.Unlock()
+				assert.Contains(t, string(left), `"`+own.renewal+`"`)
+			})
+		}
+	}
+}
+
+// TestEngines_ALoginThatIsRefusedIsWaitedForByNoStop holds that the workspaces of an account end at once
+// where its login is another's, though one that was stopped before still waits for its engine.
+func TestEngines_ALoginThatIsRefusedIsWaitedForByNoStop(t *testing.T) {
+	t.Parallel()
+	p, _, _ := renewingOne(t, ClaudeHarness, 15*time.Second)
+	_, err := p.Stop(t.Context(), "one", 0)
+	require.NoError(t, err)
+	now := time.Now()
+	require.NoError(t, p.StopAccount(t.Context(), ClaudeHarness, DefaultAccount, 0))
+	assert.Less(t, time.Since(now), 8*time.Second)
 }

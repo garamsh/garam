@@ -262,6 +262,10 @@ func (p *Provider) RunEngine(ctx context.Context, c EngineCommand) (int, error) 
 	account := p.accounts.of(c.Harness + "/" + c.Account)
 	account.RLock()
 	defer account.RUnlock()
+	if err := ctx.Err(); err != nil {
+		// A sign-in held the account, and its login is not the one the caller asks of.
+		return 0, err
+	}
 	release, err := p.useLogin(ctx, c.Harness, c.Account)
 	if err != nil {
 		return 0, err
@@ -343,6 +347,9 @@ func (p *Provider) SignIn(ctx context.Context, c EngineCommand, others ...*Provi
 	}
 	if !state.Present {
 		return 0, fmt.Errorf("the %s sign-in ended and left no login", c.Harness)
+	}
+	if c.Left != nil {
+		c.Left()
 	}
 	// No workspace of the account starts between the stop and the change.
 	providers := append([]*Provider{p}, others...)
@@ -439,7 +446,8 @@ func (p *Provider) StopAccount(ctx context.Context, harness, account string, gra
 			continue
 		}
 		p.loginStops(ws.Name, ws.Spec.Labels[LabelBotName])
-		if _, err := p.Stop(ctx, ws.Name, grace); err != nil && !errors.Is(err, v1alpha1.ErrNotFound) {
+		// The login is another's or is replaced, so no renewal of it is waited for.
+		if _, err := p.stop(ws.Name, grace, false); err != nil && !errors.Is(err, v1alpha1.ErrNotFound) {
 			return err
 		}
 		stopped = append(stopped, ws.Name)
@@ -476,7 +484,7 @@ func (p *Provider) runEngineOn(ctx context.Context, c EngineCommand, dir string,
 	if err != nil {
 		return 0, err
 	}
-	rules := egressRules{login: hosts}
+	rules := egressRules{login: hosts, renewing: p.renewing(*Profiles[c.Harness].Account, "", dir)}
 	egress, err := startEgress(filepath.Join(spec.egressDir, egressSocketName), rules, p.log.With("engine", c.Harness), p.network)
 	if err != nil {
 		return 0, fmt.Errorf("the egress proxy: %w", err)

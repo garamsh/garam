@@ -12,6 +12,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -71,16 +72,29 @@ func (m messagesAs) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, 
 	answers := d.Kind == hubtool.KindMail && d.ReplyTo != ""
 	switch {
 	case m.limited && answers && (strings.HasPrefix(d.To, "grn:") || strings.HasPrefix(d.To, organizationPrefix)):
-		// The mail it answers came here from its organization's
-		// participant, which carries the answer back.
-		to, err := m.channel(ctx)
+		channel, err := m.channel(ctx)
 		if err != nil {
 			return hubtool.Sent{}, err
 		}
-		if err := m.checkAnswer(ctx, to, d); err != nil {
+		writer, err := m.brought(ctx, channel, d.ReplyTo)
+		if errors.Is(err, hubtool.ErrNoWriter) {
+			return m.answerForTeam(ctx, d)
+		}
+		if err != nil {
 			return hubtool.Sent{}, err
 		}
-		d.To = to
+		if d.To == channel {
+			d.To = writer
+		}
+		if err := hubtool.CheckAnswer(writer, d); err != nil {
+			return hubtool.Sent{}, err
+		}
+		if registeredbot.IsTeam(writer) {
+			return m.writeBack(ctx, d)
+		}
+		// The mail came here from the organization's participant, which
+		// carries the answer back.
+		d.To = channel
 	case m.limited && strings.HasPrefix(d.To, "grn:"):
 		return m.write(ctx, d)
 	}
@@ -109,30 +123,69 @@ const organizationPrefix = "org:"
 var errOtherChannel = errorx.New(errorx.KindInvalidArgument,
 	"the mail replyTo names did not come from your organization, so nothing was sent: write without replyTo, to a person by "+hubtool.SendChat)
 
-// checkAnswer answers why d, an answer to mail of the bot's
-// organization, is not sent: it answers mail that channel did not
-// bring, or it names someone else than who wrote it.
-func (m messagesAs) checkAnswer(ctx context.Context, channel string, d hubtool.Message) error {
+// brought answers who wrote the mail id that channel brought here: the
+// identifier of a person or a bot, or the address of a team. It is
+// errOtherChannel of mail another sent, and ErrNoWriter of mail that is
+// not here.
+func (m messagesAs) brought(ctx context.Context, channel, id string) (string, error) {
 	all, err := m.service.messages.Inbox(ctx, m.call.Bot)
 	if err != nil {
-		return err
+		return "", err
 	}
 	for _, one := range all {
+		if one.ID != id {
+			continue
+		}
+		writer, ok := registeredbot.WriterOf(one.Body)
+		if one.Sender != channel || !ok {
+			return "", errOtherChannel
+		}
+		return writer, nil
+	}
+	return "", hubtool.ErrNoWriter
+}
+
+// writeBack sends d, which answers a team's answer, to that team: garam
+// knows the answer by its own id.
+func (m messagesAs) writeBack(ctx context.Context, d hubtool.Message) (hubtool.Sent, error) {
+	if m.service.remotes == nil {
+		return hubtool.Sent{}, errNoChannel
+	}
+	remote, err := m.service.remotes(ctx, m.call.Bot, d.ReplyTo)
+	if err != nil {
+		return hubtool.Sent{}, err
+	}
+	d.ReplyTo = remote
+	return m.write(ctx, d)
+}
+
+// answerForTeam sends d, which answers what was written to a team the
+// bot receives for.
+func (m messagesAs) answerForTeam(ctx context.Context, d hubtool.Message) (hubtool.Sent, error) {
+	received, _, err := m.TeamMail(ctx)
+	if err != nil {
+		return hubtool.Sent{}, err
+	}
+	for _, one := range received {
 		if one.ID != d.ReplyTo {
 			continue
 		}
-		// The registered bots' carrier writes who wrote it on the first
-		// line.
-		writer, _, ok := strings.Cut(one.Body, ":\n")
-		switch {
-		case one.Sender != channel, !ok:
-			return errOtherChannel
-		case d.To == channel:
-			return nil
+		if err := hubtool.CheckAnswer(one.Writer(), d); err != nil {
+			return hubtool.Sent{}, err
 		}
-		return hubtool.CheckAnswer(writer, d)
+		return m.write(ctx, d)
 	}
-	return hubtool.ErrNoWriter
+	return hubtool.Sent{}, hubtool.ErrNoWriter
+}
+
+// TeamMail implements hubtool.Messages: garam keeps it until it is
+// answered, so it is read there each time and none is kept here. A bot
+// of the owner's receives for no team.
+func (m messagesAs) TeamMail(ctx context.Context) ([]hubtool.Mail, bool, error) {
+	if !m.limited || m.service.contacts == nil {
+		return nil, false, nil
+	}
+	return m.service.contacts.TeamMail(ctx, m.call.Bot)
 }
 
 // Inbox implements hubtool.Messages.
@@ -143,9 +196,26 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 		out = append(out, hubtool.Mail{
 			ID: one.ID, From: one.Sender, Group: one.Group, ReplyTo: one.RepliedTo, Standing: string(one.Standing),
 			SentAt: one.SentAt, Read: one.Read, Body: one.Body, Owner: one.Sender == participant.OwnerID,
+			Team: m.teamOf(one),
 		})
 	}
 	return out, err
+}
+
+// teamOf is the team whose answer one is, nil where it is none's. Only
+// what an organization's participant brought names one.
+func (m messagesAs) teamOf(one message.Mail) *hubtool.MailTeam {
+	if !m.limited || !strings.HasPrefix(one.Sender, organizationPrefix) {
+		return nil
+	}
+	team, closed, ok := registeredbot.TeamOf(one.Body)
+	switch {
+	case !ok:
+		return nil
+	case closed:
+		return &hubtool.MailTeam{ID: team, State: hubtool.TeamMailClosed}
+	}
+	return &hubtool.MailTeam{ID: team, State: hubtool.TeamMailAnswer}
 }
 
 // MarkRead implements hubtool.Messages.

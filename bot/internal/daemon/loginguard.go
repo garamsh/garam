@@ -31,6 +31,15 @@ var ErrLoginUnsupported = errors.New("the engine's version on this PC takes no l
 // ErrNoEngine is an engine that is not installed on the PC.
 var ErrNoEngine = errors.New("the engine is not installed on this PC")
 
+// LoginOwner is whose a login is, as its engine says.
+type LoginOwner struct {
+	// ID is the same for as long as the login is one provider account's.
+	ID string
+	// Email is what the person knows the account by, empty where the engine named none. It is for the
+	// person's eyes: no log line and no error carries it.
+	Email string
+}
+
 // LoginEngine runs the engines' own commands on the login folders, each in a sandbox, and knows the
 // workspaces that run on them (loginrun.Engines).
 type LoginEngine interface {
@@ -40,12 +49,12 @@ type LoginEngine interface {
 	// SignIn starts the engine's sign-in to the account. The run has ended well once the new login has
 	// the account's place.
 	SignIn(ctx context.Context, harness, account string, hooks LoginSignInHooks) (LoginSignIn, error)
-	// Owner is what the engine answers of whose login the account's is, the same for as long as it is
-	// one provider account's. renew has an engine that can renew the login first. It answers
-	// ErrSignedOut where the engine takes no login there, and another error where it could not tell.
+	// Owner is what the engine answers of whose login the account's is. renew has an engine that can renew
+	// the login first. It answers ErrSignedOut where the engine takes no login there, and another error
+	// where it could not tell.
 	// The provider's refusal is ErrSignedOut and that it was not reached is not, as far as the engine
 	// tells them apart.
-	Owner(ctx context.Context, harness, account string, renew bool) (string, error)
+	Owner(ctx context.Context, harness, account string, renew bool) (LoginOwner, error)
 	// File readies the account's login folder and answers the state of its login file, or
 	// hostworkspace.ErrNoLogin.
 	File(ctx context.Context, harness, account string) (hostworkspace.LoginFile, error)
@@ -110,6 +119,8 @@ type guardedLogin struct {
 	// Suspect is set once a task failed as one does on a login that is not the owner's, until the engine
 	// said whose it is.
 	Suspect bool `json:"suspect,omitempty"`
+	// Fresh is set from a sign-in until the engine said whose the login is.
+	Fresh bool `json:"fresh,omitempty"`
 }
 
 // keptLogins is the guard's file.
@@ -128,8 +139,9 @@ const (
 	// guardHeld is how long a caller waits for a check, which goes on without it.
 	guardHeld = 5 * time.Second
 	// guardTimeout bounds one check, and guardRetry is how long after one with no answer the engine is
-	// not asked again.
-	guardTimeout = 90 * time.Second
+	// not asked again. It holds guardAsks questions of the engine, each of which has a bound of its own
+	// (loginrun): a question that is cut short may lose the login it renews.
+	guardTimeout = 10 * time.Minute
 	guardRetry   = 10 * time.Second
 	// guardAsks is how often one check asks whose a login is that changes meanwhile.
 	guardAsks = 4
@@ -178,8 +190,12 @@ type LoginGuard struct {
 	// expire marks an account whose login was refused. It is called with mu held, so that a refusal of the
 	// login before a sign-in is not marked after it.
 	expire func(harness, account string)
+	// named is called with the digest of the account's owner and the email they are known by, and with
+	// neither at a sign-in, and answers whether that is news. It is called with mu held, so that the email of a login before a
+	// sign-in is not kept after it.
+	named func(harness, account, owner, email string) bool
 	// told is called with an engine of whose accounts there is news: a login was refused, or found good
-	// for the first time, or came into doubt or out of it. No lock is held.
+	// for the first time or its email learnt, or came into doubt or out of it. No lock is held.
 	told func(harness string)
 
 	mu   sync.Mutex
@@ -192,8 +208,10 @@ type LoginGuard struct {
 	// (looking), and doubted those of which it gave none for guardDoubts.
 	unanswered       map[string]missedAnswers
 	looking, doubted map[string]bool
-	// signIns counts the sign-ins to each account and its removals.
+	// signIns counts the sign-ins to each account and its removals, and removed are the accounts removed
+	// since their last sign-in, of which nothing is kept.
 	signIns map[string]int
+	removed map[string]bool
 	// unfit are the engines that can run on no login folder now, each asked again by the guard.
 	unfit map[string]*unfitEngine
 	// fitAsked counts the questions whether an engine takes the place's logins, and fitKnown is the
@@ -213,6 +231,9 @@ type unfitEngine struct {
 type missedAnswers struct{ since, last time.Time }
 
 type loginCheck struct {
+	began time.Time
+	// end has the check ask no more.
+	end  context.CancelFunc
 	done chan struct{}
 	// of is the login the answer is of, and why is why no Bot runs on it, empty where one may. Both are
 	// set once done is closed.
@@ -229,7 +250,7 @@ func NewLoginGuard(opts LoginGuardOptions) (*LoginGuard, error) {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
-	g := &LoginGuard{opts: opts, expire: func(string, string) {}, told: func(string) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}, unanswered: map[string]missedAnswers{}, looking: map[string]bool{}, doubted: map[string]bool{}, signIns: map[string]int{}, unfit: map[string]*unfitEngine{}, fitKnown: map[string]int{}, again: guardAgain, retry: guardRetry, looks: guardLooks, doubts: guardDoubted}
+	g := &LoginGuard{opts: opts, expire: func(string, string) {}, named: func(_, _, _, _ string) bool { return false }, told: func(string) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}, unanswered: map[string]missedAnswers{}, looking: map[string]bool{}, doubted: map[string]bool{}, signIns: map[string]int{}, removed: map[string]bool{}, unfit: map[string]*unfitEngine{}, fitKnown: map[string]int{}, again: guardAgain, retry: guardRetry, looks: guardLooks, doubts: guardDoubted}
 	raw, err := os.ReadFile(g.path())
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -281,12 +302,28 @@ func (g *LoginGuard) saveLocked() error {
 	return os.Rename(g.path()+".tmp", g.path())
 }
 
+// loginLocked is what the guard knows of the login, from now on kept. That of a removed account is not.
 func (g *LoginGuard) loginLocked(key string) *guardedLogin {
+	if g.removed[key] {
+		return &guardedLogin{}
+	}
 	if g.kept.Logins[key] == nil {
 		g.kept.Logins[key] = &guardedLogin{}
 	}
 
 	return g.kept.Logins[key]
+}
+
+// withOwner calls do with the digest of whose login the account's is, empty where the engine has not said
+// since the last sign-in. None is learnt meanwhile.
+func (g *LoginGuard) withOwner(harness, account string, do func(owner string) error) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if l := g.kept.Logins[harness+"/"+account]; l != nil {
+		return do(l.Owner)
+	}
+
+	return do("")
 }
 
 // Changes are the changes of the logins the daemon saw, the oldest first.
@@ -319,9 +356,12 @@ func (g *LoginGuard) Slow(harness, account string) bool {
 	key := harness + "/" + account
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	missed, ok := g.unanswered[key]
+	since := g.unanswered[key].since
+	if c := g.checks[key]; since.IsZero() && c != nil && c.again.IsZero() {
+		since = c.began
+	}
 
-	return g.doubted[key] || ok && g.opts.Now().Sub(missed.since) >= guardSlow
+	return g.doubted[key] || !since.IsZero() && g.opts.Now().Sub(since) >= guardSlow
 }
 
 // Refused are the harness's accounts whose login was refused and that need a sign-in, each with the Bots
@@ -383,6 +423,7 @@ func (g *LoginGuard) forget(harness, account string, remove func() error) error 
 		return err
 	}
 	key := harness + "/" + account
+	g.removed[key] = true
 	delete(g.kept.Logins, key)
 	delete(g.checks, key)
 	delete(g.unstopped, key)
@@ -505,6 +546,12 @@ func (g *LoginGuard) Check(ctx context.Context, harness, account, botName string
 	timer := time.NewTimer(guardHeld)
 	defer timer.Stop()
 	for {
+		g.mu.Lock()
+		removed := g.removed[key]
+		g.mu.Unlock()
+		if removed {
+			return needsSignIn
+		}
 		c := g.ask(harness, account)
 		select {
 		case <-c.done:
@@ -541,10 +588,10 @@ func (g *LoginGuard) ask(harness, account string) *loginCheck {
 	defer g.mu.Unlock()
 	c := g.checks[key]
 	if c == nil || !c.again.IsZero() && !g.opts.Now().Before(c.again) {
-		c = &loginCheck{done: make(chan struct{})}
+		ctx, cancel := context.WithTimeout(g.ctx, guardTimeout)
+		c = &loginCheck{began: g.opts.Now(), end: cancel, done: make(chan struct{})}
 		g.checks[key] = c
 		g.work.Go(func() {
-			ctx, cancel := context.WithTimeout(g.ctx, guardTimeout)
 			defer cancel()
 			of, why, unanswered := g.check(ctx, harness, account)
 			if g.answered(harness, account, c, of, why, unanswered) {
@@ -613,7 +660,9 @@ func (g *LoginGuard) Suspect(harness, account string) (confirm func() bool) {
 	// A new one, so that a check under way is not taken for the answer.
 	l := *g.loginLocked(key)
 	l.Suspect = true
-	g.kept.Logins[key] = &l
+	if !g.removed[key] {
+		g.kept.Logins[key] = &l
+	}
 	if err := g.saveLocked(); err != nil {
 		g.opts.Logger.Warn("that a login is to be asked of was not kept", "harness", harness, "account", account, "error", err)
 	}
@@ -661,8 +710,8 @@ func (g *LoginGuard) answered(harness, account string, c *loginCheck, of *guarde
 	now := g.opts.Now()
 	c.again = now.Add(g.retry)
 	missed, ok := g.unanswered[key]
-	if !ok || now.Sub(missed.last) > guardGap {
-		missed.since = now
+	if !ok || c.began.Sub(missed.last) > guardGap {
+		missed.since = c.began
 	}
 	missed.last = now
 	g.unanswered[key] = missed
@@ -724,7 +773,8 @@ type seenLogin struct {
 func (g *LoginGuard) check(ctx context.Context, harness, account string) (of *guardedLogin, why string, unanswered bool) {
 	key := harness + "/" + account
 	g.mu.Lock()
-	l := seenLogin{guardedLogin: *g.loginLocked(key), kept: g.loginLocked(key)}
+	kept := g.loginLocked(key)
+	l := seenLogin{guardedLogin: *kept, kept: kept}
 	unstopped := g.unstopped[key]
 	g.mu.Unlock()
 	if l.Refused != "" {
@@ -744,12 +794,18 @@ func (g *LoginGuard) check(ctx context.Context, harness, account string) (of *gu
 	owner := l.Owner
 	// refused is the file as the engine left it when it refused the login.
 	var refused hostworkspace.LoginFile
-	renew := true
+	// The person's engine made a fresh login a moment ago and no Bot has run on it, so it needs no proof
+	// that it can be renewed, and a daemon that ends in the middle of a renewal loses it.
+	renew := !l.Fresh || l.Suspect
 	for range guardAsks {
 		file, err := g.opts.Engine.File(ctx, harness, account)
 		if errors.Is(err, hostworkspace.ErrNoLogin) || err == nil && !file.Present {
 			why, unanswered = g.refuse(ctx, harness, account, LoginGone, l)
 			return l.kept, why, unanswered
+		}
+		if ctx.Err() != nil {
+			// The guard is closed, or the person signed in and what is there now is not this check's.
+			return l.kept, beingAsked, true
 		}
 		if err != nil {
 			g.opts.Logger.Warn("a login folder could not be readied", "harness", harness, "account", account, "error", err)
@@ -777,7 +833,7 @@ func (g *LoginGuard) check(ctx context.Context, harness, account string) (of *gu
 			return l.kept, "the engine did not answer whose login it is", true
 		}
 		renew = false
-		digest := g.digest(harness, said)
+		digest := g.digest(harness, said.ID)
 		if owner == "" {
 			owner = digest
 		}
@@ -791,7 +847,7 @@ func (g *LoginGuard) check(ctx context.Context, harness, account string) (of *gu
 			continue
 		}
 
-		return g.accept(ctx, harness, account, owner, file, l)
+		return g.accept(ctx, harness, account, owner, said.Email, file, l)
 	}
 
 	return l.kept, "the login changes while the engine is asked whose it is", true
@@ -816,30 +872,30 @@ func (g *LoginGuard) digest(harness, said string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-// accept keeps the file as the owner's, and answers as check.
-func (g *LoginGuard) accept(ctx context.Context, harness, account, owner string, file hostworkspace.LoginFile, was seenLogin) (*guardedLogin, string, bool) {
+// accept keeps the file as the owner's, whom the person knows by email, and answers as check.
+func (g *LoginGuard) accept(ctx context.Context, harness, account, owner, email string, file hostworkspace.LoginFile, was seenLogin) (*guardedLogin, string, bool) {
 	running, err := g.opts.Engine.Running(ctx, harness, account)
 	if err != nil {
 		return was.kept, "the place cannot tell what runs on the login", true
 	}
-	of, why := g.keep(harness, account, owner, file, was, running)
+	of, news, why := g.keep(harness, account, owner, email, file, was, running)
 	if why != "" {
 		return was.kept, why, true
 	}
-	if was.Owner == "" {
+	if was.Owner == "" || news {
 		g.told(harness)
 	}
 
 	return of, "", false
 }
 
-// keep writes the login down and answers it as kept, or why it could not.
-func (g *LoginGuard) keep(harness, account, owner string, file hostworkspace.LoginFile, was seenLogin, running []string) (*guardedLogin, string) {
+// keep writes the login down and answers it as kept and whether its email is news, or why it could not.
+func (g *LoginGuard) keep(harness, account, owner, email string, file hostworkspace.LoginFile, was seenLogin, running []string) (of *guardedLogin, news bool, why string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	key := harness + "/" + account
 	if g.kept.Logins[key] != was.kept {
-		return nil, "the login was signed in to or came under suspicion meanwhile"
+		return nil, false, "the login was signed in to or came under suspicion meanwhile"
 	}
 	before := slices.Clone(g.kept.Changes)
 	if was.Owner != "" && file != was.File {
@@ -855,10 +911,10 @@ func (g *LoginGuard) keep(harness, account, owner string, file hostworkspace.Log
 	g.kept.Logins[key] = &guardedLogin{Owner: owner, File: file, Seen: g.opts.Now(), Bots: bots, Unlisted: was.kept.Unlisted}
 	if err := g.saveLocked(); err != nil {
 		g.kept.Logins[key], g.kept.Changes = was.kept, before
-		return nil, "the place cannot keep whose login it is: " + err.Error()
+		return nil, false, "the place cannot keep whose login it is: " + err.Error()
 	}
 
-	return g.kept.Logins[key], ""
+	return g.kept.Logins[key], email != "" && g.named(harness, account, owner, email), ""
 }
 
 // refuse lets no Bot run on the login until the person signs in, and stops those that do. A login that
@@ -962,6 +1018,10 @@ func (g *LoginGuard) signIn(ctx context.Context, harness, account string, held f
 				g.mu.Lock()
 				defer g.mu.Unlock()
 				delete(g.signing, key)
+				if signedIn {
+					// So that the person sees whose account it is before a Bot has work on it.
+					g.look(harness, account)
+				}
 			}()
 
 			return ended(signedIn)
@@ -974,12 +1034,18 @@ func (g *LoginGuard) signIn(ctx context.Context, harness, account string, held f
 func (g *LoginGuard) signedInLocked(harness, account string) {
 	key := harness + "/" + account
 	g.changedLocked(harness, account, LoginSignedIn, guardedLogin{}, nil)
-	delete(g.checks, key)
+	if c := g.checks[key]; c != nil {
+		// It asks of the login before, and would ask the engine to renew the new one.
+		c.end()
+		delete(g.checks, key)
+	}
 	delete(g.unstopped, key)
 	delete(g.unanswered, key)
 	delete(g.doubted, key)
 	g.signIns[key]++
-	g.kept.Logins[key] = &guardedLogin{Seen: g.opts.Now(), Unlisted: true}
+	delete(g.removed, key)
+	g.kept.Logins[key] = &guardedLogin{Seen: g.opts.Now(), Unlisted: true, Fresh: true}
+	g.named(harness, account, "", "")
 	if err := g.saveLocked(); err != nil {
 		g.opts.Logger.Error("a sign-in was not kept", "harness", harness, "account", account, "error", err)
 	}

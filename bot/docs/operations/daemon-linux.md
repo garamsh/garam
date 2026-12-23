@@ -20,7 +20,7 @@ The packages are built from a checkout of this repository and installed on a mac
 | `/usr/lib/tmpfiles.d/garam-bot.conf` | The directories under `/etc` `systemd-tmpfiles` makes |
 | `/usr/share/polkit-1/actions/sh.garam.bot.admit.policy` | The polkit actions that let `pkexec` run `garam-bot admit`, `developer-mode` and `system-state` |
 
-The daemon is the signed-in person's own `systemd --user` service ([ADR 0100](../architecture/adr/0100-the-pc-daemon-runs-as-the-signed-in-users-own-service.md)), so the package makes no account. It keeps its state in `$XDG_STATE_HOME/garam-bot` (`~/.local/state/garam-bot`) and serves interface 12 on `$XDG_RUNTIME_DIR/garam-bot/api.sock`, each folder mode 0700, and its socket admits the person's own uid alone (T-3, T-4). A Bot's engine runs on the person's own login, and each Bot's host sandbox, not the daemon's account, keeps the rest of their home from it. Bots run while the person's session does, unless they turn lingering on (`loginctl enable-linger`).
+The daemon is the signed-in person's own `systemd --user` service ([ADR 0100](../architecture/adr/0100-the-pc-daemon-runs-as-the-signed-in-users-own-service.md)), so the package makes no account. It keeps its state in `$XDG_STATE_HOME/garam-bot` (`~/.local/state/garam-bot`) and serves interface 12 on `$XDG_RUNTIME_DIR/garam-bot/api.sock`, each folder mode 0700, and its socket admits the person's own uid alone (T-3, T-4). A Bot's engine runs on an account the person signed in to for their Bots, in the desktop app's settings, or on a model key, and not on the login they use in a terminal ([ADR 0109](../architecture/adr/0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md)); opencode alone runs on the person's own. Each Bot's host sandbox, not the daemon's account, keeps the person's home from it. Bots run while the person's session does, unless they turn lingering on (`loginctl enable-linger`).
 
 No connector reaches a person's socket: garam ships no host connector (garam ADR-0331, garam#3017), and a PC runs its person's own Bots only.
 
@@ -91,7 +91,7 @@ The daemon logs at its start whether it is on. `--no-host-sandbox` turns it off.
 
 **Upgrading from a release that ran `standard` in a container.** The package's `standard` class now names the host sandbox, where the old class file was not changed by hand; one changed by hand is kept, and the new one is written beside it as the package manager does for a changed configuration file. A Bot of the class gets a new, empty workspace at its next task, and where the container flags are still given the daemon deletes its container and the container's volume, with the Bot's files in it. To keep a Bot in its container, give it the class `container` before the upgrade, and keep the container flags below.
 
-**The Claude login** is a Claude Code configuration folder you sign in to, bound into each Bot of that account ([Claude accounts](#claude-accounts)).
+**An engine's login** is not your own folder of that engine ([Engine logins](#engine-logins)).
 
 ## Give the daemon containers
 
@@ -113,43 +113,33 @@ The internet reaches only a Bot that declares `permissions.egress`: the daemon r
 
 A Bot reaches the tools the owner's app serves it, the hub's among them, with or without a network: the daemon binds a directory under `$XDG_RUNTIME_DIR/garam-bot/tools` into each workspace it makes, at `/run/garam-tools`, and serves each of the Bot's `garam`-mode tools there on a Unix socket named by it (ADR 0063). `--tool-socket-dir` names another directory, and `--tool-socket-dir=` turns it off. The first start after an upgrade to this release replaces every workspace made before it and keeps its data, so each Bot reaches those tools at once; where the provider cannot keep the data through a replacement, a naru Machine, the workspace is deleted and made again and its data is lost, and the daemon logs a warning, `a workspace made without the tool socket directory is made again`, naming each Bot. Starting it with another `--tool-socket-dir` does the same.
 
-## Codex and opencode
+## Engine logins
 
-A Bot on Codex or opencode runs at the PC on your own login for it, the one you made with the engine's own command (`codex login`, `opencode auth login`) ([ADR 0099](../architecture/adr/0099-a-desktop-bots-engine-runs-unmodified-on-the-pcs-own-login-with-the-whole-process-in-an-os-sandbox.md)). Where the daemon runs on your login (`--user-login-dir`), each workspace of the engine sees the engine's own folder in your home, `~/.codex` or `~/.local/share/opencode`, read-write, and the engine renews its login there as it does when you run it. Its configuration in that folder (`config.toml`, `AGENTS.md`, `prompts/`, `skills/`) is read-only, and opencode's configuration folder is not bound. The daemon copies, reads and renews no login, and signs no engine in: sign in with the engine's command in your own account.
+No Bot is shown your own engine folder (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), and none runs on a login you made with an engine's own command ([ADR 0109](../architecture/adr/0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md)). You sign in once for each engine account on this PC, in the desktop's settings, and every Bot of the account runs on that login. Your own daemon keeps it in `~/.local/state/garam-bot/logins/`; the engine writes it and garam reads none of it. Do not copy a login in or out of there: the provider takes each renewal once, so of two copies one is signed out.
 
-## Claude accounts
+The first start after the update keeps what your Bots have:
 
-A Claude account is a Claude Code configuration folder you sign in to with Claude Code's own `claude auth login`. The daemon never reads, copies, stages or renames a file in it, and keeps no Claude token of its own (bot ADR 0077). A `claude-code` Bot's workspace sees the one folder of the account the daemon chose for it, read-write, at `.claude` below the Bot's own home, where Claude Code looks for it, so Claude Code writes its sign-in and its sessions there itself.
+- **Your conversations with a Bot and its memory** stay where they are.
+- **The engine's own records of a Bot's runs** are copied from your engine folder to the Bot's. Those the daemon cannot tell are a Bot's stay where they are, and the desktop's settings say how many and where.
+- **A further Claude account** keeps its login. The rest of its folder is moved to `~/.local/state/garam-bot/set-aside/`.
+- **Your own `~/.claude` and `~/.codex`** are read and not changed, and the login in them is not used: sign in to the default account once.
 
-The default account is your own Claude login. Your own daemon, the packaged unit, whose socket admits your account alone, takes `~/.claude` as that folder, making it where you have not signed in yet, keeps the further accounts in `~/.local/state/garam-bot/claude-accounts`, and serves the login to your own uid, with no flag ([ADR 0099](../architecture/adr/0099-a-desktop-bots-engine-runs-unmodified-on-the-pcs-own-login-with-the-whole-process-in-an-os-sandbox.md) decision 1). Sign in from the desktop app or with `claude auth login`; either way a Bot uses the login at its next start. A daemon that could make no folder logs `no Claude login is found` and its `claude-code` Bots are refused their sessions.
+opencode keeps its login in the database of its conversations, so an opencode Bot without an API key still runs on your own opencode folder and reads what is in it. Where there is none yet, such a Bot waits, and goes on by itself once you signed in to opencode on this PC.
 
-On the default account the Bot's workspace can read and write the whole of `~/.claude`, your sign-in and your sessions included, except its settings, instructions, skills, plugins and hooks, which it can read and not change (ADR 0099).
+A Bot that was given no model key and declares no `auth` waits until the desktop has said once which Bots have one. Where no desktop runs, declare `auth: subscription`.
 
-To give the Bots another folder as the default account, sign in to it and name it in `~/.config/garam-bot/daemon.env`:
+Two flags name what an earlier daemon gave its Bots, from which the records and the accounts are taken over.
 
-```sh
-install -d -m 0700 ~/.local/state/garam-bot-login
-CLAUDE_CONFIG_DIR=~/.local/state/garam-bot-login claude auth login
-```
+| Flag | What it names |
+|---|---|
+| `--user-login-dir` | the Claude Code folder of the default account, by default `~/.claude` for your own daemon |
+| `--claude-accounts-dir` | the folder of the further accounts, by default `~/.local/state/garam-bot/claude-accounts` for your own daemon |
 
-```sh
-DAEMON_EXTRA_FLAGS="--user-login-dir=/home/<you>/.local/state/garam-bot-login"
-```
+`--login-uid` names the uids a login is served to in place of your own; it is never the `garam-connector` account's, which the daemon refuses. A daemon that shares its socket (`--socket-group`, `--admit-dir`) takes no folder and no uid by itself. It keeps login folders only where `--login-uid` and one of the two flags above are given, and else no Bot of it runs on a login, which it logs at its start: a Bot with no model key waits there with its messages, but for an opencode Bot whose model needs neither.
 
-`--login-uid` names the uids a login is served to in place of your own; it is never the `garam-connector` account's, which the daemon refuses. A daemon that shares its socket (`--socket-group`, `--admit-dir`) takes no folder and no uid by itself: name both. Restart the daemon where it runs already.
+`--sandbox-read-only` shows no Bot a path that is, holds or lies in an engine's own folder in the daemon's home (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), there or not yet, nor in the folder `CLAUDE_CONFIG_DIR` or `CODEX_HOME` names in the daemon's environment. One you set in `~/.bashrc` alone is not in the service's environment, so the daemon does not know that folder and cannot leave it out: do not name it to `--sandbox-read-only`. The daemon leaves such a path out for every Bot, since the flag names none, and logs it at each start as an error; the Bots go on without it, and a Bot that needs what is there fails at that alone until the flag names another folder. In developer mode the path stays, since a Bot there sees your folders anyway and could write in one the flag does not cover. One that is, holds or lies in a folder of the daemon's own is refused, and no Bot of the host sandbox runs until the flag is changed.
 
-Further accounts are folders of `--claude-accounts-dir`, which needs no `--user-login-dir`: a place with accounts alone has no default folder. The daemon makes each folder (mode 0700, a random name) and you sign in inside it the same way, with `CLAUDE_CONFIG_DIR` set to the folder. A login session of Claude runs `claude auth login` in the folder for you (it needs `claude` on the daemon's PATH): a new account's folder is made first, you finish the login in your browser, and a sign-in that does not complete removes the folder it made. Removing an account deletes a folder the daemon made, and sets one you made aside as `<id>.kept` instead, with your sign-in in it.
-
-The order, the on and off of each account and the switch at a usage limit are the same as an engine's (bot ADR 0070): at a limit or a refusal the daemon ends the Bot's run, and the retry starts on the next enabled folder. A running workspace keeps its folder until that run ends.
-
-Know what this grants:
-
-- Every process of a `claude-code` Bot that gets a folder can read and change the sign-in in it, and use your account with it. A Bot that a prompt turns can send it off this computer, where its workspace has a network. If you suspect that, sign out in the folder (`claude auth logout`) and sign in again.
-- A Bot sees only its own account's folder, never another's.
-- The daemon reads nothing in a folder, so it cannot report whether one is signed in; a Bot whose account is not signed in fails its task, and the daemon treats a refusal as the account's end (bot ADR 0070).
-- A container workspace (`--no-host-sandbox`) gets no Claude login.
-- A workspace whose account's folder is gone is refused at its start rather than started without it.
-- An older install holds `oauth-token` or `.credentials.json` in the login folder: the daemon no longer reads either. Remove the token file and sign in with `claude auth login`.
+A stop, and so a restart or an update, waits up to 40 seconds for an engine that is renewing its login before it ends the Bots, and as long again before it ends their engines: an engine ended meanwhile would lose the login. The unit gives a stop 120 seconds (`TimeoutStopSec=`), and systemd's signal goes to the daemon alone (`KillMode=mixed`). A unit of your own that runs the daemon needs both.
 
 ## The browser target's pin
 

@@ -73,7 +73,7 @@ func gatewayModel(c caller, t target) (egresssocket.Model, bool, error) {
 		return egresssocket.Model{}, false, nil
 	}
 
-	if t.provider.Logins == nil {
+	if t.provider.Logins == nil && !t.provider.Loginless {
 		return listedModelKey(t.provider.EgressGateway, c.name, c.bot.Harness, c.bot.Model)
 	}
 

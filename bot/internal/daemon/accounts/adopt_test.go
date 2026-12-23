@@ -27,19 +27,19 @@ func ids(t *testing.T, s *accounts.Store, harness string) []string {
 // chose with the PC's own among them, one the person made by hand, and one whose sign-in never ended.
 func aPlaceOfBefore(t *testing.T) (dir, first, second string) {
 	t.Helper()
-	root := t.TempDir()
-	dir = filepath.Join(root, "claude-accounts")
-	before := accounts.Open(nil).WithClaude(root, dir)
-	a, err := before.Create("Work")
-	require.NoError(t, err)
-	b, err := before.Create("Home")
-	require.NoError(t, err)
-	_, err = before.CreatePending("")
-	require.NoError(t, err)
-	require.NoError(t, before.SetOrder(claude, []string{b.ID, "default", a.ID}))
-	require.NoError(t, before.Expire(claude, a.ID))
-	require.NoError(t, os.Mkdir(filepath.Join(dir, "abc"), 0o700))
-	return dir, a.ID, b.ID
+	dir = filepath.Join(t.TempDir(), "claude-accounts")
+	first, second = "0a1b2c3d4e5f", "5f4e3d2c1b0a"
+	for name, known := range map[string]string{
+		first: `{"label":"Work","state":"expired","made":true}`, second: `{"label":"Home","state":"ready","made":true}`,
+		"112233445566": `{"state":"ready","made":true,"pending":true}`, "abc": "",
+	} {
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, name), 0o700))
+		if known != "" {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, name+".json"), []byte(known), 0o600))
+		}
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "order"), []byte(`["`+second+`","default","`+first+`"]`), 0o600))
+	return dir, first, second
 }
 
 const claude = hostworkspace.ClaudeHarness
@@ -78,10 +78,10 @@ func TestAdopt_TakesOverEachAccountWithItsLabelStateAndOrder(t *testing.T) {
 }
 
 func TestAdopt_AFolderWithNoAccountsNameGivesAnAccountOfItsOwnId(t *testing.T) {
-	root, state := t.TempDir(), t.TempDir()
-	dir := filepath.Join(root, "claude-accounts")
+	state := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "claude-accounts")
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "My_acct"), 0o700))
-	require.NoError(t, accounts.Open(nil).WithClaude(root, dir).SetOrder(claude, []string{"My_acct", "default"}))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "order"), []byte(`["My_acct","default"]`), 0o600))
 	s := accounts.Open(nil).WithLogins(filepath.Join(state, "accounts"), filepath.Join(state, "logins"))
 	require.NoError(t, s.Adopt(dir))
 	list, err := s.List(claude)
@@ -158,8 +158,6 @@ func TestStore_KeepsTheAccountsOfLoginFoldersByWhatItKnowsOfThem(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"default", a.ID}, ids(t, s, claude))
 	require.NoDirExists(t, filepath.Join(logins, claude, a.ID), "its sign-in makes the folder")
-	_, err = s.Folder(claude, a.ID)
-	require.ErrorIs(t, err, accounts.ErrNotFound, "no engine is run on the host over a login folder")
 
 	require.NoError(t, s.Expire(claude, "default"))
 	choice, err := s.Choose("codex", nil, false)

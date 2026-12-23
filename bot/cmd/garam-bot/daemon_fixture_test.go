@@ -30,6 +30,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 	"github.com/garamsh/garam/bot/pkg/screen"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
@@ -80,9 +81,11 @@ type fixturePlace struct {
 	tasks map[string]string
 	// homes is the workspaces of the Bots the fixture gave a home (MEM-1), which outlive a restart.
 	homes *homeProvider
-	// claude and signer stand in for Claude Code's own sign-in on the host and in a Bot's workspace
-	// (LOGIN-4, LOGIN-11), and accounts keeps the folders it signs in, all of which outlive a restart.
-	claude *fixtureClaude
+	// engine and signer stand in for the engines' own sign-in to an account and in a Bot's workspace
+	// (LOGIN-4, LOGIN-11), and accounts keeps the accounts, all of which outlive a restart. guard is the
+	// running service's.
+	engine *fixtureEngine
+	guard  *daemon.LoginGuard
 	// screens holds the targets of the Bots the fixture declares one on, which run a stand-in browser.
 	screens  *daemon.ScreenHub
 	signer   *fixtureWorkspaceSigner
@@ -102,17 +105,11 @@ func (f *fixturePlace) start(ctx context.Context) error {
 	if f.homes == nil {
 		f.homes = &homeProvider{Provider: workspacefake.New(workspace.Capabilities{Labels: true, BoundedRead: true})}
 	}
-	if f.claude == nil {
-		// The place keeps the claude-code login of a PC: the daemon launches Claude Code's own sign-in,
-		// here a stand-in, in the PC's folder or a further account's, and reads no login (bot ADR 0097).
-		pc, further := filepath.Join(f.dir, "claude", "pc"), filepath.Join(f.dir, "claude", "accounts")
-		for _, dir := range []string{pc, further} {
-			if err := os.MkdirAll(dir, 0o700); err != nil {
-				return err
-			}
-		}
-		f.claude, f.signer = &fixtureClaude{}, &fixtureWorkspaceSigner{}
-		f.accounts = accounts.Open(f.now).WithClaude(pc, further)
+	if f.engine == nil {
+		// The place's Bots run on login folders (bot ADR 0109), whose engines are a stand-in.
+		f.engine, f.signer = &fixtureEngine{files: map[string]hostworkspace.LoginFile{}}, &fixtureWorkspaceSigner{}
+		state := filepath.Join(f.dir, "state")
+		f.accounts = accounts.Open(f.now).WithLogins(daemon.AccountsDir(state), filepath.Join(state, "logins"))
 	}
 	svc, err := daemon.NewService(daemon.Options{
 		Namespace:       "default",
@@ -123,7 +120,6 @@ func (f *fixturePlace) start(ctx context.Context) error {
 		Logger:          f.logger,
 		Now:             f.now,
 		LoginOwners:     []int{os.Geteuid()},
-		ClaudeSigner:    f.claude,
 		Accounts:        f.accounts,
 		// The class a Bot's home is made from, which the fixture's own provider holds (MEM-1).
 		WorkspaceProviders: map[string]map[string]string{"container": {"claude-code": fixtureImage}},
@@ -133,6 +129,15 @@ func (f *fixturePlace) start(ctx context.Context) error {
 	}
 	svc.SetHost(v1alpha1.HostRunning, newFixtureInstance(), "")
 	svc.SetWorkspaceSigner(f.signer)
+	if f.guard != nil {
+		_ = f.guard.Close()
+	}
+	if f.guard, err = daemon.NewLoginGuard(daemon.LoginGuardOptions{
+		StateDir: filepath.Join(f.dir, "state"), Engine: f.engine, Held: func(string, string) string { return "" }, Now: f.now, Logger: f.logger,
+	}); err != nil {
+		return err
+	}
+	svc.SetLoginFolders(&daemon.WorkspaceProvider{Guard: f.guard})
 	runCtx, stopRun := context.WithCancel(ctx)
 	go svc.Run(runCtx)
 	f.mu.Lock()

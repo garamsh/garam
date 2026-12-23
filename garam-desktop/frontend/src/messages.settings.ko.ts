@@ -44,7 +44,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.changeOptions": "모델과 한도 변경",
   "secrets.editOptions": "모델·한도 편집",
   "secrets.optionsFailed": "모델과 한도를 바꾸지 못했습니다: {reason}",
-  "secrets.limitsNote": "한도는 격리된 봇에만 적용됩니다.",
   "secrets.usage": "{bot}의 모델 사용량",
   "secrets.usageLine":
     "요청 {requests}개, 입력 토큰 {input}개, 출력 토큰 {output}개, 거절 {refused}개 ({since}부터)",
@@ -230,7 +229,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.daemonOlder":
     "이 PC의 garam 봇 서비스가 너무 오래되어 봇을 Claude에 로그인시킬 수 없습니다. 업데이트한 뒤 다시 와 주세요.",
   "claude.none":
-    "이 PC의 garam 봇 서비스에서는 여기서 로그인할 수 없습니다. 터미널에서 `claude auth login`을 실행한 뒤 서비스를 다시 시작하세요.",
+    "지금 이 PC의 garam 봇 서비스로는 로그인할 수 없습니다. 서비스를 업데이트한 뒤 설정의 AI 계정에서 로그인하세요.",
   "claude.forbidden":
     "봇의 Claude 로그인은 이 PC에서 garam 봇 서비스를 실행하는 계정만 할 수 있습니다.",
   "claude.busy": "다른 로그인이 진행 중입니다. 먼저 끝내거나 취소해 주세요.",
@@ -257,6 +256,10 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.sessionStarting": "로그인을 시작하는 중…",
   "claude.verifying": "Claude에서 코드를 확인하는 중…",
   "claude.failed": "로그인에 실패했습니다. 다시 시작해 주세요.",
+  "claude.codeRefused":
+    "Claude에서 해당 코드를 받지 않았습니다. 다시 로그인해 새 코드를 붙여넣어 주세요.",
+  "claude.timedOut":
+    "로그인이 제시간에 끝나지 않았습니다. 다시 로그인해 주세요.",
   "claude.cancelled": "로그인이 취소되었습니다.",
   "claude.expiredSession":
     "로그인이 만료되었습니다. 10분 안에 코드가 오지 않았습니다.",
@@ -310,6 +313,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
     "엔진을 변경하면 이 작업이 끝나기를 기다린 뒤 봇이 다시 시작됩니다.",
   "engine.askRestarts": "엔진을 변경하면 봇이 다시 시작됩니다.",
   "engine.signInFirst": "먼저 봇 화면에서 {engine}에 로그인해 주세요.",
+  "engine.signInSettings":
+    "먼저 설정의 AI 계정에서 {engine}에 로그인해 주세요.",
   "engine.signInWith": "먼저 이 PC에서",
   "engine.onThisPc": "로 로그인해 주세요.",
   "workspace.hostSandbox": "OS 샌드박스",

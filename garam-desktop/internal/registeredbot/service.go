@@ -41,6 +41,9 @@ type Service interface {
 	// Deliver is the carrier: the organization's mail to each active
 	// registered bot's inbox, and the bot's replies back, as the bot. A registration that fails does not stop the others.
 	Deliver(ctx context.Context) error
+	// Remote answers the id the organization knows message by, mail that
+	// was brought to bot. It is ErrUnknown of any other.
+	Remote(ctx context.Context, bot, message string) (string, error)
 	// Present is the heartbeat: it says to each organization that each
 	// active registered bot is online while this PC runs it, so the organization's People shows the bot's
 	// dot (ADR-0279). Nothing says offline when the PC closes: a report

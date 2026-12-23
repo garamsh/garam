@@ -99,7 +99,7 @@ func TestEngines_NamesTheOwnerHoweverLongTheProviderTakesAndAsksNoModel(t *testi
 			p.SetSlow(slow)
 			owner, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, false)
 			require.NoError(t, err)
-			assert.Equal(t, "fake@example.invalid\x00o", owner)
+			assert.Equal(t, daemon.LoginOwner{ID: "fake@example.invalid\x00o", Email: "fake@example.invalid"}, owner)
 			assert.Zero(t, p.ModelCalls())
 		})
 	}
@@ -130,22 +130,36 @@ func TestEngines_AQuestionBesideRunsThatRenewSendsNoToken(t *testing.T) {
 	assert.Zero(t, refused)
 }
 
-// TestEngines_AQuestionEndsOnceTheLoginItRenewsIsKept has the login end once the first of its commands
-// was answered, so that the session beside it renews, for longer than the question asks on. Claude Code
-// (2.1.354) that is ended meanwhile waits two seconds and loses the renewed login.
-func TestEngines_AQuestionEndsOnceTheLoginItRenewsIsKept(t *testing.T) {
+// TestEngines_AQuestionKeepsTheLoginItRenewsHoweverLongTheProviderTakes has a provider take almost as long
+// to renew the login as Claude Code (2.1.354) waits, half a minute, and then its time to name the owner.
+func TestEngines_AQuestionKeepsTheLoginItRenewsHoweverLongTheProviderTakes(t *testing.T) {
 	t.Parallel()
 	p := hostworkspace.NewEnginePlace(t, hostworkspace.ClaudeHarness)
 	p.PutLogin(t, hostworkspace.Tokens{})
-	p.SetRenews(16 * time.Second)
-	ended := make(chan int, 1)
-	p.OnNamed(func() { ended <- p.EndLogin(t) })
-	_, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, true)
-	require.NotErrorIs(t, err, daemon.ErrSignedOut)
+	before := p.EndLogin(t)
+	p.SetRenews(28 * time.Second)
+	p.SetSlow(5 * time.Second)
+	of, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, true)
+	require.NoError(t, err)
+	assert.NotEmpty(t, of)
 	renewed, refused, kept := p.Renewals(t)
-	assert.Equal(t, <-ended+1, renewed)
+	assert.Equal(t, before+1, renewed)
 	assert.Zero(t, refused)
 	assert.True(t, kept)
+}
+
+// TestEngines_AQuestionWaitsForNoLockThatWasLeftBehind has a lock of a renewal in the login's folder that
+// nobody holds, as a workspace that was killed leaves it while another of the account goes on.
+func TestEngines_AQuestionWaitsForNoLockThatWasLeftBehind(t *testing.T) {
+	t.Parallel()
+	p := hostworkspace.NewEnginePlace(t, hostworkspace.ClaudeHarness)
+	p.PutLogin(t, hostworkspace.Tokens{})
+	p.Start(t, "beside")
+	p.LeaveLock(t, time.Now().Add(-13*time.Second))
+	began := time.Now()
+	_, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, true)
+	require.NoError(t, err)
+	assert.Less(t, time.Since(began), 30*time.Second)
 }
 
 // TestEngines_TheGuardsQuestionLosesNoRenewalOfTheRunsBesideIt has the access token of a login end, and

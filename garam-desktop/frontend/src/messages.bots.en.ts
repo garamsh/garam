@@ -133,6 +133,8 @@ export const botsEn = {
   "blocker.HarnessMismatch": "Its agent does not match its setup",
   "blocker.AdapterUnavailable": "Its agent is not available",
   "blocker.AuthExhausted": "No AI account is ready",
+  "blocker.EngineOutdated":
+    "Claude Code on this PC is too old. Update it to use this bot.",
   "blocker.Queued": "Waiting: the cluster has reached its workspace limit",
   "blocker.QueuedAt":
     "Waiting in its cluster's queue for a machine: number {position} of {waiting}",

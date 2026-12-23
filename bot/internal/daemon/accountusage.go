@@ -36,7 +36,7 @@ func (s *service) usageReported(instance, name, task string, said hosting.Usage)
 		return "", nil
 	}
 	harness := bot.Spec.Agent.Harness
-	if !s.accountEngine(harness) || ran.signIns != s.signInsToLocked(harness, ran.account) {
+	if !s.accountEngine(harness) || ran.signIns != s.guard.signInsTo(harness, ran.account) {
 		return "", nil
 	}
 	now := s.clock()

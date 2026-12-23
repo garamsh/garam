@@ -449,12 +449,12 @@ and not in the same place on every surface.
   stores and filters nothing
   (garam-server's `audit.md` §The policy service's record). The CLI
   derives `garam audit-records list` from it.
-- **A team takes mail at its address**, in the contract and not served
-  yet: `sendTeamMail` (`POST /v1/orgs/{org}/groups/{group}/mail`). The
-  contact the team names receives it, else the nearest team's above, else
-  the owners and administrators, and `receivedBy` names the team where
-  the writer may read it. A person who receives has `listMyTeamMail`, `takeTeamMail` and
-  `replyTeamMail`, and reads what teams answered them by
+- **A team takes mail at its address**: `sendTeamMail` (`POST
+  /v1/orgs/{org}/groups/{group}/mail`). The contact the team names
+  receives it, else the nearest team's above, else the owners and
+  administrators, and `receivedBy` names the team where the writer may
+  read it. A person who receives has `listMyTeamMail`, `takeTeamMail`
+  and `replyTeamMail`, and reads what teams answered them by
   `listMyTeamReplies`; a bot has the registered bots' mail routes, where
   such mail carries `team` and is listed where `teamMail` asks for it.
   The first to take a piece holds it. Mail to a team with no contact
@@ -923,6 +923,20 @@ The browser listener's contract is versioned by its paths
   `lib/cowork/task.go`'s and a question's `lib/cowork/question.go`'s;
   a task whose assignee changes takes back every open question
   ([ADR-0380](./adr/0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)).
+- **The seats for members' bots are specified and not served**
+  ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)).
+  The operations tagged `seat` make a seat, ask a member or apply for
+  one, change its terms and end them, and each step names the request
+  and the version its caller read: 409 `bot_seat.changed` where that is
+  over, and `bot_seat.state` where the seat's state allows no such step.
+  Who decides is a person: no bot's token takes one. `listMyBotSeats`
+  says `removed` of a bot that was taken out, and a desktop goes by that
+  word alone. The six operations on a registration are deprecated. They
+  answer 410 `app.update_needed` once the desktop and the console with
+  the seats' screens are out, as ADR-0394 decided for them and not
+  ninety days after. `listBotChats`, `listBotChatMessages` and
+  `readBotChat`, which nothing calls, are deprecated too. A bot on a
+  cluster keeps `postBotChatMessage`, and one in a seat is refused it.
 - **Conversations on a Cowork page are specified and not built**
   ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
   The comment lists answer `threads` with where each one's words stand

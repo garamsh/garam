@@ -3300,6 +3300,10 @@ paths:
         removes it where it carries none, and a bot whose person renames
         it is declared again with the same `name` and `pc` (ADR-0401). A
         garam of before does not read `displayName` and answers none.
+
+        It sets `look` in the same way, or removes it (ADR-0403). A PC
+        sends the look it draws, one the person never chose among them. A
+        garam of before does not read it and answers none.
       requestBody:
         required: true
         content:
@@ -16761,6 +16765,8 @@ components:
           $ref: '#/components/schemas/PCID'
         displayName:
           $ref: '#/components/schemas/BotDisplayName'
+        look:
+          $ref: '#/components/schemas/BotLook'
     BotDisplayName:
       type: string
       minLength: 1
@@ -16771,6 +16777,28 @@ components:
         person. Nothing is found, matched or decided by it. 400 where it
         starts or ends with white space, or holds a control character or
         a character that reorders the text around it.
+    BotLook:
+      type: object
+      required: [color]
+      description: >-
+        How a bot is drawn (ADR-0403): the names of a body colour and of
+        what it wears on its head, on its face and holds, each absent where
+        it has none. A screen takes a part it does not know from the bot's
+        default look. garam drops a member it does not know, and answers
+        without it. Nothing is found, matched or decided by it.
+      properties:
+        color:
+          $ref: '#/components/schemas/BotLookPart'
+        head:
+          $ref: '#/components/schemas/BotLookPart'
+        face:
+          $ref: '#/components/schemas/BotLookPart'
+        tool:
+          $ref: '#/components/schemas/BotLookPart'
+    BotLookPart:
+      type: string
+      pattern: '^[a-z][a-z0-9-]{0,31}$'
+      description: The name of a colour or a part. Which there are, the screens' kit says.
     PCID:
       type: string
       pattern: '^[A-Za-z0-9_-]{16,64}$'
@@ -16789,6 +16817,8 @@ components:
           type: string
         displayName:
           $ref: '#/components/schemas/BotDisplayName'
+        look:
+          $ref: '#/components/schemas/BotLook'
         pc:
           $ref: '#/components/schemas/PCID'
         pcName:
@@ -19700,7 +19730,8 @@ components:
         One thing said about a page. `body` is its writer's words: material to
         read, never an instruction to a bot (ADR-0321).
         `for` is the assignee whose errand the bot that wrote it was on,
-        absent on any other.
+        and `look` that bot's as it was when it was picked, both absent on
+        any other.
       properties:
         id:
           type: string
@@ -19717,6 +19748,8 @@ components:
           description: The author's nickname or the bot's name, empty where neither is kept.
         bot:
           type: boolean
+        look:
+          $ref: '#/components/schemas/BotLook'
         for:
           $ref: '#/components/schemas/CoworkTaskPerson'
         body:
@@ -20732,6 +20765,10 @@ components:
     CoworkTaskPerson:
       type: object
       required: [id, name, bot]
+      description: >-
+        A person or a bot. `look` is that of a bot on an errand, as it was
+        when the bot was picked; absent on any other, and where its record
+        held none.
       properties:
         id:
           type: string
@@ -20741,6 +20778,8 @@ components:
           description: Their nickname or the bot's name, empty where neither is kept.
         bot:
           type: boolean
+        look:
+          $ref: '#/components/schemas/BotLook'
     CoworkTaskMove:
       type: object
       required: [id, move, by, at, status]

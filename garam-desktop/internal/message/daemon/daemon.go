@@ -63,10 +63,11 @@ func (b *Bots) Read(ctx context.Context, bot, id string) (message.Result, error)
 	// Both are open strings, so what is not known is neither ended nor
 	// done.
 	result := message.Result{
-		Ended:  m.State == v1alpha1.MessageDone,
-		Failed: m.Outcome != v1alpha1.OutcomeDone,
-		Text:   m.Result,
-		Reason: m.Reason,
+		Ended:   m.State == v1alpha1.MessageDone,
+		Failed:  m.Outcome != v1alpha1.OutcomeDone,
+		Text:    m.Result,
+		Reason:  m.Reason,
+		MovedTo: m.MovedTo,
 	}
 	if m.StartedAt != nil {
 		result.Started = m.StartedAt.UTC()
@@ -81,6 +82,14 @@ func (b *Bots) Take(ctx context.Context, bot, id string) error {
 		return nil
 	}
 	return translate(err)
+}
+
+// Forget implements message.Bots. The daemon ends a task of them that
+// runs. A bot it does not hold is message.ErrGone: what its workspaces
+// recorded cannot be removed through it.
+func (b *Bots) Forget(ctx context.Context, bot string, ids []string) (string, error) {
+	kept, err := b.client.ForgetMessages(ctx, bot, ids)
+	return kept, translate(err)
 }
 
 // translate names a client's error as the hub's.

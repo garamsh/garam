@@ -186,6 +186,7 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Retry" }
         "503": { $ref: "#/components/responses/Retry" }
   /hosting/v1alpha1/bots/{name}/messages/{message}/files:
@@ -358,7 +359,7 @@ components:
         title: { type: string }
     Code:
       type: string
-      enum: [invalid, invalid_credential, invalid_dpop_proof, invalid_key, unknown_host, unknown_bot, no_home, not_found, temporarily_unavailable]
+      enum: [invalid, invalid_credential, invalid_dpop_proof, invalid_key, unknown_host, unknown_bot, no_home, message_done, not_found, temporarily_unavailable]
       description: Names a refusal. A client keeps a code it does not know as the string it is and acts on the status.
     ErrorBody:
       type: object

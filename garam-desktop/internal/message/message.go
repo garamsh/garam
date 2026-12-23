@@ -224,6 +224,8 @@ type Task struct {
 	Started bool
 	// Reason is the Result's, as the hub last kept it.
 	Reason string
+	// MovedTo is the Result's, as the hub last kept it.
+	MovedTo string
 }
 
 // Entry is one message of a conversation.
@@ -236,6 +238,10 @@ type Entry struct {
 	// daemon, ReasonSignInNeeded or ReasonSignInLost among them. A
 	// reader takes one it does not know for none.
 	Reason string `json:"reason,omitempty"`
+	// MovedTo is the engine account the bot went on to by itself at a
+	// usage limit or its end, first with this message, and empty where
+	// it did not.
+	MovedTo string `json:"movedTo,omitempty"`
 }
 
 // The reasons of a task that this hub knows, as the bot's daemon names
@@ -325,6 +331,9 @@ type Conversation struct {
 	With   string  `json:"with"`
 	Last   Message `json:"last"`
 	Unread int     `json:"unread"`
+	// Name is the name the owner gave the chat, empty for none.
+	Name     string `json:"name"`
+	Archived bool   `json:"archived"`
 }
 
 // Result is how the daemon says a task stands.
@@ -338,6 +347,9 @@ type Result struct {
 	// Reason is why the task waits or failed, in the daemon's word, and
 	// empty where it says none.
 	Reason string
+	// MovedTo is the name of the engine account the bot had gone on to by
+	// itself, first with this task, and empty where it had not.
+	MovedTo string
 }
 
 var (

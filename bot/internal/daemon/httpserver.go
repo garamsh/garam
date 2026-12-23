@@ -54,6 +54,7 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: h.getMessage, http.MethodPut: h.putMessage, http.MethodDelete: h.deleteMessage,
 	})
+	route(p+"/objects/Bot/{name}/forget-messages", map[string]http.HandlerFunc{http.MethodPost: h.forgetMessages})
 	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.editMemory)})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.forgetMemory)})
@@ -91,6 +92,10 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/accounts/{harness}/changes", map[string]http.HandlerFunc{http.MethodGet: h.ownerOnly(owners, h.listLoginChanges)})
 	route(p+"/accounts/{harness}/records", map[string]http.HandlerFunc{http.MethodGet: h.ownerOnly(owners, h.listLeftRecords)})
 	route(p+"/accounts/{harness}/order", map[string]http.HandlerFunc{http.MethodPut: h.ownerOnly(owners, h.putAccountOrder)})
+	route(p+"/accounts/{harness}/in-use", map[string]http.HandlerFunc{http.MethodPut: h.ownerOnly(owners, h.putAccountInUse)})
+	route(p+"/account-switching", map[string]http.HandlerFunc{
+		http.MethodGet: h.ownerOnly(owners, h.getAccountSwitching), http.MethodPut: h.ownerOnly(owners, h.putAccountSwitching),
+	})
 	route(p+"/accounts/{harness}/{id}", map[string]http.HandlerFunc{
 		http.MethodPut: h.ownerOnly(owners, h.putAccountLabel), http.MethodDelete: h.ownerOnly(owners, h.deleteAccount),
 	})
@@ -146,6 +151,8 @@ type handler struct {
 	log    *slog.Logger
 	// memory serves the Bots' memory, nil where the daemon links no workspace provider.
 	memory Memory
+	// records removes what the Bots' workspaces keep of a task, nil where there is no workspace.
+	records RunRecords
 	// screens holds the Bots' screen targets, nil where the daemon runs none.
 	screens *ScreenHub
 }
@@ -430,12 +437,16 @@ func (h *handler) putMessage(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusCreated, message)
 }
 
-// getMessage answers one message and its task's end (MSG-3).
+// getMessage answers one message and its task's end (MSG-3). The account it moved to may be named by its
+// owner's email, which the place's owners alone are answered (MSG-13).
 func (h *handler) getMessage(w http.ResponseWriter, r *http.Request) {
 	message, err := h.svc.Message(r.PathValue("name"), r.PathValue("id"))
 	if err != nil {
 		h.fail(w, r, err)
 		return
+	}
+	if !v1alpha1.Admitted(r.Context(), h.owners) {
+		message.MovedTo = ""
 	}
 	answer(w, http.StatusOK, message)
 }
@@ -444,6 +455,54 @@ func (h *handler) getMessage(w http.ResponseWriter, r *http.Request) {
 func (h *handler) deleteMessage(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.TakeMessage(r.PathValue("name"), r.PathValue("id")); err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// forgetMessages removes what the daemon and the Bot's workspaces keep of messages and their tasks
+// (MSG-13). The messages are ended first, so that no task of one begins while their records go, and
+// the records of all go in one pass over the Bot's folders.
+func (h *handler) forgetMessages(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	var request v1alpha1.ForgetMessages
+	if err := decode(r, &request); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if len(request.IDs) == 0 || len(request.IDs) > v1alpha1.MaxForgotten {
+		h.fail(w, r, fmt.Errorf("%w: ids takes 1 to %d message identifiers", ErrInvalidRequest, v1alpha1.MaxForgotten))
+		return
+	}
+	// No task begins while the records go, so that stopping a workspace for them cuts none that
+	// began after the Bot was seen idle.
+	release := h.svc.HoldTasks(name)
+	defer release()
+	runs, mayRun, err := h.svc.EndForgottenMessages(name, request.IDs)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	kept := ""
+	if len(runs) > 0 {
+		if h.records == nil {
+			h.fail(w, r, fmt.Errorf("%w: this place removes no task's records", ErrNotKept))
+			return
+		}
+		if kept, err = h.records.Forget(r.Context(), name, runs, mayRun); err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		for _, id := range request.IDs {
+			// A message never given, or taken before, is held no longer.
+			if err := h.svc.TakeMessage(name, id); err != nil && !errors.Is(err, ErrNotFound) {
+				h.fail(w, r, err)
+				return
+			}
+		}
+	}
+	if kept != "" {
+		answer(w, http.StatusOK, v1alpha1.MessageForgotten{KeptBy: kept})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -667,6 +726,43 @@ func (h *handler) putAccountOrder(w http.ResponseWriter, r *http.Request) {
 	h.listAccounts(w, r)
 }
 
+// putAccountInUse has the harness's Bots run on an account (ACCT-10).
+func (h *handler) putAccountInUse(w http.ResponseWriter, r *http.Request) {
+	var body v1alpha1.AccountInUse
+	if err := decode(r, &body); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if err := h.svc.UseAccount(r.PathValue("harness"), body.Account); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.listAccounts(w, r)
+}
+
+func (h *handler) getAccountSwitching(w http.ResponseWriter, _ *http.Request) {
+	answer(w, http.StatusOK, v1alpha1.AccountSwitching{Auto: h.svc.AccountAuto()})
+}
+
+// putAccountSwitching sets whether a Bot goes on with another account at a usage limit (ACCT-11).
+func (h *handler) putAccountSwitching(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Auto *bool `json:"auto"`
+	}
+	err := decode(r, &body)
+	if err == nil && body.Auto == nil {
+		err = fmt.Errorf("%w: auto is required", ErrInvalidRequest)
+	}
+	if err == nil {
+		err = h.svc.SetAccountAuto(*body.Auto)
+	}
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.getAccountSwitching(w, r)
+}
+
 // putAccountLabel renames an account (ACCT-3).
 func (h *handler) putAccountLabel(w http.ResponseWriter, r *http.Request) {
 	var body v1alpha1.AccountLabel
@@ -752,6 +848,9 @@ type HandlerOption func(*handler)
 
 // WithMemory serves the Bots' memory through m (MEM-1). Without it no Bot has a home to read.
 func WithMemory(m Memory) HandlerOption { return func(h *handler) { h.memory = m } }
+
+// WithRunRecords removes the records of a forgotten message's task through r (MSG-13).
+func WithRunRecords(r RunRecords) HandlerOption { return func(h *handler) { h.records = r } }
 
 // memoryOwner serves a memory route to the uids that name the place owner alone (MEM-4).
 func (h *handler) memoryOwner(owners []int, next http.HandlerFunc) http.HandlerFunc {

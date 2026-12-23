@@ -751,3 +751,69 @@ test("starts again a workspace stopped for a full disk, as for its network use",
 
   expect(startWorkspace).toHaveBeenCalledWith("acme", "d-7");
 });
+
+test("deletes the bot's chat with it unless unticked", async () => {
+  const core = fake(busy);
+  const deleteChat = vi.fn(async () => ({ keptBy: "", botRemoved: false }));
+  const setChat = vi.fn(async () => {});
+  await openBot({ ...core, deleteChat, setChat });
+  await choose("Delete…");
+
+  expect(
+    screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Delete the chat too",
+    }).checked,
+  ).toBe(true);
+  await press("Delete");
+
+  expect(deleteChat).toHaveBeenCalledWith("reviewer");
+  expect(setChat).not.toHaveBeenCalled();
+  expect(core.deleteBot).toHaveBeenCalledTimes(1);
+});
+
+test("says where the engine keeps a record of the chat deleted with the bot", async () => {
+  const core = fake(busy);
+  await openBot({
+    ...core,
+    deleteChat: async () => ({ keptBy: "codex", botRemoved: false }),
+  });
+  await choose("Delete…");
+  await press("Delete");
+
+  await screen.findByText(/codex still keeps its record/);
+});
+
+test("says what stayed once the delete dialog is gone, however often it was asked", async () => {
+  const core = fake(busy);
+  core.deleteBot.mockRejectedValueOnce(new Error("the daemon does not answer"));
+  const deleteChat = vi
+    .fn()
+    .mockResolvedValueOnce({ keptBy: "codex", botRemoved: false })
+    .mockResolvedValue({ keptBy: "", botRemoved: false });
+  await openBot({ ...core, deleteChat });
+  await choose("Delete…");
+  await press("Delete");
+  await screen.findByText(/the daemon does not answer/);
+  expect(screen.queryByText(/codex still keeps its record/)).toBeNull();
+
+  await press("Delete");
+
+  await screen.findByText(/codex still keeps its record/);
+  expect(deleteChat).toHaveBeenCalledTimes(2);
+});
+
+test("archives the chat of a deleted bot where it is kept", async () => {
+  const core = fake(busy);
+  const deleteChat = vi.fn(async () => ({ keptBy: "", botRemoved: false }));
+  const setChat = vi.fn(async () => {});
+  await openBot({ ...core, deleteChat, setChat });
+  await choose("Delete…");
+
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: "Delete the chat too" }),
+  );
+  await press("Delete");
+
+  expect(setChat).toHaveBeenCalledWith("reviewer", { archived: true });
+  expect(deleteChat).not.toHaveBeenCalled();
+});

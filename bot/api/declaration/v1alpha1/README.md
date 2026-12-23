@@ -148,7 +148,7 @@ A service is reached by the bot's workspace directly, with the service's own cli
 
 `spec.agent.accounts` and `spec.agent.paidKeys` choose which of the place's AI accounts a Bot's harness uses (ADR 0070). Release 0.8.0.
 
-- **ACCT-1.** `accounts` lists, in order, the ids of the place's accounts for the harness (at most 16, each a DNS label). Empty or absent means every account of the place, in the place's order. A reader that keeps accounts MUST use the first account in that order that is usable, MUST NOT use one that is not listed, and ignores a listed id the place does not hold. The declaration carries ids and never a credential.
+- **ACCT-1.** `accounts` lists, in order, the ids of the place's accounts for the harness (at most 16, each a DNS label). Empty or absent means every account of the place, in the place's order. A reader that keeps accounts MUST NOT use one that is not listed. A place of interface 12's release 0.34.0 or later MUST use the account the place has in use (ACCT-10 there) where the list is empty or names it, in any place of it, and else the first listed account the place holds; where that one rests at a usage limit it goes on with the next only where the place's person allows it (ACCT-11). An earlier one used the first in that order that was usable. A reader ignores a listed id the place does not hold. The declaration carries ids and never a credential.
 - **ACCT-2.** `paidKeys` is false when absent. A reader MUST NOT use an account that is a paid API key for a Bot whose `paidKeys` is not true, whatever its list names.
 - **ACCT-3.** A reader that keeps no accounts for the harness ignores both fields.
 

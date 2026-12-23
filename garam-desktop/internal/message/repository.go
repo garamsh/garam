@@ -44,6 +44,19 @@ type Repository interface {
 	Read(ctx context.Context, recipient, id string) (bool, error)
 	// ReadChat marks read what sender chatted to recipient.
 	ReadChat(ctx context.Context, recipient, sender string) error
+	// SetChat keeps what the owner changes of the chat with.
+	SetChat(ctx context.Context, with string, change ChatChange) error
+	// ChatMessages answers the messages of the chat between a and b, in
+	// order, held and refused ones among them.
+	ChatMessages(ctx context.Context, a, b string) ([]ChatMessage, error)
+	// EndChatTasks ends the tasks of the messages ids that were not given.
+	EndChatTasks(ctx context.Context, ids []string) error
+	// DeleteMessages deletes the messages ids with their files, tasks and
+	// tool uses, in one step.
+	DeleteMessages(ctx context.Context, ids []string) error
+	// ForgetChat drops the settings of the chat with, where nothing is
+	// left of it.
+	ForgetChat(ctx context.Context, with string) error
 	// Held answers the held messages, in order.
 	Held(ctx context.Context) ([]Message, error)
 	// Release sends the held message id, which wakes nobody. It reports
@@ -98,6 +111,9 @@ type Repository interface {
 	// Reason keeps why the task id waits, empty for one that waits for
 	// nothing the daemon names.
 	Reason(ctx context.Context, id, reason string) error
+	// Moved keeps the engine account the bot had gone on to by itself
+	// when it handled the task id.
+	Moved(ctx context.Context, id, account string) error
 	// Finish ends the task id in state for reason and keeps reply, where there is
 	// one, in one step. It reports false, and keeps nothing, for a task
 	// that had ended.

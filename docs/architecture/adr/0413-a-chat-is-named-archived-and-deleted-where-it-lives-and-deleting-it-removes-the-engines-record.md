@@ -105,3 +105,14 @@ answer keeps the words from coming back.
 - A chat between two members, kept from before chats were between a
   person and a bot, can be archived and named but not deleted: its words
   are the other's too.
+
+## Errata
+
+- 2026-12-23: decision 9 says the desktop keeps the deletion pending
+  where the workspace cannot be reached. Nothing is kept pending: the
+  deletion answers a failure, the words and files stay, and the person
+  deletes again, as decision 4 has it.
+- 2026-12-23: decision 9 says the daemon forgets one message's run at a
+  time. Interface 12's operation takes a chat's messages together.
+- 2026-12-23: the line under the title names garam-server's part its
+  ADR-0412. It is garam-server's ADR-0413.

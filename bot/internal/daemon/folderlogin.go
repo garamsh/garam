@@ -8,6 +8,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -58,6 +59,7 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 		s.dropEmails(harness, guard)
 		s.matchGuard(harness, guard)
 		s.dropUnfinished(harness, guard)
+		s.settleInUse(harness, guard)
 		s.refreshFolderLogin(harness)
 		guard.lookFit(harness)
 		list, err := s.opts.Accounts.List(harness)
@@ -162,25 +164,50 @@ func (s *service) signedIn(harness, account string, guard *LoginGuard) error {
 	if err := guard.listed(harness, account); err != nil {
 		return errors.New("the account's sign-in could not be noted")
 	}
+	s.settleInUse(harness, guard)
 
 	return nil
 }
 
+// settleInUse has the first account that was signed in to be the one in use, where the person chose none:
+// the engine's own, which every place has, may never be.
+func (s *service) settleInUse(harness string, guard *LoginGuard) {
+	list, err := s.opts.Accounts.List(harness)
+	var signedIn []string
+	for _, a := range list {
+		if guard.SignedInOnce(harness, a.ID) {
+			signedIn = append(signedIn, a.ID)
+		}
+	}
+	if err := errors.Join(err, s.opts.Accounts.Settle(harness, signedIn)); err != nil {
+		s.log.Warn("the account in use was not kept", "harness", harness, "error", err)
+	}
+}
+
 // heldBackLocked answers the account whose refused login the Bot waits for a sign-in to rather than run
-// on the next, and none where it waits for none: it ran there and may have been what changed the
-// login, or the account is the first in its order that does not rest. s.mu is held.
+// on another, and none where it waits for none: it is the account the Bot runs on but for a usage limit, or
+// the Bot ran there and may have been what changed the login, though it is to run on another account since.
+// It waits for none the person had the Bots leave (accounts.Store.Use), and passes over one it never ran on.
+// s.mu is held.
 func (s *service) heldBackLocked(bot *declaration.Bot, order []accounts.Account) string {
 	if s.guard == nil {
 		return ""
 	}
 	refused := s.guard.Refused(bot.Spec.Agent.Harness)
-	first := true
-	for _, a := range order {
-		bots, ok := refused[a.ID]
-		if ok && (first || s.using[bot.Name] == a.ID || slices.Contains(bots, bot.Name)) {
+	if len(order) > 0 {
+		if _, ok := refused[order[0].ID]; ok {
+			return order[0].ID
+		}
+	}
+	reach, err := s.opts.Accounts.Reach(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts)
+	if err != nil {
+		s.log.Warn("the accounts of an engine could not be read", "harness", bot.Spec.Agent.Harness, "error", err)
+		return ""
+	}
+	for _, a := range reach {
+		if bots, ok := refused[a.ID]; ok && (s.using[bot.Name] == a.ID || slices.Contains(bots, bot.Name)) {
 			return a.ID
 		}
-		first = first && a.State != accounts.StateReady
 	}
 
 	return ""
@@ -252,10 +279,32 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 		return "the bot's account changed meanwhile"
 	}
 	if ran, ok := s.ranOn[name]; ok {
+		if err := s.opts.Accounts.Back(harness, account, bot.Spec.Agent.Accounts); err != nil {
+			s.log.Warn("that a Bot runs on an account again was not kept", "bot", name, "account", account, "error", err)
+		}
 		s.ranOn[name] = taskAccount{task: ran.task, account: account, model: taskModel(bot), signIns: signIns, letRun: true}
+		s.runsOnLocked(bot, account)
 	}
 
 	return ""
+}
+
+// runsOnLocked notes with the Bot's message in hand which account it runs on. s.mu is held.
+func (s *service) runsOnLocked(decl *declaration.Bot, account string) {
+	id := s.activity[decl.Name].message()
+	if !bot.ValidTaskID(id) {
+		return
+	}
+	home, err := s.opts.Accounts.Home(decl.Spec.Agent.Harness, decl.Spec.Agent.Accounts)
+	if err == nil {
+		var records *bot.MessageRecords
+		if records, err = s.recordsLocked(decl.Name); err == nil {
+			err = records.RunsOn(id, account, home, s.opts.Accounts.Auto())
+		}
+	}
+	if err != nil {
+		s.log.Warn("the account a message runs on was not noted", "bot", decl.Name, "message", id, "error", err)
+	}
 }
 
 // loginWaits answers why the Bot does not run on the account: its provider refused the login, or the
@@ -282,31 +331,33 @@ func (s *service) loginWaits(ctx context.Context, name, account string) (why str
 		return why, login
 	}
 
-	return s.restWaits(name, account), false
+	return s.otherWaits(name, account), false
 }
 
-// restWaits answers why the Bot does not run on the account though the login is good: the account rests.
-// A Bot that waited there for the engine's answer has moved on before. It is moved to the next account,
-// where it has one.
-func (s *service) restWaits(name, account string) string {
+// otherWaits answers why the Bot does not run on the account though the login is good: it is to run on
+// another now, since this one rests, the person chose another, or the rest of the one it left ended. It is
+// moved there, where it can run on one.
+func (s *service) otherWaits(name, account string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	bot, ok := s.botLocked(name)
 	if !ok {
 		return ""
 	}
-	list, err := s.opts.Accounts.List(bot.Spec.Agent.Harness)
-	if err != nil {
+	choice, err := s.accountChoiceLocked(bot)
+	switch {
+	case err != nil:
 		return "the accounts of the engine cannot be read"
-	}
-	if !slices.ContainsFunc(list, func(a accounts.Account) bool {
-		return a.ID == account && a.For(taskModel(bot)).State == accounts.StateResting
-	}) {
+	case choice.ID == account, choice.ID == "" && s.goesOnLocked(bot):
 		return ""
+	case choice.ID != "":
+		s.moveBotLocked(bot)
+		return "the bot goes on with another account"
+	case choice.ResumesAt != nil:
+		return "the account rests"
+	default:
+		return needsSignIn
 	}
-	s.moveBotLocked(bot)
-
-	return "the account rests"
 }
 
 func (s *service) neverSignedIn(harness, account string) bool {

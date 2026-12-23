@@ -696,6 +696,7 @@ func (s *Store) SignedIn(harness, id string) error {
 		m.ModelRests = nil
 		err = s.writeMeta(harness, id, m)
 	}
+	err = errors.Join(err, s.unleaveLocked(harness, id))
 	s.mu.Unlock()
 
 	return errors.Join(err, s.KeepUsage(harness))
@@ -724,8 +725,9 @@ type Choice struct {
 	ResumesAt *time.Time
 }
 
-// Ordered are the accounts of the Bot's own list in its order, or all in the place's order where the
-// list is empty, each as it is to a Bot on the model (For).
+// Ordered are the accounts a Bot runs on, the first that is usable: the one in use, or the first of the
+// Bot's own list where that list has it not (bot ADR 0114), and after it, where Auto is on, the others of
+// the list, or of the place's where it is empty. Each is as it is to a Bot on the model (For).
 func (s *Store) Ordered(harness string, wanted []string, model string) ([]Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -737,19 +739,49 @@ func (s *Store) Ordered(harness string, wanted []string, model string) ([]Accoun
 	return s.orderedLocked(harness, list, wanted, model), nil
 }
 
-func (s *Store) orderedLocked(harness string, list []Account, wanted []string, model string) []Account {
-	list = slices.Clone(list)
-	for i := range list {
-		list[i] = list[i].For(model)
+// Home is the account a Bot runs on where no usage limit is reached, none where it has none.
+func (s *Store) Home(harness string, wanted []string) (string, error) {
+	ordered, err := s.Ordered(harness, wanted, "")
+	if err != nil || len(ordered) == 0 {
+		return "", err
 	}
+
+	return ordered[0].ID, nil
+}
+
+func (s *Store) orderedLocked(harness string, list []Account, wanted []string, model string) []Account {
+	own := s.ownLocked(harness, list, wanted)
+	if len(own) == 0 {
+		return nil
+	}
+	use := s.inUseLocked(harness, list)
+	i := max(0, slices.IndexFunc(own, func(a Account) bool { return a.ID == use.Account }))
+	ordered, left := []Account{own[i].For(model)}, use.leftBy(own)
+	if !s.switchingLocked().Auto {
+		return ordered
+	}
+	for j, a := range own {
+		// A subscription's limit has no Bot spend money, and one whose login was refused was left.
+		if j == i || a.Kind != own[i].Kind || a.State == StateExpired && slices.Contains(left, a.ID) {
+			continue
+		}
+		ordered = append(ordered, a.For(model))
+	}
+
+	return ordered
+}
+
+// ownLocked are the accounts of list a Bot's own list names, in its order, or all where it is empty. s.mu
+// is held.
+func (s *Store) ownLocked(harness string, list []Account, wanted []string) []Account {
 	if len(wanted) == 0 {
-		return list
+		return slices.Clone(list)
 	}
 	byID := map[string]Account{}
 	for _, a := range list {
 		byID[a.ID] = a
 	}
-	var ordered []Account
+	var own []Account
 	for _, id := range wanted {
 		a, ok := byID[id]
 		if !ok {
@@ -757,15 +789,15 @@ func (s *Store) orderedLocked(harness string, list []Account, wanted []string, m
 			a, ok = byID[s.adoptedAs(harness, id)]
 		}
 		if ok {
-			ordered = append(ordered, a)
+			own = append(own, a)
 		}
 	}
 
-	return ordered
+	return own
 }
 
-// Choose answers the account a Bot uses: the first account that is ready in the order of the Bot's
-// own list, or in the place's order where the list is empty. An account of a kind apiKey is used only
+// Choose answers the account a Bot uses: the first of Ordered that is ready, and none
+// where the first needs a sign-in. An account of a kind apiKey is used only
 // where paidKeys is true. A listed account that does not exist is skipped. model is the one the Bot's tasks
 // run on, for which an account may rest that is ready for others.
 func (s *Store) Choose(harness string, wanted []string, paidKeys bool, model string) (Choice, error) {
@@ -776,7 +808,11 @@ func (s *Store) Choose(harness string, wanted []string, paidKeys bool, model str
 		return Choice{}, err
 	}
 	var out Choice
-	for _, a := range s.orderedLocked(harness, list, wanted, model) {
+	for i, a := range s.orderedLocked(harness, list, wanted, model) {
+		if i == 0 && a.State == StateExpired {
+			// A limit alone has a Bot go on with another account.
+			break
+		}
 		switch {
 		case a.Kind == KindAPIKey && !paidKeys, a.State == StateExpired:
 		case a.State == StateReady:

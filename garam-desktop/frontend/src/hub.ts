@@ -54,6 +54,7 @@ export type Upload = message.Upload;
 // One message as the hub keeps it.
 export type Sent = message.Message;
 export type Conversation = message.Conversation;
+export type ChatChange = message.ChatChange;
 export type Mail = message.Mail;
 // What a bot asks the owner to grant it.
 export type GrantRequest = message.Request;
@@ -119,6 +120,13 @@ export const hubCore = {
   // Every chat the participant takes part in, the latest first.
   conversations: async (participant: string) =>
     (await MessageService.Conversations(participant)) ?? [],
+  // Names or archives the owner's chat with a bot.
+  setChat: async (bot: string, change: ChatChange) => {
+    await MessageService.SetChat(bot, change);
+  },
+  // Deletes the owner's chat with a bot: the words, their files and the
+  // engine's records, but for what the answer says is kept.
+  deleteChat: async (bot: string) => await MessageService.DeleteChat(bot),
   // The owner's chats in every organization of orgs, or of org alone
   // as "Try again" on it asks, and how reading each went (ADR-0398).
   orgChats: async (orgs: string[]) =>

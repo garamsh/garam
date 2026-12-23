@@ -1,6 +1,7 @@
 package message_test
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -41,8 +42,15 @@ type hub struct {
 	lost int
 	// reason is why the daemon says every task waits or failed.
 	reason string
+	// movedTo is the account the daemon says every task moved to.
+	movedTo string
 	// inputs is what each task was given, by its identifier.
 	inputs sync.Map
+	// unforgetting fails every forget, and keptBy is the engine that keeps a record.
+	unforgetting error
+	keptBy       string
+	// forgetting runs while the daemon is asked to forget.
+	forgetting func()
 	// old makes the daemon one that takes no files.
 	old bool
 	// carried is the files each task was given, by its identifier.
@@ -81,7 +89,7 @@ func (h *hub) Fits(content string) bool {
 
 func (h *hub) Read(ctx context.Context, bot, id string) (message.Result, error) {
 	result, err := daemon.New(place.New(nil)).Read(ctx, bot, id)
-	result.Reason = h.reason
+	result.Reason, result.MovedTo = h.reason, h.movedTo
 	return result, err
 }
 
@@ -266,6 +274,29 @@ func (h *hub) why(t *testing.T) (message.TaskState, string, int) {
 	require.NoError(t, err)
 	require.NotEmpty(t, all)
 	return all[0].Task, all[0].Reason, len(all)
+}
+
+func TestDeliver_KeepsTheAccountTheBotWentOnToWithTheMessage(t *testing.T) {
+	h := newHub(t)
+	moved := func() string {
+		all, err := h.Conversation(t.Context(), participant.OwnerID, "mira")
+		require.NoError(t, err)
+		return all[0].MovedTo
+	}
+	m := h.send(t, "one")
+	h.deliver(t)
+	h.deliver(t)
+	assert.Empty(t, moved())
+	h.movedTo = "team@example.com"
+	h.deliver(t)
+	assert.Equal(t, "team@example.com", moved())
+
+	h.movedTo = "sam@example.com"
+	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeDone, "hi"))
+	h.deliver(t)
+	h.close()
+	h.start(t)
+	assert.Equal(t, "sam@example.com", moved(), "the last it went on to")
 }
 
 func TestDeliver_KeepsWhyATaskWaitsAndWhyItFailed(t *testing.T) {
@@ -460,4 +491,17 @@ func TestDeliver_TellsATaskWhoSentItTheOwnerOrABot(t *testing.T) {
 	fromBot, ok := h.inputs.Load(asked.ID)
 	require.True(t, ok)
 	assert.Equal(t, "From: mira (a bot)\n\nwhat is it", fromBot)
+}
+
+// Forget forgets through the daemon, and fails or names a keeping engine
+// where a test says so.
+func (h *hub) Forget(ctx context.Context, bot string, ids []string) (string, error) {
+	if h.forgetting != nil {
+		h.forgetting()
+	}
+	if h.unforgetting != nil {
+		return "", h.unforgetting
+	}
+	kept, err := daemon.New(place.New(nil)).Forget(ctx, bot, ids)
+	return cmp.Or(kept, h.keptBy), err
 }

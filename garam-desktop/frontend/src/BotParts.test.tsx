@@ -284,14 +284,14 @@ test("deletes after asking, and says an old daemon cannot wait", async () => {
   const remove = vi.fn(async () => false);
   render(<DeleteDialog bot={bot} now={0} remove={remove} close={close} />);
 
-  fireEvent.click(screen.getByRole("button", { name: "Delete ada" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
   expect(remove).toHaveBeenCalled();
   expect((await screen.findByRole("alert")).textContent).toContain("old");
   expect(close).not.toHaveBeenCalled();
 
   remove.mockResolvedValueOnce(true);
-  fireEvent.click(screen.getByRole("button", { name: "Delete ada" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(close).toHaveBeenCalled());
 });
 

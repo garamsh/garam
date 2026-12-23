@@ -1,6 +1,7 @@
 package place_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -30,17 +31,21 @@ func settings(role string) place.Settings {
 	}
 }
 
-// rawBot reads the Bot as the daemon holds it, to see fields a form
-// does not edit.
-func rawBot(t *testing.T, name string) declared.Bot {
-	t.Helper()
+// overSocket calls the daemon by its socket, without the client.
+func overSocket() *http.Client {
 	socket := v1alpha1.SocketPath()
-	client := &http.Client{Transport: &http.Transport{
+	return &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
 		},
 	}}
-	response, err := client.Get("http://daemon" + v1alpha1.Prefix + "/objects/Bot/" + name)
+}
+
+// rawBot reads the Bot as the daemon holds it, to see fields a form
+// does not edit.
+func rawBot(t *testing.T, name string) declared.Bot {
+	t.Helper()
+	response, err := overSocket().Get("http://daemon" + v1alpha1.Prefix + "/objects/Bot/" + name)
 	require.NoError(t, err)
 	defer func() { _ = response.Body.Close() }()
 	body, err := io.ReadAll(response.Body)
@@ -679,4 +684,32 @@ func TestDefinitionApart_ReadsAnEarlierBotsInstructionsAsItsSoulAndTheNote(t *te
 			assert.Equal(t, c.want, c.given.Apart(note))
 		})
 	}
+}
+
+func TestFollowAccountInUse_EmptiesTheBotsOwnListAlone(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+	bot := rawBot(t, "mira")
+	bot.Spec.Agent.Accounts = []string{"second"}
+	raw, err := json.Marshal(bot)
+	require.NoError(t, err)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPut, "http://daemon"+v1alpha1.Prefix+"/objects/Bot/mira", bytes.NewReader(raw))
+	require.NoError(t, err)
+	response, err := overSocket().Do(request)
+	require.NoError(t, err)
+	require.NoError(t, response.Body.Close())
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	kept, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	require.Equal(t, []string{"second"}, kept.Accounts)
+
+	require.NoError(t, client.FollowAccountInUse(t.Context(), "mira"))
+
+	follows, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Empty(t, follows.Accounts)
+	assert.Equal(t, kept.Settings, follows.Settings)
+	assert.False(t, follows.Stopped)
 }

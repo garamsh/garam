@@ -12,6 +12,7 @@ import (
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // reasonAuthExhausted is the reason of a Bot whose engine has no account it can use now: each one
@@ -55,11 +56,15 @@ func (s *service) accountChoiceLocked(bot *declaration.Bot) (accounts.Choice, er
 	if err != nil {
 		return accounts.Choice{}, err
 	}
+	reach, err := s.opts.Accounts.Reach(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts)
+	if err != nil {
+		return accounts.Choice{}, err
+	}
 	if s.heldBackLocked(bot, order) != "" {
 		return accounts.Choice{}, nil
 	}
 	if s.guard != nil {
-		for _, a := range order {
+		for _, a := range reach {
 			// It may be what changed the login, and waits for the answer there.
 			if s.guard.unsure(bot.Spec.Agent.Harness, a.ID, bot.Name) {
 				return accounts.Choice{ID: a.ID}, nil
@@ -92,15 +97,30 @@ func (s *service) EngineAccount(name string) (EngineAccount, error) {
 		if login {
 			s.loginWaiters[name] = true
 		}
-		if guard.goodsOf(harness, account.ID) != goods {
-			// The answer, or a sign-in, came after the wait for it was given up and before the Bot was
-			// noted, so nothing else would wake it.
+		moved := s.movedOnLocked(name, account.ID)
+		if moved {
+			s.loginWaiters[name] = true
+		}
+		if moved || guard.goodsOf(harness, account.ID) != goods {
+			// The answer, a sign-in or a switch came after the account was asked about and before the Bot
+			// was noted, so nothing else would wake it.
 			s.wakeLocked(harness)
 		}
 		return EngineAccount{Message: why}, ErrAuthExhausted
 	}
 
 	return account, nil
+}
+
+// movedOnLocked reports whether the Bot is to run on another account than the one it was given. s.mu is held.
+func (s *service) movedOnLocked(name, account string) bool {
+	bot, ok := s.botLocked(name)
+	if !ok {
+		return false
+	}
+	choice, err := s.accountChoiceLocked(bot)
+
+	return err == nil && choice.ID != "" && choice.ID != account
 }
 
 func (s *service) engineAccount(name string) (EngineAccount, error) {
@@ -367,18 +387,27 @@ func (s *service) markFailureLocked(f accountFailure) bool {
 	return true
 }
 
-// moveBotsLocked has each Bot of the harness that runs on an account that no longer can move to the
-// next account of its list, seeding its running workspaces from it, and writes its condition. s.mu is
-// held.
+// moveBotsLocked has each Bot of the harness move to the account it is to run on now, one with a task that
+// runs after it (ReportTask), and writes its condition. s.mu is held.
 func (s *service) moveBotsLocked(harness string) {
 	for _, o := range s.objects {
 		bot, ok := o.value.(*declaration.Bot)
 		if !ok || bot.Spec.Agent.Harness != harness {
 			continue
 		}
-		s.moveBotLocked(bot)
+		if !s.worksLocked(bot.Name) {
+			s.moveBotLocked(bot)
+		}
 		s.refreshLocked(o)
 	}
+}
+
+// worksLocked reports whether the Bot has a task in hand that runs, or may: one of a message whose host
+// has yet to ask for the login (LoginWaits) does not. s.mu is held.
+func (s *service) worksLocked(name string) bool {
+	a := s.activity[name]
+
+	return a.busy() && (s.guard == nil || s.ranOn[name].letRun || !bot.ValidTaskID(a.message()))
 }
 
 // moveBotLocked moves the Bot that uses an account to the one it is to run on now, where that is
@@ -465,7 +494,11 @@ func (s *service) Accounts(harness string) ([]v1alpha1.Account, error) {
 	if err != nil {
 		return nil, accountError(err)
 	}
-	waiting := s.waitingBots(harness)
+	use, err := store.InUse(harness)
+	if err != nil {
+		return nil, accountError(err)
+	}
+	waiting, bots := s.waitingBots(harness), s.botsByAccount(harness)
 	out := make([]v1alpha1.Account, 0, len(list))
 	for _, a := range list {
 		view := accountView(a)
@@ -473,10 +506,43 @@ func (s *service) Accounts(harness string) ([]v1alpha1.Account, error) {
 			view.State = v1alpha1.AccountMissing
 		}
 		view.SignIn, view.WaitingBots = s.signInOf(harness, a), waiting[a.ID]
+		view.InUse, view.Bots = a.ID == use, bots[a.ID]
 		out = append(out, view)
 	}
 
 	return out, nil
+}
+
+// botsByAccount are the Bots of the harness by the account each one's next task runs on, or waits for
+// (ACCT-10), sorted.
+func (s *service) botsByAccount(harness string) map[string][]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	on := map[string][]string{}
+	for _, o := range s.objects {
+		bot, ok := o.value.(*declaration.Bot)
+		if !ok || bot.Spec.Agent.Harness != harness || !s.usesLoginLocked(bot) {
+			continue
+		}
+		account := s.signInWaitLocked(bot)
+		if choice, err := s.accountChoiceLocked(bot); account == "" && err == nil {
+			account = choice.ID
+		}
+		if account == "" {
+			// It waits for a limit to end: its first account's, where the person looks for it.
+			order, err := s.opts.Accounts.Ordered(harness, bot.Spec.Agent.Accounts, taskModel(bot))
+			if err != nil || len(order) == 0 {
+				continue
+			}
+			account = order[0].ID
+		}
+		on[account] = append(on[account], bot.Name)
+	}
+	for _, bots := range on {
+		slices.Sort(bots)
+	}
+
+	return on
 }
 
 // SetAccountOrder sets the place's order of the harness's accounts (ACCT-2).
@@ -491,6 +557,68 @@ func (s *service) SetAccountOrder(harness string, ids []string) error {
 	s.afterAccountChange(harness)
 
 	return nil
+}
+
+// UseAccount has the harness's Bots run on the account (ACCT-10). The Bots that wait for a sign-in, or for
+// the engine to say whose a login is, go too, and so does one whose login is refused as it ends its task: the
+// person said where they are to go on.
+func (s *service) UseAccount(harness, id string) error {
+	store, err := s.accountsOf(harness)
+	if err != nil {
+		return err
+	}
+	// At once, so that no Bot is let run on the account it is to leave in between.
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := store.Use(harness, id); err != nil {
+		return accountError(err)
+	}
+	s.log.Info("the person chose the account that Bots run on", "harness", harness, "account", id)
+	s.afterAccountChangeLocked(harness)
+
+	return nil
+}
+
+// AccountAuto reports whether a Bot goes on with another account at a usage limit (ACCT-11).
+func (s *service) AccountAuto() bool { return s.opts.Accounts != nil && s.opts.Accounts.Auto() }
+
+// SetAccountAuto sets AccountAuto.
+func (s *service) SetAccountAuto(on bool) error {
+	if s.opts.Accounts == nil {
+		return fmt.Errorf("%w: the place keeps no accounts", ErrNotFound)
+	}
+	if err := s.opts.Accounts.SetAuto(on); err != nil {
+		return err
+	}
+	if !on {
+		s.broughtBack()
+	}
+	for harness := range hostworkspace.Profiles {
+		if s.opts.Accounts.Keeps(harness) {
+			s.afterAccountChange(harness)
+		}
+	}
+
+	return nil
+}
+
+// broughtBack notes with each Bot that the person ends the moves at a usage limit.
+func (s *service) broughtBack() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, o := range s.objects {
+		decl, ok := o.value.(*declaration.Bot)
+		if !ok {
+			continue
+		}
+		records, err := s.recordsLocked(decl.Name)
+		if err == nil {
+			err = records.BroughtBack()
+		}
+		if err != nil {
+			s.log.Warn("that the person brought a Bot back was not noted", "bot", decl.Name, "error", err)
+		}
+	}
 }
 
 // SetAccountLabel renames an account (ACCT-3).
@@ -526,6 +654,9 @@ func (s *service) RemoveAccount(harness, id string) error {
 	if err != nil {
 		return accountError(err)
 	}
+	if guard != nil {
+		s.settleInUse(harness, guard)
+	}
 	s.afterAccountChange(harness)
 
 	return nil
@@ -536,6 +667,10 @@ func (s *service) RemoveAccount(harness, id string) error {
 func (s *service) afterAccountChange(harness string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.afterAccountChangeLocked(harness)
+}
+
+func (s *service) afterAccountChangeLocked(harness string) {
 	s.changed(v1alpha1.ChangeLogin, harness)
 	s.moveBotsLocked(harness)
 	s.wakeLocked(harness)

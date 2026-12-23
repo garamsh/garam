@@ -46,6 +46,17 @@ export enum AskState {
 };
 
 /**
+ * ChatChange is what the owner changes of a chat; a nil field stays.
+ */
+export interface ChatChange {
+    /**
+     * Name replaces the chat's name, and an empty one removes it.
+     */
+    "name"?: string | null;
+    "archived"?: boolean | null;
+}
+
+/**
  * Choice is one way the owner may answer a bot's ask that they send an
  * application. The set is closed: each is something the core does.
  */
@@ -78,6 +89,29 @@ export interface Conversation {
     "with": string;
     "last": Message;
     "unread": number;
+
+    /**
+     * Name is the name the owner gave the chat, empty for none.
+     */
+    "name": string;
+    "archived": boolean;
+}
+
+/**
+ * Deletion says what a deleted chat left.
+ */
+export interface Deletion {
+    /**
+     * KeptBy is the engine that keeps a record of the conversation which
+     * the PC's daemon cannot remove, empty where nothing is left.
+     */
+    "keptBy": string;
+
+    /**
+     * BotRemoved says a bot of the conversation is gone from the PC's
+     * daemon, so what its engine recorded may still be there.
+     */
+    "botRemoved": boolean;
 }
 
 /**
@@ -134,6 +168,13 @@ export interface Entry {
      * reader takes one it does not know for none.
      */
     "reason"?: string;
+
+    /**
+     * MovedTo is the engine account the bot went on to by itself at a
+     * usage limit or its end, first with this message, and empty where
+     * it did not.
+     */
+    "movedTo"?: string;
 }
 
 /**

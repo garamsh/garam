@@ -415,6 +415,9 @@ func (p *Provider) DropSignIns(ctx context.Context, harness string, held func(ac
 // written in it, so it is emptied in a sandbox. One that stays is logged, and tried again at the
 // account's next sign-in; it is in no workspace's way.
 func (p *Provider) discard(ctx context.Context, dir string) {
+	if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+		return
+	}
 	ctx, cancel := context.WithTimeout(ctx, readyTimeout)
 	defer cancel()
 	_, err := p.prepare(ctx, []string{"--bind", dir, readyLogin}, guest.PrepareRequest{Empty: readyLogin})

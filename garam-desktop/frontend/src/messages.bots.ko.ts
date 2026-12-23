@@ -324,7 +324,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "settings.model": "모델",
   "settings.workspace": "작업 공간",
   "settings.access": "접근",
-  "settings.stop": "멈추기 또는 지우기",
+  "settings.stop": "멈추기 또는 삭제",
   "botSwitch.on": "켜짐",
   "botSwitch.undeclared": "garam이 아직 이 봇을 갖고 있지 않습니다.",
   "personalBots.undeclared": "garam이 아직 갖고 있지 않은 봇: {names}",
@@ -337,12 +337,12 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "settings.memoryNone": "아직 기억한 것이 없습니다",
   "settings.memoryFailed": "기억을 읽지 못했습니다: {reason}",
   "settings.restart": "다시 시작…",
-  "settings.delete": "지우기…",
-  "delete.title": "{name}을(를) 지울까요?",
-  "delete.action": "{name} 지우기",
-  "delete.working": "지우는 중…",
-  "delete.body":
-    "{name}은(는) 작업이 끝나면 지침과 기억과 함께 이 PC에서 사라집니다.",
+  "settings.delete": "삭제…",
+  "delete.title": "{name} 봇을 삭제할까요?",
+  "delete.action": "삭제",
+  "delete.working": "삭제하는 중…",
+  "delete.body": "봇이 목록에서 사라집니다. 작업 폴더는 이 PC에 남습니다.",
+  "delete.withChat": "대화도 함께 삭제",
   "delete.tooOld":
-    "데몬이 오래되어 작업이 끝나기를 기다리지 못해 {name}을(를) 그대로 두었습니다.",
+    "데몬이 오래되어 작업이 끝나기를 기다리지 못해 {name} 봇을 그대로 두었습니다.",
 };

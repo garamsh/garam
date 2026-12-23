@@ -3,6 +3,7 @@ import { Button } from "@garam/design/ui/button";
 import { RotateCwIcon } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 
+import { accountLabel } from "./accounts";
 import type { MessageTasks } from "./ChatTasks";
 import type { Entry } from "./hub";
 import { HubAvatar } from "./HubAvatar";
@@ -139,6 +140,13 @@ export function Transcript({
                     time: dayClock(limitEnds, format),
                   })
                 : t(wait)}
+            </span>
+          )}
+          {entry.movedTo && !held && (
+            <span className="text-xs text-muted-foreground">
+              {t("transcript.movedTo", {
+                account: accountLabel(entry.movedTo, t),
+              })}
             </span>
           )}
           {!held && !lost && mark && (

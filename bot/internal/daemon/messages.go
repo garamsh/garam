@@ -77,19 +77,38 @@ func (s *service) GiveMessage(name, id, content string, env map[string]string, f
 	return v1alpha1.Message{ID: id, State: v1alpha1.MessageWaiting, GivenAt: given}, nil
 }
 
-func (s *service) MessageEnvironment(name, id string) map[string]string {
+// MessageEnvironment is asked for as the message's task is given to the adapter, so it keeps that the
+// task began: a removal of its records then knows that the adapter may run it.
+func (s *service) MessageEnvironment(name, id string) (map[string]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	env, ok := s.environments[name][id]
-	if !ok {
-		return map[string]string{}
+	records, err := s.recordsLocked(name)
+	if err != nil {
+		return map[string]string{}, nil
+	}
+	record, err := records.Get(id)
+	if errors.Is(err, bot.ErrNoMessage) {
+		return map[string]string{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	// A task once done is never given again, so its variables are held no longer (interface 9's ENV-2).
-	if _, record, err := s.recordLocked(name, id); err != nil || record.Outcome != "" {
+	if record.Outcome != "" {
 		s.forgetEnvironmentLocked(name, id)
-		return map[string]string{}
+		return nil, fmt.Errorf("%w: %s", ErrMessageDone, id)
 	}
-	return maps.Clone(env)
+	if s.holding[name] > 0 {
+		return nil, fmt.Errorf("%w: %s begins no task while records of it are removed", ErrNotKept, name)
+	}
+	if err := records.Start(id, s.clock().UTC()); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+	env := maps.Clone(s.environments[name][id])
+	if env == nil {
+		env = map[string]string{}
+	}
+	return env, nil
 }
 
 // forgetEnvironmentLocked forgets the variables of the message id of the Bot name. s.mu is held.
@@ -111,7 +130,29 @@ func (s *service) Message(name, id string) (v1alpha1.Message, error) {
 	if bot, ok := s.botLocked(name); ok && record.Outcome == "" && !s.runsLocked(records, name, id) {
 		m.Reason = s.waitReasonLocked(bot)
 	}
+	m.MovedTo = s.movedToLocked(name, record.MovedTo)
 	return m, nil
+}
+
+// movedToLocked is the name of the account a message moved to, empty where there is none or the place holds
+// it no longer. s.mu is held.
+func (s *service) movedToLocked(name, account string) string {
+	decl, ok := s.botLocked(name)
+	if account == "" || !ok {
+		return ""
+	}
+	list, err := s.opts.Accounts.List(decl.Spec.Agent.Harness)
+	if err != nil {
+		s.log.Warn("the account a message moved to was not named", "bot", name, "error", err)
+		return ""
+	}
+	for _, a := range list {
+		if a.ID == account {
+			return a.Label
+		}
+	}
+
+	return ""
 }
 
 // runsLocked reports whether the task of the Bot's message runs now: it is the one in hand, the guard let
@@ -136,7 +177,7 @@ func (s *service) TakeMessage(name, id string) error {
 		return fmt.Errorf("%w: %s", ErrMessageNotDone, id)
 	}
 	// The inbox may still hold a message whose end its host has not acknowledged.
-	if err := os.Remove(filepath.Join(InboxDir(s.opts.StateDir), name, id)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := bot.DropMessage(filepath.Join(InboxDir(s.opts.StateDir), name), id); err != nil {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	s.forgetEnvironmentLocked(name, id)
@@ -147,6 +188,94 @@ func (s *service) TakeMessage(name, id string) error {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	return nil
+}
+
+// HoldTasks lets no message of the Bot name begin a task until release is called: its host is told to
+// ask again.
+func (s *service) HoldTasks(name string) (release func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.holding[name]++
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.holding[name]--; s.holding[name] == 0 {
+			delete(s.holding, name)
+		}
+	}
+}
+
+// EndForgottenMessages ends the messages of the Bot name whose records are to be removed, so that no
+// task of one begins, and answers the identifiers their tasks may have run under, none where the Bot
+// was given none of them, and whether the adapter may run one still (MSG-13). A task of one in hand is
+// ended with it, and a pending stop then completes as at any task's end. Where the adapter may run one
+// still while the Bot works on a task that is none of them, which ending that run would cut, they are
+// refused and none is ended.
+func (s *service) EndForgottenMessages(name string, ids []string) (runs []string, mayRun bool, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	records, err := s.recordsLocked(name)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, id := range ids {
+		if !bot.ValidTaskID(id) {
+			return nil, false, fmt.Errorf("%w: %q is not a message identifier", ErrInvalidRequest, id)
+		}
+	}
+	a := s.activity[name]
+	held := make([]bot.MessageRecord, 0, len(ids))
+	inHand := false
+	for _, id := range ids {
+		record, err := records.Get(id)
+		if errors.Is(err, bot.ErrNoMessage) {
+			continue
+		}
+		if err != nil {
+			return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+		}
+		held = append(held, record)
+		if record.Outcome == "" && a.message() == id {
+			inHand, mayRun = true, true
+		}
+		// A task stopped is no proof that the adapter's run of it has returned.
+		if record.StartedAt == nil || record.Outcome != "" && record.Outcome != agent.OutcomeStopped {
+			continue
+		}
+		returned := false
+		if record.DoneAt != nil {
+			if returned, err = records.RanAfter(*record.DoneAt); err != nil {
+				return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+			}
+		}
+		mayRun = mayRun || !returned
+	}
+	if mayRun && a.busy() && !inHand {
+		return nil, false, fmt.Errorf("%w: %s works on another task, so a task that may run still cannot be ended yet", ErrNotKept, name)
+	}
+	for _, record := range held {
+		// The host may set a message aside after its records were last removed.
+		if err := bot.DropMessage(filepath.Join(InboxDir(s.opts.StateDir), name), record.ID); err != nil {
+			return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+		}
+		runs = append(runs, records.RunsOf(record.ID)...)
+		if record.Outcome == "" {
+			if err := records.Finish(record.ID, agent.OutcomeStopped, "", s.clock()); err != nil {
+				return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+			}
+		}
+	}
+	if inHand {
+		a.cancel(s.clock())
+		delete(s.ranOn, name)
+		if s.stops[name] == stopPending {
+			s.completeStopLocked(name)
+		} else {
+			s.writeStatus(s.objects[v1alpha1.KindBot+"/"+name])
+		}
+		s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
+	}
+	return runs, mayRun, nil
 }
 
 // LoginStops keeps that the Bot's workspace is about to be stopped over its engine's login, so that a

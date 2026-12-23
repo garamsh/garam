@@ -312,6 +312,7 @@ func TestAccounts_ABotThatMovedOnBeforeWaitsForNoSignIn_ACCT6(t *testing.T) {
 			require.NoError(t, err)
 			_, err = s.EngineAccount("ada")
 			require.NoError(t, err)
+			require.NoError(t, s.SetAccountAuto(true))
 			require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, time.Now().Add(time.Hour)))
 			account, err := s.EngineAccount("ada")
 			require.NoError(t, err)

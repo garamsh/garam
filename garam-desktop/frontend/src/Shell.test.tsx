@@ -237,7 +237,9 @@ test("keeps a chat with this PC's bot in the person's own space, whatever organi
     stubCore({
       ...organizationsOf(orgs, "o1"),
       participants: async () => [who("ada", "Ada")],
-      conversations: async () => [{ with: "ada", unread: 0, last: said }],
+      conversations: async () => [
+        { with: "ada", name: "", archived: false, unread: 0, last: said },
+      ],
       conversation: async () => [said],
       tasks: { ...taskCalls, fromChat, cards },
     }),
@@ -844,6 +846,8 @@ test("marks Chat's row while something is unread and its list is not out", async
         {
           with: "ada",
           unread: 2,
+          name: "",
+          archived: false,
           last: {
             id: "1",
             kind: "chat",

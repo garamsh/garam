@@ -6,15 +6,19 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	domain "github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
 // Repository is the message.Repository over the hub's database.
 type Repository struct {
 	db *sql.DB
+	// logHeld says the log still holds deleted words.
+	logHeld atomic.Bool
 }
 
 var _ message.Repository = (*Repository)(nil)
@@ -63,7 +67,7 @@ func addTask(ctx context.Context, tx *sql.Tx, id, bot string) error {
 // task's result, which to a bot is mail (ADR-0219 decision 11).
 func (r *Repository) Conversation(ctx context.Context, a, b string) (all []message.Entry, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+", COALESCE(t.state, ''), COALESCE(t.reason, '') FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
+		"SELECT "+columns+", COALESCE(t.state, ''), COALESCE(t.reason, ''), COALESCE(t.moved_to, '') FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
 			"WHERE (m.kind = 'chat' OR m.result = 1) AND m.state = 'sent' AND "+
 			"((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) "+
 			"ORDER BY m.seq", a, b)
@@ -73,7 +77,7 @@ func (r *Repository) Conversation(ctx context.Context, a, b string) (all []messa
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var e message.Entry
-		if err := scan(rows, &e.Message, &e.Task, &e.Reason); err != nil {
+		if err := scan(rows, &e.Message, &e.Task, &e.Reason, &e.MovedTo); err != nil {
 			return nil, fmt.Errorf("read the conversation: %w", err)
 		}
 		all = append(all, e)
@@ -96,6 +100,10 @@ func (r *Repository) Conversations(
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the conversations")
 	}
+	settings, err := r.chatSettings(ctx)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the conversations")
+	}
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+" FROM messages m WHERE m.seq IN (SELECT MAX(seq) FROM messages "+
 			"WHERE (kind = 'chat' OR result = 1) AND state = 'sent' AND (sender = ?1 OR recipient = ?1) "+
@@ -115,6 +123,9 @@ func (r *Repository) Conversations(
 			c.With = c.Last.Recipient
 		}
 		c.Unread = unread[c.With]
+		if participant == domain.OwnerID {
+			c.Name, c.Archived = settings[c.With].Name, settings[c.With].Archived
+		}
 		all = append(all, c)
 	}
 	return all, rows.Err()
@@ -159,6 +170,9 @@ func (r *Repository) ReadChat(ctx context.Context, recipient, sender string) err
 
 // Heads implements message.Repository.
 func (r *Repository) Heads(ctx context.Context) ([]message.Task, error) {
+	if r.logHeld.Load() {
+		r.truncateLog(ctx)
+	}
 	return r.tasks(ctx, head)
 }
 
@@ -180,7 +194,7 @@ func (r *Repository) Untaken(ctx context.Context) ([]message.Task, error) {
 // tasks answers the tasks where holds, oldest first.
 func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all []message.Task, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+", t.bot, t.state, t.started_at IS NOT NULL, t.reason FROM tasks t JOIN messages m ON m.id = t.message "+
+		"SELECT "+columns+", t.bot, t.state, t.started_at IS NOT NULL, t.reason, t.moved_to FROM tasks t JOIN messages m ON m.id = t.message "+
 			"WHERE "+where+" ORDER BY m.seq", args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the tasks: %w", err)
@@ -188,7 +202,7 @@ func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all 
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var t message.Task
-		if err := scan(rows, &t.Message, &t.Bot, &t.State, &t.Started, &t.Reason); err != nil {
+		if err := scan(rows, &t.Message, &t.Bot, &t.State, &t.Started, &t.Reason, &t.MovedTo); err != nil {
 			return nil, fmt.Errorf("list the tasks: %w", err)
 		}
 		all = append(all, t)
@@ -216,6 +230,14 @@ func (r *Repository) Started(ctx context.Context, id string, at time.Time) error
 func (r *Repository) Reason(ctx context.Context, id, reason string) error {
 	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET reason = ? WHERE message = ? AND state = 'given'", reason, id); err != nil {
 		return fmt.Errorf("record why the task waits: %w", err)
+	}
+	return nil
+}
+
+// Moved implements message.Repository.
+func (r *Repository) Moved(ctx context.Context, id, account string) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET moved_to = ? WHERE message = ?", account, id); err != nil {
+		return fmt.Errorf("record the account the task moved to: %w", err)
 	}
 	return nil
 }

@@ -32,6 +32,8 @@ type MessageRecord struct {
 	Taken     bool       `json:"taken,omitempty"`
 	// LoginEnded is set where the end of its engine's login cut the task short after it called a tool.
 	LoginEnded bool `json:"loginEnded,omitempty"`
+	// MovedTo is the engine account the Bot had gone on to by itself when the message's task ran (MSG-13).
+	MovedTo string `json:"movedTo,omitempty"`
 
 	// Retry, Said and Tried are the host's and the daemon's exchange over a task that failed where it may
 	// run again on another engine account (ADR 0072), and no client's. Retry is RetryAsked while the host
@@ -182,10 +184,61 @@ const (
 	// loginStoppedFile is there from when the daemon stops the Bot's workspace over its engine's login
 	// until the host has dealt with the run that was cut short. The daemon alone makes it.
 	loginStoppedFile = ".login-stopped"
+	// ranOnFile holds the engine account the Bot's last message ran on. The daemon alone writes it.
+	ranOnFile = ".ran-on"
 )
 
 // Acted records that the task of id called a tool, so that a later host knows it too.
 func (r *MessageRecords) Acted(id string) error { return r.note(actedFile, id) }
+
+// RunsOn records that the task of id is about to run on the engine account, where home is the one the Bot
+// would run on if no usage limit were reached. Where the Bot's last message ran on another and home is the
+// same, the Bot moved by itself, and the record says where to, but for one that auto does not let go on
+// by itself: the person who turned that off brought it back. The host is waiting to hear whether the task
+// runs, so it writes no record meanwhile. An id with no record is left without one.
+func (r *MessageRecords) RunsOn(id, account, home string, auto bool) error {
+	record, err := r.Get(id)
+	if errors.Is(err, ErrNoMessage) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	now := account + "\n" + home
+	last, err := os.ReadFile(filepath.Join(r.dir, ranOnFile))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read what the last message ran on: %w", err)
+	}
+	if string(last) == now {
+		return nil
+	}
+	if ran, of, ok := strings.Cut(string(last), "\n"); ok && auto && of == home && ran != account && record.Outcome == "" {
+		record.MovedTo = account
+		if err := r.replace(record); err != nil {
+			return fmt.Errorf("keep the account the message %s moved to: %w", id, err)
+		}
+	}
+
+	return r.note(ranOnFile, now)
+}
+
+// BroughtBack records that the person has the Bot run where it would with no usage limit reached, so that its
+// next message there names no move.
+func (r *MessageRecords) BroughtBack() error {
+	last, err := os.ReadFile(filepath.Join(r.dir, ranOnFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read what the last message ran on: %w", err)
+	}
+	ran, home, ok := strings.Cut(string(last), "\n")
+	if !ok || ran == home {
+		return nil
+	}
+
+	return r.note(ranOnFile, home+"\n"+home)
+}
 
 // LoginStops records that the Bot's workspace is about to be stopped over its engine's login.
 func (r *MessageRecords) LoginStops() error { return r.note(loginStoppedFile, "") }
@@ -326,6 +379,32 @@ func (r *MessageRecords) stageFile(data []byte) (string, error) {
 	return staged.Name(), nil
 }
 
+// RanAfter reports whether the task of a message that began after at has run to its end. An adapter
+// starts a task's run only once every run before it has returned, so no run stopped before at is left.
+func (r *MessageRecords) RanAfter(at time.Time) (bool, error) {
+	files, err := os.ReadDir(r.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read the messages: %w", err)
+	}
+	for _, file := range files {
+		id, ok := strings.CutSuffix(file.Name(), ".json")
+		if !ok || strings.HasPrefix(id, ".") {
+			continue
+		}
+		// A record that cannot be read says nothing of its run.
+		record, err := r.Get(id)
+		if err == nil && record.StartedAt != nil && record.StartedAt.After(at) &&
+			(record.Outcome == agent.OutcomeCompleted || record.Outcome == agent.OutcomeFailed) {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
 // Runs are the identifiers the adapter may have been given a task of a held message under: each
 // message's own, and those of its runs again at another account.
 func (r *MessageRecords) Runs() ([]string, error) {
@@ -342,14 +421,21 @@ func (r *MessageRecords) Runs() ([]string, error) {
 		if !ok || strings.HasPrefix(id, ".") {
 			continue
 		}
-		// A record that cannot be read names its message all the same.
-		record, _ := r.Get(id)
-		runs = append(runs, id)
-		// The last account tried is noted only once its run failed.
-		for attempt := range len(record.Tried) + 1 {
-			runs = append(runs, taskRun(id, attempt+1))
-		}
+		runs = append(runs, r.RunsOf(id)...)
 	}
 
 	return runs, nil
+}
+
+// RunsOf are the identifiers the adapter may have been given a task of the message id under.
+func (r *MessageRecords) RunsOf(id string) []string {
+	// A record that cannot be read names its message all the same.
+	record, _ := r.Get(id)
+	runs := []string{id}
+	// The last account tried is noted only once its run failed.
+	for attempt := range len(record.Tried) + 1 {
+		runs = append(runs, taskRun(id, attempt+1))
+	}
+
+	return runs
 }

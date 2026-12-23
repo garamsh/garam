@@ -42,10 +42,10 @@ import { SIGN_IN, SignInButton, SignInStep } from "./SignIns";
 // The codes of a daemon this account cannot use at all.
 const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
 
-// The engine the app adds further accounts of (ACCT-5), and the ones it
-// can sign in; the others take the engine's own command.
 const DAY = 86_400_000;
 
+// The engine the app adds further accounts of (ACCT-5), and the ones it
+// can sign in; the others take the engine's own command.
 const ADDS = "claude-code";
 const SIGNS_IN = ["claude-code", "codex"];
 

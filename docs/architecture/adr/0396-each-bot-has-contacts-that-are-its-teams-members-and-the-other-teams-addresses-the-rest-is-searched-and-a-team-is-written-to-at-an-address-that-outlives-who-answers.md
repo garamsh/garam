@@ -1,7 +1,9 @@
 # ADR 0396: Each bot has contacts that are its teams' members and the other teams' addresses, the rest is searched, and a team is written to at an address that outlives who answers
 
 > Status: accepted, not built; supersedes in part ADR-0258's rule table
-> (`list_participants` and who is served it); adds two tools to ADR-0389
+> (`list_participants` and who is served it); adds two tools to ADR-0389;
+> superseded in part by ADR-0410 (whose the waiting mail of a team with
+> no contact is)
 > Date: 2026-12-23
 
 The owner's decision of 2026-12-22 (sauce), drafted before the code:

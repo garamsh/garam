@@ -743,3 +743,9 @@ failure, which changes nothing.
 - 2026-12-23 — the same section names 0.1.0 as the version to try before
   the server is released. 0.1.1 came out since and 0.1.2 comes before
   the seats, and each is installed and run against it in the same way.
+- 2026-12-24 — decision 12 has the open tasks wait at the seat, and does
+  not say who sees them. `listBotSeatTasks` answers them to who may read
+  the seat, and of them only those whose page the caller may read. The
+  others are not told there, not even as a number. `waiting.tasks` stays
+  the number of all of them, for a holder of `iam:bot.register` alone,
+  as it is what their deletion of the seat gives back.

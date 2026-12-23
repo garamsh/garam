@@ -931,7 +931,10 @@ The browser listener's contract is versioned by its paths
   over, and `bot_seat.state` where the seat's state allows no such step.
   Who decides is a person: no bot's token takes one. `listMyBotSeats`
   says `removed` of a bot that was taken out, and a desktop goes by that
-  word alone. The six operations on a registration are deprecated. They
+  word alone. `listBotSeatTasks` lists a seat's open tasks to who may
+  read their pages and tells nothing of the others. A task names a seat
+  by its address while no bot is in it. The six operations on a
+  registration are deprecated. They
   answer 410 `app.update_needed` once the desktop and the console with
   the seats' screens are out, as ADR-0394 decided for them and not
   ninety days after. `listBotChats`, `listBotChatMessages` and

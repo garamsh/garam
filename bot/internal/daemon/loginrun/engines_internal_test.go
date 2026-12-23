@@ -53,7 +53,7 @@ func TestClaudeAnswer_KeepsABoundedPartOfWhatTheEngineWrites(t *testing.T) {
 
 func TestClaudeAnswer_KeepsAnOwnerThatWasNamedBeforeTheRunWasCutShort(t *testing.T) {
 	cut := errors.New("cut short")
-	ask := func(answer string) (string, error) {
+	ask := func(answer string) (daemon.LoginOwner, error) {
 		return claudeAnswer(func(stdout, _ io.Writer) error {
 			_, err := io.WriteString(stdout, answer)
 			return errors.Join(cut, err)
@@ -61,7 +61,7 @@ func TestClaudeAnswer_KeepsAnOwnerThatWasNamedBeforeTheRunWasCutShort(t *testing
 	}
 	of, err := ask(`{"loggedIn":true,"authMethod":"claude.ai","email":"sam@example.com","orgId":"org"}`)
 	require.NoError(t, err)
-	assert.Equal(t, "sam@example.com\x00org", of)
+	assert.Equal(t, daemon.LoginOwner{ID: "sam@example.com\x00org", Email: "sam@example.com"}, of)
 	for _, answer := range []string{"", `{"loggedIn":true,"authMethod":"claude.ai"`, `{"loggedIn":true,"authMethod":"claude.ai"}`, `{"loggedIn":false}`} {
 		_, err := ask(answer)
 		assert.ErrorIs(t, err, cut, answer)

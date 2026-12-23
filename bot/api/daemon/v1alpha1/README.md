@@ -475,7 +475,7 @@ An account is one login an engine runs on: a subscription the owner signed in, o
   | Member | Type | What |
   |---|---|---|
   | `id` | string | The account's identifier, `default` for the engine's own login |
-  | `label` | string | Display text the owner can change, such as the account's email |
+  | `label` | string | Display text: the name the owner gave the account (ACCT-3), else the email its engine names, else one of the daemon's own. A daemon writes an email to no log line and no error |
   | `kind` | string, open | `subscription` or `apiKey` |
   | `state` | string, open | `ready`, `resting`, `expired`, or since 0.26.0 `missing` where the engine reports no login in the account |
   | `restUntil` | RFC 3339 time | When a `resting` account is usable again, absent otherwise |

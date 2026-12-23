@@ -37,6 +37,14 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 		})
 	}
 	guard.expire = s.signInNeeded
+	guard.named = func(harness, account, email string) bool {
+		news, err := s.opts.Accounts.Email(harness, account, email)
+		if err != nil {
+			s.log.Warn("the email of an account was not kept", "harness", harness, "account", account, "error", err)
+		}
+
+		return news
+	}
 	guard.told = func(harness string) {
 		s.refreshFolderLogin(harness)
 		s.afterAccountChange(harness)

@@ -181,7 +181,7 @@ func (e *Engines) DropSignIns(ctx context.Context, harness string, held func(acc
 }
 
 // Owner asks the engine whose login the account's is.
-func (e *Engines) Owner(ctx context.Context, harness, account string, renew bool) (string, error) {
+func (e *Engines) Owner(ctx context.Context, harness, account string, renew bool) (daemon.LoginOwner, error) {
 	ctx, cancel := context.WithTimeout(ctx, ownerTimeout)
 	defer cancel()
 	if harness == hostworkspace.ClaudeHarness {
@@ -249,7 +249,7 @@ exit 0
 // errUnnamed is an answer of Claude Code that names no owner and no refusal.
 var errUnnamed = errors.New("the provider did not tell Claude Code whose login it is")
 
-func (e *Engines) claudeOwner(ctx context.Context, account string) (string, error) {
+func (e *Engines) claudeOwner(ctx context.Context, account string) (daemon.LoginOwner, error) {
 	return claudeAnswer(func(stdout, stderr io.Writer) error {
 		_, err := e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{
 			Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: stdout, Stderr: stderr, Script: claudeOwnerScript,
@@ -261,7 +261,7 @@ func (e *Engines) claudeOwner(ctx context.Context, account string) (string, erro
 // claudeAnswer reads `claude auth status`, which run runs. It says the same of a login its provider refused as where it
 // could not reach the provider, signed in with no email or organization, so its debug log is asked
 // which it was. A log that says neither is no answer. An answer that names the owner is one however run ends.
-func claudeAnswer(run func(stdout, stderr io.Writer) error) (string, error) {
+func claudeAnswer(run func(stdout, stderr io.Writer) error) (daemon.LoginOwner, error) {
 	log := &hostworkspace.Bounded{Left: maxAnswer}
 	var ended error
 	status, err := askStatus(func(stdout io.Writer) error {
@@ -272,18 +272,18 @@ func claudeAnswer(run func(stdout, stderr io.Writer) error) (string, error) {
 	switch {
 	case ended != nil && !named:
 		// What it wrote may be a part of what it had to say.
-		return "", ended
+		return daemon.LoginOwner{}, ended
 	case err != nil:
-		return "", err
+		return daemon.LoginOwner{}, err
 	case !*status.LoggedIn || status.AuthMethod != "claude.ai":
-		return "", daemon.ErrSignedOut
+		return daemon.LoginOwner{}, daemon.ErrSignedOut
 	case (status.Email == "" || status.OrgID == "") && claudeRefused.Match(log.Bytes()):
-		return "", daemon.ErrSignedOut
+		return daemon.LoginOwner{}, daemon.ErrSignedOut
 	case status.Email == "" || status.OrgID == "":
-		return "", errUnnamed
+		return daemon.LoginOwner{}, errUnnamed
 	}
 
-	return status.Email + "\x00" + status.OrgID, nil
+	return daemon.LoginOwner{ID: status.Email + "\x00" + status.OrgID, Email: status.Email}, nil
 }
 
 // claudeStatus is an answer of `claude auth status --json`, whose LoggedIn is set.
@@ -309,10 +309,10 @@ func askStatus(run func(stdout io.Writer) error) (claudeStatus, error) {
 // codexOwner reads account/read of `codex app-server`. The user is of the identity token and the
 // workspace of the access token the runs send, so both make the owner; renewed first, the login is
 // that of its renewal token too.
-func (e *Engines) codexOwner(ctx context.Context, harness, account string, renew bool) (string, error) {
+func (e *Engines) codexOwner(ctx context.Context, harness, account string, renew bool) (daemon.LoginOwner, error) {
 	in, ask, err := os.Pipe()
 	if err != nil {
-		return "", err
+		return daemon.LoginOwner{}, err
 	}
 	defer in.Close()
 	defer ask.Close()
@@ -320,7 +320,7 @@ func (e *Engines) codexOwner(ctx context.Context, harness, account string, renew
 {"method":"initialized"}
 {"id":2,"method":"account/read","params":{"refreshToken":%t}}
 `, renew); err != nil {
-		return "", err
+		return daemon.LoginOwner{}, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -328,7 +328,7 @@ func (e *Engines) codexOwner(ctx context.Context, harness, account string, renew
 	_, err = e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{Harness: harness, Account: account, Args: []string{"app-server"}, Stdin: in, Stdout: answer})
 	raw := answer.result()
 	if raw == nil {
-		return "", errors.Join(errors.New("codex did not say whose login it runs on"), err)
+		return daemon.LoginOwner{}, errors.Join(errors.New("codex did not say whose login it runs on"), err)
 	}
 	var said struct {
 		Result *struct {
@@ -341,20 +341,23 @@ func (e *Engines) codexOwner(ctx context.Context, harness, account string, renew
 	err = json.Unmarshal(raw, &said)
 	if strings.Contains(said.Error.Message, "missing from routing discovery") {
 		// The login names a workspace that its tokens do not reach, so a run on it is refused too.
-		return "", daemon.ErrSignedOut
+		return daemon.LoginOwner{}, daemon.ErrSignedOut
 	}
 	if err != nil || said.Result == nil {
-		return "", errors.New("codex answered that it could not tell whose login it runs on")
+		return daemon.LoginOwner{}, errors.New("codex answered that it could not tell whose login it runs on")
 	}
 	r := said.Result
 	switch {
 	case len(r.Account) == 0 || string(r.Account) == "null":
-		return "", daemon.ErrSignedOut
+		return daemon.LoginOwner{}, daemon.ErrSignedOut
 	case r.UserID == "" || r.WorkspaceRouting.ChatgptAccountID == "":
-		return "", errors.New("codex named no user or no workspace of its login")
+		return daemon.LoginOwner{}, errors.New("codex named no user or no workspace of its login")
 	}
 
-	return r.UserID + "\x00" + r.WorkspaceRouting.ChatgptAccountID, nil
+	var known struct{ Email string }
+	_ = json.Unmarshal(r.Account, &known)
+
+	return daemon.LoginOwner{ID: r.UserID + "\x00" + r.WorkspaceRouting.ChatgptAccountID, Email: known.Email}, nil
 }
 
 // maxAnswer bounds what is kept of an engine's answer.

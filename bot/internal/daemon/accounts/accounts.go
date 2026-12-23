@@ -5,6 +5,7 @@
 package accounts
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -18,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
@@ -76,7 +78,10 @@ type Account struct {
 }
 
 type meta struct {
+	// Label is what the person named the account, and Email what its engine says its owner is known by,
+	// which names it where the person did not.
 	Label     string     `json:"label"`
+	Email     string     `json:"email,omitempty"`
 	State     State      `json:"state"`
 	RestUntil *time.Time `json:"restUntil,omitempty"`
 	// Made is set on a Claude folder the daemon created, which Remove deletes; a folder the person
@@ -244,12 +249,11 @@ func (s *Store) furtherIDs(harness string) ([]string, error) {
 	return ids, nil
 }
 
-// build is the account as it is listed, by the label unless it was given one.
+// build is the account as it is listed: by the name the person gave it, else by its owner's email, else
+// by the label.
 func (s *Store) build(harness, id, label string, kind Kind) Account {
 	m := s.readMeta(harness, id)
-	if m.Label != "" {
-		label = m.Label
-	}
+	label = cmp.Or(m.Label, m.Email, label)
 	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil}
 	if a.State == StateResting && m.RestUntil != nil && !m.RestUntil.After(s.now()) {
 		a.State, a.RestUntil = StateReady, nil
@@ -479,6 +483,31 @@ func (s *Store) Rename(harness, id, label string) error {
 	m.Label = label
 
 	return s.writeMeta(harness, id, m)
+}
+
+// Email keeps the email the owner of the account's login is known by, none where it is empty, and answers
+// whether it is another than before. One that is no line of a label's length is taken for none, and no
+// error carries it.
+func (s *Store) Email(harness, id, email string) (news bool, err error) {
+	if utf8.RuneCountInString(email) > maxLabel || strings.ContainsFunc(email, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		email = ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.known(harness); err != nil {
+		return false, err
+	}
+	m := s.readMeta(harness, id)
+	if m.Email == email || m.Removed {
+		return false, nil
+	}
+	if _, err := os.Stat(s.metaPath(harness, id)); id != DefaultID && err != nil {
+		// The person removed the account meanwhile.
+		return false, nil //nolint:nilerr // there is no account to name
+	}
+	m.Email = email
+
+	return true, s.writeMeta(harness, id, m)
 }
 
 // mark records the state of an account.

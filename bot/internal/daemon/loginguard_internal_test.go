@@ -24,6 +24,7 @@ type loginEngine struct {
 	// owner is whose the login is, empty for a file the engine takes no login from; file.Present is
 	// false where there is none.
 	owner    string
+	email    string // what the owner is known by
 	file     hostworkspace.LoginFile
 	err      error // why the engine does not answer
 	stopErr  error
@@ -62,7 +63,7 @@ func (e *loginEngine) put(owner string) {
 	e.set(func() { e.owner, e.file.Present, e.file.Inode = owner, true, e.file.Inode+1 })
 }
 
-func (e *loginEngine) Owner(_ context.Context, _, _ string, renew bool) (string, error) {
+func (e *loginEngine) Owner(_ context.Context, _, _ string, renew bool) (LoginOwner, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.asked++
@@ -71,19 +72,19 @@ func (e *loginEngine) Owner(_ context.Context, _, _ string, renew bool) (string,
 	}
 	if e.refusals > 0 {
 		e.refusals--
-		return "", ErrSignedOut
+		return LoginOwner{}, ErrSignedOut
 	}
 	if e.err != nil {
-		return "", e.err
+		return LoginOwner{}, e.err
 	}
 	owner := e.owner
 	if e.onAsk != nil {
 		e.onAsk()
 	}
 	if owner == "" {
-		return "", ErrSignedOut
+		return LoginOwner{}, ErrSignedOut
 	}
-	return owner, nil
+	return LoginOwner{ID: owner, Email: e.email}, nil
 }
 
 func (e *loginEngine) File(context.Context, string, string) (hostworkspace.LoginFile, error) {

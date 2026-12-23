@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"bytes"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -141,6 +142,53 @@ func TestFolderLogin_ABotWaitsForTheSignInAndRunsAfterIt(t *testing.T) {
 	e.put("another")
 	_, err = s.EngineAccount("ada")
 	assert.ErrorIs(t, err, ErrAuthExhausted, "nor does her workspace start on it")
+}
+
+func TestFolderLogin_AnAccountIsNamedByItsOwnersEmailUnlessThePersonNamedIt(t *testing.T) {
+	e := &loginEngine{email: "me@example.invalid"}
+	s, g := guardedPlace(t, e)
+	var log bytes.Buffer
+	s.log = slog.New(slog.NewTextHandler(&log, nil))
+	labels := func() map[string]string {
+		list, err := s.Accounts(hostworkspace.ClaudeHarness)
+		require.NoError(t, err)
+		got := map[string]string{}
+		for _, a := range list {
+			got[a.ID] = a.Label
+		}
+		return got
+	}
+	named := func(id, label string) {
+		t.Helper()
+		require.Eventually(t, func() bool { return labels()[id] == label }, 5*time.Second, 5*time.Millisecond, "%s: %v", label, labels())
+	}
+	own := labels()[accounts.DefaultID]
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	named(accounts.DefaultID, "me@example.invalid")
+
+	// Of an account no Bot has work on too.
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
+	further := e.signIns[1].account
+	named(further, "me@example.invalid")
+
+	require.NoError(t, s.SetAccountLabel(hostworkspace.ClaudeHarness, further, "Work"))
+	e.set(func() { e.email = "you@example.invalid" })
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, further, "good").State)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	named(accounts.DefaultID, "you@example.invalid")
+	assert.Equal(t, "Work", labels()[further])
+
+	// The login another put there is not whose the account is.
+	e.set(func() { e.email = "another@example.invalid" })
+	e.put("another")
+	require.Equal(t, needsSignIn, g.Check(t.Context(), hostworkspace.ClaudeHarness, accounts.DefaultID, "ada"))
+	assert.Equal(t, "you@example.invalid", labels()[accounts.DefaultID])
+
+	// Nor is the email of the login before a sign-in.
+	e.set(func() { e.email = "" })
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	named(accounts.DefaultID, own)
+	assert.NotContains(t, log.String(), "example.invalid")
 }
 
 func TestFolderLogin_AnAccountAlreadySignedInToIsFoundAtTheStart(t *testing.T) {
@@ -302,6 +350,11 @@ func TestFolderLogin_AnAccountRemovedWhileItIsSignedInToGetsNoLogin(t *testing.T
 	list, err := s.opts.Accounts.List(hostworkspace.ClaudeHarness)
 	require.NoError(t, err)
 	assert.Len(t, list, 1)
+
+	// A look that began before the removal asks of it after.
+	assert.Equal(t, needsSignIn, g.Check(t.Context(), hostworkspace.ClaudeHarness, id, ""))
+	assert.False(t, g.Suspect(hostworkspace.ClaudeHarness, id)())
+	assert.False(t, g.SignedInOnce(hostworkspace.ClaudeHarness, id))
 }
 
 func TestSetLoginFolders_MarksTheAccountsAsTheGuardKnowsThem(t *testing.T) {
@@ -422,7 +475,12 @@ func twoAccounts(t *testing.T) (s *service, g *LoginGuard, e *loginEngine, secon
 	account, err := s.EngineAccount("ada")
 	require.NoError(t, err)
 	require.Equal(t, accounts.DefaultID, account.ID)
-	return s, g, e, e.signIns[1].account
+	second = e.signIns[1].account
+	for _, id := range []string{accounts.DefaultID, second} {
+		require.Empty(t, g.Check(t.Context(), hostworkspace.ClaudeHarness, id, ""), "the look after the sign-in has ended")
+	}
+
+	return s, g, e, second
 }
 
 func TestFolderLogin_ATaskThatFailedOnALoginTheBotChangedMovesItToNoOther(t *testing.T) {

@@ -202,6 +202,32 @@ func TestRename_NamesTheDefaultAccountToo_ACCT3(t *testing.T) {
 	}
 }
 
+func TestEmail_NamesNoAccountTheStoreDoesNotHoldAndTakesOneLineAlone(t *testing.T) {
+	s := Open(nil).WithLogins(t.TempDir(), t.TempDir())
+	news, err := s.Email("claude-code", "gone", "me@example.invalid")
+	require.NoError(t, err)
+	assert.False(t, news)
+	list, err := s.List("claude-code")
+	require.NoError(t, err)
+	require.Len(t, list, 1, "a removed account does not come back")
+	own := list[0].Label
+	for email, label := range map[string]string{
+		"me@example.invalid":            "me@example.invalid",
+		"me@example.invalid\nand more":  own,
+		"\x1b[31mme@example.invalid":    own,
+		strings.Repeat("a", maxLabel+1): own,
+	} {
+		_, err := s.Email("claude-code", DefaultID, "")
+		require.NoError(t, err)
+		news, err := s.Email("claude-code", DefaultID, email)
+		require.NoError(t, err)
+		assert.Equal(t, label != own, news)
+		list, err := s.List("claude-code")
+		require.NoError(t, err)
+		assert.Equal(t, label, list[0].Label)
+	}
+}
+
 func TestCreate_TakesALabelOf128Characters_ACCT3(t *testing.T) {
 	s := Open(nil).WithLogins(t.TempDir(), t.TempDir())
 	long := strings.Repeat("가", 128)

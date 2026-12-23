@@ -99,7 +99,7 @@ func TestEngines_NamesTheOwnerHoweverLongTheProviderTakesAndAsksNoModel(t *testi
 			p.SetSlow(slow)
 			owner, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, false)
 			require.NoError(t, err)
-			assert.Equal(t, "fake@example.invalid\x00o", owner)
+			assert.Equal(t, daemon.LoginOwner{ID: "fake@example.invalid\x00o", Email: "fake@example.invalid"}, owner)
 			assert.Zero(t, p.ModelCalls())
 		})
 	}

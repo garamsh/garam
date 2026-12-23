@@ -339,8 +339,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "delete.title": "{name} 봇을 삭제할까요?",
   "delete.action": "삭제",
   "delete.working": "삭제하는 중…",
-  "delete.body":
-    "{name} 봇은 작업이 끝나면 지침과 기억과 함께 이 PC에서 사라집니다.",
+  "delete.body": "봇이 목록에서 사라집니다. 작업 폴더는 이 PC에 남습니다.",
   "delete.withChat": "대화도 함께 삭제",
   "delete.tooOld":
     "데몬이 오래되어 작업이 끝나기를 기다리지 못해 {name} 봇을 그대로 두었습니다.",

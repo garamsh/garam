@@ -53,7 +53,7 @@ export function DeleteDialog({
       confirm={confirm}
       close={close}
     >
-      <p className="text-sm">{t("delete.body", { name: bot.name })}</p>
+      <p className="text-sm">{t("delete.body")}</p>
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"

@@ -5,7 +5,6 @@ import {
   render,
   screen,
   within,
-  waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
@@ -785,7 +784,7 @@ test("says where the engine keeps a record of the chat deleted with the bot", as
   await screen.findByText(/codex still keeps its record/);
 });
 
-test("keeps saying what stayed when the bot's deletion is asked again", async () => {
+test("says what stayed once the delete dialog is gone, however often it was asked", async () => {
   const core = fake(busy);
   core.deleteBot.mockRejectedValueOnce(new Error("the daemon does not answer"));
   const deleteChat = vi
@@ -795,13 +794,13 @@ test("keeps saying what stayed when the bot's deletion is asked again", async ()
   await openBot({ ...core, deleteChat });
   await choose("Delete…");
   await press("Delete");
-  await screen.findByText(/codex still keeps its record/);
-  fireEvent.click(screen.getByRole("button", { name: "OK" }));
+  await screen.findByText(/the daemon does not answer/);
+  expect(screen.queryByText(/codex still keeps its record/)).toBeNull();
 
   await press("Delete");
 
-  await waitFor(() => expect(deleteChat).toHaveBeenCalledTimes(2));
-  expect(screen.queryByText(/codex still keeps its record/)).toBeNull();
+  await screen.findByText(/codex still keeps its record/);
+  expect(deleteChat).toHaveBeenCalledTimes(2);
 });
 
 test("archives the chat of a deleted bot where it is kept", async () => {

@@ -60,6 +60,11 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err := migrate(ctx, db); err != nil {
 		return nil, errors.Join(fmt.Errorf("migrate %q: %w", path, err), db.Close())
 	}
+	// An app that ended without closing leaves what it wrote, the words
+	// it deleted since among it, in the write-ahead log.
+	if _, err := db.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
+		return nil, errors.Join(fmt.Errorf("empty the log of %q: %w", path, err), db.Close())
+	}
 	return db, nil
 }
 

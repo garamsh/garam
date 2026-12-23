@@ -1,4 +1,4 @@
-import { useTellKept } from "./KeptNotices";
+import { type Kept, useTellKept } from "./KeptNotices";
 import { useStars } from "./stars";
 import {
   PlaceTag as Tag,
@@ -223,6 +223,16 @@ export function BotProfile({
   >();
   const [failure, setFailure] = useState<string>();
   const tellKept = useTellKept();
+  // What stayed of the chat deleted with the bot, said once the delete
+  // dialog is gone, whether it closed or the bot took the profile away.
+  const left = useRef<Kept>(undefined);
+  useEffect(() => {
+    if (asking !== "delete") return;
+    return () => {
+      if (left.current) tellKept(name, left.current);
+      left.current = undefined;
+    };
+  }, [asking === "delete"]);
   // A change of the bot waits for its task, as the core holds it.
   const [pending, setPending] = useState(false);
   useEffect(() => {
@@ -404,7 +414,9 @@ export function BotProfile({
             // to forget what it keeps of it (ADR-0413). One kept is
             // archived, to be read only.
             if (withChat) {
-              tellKept(name, await core.deleteChat(name));
+              const kept = await core.deleteChat(name);
+              // Asked again, the deletion answers that nothing stayed.
+              if (kept.keptBy || kept.botRemoved) left.current = kept;
               if (stars.starred("chat", name))
                 stars.toggle({ kind: "chat", id: name, name });
             } else await core.setChat(name, { archived: true });

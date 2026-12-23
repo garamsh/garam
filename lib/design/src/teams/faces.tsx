@@ -6,9 +6,23 @@ import { parseBotLook } from "../lib/bot-look";
 import { useEnv, useT } from "./env";
 import type { Person, Teamwork } from "./use-teams";
 
+// The faces the mockups draw, in pixels: of a team's lead, of the faces
+// a team is shown by, and of a row of members.
+export const LEAD_FACE = 24;
+export const TEAM_FACE = 30;
+export const ROW_FACE = 34;
+
+type FaceSize = typeof LEAD_FACE | typeof TEAM_FACE | typeof ROW_FACE;
+
+const PERSON_FACE: Record<FaceSize, string> = {
+  24: "size-6",
+  30: "size-7.5",
+  34: "size-8.5",
+};
+
 // A member or a bot with the mark of what they last reported; none
 // where they reported nothing.
-export function Face({ person, size }: { person: Person; size: 24 | 32 | 40 }) {
+export function Face({ person, size }: { person: Person; size: FaceSize }) {
   const { t, looks, seed } = useEnv();
   const drawn = person.bot && seed ? seed(person) : person.id;
   const face = person.bot ? (
@@ -20,7 +34,7 @@ export function Face({ person, size }: { person: Person; size: 24 | 32 | 40 }) {
       />
     </span>
   ) : (
-    <Avatar size={size === 24 ? "sm" : size === 32 ? "default" : "lg"}>
+    <Avatar className={PERSON_FACE[size]}>
       <AvatarFallback>{[...person.name][0]}</AvatarFallback>
     </Avatar>
   );
@@ -45,19 +59,17 @@ export function Faces({
   work,
   members,
   most,
-  size = 32,
 }: {
   work: Teamwork;
   members: string[];
   most: number;
-  size?: 24 | 32 | 40;
 }) {
   const t = useT();
   return (
     <span className="flex min-w-0 items-center gap-3">
       {members.slice(0, most).map((id) => (
         <span key={id} title={work.person(id).name}>
-          <Face person={work.person(id)} size={size} />
+          <Face person={work.person(id)} size={TEAM_FACE} />
           <span className="sr-only">{work.person(id).name}</span>
         </span>
       ))}

@@ -4,20 +4,18 @@ import type { botsEn } from "./messages.bots.en";
 // its state, in Korean. Merged into `ko` in messages.ko.ts.
 export const botsKo: Record<keyof typeof botsEn, string> = {
   "botList.none": "아직 내 봇이 없습니다",
-  "botList.online": "온라인",
   "botList.left": "조직과 연결이 끝남",
   "botList.leftLine":
     "조직과 연결이 끝났습니다. 기억과 파일, 내 대화는 이 PC에 남아 있습니다. 계속 쓰거나 지울 수 있습니다.",
   "bot.back": "뒤로",
 
   "state.working": "작업 중",
-  "state.ready": "준비됨",
+  "state.ready": "온라인",
   "state.starting": "시작하는 중",
   "state.notReady": "준비되지 않음",
   "state.pausing": "일시 중지하는 중",
   "state.paused": "일시 중지됨",
   "state.notRunning": "실행 중이 아님",
-  "state.unreported": "알 수 없음",
   "state.unresponsive": "응답 없음",
   "state.failed": "시작하지 못함",
 

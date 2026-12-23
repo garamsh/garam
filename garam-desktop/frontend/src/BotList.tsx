@@ -11,7 +11,7 @@ import { useFormat, useT } from "./i18n";
 import { useNames } from "./names";
 import type { Bot, Core } from "./place";
 import { RegistrationState } from "./registeredBots";
-import { clock, stateOf } from "./state";
+import { clock, stateOf, botStateWord } from "./state";
 import type { Undoable } from "./Toast";
 import { usePolled } from "./usePolled";
 
@@ -79,8 +79,7 @@ export function BotList({
       id: bot.name,
       name: names(bot.name),
       avatar: bot.name,
-      // A list of every bot says which are on, not which wait.
-      word: t(kind === "ready" ? "botList.online" : `state.${kind}`),
+      word: botStateWord(kind, t),
       dot: <Dot kind={kind} />,
       ai: words(declaredAI(bot)),
       note: left.has(bot.name) ? t("botList.left") : undefined,

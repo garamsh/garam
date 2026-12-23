@@ -31,7 +31,7 @@ import { type Bot, type Core, StopMode } from "./place";
 import { RestartDialog } from "./RestartDialog";
 import { StarButton } from "./StarButton";
 import { dayClock } from "./dayClock";
-import { clock, stateOf } from "./state";
+import { botStateWord, clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
 
 // The reasons a stopped workspace is started again on the word of one
@@ -306,10 +306,12 @@ export function BotProfile({
         avatar={name}
         name={called}
         state={
-          <span className="flex items-center gap-1.5">
-            <Dot kind={state.kind} />
-            {t(`state.${state.kind}`)}
-          </span>
+          state.kind !== "unreported" && (
+            <span className="flex items-center gap-1.5">
+              <Dot kind={state.kind} />
+              {botStateWord(state.kind, t)}
+            </span>
+          )
         }
         ai={words(declaredAI(bot))}
       >

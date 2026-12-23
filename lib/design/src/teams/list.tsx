@@ -4,7 +4,7 @@ import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { openMore } from "./context-menu";
 import { useT } from "./env";
 import type { TeamChange } from "./dialog";
-import { Face, Faces } from "./faces";
+import { Face, Faces, LEAD_FACE } from "./faces";
 import { TeamMenu } from "./menu";
 import type { Team } from "./port";
 import { rollOf } from "./tree";
@@ -115,7 +115,7 @@ export function TeamList({
               <span className="flex min-w-0 items-center gap-2 text-sm @max-2xl:hidden">
                 {lead && (
                   <>
-                    <Face person={lead} size={24} />
+                    <Face person={lead} size={LEAD_FACE} />
                     <span className="truncate">{lead.name}</span>
                   </>
                 )}

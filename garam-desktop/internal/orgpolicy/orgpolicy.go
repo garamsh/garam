@@ -93,6 +93,9 @@ type Decision struct {
 	Covered bool
 	// Allow is the organization's decision; false where Covered is.
 	Allow bool
+	// Until is when an allowance of the organization stands no longer
+	// unless it is asked again, and zero for any other decision.
+	Until time.Time
 	// Reason says why a denial stands, for a person to read; it is set
 	// where the denial rests on no decision of the organization.
 	Reason string
@@ -103,8 +106,9 @@ type Service interface {
 	// Decide answers whether the organization a bot is registered with
 	// allows action on target, and denies where it denies. It asks
 	// the platform unless an answer fetched in the last minute is kept;
-	// where the platform cannot be reached it uses the last decision
-	// fetched, and denies where none was.
+	// where the platform cannot be reached, or does not answer in
+	// askLimit, it uses the last decision fetched, and denies where none
+	// was or it is too old. It answers so though ctx ends meanwhile.
 	Decide(ctx context.Context, bot string, action Action, target string) (Decision, error)
 	// View answers, for the organization the bot is registered with, the
 	// decision on every one of checks and when it was fetched, for the
@@ -158,12 +162,17 @@ const freshFor = time.Minute
 // denied as if none was fetched (bot ADR 0080 decision 4).
 const DefaultMaxAge = 24 * time.Hour
 
+// askLimit bounds one asking of the platform, who is signed in
+// included, so that what waits for a decision gets the one kept in time.
+const askLimit = 10 * time.Second
+
 type service struct {
 	platform Platform
 	bots     Registered
 	store    Store
 	now      func() time.Time
 	maxAge   time.Duration
+	askLimit time.Duration
 	// mu holds one change of the store at a time, and guards forgotten,
 	// which counts the drops.
 	mu        sync.Mutex
@@ -183,10 +192,16 @@ func WithMaxAge(d time.Duration) Option {
 	}
 }
 
+// WithAskLimit sets how long one asking of the platform may take, in
+// place of askLimit.
+func WithAskLimit(d time.Duration) Option {
+	return func(s *service) { s.askLimit = d }
+}
+
 // NewService returns the Service asking platform for the organization
 // bots names for a registered bot, and keeping decisions in store.
 func NewService(platform Platform, bots Registered, store Store, now func() time.Time, options ...Option) Service {
-	s := &service{platform: platform, bots: bots, store: store, now: now, maxAge: DefaultMaxAge}
+	s := &service{platform: platform, bots: bots, store: store, now: now, maxAge: DefaultMaxAge, askLimit: askLimit}
 	for _, option := range options {
 		option(s)
 	}
@@ -204,6 +219,8 @@ func (s *service) Decide(ctx context.Context, bot string, action Action, target 
 // fetched is what asking the platform for checks came to.
 type fetched struct {
 	answers []Answer
+	// at is when they were.
+	at time.Time
 	// err is why none were, nil where they were.
 	err error
 	// unknown says the organization holds no declaration of the bot.
@@ -222,11 +239,13 @@ func (s *service) fetch(ctx context.Context, org, name, bot string, checks []Che
 	s.mu.Lock()
 	drops := s.forgotten
 	s.mu.Unlock()
-	asker, err := s.platform.Account(ctx)
+	asking, cancel := context.WithTimeout(ctx, s.askLimit)
+	defer cancel()
+	asker, err := s.platform.Account(asking)
 	if err != nil {
 		return fetched{err: err}, nil
 	}
-	got, err := s.platform.CheckBot(ctx, org, name, checks)
+	got, err := s.platform.CheckBot(asking, org, name, checks)
 	if errorx.IsKind(err, errorx.KindNotFound) {
 		return fetched{unknown: true}, nil
 	}
@@ -237,7 +256,7 @@ func (s *service) fetch(ctx context.Context, org, name, bot string, checks []Che
 	if err != nil {
 		return fetched{err: err}, nil
 	}
-	who, err := s.platform.Account(ctx)
+	who, err := s.platform.Account(asking)
 	if err != nil {
 		return fetched{err: err}, nil
 	}
@@ -255,10 +274,11 @@ func (s *service) fetch(ctx context.Context, org, name, bot string, checks []Che
 			return fetched{}, err
 		}
 	}
-	if err := s.store.Put(ctx, who, org, bot, ordered, s.now()); err != nil {
+	at := s.now()
+	if err := s.store.Put(ctx, who, org, bot, ordered, at); err != nil {
 		return fetched{}, err
 	}
-	return fetched{answers: ordered}, nil
+	return fetched{answers: ordered, at: at}, nil
 }
 
 // match answers got in the order of checks, or an error where got is
@@ -300,7 +320,7 @@ func (s *service) decideAt(ctx context.Context, org, name, bot string, c Check) 
 	}
 	known := account != "" && len(kept) == 1 && !kept[0].At.IsZero()
 	if known && s.now().Sub(kept[0].At) < freshFor {
-		return s.decision(org, kept[0].Allow), nil
+		return s.decision(org, kept[0].Allow, kept[0].At), nil
 	}
 	f, err := s.fetch(ctx, org, name, bot, []Check{c})
 	switch {
@@ -309,16 +329,17 @@ func (s *service) decideAt(ctx context.Context, org, name, bot string, c Check) 
 	case f.unknown:
 		return Decision{Covered: true, Reason: doesNotKnow(org)}, nil
 	case f.err == nil:
-		return s.decision(org, f.answers[0].Allow), nil
+		return s.decision(org, f.answers[0].Allow, f.at), nil
 	case known && s.now().Sub(kept[0].At) <= s.maxAge:
-		return s.decision(org, kept[0].Allow), nil
+		return s.decision(org, kept[0].Allow, kept[0].At), nil
 	}
 	return Decision{Covered: true, Reason: noneHeld(org)}, nil
 }
 
-func (s *service) decision(org string, allow bool) Decision {
+// decision is what the organization decided, fetched at.
+func (s *service) decision(org string, allow bool, at time.Time) Decision {
 	if allow {
-		return Decision{Covered: true, Allow: true}
+		return Decision{Covered: true, Allow: true, Until: at.Add(s.maxAge)}
 	}
 	return Decision{Covered: true, Reason: deniedBy(org)}
 }

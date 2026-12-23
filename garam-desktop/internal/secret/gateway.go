@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -186,9 +187,24 @@ type Binding struct {
 
 // WithCheck has a bot granted a secret use it in the gateway only where
 // allowed says so now, as the permission check that also reads its
-// organization's decision does.
-func WithCheck(allowed func(ctx context.Context, bot, id string) (bool, error)) Option {
+// organization's decision does. An allowance that rests on such a
+// decision stands until the time answered with it, unless it is asked
+// again; the zero time bounds none.
+func WithCheck(allowed func(ctx context.Context, bot, id string) (bool, time.Time, error)) Option {
 	return func(s *service) { s.allowed = allowed }
+}
+
+// WithOrganizations has the bots an organization decides for, whose
+// check waits for garam, asked about after every other, which waits for
+// none of theirs.
+func WithOrganizations(decides func(ctx context.Context, bot string) (bool, error)) Option {
+	return func(s *service) { s.decides = decides }
+}
+
+// WithClock sets what tells how long an allowance stands, in place of
+// time.Now.
+func WithClock(now func() time.Time) Option {
+	return func(s *service) { s.now = now }
 }
 
 // gathered are the copies of the secrets given to the bots.
@@ -240,10 +256,7 @@ func (s *service) copies(ctx context.Context) (gathered, error) {
 		}
 		slices.Sort(bots)
 		for _, bot := range bots {
-			a := s.answers[use{bot: bot, secret: k.ID}]
-			if s.allowed == nil {
-				a.ok = true
-			}
+			a := s.stands(use{bot: bot, secret: k.ID})
 			if a.err != nil {
 				all.left.Add(k.ID, fmt.Errorf("the secret %s: %w", k.ID, a.err))
 			}
@@ -285,32 +298,80 @@ func copyFor(k Secret, bot string, value Value) Copy {
 	return c
 }
 
-// askLimit bounds what one step asks the permission check in all, which
-// asks a registered bot's organization at garam.
+// askLimit bounds what one step asks the permission check in all. It is
+// above what the check itself waits for garam (orgpolicy), so that its
+// answer without garam is had.
 const askLimit = 30 * time.Second
+
+// askAtOnce is how many uses are asked about at a time, so that one
+// organization that does not answer holds no other bot's turn back.
+const askAtOnce = 16
 
 // use is one bot's use of one secret.
 type use struct{ bot, secret string }
 
-// answer is what the permission check last said of a use. turn is when
-// it was asked, by service.turn.
+// answer is what the permission check last said of a use. until is when
+// an allowance of an organization stands no longer, zero for any other.
+// turn is when it was asked, by service.turn.
 type answer struct {
-	ok   bool
-	err  error
-	turn int
+	ok    bool
+	until time.Time
+	err   error
+	turn  int
 }
 
-// usesOf are the uses of the secret id that a check answers, of every
-// secret where id is empty, with the turn they are asked at. s.step is
-// held.
-func (s *service) usesOf(ctx context.Context, id string) ([]use, int, error) {
-	s.turn++
+// stands is what was last answered of u and holds now: nothing where it
+// was an organization's allowance that is too old. s.step is held.
+func (s *service) stands(u use) answer {
 	if s.allowed == nil {
-		return nil, s.turn, nil
+		return answer{ok: true}
 	}
+	a := s.answers[u]
+	if !a.until.IsZero() && s.now().After(a.until) {
+		return answer{}
+	}
+	return a
+}
+
+// questions are the uses to ask the permission check about: near are
+// those it answers on this PC, and far those of the bots an organization
+// decides for. turn is when they are asked.
+type questions struct {
+	near, far []use
+	turn      int
+}
+
+// questionsOf are the questions about the uses of the secret id, of
+// every secret where id is empty. s.step is held.
+func (s *service) questionsOf(ctx context.Context, id string) (questions, error) {
+	s.turn++
+	q := questions{turn: s.turn}
+	if s.allowed == nil {
+		return q, nil
+	}
+	all, err := s.usesOf(ctx, id)
+	if err != nil {
+		return q, err
+	}
+	for _, u := range all {
+		if s.decides != nil {
+			// One that cannot be told waits with those that may wait long.
+			if far, err := s.decides(ctx, u.bot); far || err != nil {
+				q.far = append(q.far, u)
+				continue
+			}
+		}
+		q.near = append(q.near, u)
+	}
+	return q, nil
+}
+
+// usesOf are the uses the bots were granted of the secret id, of every
+// secret where id is empty, that the gateway puts in.
+func (s *service) usesOf(ctx context.Context, id string) ([]use, error) {
 	kept, err := s.repository.List(ctx)
 	if err != nil {
-		return nil, s.turn, err
+		return nil, err
 	}
 	var all []use
 	for _, k := range kept {
@@ -319,41 +380,68 @@ func (s *service) usesOf(ctx context.Context, id string) ([]use, int, error) {
 		}
 		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
 		if err != nil {
-			return nil, s.turn, err
+			return nil, err
 		}
 		for _, bot := range slices.Sorted(slices.Values(bots)) {
 			all = append(all, use{bot: bot, secret: k.ID})
 		}
 	}
-	return all, s.turn, nil
+	return all, nil
 }
 
-// ask asks the permission check about each of uses, askLimit in all. One
-// it had no answer to in that time has none, and what was last answered
-// stands: a garam that does not answer takes no secret from a bot. No
-// lock is held, so that a secret is taken back meanwhile.
+// ask asks the permission check about uses, askAtOnce at a time and
+// askLimit in all. An answer counts though that time is over, as the
+// check denies what it holds no current decision of. Where the time ends
+// a check with an error, what was last answered stands as long as it
+// may. No lock is held, so that a secret is taken back meanwhile.
 func (s *service) ask(ctx context.Context, uses []use, turn int) map[use]answer {
 	ctx, cancel := context.WithTimeout(ctx, s.askLimit)
 	defer cancel()
-	answers := map[use]answer{}
+	var (
+		mu      sync.Mutex
+		asking  sync.WaitGroup
+		answers = map[use]answer{}
+		slots   = make(chan struct{}, askAtOnce)
+	)
 	for _, u := range uses {
-		ok, err := s.allowed(ctx, u.bot, u.secret)
-		if ctx.Err() != nil {
-			break
-		}
-		answers[u] = answer{ok: ok && err == nil, err: err, turn: turn}
+		slots <- struct{}{}
+		asking.Go(func() {
+			defer func() { <-slots }()
+			ok, until, err := s.allowed(ctx, u.bot, u.secret)
+			if err != nil && ctx.Err() != nil {
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			answers[u] = answer{ok: ok && err == nil, until: until, err: err, turn: turn}
+		})
 	}
+	asking.Wait()
 	return answers
 }
 
 // note keeps answers, but none of a use that was taken back or answered
-// anew since it was asked. s.step is held.
+// anew since it was asked, and no organization's allowance asked for
+// before those were forgotten. s.step is held.
 func (s *service) note(answers map[use]answer) {
 	for u, a := range answers {
+		if !a.until.IsZero() && a.turn <= s.forgotten {
+			continue
+		}
 		if a.turn > s.ended[u] && a.turn > s.ended[use{secret: u.secret}] && a.turn >= s.answers[u].turn {
 			s.answers[u] = a
 		}
 	}
+}
+
+// ForgetDecisions implements Service.
+func (s *service) ForgetDecisions() {
+	s.step.Lock()
+	defer s.step.Unlock()
+	s.turn++
+	s.forgotten = s.turn
+	maps.DeleteFunc(s.answers, func(_ use, a answer) bool { return !a.until.IsZero() })
+	s.behind.Store(true)
 }
 
 // end forgets what was answered of the uses of the secret id by bot, by
@@ -366,23 +454,33 @@ func (s *service) end(id, bot string) {
 
 // SyncGateway implements Service. One step at a time changes the grants
 // or brings the gateway in step with them, and no step waits for the
-// permission check.
+// permission check. The bots an organization decides for keep meanwhile
+// what they were last allowed, as long as it stands.
 func (s *service) SyncGateway(ctx context.Context) error {
-	uses, turn := s.toAsk(ctx)
-	answers := s.ask(ctx, uses, turn)
-	s.step.Lock()
-	defer s.step.Unlock()
-	s.note(answers)
-	left, err := s.sync(ctx)
+	q := s.toAsk(ctx)
+	left, err := s.askAndSync(ctx, q.near, q.turn)
+	if err == nil && len(q.far) > 0 {
+		left, err = s.askAndSync(ctx, q.far, q.turn)
+	}
 	if err != nil {
 		return err
 	}
 	return left.err()
 }
 
-// toAsk are the uses to ask about before a sync, none where the gateway
-// does not run or they cannot be read, which the sync then answers.
-func (s *service) toAsk(ctx context.Context) ([]use, int) {
+// askAndSync asks about uses and brings the gateway in step with the
+// answers.
+func (s *service) askAndSync(ctx context.Context, uses []use, turn int) (LeftOut, error) {
+	answers := s.ask(ctx, uses, turn)
+	s.step.Lock()
+	defer s.step.Unlock()
+	s.note(answers)
+	return s.sync(ctx)
+}
+
+// toAsk are the questions before a sync, none where the gateway does not
+// run or they cannot be read, which the sync then answers.
+func (s *service) toAsk(ctx context.Context) questions {
 	s.step.Lock()
 	defer s.step.Unlock()
 	if !s.listed {
@@ -391,13 +489,13 @@ func (s *service) toAsk(ctx context.Context) ([]use, int) {
 		_ = s.gateway.UnlistModelKeys(ctx)
 	}
 	if ready, err := s.gateway.Ready(ctx); err != nil || !ready {
-		return nil, s.turn
+		return questions{turn: s.turn}
 	}
-	uses, turn, err := s.usesOf(ctx, "")
+	q, err := s.questionsOf(ctx, "")
 	if err != nil {
-		return nil, turn
+		return questions{turn: q.turn}
 	}
-	return uses, turn
+	return q
 }
 
 // syncAfter is sync after a step of the secret id, and answers nothing
@@ -456,6 +554,9 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 		return nil, err
 	}
 	all, err := s.copies(ctx)
+	if errors.Is(err, ErrKeyringLocked) {
+		return nil, errors.Join(err, s.dropDenied(ctx))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -469,6 +570,29 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	}
 	again, listed = all.denied, true
 	return all.left, nil
+}
+
+// dropDenied takes the copies of the uses that are not allowed now out of
+// the gateway, which needs no value and so no keyring. The lists of model
+// keys then name no such key, so they count as listed no more first.
+// s.step is held.
+func (s *service) dropDenied(ctx context.Context) error {
+	if err := s.gateway.UnlistModelKeys(ctx); err != nil {
+		return gatewayFailed(err)
+	}
+	all, err := s.usesOf(ctx, "")
+	if err != nil {
+		return err
+	}
+	for _, u := range all {
+		if s.stands(u).ok {
+			continue
+		}
+		if _, err := s.gateway.Drop(ctx, u.secret, u.bot); err != nil {
+			return gatewayFailed(err)
+		}
+	}
+	return nil
 }
 
 // modelKeyGiven reports whether a bot was given a model key. It reads

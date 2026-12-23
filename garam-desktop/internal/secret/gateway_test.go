@@ -307,8 +307,8 @@ func TestSyncGateway_PutsEveryCopyAndForgetsEveryOther(t *testing.T) {
 // permission check refuses now, as its organization may, has none.
 func TestBindings_AreEachAllowedBotsCopiesWithTheirStandIns(t *testing.T) {
 	g := &gateway{held: map[string]kept{}}
-	secrets, _ := withGateway(t, g, secret.WithCheck(func(_ context.Context, bot, _ string) (bool, error) {
-		return bot != "bob", nil
+	secrets, _ := withGateway(t, g, secret.WithCheck(func(_ context.Context, bot, _ string) (bool, time.Time, error) {
+		return bot != "bob", time.Time{}, nil
 	}))
 	added := github(t, secrets, "ann", "bob")
 

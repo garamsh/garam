@@ -90,6 +90,10 @@ func (c *Client) bounded(ctx context.Context) (context.Context, context.CancelFu
 // New is a client calling with s.
 func New(s *session.Session) *Client { return &Client{session: s} }
 
+// Close ends the client's refreshes of its session before the app exits,
+// waiting for one under way (session.Session.Close).
+func (c *Client) Close() { c.session.Close() }
+
 // Person is who is signed in.
 type Person struct {
 	// ID is the account's GRN, which stays as the nickname changes.

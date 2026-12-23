@@ -260,10 +260,15 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		append(gatewayOpts,
 			// A bot's copy in the egress gateway follows the permission check,
 			// its organization's decision included (ADR-0296, bot ADR 0096).
-			secret.WithCheck(func(ctx context.Context, bot, id string) (bool, error) {
-				answer, err := permissions.Check(ctx, bot, permission.ActionSecretUse, id, permission.About{})
-				return answer == permission.AnswerAllow, err
-			}))...)
+			secret.WithCheck(func(ctx context.Context, bot, id string) (bool, time.Time, error) {
+				answer, until, err := permissions.CheckUntil(ctx, bot, permission.ActionSecretUse, id, permission.About{})
+				return answer == permission.AnswerAllow, until, err
+			}),
+			secret.WithOrganizations(func(ctx context.Context, bot string) (bool, error) {
+				_, _, registered, err := registrations.Registration(ctx, bot)
+				return registered, err
+			}),
+			secret.WithClock(parts.Now))...)
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, parts.Daemon, parts.Now)
 	if err != nil {
 		return Hub{}, err
@@ -317,7 +322,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	return Hub{
 		Board:            board,
 		Organizations:    organizations,
-		Decisions:        decisions,
+		Decisions:        secretDecisions{Service: decisions, secrets: secrets},
 		Participants:     published,
 		Permissions:      permissions,
 		Messages:         gated,

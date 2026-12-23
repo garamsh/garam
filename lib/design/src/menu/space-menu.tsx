@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 
 import { UnreadDot } from "../components/unread-dot";
-import { orgColor, orgInitial } from "../lib/org-color";
+import { orgColor } from "../lib/org-color";
 import { cn } from "../lib/utils";
 import {
   DropdownMenu,
@@ -138,11 +138,11 @@ export function SpaceMenu({
     <span
       aria-hidden
       className={cn(
-        "flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold",
+        "flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold uppercase",
         orgColor(one.id),
       )}
     >
-      {orgInitial(one.name)}
+      {[...one.name][0]}
     </span>
   );
   const group = (label: string, rows: readonly MenuRow[]) => (
@@ -266,7 +266,7 @@ export function SpaceMenu({
             to={store}
             aria-label={t("menu.store")}
             title={t("menu.store")}
-            aria-current={store.current ? "page" : undefined}
+            aria-current={store.current || undefined}
             className={MENU_CORNER}
           >
             <StoreIcon aria-hidden className="size-4" />

@@ -1,18 +1,7 @@
-import type { Word } from "./messages.en";
+import type { MenuKey } from "@garam/design/menu/space-menu";
 
-// The screens a menu's row opens (ADR-0398).
-export type MenuKey =
-  "chat" | "inbox" | "bots" | "documents" | "teams" | "cowork" | "admin";
-
-export const MENU_WORDS: Record<MenuKey, Word> = {
-  chat: "menu.chat",
-  inbox: "menu.inbox",
-  bots: "menu.mybots",
-  documents: "menu.documents",
-  teams: "menu.teams",
-  cowork: "menu.cowork",
-  admin: "menu.admin",
-};
+// The screens a menu's row opens (ADR-0398), and the words that name them.
+export { MENU_WORDS, type MenuKey } from "@garam/design/menu/space-menu";
 
 // The space of a screen that belongs to no organization, as the core
 // names the person's own: the screens of the menu's upper group,

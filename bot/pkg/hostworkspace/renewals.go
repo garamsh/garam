@@ -105,7 +105,8 @@ func (w renewalWriter) Write(p []byte) (int, error) {
 	return w.Writer.Write(p)
 }
 
-// written reports whether the login file was written since the engine last sent something, and stays.
+// written reports whether the login file was written since the engine last sent something, and stays. It may
+// be another workspace's engine that wrote it: they renew one at a time under a lock of the login folder.
 func (r *renewal) written() bool {
 	info, err := os.Lstat(r.file)
 	if err != nil {

@@ -285,6 +285,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			messages: messages, organizations: organizations, registered: registeredBots{registered}, souls: soulsOf(parts.Daemon),
 		}),
 		bottool.WithChannels(registrations.channel),
+		bottool.WithContacts(contactsOf(platform2, registered)),
 	}
 	if apps != nil {
 		toolOptions = append(toolOptions, bottool.WithAppConnections(appConnections{binder: apps}))

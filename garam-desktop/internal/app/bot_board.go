@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -234,3 +235,32 @@ func (signedOutComments) Notices(context.Context, string, bool) ([]document.Task
 }
 
 func (signedOutComments) ReadNotices(context.Context, string, []string) error { return errSignedOut }
+
+// contactsOf answers whom the registered bots can write to in their
+// organization, else a refusal that asks to sign in.
+func contactsOf(platform registeredbot.Platform, acting account.Acting) bottool.Contacts {
+	if p, ok := platform.(interface {
+		Contacts(account.Acting) bottool.Contacts
+	}); ok {
+		return p.Contacts(acting)
+	}
+	return signedOutContacts{}
+}
+
+// signedOutContacts is the bottool.Contacts of a PC with no account:
+// every call says to sign in.
+type signedOutContacts struct{}
+
+func (signedOutContacts) List(context.Context, string) (hubtool.ContactList, error) {
+	return hubtool.ContactList{}, errSignedOut
+}
+
+func (signedOutContacts) Find(context.Context, string, hubtool.ContactSearch) (hubtool.ContactsFound, error) {
+	return hubtool.ContactsFound{}, errSignedOut
+}
+
+func (signedOutContacts) Self(context.Context, string) (string, error) { return "", errSignedOut }
+
+func (signedOutContacts) Write(context.Context, string, hubtool.Addressee, hubtool.Message) (hubtool.Sent, error) {
+	return hubtool.Sent{}, errSignedOut
+}

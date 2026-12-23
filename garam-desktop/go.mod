@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	github.com/dop251/goja v0.0.0-20261027145915-d535508610d2
 	github.com/garamsh/garam/bot/api v0.0.0-00010101000000-000000000000
+	github.com/garamsh/garam/lib/contacts v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/cowork v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/errorx v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/grn v0.0.0-00010101000000-000000000000
@@ -116,6 +117,7 @@ require (
 
 replace (
 	github.com/garamsh/garam/bot/api => ../bot/api
+	github.com/garamsh/garam/lib/contacts => ../lib/contacts
 	github.com/garamsh/garam/lib/cowork => ../lib/cowork
 	github.com/garamsh/garam/lib/errorx => ../lib/errorx
 	github.com/garamsh/garam/lib/grn => ../lib/grn

@@ -639,6 +639,7 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndThe
 	task = s.wake(t, bot)
 	assert.ElementsMatch(t, []string{
 		bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail,
+		bottool.ListContacts, bottool.FindContacts,
 		bottool.ListProducts, bottool.ReadProduct, bottool.ListItems, bottool.ReadItem,
 		bottool.CreateItem, bottool.ChangeItem, bottool.HandOnItem, bottool.FinishItem,
 		bottool.PlaceOrder, bottool.ListOrders, bottool.ReadOrder, bottool.ListAppConnections,

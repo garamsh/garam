@@ -551,7 +551,7 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		assert.Equal(t, participant.OwnerID, firing.Sender, "a firing is the owner's chat")
 		allowed := s.call(t, "noor", "list_inbox", map[string]string{})
 		assert.False(t, allowed.IsError, "a tool on the allow list is called: %s", text(t, allowed))
-		refused := s.call(t, "noor", "list_participants", map[string]string{})
+		refused := s.call(t, "noor", "list_contacts", map[string]string{})
 		assert.True(t, refused.IsError, "a tool off the allow list is refused")
 		assert.Contains(t, text(t, refused), "allow list")
 		s.end(t, "noor", task.id, "")

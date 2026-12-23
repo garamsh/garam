@@ -517,8 +517,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `secret.Service.List` puts each bot's usage on its use of a
   model key. Nothing of it reaches `hub.db` or a plan limit.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
-  `send_mail`, `list_inbox`, `read_mail`, `list_participants`,
-  `list_secrets`, `send_with_secret`,
+  `send_mail`, `list_inbox`, `read_mail`, `list_contacts`,
+  `find_contacts`, `list_secrets`, `send_with_secret`,
   `list_documents`, `read_document`, `create_document`,
   `change_document`, `suggest_change`, `list_suggestions`,
   `decide_suggestion`, `write_draft`, `read_draft`, `decide_draft`,
@@ -708,13 +708,24 @@ once the registered bot's record carries the value (#2779;
   secrets are listed under the switches on the bot that holds them, from
   the rows there are, the PC-wide limits move to Settings, and a bot
   messages the PC's other bots of its owner with no allow.
-- **Decided, not built: every bot has contacts**
+- **Every bot has contacts**
   ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)).
-  `list_contacts` and `find_contacts` take the place of
-  `list_participants`. The PC's hub answers a personal bot from its own
-  rows, with its owner and the owner's other bots, and garam answers a
-  bot in an organization, which is shown none of them. What an entry
-  says of itself is material.
+  `list_contacts` and `find_contacts` say whom a bot can write to. The
+  PC's hub answers a personal bot from its own rows, with its owner and
+  the owner's other personal bots, found by `lib/contacts` as garam
+  finds an organization's. garam answers a bot in an organization, by
+  that bot's token, and it is shown none of the owner's bots; a garam
+  without the routes is told as that. What an entry says of itself is
+  material.
+- **A bot in an organization writes to a contact by garam.** Mail to a
+  bot or a seat and a chat to a person, named by their GRN, go by
+  garam's routes with the bot's token. Each counts to the bot's hourly
+  limit of mail, and is refused where the owner has not allowed the
+  bot's mail to its organization, but in the owner's own chat, where the
+  owner asked for it. It is not held for the owner's approval, as mail
+  between personal bots is. An answer to mail that came to this PC goes
+  back the way the mail came, to who wrote it; one that names someone
+  else goes to nobody.
 - **Decided, not built: a personal bot does a task its owner is the
   assignee of** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
   The owner's pick starts a chat of garam's fixed words and the task's
@@ -866,8 +877,9 @@ hub decides is how a bot reaches them:
   a page keeps its latest 200 moves, and a to-do's fields read before
   the node changed are refused as a conflict. `Hub.Tasks` holds the
   service and sends the page a move changes to the screens.
-- **The tools for messages, the Cowork, comments and a bot's memory are
-  `bot/api/hubtool`'s**, which a cluster's connector serves too
+- **The tools for messages, contacts, the Cowork, comments and a bot's
+  memory are `bot/api/hubtool`'s**, which a cluster's connector serves
+  too
   ([ADR 0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)):
   it holds their names, schemas, calls and answers and the words of a
   refusal. `internal/bottool` gives it the bot of a call, adds what the

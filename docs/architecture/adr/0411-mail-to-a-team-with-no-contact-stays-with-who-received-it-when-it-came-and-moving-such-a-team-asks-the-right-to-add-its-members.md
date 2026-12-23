@@ -48,8 +48,8 @@ decision is a new ADR that supersedes this one.
    It decides who reads what others wrote, which is what adding a member
    does.
    - A move asks it also where the team has a contact who can receive:
-     once that one leaves or is suspended, who stands above by then reads
-     what waits. A move to the top asks it as any other.
+     once that one leaves or is suspended, who stands above by then
+     reads what waits. A move to the top asks it as any other.
    - Of `contact` it covers naming one, oneself included, and taking one
      away.
    - **A team beneath with no contact follows the change without being

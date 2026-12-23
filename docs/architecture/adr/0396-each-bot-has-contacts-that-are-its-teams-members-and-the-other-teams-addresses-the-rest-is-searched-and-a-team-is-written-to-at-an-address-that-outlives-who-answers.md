@@ -1,6 +1,9 @@
 # ADR 0396: Each bot has contacts that are its teams' members and the other teams' addresses, the rest is searched, and a team is written to at an address that outlives who answers
 
-> Status: accepted, not built; supersedes in part ADR-0258's rule table
+> Status: accepted, built for contacts themselves (decisions 1 to 6, 10
+> to 12, 15, 16, 19, and of 18 before seats) and not for a team's mail
+> and introduction (7 and 8), what a bot keeps (9), a successor (13),
+> garam's bounds (14) and the A2A card (17); supersedes in part ADR-0258's rule table
 > (`list_participants` and who is served it); adds two tools to ADR-0389;
 > superseded in part by ADR-0411 (whose the waiting mail of a team
 > with no contact is, what a change of who receives asks, and what

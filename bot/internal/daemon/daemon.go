@@ -15,6 +15,9 @@ type Options struct {
 	Namespace string
 	// Kind is the place's kind, v1alpha1.PlacePC, which is also the default where empty.
 	Kind string
+	// EngineManaged reports whether the PC holds settings of a harness from its administrator,
+	// hostworkspace.EngineManaged where nil.
+	EngineManaged func(harness string) bool
 	// StateDir is the directory the place is kept in across restarts (DMN-4). Only the daemon's
 	// account may read it.
 	StateDir string

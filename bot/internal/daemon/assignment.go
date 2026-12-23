@@ -356,6 +356,10 @@ func (s *service) refreshLocked(o *object) {
 // accountsExhausted sets the condition of a Bot whose engine has no account usable now, and reports
 // whether it did (bot ADR 0070). s.mu is held.
 func (s *service) accountsExhausted(bot *declaration.Bot, condition *metav1.Condition) bool {
+	if why := s.confinedReasonLocked(bot); why != "" && !confinedPasses(why) {
+		condition.Reason, condition.Message = reasonAuthExhausted, confinedMessages[why]
+		return true
+	}
 	message, ok := s.authExhaustedLocked(bot)
 	if ok {
 		condition.Reason, condition.Message = reasonAuthExhausted, message

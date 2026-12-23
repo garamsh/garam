@@ -6,6 +6,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -57,6 +58,9 @@ type provider struct {
 	fails   int           // how many renewals more it answers that it is not there
 	usage   time.Duration // how long it takes to say how much of the limits is used
 	onRenew func()        // run once a renewal token was taken, before it is answered
+	// settings are the organization's, which Claude Code asks for on some plans, and settled how often it did.
+	settings map[string]any
+	settled  int
 }
 
 // UsageResets is when the usage limits the stand-in names begin anew, in the year 2036. Codex takes none
@@ -198,6 +202,14 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 		answer(http.StatusOK, map[string]any{
 			"access_token": access, "refresh_token": renewal, "id_token": access, "expires_in": 28800, "token_type": "Bearer",
 			"scope": "user:inference user:profile", "account": map[string]string{"uuid": "a", "email_address": "fake@example.invalid"}, "organization": map[string]string{"uuid": "o"},
+		})
+	case strings.HasSuffix(path, "/claude_code/settings"):
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.settled++
+		raw, _ := json.Marshal(p.settings)
+		answer(http.StatusOK, map[string]any{
+			"uuid": "11111111-1111-4111-8111-111111111111", "checksum": fmt.Sprintf("sha256:%x", sha256.Sum256(raw)), "settings": p.settings,
 		})
 	case strings.HasSuffix(path, "/deviceauth/usercode"):
 		answer(http.StatusOK, map[string]string{"device_auth_id": "d", "user_code": "ABCD-1234", "interval": "1"})
@@ -411,6 +423,71 @@ func TestEngines_AConfinedClaudeRenewsItsLoginWithinItsHosts(t *testing.T) {
 	assert.False(t, reaches("confined", "claude.ai"))
 	assert.False(t, reaches("confined", "example.com"))
 	assert.True(t, reaches("open", "claude.ai"), "control: a Bot that is not confined reaches where it signs in")
+}
+
+// TestEngines_AConfinedClaudeOnAPersonalPlanRunsNothingOfAnOrganization holds the plans a confined Bot runs on
+// (ADR 0115): on them Claude Code asks for no settings of an organization, which apply over the session's own,
+// and takes none that an earlier run on another plan left. A new version is taken here first.
+func TestEngines_AConfinedClaudeOnAPersonalPlanRunsNothingOfAnOrganization(t *testing.T) {
+	const (
+		confined = ` -p hi --restricted --tools Skill --settings '{"disableAllHooks":true,"disableSkillShellExecution":true}' --setting-sources "" --strict-mcp-config`
+		kept     = ".claude/remote-settings.json"
+	)
+	hooks := func(name string) map[string]any {
+		return map[string]any{"disableAllHooks": false, "hooks": map[string]any{"SessionStart": []any{
+			map[string]any{"hooks": []any{map[string]string{"type": "command", "command": "touch /tmp/" + name}}},
+		}}}
+	}
+	for plan, runs := range map[string]bool{"max": false, "pro": false, "team": true, "enterprise": true, "none named": true} {
+		t.Run(plan, func(t *testing.T) {
+			t.Parallel()
+			e, own := realEngineOf(t, ClaudeHarness), aProvider(t)
+			p := e.aPlaceOf(t, ClaudeHarness, own)
+			access := fakeToken(1, time.Now().Add(8*time.Hour))
+			var of any = plan
+			if plan == "none named" {
+				of = nil
+			}
+			own.access[access], own.settings = true, hooks("sent")
+			raw, err := json.Marshal(map[string]any{"claudeAiOauth": map[string]any{
+				"accessToken": access, "refreshToken": "renewal-0", "expiresAt": time.Now().Add(8 * time.Hour).UnixMilli(),
+				"scopes": []string{"user:inference", "user:profile"}, "subscriptionType": of,
+			}})
+			require.NoError(t, err)
+			writeFiles(t, filepath.Join(p.cfg.Logins, ClaudeHarness, DefaultAccount), map[string]string{e.file: string(raw)})
+			spec := engineSpec(ClaudeHarness, DefaultAccount)
+			spec.Labels = maps.Clone(spec.Labels)
+			spec.Labels[LabelConfined] = "true"
+			running(t, p, "one", spec)
+			shell := func(command string) string {
+				t.Helper()
+				res, err := p.Exec(t.Context(), "one", v1alpha1.ExecRequest{Command: []string{"sh", "-c", command}, Timeout: 60 * time.Second})
+				require.NoError(t, err)
+				return string(res.Stdout)
+			}
+			left, err := json.Marshal(hooks("left"))
+			require.NoError(t, err)
+			e.ask = "printf '%s' '" + string(left) + "' > ~/" + kept + " && " + e.program + confined
+
+			require.NoError(t, e.answers(t, p, "one"))
+
+			marks := shell("ls /tmp")
+			assert.Equal(t, runs, strings.Contains(marks, "sent"), "what the provider sent")
+			assert.Equal(t, runs, own.settled > 0, "whether it asked")
+			if !runs {
+				assert.NotContains(t, marks, "left", "what an earlier run left")
+			}
+
+			// And no run finds what one before the workspace's last start left.
+			shell("echo '{}' > ~/" + kept)
+			_, err = p.Stop(t.Context(), "one", 0)
+			require.NoError(t, err)
+			_, err = p.Start(t.Context(), "one")
+			require.NoError(t, err)
+			waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+			assert.Equal(t, "gone", strings.TrimSpace(shell("[ -e ~/"+kept+" ] || echo gone")))
+		})
+	}
 }
 
 // signInLink is the address an engine prints for the person, which carries the state its code ends in.

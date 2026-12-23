@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -39,10 +40,27 @@ type LoginOwner struct {
 	// Email is what the person knows the account by, empty where the engine named none. It is for the
 	// person's eyes: no log line and no error carries it.
 	Email string
+	// Plan is LoginPersonal or LoginShared, as far as the engine named the plan.
+	Plan LoginPlan
 	// Usage is what the engine said of the account's usage limits beside it, none where it said nothing.
 	// AsOf is not set.
 	Usage []accounts.Usage
 }
+
+// LoginPlan is what a login's plan lets its provider account's owner have others decide.
+type LoginPlan string
+
+const (
+	// LoginPersonal is a plan of one person's, on which the engine was measured to take no settings of an
+	// organization, which would apply over a confined session's own (ADR 0115).
+	LoginPersonal LoginPlan = "personal"
+	// LoginShared is every other plan, one the engine did not name among them.
+	LoginShared LoginPlan = "shared"
+	// loginUnasked is that of a login in a record of a daemon that did not ask for it, and loginUnknown that
+	// of an account with no login the engine said the owner of. Neither is kept.
+	loginUnasked LoginPlan = ""
+	loginUnknown LoginPlan = "unknown"
+)
 
 // LoginEngine runs the engines' own commands on the login folders, each in a sandbox, and knows the
 // workspaces that run on them (loginrun.Engines).
@@ -118,9 +136,11 @@ type LoginChange struct {
 type guardedLogin struct {
 	// Owner is the keyed digest of the engine's answer of whose login it is, empty until it answered
 	// after a sign-in.
-	Owner string                  `json:"owner,omitempty"`
-	File  hostworkspace.LoginFile `json:"file"`
-	Seen  time.Time               `json:"seen,omitzero"`
+	Owner string `json:"owner,omitempty"`
+	// Plan is what the engine's last answer said of it, empty in a record of a daemon that did not ask.
+	Plan LoginPlan               `json:"plan,omitempty"`
+	File hostworkspace.LoginFile `json:"file"`
+	Seen time.Time               `json:"seen,omitzero"`
 	// Bots were let run on it since Seen.
 	Bots []string `json:"bots,omitempty"`
 	// Refused is set once the login was gone or replaced, until the person signs in anew.
@@ -615,6 +635,18 @@ func (g *LoginGuard) goodsOf(harness, account string) int {
 	return g.goods[harness+"/"+account]
 }
 
+// plan is what the engine said of the plan of the account's login.
+func (g *LoginGuard) plan(harness, account string) LoginPlan {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	l := g.kept.Logins[harness+"/"+account]
+	if l == nil || l.Owner == "" {
+		return loginUnknown
+	}
+
+	return l.Plan
+}
+
 // asking reports whether the engine is still to say that the account's login is good, never of a nil guard.
 func (g *LoginGuard) asking(harness, account string) bool {
 	if g == nil {
@@ -871,7 +903,7 @@ func (g *LoginGuard) check(ctx context.Context, harness, account string) (of *gu
 			return l.kept, "the login folder could not be readied", true
 		}
 		same := l.Owner != "" && file == l.File
-		if age := g.opts.Now().Sub(l.Seen); same && !l.Suspect && age >= 0 && age < guardTrusts {
+		if age := g.opts.Now().Sub(l.Seen); same && l.Plan != "" && !l.Suspect && age >= 0 && age < guardTrusts {
 			return l.kept, "", false
 		}
 		// A login that looks as it was is asked of often, and each renewal ends the one before it.
@@ -972,13 +1004,15 @@ func (g *LoginGuard) keep(harness, account, owner string, said LoginOwner, file 
 			bots = append(bots, name)
 		}
 	}
-	g.kept.Logins[key] = &guardedLogin{Owner: owner, File: file, Seen: g.opts.Now(), Bots: bots, Unlisted: was.kept.Unlisted}
+	g.kept.Logins[key] = &guardedLogin{Owner: owner, Plan: cmp.Or(said.Plan, LoginShared), File: file, Seen: g.opts.Now(), Bots: bots, Unlisted: was.kept.Unlisted}
 	if err := g.saveLocked(); err != nil {
 		g.kept.Logins[key], g.kept.Changes = was.kept, before
 		return nil, false, "the place cannot keep whose login it is: " + err.Error()
 	}
 
-	return g.kept.Logins[key], g.named(harness, account, owner, said), ""
+	planned := was.Plan != g.kept.Logins[key].Plan
+
+	return g.kept.Logins[key], g.named(harness, account, owner, said) || planned, ""
 }
 
 // refuse lets no Bot run on the login until the person signs in, and stops those that do. A login that

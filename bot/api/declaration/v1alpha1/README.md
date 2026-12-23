@@ -10,6 +10,7 @@ The normative specification of garam-bot's interface 1, the declaration spec, at
 - Secret references
 - Tools
 - Services
+- Confined
 - Images
 - A workspace's start
 - Plugins
@@ -157,6 +158,12 @@ A service is reached by the bot's workspace directly, with the service's own cli
 `spec.agent.auth` says how a Bot's harness reaches its model (ADR 0081). Release 0.10.0.
 
 - **AUTH-1.** `auth` is `subscription`, a login of an account the person signed in, or `apiKey`, a key the place holds; absent means the place decides from its own login for the harness. A reader that reports how a Bot reaches its model, and the daemon's `authKind` is one (interface 12 OBJ-9), MUST report `subscription` for a Bot that declares `subscription`, whether or not the place keeps a login for its harness, since a Bot may sign its harness in inside its own workspace (ADR 0079). It MUST NOT report `apiKey` for a Bot only because it declares `apiKey`: where the place keeps the harness's login the Bot may use it, and what cannot be told is `subscription` (ADR 0058 decision 6). An organization's Bot is made with `apiKey`, and on its cluster an absent `auth` means `apiKey`: the egress gateway puts in the key the cluster holds, and no subscription token is kept anywhere (ADR 0097). The operator does not read the field, so a Bot there reaches its model with an API key whatever it declares.
+
+## Confined
+
+`spec.agent.confined` keeps a Bot that reads what others wrote from doing anything but calling its tool servers (bot ADR 0115). Release 0.17.0.
+
+- **CONF-1.** `confined` is false when absent. For a Bot whose `confined` is true a reader MUST have the harness work with the Bot's tool servers and its skills alone: it offers the model no built-in tool that runs a program, reads or writes a file or reaches the web, runs no hook and no command of the Bot's configuration or of a skill, and gives and keeps no memory. The Bot's tasks are the turns of one conversation. A reader that cannot hold the harness to all of it MUST run no session of the Bot. An implementation MUST refuse such a Bot that names no host in `permissions.egress`, since an absent list is not narrowed.
 
 ## Images
 

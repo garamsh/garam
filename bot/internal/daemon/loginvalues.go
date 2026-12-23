@@ -41,6 +41,10 @@ func (s *service) waitsForEngineLocked(bot *declaration.Bot) bool {
 // waitReasonLocked is the reason of MSG-12 a waiting message of the Bot's has, empty for none. s.mu is held.
 func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 	agent := bot.Spec.Agent
+	confined := s.confinedReasonLocked(bot)
+	if s.stops[bot.Name] != stopDone && confined != "" && !confinedPasses(confined) {
+		return confined
+	}
 	if s.signInWaitLocked(bot) != "" {
 		return v1alpha1.ReasonSignInNeeded
 	}
@@ -48,7 +52,7 @@ func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 	if s.stops[bot.Name] == stopDone || s.worksElsewhere(provider) {
 		return ""
 	}
-	if s.waitsForEngineLocked(bot) {
+	if s.waitsForEngineLocked(bot) || confined != "" {
 		return v1alpha1.ReasonEngineUnanswered
 	}
 	if s.usesLoginLocked(bot) && !s.goesOnLocked(bot) && s.restsLocked(bot.Name) {
@@ -118,7 +122,7 @@ func (s *service) signInWaitLocked(bot *declaration.Bot) string {
 	case err != nil, choice.ResumesAt != nil, choice.ID != "":
 		return ""
 	}
-	order, err := s.opts.Accounts.Ordered(harness, bot.Spec.Agent.Accounts, taskModel(bot))
+	order, err := s.opts.Accounts.Ordered(harness, s.wantedLocked(bot), taskModel(bot))
 	if err != nil {
 		return ""
 	}

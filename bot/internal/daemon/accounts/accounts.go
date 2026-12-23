@@ -771,6 +771,18 @@ func (s *Store) orderedLocked(harness string, list []Account, wanted []string, m
 	return ordered
 }
 
+// Own are the harness's accounts a Bot's own list names, in its order, or all where it is empty.
+func (s *Store) Own(harness string, wanted []string) ([]Account, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.ownLocked(harness, list, wanted), nil
+}
+
 // ownLocked are the accounts of list a Bot's own list names, in its order, or all where it is empty. s.mu
 // is held.
 func (s *Store) ownLocked(harness string, list []Account, wanted []string) []Account {

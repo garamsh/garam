@@ -300,7 +300,7 @@ func claudeAnswer(run func(stdout, stderr io.Writer) error) (daemon.LoginOwner, 
 		return daemon.LoginOwner{}, errUnnamed
 	}
 
-	return daemon.LoginOwner{ID: status.Email + "\x00" + status.OrgID, Email: status.Email}, nil
+	return daemon.LoginOwner{ID: status.Email + "\x00" + status.OrgID, Email: status.Email, Plan: status.plan()}, nil
 }
 
 // claudeStatus is an answer of `claude auth status --json`, whose LoggedIn is set.
@@ -308,6 +308,20 @@ type claudeStatus struct {
 	LoggedIn     *bool  `json:"loggedIn"`
 	AuthMethod   string `json:"authMethod"`
 	Email, OrgID string
+	// SubscriptionType is the login's plan.
+	SubscriptionType string `json:"subscriptionType"`
+}
+
+// personalPlans are the plans on which Claude Code (2.1.354) takes no settings of an organization
+// (ADR 0115). TestEngines_AConfinedClaudeOnAPersonalPlanRunsNothingOfAnOrganization holds a new version to it.
+var personalPlans = []string{"max", "pro"}
+
+func (s claudeStatus) plan() daemon.LoginPlan {
+	if slices.Contains(personalPlans, s.SubscriptionType) {
+		return daemon.LoginPersonal
+	}
+
+	return daemon.LoginShared
 }
 
 func askStatus(run func(stdout io.Writer) error) (claudeStatus, error) {

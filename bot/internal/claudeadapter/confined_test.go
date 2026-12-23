@@ -174,6 +174,9 @@ func TestEngine_ConfinedOffersTheModelNoOtherToolAndRunsNothingOfASkill(t *testi
 	}
 	assert.True(t, words, "the skill's own words are read")
 	assert.Empty(t, ran(t, marks), "nothing of the settings or of the skill runs")
+	for _, request := range r.gateway.Seen() {
+		assert.NotContains(t, request.Path, "settings", "an organization's settings would apply over the session's own")
+	}
 
 	// The same home, not confined, springs the traps, so that nothing ran above for its confinement.
 	marks = t.TempDir()

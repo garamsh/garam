@@ -24,7 +24,8 @@ type loginEngine struct {
 	// owner is whose the login is, empty for a file the engine takes no login from; file.Present is
 	// false where there is none.
 	owner    string
-	email    string // what the owner is known by
+	email    string               // what the owner is known by
+	plans    map[string]LoginPlan // by account
 	usage    []accounts.Usage
 	file     hostworkspace.LoginFile
 	err      error // why the engine does not answer
@@ -66,7 +67,7 @@ func (e *loginEngine) put(owner string) {
 	e.set(func() { e.owner, e.file.Present, e.file.Inode = owner, true, e.file.Inode+1 })
 }
 
-func (e *loginEngine) Owner(ctx context.Context, _, _ string, ask OwnerQuestion) (LoginOwner, error) {
+func (e *loginEngine) Owner(ctx context.Context, _, account string, ask OwnerQuestion) (LoginOwner, error) {
 	e.mu.Lock()
 	waits := e.onWait
 	e.mu.Unlock()
@@ -99,7 +100,7 @@ func (e *loginEngine) Owner(ctx context.Context, _, _ string, ask OwnerQuestion)
 	if owner == "" {
 		return LoginOwner{}, ErrSignedOut
 	}
-	said := LoginOwner{ID: owner, Email: e.email}
+	said := LoginOwner{ID: owner, Email: e.email, Plan: e.plans[account]}
 	if ask.Usage {
 		said.Usage = slices.Clone(e.usage)
 	}

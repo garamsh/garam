@@ -578,17 +578,23 @@ const (
 // deletes it once it has stopped. Starting the Bot meanwhile undoes it
 // and the Bot is kept. Where ctx ends first, which an app that quits
 // does, the Bot stays stopped and is not deleted. A daemon too old to
-// wait for the task is ErrUnsupported and the Bot is left alone.
-func (c *Client) DeleteAfterTask(ctx context.Context, name string) (Deletion, error) {
-	return c.deleteWhenStopped(ctx, name, StopAfterCurrent)
+// wait for the task, or to remove folders, is ErrUnsupported and the
+// Bot is left alone. The Bot's folders go as removal says before it is
+// deleted, so one whose folders stayed where they were is not deleted.
+func (c *Client) DeleteAfterTask(ctx context.Context, name string, removal FolderRemoval) (Deletion, error) {
+	if err := c.requires(ctx, foldersSince); err != nil {
+		return "", err
+	}
+	return c.deleteWhenStopped(ctx, name, StopAfterCurrent, &removal)
 }
 
 // DeleteNow stops the Bot name at once, ending its task, and deletes it.
 // A Bot the place no longer holds is deleted already. The owner's Bot
 // is never asked to this: it is for a Bot nobody may keep running, such
-// as one whose registration with an organization ended.
+// as one whose registration with an organization ended. Nobody was
+// asked about its folders, so they stay.
 func (c *Client) DeleteNow(ctx context.Context, name string) error {
-	switch outcome, err := c.deleteWhenStopped(ctx, name, StopNow); {
+	switch outcome, err := c.deleteWhenStopped(ctx, name, StopNow, nil); {
 	case errors.Is(err, ErrNotFound):
 		return nil
 	case err != nil:
@@ -599,7 +605,8 @@ func (c *Client) DeleteNow(ctx context.Context, name string) error {
 	return nil
 }
 
-func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMode) (Deletion, error) {
+func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMode,
+	removal *FolderRemoval) (Deletion, error) {
 	// A change of the Bot that runs now ends first; one asked after
 	// this is refused rather than starting the Bot again.
 	defer c.guard.deletes(name)()
@@ -630,7 +637,7 @@ func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMo
 		switch {
 		case bot.Stopping:
 		case bot.Stopped:
-			return c.deleteStopped(ctx, bot)
+			return c.deleteStopped(ctx, bot, removal)
 		default:
 			return Undone, nil
 		}
@@ -640,7 +647,12 @@ func (c *Client) deleteWhenStopped(ctx context.Context, name string, mode StopMo
 	}
 }
 
-func (c *Client) deleteStopped(ctx context.Context, bot Described) (Deletion, error) {
+func (c *Client) deleteStopped(ctx context.Context, bot Described, removal *FolderRemoval) (Deletion, error) {
+	if removal != nil {
+		if err := c.removeBotFolders(ctx, bot.Name, *removal); err != nil {
+			return "", err
+		}
+	}
 	if err := c.Delete(ctx, bot.Owner, v1alpha1.KindBot, bot.Name); err != nil {
 		return "", err
 	}

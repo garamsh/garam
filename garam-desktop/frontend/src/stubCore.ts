@@ -68,7 +68,14 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},
   restart: async () => {},
-  deleteBot: async () => ({ deleted: true, afterCurrentUnsupported: false }),
+  deleteBot: async () => ({
+    deleted: true,
+    afterCurrentUnsupported: false,
+    trashUnavailable: false,
+  }),
+  openBotFolders: async () => {},
+  leftFolders: async () => [],
+  removeLeftFolders: async () => ({ trashUnavailable: false }),
   memory: async () => ({
     state: MemoryState.MemoryRead,
     lines: [],

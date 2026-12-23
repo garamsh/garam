@@ -110,6 +110,7 @@ export type {
     DaemonStatus,
     DeleteAnswer,
     Disconnected,
+    LeftAnswer,
     Listing,
     LoginAnswer,
     MemoryLine,

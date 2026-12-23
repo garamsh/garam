@@ -71,6 +71,7 @@ export { SignInKind } from "../bindings/github.com/garamsh/garam/garam-desktop/i
 export type LoginAnswer = app.LoginAnswer;
 export type AccountsAnswer = app.AccountsAnswer;
 export type LeftRecords = place.LeftRecords;
+export type LeftFolder = place.LeftFolder;
 // One login an engine runs on, which holds no credential.
 export type EngineAccount = place.EngineAccount;
 
@@ -208,7 +209,17 @@ export const core = {
   },
   // Deletes the Bot once its task in hand has ended; start undoes it
   // until then.
-  deleteBot: async (name: string) => await PlaceService.DeleteAfterTask(name),
+  // Its folders go to the trash first, or for good where removal says so.
+  deleteBot: async (name: string, removal: place.FolderRemoval) =>
+    await PlaceService.DeleteAfterTask(name, removal),
+  // Opens the folders the Bot keeps its data in, in the system's file
+  // manager.
+  openBotFolders: async (name: string) =>
+    await PlaceService.OpenBotFolders(name),
+  // What the PC keeps of bots deleted before.
+  leftFolders: async () => await PlaceService.LeftFolders(),
+  removeLeftFolders: async (uid: string, permanent: boolean) =>
+    await PlaceService.RemoveLeftFolders(uid, permanent),
   // The memory index of the Bot: one line for each memory.
   memory: async (name: string) => await MemoryService.Memory(name),
   // Drops one line of the memory, where it still holds what was read.

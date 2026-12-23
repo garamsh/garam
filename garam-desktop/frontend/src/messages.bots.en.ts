@@ -336,9 +336,14 @@ export const botsEn = {
   "delete.title": "Delete {name}?",
   "delete.action": "Delete",
   "delete.working": "Deleting…",
-  "delete.body":
-    "The bot leaves the list. Its working folder stays on this PC.",
+  "delete.body": "The bot's memory and the files it made go to the trash.",
   "delete.withChat": "Delete the chat too",
   "delete.tooOld":
-    "The daemon is too old to wait for the task, so {name} was left as it was.",
+    "The daemon is too old, so {name} was left as it was. Update the daemon.",
+  "delete.openFolder": "Open folder",
+  "delete.noTrash": "This PC has no trash to use. Delete for good?",
+  "delete.permanent": "Delete for good",
+  "left.title": "Folders of deleted bots",
+  "left.toTrash": "Move to trash",
+  "left.noTrash": "There is no trash to use.",
 } as const;

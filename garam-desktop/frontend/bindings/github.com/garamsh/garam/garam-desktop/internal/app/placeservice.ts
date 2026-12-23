@@ -60,10 +60,35 @@ export function Daemon(): $CancellablePromise<$models.DaemonStatus> {
 
 /**
  * DeleteAfterTask deletes the Bot name once its current task has ended,
- * and returns then. Start undoes it until it has been deleted.
+ * and returns then. Start undoes it until it has been deleted. Its
+ * folders go first, as removal says.
  */
-export function DeleteAfterTask(name: string): $CancellablePromise<$models.DeleteAnswer> {
-    return $Call.ByID(3322718380, name);
+export function DeleteAfterTask(name: string, removal: place$0.FolderRemoval): $CancellablePromise<$models.DeleteAnswer> {
+    return $Call.ByID(3322718380, name, removal);
+}
+
+/**
+ * LeftFolders reads what the PC keeps of bots deleted before, none where
+ * the daemon says of none: one too old, down or not this account's.
+ */
+export function LeftFolders(): $CancellablePromise<place$0.LeftFolder[] | null> {
+    return $Call.ByID(1295834620);
+}
+
+/**
+ * OpenBotFolders opens the folders that hold the data of the Bot name.
+ * The page names no folder, so it can open these alone.
+ */
+export function OpenBotFolders(name: string): $CancellablePromise<void> {
+    return $Call.ByID(4172761296, name);
+}
+
+/**
+ * RemoveLeftFolders moves what is left of the bot uid to the trash, or
+ * removes it for good where permanent says so.
+ */
+export function RemoveLeftFolders(uid: string, permanent: boolean): $CancellablePromise<$models.LeftAnswer> {
+    return $Call.ByID(644407224, uid, permanent);
 }
 
 /**

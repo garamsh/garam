@@ -238,6 +238,23 @@ export enum Fault {
 };
 
 /**
+ * FolderRemoval says how a Bot's folders are removed. The zero value
+ * moves them to the trash.
+ */
+export interface FolderRemoval {
+    /**
+     * Conversations removes the engines' records of its conversations
+     * first, so that the trash holds none.
+     */
+    "conversations": boolean;
+
+    /**
+     * Permanent removes the folders for good.
+     */
+    "permanent": boolean;
+}
+
+/**
  * Gap is a way a bot's workspace can still reach what belongs to
  * another principal, which the hub and the daemon cannot close
  * (ADR-0253).
@@ -314,6 +331,18 @@ export interface Isolation {
      * Gaps are what the PC cannot close, empty where there are none.
      */
     "gaps": Gap[] | null;
+}
+
+/**
+ * LeftFolder is what the PC keeps of a Bot the place no longer holds.
+ */
+export interface LeftFolder {
+    /**
+     * Bot is the name the Bot had, and UID its identity.
+     */
+    "bot": string;
+    "uid": string;
+    "bytes": number;
 }
 
 /**

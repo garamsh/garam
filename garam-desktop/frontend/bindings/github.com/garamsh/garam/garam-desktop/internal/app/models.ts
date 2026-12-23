@@ -304,6 +304,13 @@ export interface DeleteAnswer {
      * the current task, so the Bot was left as it was.
      */
     "afterCurrentUnsupported": boolean;
+
+    /**
+     * TrashUnavailable says the PC has no trash for the Bot's folders,
+     * so it was stopped and left, to be deleted for good if the person
+     * says so.
+     */
+    "trashUnavailable": boolean;
 }
 
 /**
@@ -379,6 +386,17 @@ export enum IsolationState {
      */
     IsolationUnknown = "unknown",
 };
+
+/**
+ * LeftAnswer is what moving what is left of a bot came to.
+ */
+export interface LeftAnswer {
+    /**
+     * TrashUnavailable says the PC has no trash for the folders, which
+     * stay until the person says to remove them for good.
+     */
+    "trashUnavailable": boolean;
+}
 
 /**
  * Listing is the place's Bots, or why there is no list of them.

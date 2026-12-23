@@ -154,7 +154,11 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
     deleteBot: vi.fn(async () => ({
       deleted: true,
       afterCurrentUnsupported: false,
+      trashUnavailable: false,
     })),
+    openBotFolders: vi.fn(async () => {}),
+    leftFolders: async () => [],
+    removeLeftFolders: async () => ({ trashUnavailable: false }),
     memory: async () => ({
       state: MemoryState.MemoryRead,
       lines: [],
@@ -816,4 +820,44 @@ test("archives the chat of a deleted bot where it is kept", async () => {
 
   expect(setChat).toHaveBeenCalledWith("reviewer", { archived: true });
   expect(deleteChat).not.toHaveBeenCalled();
+});
+
+test("asks again before removing the folders where there is no trash", async () => {
+  const core = fake(busy);
+  core.deleteBot.mockResolvedValueOnce({
+    deleted: false,
+    afterCurrentUnsupported: false,
+    trashUnavailable: true,
+  });
+  await openBot({ ...core, setChat: async () => {} });
+  await choose("Delete…");
+  screen.getByText("The bot's memory and the files it made go to the trash.");
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: "Delete the chat too" }),
+  );
+  await press("Delete");
+
+  await screen.findByText("This PC has no trash to use. Delete for good?");
+  expect(core.deleteBot).toHaveBeenLastCalledWith("reviewer", {
+    conversations: false,
+    permanent: false,
+  });
+
+  await press("Delete for good");
+
+  expect(core.deleteBot).toHaveBeenLastCalledWith("reviewer", {
+    conversations: false,
+    permanent: true,
+  });
+});
+
+test("opens the bot's folders from the delete dialog", async () => {
+  const core = fake(busy);
+  await openBot(core);
+  await choose("Delete…");
+
+  await press("Open folder");
+
+  expect(core.openBotFolders).toHaveBeenCalledWith("reviewer");
+  expect(core.deleteBot).not.toHaveBeenCalled();
 });

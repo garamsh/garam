@@ -416,7 +416,8 @@ export function BotProfile({
         <DeleteDialog
           bot={{ ...bot, name: called }}
           now={now}
-          remove={async (withChat) => {
+          openFolders={() => core.openBotFolders(name)}
+          remove={async (withChat, permanent) => {
             // The chat goes first, while the bot is there to stop and
             // to forget what it keeps of it (ADR-0413). One kept is
             // archived, to be read only.
@@ -427,11 +428,15 @@ export function BotProfile({
               if (stars.starred("chat", name))
                 stars.toggle({ kind: "chat", id: name, name });
             } else await core.setChat(name, { archived: true });
-            const answer = await core.deleteBot(name);
+            const answer = await core.deleteBot(name, {
+              conversations: withChat,
+              permanent,
+            });
+            if (answer.trashUnavailable) return "noTrash";
             if (answer.deleted) changed();
             // Deleted now, or once its task ends.
             if (!answer.afterCurrentUnsupported) dropDrafts();
-            return !answer.afterCurrentUnsupported;
+            return answer.afterCurrentUnsupported ? "tooOld" : "done";
           }}
           close={closeDialog}
         />

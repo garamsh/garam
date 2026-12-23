@@ -308,10 +308,12 @@ export function Chat({
   const place = useContext(PlaceStateContext);
   const [noClaude, setNoClaude] = useState<"install" | { keys: Secret[] }>();
   const claudeReads = useRef(0);
+  const claudeFollows = useRef(false);
   const readClaude = useCallback(async () => {
     const at = ++claudeReads.current;
     const read = async () => {
       const { state, login, waitingNamed } = await core.login();
+      if (at === claudeReads.current) claudeFollows.current = !!waitingNamed;
       if (login?.state === "notInstalled") return "install";
       const out =
         !waitingNamed &&
@@ -320,12 +322,19 @@ export function Chat({
       return { keys: await core.secrets().catch(() => []) };
     };
     const found = await read().catch(() => undefined);
-    if (at === claudeReads.current) setNoClaude(found);
+    if (at !== claudeReads.current) return;
+    if (found) claudeFollows.current = true;
+    setNoClaude(found);
   }, [core]);
-  // Read again as a chat opens, as the service comes and goes, and with
-  // the accounts, which a sign-in changes.
+  // Read again as a chat opens and as the service comes and goes.
+  useEffect(() => void readClaude(), [readClaude, place, open?.id]);
+  // And with the accounts, which a sign-in changes. A daemon that does
+  // not name the bots that wait runs Claude Code for each read, so it is
+  // asked this often only while the chat says something of its answer.
   const accounts = useAccounts().engines[ADDS]?.answer;
-  useEffect(() => void readClaude(), [readClaude, place, open?.id, accounts]);
+  useEffect(() => {
+    if (claudeFollows.current) void readClaude();
+  }, [readClaude, accounts]);
   // Whether the service says the host sandbox, which gives a bot its
   // workspace, is not ready (ADR-0361); read as the Claude login is.
   const [noSandbox, setNoSandbox] = useState(false);

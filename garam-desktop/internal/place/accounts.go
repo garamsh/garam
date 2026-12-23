@@ -20,6 +20,11 @@ const accountsSince = "0.10.0"
 // sign-in (ACCT-6) and the folders records stayed in (ACCT-8).
 const loginValuesSince = "0.28.0"
 
+// loginFoldersSince is the first release whose daemon runs each Bot on
+// the place's login folders. ACCT-6 is older, but a daemon of before
+// names no Bot that waits, since it keeps no such folder.
+const loginFoldersSince = "0.33.0"
+
 // LeftRecords is a folder that records of runs before the login folders
 // stayed in (ACCT-8).
 type LeftRecords = v1alpha1.LeftRecords

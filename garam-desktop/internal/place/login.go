@@ -64,10 +64,10 @@ func (c *Client) Login(ctx context.Context, harness string) (Login, error) {
 }
 
 // NamesWaiting reports whether the daemon names, on each account, the
-// Bots that wait for a sign-in to it (ACCT-6), as one of loginValuesSince
+// Bots that wait for a sign-in to it (ACCT-6), as one of loginFoldersSince
 // does.
 func (c *Client) NamesWaiting(ctx context.Context) (bool, error) {
-	err := c.requires(ctx, loginValuesSince)
+	err := c.requires(ctx, loginFoldersSince)
 	if errors.Is(err, ErrUnsupported) {
 		return false, nil
 	}

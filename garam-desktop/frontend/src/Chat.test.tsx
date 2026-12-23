@@ -1314,6 +1314,25 @@ test("takes the line of a daemon that names no waiting bot away with the account
   expect(screen.queryByRole("region", { name: signInLine })).toBeNull();
 });
 
+test.each([
+  ["names no waiting bot", false, 0],
+  ["names the bots that wait", true, 2],
+])(
+  "reads the login of a daemon that %s again with its accounts while no line is up",
+  async (_, waitingNamed, more) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const login = vi.fn(claudeLogin("loggedIn", waitingNamed));
+    signedOut(unsigned({ state: "ready" }), { login });
+    await screen.findByRole("heading", { level: 1, name: "Ada" });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1_000)));
+
+    login.mockClear();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    expect(login).toHaveBeenCalledTimes(more);
+  },
+);
+
 test("asks for no sign-in where a bot has a model key of its own and the daemon names no waiting bot", async () => {
   const secrets = vi.fn(async () => [
     {

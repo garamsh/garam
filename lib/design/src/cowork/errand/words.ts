@@ -25,11 +25,19 @@ export type ErrandWord =
   // The same to anybody else, naming `{owner}` in one sentence.
   | `errand.others.${ErrandState}`
   | "errand.restart"
+  // `{name}` of the bot.
+  | "errand.answerTo"
+  | "errand.send"
+  | "errand.tooLong"
+  | "errand.botOff"
+  | "errand.moved"
+  | "errand.failed"
   // `{bot}`, `{ga}` after it, `{owner}` and `{eul}` after them.
   | "errand.wrote"
   | "errand.askedOwner"
   | "errand.read.let"
   | "errand.read.page"
+  | "errand.read.untitled"
   // `{names}`.
   | "errand.read.readers"
   | "errand.read.organization"

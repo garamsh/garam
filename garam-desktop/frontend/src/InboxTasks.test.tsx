@@ -21,6 +21,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// The menu that gives a task to a bot asks the window's width, which
+// jsdom has none of.
+vi.stubGlobal("matchMedia", () => ({
+  matches: false,
+  addEventListener() {},
+  removeEventListener() {},
+}));
+
 const bot = { id: "ada", name: "Ada", bot: true };
 const me = { id: "owner", name: "Sam", bot: false };
 
@@ -675,4 +683,64 @@ test("keeps the box of a comment being written when a question comes", async () 
   expect(box.textContent).toBe("Not before noon");
   expect((own as HTMLTextAreaElement).value).toBe("");
   expect(answer).not.toHaveBeenCalled();
+});
+
+// An errand on a task of an organization, seen by the person who.
+const errandShown = async (
+  who: typeof sam,
+  over: Partial<document.TaskErrand>,
+) => {
+  const space = fakeCowork([coworkNode("Plan", NodeType.NodePage)]);
+  space.people = async () => [{ ...who, you: true }];
+  show(
+    {
+      inbox: listed([
+        task({
+          org: "acme",
+          orgName: "Acme",
+          assignee: who,
+          requestedBy: ben,
+          mayErrand: "yes",
+          errand: {
+            id: "e1",
+            bot: { id: "grn:loa", name: "loa", bot: true },
+            owner: sam,
+            state: "working",
+            ...over,
+          } as unknown as document.TaskErrand,
+        }),
+      ]),
+      questions: async () => [],
+      errandBots: async () => [],
+    },
+    undefined,
+    space,
+  );
+  fireEvent.click(await rowOf(/Pick a day/));
+  return screen.findByRole("region", { name: "Opened" });
+};
+
+test("shows the errand of another as theirs in the task opened", async () => {
+  const pane = await errandShown(ben, {});
+
+  await waitFor(() => expect(pane.textContent).toContain("Sam’s loa"));
+});
+
+test("takes the words for a bot that asks in the box at the foot", async () => {
+  const pane = await errandShown(sam, {
+    state: "asking",
+    question: {
+      id: "q1",
+      kind: "decision",
+      text: "Which day?",
+      buttons: [{ label: "Friday", kind: "default" }],
+      by: bot,
+      at: "2026-12-22T09:00:00Z",
+      yours: true,
+    },
+  } as never);
+
+  const box = await within(pane).findByRole("textbox", { name: /loa/ });
+  // Outside what scrolls, where the foot's box stands.
+  expect(box.closest(".overflow-y-auto")).toBeNull();
 });

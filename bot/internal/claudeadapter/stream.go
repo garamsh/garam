@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"reflect"
 	"strings"
 	"unicode"
 
@@ -34,6 +35,8 @@ type streamLine struct {
 	// ParentToolUseID is the ID of the subagent call whose run made the line, empty for a line of
 	// the harness's own (interface 2's SUB-1).
 	ParentToolUseID string `json:"parent_tool_use_id"`
+	// RateLimit is a `rate_limit_event` line's.
+	RateLimit rateLimit `json:"rate_limit_info"`
 }
 
 // noticeModel is the model a line of the harness's own names: a notice of what stopped the turn, such
@@ -105,6 +108,9 @@ type stream struct {
 	said    string
 	skipped bool
 
+	// usage is what the harness last said of its account's usage limits.
+	usage *v1alpha1.Usage
+
 	hold     bool
 	notices  []v1alpha1.Event
 	answered bool
@@ -120,12 +126,24 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 	if err := json.Unmarshal(raw, &kind); err != nil {
 		return err
 	}
-	if kind.Type != "assistant" && kind.Type != "user" && kind.Type != "result" {
+	if kind.Type != "assistant" && kind.Type != "user" && kind.Type != "result" && kind.Type != usageLine {
 		return nil
 	}
 	var line streamLine
 	if err := json.Unmarshal(raw, &line); err != nil {
+		if kind.Type == usageLine {
+			// It says nothing of the task, so nothing of the answer is missing with it.
+			return nil
+		}
 		return err
+	}
+	if line.Type == usageLine {
+		if usage := line.RateLimit.usage(s.usage); usage != nil && !reflect.DeepEqual(usage, s.usage) {
+			s.usage = usage
+			emit(v1alpha1.Event{Type: v1alpha1.EventUsage, Usage: usage})
+		}
+
+		return nil
 	}
 	if line.Type == "result" {
 		s.end = outcome{Seen: true, Outcome: v1alpha1.OutcomeCompleted}

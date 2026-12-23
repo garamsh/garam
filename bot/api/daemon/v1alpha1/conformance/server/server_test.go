@@ -85,6 +85,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/messages/keeps-across-a-restart-and-drops-with-the-bot", since050(messagesKeptAndDropped))
 	t.Run("server/accounts/lists-the-accounts-in-the-places-order", since0100(accountsListInOrder))
 	t.Run("server/accounts/says-which-need-a-sign-in-and-who-waits", since0280(accountsSayWhoWaits))
+	t.Run("server/accounts/says-how-much-of-the-limits-is-used", since0310(accountsSayTheirUsage))
 	t.Run("server/accounts/lists-the-changes-of-the-logins", since0280(accountsListChanges))
 	t.Run("server/accounts/lists-the-folders-records-stayed-in", since0280(accountsListLeftRecords))
 	t.Run("server/accounts/sets-the-order-of-each-account-once", since0100(accountsSetOrder))

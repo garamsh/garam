@@ -130,6 +130,36 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Retry" }
         "503": { $ref: "#/components/responses/Retry" }
+  /hosting/v1alpha1/bots/{name}/tasks/{task}/usage:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        description: The name of a Bot assigned to the host instance.
+        schema: { type: string, minLength: 1 }
+      - name: task
+        in: path
+        required: true
+        description: The identifier the host gave the task whose harness said it.
+        schema: { type: string, pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" }
+      - $ref: "#/components/parameters/Proof"
+    put:
+      operationId: reportUsage
+      summary: Report what a task's harness said of its account's usage limits (USAGE-1). Since 0.7.0.
+      security: [{ credential: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Usage" }
+      responses:
+        "204":
+          description: The report is taken.
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Retry" }
+        "503": { $ref: "#/components/responses/Retry" }
   /hosting/v1alpha1/bots/{name}/messages/{message}/environment:
     parameters:
       - name: name
@@ -275,6 +305,25 @@ components:
           maxItems: 50
           items: { type: string, minLength: 1, maxLength: 128 }
           description: The tools the item called so far, oldest first, the newest 50 alone, never their arguments.
+    Usage:
+      type: object
+      required: [limits]
+      properties:
+        limits:
+          type: array
+          maxItems: 16
+          items: { $ref: "#/components/schemas/UsageLimit" }
+          description: The limits the harness named, each window once.
+        refused: { type: boolean, description: "True where the provider refuses the account's requests over a limit." }
+        resumesAt: { type: string, format: date-time, description: "When it takes them again, where the harness named it. With refused alone." }
+    UsageLimit:
+      type: object
+      required: [window]
+      properties:
+        window: { type: string, pattern: "^[a-z][A-Za-z0-9]{0,31}$", description: "What the limit counts over: fiveHour or week, an open enumeration." }
+        percent: { type: number, minimum: 0, maximum: 100, description: "How much of it is used, absent where the harness named none." }
+        limited: { type: boolean, description: "True where the limit is reached." }
+        resetsAt: { type: string, format: date-time, description: "When the window begins anew, absent where the harness named none." }
     MessageEnvironment:
       type: object
       required: [environment]

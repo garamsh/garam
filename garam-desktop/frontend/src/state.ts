@@ -121,6 +121,13 @@ export function stateOf(
   // The daemon words an exhausted account itself ("auth exhausted,
   // resumes 15:04").
   if (reason === "AuthExhausted" && available.message) {
+    // Only Claude Code is looked for before a Bot runs on it.
+    if (available.message.startsWith("the engine is not installed")) {
+      return { kind: "notReady", sentence: t("claude.notInstalled") };
+    }
+    if (available.message.startsWith("the engine's version on this PC")) {
+      return { kind: "notReady", sentence: t("blocker.EngineOutdated") };
+    }
     return { kind: "notReady", sentence: available.message };
   }
   // A queued Bot's place says where it waits as "position N of M"

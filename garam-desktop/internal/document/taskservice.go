@@ -204,6 +204,9 @@ type ErrandQuestion struct {
 type ErrandPage struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	// Unreadable is a page the errand's owner may not read, or that is
+	// not there.
+	Unreadable bool `json:"unreadable,omitempty"`
 }
 
 // ErrandReader is who would come to read: a `person`, a `team`, the

@@ -424,6 +424,12 @@ export interface ErrandHandBack {
 export interface ErrandPage {
     "id": string;
     "title": string;
+
+    /**
+     * Unreadable is a page the errand's owner may not read, or that is
+     * not there.
+     */
+    "unreadable"?: boolean;
 }
 
 /**

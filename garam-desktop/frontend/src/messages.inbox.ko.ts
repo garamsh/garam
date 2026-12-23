@@ -171,6 +171,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "errand.askedOwner": "주인에게 물었습니다",
   "errand.read.let": "읽게 하기",
   "errand.read.page": "열 수 없는 페이지",
+  "errand.read.untitled": "제목 없음",
   "errand.read.readers": "읽게 되는 사람: {names}",
   "errand.read.organization": "조직의 모든 사람",
   "errand.read.link": "공개 링크가 있는 모든 사람",

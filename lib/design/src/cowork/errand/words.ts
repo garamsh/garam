@@ -37,6 +37,7 @@ export type ErrandWord =
   | "errand.askedOwner"
   | "errand.read.let"
   | "errand.read.page"
+  | "errand.read.untitled"
   // `{names}`.
   | "errand.read.readers"
   | "errand.read.organization"

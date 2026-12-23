@@ -172,6 +172,7 @@ export const inboxEn = {
   "errand.askedOwner": "The owner has been asked",
   "errand.read.let": "Let it read",
   "errand.read.page": "A page you cannot open",
+  "errand.read.untitled": "Untitled",
   "errand.read.readers": "Read by: {names}",
   "errand.read.organization": "Everyone in the organization",
   "errand.read.link": "Anyone with the public link",

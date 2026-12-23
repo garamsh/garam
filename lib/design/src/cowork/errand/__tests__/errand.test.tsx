@@ -76,9 +76,24 @@ describe("an errand's question", () => {
   });
 
   it("offers no leave to read a page the owner cannot open", () => {
-    card(asked({ kind: "read", pages: [{ id: "p", title: "" }] }));
+    card(
+      asked({
+        kind: "read",
+        pages: [{ id: "p", title: "", unreadable: true }],
+      }),
+    );
     expect(screen.getByRole("listitem")).toHaveTextContent("errand.read.page");
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("lets a page with no title be read, under the word for none", () => {
+    card(asked({ kind: "read", pages: [{ id: "p", title: "" }] }));
+    expect(screen.getByRole("listitem")).toHaveTextContent(
+      "errand.read.untitled",
+    );
+    expect(
+      screen.getByRole("button", { name: "errand.read.let" }),
+    ).toBeInTheDocument();
   });
 
   it("asks leave to copy a skill, with how long it is", async () => {

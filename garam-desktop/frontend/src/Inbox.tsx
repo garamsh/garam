@@ -1053,16 +1053,39 @@ function InboxOf({
     </div>
   );
 
+  const heading = (
+    <InboxTabs
+      title={t("inbox.parts")}
+      label={t("inbox.parts")}
+      shown={shown}
+      show={setTab}
+      tabs={
+        mine
+          ? [
+              ...(calls
+                ? [
+                    tabOf(
+                      "tasks",
+                      t("inbox.tasks"),
+                      tasks.open.data?.counts.yours ?? 0,
+                    ),
+                  ]
+                : []),
+              tabOf(
+                "notifications",
+                t("inbox.notifications"),
+                waiting + unreadThreads + unreadPages,
+              ),
+            ]
+          : []
+      }
+    />
+  );
+
   if (empty)
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <InboxTabs
-          title={t("inbox.parts")}
-          label={t("inbox.parts")}
-          tabs={[]}
-          shown={shown}
-          show={setTab}
-        />
+        <div className="w-80 px-2 min-[1100px]:w-105">{heading}</div>
         <InboxEmpty line={t("inbox.empty")} />
         {otherBoxes}
       </div>
@@ -1072,32 +1095,7 @@ function InboxOf({
     <div className="flex min-h-0 flex-1">
       <InColumn pane="flex w-80 shrink-0 flex-col overflow-y-auto border-r min-[1100px]:w-105">
         <div className="flex min-h-full flex-col px-2">
-          <InboxTabs
-            title={t("inbox.parts")}
-            label={t("inbox.parts")}
-            shown={shown}
-            show={setTab}
-            tabs={
-              mine
-                ? [
-                    ...(calls
-                      ? [
-                          tabOf(
-                            "tasks",
-                            t("inbox.tasks"),
-                            tasks.open.data?.counts.yours ?? 0,
-                          ),
-                        ]
-                      : []),
-                    tabOf(
-                      "notifications",
-                      t("inbox.notifications"),
-                      waiting + unreadThreads + unreadPages,
-                    ),
-                  ]
-                : []
-            }
-          />
+          {heading}
           <div className="flex flex-col gap-2 px-3 empty:hidden">
             {!mine && (
               <div className="flex items-center gap-2 rounded-lg bg-muted px-2 py-1.5 text-xs">

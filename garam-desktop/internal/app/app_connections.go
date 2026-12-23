@@ -11,6 +11,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/egress"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
@@ -27,7 +28,7 @@ type appPlatform interface {
 // PC's personal bots are known to it. account.RegisteredBots is it.
 type botIdentity interface {
 	ExchangeForBot(ctx context.Context, bot string, proofJWK json.RawMessage, audience string, scope []string) (account.BotToken, error)
-	DeclarePersonalBot(ctx context.Context, name string) (string, error)
+	DeclarePersonalBot(ctx context.Context, name, typed string) (string, error)
 	PersonalBots(ctx context.Context) ([]account.PersonalBot, error)
 	PersonalBotRecords(ctx context.Context) ([]account.PersonalBot, error)
 	ReadsNoPC() bool
@@ -42,13 +43,20 @@ type localBots interface {
 
 var _ localBots = (*place.Client)(nil)
 
+// typedNames reads the names the person gave the bots of this PC, which
+// the hub keeps by the ID the place knows a bot by. participant.Service
+// is it.
+type typedNames interface {
+	List(ctx context.Context) ([]participant.Participant, error)
+}
+
 // appsOf is the binder of the bots' app connections and the gateway's
 // token broker (ADR-0346), both nil where the PC runs no gateway or has
 // no account to read the connections and ask for the tokens with. The
 // services are the connections the broker exchanges for itself
 // (ADR-0372) and are bound to every bot of the PC, the personal ones
 // too.
-func appsOf(platform registeredbot.Platform, registered registeredbot.Service, gateway *egress.Gateway, bots localBots, services map[string]tokenbroker.Service, removed *PersonalRemovals) (*tokenbroker.Binder, *tokenbroker.Broker) {
+func appsOf(platform registeredbot.Platform, registered registeredbot.Service, gateway *egress.Gateway, bots localBots, names typedNames, services map[string]tokenbroker.Service, removed *PersonalRemovals) (*tokenbroker.Binder, *tokenbroker.Broker) {
 	p, ok := platform.(appPlatform)
 	if !ok || gateway == nil {
 		return nil, nil
@@ -59,7 +67,7 @@ func appsOf(platform registeredbot.Platform, registered registeredbot.Service, g
 	if identity, ok := platform.(botIdentity); ok && len(services) > 0 {
 		config.Delegation = delegation{account: identity}
 		if bots != nil {
-			options = append(options, tokenbroker.WithPersonalBots(personalBots{bots: bots, registered: registered, account: identity, log: config.Log, removed: removed}))
+			options = append(options, tokenbroker.WithPersonalBots(personalBots{bots: bots, typed: names, registered: registered, account: identity, log: config.Log, removed: removed}))
 		}
 	}
 	binder := tokenbroker.NewBinder(registered, garam, gateway, options...)
@@ -90,6 +98,7 @@ func (d delegation) Exchange(ctx context.Context, bot string, proofJWK json.RawM
 // personal bot's, so garam's record is the only one.
 type personalBots struct {
 	bots       localBots
+	typed      typedNames
 	registered registeredbot.Service
 	account    botIdentity
 	log        *slog.Logger
@@ -154,11 +163,27 @@ func (p personalBots) Declare(ctx context.Context) error {
 		if record.PC != "" || (ok && p.account.ReadsNoPC()) || p.removed.holds(name) {
 			continue
 		}
-		if _, err := p.account.DeclarePersonalBot(ctx, name); err != nil {
+		if _, err := p.declare(ctx, name); err != nil {
 			failed = append(failed, fmt.Errorf("declare the personal bot %q: %w", name, err))
 		}
 	}
 	return errors.Join(failed...)
+}
+
+// declare has garam hold the personal bot name, with the name the person
+// gave it as what people read, and answers its GRN. Where that name is
+// not read, nothing is declared: a declaration without it would remove
+// the one garam holds.
+func (p personalBots) declare(ctx context.Context, name string) (string, error) {
+	all, err := p.typed.List(ctx)
+	if err != nil {
+		return "", err
+	}
+	var typed string
+	if i := slices.IndexFunc(all, func(one participant.Participant) bool { return one.ID == name }); i >= 0 {
+		typed = all[i].Name
+	}
+	return p.account.DeclarePersonalBot(ctx, name, typed)
 }
 
 // PersonalBots reads the personal bots garam holds a GRN for, and

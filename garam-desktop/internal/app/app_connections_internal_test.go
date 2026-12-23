@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
@@ -69,6 +70,24 @@ func (r registrationList) List(context.Context) ([]registeredbot.Registration, e
 	return r.regs, nil
 }
 
+// unreadNames is a hub whose participants are not read.
+type unreadNames struct{}
+
+func (unreadNames) List(context.Context) ([]participant.Participant, error) {
+	return nil, errors.New("the database is locked")
+}
+
+// hubNames is the names the person gave the bots, by the ID of each.
+type hubNames map[string]string
+
+func (n hubNames) List(context.Context) ([]participant.Participant, error) {
+	var all []participant.Participant
+	for id, name := range n {
+		all = append(all, participant.Participant{ID: id, Kind: participant.KindBot, Name: name})
+	}
+	return all, nil
+}
+
 // identity is garam's record of the personal bots, by name.
 type identity struct {
 	held     map[string]string
@@ -91,9 +110,11 @@ type identity struct {
 	down     error
 	serial   int
 	exchange func() (account.BotToken, error)
+	// typed is the name each declaration carried for people to read.
+	typed map[string]string
 }
 
-func (i *identity) DeclarePersonalBot(_ context.Context, name string) (string, error) {
+func (i *identity) DeclarePersonalBot(_ context.Context, name, typed string) (string, error) {
 	if i.down != nil {
 		return "", i.down
 	}
@@ -101,6 +122,10 @@ func (i *identity) DeclarePersonalBot(_ context.Context, name string) (string, e
 		return "", errors.New("garam.sh did not answer")
 	}
 	i.declared = append(i.declared, name)
+	if i.typed == nil {
+		i.typed = map[string]string{}
+	}
+	i.typed[name] = typed
 	delete(i.unnamed, name)
 	if held, ok := i.held[name]; ok {
 		return held, nil
@@ -168,7 +193,7 @@ func (i *identity) ExchangeForBot(context.Context, string, json.RawMessage, stri
 
 func personalOf(i *identity, bots ...place.Bot) personalBots {
 	regs := registrationList{regs: []registeredbot.Registration{{Bot: "ann-local"}}}
-	return personalBots{bots: localPlace(bots), registered: regs, account: i, log: slog.New(slog.DiscardHandler), removed: OpenPersonalRemovals("")}
+	return personalBots{bots: localPlace(bots), typed: hubNames{}, registered: regs, account: i, log: slog.New(slog.DiscardHandler), removed: OpenPersonalRemovals("")}
 }
 
 func TestPersonalBots_ReadsTheBotsNoRegistrationOrGaramAppliedMadeAndDeclaresNothing(t *testing.T) {
@@ -193,6 +218,26 @@ func TestPersonalBots_DeclareHoldsEachOneGaramHoldsNoneForAndOneFailingLeavesThe
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `"bad"`)
 	assert.Equal(t, []string{"good"}, i.declared, "pat is held already, bad failed and good is declared")
+}
+
+func TestPersonalBots_DeclareCarriesTheNameThePersonGaveEachBot(t *testing.T) {
+	i := &identity{held: map[string]string{}}
+	p := personalOf(i, place.Bot{Name: "bot"}, place.Bot{Name: "bot-2"})
+	p.typed = hubNames{"bot-2": "검토 봇"}
+
+	require.NoError(t, p.Declare(t.Context()))
+
+	assert.Equal(t, map[string]string{"bot": "", "bot-2": "검토 봇"}, i.typed)
+}
+
+func TestPersonalBots_DeclareNothingWhereTheNamesAreNotRead(t *testing.T) {
+	i := &identity{held: map[string]string{}}
+	p := personalOf(i, place.Bot{Name: "bot"})
+	p.typed = unreadNames{}
+
+	require.Error(t, p.Declare(t.Context()))
+
+	assert.Empty(t, i.declared, "a declaration without the name would remove the one garam holds")
 }
 
 func TestPersonalBots_DeclareNamesThisPCOnARecordThatNamesNoneAndLeavesTheOthers(t *testing.T) {

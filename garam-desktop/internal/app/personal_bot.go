@@ -32,12 +32,12 @@ type PersonalBotService struct {
 // and garam as the person's account holds their bots.
 // removals are the deleted bots whose record garam still holds; nil
 // keeps none, which only a test wants.
-func NewPersonalBotService(bots localBots, registered registeredbot.Service, identity botIdentity, removals *PersonalRemovals) *PersonalBotService {
+func NewPersonalBotService(bots localBots, names typedNames, registered registeredbot.Service, identity botIdentity, removals *PersonalRemovals) *PersonalBotService {
 	if removals == nil {
 		removals = OpenPersonalRemovals("")
 	}
 	return &PersonalBotService{personal: personalBots{
-		bots: bots, registered: registered, account: identity, log: slog.Default().With("component", "personal-bots"), removed: removals,
+		bots: bots, typed: names, registered: registered, account: identity, log: slog.Default().With("component", "personal-bots"), removed: removals,
 	}, removed: removals}
 }
 
@@ -84,7 +84,7 @@ func (s *PersonalBotService) SetOn(ctx context.Context, name string, on bool) (P
 		if s.removed.holds(name) {
 			return PersonalBotSwitch{}, errorx.New(errorx.KindFailedPrecondition, "garam still holds a bot of this name that was deleted")
 		}
-		grn, err := s.personal.account.DeclarePersonalBot(ctx, name)
+		grn, err := s.personal.declare(ctx, name)
 		if err != nil {
 			return PersonalBotSwitch{}, err
 		}
@@ -214,7 +214,7 @@ func (s *PersonalBotService) declare(ctx context.Context, name string) {
 	if s.removed.holds(name) {
 		return
 	}
-	if _, err := s.personal.account.DeclarePersonalBot(ctx, name); err != nil {
+	if _, err := s.personal.declare(ctx, name); err != nil {
 		s.warn(ctx, "a personal bot was not declared", name, err)
 	}
 }

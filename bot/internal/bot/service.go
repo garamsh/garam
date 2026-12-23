@@ -214,6 +214,9 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 		if driver, err = NewDriver(config); err != nil {
 			return err
 		}
+		if source, ok := messages.(forgets); ok {
+			source.Forgets(driver.ForgetConversation)
+		}
 		background(driver.Run)
 	}
 	if mailbox != nil {

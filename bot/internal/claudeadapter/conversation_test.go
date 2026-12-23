@@ -329,6 +329,15 @@ func TestAdapter_ForgettingAConversationRemovesItsRecordsAndWorktreeAndNoOthers(
 	r := chatRig(t, root)
 	r.turn(oneChat, "one", "the word is plum")
 	r.turn(otherChat, "two", "the word is fig")
+	todos := filepath.Join(root, ".claude", "todos")
+	require.NoError(t, os.MkdirAll(todos, 0o700))
+	transcripts, err := filepath.Glob(filepath.Join(root, ".claude", "projects", "*conversations*", "*.jsonl"))
+	require.NoError(t, err)
+	require.Len(t, transcripts, 2)
+	for _, transcript := range transcripts {
+		session := strings.TrimSuffix(filepath.Base(transcript), ".jsonl")
+		require.NoError(t, os.WriteFile(filepath.Join(todos, session+"-agent-"+session+".json"), []byte("[]"), 0o600))
+	}
 
 	for range 2 {
 		status, body := r.do(http.MethodPost, "sessions/s/conversations/"+oneChat+"/forget", nil)
@@ -339,6 +348,11 @@ func TestAdapter_ForgettingAConversationRemovesItsRecordsAndWorktreeAndNoOthers(
 	assert.Len(t, left, 2, "the other's worktree and record")
 	kept, _ := filepath.Glob(filepath.Join(root, ".claude", "projects", "*conversations*"))
 	assert.Len(t, kept, 1, "the other's transcripts")
+	lists, _ := filepath.Glob(filepath.Join(todos, "*"))
+	others, _ := filepath.Glob(filepath.Join(kept[0], "*.jsonl"))
+	require.Len(t, lists, 1, "the other's todo list")
+	require.Len(t, others, 1)
+	assert.True(t, strings.HasPrefix(filepath.Base(lists[0]), strings.TrimSuffix(filepath.Base(others[0]), ".jsonl")+"-"))
 	assert.Equal(t, "before: the word is fig|", said(t, r.turn(otherChat, "three", askSaid)))
 	again := r.turn(oneChat, "four", askSaid)
 	assert.True(t, started(again))

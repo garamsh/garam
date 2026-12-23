@@ -3,9 +3,12 @@ package bot_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -39,6 +42,8 @@ type chatFake struct {
 	acked   []string
 	replies map[string]string
 	down    int
+	// forgets is the deleted conversations not yet acknowledged.
+	forgets []string
 	// delay holds a turn's answer back that long, and polls counts the polls.
 	delay time.Duration
 	polls int
@@ -136,6 +141,56 @@ func (g *garam) chatReply(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	_, _ = fmt.Fprint(w, `{"id":"reply-1","sentAt":"2026-12-21T00:00:00Z"}`)
+}
+
+// chatDelete deletes the conversation named: its turns go and it is a name to forget.
+func (g *garam) chatDelete(name string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.chat.forgets = append(g.chat.forgets, name)
+	g.chat.queue = slices.DeleteFunc(g.chat.queue, func(t turn) bool { return t.context == name })
+	if g.chat.out != nil && g.chat.out.context == name {
+		g.chat.out = nil
+	}
+}
+
+// chatForgetsLeft answers the conversations not yet acknowledged.
+func (g *garam) chatForgetsLeft() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return slices.Clone(g.chat.forgets)
+}
+
+// chatForgets answers listBotChatForgets, one name to a page.
+func (g *garam) chatForgets(w http.ResponseWriter, r *http.Request) {
+	if !g.authorized(r) {
+		http.Error(w, `{"kind":"unauthenticated","message":"refused"}`, http.StatusUnauthorized)
+		return
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	at, _ := strconv.Atoi(r.URL.Query().Get("pageToken"))
+	page := map[string]any{"conversations": []string{}}
+	if at < len(g.chat.forgets) {
+		page["conversations"] = g.chat.forgets[at : at+1]
+	}
+	if at+1 < len(g.chat.forgets) {
+		page["nextPageToken"] = strconv.Itoa(at + 1)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(page)
+}
+
+// chatForgotten answers ackBotChatForget.
+func (g *garam) chatForgotten(w http.ResponseWriter, r *http.Request) {
+	if !g.authorized(r) {
+		http.Error(w, `{"kind":"unauthenticated","message":"refused"}`, http.StatusUnauthorized)
+		return
+	}
+	g.mu.Lock()
+	g.chat.forgets = slices.DeleteFunc(g.chat.forgets, func(name string) bool { return name == r.PathValue("conversation") })
+	g.mu.Unlock()
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // chatBot is the source of a Bot of a controller binding at g: its mailbox with its chat beside it.
@@ -415,3 +470,66 @@ func (o *oneMessage) Next(ctx context.Context) (bot.Message, error) {
 }
 
 func (o *oneMessage) Done(context.Context, bot.Message, agent.Outcome) error { return nil }
+
+func TestChatSource_HasDeletedConversationsForgottenAndAcknowledgesThoseThatWere(t *testing.T) {
+	g := startGaram(t, time.Now)
+	chat := bot.NewChatSource(mailboxOf(t, g, time.Now, &logs{}))
+	var mu sync.Mutex
+	var asked []string
+	busy := true
+	chat.Forgets(func(_ context.Context, name string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		asked = append(asked, name)
+		if name == "conversation-busy" && busy {
+			busy = false
+			return errors.New("a task runs")
+		}
+		return nil
+	})
+	g.chatDelete("conversation-busy")
+	g.chatDelete("conversation-idle")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	go func() { _, _ = chat.Next(ctx) }()
+
+	// The one the workspace refused holds the other back from nothing, and is asked again.
+	require.Eventually(t, func() bool { return len(g.chatForgetsLeft()) == 0 }, 5*time.Second, 10*time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	assert.Equal(t, []string{"conversation-busy", "conversation-idle", "conversation-busy"}, asked[:3])
+}
+
+func TestChatSource_GivesNoTurnItHoldsOfAConversationDeletedSince(t *testing.T) {
+	g := startGaram(t, time.Now)
+	out := &logs{}
+	source := chatBot(t, g, out)
+	source.(interface {
+		Forgets(func(context.Context, string) error)
+	}).Forgets(func(context.Context, string) error { return nil })
+	g.chatPost(turn{id: "t1", sender: "Ann", body: "secret", context: "conversation-deleted"})
+	g.delayChat(300 * time.Millisecond)
+	stopped, stop := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer stop()
+	// The turn is claimed for a poll whose caller stops waiting, and held.
+	_, err := source.Next(stopped)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	time.Sleep(500 * time.Millisecond)
+
+	g.chatDelete("conversation-deleted")
+	g.delayChat(0)
+	g.chatPost(turn{id: "t2", sender: "Ann", body: "anew", context: "conversation-new-one"})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	m, err := source.Next(ctx)
+
+	require.NoError(t, err)
+	assert.Equal(t, "anew", m.Content.(bot.Chat).Body)
+}
+
+// delayChat holds each turn's answer back that long.
+func (g *garam) delayChat(delay time.Duration) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.chat.delay = delay
+}

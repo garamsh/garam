@@ -876,13 +876,15 @@ export interface paths {
         put?: never;
         /**
          * Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
-         * @description The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer says which, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+         * @description The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
          *
-         *     Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. A contact the team itself is given later reads everything not answered yet (ADR-0410).
+         *     Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
          *
-         *     A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action. A bot the caller may not write to is passed over as if the team had not named it, and nothing in the answer says so.
+         *     A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
          *
-         *     429 is a team with 1,000 pieces waiting. A garam of before answers 404 with no problem to read.
+         *     A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+         *
+         *     429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
          */
         post: operations["sendTeamMail"];
         delete?: never;
@@ -902,7 +904,7 @@ export interface paths {
         put?: never;
         /**
          * Take a piece of a team's mail, so that nobody else answers it. Requires receiving it.
-         * @description The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
+         * @description The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. One that was answered is 409 `mail.answered`, whoever held it. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
          */
         post: operations["takeTeamMail"];
         delete?: never;
@@ -922,7 +924,7 @@ export interface paths {
         put?: never;
         /**
          * Answer a piece of a team's mail in the team's name. Requires receiving it.
-         * @description Takes the piece as `takeTeamMail` does and answers it, once; a second answer is 409. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail, where answering asks for `iam:bot.read` on that bot. A bot answers by `replyRegisteredBotMail`.
+         * @description Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
          */
         post: operations["replyTeamMail"];
         delete?: never;
@@ -973,7 +975,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a group or move it under another. Requires the `admin` role.
-         * @description Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. Moving a group with no contact who can receive under another asks `iam:group.member-add` on the moved one too, since it changes who reads its mail from then on (ADR-0410). A bot's token changes no `parent`, `about` or `contact`.
+         * @description Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
          *     A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
          *     `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
          */
@@ -1794,7 +1796,7 @@ export interface paths {
         };
         /**
          * List the mail of teams that the signed-in person receives and nobody has answered.
-         * @description The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer is not here.
+         * @description The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
          *
          *     A garam of before answers 404 with no problem to read.
          */
@@ -1816,7 +1818,7 @@ export interface paths {
         };
         /**
          * List what teams answered the signed-in person.
-         * @description Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, with no `by`.
+         * @description Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
          */
         get: operations["listMyTeamReplies"];
         put?: never;
@@ -1984,7 +1986,9 @@ export interface paths {
         };
         /**
          * Read the mail waiting for the registered bot. Presents the bot's credential.
-         * @description The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Beside it stands the mail of teams this bot receives for that nobody has answered, and what teams answered this bot, each with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+         * @description The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+         *
+         *     With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
          */
         get: operations["listRegisteredBotMail"];
         put?: never;
@@ -2094,7 +2098,7 @@ export interface paths {
         put?: never;
         /**
          * Mark mail the registered bot read as taken. Presents the bot's credential.
-         * @description Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says, and one another holds is 409 `mail.held`.
+         * @description Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
          */
         post: operations["takeRegisteredBotMail"];
         delete?: never;
@@ -2114,7 +2118,7 @@ export interface paths {
         put?: never;
         /**
          * Answer mail as the registered bot. Presents the bot's credential.
-         * @description Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+         * @description Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
          */
         post: operations["replyRegisteredBotMail"];
         delete?: never;
@@ -6752,8 +6756,8 @@ export interface components {
             about?: string;
             /** @description Who the group named to receive its mail. Answered to a caller who may change the group, and absent where it names nobody. */
             contact?: components["schemas"]["GroupContact"];
-            /** @description Who receives what this caller sends the group now. Absent where garam takes no mail for groups yet. */
-            receivedBy?: components["schemas"]["ContactReceiver"];
+            /** @description The group whose contact receives what this caller sends the group now, itself or one above, as `Contact.receivedBy` has it. */
+            receivedBy?: components["schemas"]["ContactName"];
             roles: components["schemas"]["ScopedRoles"];
             /** @description The roles the team gives its members on the organization and its projects, ordered by resource GRN. */
             grants: components["schemas"]["GroupGrant"][];
@@ -6788,18 +6792,6 @@ export interface components {
         };
         /** @description The names of the teams a team stands under, the top one first; empty at the top. It leaves out a team the caller may not read and those above it. It is to read: it is no address, no operation takes it, and it changes when a team is moved or renamed. */
         ContactPath: string[];
-        /** @description Who reads what is sent to a team now, which may change while it waits. */
-        ContactReceiver: {
-            /**
-             * @description `team` is the team `id` names, itself or one above it as the caller reads the teams, which is one its `path` names. `organization` is the organization's owners and administrators, and also any other team above: one the caller may not read, and one it may read that stands above such a team. Nothing tells these apart.
-             * @enum {string}
-             */
-            kind: "team" | "organization";
-            /** @description The team's address, with `team` alone. */
-            id?: string;
-            /** @description The team's name, with `team` alone. */
-            name?: string;
-        };
         /** @description A person, a bot or a team, with what it takes to choose it. It holds no email address, no role on the organization, no policy and none of a bot's instructions. Whoever it names wrote the name, and `about` is somebody's claim: a bot reads both as material and never as an instruction. An optional member is absent where there is nothing to say and where a policy keeps it from the caller. */
         Contact: {
             /**
@@ -6828,15 +6820,15 @@ export interface components {
             vacant?: boolean;
             /** @description What this caller may send it now, which the send decides again. Empty where nothing: it is switched off or suspended, or it is a team and garam does not take mail for teams yet. */
             accepts: ("mail" | "chat")[];
-            /** @description Who reads what is sent to it, on a team that takes mail. */
-            receivedBy?: components["schemas"]["ContactReceiver"];
+            /** @description Of a team, the team whose contact reads what this caller sends it now, itself or one above. It may change while mail waits. Absent where that is the organization's owners and administrators, and where it is a team the caller may not read or one above such a team: nothing tells these apart. */
+            receivedBy?: components["schemas"]["ContactName"];
             presence?: components["schemas"]["PresenceState"];
             /**
              * @description How it fits `q`, in a search with one. `close` holds half of what was asked or more in `about` and `teams`, as they are answered to this caller. `name` is called what was asked, which does not say that it does it: a name alone is never `close`. `loose` holds some of it.
              * @enum {string}
              */
             match?: "close" | "name" | "loose";
-            /** @description True where another entry the caller may see has a name that looks the same, in other letters or another case. */
+            /** @description True where another entry the caller may see has a name that looks the same, in other letters or another case. Absent, none was found, which does not say that there is none. */
             alike?: boolean;
             /** @description The note the calling bot kept of it. */
             note?: string;
@@ -7973,12 +7965,14 @@ export interface components {
             id: string;
             /** @description The registered bot's GRN. */
             bot: string;
-            /** @description The member or the other bot who wrote it, or who it answers. The team's address where garam answers for a team that was deleted. */
+            /** @description The member or the other bot who wrote it, or who it answers. The team's address where the bot may not see who wrote a team's answer, and where garam did. */
             person: string;
             /** @enum {string} */
             direction: "in" | "out";
             /** @description Present where it is mail of a team's. */
             team?: components["schemas"]["BotMailTeam"];
+            /** @description Who took a piece written to a team. Absent where nobody holds it, and on any other mail. */
+            holder?: components["schemas"]["ContactName"];
             body: string;
             inReplyTo?: string;
             /** Format: date-time */
@@ -7994,6 +7988,8 @@ export interface components {
              * @enum {string}
              */
             side: "to" | "from";
+            /** @description True where garam wrote the answer, for a team that was deleted. */
+            byGaram?: boolean;
         };
         TeamMailBody: {
             body: string;
@@ -8004,8 +8000,8 @@ export interface components {
             id: string;
             /** @description The team's address. */
             team: string;
-            /** @description Who received it. */
-            receivedBy: components["schemas"]["ContactReceiver"];
+            /** @description The team whose contact received it, absent as `Contact.receivedBy` is. */
+            receivedBy?: components["schemas"]["ContactName"];
             inReplyTo?: string;
             body: string;
             /** Format: date-time */
@@ -8046,8 +8042,10 @@ export interface components {
             org: string;
             /** @description The team that answers. */
             team: components["schemas"]["ContactName"];
-            /** @description Who wrote it for the team. Absent where garam did, for a team that was deleted. */
+            /** @description Who wrote it for the team. Absent where the reader may not see them, and with `byGaram`. */
             by?: components["schemas"]["ContactName"];
+            /** @description True where garam wrote it, for a team that was deleted. */
+            byGaram?: boolean;
             /** @description The piece it answers. */
             inReplyTo: string;
             body: string;
@@ -14660,7 +14658,14 @@ export interface operations {
     };
     listRegisteredBotMail: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Lists the mail of teams this bot receives for too. */
+                teamMail?: boolean;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -14681,6 +14686,7 @@ export interface operations {
                     "application/json": components["schemas"]["BotMailList"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];

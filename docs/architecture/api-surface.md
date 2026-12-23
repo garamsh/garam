@@ -449,13 +449,14 @@ and not in the same place on every surface.
 - **A team takes mail at its address**, in the contract and not served
   yet: `sendTeamMail` (`POST /v1/orgs/{org}/groups/{group}/mail`). The
   contact the team names receives it, else the nearest team's above, else
-  the owners and administrators, and `receivedBy` tells the writer which.
-  A person who receives has `listMyTeamMail`, `takeTeamMail` and
+  the owners and administrators, and `receivedBy` names the team where
+  the writer may read it. A person who receives has `listMyTeamMail`, `takeTeamMail` and
   `replyTeamMail`, and reads what teams answered them by
   `listMyTeamReplies`; a bot has the registered bots' mail routes, where
-  such mail carries `team`. The first to take a piece holds it. Mail to a
-  team with no contact stays with who received it when it came
-  ([ADR-0410](./adr/0410-mail-to-a-team-with-no-contact-stays-with-who-received-it-when-it-came-and-moving-such-a-team-asks-the-right-to-add-its-members.md)).
+  such mail carries `team` and is listed where `teamMail` asks for it.
+  The first to take a piece holds it. Mail to a team with no contact
+  stays with who received it when it came
+  ([ADR-0411](./adr/0411-mail-to-a-team-with-no-contact-stays-with-who-received-it-when-it-came-and-moving-such-a-team-asks-the-right-to-add-its-members.md)).
   `updateGroup` writes a team's `about` and `contact`, and
   `putContactIntro` the introduction of a person, a declared bot or a
   seat.

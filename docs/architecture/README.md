@@ -3008,9 +3008,10 @@ ADRs:
   — a page's sealed sheet holds `ownProperties`, definitions of the page
   alone which its children do not take, kept where the page goes and
   through a version put back and a copy; adds to 0363; accepted
-- [0410](./adr/0410-mail-to-a-team-with-no-contact-stays-with-who-received-it-when-it-came-and-moving-such-a-team-asks-the-right-to-add-its-members.md)
+- [0411](./adr/0411-mail-to-a-team-with-no-contact-stays-with-who-received-it-when-it-came-and-moving-such-a-team-asks-the-right-to-add-its-members.md)
   — mail to a team with no contact is for who receives it when it is
   stored, whoever is above it later; a contact of the team's own reads
-  all that waits; moving such a team under another asks
-  `iam:group.member-add` on it too; supersedes 0396 in part; accepted,
-  not built
+  what waits and its writer may send it; a change of parent or contact
+  that changes who receives asks `iam:group.member-add` too;
+  `receivedBy` names a team the reader may read or nothing; supersedes
+  0396 in part; accepted, not built

@@ -233,7 +233,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 			{Name: "member", In: "query", Kind: "string", Required: false, Help: "`me` keeps only the groups the signed-in caller belongs to."},
 		},
-		Columns: []string{"grn", "name", "orgGrn", "parent", "about", "contact.id", "contact.name", "contact.receives", "receivedBy.kind", "receivedBy.id", "receivedBy.name"},
+		Columns: []string{"grn", "name", "orgGrn", "parent", "about", "contact.id", "contact.name", "contact.receives", "receivedBy.id", "receivedBy.name"},
 		Rows:    "groups",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListGroupsRequest(server, path[0], nil)
@@ -249,7 +249,7 @@ var apiOperations = []apiOperation{
 			{Name: "roles", In: "body", Kind: "strings", Required: false, Help: "Roles a group or project grants its own members, scoped to that group or project alone."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "orgGrn", "parent", "about", "contact.id", "contact.name", "contact.receives", "receivedBy.kind", "receivedBy.id", "receivedBy.name"},
+		Columns:  []string{"grn", "name", "orgGrn", "parent", "about", "contact.id", "contact.name", "contact.receives", "receivedBy.id", "receivedBy.name"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateGroupRequestWithBody(server, path[0], contentType, body)
 		},
@@ -261,7 +261,7 @@ var apiOperations = []apiOperation{
 		Fields: []apiField{
 			{Name: "states", In: "query", Kind: "strings", Required: false, Help: "The statuses the caller knows beside `online`, `away` and `offline`."},
 		},
-		Columns: []string{"id", "name", "kind", "about", "aboutBy", "answersFor.id", "answersFor.name", "filledBy.id", "filledBy.name", "vacant", "receivedBy.kind", "receivedBy.id", "receivedBy.name", "presence", "match", "alike", "note"},
+		Columns: []string{"id", "name", "kind", "about", "aboutBy", "answersFor.id", "answersFor.name", "filledBy.id", "filledBy.name", "vacant", "receivedBy.id", "receivedBy.name", "presence", "match", "alike", "note"},
 		Rows:    "own",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListContactsRequest(server, path[0], nil)
@@ -278,7 +278,7 @@ var apiOperations = []apiOperation{
 			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "How many to answer, from 1 to 30."},
 			{Name: "states", In: "query", Kind: "strings", Required: false, Help: "The statuses the caller knows beside `online`, `away` and `offline`."},
 		},
-		Columns: []string{"id", "name", "kind", "about", "aboutBy", "answersFor.id", "answersFor.name", "filledBy.id", "filledBy.name", "vacant", "receivedBy.kind", "receivedBy.id", "receivedBy.name", "presence", "match", "alike", "note"},
+		Columns: []string{"id", "name", "kind", "about", "aboutBy", "answersFor.id", "answersFor.name", "filledBy.id", "filledBy.name", "vacant", "receivedBy.id", "receivedBy.name", "presence", "match", "alike", "note"},
 		Rows:    "found",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSearchContactsRequest(server, path[0], nil)
@@ -321,7 +321,7 @@ var apiOperations = []apiOperation{
 			{Name: "inReplyTo", In: "body", Kind: "string", Required: false, Help: "The identifier of the team's answer this writes back on."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "team", "receivedBy.kind", "receivedBy.id", "receivedBy.name", "inReplyTo", "body", "createdAt"},
+		Columns:  []string{"id", "team", "receivedBy.id", "receivedBy.name", "inReplyTo", "body", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSendTeamMailRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -343,7 +343,7 @@ var apiOperations = []apiOperation{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "org", "team.id", "team.name", "by.id", "by.name", "inReplyTo", "body", "createdAt"},
+		Columns:  []string{"id", "org", "team.id", "team.name", "by.id", "by.name", "byGaram", "inReplyTo", "body", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewReplyTeamMailRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -365,7 +365,7 @@ var apiOperations = []apiOperation{
 		ID: "getGroup", Method: "GET", Path: "/v1/orgs/{org}/groups/{group}",
 		Words: []string{"groups"}, Verb: "get", Short: "Get a group. Requires the `member` role.",
 		Args: []string{"group"}, FromOrg: true,
-		Columns: []string{"grn", "name", "orgGrn", "parent", "about", "contact.id", "contact.name", "contact.receives", "receivedBy.kind", "receivedBy.id", "receivedBy.name"},
+		Columns: []string{"grn", "name", "orgGrn", "parent", "about", "contact.id", "contact.name", "contact.receives", "receivedBy.id", "receivedBy.name"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetGroupRequest(server, path[0], path[1])
 		},
@@ -382,7 +382,7 @@ var apiOperations = []apiOperation{
 			{Name: "roles", In: "body", Kind: "strings", Required: false, Help: "Roles a group or project grants its own members, scoped to that group or project alone."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "orgGrn", "parent", "about", "contact.id", "contact.name", "contact.receives", "receivedBy.kind", "receivedBy.id", "receivedBy.name"},
+		Columns:  []string{"grn", "name", "orgGrn", "parent", "about", "contact.id", "contact.name", "contact.receives", "receivedBy.id", "receivedBy.name"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUpdateGroupRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -433,7 +433,7 @@ var apiOperations = []apiOperation{
 			{Name: "role", In: "body", Kind: "string", Required: true, Help: "A role a team can be given; `owner` is a person's alone."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "orgGrn", "parent", "about", "contact.id", "contact.name", "contact.receives", "receivedBy.kind", "receivedBy.id", "receivedBy.name"},
+		Columns:  []string{"grn", "name", "orgGrn", "parent", "about", "contact.id", "contact.name", "contact.receives", "receivedBy.id", "receivedBy.name"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPutGroupGrantRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -939,7 +939,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"standing", "id", "bot", "person", "direction", "team.id", "team.name", "team.side", "body", "inReplyTo", "createdAt"},
+		Columns: []string{"standing", "id", "bot", "person", "direction", "team.id", "team.name", "team.side", "team.byGaram", "holder.id", "holder.name", "body", "inReplyTo", "createdAt"},
 		Rows:    "mail",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyBotRepliesRequest(server, nil)
@@ -968,7 +968,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "org", "team.id", "team.name", "by.id", "by.name", "inReplyTo", "body", "createdAt"},
+		Columns: []string{"id", "org", "team.id", "team.name", "by.id", "by.name", "byGaram", "inReplyTo", "body", "createdAt"},
 		Rows:    "replies",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyTeamRepliesRequest(server, nil)
@@ -1084,10 +1084,15 @@ var apiOperations = []apiOperation{
 		ID: "listRegisteredBotMail", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/mail",
 		Words: []string{"registered-bots", "mail"}, Verb: "list", Short: "Read the mail waiting for the registered bot. Presents the bot's credential.",
 		Args: []string{"bot"}, FromOrg: true,
-		Columns: []string{"standing", "id", "bot", "person", "direction", "team.id", "team.name", "team.side", "body", "inReplyTo", "createdAt"},
+		Fields: []apiField{
+			{Name: "teamMail", In: "query", Kind: "boolean", Required: false, Help: "Lists the mail of teams this bot receives for too."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"standing", "id", "bot", "person", "direction", "team.id", "team.name", "team.side", "team.byGaram", "holder.id", "holder.name", "body", "inReplyTo", "createdAt"},
 		Rows:    "mail",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewListRegisteredBotMailRequest(server, path[0], path[1])
+			return sdk.NewListRegisteredBotMailRequest(server, path[0], path[1], nil)
 		},
 	},
 	{
@@ -1098,7 +1103,7 @@ var apiOperations = []apiOperation{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"standing", "id", "bot", "person", "direction", "team.id", "team.name", "team.side", "body", "inReplyTo", "createdAt"},
+		Columns:  []string{"standing", "id", "bot", "person", "direction", "team.id", "team.name", "team.side", "team.byGaram", "holder.id", "holder.name", "body", "inReplyTo", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSendRegisteredBotMailRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -1184,7 +1189,7 @@ var apiOperations = []apiOperation{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"standing", "id", "bot", "person", "direction", "team.id", "team.name", "team.side", "body", "inReplyTo", "createdAt"},
+		Columns:  []string{"standing", "id", "bot", "person", "direction", "team.id", "team.name", "team.side", "team.byGaram", "holder.id", "holder.name", "body", "inReplyTo", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewReplyRegisteredBotMailRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},

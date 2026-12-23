@@ -680,24 +680,6 @@ func (e ContactKind) Valid() bool {
 	}
 }
 
-// Defines values for ContactReceiverKind.
-const (
-	ContactReceiverOrganization ContactReceiverKind = "organization"
-	ContactReceiverTeam         ContactReceiverKind = "team"
-)
-
-// Valid indicates whether the value is a known member of the ContactReceiverKind enum.
-func (e ContactReceiverKind) Valid() bool {
-	switch e {
-	case ContactReceiverOrganization:
-		return true
-	case ContactReceiverTeam:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for CoworkAgendaRole.
 const (
 	CoworkAgendaAccountable CoworkAgendaRole = "accountable"
@@ -3683,10 +3665,13 @@ type BotMail struct {
 	Bot       string           `json:"bot"`
 	CreatedAt time.Time        `json:"createdAt"`
 	Direction BotMailDirection `json:"direction"`
-	Id        string           `json:"id"`
-	InReplyTo *string          `json:"inReplyTo,omitempty"`
 
-	// Person The member or the other bot who wrote it, or who it answers. The team's address where garam answers for a team that was deleted.
+	// Holder Who took a piece written to a team. Absent where nobody holds it, and on any other mail.
+	Holder    *ContactName `json:"holder,omitempty"`
+	Id        string       `json:"id"`
+	InReplyTo *string      `json:"inReplyTo,omitempty"`
+
+	// Person The member or the other bot who wrote it, or who it answers. The team's address where the bot may not see who wrote a team's answer, and where garam did.
 	Person string `json:"person"`
 
 	// Standing Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
@@ -3717,6 +3702,9 @@ type BotMailList struct {
 
 // BotMailTeam defines model for BotMailTeam.
 type BotMailTeam struct {
+	// ByGaram True where garam wrote the answer, for a team that was deleted.
+	ByGaram *bool `json:"byGaram,omitempty"`
+
 	// Id The team's address.
 	Id string `json:"id"`
 
@@ -4219,7 +4207,7 @@ type Contact struct {
 	// Accepts What this caller may send it now, which the send decides again. Empty where nothing: it is switched off or suspended, or it is a team and garam does not take mail for teams yet.
 	Accepts []ContactAccepts `json:"accepts"`
 
-	// Alike True where another entry the caller may see has a name that looks the same, in other letters or another case.
+	// Alike True where another entry the caller may see has a name that looks the same, in other letters or another case. Absent, none was found, which does not say that there is none.
 	Alike *bool `json:"alike,omitempty"`
 
 	// AnswersFor The person who answers for a bot; for a seat with no bot in it, its keeper.
@@ -4251,8 +4239,8 @@ type Contact struct {
 	// Presence What a participant is told to be. `working` is a bot's alone: it has a task in hand and waits for nobody. A bot that waits for a person is `online`.
 	Presence *PresenceState `json:"presence,omitempty"`
 
-	// ReceivedBy Who reads what is sent to it, on a team that takes mail.
-	ReceivedBy *ContactReceiver `json:"receivedBy,omitempty"`
+	// ReceivedBy Of a team, the team whose contact reads what this caller sends it now, itself or one above. It may change while mail waits. Absent where that is the organization's owners and administrators, and where it is a team the caller may not read or one above such a team: nothing tells these apart.
+	ReceivedBy *ContactName `json:"receivedBy,omitempty"`
 
 	// Teams The teams it is in; empty for a team.
 	Teams []ContactGroup `json:"teams"`
@@ -4331,21 +4319,6 @@ type ContactName struct {
 
 // ContactPath The names of the teams a team stands under, the top one first; empty at the top. It leaves out a team the caller may not read and those above it. It is to read: it is no address, no operation takes it, and it changes when a team is moved or renamed.
 type ContactPath = []string
-
-// ContactReceiver Who reads what is sent to a team now, which may change while it waits.
-type ContactReceiver struct {
-	// Id The team's address, with `team` alone.
-	Id *string `json:"id,omitempty"`
-
-	// Kind `team` is the team `id` names, itself or one above it as the caller reads the teams, which is one its `path` names. `organization` is the organization's owners and administrators, and also any other team above: one the caller may not read, and one it may read that stands above such a team. Nothing tells these apart.
-	Kind ContactReceiverKind `json:"kind"`
-
-	// Name The team's name, with `team` alone.
-	Name *string `json:"name,omitempty"`
-}
-
-// ContactReceiverKind `team` is the team `id` names, itself or one above it as the caller reads the teams, which is one its `path` names. `organization` is the organization's owners and administrators, and also any other team above: one the caller may not read, and one it may read that stands above such a team. Nothing tells these apart.
-type ContactReceiverKind string
 
 // ContactSearch defines model for ContactSearch.
 type ContactSearch struct {
@@ -6752,8 +6725,8 @@ type Group struct {
 	// Path The names of the groups this one stands under, the top one first; empty at the top. It begins beneath the nearest one the caller may not read, so it is empty wherever `parent` is null. It is to read: it is no address, no operation takes it, and it changes when a group above is moved or renamed.
 	Path []string `json:"path"`
 
-	// ReceivedBy Who receives what this caller sends the group now. Absent where garam takes no mail for groups yet.
-	ReceivedBy *ContactReceiver `json:"receivedBy,omitempty"`
+	// ReceivedBy The group whose contact receives what this caller sends the group now, itself or one above, as `Contact.receivedBy` has it.
+	ReceivedBy *ContactName `json:"receivedBy,omitempty"`
 
 	// Roles Roles a group or project grants its own members, scoped to that group or project alone. Omitting the field on a patch leaves the roles unchanged; an empty array clears them.
 	Roles ScopedRoles `json:"roles"`
@@ -8923,8 +8896,8 @@ type TeamMailSent struct {
 	Id        string    `json:"id"`
 	InReplyTo *string   `json:"inReplyTo,omitempty"`
 
-	// ReceivedBy Who received it.
-	ReceivedBy ContactReceiver `json:"receivedBy"`
+	// ReceivedBy The team whose contact received it, absent as `Contact.receivedBy` is.
+	ReceivedBy *ContactName `json:"receivedBy,omitempty"`
 
 	// Team The team's address.
 	Team string `json:"team"`
@@ -8934,10 +8907,13 @@ type TeamMailSent struct {
 type TeamReply struct {
 	Body string `json:"body"`
 
-	// By Who wrote it for the team. Absent where garam did, for a team that was deleted.
-	By        *ContactName `json:"by,omitempty"`
-	CreatedAt time.Time    `json:"createdAt"`
-	Id        string       `json:"id"`
+	// By Who wrote it for the team. Absent where the reader may not see them, and with `byGaram`.
+	By *ContactName `json:"by,omitempty"`
+
+	// ByGaram True where garam wrote it, for a team that was deleted.
+	ByGaram   *bool     `json:"byGaram,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
 
 	// InReplyTo The piece it answers.
 	InReplyTo string `json:"inReplyTo"`
@@ -10004,6 +9980,18 @@ type ListBotCoworkSharedPageCommentsParams struct {
 type ListBotCoworkTasksParams struct {
 	// Done List the tasks that are done in place of the open ones.
 	Done *bool `form:"done,omitempty" json:"done,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListRegisteredBotMailParams defines parameters for ListRegisteredBotMail.
+type ListRegisteredBotMailParams struct {
+	// TeamMail Lists the mail of teams this bot receives for too.
+	TeamMail *bool `form:"teamMail,omitempty" json:"teamMail,omitempty"`
 
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
@@ -11572,7 +11560,7 @@ type ClientInterface interface {
 
 	// ListMyTeamMail List the mail of teams that the signed-in person receives and nobody has answered.
 	//
-	// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer is not here.
+	// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
 	//
 	// A garam of before answers 404 with no problem to read.
 	//
@@ -11581,7 +11569,7 @@ type ClientInterface interface {
 
 	// ListMyTeamReplies List what teams answered the signed-in person.
 	//
-	// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, with no `by`.
+	// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
 	//
 	// Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
 	ListMyTeamReplies(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13320,7 +13308,7 @@ type ClientInterface interface {
 
 	// UpdateGroupWithBody Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. Moving a group with no contact who can receive under another asks `iam:group.member-add` on the moved one too, since it changes who reads its mail from then on (ADR-0410). A bot's token changes no `parent`, `about` or `contact`.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
@@ -13331,7 +13319,7 @@ type ClientInterface interface {
 
 	// UpdateGroup Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. Moving a group with no contact who can receive under another asks `iam:group.member-add` on the moved one too, since it changes who reads its mail from then on (ADR-0410). A bot's token changes no `parent`, `about` or `contact`.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
@@ -13367,13 +13355,15 @@ type ClientInterface interface {
 
 	// SendTeamMailWithBody Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
 	//
-	// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer says which, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+	// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
 	//
-	// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. A contact the team itself is given later reads everything not answered yet (ADR-0410).
+	// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
 	//
-	// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action. A bot the caller may not write to is passed over as if the team had not named it, and nothing in the answer says so.
+	// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
 	//
-	// 429 is a team with 1,000 pieces waiting. A garam of before answers 404 with no problem to read.
+	// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+	//
+	// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -13382,13 +13372,15 @@ type ClientInterface interface {
 
 	// SendTeamMail Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
 	//
-	// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer says which, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+	// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
 	//
-	// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. A contact the team itself is given later reads everything not answered yet (ADR-0410).
+	// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
 	//
-	// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action. A bot the caller may not write to is passed over as if the team had not named it, and nothing in the answer says so.
+	// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
 	//
-	// 429 is a team with 1,000 pieces waiting. A garam of before answers 404 with no problem to read.
+	// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+	//
+	// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14923,10 +14915,12 @@ type ClientInterface interface {
 
 	// ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential.
 	//
-	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Beside it stands the mail of teams this bot receives for that nobody has answered, and what teams answered this bot, each with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	//
+	// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
-	ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
@@ -14948,7 +14942,7 @@ type ClientInterface interface {
 
 	// ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14957,7 +14951,7 @@ type ClientInterface interface {
 
 	// ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14966,7 +14960,7 @@ type ClientInterface interface {
 
 	// TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's credential.
 	//
-	// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says, and one another holds is 409 `mail.held`.
+	// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 	TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -15051,7 +15045,7 @@ type ClientInterface interface {
 
 	// ReplyTeamMailWithBody Answer a piece of a team's mail in the team's name. Requires receiving it.
 	//
-	// Takes the piece as `takeTeamMail` does and answers it, once; a second answer is 409. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail, where answering asks for `iam:bot.read` on that bot. A bot answers by `replyRegisteredBotMail`.
+	// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15060,7 +15054,7 @@ type ClientInterface interface {
 
 	// ReplyTeamMail Answer a piece of a team's mail in the team's name. Requires receiving it.
 	//
-	// Takes the piece as `takeTeamMail` does and answers it, once; a second answer is 409. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail, where answering asks for `iam:bot.read` on that bot. A bot answers by `replyRegisteredBotMail`.
+	// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15069,7 +15063,7 @@ type ClientInterface interface {
 
 	// TakeTeamMail Take a piece of a team's mail, so that nobody else answers it. Requires receiving it.
 	//
-	// The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
+	// The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. One that was answered is 409 `mail.answered`, whoever held it. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
 	//
 	// Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/taking (the `TakeTeamMail` operationId).
 	TakeTeamMail(ctx context.Context, org Org, teamMailId TeamMailId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17070,7 +17064,7 @@ func (c *Client) RevokeMySession(ctx context.Context, session string, reqEditors
 
 // ListMyTeamMail List the mail of teams that the signed-in person receives and nobody has answered.
 //
-// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer is not here.
+// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
 //
 // A garam of before answers 404 with no problem to read.
 //
@@ -17089,7 +17083,7 @@ func (c *Client) ListMyTeamMail(ctx context.Context, params *ListMyTeamMailParam
 
 // ListMyTeamReplies List what teams answered the signed-in person.
 //
-// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, with no `by`.
+// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
 //
 // Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
 func (c *Client) ListMyTeamReplies(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -20847,7 +20841,7 @@ func (c *Client) GetGroup(ctx context.Context, org Org, groupSlug GroupSlug, req
 
 // UpdateGroupWithBody Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. Moving a group with no contact who can receive under another asks `iam:group.member-add` on the moved one too, since it changes who reads its mail from then on (ADR-0410). A bot's token changes no `parent`, `about` or `contact`.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 // `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
@@ -20868,7 +20862,7 @@ func (c *Client) UpdateGroupWithBody(ctx context.Context, org Org, groupSlug Gro
 
 // UpdateGroup Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. Moving a group with no contact who can receive under another asks `iam:group.member-add` on the moved one too, since it changes who reads its mail from then on (ADR-0410). A bot's token changes no `parent`, `about` or `contact`.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 // `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
@@ -20944,13 +20938,15 @@ func (c *Client) DeleteGroupGrant(ctx context.Context, org Org, groupSlug GroupS
 
 // SendTeamMailWithBody Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
 //
-// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer says which, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
 //
-// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. A contact the team itself is given later reads everything not answered yet (ADR-0410).
+// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
 //
-// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action. A bot the caller may not write to is passed over as if the team had not named it, and nothing in the answer says so.
+// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
 //
-// 429 is a team with 1,000 pieces waiting. A garam of before answers 404 with no problem to read.
+// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+//
+// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
 //
 // Takes any type of body and a specified content type.
 //
@@ -20969,13 +20965,15 @@ func (c *Client) SendTeamMailWithBody(ctx context.Context, org Org, groupSlug Gr
 
 // SendTeamMail Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
 //
-// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer says which, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
 //
-// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. A contact the team itself is given later reads everything not answered yet (ADR-0410).
+// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
 //
-// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action. A bot the caller may not write to is passed over as if the team had not named it, and nothing in the answer says so.
+// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
 //
-// 429 is a team with 1,000 pieces waiting. A garam of before answers 404 with no problem to read.
+// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+//
+// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24368,11 +24366,13 @@ func (c *Client) SetBotIsolation(ctx context.Context, org Org, registeredBotSlug
 
 // ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential.
 //
-// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Beside it stands the mail of teams this bot receives for that nobody has answered, and what teams answered this bot, each with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+//
+// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
-func (c *Client) ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListRegisteredBotMailRequest(c.Server, org, registeredBotSlug)
+func (c *Client) ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRegisteredBotMailRequest(c.Server, org, registeredBotSlug, params)
 	if err != nil {
 		return nil, err
 	}
@@ -24423,7 +24423,7 @@ func (c *Client) SendRegisteredBotMail(ctx context.Context, org Org, registeredB
 
 // ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes any type of body and a specified content type.
 //
@@ -24442,7 +24442,7 @@ func (c *Client) ReplyRegisteredBotMailWithBody(ctx context.Context, org Org, re
 
 // ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24461,7 +24461,7 @@ func (c *Client) ReplyRegisteredBotMail(ctx context.Context, org Org, registered
 
 // TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's credential.
 //
-// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says, and one another holds is 409 `mail.held`.
+// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 func (c *Client) TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -24636,7 +24636,7 @@ func (c *Client) ListSendEvents(ctx context.Context, org Org, params *ListSendEv
 
 // ReplyTeamMailWithBody Answer a piece of a team's mail in the team's name. Requires receiving it.
 //
-// Takes the piece as `takeTeamMail` does and answers it, once; a second answer is 409. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail, where answering asks for `iam:bot.read` on that bot. A bot answers by `replyRegisteredBotMail`.
+// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -24655,7 +24655,7 @@ func (c *Client) ReplyTeamMailWithBody(ctx context.Context, org Org, teamMailId 
 
 // ReplyTeamMail Answer a piece of a team's mail in the team's name. Requires receiving it.
 //
-// Takes the piece as `takeTeamMail` does and answers it, once; a second answer is 409. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail, where answering asks for `iam:bot.read` on that bot. A bot answers by `replyRegisteredBotMail`.
+// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24674,7 +24674,7 @@ func (c *Client) ReplyTeamMail(ctx context.Context, org Org, teamMailId TeamMail
 
 // TakeTeamMail Take a piece of a team's mail, so that nobody else answers it. Requires receiving it.
 //
-// The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
+// The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. One that was answered is 409 `mail.answered`, whoever held it. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
 //
 // Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/taking (the `TakeTeamMail` operationId).
 func (c *Client) TakeTeamMail(ctx context.Context, org Org, teamMailId TeamMailId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -43688,7 +43688,7 @@ func NewSetBotIsolationRequestWithBody(server string, org Org, registeredBotSlug
 }
 
 // NewListRegisteredBotMailRequest constructs an http.Request for the ListRegisteredBotMail method
-func NewListRegisteredBotMailRequest(server string, org Org, registeredBotSlug RegisteredBotSlug) (*http.Request, error) {
+func NewListRegisteredBotMailRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -43718,6 +43718,57 @@ func NewListRegisteredBotMailRequest(server string, org Org, registeredBotSlug R
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.TeamMail != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "teamMail", *params.TeamMail, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -46143,7 +46194,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyTeamMailWithResponse List the mail of teams that the signed-in person receives and nobody has answered.
 	//
-	// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer is not here.
+	// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
 	//
 	// A garam of before answers 404 with no problem to read.
 	//
@@ -46154,7 +46205,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyTeamRepliesWithResponse List what teams answered the signed-in person.
 	//
-	// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, with no `by`.
+	// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -48097,7 +48148,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGroupWithBodyWithResponse Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. Moving a group with no contact who can receive under another asks `iam:group.member-add` on the moved one too, since it changes who reads its mail from then on (ADR-0410). A bot's token changes no `parent`, `about` or `contact`.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
@@ -48108,7 +48159,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGroupWithResponse Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. Moving a group with no contact who can receive under another asks `iam:group.member-add` on the moved one too, since it changes who reads its mail from then on (ADR-0410). A bot's token changes no `parent`, `about` or `contact`.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
@@ -48146,13 +48197,15 @@ type ClientWithResponsesInterface interface {
 
 	// SendTeamMailWithBodyWithResponse Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
 	//
-	// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer says which, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+	// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
 	//
-	// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. A contact the team itself is given later reads everything not answered yet (ADR-0410).
+	// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
 	//
-	// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action. A bot the caller may not write to is passed over as if the team had not named it, and nothing in the answer says so.
+	// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
 	//
-	// 429 is a team with 1,000 pieces waiting. A garam of before answers 404 with no problem to read.
+	// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+	//
+	// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -48161,13 +48214,15 @@ type ClientWithResponsesInterface interface {
 
 	// SendTeamMailWithResponse Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
 	//
-	// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer says which, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+	// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
 	//
-	// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. A contact the team itself is given later reads everything not answered yet (ADR-0410).
+	// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
 	//
-	// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action. A bot the caller may not write to is passed over as if the team had not named it, and nothing in the answer says so.
+	// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
 	//
-	// 429 is a team with 1,000 pieces waiting. A garam of before answers 404 with no problem to read.
+	// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+	//
+	// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49858,12 +49913,14 @@ type ClientWithResponsesInterface interface {
 
 	// ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
 	//
-	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Beside it stands the mail of teams this bot receives for that nobody has answered, and what teams answered this bot, each with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	//
+	// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
-	ListRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*ListRegisteredBotMailResponse, error)
+	ListRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams, reqEditors ...RequestEditorFn) (*ListRegisteredBotMailResponse, error)
 
 	// SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
@@ -49885,7 +49942,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49894,7 +49951,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49903,7 +49960,7 @@ type ClientWithResponsesInterface interface {
 
 	// TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's credential.
 	//
-	// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says, and one another holds is 409 `mail.held`.
+	// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -49994,7 +50051,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplyTeamMailWithBodyWithResponse Answer a piece of a team's mail in the team's name. Requires receiving it.
 	//
-	// Takes the piece as `takeTeamMail` does and answers it, once; a second answer is 409. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail, where answering asks for `iam:bot.read` on that bot. A bot answers by `replyRegisteredBotMail`.
+	// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -50003,7 +50060,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplyTeamMailWithResponse Answer a piece of a team's mail in the team's name. Requires receiving it.
 	//
-	// Takes the piece as `takeTeamMail` does and answers it, once; a second answer is 409. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail, where answering asks for `iam:bot.read` on that bot. A bot answers by `replyRegisteredBotMail`.
+	// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -50012,7 +50069,7 @@ type ClientWithResponsesInterface interface {
 
 	// TakeTeamMailWithResponse Take a piece of a team's mail, so that nobody else answers it. Requires receiving it.
 	//
-	// The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
+	// The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. One that was answered is 409 `mail.answered`, whoever held it. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -76123,6 +76180,8 @@ type ListRegisteredBotMailResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *BotMailList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
@@ -76134,6 +76193,11 @@ type ListRegisteredBotMailResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r ListRegisteredBotMailResponse) GetJSON200() *BotMailList {
 	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListRegisteredBotMailResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
@@ -79805,7 +79869,7 @@ func (c *ClientWithResponses) RevokeMySessionWithResponse(ctx context.Context, s
 
 // ListMyTeamMailWithResponse List the mail of teams that the signed-in person receives and nobody has answered.
 //
-// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer is not here.
+// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
 //
 // A garam of before answers 404 with no problem to read.
 //
@@ -79822,7 +79886,7 @@ func (c *ClientWithResponses) ListMyTeamMailWithResponse(ctx context.Context, pa
 
 // ListMyTeamRepliesWithResponse List what teams answered the signed-in person.
 //
-// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, with no `by`.
+// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -82987,7 +83051,7 @@ func (c *ClientWithResponses) GetGroupWithResponse(ctx context.Context, org Org,
 
 // UpdateGroupWithBodyWithResponse Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. Moving a group with no contact who can receive under another asks `iam:group.member-add` on the moved one too, since it changes who reads its mail from then on (ADR-0410). A bot's token changes no `parent`, `about` or `contact`.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 // `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
@@ -83004,7 +83068,7 @@ func (c *ClientWithResponses) UpdateGroupWithBodyWithResponse(ctx context.Contex
 
 // UpdateGroupWithResponse Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. Moving a group with no contact who can receive under another asks `iam:group.member-add` on the moved one too, since it changes who reads its mail from then on (ADR-0410). A bot's token changes no `parent`, `about` or `contact`.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 // `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
@@ -83066,13 +83130,15 @@ func (c *ClientWithResponses) DeleteGroupGrantWithResponse(ctx context.Context, 
 
 // SendTeamMailWithBodyWithResponse Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
 //
-// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer says which, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
 //
-// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. A contact the team itself is given later reads everything not answered yet (ADR-0410).
+// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
 //
-// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action. A bot the caller may not write to is passed over as if the team had not named it, and nothing in the answer says so.
+// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
 //
-// 429 is a team with 1,000 pieces waiting. A garam of before answers 404 with no problem to read.
+// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+//
+// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -83087,13 +83153,15 @@ func (c *ClientWithResponses) SendTeamMailWithBodyWithResponse(ctx context.Conte
 
 // SendTeamMailWithResponse Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
 //
-// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer says which, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
 //
-// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. A contact the team itself is given later reads everything not answered yet (ADR-0410).
+// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
 //
-// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action. A bot the caller may not write to is passed over as if the team had not named it, and nothing in the answer says so.
+// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
 //
-// 429 is a team with 1,000 pieces waiting. A garam of before answers 404 with no problem to read.
+// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+//
+// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85899,13 +85967,15 @@ func (c *ClientWithResponses) SetBotIsolationWithResponse(ctx context.Context, o
 
 // ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
 //
-// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Beside it stands the mail of teams this bot receives for that nobody has answered, and what teams answered this bot, each with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+//
+// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
-func (c *ClientWithResponses) ListRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*ListRegisteredBotMailResponse, error) {
-	rsp, err := c.ListRegisteredBotMail(ctx, org, registeredBotSlug, reqEditors...)
+func (c *ClientWithResponses) ListRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams, reqEditors ...RequestEditorFn) (*ListRegisteredBotMailResponse, error) {
+	rsp, err := c.ListRegisteredBotMail(ctx, org, registeredBotSlug, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -85944,7 +86014,7 @@ func (c *ClientWithResponses) SendRegisteredBotMailWithResponse(ctx context.Cont
 
 // ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85959,7 +86029,7 @@ func (c *ClientWithResponses) ReplyRegisteredBotMailWithBodyWithResponse(ctx con
 
 // ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85974,7 +86044,7 @@ func (c *ClientWithResponses) ReplyRegisteredBotMailWithResponse(ctx context.Con
 
 // TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's credential.
 //
-// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says, and one another holds is 409 `mail.held`.
+// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -86119,7 +86189,7 @@ func (c *ClientWithResponses) ListSendEventsWithResponse(ctx context.Context, or
 
 // ReplyTeamMailWithBodyWithResponse Answer a piece of a team's mail in the team's name. Requires receiving it.
 //
-// Takes the piece as `takeTeamMail` does and answers it, once; a second answer is 409. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail, where answering asks for `iam:bot.read` on that bot. A bot answers by `replyRegisteredBotMail`.
+// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86134,7 +86204,7 @@ func (c *ClientWithResponses) ReplyTeamMailWithBodyWithResponse(ctx context.Cont
 
 // ReplyTeamMailWithResponse Answer a piece of a team's mail in the team's name. Requires receiving it.
 //
-// Takes the piece as `takeTeamMail` does and answers it, once; a second answer is 409. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail, where answering asks for `iam:bot.read` on that bot. A bot answers by `replyRegisteredBotMail`.
+// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86149,7 +86219,7 @@ func (c *ClientWithResponses) ReplyTeamMailWithResponse(ctx context.Context, org
 
 // TakeTeamMailWithResponse Take a piece of a team's mail, so that nobody else answers it. Requires receiving it.
 //
-// The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
+// The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. One that was answered is 409 `mail.answered`, whoever held it. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -107516,6 +107586,13 @@ func ParseListRegisteredBotMailResponse(rsp *http.Response) (*ListRegisteredBotM
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error

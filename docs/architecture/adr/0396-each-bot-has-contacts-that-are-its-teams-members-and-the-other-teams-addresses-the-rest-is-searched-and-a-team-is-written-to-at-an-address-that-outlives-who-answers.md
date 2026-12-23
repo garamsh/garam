@@ -2,8 +2,9 @@
 
 > Status: accepted, not built; supersedes in part ADR-0258's rule table
 > (`list_participants` and who is served it); adds two tools to ADR-0389;
-> superseded in part by ADR-0410 (whose the waiting mail of a team with
-> no contact is)
+> superseded in part by ADR-0411 (whose the waiting mail of a team
+> with no contact is, what a change of who receives asks, and what
+> `receivedBy` says)
 > Date: 2026-12-23
 
 The owner's decision of 2026-12-22 (sauce), drafted before the code:

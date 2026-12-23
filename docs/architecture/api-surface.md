@@ -931,9 +931,12 @@ The browser listener's contract is versioned by its paths
   over, and `bot_seat.state` where the seat's state allows no such step.
   Who decides is a person: no bot's token takes one. `listMyBotSeats`
   says `removed` of a bot that was taken out, and a desktop goes by that
-  word alone. The six operations on a registration are deprecated, and
-  answer 410 `app.update_needed` from the release that serves the seats,
-  as ADR-0394 decided for them and not ninety days after.
+  word alone. The six operations on a registration are deprecated. They
+  answer 410 `app.update_needed` once the desktop and the console with
+  the seats' screens are out, as ADR-0394 decided for them and not
+  ninety days after. `listBotChats`, `listBotChatMessages` and
+  `readBotChat`, which nothing calls, are deprecated too. A bot on a
+  cluster keeps `postBotChatMessage`, and one in a seat is refused it.
 - **Conversations on a Cowork page are specified and not built**
   ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
   The comment lists answer `threads` with where each one's words stand

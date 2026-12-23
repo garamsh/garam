@@ -716,3 +716,30 @@ failure, which changes nothing.
 - People ask why a bot is quiet, and it was waiting for a sign-in.
 - An update of Claude Code stops reading the variable that names the
   login folder.
+
+## Errata
+
+- 2026-12-23 — decision 16 has the bot's four chat routes go, as if they
+  served only a member's chat with the bot. `postBotChatMessage` is also
+  how a bot says something to a member by its tool `send_chat`, on a
+  cluster and on a PC. The PM settled what follows:
+  - A bot on a cluster uses it as now.
+  - A bot in a seat has no live chat with the organization's members.
+    garam-server refuses the chat a person starts and the one the bot
+    opens by `send_chat`: a member could answer what the bot opened, and
+    that is a chat. The refusal says in one sentence to use `send_mail`.
+    The owner's chat with the bot is the PC's and stays.
+  - The tool's words point a bot in a seat to `send_mail` from the
+    start, in the release that has the seats' screens.
+  - Nothing calls `listBotChats`, `listBotChatMessages` and
+    `readBotChat`. They are deprecated with the six operations of
+    decision 21, and all nine are removed later and not with the seats.
+- 2026-12-23 — §What an installed 0.1.0 desktop meets has the six old
+  operations answer 410 from the seats' release. The apps in use then
+  have no seat screens, so nobody could register a bot or fill a seat
+  until they are updated. The 410 is turned on once the desktop and the
+  console with those screens are out, and until then the six answer as
+  they did.
+- 2026-12-23 — the same section names 0.1.0 as the version to try before
+  the server is released. 0.1.1 came out since and 0.1.2 comes before
+  the seats, and each is installed and run against it in the same way.

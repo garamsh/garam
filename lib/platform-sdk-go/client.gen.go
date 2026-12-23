@@ -4095,6 +4095,9 @@ type BotSeatBot struct {
 	Grn             string        `json:"grn"`
 	Isolation       *BotIsolation `json:"isolation,omitempty"`
 
+	// Name What it is called now: the name of the terms it runs with, which is not the seat's until its owner accepts a later one.
+	Name string `json:"name"`
+
 	// Owner Another entry an entry names.
 	Owner ContactName `json:"owner"`
 	Since time.Time   `json:"since"`
@@ -4129,6 +4132,9 @@ type BotSeatList struct {
 type BotSeatMove struct {
 	// Bot The GRN of the bot in the seat.
 	Bot string `json:"bot"`
+
+	// From The identifier of the PC the seat named when it was read. Absent where it named none.
+	From *string `json:"from,omitempty"`
 
 	// Pc A PC of the member's, by their word.
 	Pc BotSeatPC `json:"pc"`
@@ -4248,8 +4254,11 @@ type BotSeatVersion struct {
 	// At When it was written.
 	At time.Time `json:"at"`
 
-	// Instructions What the bot in the seat is told.
-	Instructions string `json:"instructions"`
+	// Instructions What the bot in the seat is told. Absent where `instructionsHidden` is true.
+	Instructions *string `json:"instructions,omitempty"`
+
+	// InstructionsHidden True where the seat does not show its instructions to members, and the caller applied, is not asked yet and did not write this version. Absent otherwise.
+	InstructionsHidden *bool `json:"instructionsHidden,omitempty"`
 
 	// Job What the seat is for, in a few words. It gives no right.
 	Job string `json:"job"`
@@ -7702,7 +7711,7 @@ type MovedMemory struct {
 
 // MovedMemoryKept defines model for MovedMemoryKept.
 type MovedMemoryKept struct {
-	// Kept The identifiers of the pages that changed since the version named.
+	// Kept The identifiers of the pages named that were kept: each that changed since its version, and each with a page beneath it that is still there. A page beneath it that was not named is found by reading the memory again.
 	Kept []string `json:"kept"`
 }
 
@@ -7767,7 +7776,7 @@ type MyBotSeat struct {
 	// Teams The teams the seat is in that the member may read.
 	Teams *[]ContactName `json:"teams,omitempty"`
 
-	// Terms The last version; of a `removed` one, the version its owner accepted.
+	// Terms The last version; of a `removed` one, the version its owner accepted. While the state is `applied` its instructions may be hidden.
 	Terms BotSeatVersion `json:"terms"`
 }
 
@@ -9237,6 +9246,14 @@ type SeatMail struct {
 	Waiting bool `json:"waiting"`
 }
 
+// SeatMailList defines model for SeatMailList.
+type SeatMailList struct {
+	Mail []SeatMail `json:"mail"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
 // SendEvent defines model for SendEvent.
 type SendEvent struct {
 	Decision SendEventDecision `json:"decision"`
@@ -10567,6 +10584,15 @@ type WithdrawBotSeatApplicationParams struct {
 	Version int `form:"version" json:"version"`
 }
 
+// ListMySeatMailParams defines parameters for ListMySeatMail.
+type ListMySeatMailParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
 // TakeBackBotSeatParams defines parameters for TakeBackBotSeat.
 type TakeBackBotSeatParams struct {
 	// Version The version of the terms the caller read.
@@ -10580,6 +10606,15 @@ type ListBotSeatsParams struct {
 
 	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// DeleteBotSeatParams defines parameters for DeleteBotSeat.
+type DeleteBotSeatParams struct {
+	// Version The version of the terms the caller read.
+	Version int `form:"version" json:"version"`
+
+	// Bot The GRN of the bot in the seat. Absent where the seat was read with none.
+	Bot *string `form:"bot,omitempty" json:"bot,omitempty"`
 }
 
 // RemoveBotFromSeatParams defines parameters for RemoveBotFromSeat.
@@ -11653,7 +11688,7 @@ type ClientInterface interface {
 
 	// ListMyBotSeats List the seats that wait on the signed-in person or hold their bot, in every organization.
 	//
-	// Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list, which can also be an error or an organization that cannot be read. At most 100 to a page.
+	// Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list. Where an organization cannot be read the answer is 503 and no shorter list. At most 100 to a page.
 	//
 	// Corresponds with GET /v1/me/bot-seats (the `ListMyBotSeats` operationId).
 	ListMyBotSeats(ctx context.Context, params *ListMyBotSeatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12377,7 +12412,7 @@ type ClientInterface interface {
 
 	// ListBotRegistrations List an organization's bot registrations in every state. Requires membership of it.
 	//
-	// Deprecated: `listBotSeats` and `listMyBotSeats` replace it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `listBotSeats` and `listMyBotSeats` replace it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
 	//
@@ -12612,6 +12647,8 @@ type ClientInterface interface {
 	//
 	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
+	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/chat/messages (the `PostChatMessage` operationId).
@@ -12620,6 +12657,8 @@ type ClientInterface interface {
 	// PostChatMessage Say something to a bot. Requires `iam:chat.post`.
 	//
 	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+	//
+	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12810,7 +12849,7 @@ type ClientInterface interface {
 
 	// ForgetMovedMemoryWithBody Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
 	//
-	// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those. One that changed since that version is kept, and the answer names it, to be read again.
+	// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12819,7 +12858,7 @@ type ClientInterface interface {
 
 	// ForgetMovedMemory Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
 	//
-	// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those. One that changed since that version is kept, and the answer names it, to be read again.
+	// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15261,7 +15300,7 @@ type ClientInterface interface {
 
 	// RequestBotRegistrationWithBody Offer a personal bot to an organization. Requires membership of it.
 	//
-	// Deprecated: `applyForBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 	//
@@ -15274,7 +15313,7 @@ type ClientInterface interface {
 
 	// RequestBotRegistration Offer a personal bot to an organization. Requires membership of it.
 	//
-	// Deprecated: `applyForBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 	//
@@ -15287,7 +15326,7 @@ type ClientInterface interface {
 
 	// EndBotRegistration End a registration. Requires being its owner or holding `iam:bot.register`.
 	//
-	// Deprecated: `removeBotFromSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `removeBotFromSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
 	//
@@ -15298,7 +15337,7 @@ type ClientInterface interface {
 
 	// GetBotRegistration Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 	//
-	// Deprecated: `getBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `getBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 	//
@@ -15352,7 +15391,7 @@ type ClientInterface interface {
 
 	// ApproveBotRegistrationWithBody Accept a member's offer. Requires `iam:bot.register`.
 	//
-	// Deprecated: `approveBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 	//
@@ -15365,7 +15404,7 @@ type ClientInterface interface {
 
 	// ApproveBotRegistration Accept a member's offer. Requires `iam:bot.register`.
 	//
-	// Deprecated: `approveBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 	//
@@ -15378,21 +15417,31 @@ type ClientInterface interface {
 
 	// ListBotChats List the registered bot's conversations. Presents the bot's credential.
 	//
+	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+	//
 	// The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListBotChats(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBotChatMessages Read one conversation of the registered bot. Presents the bot's credential.
 	//
+	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+	//
 	// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListBotChatMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostBotChatMessageWithBody Say something as the registered bot. Presents the bot's credential.
 	//
 	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
+	//
+	// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15403,6 +15452,8 @@ type ClientInterface interface {
 	//
 	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 	//
+	// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
@@ -15410,9 +15461,13 @@ type ClientInterface interface {
 
 	// ReadBotChat Mark a conversation of the registered bot read. Presents the bot's credential.
 	//
+	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+	//
 	// The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ReadBotChat(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// IssueRegisteredBotConnectionTokenWithBody Answer an app connection's short access token for the registered bot. Presents the bot's credential.
@@ -15707,7 +15762,7 @@ type ClientInterface interface {
 
 	// ReviseBotSoulWithBody Replace the SOUL of a requested registration. Requires being its owner.
 	//
-	// Deprecated: `changeBotSeatTerms` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 	//
@@ -15720,7 +15775,7 @@ type ClientInterface interface {
 
 	// ReviseBotSoul Replace the SOUL of a requested registration. Requires being its owner.
 	//
-	// Deprecated: `changeBotSeatTerms` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 	//
@@ -15746,6 +15801,8 @@ type ClientInterface interface {
 	//
 	// For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
 	//
+	// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
+	//
 	// An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
 	//
 	// Takes any type of body and a specified content type.
@@ -15756,6 +15813,8 @@ type ClientInterface interface {
 	// ApplyForBotSeat Apply for a seat for one's own bot. Requires membership of the organization.
 	//
 	// For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+	//
+	// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
 	//
 	// An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
 	//
@@ -15807,13 +15866,20 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/refusal (the `DeclineBotSeatApplication` operationId).
 	DeclineBotSeatApplication(ctx context.Context, org Org, seatRequestID SeatRequestID, body DeclineBotSeatApplicationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMySeatMail List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
+	//
+	// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted.
+	//
+	// Corresponds with GET /v1/orgs/{org}/seat-mail (the `ListMySeatMail` operationId).
+	ListMySeatMail(ctx context.Context, org Org, params *ListMySeatMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// AskForBotSeatWithBody Ask a member for a bot for an open seat. Requires `iam:bot.register`.
 	//
 	// The seat is `asked`, and the member reads the request, with the instructions whole, by `listMyBotSeats`. Only their acceptance fills the seat (ADR-0394 decision 2).
 	//
 	// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 	//
-	// A seat that is not `open` is 409 `bot_seat.state`. A caller asks no bot, and no suspended member.
+	// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15826,7 +15892,7 @@ type ClientInterface interface {
 	//
 	// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 	//
-	// A seat that is not `open` is 409 `bot_seat.state`. A caller asks no bot, and no suspended member.
+	// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15844,7 +15910,7 @@ type ClientInterface interface {
 	//
 	// This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
 	//
-	// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`. Sent again by the PC that filled the seat with it, it is answered as it was the first time; sent by another PC it is refused.
+	// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
 	//
 	// What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
 	//
@@ -15857,7 +15923,7 @@ type ClientInterface interface {
 	//
 	// This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
 	//
-	// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`. Sent again by the PC that filled the seat with it, it is answered as it was the first time; sent by another PC it is refused.
+	// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
 	//
 	// What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
 	//
@@ -15913,12 +15979,14 @@ type ClientInterface interface {
 	//
 	// A bot in it is taken out as `removeBotFromSeat` does. Each open task given to the seat or to that bot goes back to whoever gave it, with the reason, and who wrote a message that waits at the seat is told that it was not delivered. The address is not used again.
 	//
+	// `version` and `bot` are what the caller read. Where the seat has other terms, another bot, or one the caller did not name, it is 409 `bot_seat.changed` and nothing is deleted.
+	//
 	// Corresponds with DELETE /v1/orgs/{org}/seats/{seat} (the `DeleteBotSeat` operationId).
-	DeleteBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, params *DeleteBotSeatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBotSeat Read a seat with its instructions. Requires `iam:bot.read`.
 	//
-	// `instructions` is answered to a holder of `iam:bot.register`, to the member the seat's live request names or whose bot is in it, and, while the seat is open and shows them, to every member. To anybody else it is left out, and nothing says that it was.
+	// `instructions` is answered to a holder of `iam:bot.register`, to the member who is asked or whose bot is in it, and, while the seat is open and shows them, to every member. Who applied reads them where the seat shows them or they wrote that version, and otherwise once they are asked. To anybody else they are left out.
 	//
 	// Corresponds with GET /v1/orgs/{org}/seats/{seat} (the `GetBotSeat` operationId).
 	GetBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -15960,7 +16028,7 @@ type ClientInterface interface {
 
 	// SendSeatMailWithBody Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 	//
-	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 	//
 	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 	//
@@ -15971,7 +16039,7 @@ type ClientInterface interface {
 
 	// SendSeatMail Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 	//
-	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 	//
 	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 	//
@@ -15991,6 +16059,8 @@ type ClientInterface interface {
 	//
 	// One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
 	//
+	// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/pc (the `MoveBotSeat` operationId).
@@ -15999,6 +16069,8 @@ type ClientInterface interface {
 	// MoveBotSeat Say which PC the bot in a seat runs on. Requires being its owner.
 	//
 	// One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+	//
+	// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -16988,7 +17060,7 @@ func (c *Client) ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesP
 
 // ListMyBotSeats List the seats that wait on the signed-in person or hold their bot, in every organization.
 //
-// Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list, which can also be an error or an organization that cannot be read. At most 100 to a page.
+// Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list. Where an organization cannot be read the answer is 503 and no shorter list. At most 100 to a page.
 //
 // Corresponds with GET /v1/me/bot-seats (the `ListMyBotSeats` operationId).
 func (c *Client) ListMyBotSeats(ctx context.Context, params *ListMyBotSeatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -18562,7 +18634,7 @@ func (c *Client) GetBotModelUsage(ctx context.Context, org Org, reqEditors ...Re
 
 // ListBotRegistrations List an organization's bot registrations in every state. Requires membership of it.
 //
-// Deprecated: `listBotSeats` and `listMyBotSeats` replace it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `listBotSeats` and `listMyBotSeats` replace it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
 //
@@ -19096,6 +19168,8 @@ func (c *Client) ListChatMessages(ctx context.Context, org Org, params *ListChat
 //
 // `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
+// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/chat/messages (the `PostChatMessage` operationId).
@@ -19114,6 +19188,8 @@ func (c *Client) PostChatMessageWithBody(ctx context.Context, org Org, contentTy
 // PostChatMessage Say something to a bot. Requires `iam:chat.post`.
 //
 // `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+//
+// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -19514,7 +19590,7 @@ func (c *Client) RememberCoworkPage(ctx context.Context, org Org, registeredBotS
 
 // ForgetMovedMemoryWithBody Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
 //
-// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those. One that changed since that version is kept, and the answer names it, to be read again.
+// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19533,7 +19609,7 @@ func (c *Client) ForgetMovedMemoryWithBody(ctx context.Context, org Org, registe
 
 // ForgetMovedMemory Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
 //
-// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those. One that changed since that version is kept, and the answer names it, to be read again.
+// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24804,7 +24880,7 @@ func (c *Client) ListRegisteredBots(ctx context.Context, org Org, reqEditors ...
 
 // RequestBotRegistrationWithBody Offer a personal bot to an organization. Requires membership of it.
 //
-// Deprecated: `applyForBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 //
@@ -24826,7 +24902,7 @@ func (c *Client) RequestBotRegistrationWithBody(ctx context.Context, org Org, co
 
 // RequestBotRegistration Offer a personal bot to an organization. Requires membership of it.
 //
-// Deprecated: `applyForBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 //
@@ -24848,7 +24924,7 @@ func (c *Client) RequestBotRegistration(ctx context.Context, org Org, body Reque
 
 // EndBotRegistration End a registration. Requires being its owner or holding `iam:bot.register`.
 //
-// Deprecated: `removeBotFromSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `removeBotFromSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
 //
@@ -24868,7 +24944,7 @@ func (c *Client) EndBotRegistration(ctx context.Context, org Org, registeredBotS
 
 // GetBotRegistration Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 //
-// Deprecated: `getBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `getBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 //
@@ -24981,7 +25057,7 @@ func (c *Client) SetBotAI(ctx context.Context, org Org, registeredBotSlug Regist
 
 // ApproveBotRegistrationWithBody Accept a member's offer. Requires `iam:bot.register`.
 //
-// Deprecated: `approveBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 //
@@ -25003,7 +25079,7 @@ func (c *Client) ApproveBotRegistrationWithBody(ctx context.Context, org Org, re
 
 // ApproveBotRegistration Accept a member's offer. Requires `iam:bot.register`.
 //
-// Deprecated: `approveBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 //
@@ -25025,9 +25101,12 @@ func (c *Client) ApproveBotRegistration(ctx context.Context, org Org, registered
 
 // ListBotChats List the registered bot's conversations. Presents the bot's credential.
 //
+// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+//
 // The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListBotChats(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListBotChatsRequest(c.Server, org, registeredBotSlug, params)
 	if err != nil {
@@ -25042,9 +25121,12 @@ func (c *Client) ListBotChats(ctx context.Context, org Org, registeredBotSlug Re
 
 // ListBotChatMessages Read one conversation of the registered bot. Presents the bot's credential.
 //
+// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+//
 // The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListBotChatMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListBotChatMessagesRequest(c.Server, org, registeredBotSlug, params)
 	if err != nil {
@@ -25060,6 +25142,8 @@ func (c *Client) ListBotChatMessages(ctx context.Context, org Org, registeredBot
 // PostBotChatMessageWithBody Say something as the registered bot. Presents the bot's credential.
 //
 // The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
+//
+// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
 //
 // Takes any type of body and a specified content type.
 //
@@ -25080,6 +25164,8 @@ func (c *Client) PostBotChatMessageWithBody(ctx context.Context, org Org, regist
 //
 // The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 //
+// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
@@ -25097,9 +25183,12 @@ func (c *Client) PostBotChatMessage(ctx context.Context, org Org, registeredBotS
 
 // ReadBotChat Mark a conversation of the registered bot read. Presents the bot's credential.
 //
+// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+//
 // The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ReadBotChat(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReadBotChatRequest(c.Server, org, registeredBotSlug, params)
 	if err != nil {
@@ -25742,7 +25831,7 @@ func (c *Client) ReportRegisteredBotPresence(ctx context.Context, org Org, regis
 
 // ReviseBotSoulWithBody Replace the SOUL of a requested registration. Requires being its owner.
 //
-// Deprecated: `changeBotSeatTerms` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 //
@@ -25764,7 +25853,7 @@ func (c *Client) ReviseBotSoulWithBody(ctx context.Context, org Org, registeredB
 
 // ReviseBotSoul Replace the SOUL of a requested registration. Requires being its owner.
 //
-// Deprecated: `changeBotSeatTerms` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 //
@@ -25809,6 +25898,8 @@ func (c *Client) SearchOrg(ctx context.Context, org Org, params *SearchOrgParams
 //
 // For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
 //
+// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
+//
 // An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
 //
 // Takes any type of body and a specified content type.
@@ -25829,6 +25920,8 @@ func (c *Client) ApplyForBotSeatWithBody(ctx context.Context, org Org, contentTy
 // ApplyForBotSeat Apply for a seat for one's own bot. Requires membership of the organization.
 //
 // For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+//
+// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
 //
 // An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
 //
@@ -25940,13 +26033,30 @@ func (c *Client) DeclineBotSeatApplication(ctx context.Context, org Org, seatReq
 	return c.Client.Do(req)
 }
 
+// ListMySeatMail List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
+//
+// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted.
+//
+// Corresponds with GET /v1/orgs/{org}/seat-mail (the `ListMySeatMail` operationId).
+func (c *Client) ListMySeatMail(ctx context.Context, org Org, params *ListMySeatMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMySeatMailRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // AskForBotSeatWithBody Ask a member for a bot for an open seat. Requires `iam:bot.register`.
 //
 // The seat is `asked`, and the member reads the request, with the instructions whole, by `listMyBotSeats`. Only their acceptance fills the seat (ADR-0394 decision 2).
 //
 // `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 //
-// A seat that is not `open` is 409 `bot_seat.state`. A caller asks no bot, and no suspended member.
+// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -25969,7 +26079,7 @@ func (c *Client) AskForBotSeatWithBody(ctx context.Context, org Org, contentType
 //
 // `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 //
-// A seat that is not `open` is 409 `bot_seat.state`. A caller asks no bot, and no suspended member.
+// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -26007,7 +26117,7 @@ func (c *Client) TakeBackBotSeat(ctx context.Context, org Org, seatRequestID Sea
 //
 // This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
 //
-// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`. Sent again by the PC that filled the seat with it, it is answered as it was the first time; sent by another PC it is refused.
+// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
 //
 // What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
 //
@@ -26030,7 +26140,7 @@ func (c *Client) AcceptBotSeatWithBody(ctx context.Context, org Org, seatRequest
 //
 // This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
 //
-// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`. Sent again by the PC that filled the seat with it, it is answered as it was the first time; sent by another PC it is refused.
+// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
 //
 // What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
 //
@@ -26146,9 +26256,11 @@ func (c *Client) CreateBotSeat(ctx context.Context, org Org, body CreateBotSeatJ
 //
 // A bot in it is taken out as `removeBotFromSeat` does. Each open task given to the seat or to that bot goes back to whoever gave it, with the reason, and who wrote a message that waits at the seat is told that it was not delivered. The address is not used again.
 //
+// `version` and `bot` are what the caller read. Where the seat has other terms, another bot, or one the caller did not name, it is 409 `bot_seat.changed` and nothing is deleted.
+//
 // Corresponds with DELETE /v1/orgs/{org}/seats/{seat} (the `DeleteBotSeat` operationId).
-func (c *Client) DeleteBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteBotSeatRequest(c.Server, org, seatSlug)
+func (c *Client) DeleteBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, params *DeleteBotSeatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteBotSeatRequest(c.Server, org, seatSlug, params)
 	if err != nil {
 		return nil, err
 	}
@@ -26161,7 +26273,7 @@ func (c *Client) DeleteBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, 
 
 // GetBotSeat Read a seat with its instructions. Requires `iam:bot.read`.
 //
-// `instructions` is answered to a holder of `iam:bot.register`, to the member the seat's live request names or whose bot is in it, and, while the seat is open and shows them, to every member. To anybody else it is left out, and nothing says that it was.
+// `instructions` is answered to a holder of `iam:bot.register`, to the member who is asked or whose bot is in it, and, while the seat is open and shows them, to every member. Who applied reads them where the seat shows them or they wrote that version, and otherwise once they are asked. To anybody else they are left out.
 //
 // Corresponds with GET /v1/orgs/{org}/seats/{seat} (the `GetBotSeat` operationId).
 func (c *Client) GetBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -26243,7 +26355,7 @@ func (c *Client) RemoveBotFromSeat(ctx context.Context, org Org, seatSlug SeatSl
 
 // SendSeatMailWithBody Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 //
-// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 //
 // A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 //
@@ -26264,7 +26376,7 @@ func (c *Client) SendSeatMailWithBody(ctx context.Context, org Org, seatSlug Sea
 
 // SendSeatMail Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 //
-// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 //
 // A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 //
@@ -26304,6 +26416,8 @@ func (c *Client) TakeBackSeatMail(ctx context.Context, org Org, seatSlug SeatSlu
 //
 // One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
 //
+// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PUT /v1/orgs/{org}/seats/{seat}/pc (the `MoveBotSeat` operationId).
@@ -26322,6 +26436,8 @@ func (c *Client) MoveBotSeatWithBody(ctx context.Context, org Org, seatSlug Seat
 // MoveBotSeat Say which PC the bot in a seat runs on. Requires being its owner.
 //
 // One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+//
+// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -46610,6 +46726,79 @@ func NewDeclineBotSeatApplicationRequestWithBody(server string, org Org, seatReq
 	return req, nil
 }
 
+// NewListMySeatMailRequest constructs an http.Request for the ListMySeatMail method
+func NewListMySeatMailRequest(server string, org Org, params *ListMySeatMailParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seat-mail"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewAskForBotSeatRequest calls the generic AskForBotSeat builder with application/json body
 func NewAskForBotSeatRequest(server string, org Org, body AskForBotSeatJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -46950,7 +47139,7 @@ func NewCreateBotSeatRequestWithBody(server string, org Org, contentType string,
 }
 
 // NewDeleteBotSeatRequest constructs an http.Request for the DeleteBotSeat method
-func NewDeleteBotSeatRequest(server string, org Org, seatSlug SeatSlug) (*http.Request, error) {
+func NewDeleteBotSeatRequest(server string, org Org, seatSlug SeatSlug, params *DeleteBotSeatParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -46980,6 +47169,41 @@ func NewDeleteBotSeatRequest(server string, org Org, seatSlug SeatSlug) (*http.R
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Bot != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "bot", *params.Bot, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -49046,7 +49270,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyBotSeatsWithResponse List the seats that wait on the signed-in person or hold their bot, in every organization.
 	//
-	// Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list, which can also be an error or an organization that cannot be read. At most 100 to a page.
+	// Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list. Where an organization cannot be read the answer is 503 and no shorter list. At most 100 to a page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -49848,7 +50072,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
 	//
-	// Deprecated: `listBotSeats` and `listMyBotSeats` replace it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `listBotSeats` and `listMyBotSeats` replace it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
 	//
@@ -50127,6 +50351,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
+	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/chat/messages (the `PostChatMessage` operationId).
@@ -50135,6 +50361,8 @@ type ClientWithResponsesInterface interface {
 	// PostChatMessageWithResponse Say something to a bot. Requires `iam:chat.post`.
 	//
 	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+	//
+	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -50345,7 +50573,7 @@ type ClientWithResponsesInterface interface {
 
 	// ForgetMovedMemoryWithBodyWithResponse Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
 	//
-	// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those. One that changed since that version is kept, and the answer names it, to be read again.
+	// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -50354,7 +50582,7 @@ type ClientWithResponsesInterface interface {
 
 	// ForgetMovedMemoryWithResponse Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
 	//
-	// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those. One that changed since that version is kept, and the answer names it, to be read again.
+	// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -53046,7 +53274,7 @@ type ClientWithResponsesInterface interface {
 
 	// RequestBotRegistrationWithBodyWithResponse Offer a personal bot to an organization. Requires membership of it.
 	//
-	// Deprecated: `applyForBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 	//
@@ -53059,7 +53287,7 @@ type ClientWithResponsesInterface interface {
 
 	// RequestBotRegistrationWithResponse Offer a personal bot to an organization. Requires membership of it.
 	//
-	// Deprecated: `applyForBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 	//
@@ -53072,7 +53300,7 @@ type ClientWithResponsesInterface interface {
 
 	// EndBotRegistrationWithResponse End a registration. Requires being its owner or holding `iam:bot.register`.
 	//
-	// Deprecated: `removeBotFromSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `removeBotFromSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
 	//
@@ -53085,7 +53313,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBotRegistrationWithResponse Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 	//
-	// Deprecated: `getBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `getBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 	//
@@ -53143,7 +53371,7 @@ type ClientWithResponsesInterface interface {
 
 	// ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
 	//
-	// Deprecated: `approveBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 	//
@@ -53156,7 +53384,7 @@ type ClientWithResponsesInterface interface {
 
 	// ApproveBotRegistrationWithResponse Accept a member's offer. Requires `iam:bot.register`.
 	//
-	// Deprecated: `approveBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 	//
@@ -53169,25 +53397,35 @@ type ClientWithResponsesInterface interface {
 
 	// ListBotChatsWithResponse List the registered bot's conversations. Presents the bot's credential.
 	//
+	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+	//
 	// The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListBotChatsWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*ListBotChatsResponse, error)
 
 	// ListBotChatMessagesWithResponse Read one conversation of the registered bot. Presents the bot's credential.
+	//
+	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
 	//
 	// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListBotChatMessagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*ListBotChatMessagesResponse, error)
 
 	// PostBotChatMessageWithBodyWithResponse Say something as the registered bot. Presents the bot's credential.
 	//
 	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
+	//
+	// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -53198,6 +53436,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 	//
+	// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
@@ -53205,11 +53445,15 @@ type ClientWithResponsesInterface interface {
 
 	// ReadBotChatWithResponse Mark a conversation of the registered bot read. Presents the bot's credential.
 	//
+	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+	//
 	// The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ReadBotChatWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*ReadBotChatResponse, error)
 
 	// IssueRegisteredBotConnectionTokenWithBodyWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's credential.
@@ -53524,7 +53768,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReviseBotSoulWithBodyWithResponse Replace the SOUL of a requested registration. Requires being its owner.
 	//
-	// Deprecated: `changeBotSeatTerms` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 	//
@@ -53537,7 +53781,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReviseBotSoulWithResponse Replace the SOUL of a requested registration. Requires being its owner.
 	//
-	// Deprecated: `changeBotSeatTerms` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+	// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 	//
@@ -53565,6 +53809,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
 	//
+	// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
+	//
 	// An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -53575,6 +53821,8 @@ type ClientWithResponsesInterface interface {
 	// ApplyForBotSeatWithResponse Apply for a seat for one's own bot. Requires membership of the organization.
 	//
 	// For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+	//
+	// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
 	//
 	// An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
 	//
@@ -53628,13 +53876,22 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/refusal (the `DeclineBotSeatApplication` operationId).
 	DeclineBotSeatApplicationWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, body DeclineBotSeatApplicationJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineBotSeatApplicationResponse, error)
 
+	// ListMySeatMailWithResponse List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
+	//
+	// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/seat-mail (the `ListMySeatMail` operationId).
+	ListMySeatMailWithResponse(ctx context.Context, org Org, params *ListMySeatMailParams, reqEditors ...RequestEditorFn) (*ListMySeatMailResponse, error)
+
 	// AskForBotSeatWithBodyWithResponse Ask a member for a bot for an open seat. Requires `iam:bot.register`.
 	//
 	// The seat is `asked`, and the member reads the request, with the instructions whole, by `listMyBotSeats`. Only their acceptance fills the seat (ADR-0394 decision 2).
 	//
 	// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 	//
-	// A seat that is not `open` is 409 `bot_seat.state`. A caller asks no bot, and no suspended member.
+	// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -53647,7 +53904,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 	//
-	// A seat that is not `open` is 409 `bot_seat.state`. A caller asks no bot, and no suspended member.
+	// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -53667,7 +53924,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
 	//
-	// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`. Sent again by the PC that filled the seat with it, it is answered as it was the first time; sent by another PC it is refused.
+	// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
 	//
 	// What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
 	//
@@ -53680,7 +53937,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
 	//
-	// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`. Sent again by the PC that filled the seat with it, it is answered as it was the first time; sent by another PC it is refused.
+	// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
 	//
 	// What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
 	//
@@ -53738,14 +53995,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// A bot in it is taken out as `removeBotFromSeat` does. Each open task given to the seat or to that bot goes back to whoever gave it, with the reason, and who wrote a message that waits at the seat is told that it was not delivered. The address is not used again.
 	//
+	// `version` and `bot` are what the caller read. Where the seat has other terms, another bot, or one the caller did not name, it is 409 `bot_seat.changed` and nothing is deleted.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/seats/{seat} (the `DeleteBotSeat` operationId).
-	DeleteBotSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*DeleteBotSeatResponse, error)
+	DeleteBotSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, params *DeleteBotSeatParams, reqEditors ...RequestEditorFn) (*DeleteBotSeatResponse, error)
 
 	// GetBotSeatWithResponse Read a seat with its instructions. Requires `iam:bot.read`.
 	//
-	// `instructions` is answered to a holder of `iam:bot.register`, to the member the seat's live request names or whose bot is in it, and, while the seat is open and shows them, to every member. To anybody else it is left out, and nothing says that it was.
+	// `instructions` is answered to a holder of `iam:bot.register`, to the member who is asked or whose bot is in it, and, while the seat is open and shows them, to every member. Who applied reads them where the seat shows them or they wrote that version, and otherwise once they are asked. To anybody else they are left out.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -53791,7 +54050,7 @@ type ClientWithResponsesInterface interface {
 
 	// SendSeatMailWithBodyWithResponse Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 	//
-	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 	//
 	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 	//
@@ -53802,7 +54061,7 @@ type ClientWithResponsesInterface interface {
 
 	// SendSeatMailWithResponse Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 	//
-	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 	//
 	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 	//
@@ -53824,6 +54083,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
 	//
+	// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/pc (the `MoveBotSeat` operationId).
@@ -53832,6 +54093,8 @@ type ClientWithResponsesInterface interface {
 	// MoveBotSeatWithResponse Say which PC the bot in a seat runs on. Requires being its owner.
 	//
 	// One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+	//
+	// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -59769,6 +60032,8 @@ type ListBotRegistrationsResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -59791,6 +60056,11 @@ func (r ListBotRegistrationsResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r ListBotRegistrationsResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r ListBotRegistrationsResponse) GetApplicationproblemJSON410() *Error {
+	return r.ApplicationproblemJSON410
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -78361,6 +78631,8 @@ type RequestBotRegistrationResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *Error
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
@@ -78390,6 +78662,11 @@ func (r RequestBotRegistrationResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r RequestBotRegistrationResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r RequestBotRegistrationResponse) GetApplicationproblemJSON410() *Error {
+	return r.ApplicationproblemJSON410
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -78440,6 +78717,8 @@ type EndBotRegistrationResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -78457,6 +78736,11 @@ func (r EndBotRegistrationResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r EndBotRegistrationResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r EndBotRegistrationResponse) GetApplicationproblemJSON410() *Error {
+	return r.ApplicationproblemJSON410
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -78812,6 +79096,8 @@ type ApproveBotRegistrationResponse struct {
 	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
 	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -78844,6 +79130,11 @@ func (r ApproveBotRegistrationResponse) GetApplicationproblemJSON404() *Error {
 // GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
 func (r ApproveBotRegistrationResponse) GetApplicationproblemJSON409() *Error {
 	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r ApproveBotRegistrationResponse) GetApplicationproblemJSON410() *Error {
+	return r.ApplicationproblemJSON410
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -80836,6 +81127,8 @@ type ReviseBotSoulResponse struct {
 	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
 	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -80868,6 +81161,11 @@ func (r ReviseBotSoulResponse) GetApplicationproblemJSON404() *Error {
 // GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
 func (r ReviseBotSoulResponse) GetApplicationproblemJSON409() *Error {
 	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r ReviseBotSoulResponse) GetApplicationproblemJSON410() *Error {
+	return r.ApplicationproblemJSON410
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -81285,6 +81583,82 @@ func (r DeclineBotSeatApplicationResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeclineBotSeatApplicationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMySeatMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SeatMailList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMySeatMailResponse) GetJSON200() *SeatMailList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMySeatMailResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMySeatMailResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListMySeatMailResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMySeatMailResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMySeatMailResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMySeatMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMySeatMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMySeatMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMySeatMailResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -81785,14 +82159,23 @@ func (r CreateBotSeatResponse) ContentType() string {
 type DeleteBotSeatResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteBotSeatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
@@ -81808,6 +82191,11 @@ func (r DeleteBotSeatResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r DeleteBotSeatResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeleteBotSeatResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -84932,7 +85320,7 @@ func (c *ClientWithResponses) ListMyBotRepliesWithResponse(ctx context.Context, 
 
 // ListMyBotSeatsWithResponse List the seats that wait on the signed-in person or hold their bot, in every organization.
 //
-// Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list, which can also be an error or an organization that cannot be read. At most 100 to a page.
+// Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list. Where an organization cannot be read the answer is 503 and no shorter list. At most 100 to a page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -86244,7 +86632,7 @@ func (c *ClientWithResponses) GetBotModelUsageWithResponse(ctx context.Context, 
 
 // ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
 //
-// Deprecated: `listBotSeats` and `listMyBotSeats` replace it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `listBotSeats` and `listMyBotSeats` replace it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
 //
@@ -86703,6 +87091,8 @@ func (c *ClientWithResponses) ListChatMessagesWithResponse(ctx context.Context, 
 //
 // `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
+// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/chat/messages (the `PostChatMessage` operationId).
@@ -86717,6 +87107,8 @@ func (c *ClientWithResponses) PostChatMessageWithBodyWithResponse(ctx context.Co
 // PostChatMessageWithResponse Say something to a bot. Requires `iam:chat.post`.
 //
 // `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+//
+// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -87053,7 +87445,7 @@ func (c *ClientWithResponses) RememberCoworkPageWithResponse(ctx context.Context
 
 // ForgetMovedMemoryWithBodyWithResponse Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
 //
-// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those. One that changed since that version is kept, and the answer names it, to be read again.
+// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -87068,7 +87460,7 @@ func (c *ClientWithResponses) ForgetMovedMemoryWithBodyWithResponse(ctx context.
 
 // ForgetMovedMemoryWithResponse Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
 //
-// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those. One that changed since that version is kept, and the answer names it, to be read again.
+// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -91468,7 +91860,7 @@ func (c *ClientWithResponses) ListRegisteredBotsWithResponse(ctx context.Context
 
 // RequestBotRegistrationWithBodyWithResponse Offer a personal bot to an organization. Requires membership of it.
 //
-// Deprecated: `applyForBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 //
@@ -91487,7 +91879,7 @@ func (c *ClientWithResponses) RequestBotRegistrationWithBodyWithResponse(ctx con
 
 // RequestBotRegistrationWithResponse Offer a personal bot to an organization. Requires membership of it.
 //
-// Deprecated: `applyForBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 //
@@ -91505,7 +91897,7 @@ func (c *ClientWithResponses) RequestBotRegistrationWithResponse(ctx context.Con
 
 // EndBotRegistrationWithResponse End a registration. Requires being its owner or holding `iam:bot.register`.
 //
-// Deprecated: `removeBotFromSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `removeBotFromSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
 //
@@ -91524,7 +91916,7 @@ func (c *ClientWithResponses) EndBotRegistrationWithResponse(ctx context.Context
 
 // GetBotRegistrationWithResponse Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 //
-// Deprecated: `getBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `getBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 //
@@ -91618,7 +92010,7 @@ func (c *ClientWithResponses) SetBotAIWithResponse(ctx context.Context, org Org,
 
 // ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
 //
-// Deprecated: `approveBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 //
@@ -91637,7 +92029,7 @@ func (c *ClientWithResponses) ApproveBotRegistrationWithBodyWithResponse(ctx con
 
 // ApproveBotRegistrationWithResponse Accept a member's offer. Requires `iam:bot.register`.
 //
-// Deprecated: `approveBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 //
@@ -91655,11 +92047,15 @@ func (c *ClientWithResponses) ApproveBotRegistrationWithResponse(ctx context.Con
 
 // ListBotChatsWithResponse List the registered bot's conversations. Presents the bot's credential.
 //
+// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+//
 // The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListBotChatsWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*ListBotChatsResponse, error) {
 	rsp, err := c.ListBotChats(ctx, org, registeredBotSlug, params, reqEditors...)
 	if err != nil {
@@ -91670,11 +92066,15 @@ func (c *ClientWithResponses) ListBotChatsWithResponse(ctx context.Context, org 
 
 // ListBotChatMessagesWithResponse Read one conversation of the registered bot. Presents the bot's credential.
 //
+// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+//
 // The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListBotChatMessagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*ListBotChatMessagesResponse, error) {
 	rsp, err := c.ListBotChatMessages(ctx, org, registeredBotSlug, params, reqEditors...)
 	if err != nil {
@@ -91686,6 +92086,8 @@ func (c *ClientWithResponses) ListBotChatMessagesWithResponse(ctx context.Contex
 // PostBotChatMessageWithBodyWithResponse Say something as the registered bot. Presents the bot's credential.
 //
 // The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
+//
+// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -91702,6 +92104,8 @@ func (c *ClientWithResponses) PostBotChatMessageWithBodyWithResponse(ctx context
 //
 // The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 //
+// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
@@ -91715,11 +92119,15 @@ func (c *ClientWithResponses) PostBotChatMessageWithResponse(ctx context.Context
 
 // ReadBotChatWithResponse Mark a conversation of the registered bot read. Presents the bot's credential.
 //
+// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+//
 // The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ReadBotChatWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*ReadBotChatResponse, error) {
 	rsp, err := c.ReadBotChat(ctx, org, registeredBotSlug, params, reqEditors...)
 	if err != nil {
@@ -92243,7 +92651,7 @@ func (c *ClientWithResponses) ReportRegisteredBotPresenceWithResponse(ctx contex
 
 // ReviseBotSoulWithBodyWithResponse Replace the SOUL of a requested registration. Requires being its owner.
 //
-// Deprecated: `changeBotSeatTerms` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 //
@@ -92262,7 +92670,7 @@ func (c *ClientWithResponses) ReviseBotSoulWithBodyWithResponse(ctx context.Cont
 
 // ReviseBotSoulWithResponse Replace the SOUL of a requested registration. Requires being its owner.
 //
-// Deprecated: `changeBotSeatTerms` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 //
 // Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 //
@@ -92301,6 +92709,8 @@ func (c *ClientWithResponses) SearchOrgWithResponse(ctx context.Context, org Org
 //
 // For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
 //
+// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
+//
 // An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -92317,6 +92727,8 @@ func (c *ClientWithResponses) ApplyForBotSeatWithBodyWithResponse(ctx context.Co
 // ApplyForBotSeatWithResponse Apply for a seat for one's own bot. Requires membership of the organization.
 //
 // For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+//
+// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
 //
 // An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
 //
@@ -92406,13 +92818,28 @@ func (c *ClientWithResponses) DeclineBotSeatApplicationWithResponse(ctx context.
 	return ParseDeclineBotSeatApplicationResponse(rsp)
 }
 
+// ListMySeatMailWithResponse List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
+//
+// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/seat-mail (the `ListMySeatMail` operationId).
+func (c *ClientWithResponses) ListMySeatMailWithResponse(ctx context.Context, org Org, params *ListMySeatMailParams, reqEditors ...RequestEditorFn) (*ListMySeatMailResponse, error) {
+	rsp, err := c.ListMySeatMail(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMySeatMailResponse(rsp)
+}
+
 // AskForBotSeatWithBodyWithResponse Ask a member for a bot for an open seat. Requires `iam:bot.register`.
 //
 // The seat is `asked`, and the member reads the request, with the instructions whole, by `listMyBotSeats`. Only their acceptance fills the seat (ADR-0394 decision 2).
 //
 // `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 //
-// A seat that is not `open` is 409 `bot_seat.state`. A caller asks no bot, and no suspended member.
+// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -92431,7 +92858,7 @@ func (c *ClientWithResponses) AskForBotSeatWithBodyWithResponse(ctx context.Cont
 //
 // `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 //
-// A seat that is not `open` is 409 `bot_seat.state`. A caller asks no bot, and no suspended member.
+// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -92463,7 +92890,7 @@ func (c *ClientWithResponses) TakeBackBotSeatWithResponse(ctx context.Context, o
 //
 // This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
 //
-// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`. Sent again by the PC that filled the seat with it, it is answered as it was the first time; sent by another PC it is refused.
+// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
 //
 // What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
 //
@@ -92482,7 +92909,7 @@ func (c *ClientWithResponses) AcceptBotSeatWithBodyWithResponse(ctx context.Cont
 //
 // This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
 //
-// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`. Sent again by the PC that filled the seat with it, it is answered as it was the first time; sent by another PC it is refused.
+// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
 //
 // What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
 //
@@ -92576,11 +93003,13 @@ func (c *ClientWithResponses) CreateBotSeatWithResponse(ctx context.Context, org
 //
 // A bot in it is taken out as `removeBotFromSeat` does. Each open task given to the seat or to that bot goes back to whoever gave it, with the reason, and who wrote a message that waits at the seat is told that it was not delivered. The address is not used again.
 //
+// `version` and `bot` are what the caller read. Where the seat has other terms, another bot, or one the caller did not name, it is 409 `bot_seat.changed` and nothing is deleted.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /v1/orgs/{org}/seats/{seat} (the `DeleteBotSeat` operationId).
-func (c *ClientWithResponses) DeleteBotSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*DeleteBotSeatResponse, error) {
-	rsp, err := c.DeleteBotSeat(ctx, org, seatSlug, reqEditors...)
+func (c *ClientWithResponses) DeleteBotSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, params *DeleteBotSeatParams, reqEditors ...RequestEditorFn) (*DeleteBotSeatResponse, error) {
+	rsp, err := c.DeleteBotSeat(ctx, org, seatSlug, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -92589,7 +93018,7 @@ func (c *ClientWithResponses) DeleteBotSeatWithResponse(ctx context.Context, org
 
 // GetBotSeatWithResponse Read a seat with its instructions. Requires `iam:bot.read`.
 //
-// `instructions` is answered to a holder of `iam:bot.register`, to the member the seat's live request names or whose bot is in it, and, while the seat is open and shows them, to every member. To anybody else it is left out, and nothing says that it was.
+// `instructions` is answered to a holder of `iam:bot.register`, to the member who is asked or whose bot is in it, and, while the seat is open and shows them, to every member. Who applied reads them where the seat shows them or they wrote that version, and otherwise once they are asked. To anybody else they are left out.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -92659,7 +93088,7 @@ func (c *ClientWithResponses) RemoveBotFromSeatWithResponse(ctx context.Context,
 
 // SendSeatMailWithBodyWithResponse Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 //
-// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 //
 // A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 //
@@ -92676,7 +93105,7 @@ func (c *ClientWithResponses) SendSeatMailWithBodyWithResponse(ctx context.Conte
 
 // SendSeatMailWithResponse Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 //
-// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 //
 // A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 //
@@ -92710,6 +93139,8 @@ func (c *ClientWithResponses) TakeBackSeatMailWithResponse(ctx context.Context, 
 //
 // One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
 //
+// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /v1/orgs/{org}/seats/{seat}/pc (the `MoveBotSeat` operationId).
@@ -92724,6 +93155,8 @@ func (c *ClientWithResponses) MoveBotSeatWithBodyWithResponse(ctx context.Contex
 // MoveBotSeatWithResponse Say which PC the bot in a seat runs on. Requires being its owner.
 //
 // One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+//
+// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -97802,6 +98235,13 @@ func ParseListBotRegistrationsResponse(rsp *http.Response) (*ListBotRegistration
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON410 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -112941,6 +113381,13 @@ func ParseRequestBotRegistrationResponse(rsp *http.Response) (*RequestBotRegistr
 		}
 		response.ApplicationproblemJSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON410 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -112997,6 +113444,13 @@ func ParseEndBotRegistrationResponse(rsp *http.Response) (*EndBotRegistrationRes
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON410 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -113309,6 +113763,13 @@ func ParseApproveBotRegistrationResponse(rsp *http.Response) (*ApproveBotRegistr
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON410 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -114944,6 +115405,13 @@ func ParseReviseBotSoulResponse(rsp *http.Response) (*ReviseBotSoulResponse, err
 		}
 		response.ApplicationproblemJSON409 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON410 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -115261,6 +115729,67 @@ func ParseDeclineBotSeatApplicationResponse(rsp *http.Response) (*DeclineBotSeat
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMySeatMailResponse parses an HTTP response from a ListMySeatMailWithResponse call
+func ParseListMySeatMailResponse(rsp *http.Response) (*ListMySeatMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMySeatMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SeatMailList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -115698,6 +116227,13 @@ func ParseDeleteBotSeatResponse(rsp *http.Response) (*DeleteBotSeatResponse, err
 	case rsp.StatusCode == 204:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -115718,6 +116254,13 @@ func ParseDeleteBotSeatResponse(rsp *http.Response) (*DeleteBotSeatResponse, err
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

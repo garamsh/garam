@@ -57,10 +57,12 @@ How garam-server stores, wakes and judges these is garam-server's
   starts. `askForBotSeat` asks a member and `applyForBotSeat` offers a
   bot, both sides agree to one version of the terms, and only the
   member's `acceptBotSeat` on one PC puts a bot in it. A bot leaves and
-  the seat stays, with its address, tasks and mail. The next one has the
-  rights an administrator confirms. The memory of a bot is its owner's
-  alone. The registration operations are deprecated for it and answer
-  until it is served.
+  the seat stays, with its address and tasks. The next one is given the
+  mail that waited while the seat was empty, and none that the last bot
+  received, and it has the rights an administrator confirms. The memory
+  of a bot is its owner's alone. Members write to the bot and do not
+  chat with it. The registration operations are deprecated for it and
+  answer until the apps with the seats' screens are out.
 - **Decided, not built: a bot has contacts and finds the rest**
   ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)):
   by itself it sees the members of its teams and the addresses of the

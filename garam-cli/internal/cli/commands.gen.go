@@ -356,7 +356,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		Columns: []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
 		Rows:    "seats",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotSeatsRequest(server, path[0], nil)
@@ -374,7 +374,7 @@ var apiOperations = []apiOperation{
 			{Name: "instructionsShown", In: "body", Kind: "boolean", Required: false, Help: "Whether every member may read the instructions while the seat is open."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateBotSeatRequestWithBody(server, path[0], contentType, body)
 		},
@@ -383,7 +383,7 @@ var apiOperations = []apiOperation{
 		ID: "getBotSeat", Method: "GET", Path: "/v1/orgs/{org}/seats/{seat}",
 		Words: []string{"seats"}, Verb: "get", Short: "Read a seat with its instructions. Requires `iam:bot.read`.",
 		Args: []string{"seat"}, FromOrg: true,
-		Columns: []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		Columns: []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetBotSeatRequest(server, path[0], path[1])
 		},
@@ -399,7 +399,7 @@ var apiOperations = []apiOperation{
 			{Name: "instructionsShown", In: "body", Kind: "boolean", Required: false, Help: "Whether every member may read the instructions while the seat is open."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeBotSeatRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -408,8 +408,12 @@ var apiOperations = []apiOperation{
 		ID: "deleteBotSeat", Method: "DELETE", Path: "/v1/orgs/{org}/seats/{seat}",
 		Words: []string{"seats"}, Verb: "delete", Short: "Delete a seat. Requires `iam:bot.register`.",
 		Args: []string{"seat"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "query", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
+			{Name: "bot", In: "query", Kind: "string", Required: false, Help: "The GRN of the bot in the seat."},
+		},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewDeleteBotSeatRequest(server, path[0], path[1])
+			return sdk.NewDeleteBotSeatRequest(server, path[0], path[1], nil)
 		},
 	},
 	{
@@ -421,7 +425,7 @@ var apiOperations = []apiOperation{
 			{Name: "terms", In: "body", Kind: "json", Required: true, Help: "What both sides agree to."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeBotSeatTermsRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -434,7 +438,7 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
+		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewAcceptBotSeatTermsRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -447,7 +451,7 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
+		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewDeclineBotSeatTermsRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -507,7 +511,7 @@ var apiOperations = []apiOperation{
 			{Name: "rights", In: "body", Kind: "strings", Required: true, Help: "The identifiers of the entries of `listBotSeatRights` that are confirmed."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewAskForBotSeatRequestWithBody(server, path[0], contentType, body)
 		},
@@ -545,7 +549,7 @@ var apiOperations = []apiOperation{
 			{Name: "terms", In: "body", Kind: "json", Required: false, Help: "What both sides agree to."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
+		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewApplyForBotSeatRequestWithBody(server, path[0], contentType, body)
 		},
@@ -570,7 +574,7 @@ var apiOperations = []apiOperation{
 			{Name: "rights", In: "body", Kind: "strings", Required: true, Help: "The confirmed entries, as `BotSeatAsk.rights` has them."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewApproveBotSeatRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -595,7 +599,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
+		Columns: []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
 		Rows:    "seats",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyBotSeatsRequest(server, nil)
@@ -622,6 +626,20 @@ var apiOperations = []apiOperation{
 		Args: []string{"page"}, FromOrg: false,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewDeleteMyBotMemoryRequest(server, path[0])
+		},
+	},
+	{
+		ID: "listMySeatMail", Method: "GET", Path: "/v1/orgs/{org}/seat-mail",
+		Words: []string{"seat-mail"}, Verb: "list", Short: "List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "seat", "bot", "waiting", "body", "createdAt"},
+		Rows:    "mail",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMySeatMailRequest(server, path[0], nil)
 		},
 	},
 	{

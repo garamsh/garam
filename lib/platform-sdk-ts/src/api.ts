@@ -966,7 +966,7 @@ export interface paths {
         };
         /**
          * Read a seat with its instructions. Requires `iam:bot.read`.
-         * @description `instructions` is answered to a holder of `iam:bot.register`, to the member the seat's live request names or whose bot is in it, and, while the seat is open and shows them, to every member. To anybody else it is left out, and nothing says that it was.
+         * @description `instructions` is answered to a holder of `iam:bot.register`, to the member who is asked or whose bot is in it, and, while the seat is open and shows them, to every member. Who applied reads them where the seat shows them or they wrote that version, and otherwise once they are asked. To anybody else they are left out.
          */
         get: operations["getBotSeat"];
         put?: never;
@@ -974,6 +974,8 @@ export interface paths {
         /**
          * Delete a seat. Requires `iam:bot.register`.
          * @description A bot in it is taken out as `removeBotFromSeat` does. Each open task given to the seat or to that bot goes back to whoever gave it, with the reason, and who wrote a message that waits at the seat is told that it was not delivered. The address is not used again.
+         *
+         *     `version` and `bot` are what the caller read. Where the seat has other terms, another bot, or one the caller did not name, it is 409 `bot_seat.changed` and nothing is deleted.
          */
         delete: operations["deleteBotSeat"];
         options?: never;
@@ -1084,6 +1086,8 @@ export interface paths {
         /**
          * Say which PC the bot in a seat runs on. Requires being its owner.
          * @description One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+         *
+         *     `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
          */
         put: operations["moveBotSeat"];
         post?: never;
@@ -1152,7 +1156,7 @@ export interface paths {
          *
          *     `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
          *
-         *     A seat that is not `open` is 409 `bot_seat.state`. A caller asks no bot, and no suspended member.
+         *     A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
          */
         post: operations["askForBotSeat"];
         delete?: never;
@@ -1194,7 +1198,7 @@ export interface paths {
          * Accept a request with a bot on one PC. Requires being the member it names.
          * @description This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
          *
-         *     A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`. Sent again by the PC that filled the seat with it, it is answered as it was the first time; sent by another PC it is refused.
+         *     A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
          *
          *     What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
          */
@@ -1237,6 +1241,8 @@ export interface paths {
         /**
          * Apply for a seat for one's own bot. Requires membership of the organization.
          * @description For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+         *
+         *     An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
          *
          *     An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
          */
@@ -1316,7 +1322,7 @@ export interface paths {
         };
         /**
          * List the seats that wait on the signed-in person or hold their bot, in every organization.
-         * @description Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list, which can also be an error or an organization that cannot be read. At most 100 to a page.
+         * @description Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list. Where an organization cannot be read the answer is 503 and no shorter list. At most 100 to a page.
          */
         get: operations["listMyBotSeats"];
         put?: never;
@@ -1378,9 +1384,29 @@ export interface paths {
         put?: never;
         /**
          * Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
-         * @description The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those. One that changed since that version is kept, and the answer names it, to be read again.
+         * @description The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
          */
         post: operations["forgetMovedMemory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seat-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
+         * @description What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted.
+         */
+        get: operations["listMySeatMail"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1418,7 +1444,7 @@ export interface paths {
         put?: never;
         /**
          * Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
-         * @description A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+         * @description A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
          *
          *     A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
          */
@@ -2319,7 +2345,7 @@ export interface paths {
         /**
          * Offer a personal bot to an organization. Requires membership of it.
          * @deprecated
-         * @description Deprecated: `applyForBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+         * @description Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
          *
          *     The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
          */
@@ -2340,7 +2366,7 @@ export interface paths {
         /**
          * List an organization's bot registrations in every state. Requires membership of it.
          * @deprecated
-         * @description Deprecated: `listBotSeats` and `listMyBotSeats` replace it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+         * @description Deprecated: `listBotSeats` and `listMyBotSeats` replace it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
          *
          *     A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
          */
@@ -2363,7 +2389,7 @@ export interface paths {
         /**
          * Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
          * @deprecated
-         * @description Deprecated: `getBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+         * @description Deprecated: `getBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
          *
          *     The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
          */
@@ -2373,7 +2399,7 @@ export interface paths {
         /**
          * End a registration. Requires being its owner or holding `iam:bot.register`.
          * @deprecated
-         * @description Deprecated: `removeBotFromSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+         * @description Deprecated: `removeBotFromSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
          *
          *     Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
          */
@@ -2394,7 +2420,7 @@ export interface paths {
         /**
          * Replace the SOUL of a requested registration. Requires being its owner.
          * @deprecated
-         * @description Deprecated: `changeBotSeatTerms` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+         * @description Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
          *
          *     Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
          */
@@ -2418,7 +2444,7 @@ export interface paths {
         /**
          * Accept a member's offer. Requires `iam:bot.register`.
          * @deprecated
-         * @description Deprecated: `approveBotSeat` replaces it, and it answers 410 `app.update_needed` from the release that serves the seats (ADR-0394 decision 21).
+         * @description Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
          *
          *     Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
          */
@@ -2504,7 +2530,10 @@ export interface paths {
         };
         /**
          * List the registered bot's conversations. Presents the bot's credential.
-         * @description The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
+         * @deprecated
+         * @description Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+         *
+         *     The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
          */
         get: operations["listBotChats"];
         put?: never;
@@ -2524,13 +2553,18 @@ export interface paths {
         };
         /**
          * Read one conversation of the registered bot. Presents the bot's credential.
-         * @description The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
+         * @deprecated
+         * @description Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+         *
+         *     The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
          */
         get: operations["listBotChatMessages"];
         put?: never;
         /**
          * Say something as the registered bot. Presents the bot's credential.
          * @description The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
+         *
+         *     It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
          */
         post: operations["postBotChatMessage"];
         delete?: never;
@@ -2550,7 +2584,10 @@ export interface paths {
         put?: never;
         /**
          * Mark a conversation of the registered bot read. Presents the bot's credential.
-         * @description The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
+         * @deprecated
+         * @description Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+         *
+         *     The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
          */
         post: operations["readBotChat"];
         delete?: never;
@@ -3770,6 +3807,8 @@ export interface paths {
         /**
          * Say something to a bot. Requires `iam:chat.post`.
          * @description `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+         *
+         *     Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
          */
         post: operations["postChatMessage"];
         delete?: never;
@@ -8609,8 +8648,10 @@ export interface components {
             name: string;
             /** @description What the seat is for, in a few words. It gives no right. */
             job: string;
-            /** @description What the bot in the seat is told. */
-            instructions: string;
+            /** @description What the bot in the seat is told. Absent where `instructionsHidden` is true. */
+            instructions?: string;
+            /** @description True where the seat does not show its instructions to members, and the caller applied, is not asked yet and did not write this version. Absent otherwise. */
+            instructionsHidden?: boolean;
             /**
              * Format: date-time
              * @description When it was written.
@@ -8692,6 +8733,8 @@ export interface components {
         BotSeatMove: {
             /** @description The GRN of the bot in the seat. */
             bot: string;
+            /** @description The identifier of the PC the seat named when it was read. Absent where it named none. */
+            from?: string;
             pc: components["schemas"]["BotSeatPC"];
         };
         /** @description One request of the organization's or one application of a member's. Every answer to it names it, and it is good once. */
@@ -8711,6 +8754,8 @@ export interface components {
         /** @description The bot in a seat. */
         BotSeatBot: {
             grn: string;
+            /** @description What it is called now: the name of the terms it runs with, which is not the seat's until its owner accepts a later one. */
+            name: string;
             owner: components["schemas"]["ContactName"];
             ai?: components["schemas"]["BotAI"];
             isolation?: components["schemas"]["BotIsolation"];
@@ -8810,7 +8855,7 @@ export interface components {
              * @enum {string}
              */
             state: "asked" | "applied" | "filled" | "removed";
-            /** @description The last version; of a `removed` one, the version its owner accepted. */
+            /** @description The last version; of a `removed` one, the version its owner accepted. While the state is `applied` its instructions may be hidden. */
             terms: components["schemas"]["BotSeatVersion"];
             /** @description The version the bot runs with, where that is not `terms`. */
             acceptedTerms?: components["schemas"]["BotSeatVersion"];
@@ -8863,8 +8908,13 @@ export interface components {
             }[];
         };
         MovedMemoryKept: {
-            /** @description The identifiers of the pages that changed since the version named. */
+            /** @description The identifiers of the pages named that were kept: each that changed since its version, and each with a page beneath it that is still there. A page beneath it that was not named is found by reading the memory again. */
             kept: string[];
+        };
+        SeatMailList: {
+            mail: components["schemas"]["SeatMail"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         /** @description Mail stored for the bot in a seat, or for the next one there. */
         SeatMail: {
@@ -11717,7 +11767,7 @@ export interface components {
         presenceStates: "working"[];
         /** @description A seat's identifier (the last GRN segment). */
         seat: string;
-        /** @description The identifier of a seat's request or application. */
+        /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
         seatRequest: string;
         /** @description The identifier of an entry of `listBotSeatRights`. */
         seatRight: string;
@@ -13411,7 +13461,12 @@ export interface operations {
     };
     deleteBotSeat: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description The version of the terms the caller read. */
+                version: number;
+                /** @description The GRN of the bot in the seat. Absent where the seat was read with none. */
+                bot?: string;
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -13430,9 +13485,11 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -13780,7 +13837,7 @@ export interface operations {
             path: {
                 /** @description Organization identifier (the last GRN segment). */
                 org: components["parameters"]["org"];
-                /** @description The identifier of a seat's request or application. */
+                /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
                 request: components["parameters"]["seatRequest"];
             };
             cookie?: never;
@@ -13809,7 +13866,7 @@ export interface operations {
             path: {
                 /** @description Organization identifier (the last GRN segment). */
                 org: components["parameters"]["org"];
-                /** @description The identifier of a seat's request or application. */
+                /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
                 request: components["parameters"]["seatRequest"];
             };
             cookie?: never;
@@ -13820,7 +13877,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The seat as its member reads it, `filled`. */
+            /** @description The seat as its member reads it now. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -13845,7 +13902,7 @@ export interface operations {
             path: {
                 /** @description Organization identifier (the last GRN segment). */
                 org: components["parameters"]["org"];
-                /** @description The identifier of a seat's request or application. */
+                /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
                 request: components["parameters"]["seatRequest"];
             };
             cookie?: never;
@@ -13915,7 +13972,7 @@ export interface operations {
             path: {
                 /** @description Organization identifier (the last GRN segment). */
                 org: components["parameters"]["org"];
-                /** @description The identifier of a seat's request or application. */
+                /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
                 request: components["parameters"]["seatRequest"];
             };
             cookie?: never;
@@ -13944,7 +14001,7 @@ export interface operations {
             path: {
                 /** @description Organization identifier (the last GRN segment). */
                 org: components["parameters"]["org"];
-                /** @description The identifier of a seat's request or application. */
+                /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
                 request: components["parameters"]["seatRequest"];
             };
             cookie?: never;
@@ -13979,7 +14036,7 @@ export interface operations {
             path: {
                 /** @description Organization identifier (the last GRN segment). */
                 org: components["parameters"]["org"];
-                /** @description The identifier of a seat's request or application. */
+                /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
                 request: components["parameters"]["seatRequest"];
             };
             cookie?: never;
@@ -14112,6 +14169,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MovedMemoryKept"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMySeatMail: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages that wait. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatMailList"];
                 };
             };
             400: components["responses"]["Error"];
@@ -16086,6 +16176,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -16114,6 +16205,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -16178,6 +16270,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -16213,6 +16306,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -16248,6 +16342,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            410: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

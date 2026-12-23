@@ -134,7 +134,9 @@ tags:
       one PC puts a bot in one (ADR-0394). An answer names the request
       and the version that was read: 409 `bot_seat.changed` is one that
       is over or was changed since, and 409 `bot_seat.state` a step the
-      seat's state does not allow. No bot's token takes a step.
+      seat's state does not allow. No bot's token takes a step, and no
+      suspended member. A request the caller has no part in is 404, as
+      one that is not there.
   - name: registration
     description: >-
       The personal bots a member registers with an organization by their
@@ -2267,9 +2269,11 @@ paths:
       summary: Read a seat with its instructions. Requires `iam:bot.read`.
       description: >-
         `instructions` is answered to a holder of `iam:bot.register`, to
-        the member the seat's live request names or whose bot is in it,
-        and, while the seat is open and shows them, to every member. To
-        anybody else it is left out, and nothing says that it was.
+        the member who is asked or whose bot is in it, and, while the
+        seat is open and shows them, to every member. Who applied reads
+        them where the seat shows them or they wrote that version, and
+        otherwise once they are asked. To anybody else they are left
+        out.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/seat'
@@ -2343,17 +2347,42 @@ paths:
         it, with the reason, and who wrote a message that waits at the
         seat is told that it was not delivered. The address is not used
         again.
+
+
+        `version` and `bot` are what the caller read. Where the seat has
+        other terms, another bot, or one the caller did not name, it is
+        409 `bot_seat.changed` and nothing is deleted.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/seat'
+        - name: version
+          in: query
+          required: true
+          description: >-
+            The version of the terms the caller read.
+          schema:
+            type: integer
+            minimum: 1
+        - name: bot
+          in: query
+          required: false
+          description: >-
+            The GRN of the bot in the seat. Absent where the seat was
+            read with none.
+          schema:
+            type: string
       responses:
         '204':
           description: The seat is deleted.
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -2529,6 +2558,12 @@ paths:
         with a bot whose seat names no PC says so here, and an owner
         moves the bot to another PC by it. garam cannot check a PC's
         word: both are their owner's.
+
+
+        `from` is the PC the caller read. Where the seat names another
+        by then, it is 409 `bot_seat.changed`, so of two PCs that say so
+        at once one is refused. One that names `pc` already is answered
+        as it stands.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/seat'
@@ -2665,8 +2700,10 @@ paths:
         any more 409 `bot_seat.changed`.
 
 
-        A seat that is not `open` is 409 `bot_seat.state`. A caller asks
-        no bot, and no suspended member.
+        A seat that is not `open` is 409 `bot_seat.state`. A `member` who
+        is none of the organization's, or is a bot, is 404
+        `bot_seat.member_unknown`, and a suspended one 409
+        `bot_seat.member_suspended`.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -2744,9 +2781,11 @@ paths:
 
 
         A request is good once. One that is over, or whose terms changed
-        since `version`, is 409 `bot_seat.changed`. Sent again by the PC
-        that filled the seat with it, it is answered as it was the first
-        time; sent by another PC it is refused.
+        since `version`, is 409 `bot_seat.changed`, and an application
+        that is not approved yet 409 `bot_seat.state`. Sent again by the
+        PC that filled the seat with it, it fills nothing and is answered
+        with the seat as it is now, `removed` where the bot was taken out
+        since. Sent by another PC it is refused.
 
 
         What was confirmed with the request is asked again of the
@@ -2763,7 +2802,7 @@ paths:
               $ref: '#/components/schemas/BotSeatAcceptance'
       responses:
         '200':
-          description: The seat as its member reads it, `filled`.
+          description: The seat as its member reads it now.
           content:
             application/json:
               schema:
@@ -2825,6 +2864,12 @@ paths:
         new one it holds the terms, and garam makes the seat, `applied`,
         with them: its instructions are not shown to members until
         `changeBotSeat` shows them.
+
+
+        An application opens no instructions that the seat does not show
+        to members: the answer says `instructionsHidden`, and the member
+        reads them whole once the application is approved, before they
+        accept.
 
 
         An application makes no bot. An administrator approves it
@@ -2977,8 +3022,9 @@ paths:
         each bot of theirs in a seat, and each that was taken out, as
         `removed`, for as long as garam keeps its registration. So a
         desktop cuts a bot off on the word `removed` alone, and never
-        because one is missing from the list, which can also be an error
-        or an organization that cannot be read. At most 100 to a page.
+        because one is missing from the list. Where an organization
+        cannot be read the answer is 503 and no shorter list. At most 100
+        to a page.
       parameters:
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/pageToken'
@@ -3059,8 +3105,10 @@ paths:
       description: >-
         The desktop brings its bot's memory to the PC, and names here
         each page it has written there with the version it wrote. garam
-        deletes those. One that changed since that version is kept, and
-        the answer names it, to be read again.
+        deletes those, and no page that is not named. One that changed
+        since that version is kept, and so is each page above one that is
+        kept or was not named. The answer names what was kept, to be read
+        again.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -3077,6 +3125,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MovedMemoryKept'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seat-mail:
+    get:
+      operationId: listMySeatMail
+      tags: [seat]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
+      description: >-
+        What the caller itself sent by `sendSeatMail` and no bot has been
+        given yet, the oldest first, at most 100 to a page. It is
+        answered to nobody else. `takeBackSeatMail` takes one back. A
+        message leaves the list when a bot comes to the seat, and when
+        the seat is deleted.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The messages that wait.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeatMailList'
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -3131,7 +3215,8 @@ paths:
         seat holds when it is stored, which reads, takes and answers it
         as any other by `listRegisteredBotMail`, and it starts nothing
         there. At a seat with no bot in it the mail waits for the next
-        one (ADR-0396 decision 18).
+        one (ADR-0396 decision 18), and until then `listMySeatMail`
+        answers it to who sent it.
 
 
         A person is authorized by `iam:bot.read` on the bot in the seat,
@@ -5121,8 +5206,8 @@ paths:
       tags: [registration]
       summary: Offer a personal bot to an organization. Requires membership of it.
       description: >-
-        Deprecated: `applyForBotSeat` replaces it, and it answers 410
-        `app.update_needed` from the release that serves the seats
+        Deprecated: `applyForBotSeat` replaces it. Once the apps with
+        the seats' screens are out it answers 410 `app.update_needed`
         (ADR-0394 decision 21).
 
 
@@ -5158,6 +5243,8 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/Error'
+        '410':
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/bot-registrations:
@@ -5167,9 +5254,9 @@ paths:
       tags: [registration]
       summary: List an organization's bot registrations in every state. Requires membership of it.
       description: >-
-        Deprecated: `listBotSeats` and `listMyBotSeats` replace it, and
-        it answers 410 `app.update_needed` from the release that serves
-        the seats (ADR-0394 decision 21).
+        Deprecated: `listBotSeats` and `listMyBotSeats` replace it. Once
+        the apps with the seats' screens are out it answers 410
+        `app.update_needed` (ADR-0394 decision 21).
 
 
         A holder of `iam:bot.register` reads every registration of the
@@ -5191,6 +5278,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '410':
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots/{bot}:
@@ -5200,8 +5289,8 @@ paths:
       tags: [registration]
       summary: Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
       description: >-
-        Deprecated: `getBotSeat` replaces it, and it answers 410
-        `app.update_needed` from the release that serves the seats
+        Deprecated: `getBotSeat` replaces it. Once the apps with
+        the seats' screens are out it answers 410 `app.update_needed`
         (ADR-0394 decision 21).
 
 
@@ -5241,8 +5330,8 @@ paths:
       tags: [registration]
       summary: End a registration. Requires being its owner or holding `iam:bot.register`.
       description: >-
-        Deprecated: `removeBotFromSeat` replaces it, and it answers 410
-        `app.update_needed` from the release that serves the seats
+        Deprecated: `removeBotFromSeat` replaces it. Once the apps with
+        the seats' screens are out it answers 410 `app.update_needed`
         (ADR-0394 decision 21).
 
 
@@ -5264,6 +5353,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '410':
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots/{bot}/soul:
@@ -5273,8 +5364,8 @@ paths:
       tags: [registration]
       summary: Replace the SOUL of a requested registration. Requires being its owner.
       description: >-
-        Deprecated: `changeBotSeatTerms` replaces it, and it answers 410
-        `app.update_needed` from the release that serves the seats
+        Deprecated: `changeBotSeatTerms` replaces it. Once the apps with
+        the seats' screens are out it answers 410 `app.update_needed`
         (ADR-0394 decision 21).
 
 
@@ -5306,6 +5397,8 @@ paths:
           $ref: '#/components/responses/Error'
         '409':
           $ref: '#/components/responses/Error'
+        '410':
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots/{bot}/approval:
@@ -5315,8 +5408,8 @@ paths:
       tags: [registration]
       summary: Accept a member's offer. Requires `iam:bot.register`.
       description: >-
-        Deprecated: `approveBotSeat` replaces it, and it answers 410
-        `app.update_needed` from the release that serves the seats
+        Deprecated: `approveBotSeat` replaces it. Once the apps with
+        the seats' screens are out it answers 410 `app.update_needed`
         (ADR-0394 decision 21).
 
 
@@ -5353,6 +5446,8 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
         '409':
+          $ref: '#/components/responses/Error'
+        '410':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -5531,9 +5626,14 @@ paths:
   /v1/orgs/{org}/registered-bots/{bot}/chat:
     get:
       operationId: listBotChats
+      deprecated: true
       tags: [chat]
       summary: List the registered bot's conversations. Presents the bot's credential.
       description: >-
+        Deprecated: nothing replaces it. A bot in a seat has no chat with
+        members and is written to by mail (ADR-0394 decision 16).
+
+
         The same answer `listChats` gives a member, for the bot the
         credential stands for: the chats it takes part in, the latest
         first, 50 to a page, with how many it has not read (ADR-0276). Only
@@ -5564,9 +5664,14 @@ paths:
   /v1/orgs/{org}/registered-bots/{bot}/chat/messages:
     get:
       operationId: listBotChatMessages
+      deprecated: true
       tags: [chat]
       summary: Read one conversation of the registered bot. Presents the bot's credential.
       description: >-
+        Deprecated: nothing replaces it. A bot in a seat has no chat with
+        members and is written to by mail (ADR-0394 decision 16).
+
+
         The same answer `listChatMessages` gives a member, for the bot: a
         page of 50 messages, oldest first, of its chat with a member or
         another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with
@@ -5604,6 +5709,12 @@ paths:
         member of the organization; a message to a bot or to a group is
         refused 400 `message.person_and_bot`, since bots send each other
         messages (ADR-0321).
+
+
+        It is for a bot on a cluster. Once seats are served, a member's
+        bot, which has one, is refused 400 `chat.bot_takes_messages`,
+        whose words name `send_mail`: a member could answer what it
+        opens, and that is a chat (ADR-0394 decision 16).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -5633,9 +5744,14 @@ paths:
   /v1/orgs/{org}/registered-bots/{bot}/chat/read:
     post:
       operationId: readBotChat
+      deprecated: true
       tags: [chat]
       summary: Mark a conversation of the registered bot read. Presents the bot's credential.
       description: >-
+        Deprecated: nothing replaces it. A bot in a seat has no chat with
+        members and is written to by mail (ADR-0394 decision 16).
+
+
         The same as `readChat` for the bot: marks the conversation read up
         to the message `upTo`, never back.
       parameters:
@@ -8485,6 +8601,11 @@ paths:
         this route (ADR-0274). A bot the organization placed on a cluster is
         written to only where `iam:bot.chat` on that bot allows the caller,
         and is refused 403 otherwise (ADR-0303).
+
+
+        Once seats are served, a message to a member's bot is refused 400
+        `chat.bot_takes_messages`: it is written to at its seat, by
+        `sendSeatMail` (ADR-0394 decision 16).
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -15498,7 +15619,9 @@ components:
       name: request
       in: path
       required: true
-      description: The identifier of a seat's request or application.
+      description: >-
+        The identifier of a seat's request or application. One of another
+        member's is 404 to a member, as one that is not there.
       x-go-name: SeatRequestID
       schema:
         type: string
@@ -19049,7 +19172,7 @@ components:
     BotSeatVersion:
       type: object
       description: One version of a seat's terms.
-      required: [version, name, job, instructions, at]
+      required: [version, name, job, at]
       properties:
         version:
           type: integer
@@ -19068,7 +19191,15 @@ components:
           type: string
           minLength: 1
           maxLength: 65536
-          description: What the bot in the seat is told.
+          description: >-
+            What the bot in the seat is told. Absent where
+            `instructionsHidden` is true.
+        instructionsHidden:
+          type: boolean
+          description: >-
+            True where the seat does not show its instructions to
+            members, and the caller applied, is not asked yet and did not
+            write this version. Absent otherwise.
         at:
           type: string
           format: date-time
@@ -19235,6 +19366,13 @@ components:
         bot:
           type: string
           description: The GRN of the bot in the seat.
+        from:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            The identifier of the PC the seat named when it was read.
+            Absent where it named none.
         pc:
           $ref: '#/components/schemas/BotSeatPC'
     BotSeatRequest:
@@ -19264,10 +19402,15 @@ components:
     BotSeatBot:
       type: object
       description: The bot in a seat.
-      required: [grn, owner, acceptedVersion, since]
+      required: [grn, name, owner, acceptedVersion, since]
       properties:
         grn:
           type: string
+        name:
+          type: string
+          description: >-
+            What it is called now: the name of the terms it runs with,
+            which is not the seat's until its owner accepts a later one.
         owner:
           $ref: '#/components/schemas/ContactName'
         ai:
@@ -19478,7 +19621,8 @@ components:
           $ref: '#/components/schemas/BotSeatVersion'
           description: >-
             The last version; of a `removed` one, the version its owner
-            accepted.
+            accepted. While the state is `applied` its instructions may
+            be hidden.
         acceptedTerms:
           $ref: '#/components/schemas/BotSeatVersion'
           description: >-
@@ -19589,10 +19733,23 @@ components:
         kept:
           type: array
           description: >-
-            The identifiers of the pages that changed since the version
-            named.
+            The identifiers of the pages named that were kept: each that
+            changed since its version, and each with a page beneath it
+            that is still there. A page beneath it that was not named is
+            found by reading the memory again.
           items:
             type: string
+    SeatMailList:
+      type: object
+      required: [mail]
+      properties:
+        mail:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeatMail'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
     SeatMail:
       type: object
       description: Mail stored for the bot in a seat, or for the next one there.

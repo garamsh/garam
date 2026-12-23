@@ -375,10 +375,6 @@ func (s *service) markFailureLocked(f accountFailure) bool {
 		if until.IsZero() {
 			until = s.opts.Now().Add(accounts.DefaultRest)
 		}
-		// No limit lasts longer, whatever a Bot has its engine say.
-		if longest := s.opts.Now().Add(accounts.LongestWindow); until.After(longest) {
-			until = longest
-		}
 		if err := s.opts.Accounts.Rest(f.harness, f.account, until); err != nil {
 			s.log.Warn("an account that reached its limit was not rested", "harness", f.harness, "account", f.account, "error", err)
 			return false

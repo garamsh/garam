@@ -500,7 +500,8 @@ function Row({
   const { signIn } = useAccounts();
   const [menu, setMenu] = useState(false);
   const needed = needsSignIn(account);
-  // A time of another day carries its date.
+  // A time of another day carries its weekday: no limit is longer than a
+  // week.
   const clock = (at: string) => {
     const time = {
       hour: "2-digit",
@@ -509,7 +510,7 @@ function Row({
     } as const;
     return new Date(at).toDateString() === new Date().toDateString()
       ? format.time(at, time)
-      : format.date(at, { month: "short", day: "numeric", ...time });
+      : format.dateTime(at, { weekday: "short", ...time });
   };
   const again = signsIn ? () => signIn(harness, account.id) : undefined;
   const hasMenu = !!(again || remove || order);
@@ -574,7 +575,7 @@ function Row({
             )}
         </div>
         {account.usage && (
-          <div className="flex w-59 flex-col gap-1.75">
+          <div className="grid w-59 grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1.75">
             {account.usage.map((limit) => (
               <Usage
                 key={limit.window}
@@ -684,17 +685,17 @@ function Usage({
   const name = t(WINDOWS[limit.window]);
   return (
     <div
-      className="flex items-center gap-3 text-xs leading-normal text-muted-foreground"
+      className="col-span-3 grid grid-cols-subgrid items-center text-xs leading-normal text-muted-foreground"
       title={t("aiAccounts.asOf", { time: clock(limit.asOf) })}
     >
-      <span className="w-10.5 shrink-0">{name}</span>
+      <span className="min-w-10.5 whitespace-nowrap">{name}</span>
       <div
         role="meter"
         aria-label={`${account} ${name}`}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="h-1.25 flex-1 overflow-hidden rounded-full bg-muted"
+        className="h-1.25 overflow-hidden rounded-full bg-muted"
       >
         <div
           className={limit.limited ? "h-full bg-destructive" : "h-full bg-ok"}
@@ -702,7 +703,7 @@ function Usage({
         />
       </div>
       <span
-        className={`w-18.5 shrink-0 text-right whitespace-nowrap tabular-nums ${limit.limited ? "text-destructive" : "text-foreground"}`}
+        className={`min-w-18.5 text-right whitespace-nowrap tabular-nums ${limit.limited ? "text-destructive" : "text-foreground"}`}
       >
         {limit.limited && limit.resetsAt
           ? t("aiAccounts.resets", { time: clock(limit.resetsAt) })

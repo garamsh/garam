@@ -17,7 +17,7 @@ It adds to ADR 0070, which has a limit's failure rest an account, and keeps ADR 
 2. **Each limit stands by itself,** named by its window, with the part used, whether it was reached, when it begins anew and when the engine said so. A limit the engine did not name stays as it was last said; one whose window has ended is not answered, and is not answered as 0. Only the two known windows are kept.
 3. **A limit of one model alone is not reported and refuses no account,** since the account's other models go on.
 4. **A refusal the engine reported is surer than the words of the failure.** A task that fails while its account is refused rests the account until the time the engine named, whatever the failure says, except where it says the login was refused.
-5. **A report is a Bot's word.** A workspace could make one up, so it decides no more than the words of a failure already did: it rests the account the Bot's own task ran on, only once that task failed, and no longer than the window reached is long: five hours or seven days. What is shown of a limit ends then too, whatever reset was named.
+5. **A report is a Bot's word.** A workspace could make one up, so it decides no more than the words of a failure already did: it rests the account the Bot's own task ran on, only once that task failed, and no longer than the window reached is long: five hours or seven days, and seven days where the words do not say which. What is shown of a limit ends then too, whatever reset was named.
 6. **A sign-in drops what was known and ends the account's rest,** and a task that began before it adds nothing and rests nothing, since the login may be another provider account's. That holds with login folders and without.
 
 ## Consequences

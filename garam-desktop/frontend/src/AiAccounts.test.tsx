@@ -677,11 +677,8 @@ test("says the day a limit ends on another day than this", async () => {
     ]),
   );
 
-  const day = later.toLocaleDateString("en", {
-    month: "short",
-    day: "numeric",
-  });
-  expect(screen.getByText(new RegExp(`^Back at ${day}, `))).toBeDefined();
+  const day = later.toLocaleDateString("en", { weekday: "short" });
+  expect(screen.getByText(new RegExp(`^Back at ${day} `))).toBeDefined();
 });
 
 test("draws no limit over a window it does not know", async () => {

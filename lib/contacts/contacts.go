@@ -169,20 +169,37 @@ func (ix *Index) LookAlikes(id string) []string {
 	return slices.DeleteFunc(slices.Clone(ix.byLook[ix.looks[id]]), func(other string) bool { return other == id })
 }
 
+// teamsAsked is the most teams TeamsNamed answers, so that a word in the
+// names of many of them does not make a question of each.
+const teamsAsked = 200
+
 // TeamsNamed answers the IDs of the teams somebody is in whose name
-// holds a piece of one of wordings. They are those a search by them can
-// find an entry by, for its caller to ask which the asker may see the
-// members of.
+// holds a piece of one of wordings, the one that holds most of it first
+// and 200 at most. They are for its caller to ask which of them the
+// asker may see the members of. A team named by nothing but words every
+// duty shares is none of them.
 func (ix *Index) TeamsNamed(wordings ...string) []string {
-	named := map[string]bool{}
+	most := map[string]float64{}
 	for _, wording := range wordings {
+		var total int
+		held, telling := map[string]int{}, map[string]bool{}
 		for _, p := range pieces(wording) {
+			total += p.weight
 			for _, t := range ix.teams[p.text] {
-				named[t.id] = true
+				held[t.id] += p.weight
+				telling[t.id] = telling[t.id] || p.weight != weightCommon
+			}
+		}
+		for id := range telling {
+			if telling[id] {
+				most[id] = max(most[id], float64(held[id])/float64(total))
 			}
 		}
 	}
-	return slices.Sorted(maps.Keys(named))
+	named := slices.SortedFunc(maps.Keys(most), func(a, b string) int {
+		return cmp.Or(cmp.Compare(most[b], most[a]), cmp.Compare(a, b))
+	})
+	return named[:min(len(named), teamsAsked)]
 }
 
 // rank is where an entry comes: a smaller one is answered before.

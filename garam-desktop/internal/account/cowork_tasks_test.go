@@ -99,6 +99,8 @@ func (a *tasksAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	case path == "/v1/orgs/acme/cowork/tasks/live/errand":
 		problem(http.StatusConflict, map[string]any{"kind": "failed_precondition", "reason": "cowork.errand_live", "status": 409, "detail": "another bot has it"})
+	case strings.HasPrefix(path, "/v1/me/errands/"):
+		answer(http.StatusOK, apiTask("p"))
 	case path == "/v1/me/bots":
 		answer(http.StatusOK, map[string]any{"bots": []any{
 			map[string]any{"grn": "grn:root/iam/bot/1", "name": "haru", "createdAt": placedAt, "status": "working", "pcName": "study"},
@@ -267,4 +269,35 @@ func TestErrandBots_SaysWhichAreOffAndWhatTheyAreAt(t *testing.T) {
 		{GRN: "grn:root/iam/bot/1", Name: "haru", Status: "working", PC: "study"},
 		{GRN: "grn:root/iam/bot/2", Name: "sam", Off: true},
 	}, bots)
+}
+
+func TestOrgAnswerErrand_SendsTheOneAnswerGiven(t *testing.T) {
+	api := &tasksAPI{}
+	c := api.client(t)
+	const id, path = "0b0f6f0e-4a53-4a7a-9d59-3f0f4f3c2a11", "POST /v1/me/errands/0b0f6f0e-4a53-4a7a-9d59-3f0f4f3c2a11/questions/q1/answer "
+	button := 0
+
+	for _, draft := range []document.ErrandAnswerDraft{
+		{Press: "let"}, {Button: &button}, {Words: "Ask the carrier"},
+	} {
+		task, err := c.OrgAnswerErrand(t.Context(), id, "q1", draft)
+		require.NoError(t, err)
+		assert.Equal(t, "p", task.Page)
+	}
+
+	require.Len(t, api.sent, 3)
+	for i, body := range []string{`{"press":"let"}`, `{"button":0}`, `{"words":"Ask the carrier"}`} {
+		assert.JSONEq(t, body, strings.TrimPrefix(api.sent[i], path))
+	}
+}
+
+func TestOrgRestartErrand_SendsTheRunThatStopped(t *testing.T) {
+	api := &tasksAPI{}
+	c := api.client(t)
+
+	_, err := c.OrgRestartErrand(t.Context(), "0b0f6f0e-4a53-4a7a-9d59-3f0f4f3c2a11", 3)
+
+	require.NoError(t, err)
+	require.Len(t, api.sent, 1)
+	assert.JSONEq(t, `{"run":3}`, strings.TrimPrefix(api.sent[0], "POST /v1/me/errands/0b0f6f0e-4a53-4a7a-9d59-3f0f4f3c2a11/restart "))
 }

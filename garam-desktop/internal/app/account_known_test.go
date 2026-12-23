@@ -1,10 +1,12 @@
 package app_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,6 +22,15 @@ import (
 // signedInClient is a client signed in to a server that knows one
 // person, grn:user:u-1, in no organization.
 func signedInClient(t *testing.T) *account.Client {
+	t.Helper()
+	client := signingIn(t)
+	require.NoError(t, client.FinishSignIn(t.Context()))
+	return client
+}
+
+// signingIn is signedInClient before its sign-in, approved in the
+// browser, is finished.
+func signingIn(t *testing.T) *account.Client {
 	t.Helper()
 	issuer := issuertest.New()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +57,6 @@ func signedInClient(t *testing.T) *account.Client {
 	status, err := issuertest.Approve(srv.Client(), shown.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, status)
-	require.NoError(t, client.FinishSignIn(t.Context()))
 	return client
 }
 
@@ -63,4 +73,18 @@ func TestMe_TellsWhoIsKnownAndAnswersWhereThatFails(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "grn:user:u-1", person.ID)
 	assert.Equal(t, []string{"grn:user:u-1"}, told)
+}
+
+// What the hook asks an organization is not answered from the decisions
+// kept for whoever signed in before.
+func TestFinishSignIn_DropsTheDecisionsBeforeItsHook(t *testing.T) {
+	decisions := &forgetting{}
+	var before []string
+	gate := app.NewNotifyGate(func(context.Context) (account.Notifications, error) { return account.Notifications{}, nil }, nil)
+	service := app.NewAccountServiceWith(signingIn(t), gate, app.NewSpeech(nil, ""), decisions,
+		app.AccountHooks{SignedIn: func(context.Context) { before = slices.Clone(decisions.forgot) }})
+
+	require.NoError(t, service.FinishSignIn(t.Context()))
+
+	assert.Equal(t, []string{""}, before)
 }

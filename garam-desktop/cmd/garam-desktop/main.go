@@ -119,8 +119,13 @@ func main() {
 	unsent := cowork.Unsent()
 	reporter := presence.NewService(local, app.NewPresenceRoster(hub.Registered, garam, hub.PersonalRemovals),
 		app.NewPresenceWork(hub.Messages, hub.HeldTasks), app.NewPresenceRunner(garam), hub.Registered, place.ClockSleep, time.Now)
+	signIns := make(chan struct{}, 1)
 	hooks := app.AccountHooks{SignedIn: func(ctx context.Context) {
 		reporter.Again()
+		select {
+		case signIns <- struct{}{}:
+		default:
+		}
 		// It asks garam once for each bot, which the sign-in does not
 		// wait for.
 		go personalBots.Retry(ctx)
@@ -176,7 +181,7 @@ func main() {
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
-			app.Bound(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage}),
+			app.Bound(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage, signedIn: signIns}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases))),
 			app.Bound(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,

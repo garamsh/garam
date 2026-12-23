@@ -194,6 +194,10 @@ type LoginGuard struct {
 	signIns map[string]int
 	// unfit are the engines that can run on no login folder now, each asked again by the guard.
 	unfit map[string]*unfitEngine
+	// fitAsked counts the questions whether an engine takes the place's logins, and fitKnown is the
+	// latest of an engine whose answer unfit holds.
+	fitAsked int
+	fitKnown map[string]int
 }
 
 // unfitEngine is why an engine can run on no login folder, and the accounts that were asked of
@@ -223,7 +227,7 @@ func NewLoginGuard(opts LoginGuardOptions) (*LoginGuard, error) {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
-	g := &LoginGuard{opts: opts, expire: func(string, string) {}, told: func(string) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}, unanswered: map[string]missedAnswers{}, looking: map[string]bool{}, doubted: map[string]bool{}, signIns: map[string]int{}, unfit: map[string]*unfitEngine{}, again: guardAgain, retry: guardRetry, looks: guardLooks, doubts: guardDoubted}
+	g := &LoginGuard{opts: opts, expire: func(string, string) {}, told: func(string) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}, unanswered: map[string]missedAnswers{}, looking: map[string]bool{}, doubted: map[string]bool{}, signIns: map[string]int{}, unfit: map[string]*unfitEngine{}, fitKnown: map[string]int{}, again: guardAgain, retry: guardRetry, looks: guardLooks, doubts: guardDoubted}
 	raw, err := os.ReadFile(g.path())
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -380,12 +384,30 @@ func (g *LoginGuard) forget(harness, account string, remove func() error) error 
 // takes asks whether the engine takes the place's logins, and notes the account where it does not: its
 // login is looked at once the engine does.
 func (g *LoginGuard) takes(ctx context.Context, harness, account string) error {
+	g.mu.Lock()
+	g.fitAsked++
+	asked := g.fitAsked
+	g.mu.Unlock()
 	err := g.opts.Engine.Takes(ctx, harness)
 	unfit := errors.Is(err, ErrLoginUnsupported) || errors.Is(err, ErrNoEngine)
 	if err != nil && !unfit {
 		return err
 	}
 	g.mu.Lock()
+	if g.fitKnown[harness] > asked {
+		// An answer to a later question came first, and says how the engine is now.
+		defer g.mu.Unlock()
+		u := g.unfit[harness]
+		if u == nil {
+			return nil
+		}
+		if account != "" {
+			u.accounts[account] = true
+		}
+
+		return u.why
+	}
+	g.fitKnown[harness] = asked
 	u := g.unfit[harness]
 	news := unfit != (u != nil) || unfit && !errors.Is(u.why, err)
 	var waited []string

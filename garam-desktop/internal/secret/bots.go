@@ -28,13 +28,14 @@ func (s *service) Granting(ctx context.Context, id string, grant func(context.Co
 		return ErrNoRoute
 	}
 	if kept.Kind == KindModel {
+		s.listed = false
 		if err := s.gateway.UnlistModelKeys(ctx); err != nil {
 			return gatewayFailed(err)
 		}
 	}
 	granted := grant(ctx)
 	// A grant that failed may have been stored all the same.
-	synced := s.sync(ctx)
+	synced := s.syncAfter(ctx, id)
 	if granted == nil {
 		return synced
 	}
@@ -49,5 +50,7 @@ func (s *service) TakeBack(ctx context.Context, id, bot string) error {
 	}
 	// The bot's copy goes from the gateway at once, and the gateway then
 	// refuses a request that needs it.
-	return s.sync(ctx)
+	// Another bot's copy left out is no failure of taking this one's back.
+	_, err := s.sync(ctx)
+	return err
 }

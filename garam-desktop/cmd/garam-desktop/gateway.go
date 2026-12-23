@@ -39,6 +39,10 @@ type gatewayStart struct {
 	// usage reads the gateway's records of model usage once the start
 	// has run, until the app ends.
 	usage *app.LLMUsage
+	// signedIn holds a word that the person signed in since the last try,
+	// after which their organizations' decisions can be asked for again;
+	// nil never does.
+	signedIn chan struct{}
 	// done closes when the start has ended.
 	done chan struct{}
 }
@@ -100,17 +104,19 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 	return nil
 }
 
-// retry brings the gateway in step again at each tick where the last
-// try left bots waiting for their model keys, until ctx ends.
+// retry brings the gateway in step again at each tick where another try
+// may give a bot what the last did not, and after each sign-in, until
+// ctx ends.
 func (m *gatewayStart) retry(ctx context.Context, tick <-chan time.Time) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-m.signedIn:
 		case <-tick:
-		}
-		if !m.secrets.GatewayBehind() {
-			continue
+			if !m.secrets.GatewayBehind() {
+				continue
+			}
 		}
 		if err := m.secrets.SyncGateway(ctx); err != nil {
 			slog.Warn("the egress gateway is not in step yet", "error", err)

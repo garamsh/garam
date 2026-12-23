@@ -56,7 +56,7 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 			}
 			return Secret{}, err
 		}
-		return added, s.sync(ctx)
+		return added, s.syncAfter(ctx, added.ID)
 	}
 	return Secret{}, ErrTaken
 }
@@ -148,7 +148,7 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	if changed.Uses, err = s.uses(ctx, changed); err != nil {
 		return Secret{}, err
 	}
-	return changed, s.sync(ctx)
+	return changed, s.syncAfter(ctx, id)
 }
 
 // Remove deletes the keyring entry, then the grant requests and the
@@ -174,7 +174,7 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	if was.Kind == KindOther {
 		return nil
 	}
-	return s.sync(ctx)
+	return s.syncAfter(ctx, id)
 }
 
 // checkName answers name trimmed, or ErrNoName.

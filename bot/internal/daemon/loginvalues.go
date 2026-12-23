@@ -19,7 +19,7 @@ func (s *service) usesLoginLocked(bot *declaration.Bot) bool {
 	}
 	_, key, err := modelKeyOf(s.modelKeys, bot.Name, agent.Harness, agent.Model)
 
-	return err == nil && !key && noModelKey(s.modelKeys, bot.Name, agent.Harness, agent.Model) == nil
+	return err == nil && !key
 }
 
 // waitReasonLocked is the reason of MSG-12 a waiting message of the Bot's has, empty for none. s.mu is held.
@@ -32,12 +32,12 @@ func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 		return ""
 	}
 	_, key, err := modelKeyOf(s.modelKeys, bot.Name, agent.Harness, agent.Model)
+	var wait keyWait
+	if errors.As(err, &wait) {
+		return string(wait)
+	}
 	if err != nil || key {
 		return ""
-	}
-	var wait keyWait
-	if errors.As(noModelKey(s.modelKeys, bot.Name, agent.Harness, agent.Model), &wait) {
-		return string(wait)
 	}
 	if agent.Auth == declaration.AuthAPIKey {
 		return v1alpha1.ReasonModelKeyMissing

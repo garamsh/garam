@@ -52,9 +52,9 @@ func (g *gateway) UnlistModelKeys(context.Context) error { return nil }
 
 func (g *gateway) Ready(context.Context) (bool, error) { return !g.off, nil }
 
-func (g *gateway) Set(_ context.Context, copies []secret.Copy) error {
+func (g *gateway) Set(_ context.Context, copies []secret.Copy) (secret.LeftOut, error) {
 	if g.refuse {
-		return errorx.New(errorx.KindInvalidArgument, "the gateway refused the table")
+		return nil, errorx.New(errorx.KindInvalidArgument, "the gateway refused the table")
 	}
 	next := map[string]kept{}
 	for _, c := range copies {
@@ -69,7 +69,7 @@ func (g *gateway) Set(_ context.Context, copies []secret.Copy) error {
 		}
 	}
 	g.held = next
-	return nil
+	return nil, nil
 }
 
 // withGateway is a hub over a database of its own whose secrets keep

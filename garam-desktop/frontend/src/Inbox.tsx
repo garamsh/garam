@@ -879,11 +879,6 @@ function InboxOf({
         orgMails.failure)
       : undefined);
   const shown: Tab = mine ? tab : "notifications";
-  const tabOf = (key: Tab, label: string, count: number) => ({
-    key,
-    label,
-    count: count > 0 ? `${count}${partial ? "+" : ""}` : undefined,
-  });
   const noticesRead = !!(
     asks.data &&
     grants.data &&
@@ -894,6 +889,12 @@ function InboxOf({
     orgMails.data &&
     (!calls || pageNotices.data)
   );
+  // A list not yet read has no number: its none is not known.
+  const tabOf = (key: Tab, label: string, count: number, read: boolean) => ({
+    key,
+    label,
+    count: count > 0 || read ? `${count}${partial ? "+" : ""}` : undefined,
+  });
   // With nothing in the list shown there is nothing to choose, and the
   // list's own line says so; the pane beside it stays blank.
   const nothing =
@@ -1068,6 +1069,7 @@ function InboxOf({
                       "tasks",
                       t("inbox.tasks"),
                       tasks.open.data?.counts.yours ?? 0,
+                      !!tasks.open.data,
                     ),
                   ]
                 : []),
@@ -1075,6 +1077,7 @@ function InboxOf({
                 "notifications",
                 t("inbox.notifications"),
                 waiting + unreadThreads + unreadPages,
+                noticesRead,
               ),
             ]
           : []

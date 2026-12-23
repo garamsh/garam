@@ -2,6 +2,7 @@ package loginrun
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,15 +23,15 @@ import (
 )
 
 const (
-	// ownerTimeout bounds one question of whose a login is. It leaves claudeOwnerScript all it waits for: a
-	// question that is cut short may lose the login it renews.
+	// ownerTimeout is when one question of whose a login is is given up, as soon as the engine renews no login
+	// (hostworkspace.EngineCommand's Enough). It leaves claudeOwnerScript all it waits for.
 	ownerTimeout = 150 * time.Second
 	// codeTimeout is how long an engine may take to take a pasted code. Claude Code asks again for a code
 	// it does not take, and does not end.
 	codeTimeout = 90 * time.Second
 	// placeTimeout is how long the place may take to put the new login in its place: a question of whose
 	// the old one is goes on to its end, and then the account's workspaces end.
-	placeTimeout = ownerTimeout + 30*time.Second
+	placeTimeout = ownerTimeout + hostworkspace.EnoughWaits + 30*time.Second
 	// stopGrace is how long a workspace on a login that is not the account's gets to end.
 	stopGrace = 5 * time.Second
 )
@@ -40,6 +41,8 @@ const (
 type Engines struct {
 	// Provider keeps the place's workspaces, and Isolated those with no network where there is one.
 	Provider, Isolated *hostworkspace.Provider
+	// OwnerTimeout is ownerTimeout where it is zero.
+	OwnerTimeout time.Duration
 
 	mu sync.Mutex
 	// fits is the Claude Code that was last seen to take a login from a login folder.
@@ -183,14 +186,27 @@ func (e *Engines) DropSignIns(ctx context.Context, harness string, held func(acc
 
 // Owner asks the engine whose login the account's is.
 func (e *Engines) Owner(ctx context.Context, harness, account string, ask daemon.OwnerQuestion) (daemon.LoginOwner, error) {
-	ctx, cancel := context.WithTimeout(ctx, ownerTimeout)
+	limit := cmp.Or(e.OwnerTimeout, ownerTimeout)
+	ctx, cancel := context.WithTimeout(ctx, limit+hostworkspace.EnoughWaits)
 	defer cancel()
+	late := newEnough()
+	defer time.AfterFunc(limit, late.said).Stop()
 	if harness == hostworkspace.ClaudeHarness {
-		return e.claudeOwner(ctx, account)
+		return e.claudeOwner(ctx, account, late)
 	}
 
-	return e.codexOwner(ctx, harness, account, ask)
+	return e.codexOwner(ctx, harness, account, ask, late)
 }
+
+// enough ends an engine's command once it renews no login (hostworkspace.EngineCommand).
+type enough struct {
+	once sync.Once
+	c    chan struct{}
+}
+
+func newEnough() *enough { return &enough{c: make(chan struct{})} }
+
+func (e *enough) said() { e.once.Do(func() { close(e.c) }) }
 
 // claudeRefused is what Claude Code (2.1.354) writes to its debug log where its provider refused the
 // access token or the renewal token. No other failure is written so. claudeOwnerScript looks for the same.
@@ -250,10 +266,10 @@ exit 0
 // errUnnamed is an answer of Claude Code that names no owner and no refusal.
 var errUnnamed = errors.New("the provider did not tell Claude Code whose login it is")
 
-func (e *Engines) claudeOwner(ctx context.Context, account string) (daemon.LoginOwner, error) {
+func (e *Engines) claudeOwner(ctx context.Context, account string, late *enough) (daemon.LoginOwner, error) {
 	return claudeAnswer(func(stdout, stderr io.Writer) error {
 		_, err := e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{
-			Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: stdout, Stderr: stderr, Script: claudeOwnerScript,
+			Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: stdout, Stderr: stderr, Script: claudeOwnerScript, Enough: late.c,
 		})
 		return err
 	})
@@ -318,9 +334,9 @@ const (
 )
 
 // codexOwner reads account/read of `codex app-server`, and then account/rateLimits/read where the usage is
-// asked for. Either question may have Codex renew the login, so a second one with no answer is given up only
-// once no renewal is under way.
-func (e *Engines) codexOwner(ctx context.Context, harness, account string, question daemon.OwnerQuestion) (daemon.LoginOwner, error) {
+// asked for. Either question may have Codex renew the login, and it may begin another renewal as it answers, so
+// it is ended only once none is under way, but for a login that ended.
+func (e *Engines) codexOwner(ctx context.Context, harness, account string, question daemon.OwnerQuestion, late *enough) (daemon.LoginOwner, error) {
 	in, ask, err := os.Pipe()
 	if err != nil {
 		return daemon.LoginOwner{}, err
@@ -335,23 +351,27 @@ func (e *Engines) codexOwner(ctx context.Context, harness, account string, quest
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	late := make(chan struct{})
 	answers := &rpcAnswers{lines: map[int][]byte{}}
 	answers.got = func(id int, line []byte) {
-		if id == askAccount && question.Usage {
-			if _, err := codexAccount(line); err == nil {
+		if id == askAccount {
+			_, err := codexAccount(line)
+			if errors.Is(err, daemon.ErrSignedOut) {
+				cancel()
+				return
+			}
+			if err == nil && question.Usage {
 				_, err = fmt.Fprintf(ask, `{"id":%d,"method":"account/rateLimits/read","params":{"excludeResetCreditDetails":true}}`+"\n", askUsage)
 				if err == nil {
-					time.AfterFunc(usageTimeout, func() { close(late) })
+					time.AfterFunc(usageTimeout, late.said)
 					return
 				}
 			}
 		}
 		if id == askAccount || id == askUsage {
-			cancel()
+			late.said()
 		}
 	}
-	_, err = e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{Harness: harness, Account: account, Args: []string{"app-server"}, Stdin: in, Stdout: answers, Enough: late})
+	_, err = e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{Harness: harness, Account: account, Args: []string{"app-server"}, Stdin: in, Stdout: answers, Enough: late.c})
 	raw := answers.of(askAccount)
 	if raw == nil {
 		return daemon.LoginOwner{}, errors.Join(errors.New("codex did not say whose login it runs on"), err)

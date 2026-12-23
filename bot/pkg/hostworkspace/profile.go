@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
@@ -69,6 +70,9 @@ type AccountLogin struct {
 	Locks []string
 	// RenewsAt is the one of the profile's Hosts where the engine renews its login.
 	RenewsAt string
+	// RenewsWithin is somewhat longer than the engine waits there for an answer before it gives a renewal
+	// up, measured against a provider that gives none.
+	RenewsWithin time.Duration
 	// Variable, where set, is the environment variable that names the login file's folder to the
 	// engine. Where it is empty, a link of the login file's name in the engine folder leads there.
 	Variable string
@@ -105,7 +109,9 @@ var Profiles = map[string]Profile{
 			},
 			Locks:    []string{"login.lock", "login/.oauth_refresh.lock", "login/.storage-write.lock"},
 			RenewsAt: "platform.claude.com",
-			Variable: "CLAUDE_SECURESTORAGE_CONFIG_DIR",
+			// Claude Code (2.1.354) gives one up after 30 seconds.
+			RenewsWithin: 35 * time.Second,
+			Variable:     "CLAUDE_SECURESTORAGE_CONFIG_DIR",
 		},
 		Records: guest.RecordsByFolder,
 	},
@@ -115,10 +121,12 @@ var Profiles = map[string]Profile{
 		OwnConfig: []string{"AGENTS.override.md", "hooks.json", "rules/"},
 		Hosts:     []string{"api.openai.com", "auth.openai.com", "chatgpt.com"},
 		Account: &AccountLogin{
-			File:           "auth.json",
-			Kept:           []string{".auth-??????"},
-			LockFiles:      []string{"auth.json.lock", "auth.lock"},
-			RenewsAt:       "auth.openai.com",
+			File:      "auth.json",
+			Kept:      []string{".auth-??????"},
+			LockFiles: []string{"auth.json.lock", "auth.lock"},
+			RenewsAt:  "auth.openai.com",
+			// Codex (0.179.0) gives one up after 20 seconds, and after 45 where it was asked to renew first.
+			RenewsWithin:   50 * time.Second,
 			SignInVariable: "CODEX_HOME",
 			Settings: map[string]string{
 				// Codex otherwise asks the system's keyring first, which no sandbox shows.

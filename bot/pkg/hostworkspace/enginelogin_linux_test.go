@@ -305,6 +305,30 @@ func TestEngines_CodexIsNotEndedWhileItRenewsForItsUsage(t *testing.T) {
 	}
 }
 
+// TestEngines_AQuestionThatTakesTooLongIsNotEndedWhileItRenews has the time of a question be over while the
+// engine renews the login.
+func TestEngines_AQuestionThatTakesTooLongIsNotEndedWhileItRenews(t *testing.T) {
+	for _, harness := range []string{hostworkspace.ClaudeHarness, "codex"} {
+		t.Run(harness, func(t *testing.T) {
+			t.Parallel()
+			const takes, limit = 12 * time.Second, 5 * time.Second
+			p := hostworkspace.NewEnginePlace(t, harness)
+			p.PutLogin(t, hostworkspace.Tokens{})
+			before := p.EndLogin(t)
+			p.SetRenews(takes)
+			began := time.Now()
+			_, _ = (&loginrun.Engines{Provider: p.Provider, OwnerTimeout: limit}).Owner(t.Context(), harness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{})
+			assert.Greater(t, time.Since(began), limit)
+			// A renewal the stand-in took goes on there where the engine was ended.
+			time.Sleep(time.Until(began.Add(takes + limit + time.Second)))
+			renewed, refused, kept := p.Renewals(t)
+			require.Equal(t, before+1, renewed)
+			assert.Zero(t, refused)
+			assert.True(t, kept, "the login is the one of the renewal")
+		})
+	}
+}
+
 // hooks are those of a guard that keeps nothing.
 var hooks = daemon.LoginSignInHooks{Place: func(put func() error) error { return put() }, Ended: func(bool) error { return nil }}
 

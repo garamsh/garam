@@ -501,7 +501,7 @@ func (p *Provider) runEngineOn(ctx context.Context, c EngineCommand, dir string,
 			case <-ctx.Done():
 				return
 			}
-			limit, stop := context.WithTimeout(ctx, p.renewalWait)
+			limit, stop := context.WithTimeout(ctx, EnoughWaits)
 			defer stop()
 			_ = p.renewals.wait(limit, func(r *renewal) bool { return r.workspace == "" && r.file == renewing.file })
 		}()

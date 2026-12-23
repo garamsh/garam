@@ -64,6 +64,10 @@ func RecordWorkdir(harness, dir string) string {
 	return dir
 }
 
+// EnoughWaits is how long a command goes on at most after EngineCommand.Enough: no engine waits longer for the
+// answer to one renewal (AccountLogin.RenewsWithin) and writes it down.
+const EnoughWaits = 55 * time.Second
+
 // EngineCommand is one run of an engine's own command on the login of an account: its sign-in (SignIn)
 // or its question of who is signed in (RunEngine).
 type EngineCommand struct {
@@ -80,7 +84,7 @@ type EngineCommand struct {
 	// *os.File, which the command holds itself.
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
-	// Enough, once closed, ends the command as soon as it is not renewing its login.
+	// Enough, once closed, ends the command as soon as it is not renewing its login, or EnoughWaits after.
 	Enough <-chan struct{}
 	// Left is called by SignIn alone, once the engine ended and left a login, which then waits for what
 	// goes on on the account's: a command that may be renewing it, and its workspaces' end.
@@ -232,7 +236,7 @@ func (p *Provider) readyRequest(spec v1alpha1.Spec, l layout) (guest.PrepareRequ
 
 // renewing is what the egress proxy of an engine on the login folder login is told of its renewals.
 func (p *Provider) renewing(a AccountLogin, name v1alpha1.Name, login string) renewing {
-	return renewing{in: &p.renewals, host: a.RenewsAt, workspace: name, file: filepath.Join(login, a.Folder, a.File)}
+	return renewing{in: &p.renewals, host: a.RenewsAt, workspace: name, file: filepath.Join(login, a.Folder, a.File), within: a.RenewsWithin}
 }
 
 // folder is the account's login folder as the guest helper readies it at path.

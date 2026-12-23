@@ -12,9 +12,6 @@ import (
 )
 
 const (
-	// renewalAsks is how long an engine may wait for an answer to what it sent where it renews its login:
-	// Claude Code (2.1.354) gives a renewal up after half a minute.
-	renewalAsks = 35 * time.Second
 	// renewalWrites is how long an engine has to write a login down once its connection ended.
 	renewalWrites = 2 * time.Second
 	// renewalSettles is how long a login file has to stay as it is to be written whole.
@@ -42,6 +39,8 @@ type renewing struct {
 	workspace v1alpha1.Name
 	// file is the login file it writes.
 	file string
+	// within is how long it may wait for an answer there (AccountLogin.RenewsWithin).
+	within time.Duration
 }
 
 // renewal is one such connection. sent is when the engine last sent something on it, kept under the
@@ -75,7 +74,7 @@ func (r *renewal) asks() {
 		r.in.until = map[*renewal]time.Time{}
 	}
 	r.sent = time.Now()
-	r.in.until[r] = r.sent.Add(renewalAsks)
+	r.in.until[r] = r.sent.Add(r.within)
 }
 
 // ended forgets the connection once what it was answered is written down.

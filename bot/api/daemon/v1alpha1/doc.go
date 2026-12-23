@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.29.0"
+const SpecRelease = "0.30.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -241,6 +241,9 @@ const (
 	ReasonModelKeysUnlisted = "modelKeysUnlisted"
 	ReasonModelKeyMissing   = "modelKeyMissing"
 	ReasonModelKeyRefused   = "modelKeyRefused"
+	// ReasonNoModelKey is that of a Bot that was given no model key and has no login to run on in its
+	// place. Since 0.30.0.
+	ReasonNoModelKey = "noModelKey"
 )
 
 // The auth kinds of a Bot (OBJ-9). The enumeration is open (VER-5).
@@ -258,6 +261,12 @@ const (
 	SessionFailed         = "failed"
 	SessionCancelled      = "cancelled"
 	SessionExpired        = "expired"
+)
+
+// The reasons of a login session that failed (LOGIN-3). The enumeration is open (VER-5). Since 0.30.0.
+const (
+	SessionCodeRefused = "codeRefused"
+	SessionTimedOut    = "timedOut"
 )
 
 // The bounds of a login session (LOGIN-4 to LOGIN-8).

@@ -138,8 +138,8 @@ func (s *service) botLocked(name string) (*declaration.Bot, bool) {
 	return bot, ok
 }
 
-// authExhaustedLocked says why the Bot has no account to run on, or that the one it has may need a
-// sign-in, and false where neither is so or its engine is not kept as accounts. s.mu is held.
+// authExhaustedLocked says why the Bot has no account to run on, or that the engine has yet to say whose
+// login the one it has holds, and false where neither is so or its engine is not kept as accounts. s.mu is held.
 func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
 	if !s.accountEngine(bot.Spec.Agent.Harness) || s.guard != nil && !s.usesLoginLocked(bot) {
 		return "", false
@@ -149,7 +149,7 @@ func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
 	}
 	choice, err := s.accountChoiceLocked(bot)
 	if err == nil && choice.ID != "" && s.guard != nil && s.guard.Doubted(bot.Spec.Agent.Harness, choice.ID) {
-		return "auth not confirmed, " + mayNeedSignIn, true
+		return "auth not confirmed, " + notConfirmed, true
 	}
 	if err != nil || choice.ID != "" {
 		return "", false
@@ -410,9 +410,6 @@ func (s *service) Accounts(harness string) ([]v1alpha1.Account, error) {
 	out := make([]v1alpha1.Account, 0, len(list))
 	for _, a := range list {
 		view := accountView(a)
-		if a.State != accounts.StateExpired && s.doubted(harness, a.ID) {
-			view.State, view.RestUntil = string(accounts.StateExpired), nil
-		}
 		if a.State == accounts.StateExpired && s.neverSignedIn(harness, a.ID) {
 			view.State = v1alpha1.AccountMissing
 		}

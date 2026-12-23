@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/egresssocket"
@@ -84,6 +85,25 @@ func hostEngines(cfg daemonConfig) map[string]hostworkspace.Engine {
 	return engines
 }
 
+// personsEngineFolders are the folders where the engines keep the login and the conversations of the
+// person whose home is the daemon's, whether they are there yet or not: an engine makes its own at any
+// time, and a read-only path that shows it is refused before.
+func personsEngineFolders() []string {
+	home, err := os.UserHomeDir()
+	if err != nil || !filepath.IsAbs(home) {
+		return nil
+	}
+	var folders []string
+	for _, profile := range hostworkspace.Profiles {
+		if profile.Login != "" {
+			folders = append(folders, filepath.Join(home, profile.Login), profile.HostLogin(home))
+		}
+	}
+	slices.Sort(folders)
+
+	return slices.Compact(folders)
+}
+
 // hostSandboxOf reports whether the daemon links the host sandbox, and why not where it is on and
 // this host cannot run it. It refuses flags that contradict each other.
 func hostSandboxOf(cfg daemonConfig) (bool, string, error) {
@@ -133,7 +153,22 @@ func loginless(cfg daemonConfig) string {
 		return ""
 	}
 
-	return "this place keeps no login folders: a Bot that was given no model key waits"
+	return "this place keeps no login folders: a Bot that was given no model key waits; a place that shares its socket keeps them where --login-uid names the login's owner and --user-login-dir or --claude-accounts-dir what its Bots ran on before"
+}
+
+// loginFolders names the place's login folders (bot ADR 0109), logins/ in its state folder, at a PC whose
+// login has an owner to sign in: the person's own service (personsOwn), and one that shares its socket
+// where its flags name what an earlier daemon ran the Bots on. Such a place that names nothing ran no Bot
+// on a login, and goes on so. Only the host sandbox runs a Bot on them.
+func loginFolders(cfg daemonConfig) daemonConfig {
+	shared := cfg.socketGroup >= 0 || cfg.admitDir != ""
+	named := cfg.userLoginDir != "" || cfg.claudeAccountsDir != ""
+	if cfg.options.Kind != v1alpha1.PlacePC || cfg.sandbox.off || len(cfg.loginUIDs) == 0 || shared && !named || !filepath.IsAbs(cfg.options.StateDir) {
+		return cfg
+	}
+	cfg.loginsDir = filepath.Join(cfg.options.StateDir, "logins")
+
+	return cfg
 }
 
 // personsOwn fills in what the person's own service leaves unnamed (ADR 0100): a PC's daemon whose
@@ -206,6 +241,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			Entrypoint:     []string{sb.entrypoint},
 			Engines:        hostEngines(cfg),
 			ReadOnly:       sb.readOnly,
+			Hidden:         personsEngineFolders(),
 			PublicNetwork:  network,
 			EgressGateway:  egressGatewayOf(cfg),
 			LoginDir:       cfg.userLoginDir,

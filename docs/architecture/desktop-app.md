@@ -760,11 +760,13 @@ the daemon's message as its sentence.
 
 On the first-run card, a place that keeps Claude accounts makes "Sign in
 with another account" add one (`new`) beside this PC's login instead of
-replacing it. For an engine the owner signs in to with its own command
-(codex, opencode), the card says the bot uses this PC's own login of
+replacing it. For opencode, which the owner signs in to with its own
+command, the card says the bot uses this PC's own login of
 the engine, as the person uses it, and names that command for a PC not
-signed in yet. The app hands the daemon no login: the engine runs on
-the PC's own login folder (garam-bot ADR 0099), and garam keeps, copies
+signed in yet. The app hands the daemon no login: Claude Code and Codex
+run on the login the person makes once for each account in a folder of
+the daemon's, which every bot of the account shares and which holds no
+conversation (garam-bot ADR 0109), and garam keeps, copies
 and puts in no subscription token (garam-bot ADR 0097, and
 [ADR-0348](./adr/0348-the-desktop-hands-the-bot-daemon-no-engine-login-and-a-desktop-bots-engine-runs-on-the-pcs-own-login.md),
 which supersedes ADR-0306, #2994).

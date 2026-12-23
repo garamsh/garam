@@ -304,7 +304,7 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 // made, so that a client never reaches a socket whose place is not read yet. It returns once the host
 // child has ended too.
 func runDaemon(ctx context.Context, cfg daemonConfig) error {
-	cfg = personsOwn(cfg, os.Getuid())
+	cfg = loginFolders(personsOwn(cfg, os.Getuid()))
 	on, err := developerModeFromFile(cfg.developerModeFile)
 	if err != nil {
 		return err
@@ -346,6 +346,9 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	for _, p := range workspaces {
 		if p.Guard != nil {
 			svc.SetLoginFolders(&p)
+		}
+		if p.Loginless {
+			svc.SetLoginless(&p)
 		}
 	}
 	// A Bot of a container provider signs Claude Code in inside its workspace (LOGIN-11); the

@@ -257,6 +257,9 @@ const (
 	// ReasonModelKeyRefused is a task that waits as the bot's model key
 	// names no model, or the bot is not allowed it now.
 	ReasonModelKeyRefused = "modelKeyRefused"
+	// ReasonNoModelKey is a task that waits as the bot was given no
+	// model key and has no login to run on.
+	ReasonNoModelKey = "noModelKey"
 )
 
 // EventKind says what happened in a conversation besides a message.

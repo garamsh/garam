@@ -52,6 +52,18 @@ func gatewayProvider(harness, model string) (string, bool) {
 	return provider, ok && (provider == "anthropic" || provider == "openai")
 }
 
+// needsLogin reports whether a Bot of the harness and model reaches its model with a login or a model key
+// alone. opencode also has models that need neither, a provider on the computer or one that is free, and
+// says of none whether it does: only a model of a provider the owner gives keys for is known to need one.
+func needsLogin(harness, model string) bool {
+	if harness != "opencode" {
+		return true
+	}
+	_, ok := gatewayProvider(harness, model)
+
+	return ok
+}
+
 // gatewayModel answers the model key the PC's egress gateway puts in for the Bot of c in t's
 // workspace, and false where there is none: the provider reaches no gateway, the Bot declares that
 // it runs on a login, its harness takes no API key, or the desktop gave the Bot no key of its
@@ -61,7 +73,7 @@ func gatewayModel(c caller, t target) (egresssocket.Model, bool, error) {
 		return egresssocket.Model{}, false, nil
 	}
 
-	if t.provider.Logins == nil {
+	if t.provider.Logins == nil && !t.provider.Loginless {
 		return listedModelKey(t.provider.EgressGateway, c.name, c.bot.Harness, c.bot.Model)
 	}
 

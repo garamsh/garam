@@ -661,7 +661,7 @@ func (g *LoginGuard) answered(harness, account string, c *loginCheck, of *guarde
 	if !before && now.Sub(missed.since) < guardDoubts {
 		return false
 	}
-	c.why = mayNeedSignIn + ": " + why
+	c.why = notConfirmed + ": " + why
 	g.doubted[key] = true
 
 	return !before
@@ -694,8 +694,8 @@ func (g *LoginGuard) lookAgain(harness, account string) {
 	}
 }
 
-// mayNeedSignIn is why the Bots of an account wait whose engine has given no answer for long.
-const mayNeedSignIn = "the account may need a sign-in"
+// notConfirmed is why the Bots of an account wait whose engine has given no answer for long.
+const notConfirmed = "the engine has not said whose login the account holds, and the daemon asks it again"
 
 // needsSignIn is why the Bots of an account wait for the person.
 const needsSignIn = "the account needs a sign-in"

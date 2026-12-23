@@ -400,7 +400,7 @@ func (e *Engines) SignIn(ctx context.Context, harness, account string, hooks dae
 		return nil, errors.New("the engine's sign-in ended before it showed an address")
 	case <-timeout.C:
 		run.End()
-		return nil, errors.New("the engine's sign-in showed no address in time")
+		return nil, fmt.Errorf("%w: it showed no address", daemon.ErrSignInTimedOut)
 	case <-ctx.Done():
 		run.End()
 		return nil, ctx.Err()
@@ -511,9 +511,9 @@ func (r *engineSignIn) wait(limit time.Duration) error {
 	case r.err == nil:
 		return r.endErr
 	case refused:
-		return errors.New("the engine did not take the code")
+		return daemon.ErrCodeRefused
 	case late:
-		return errors.New("the engine's sign-in was not finished in time, or did not take the code")
+		return daemon.ErrSignInTimedOut
 	default:
 		return errors.New("the engine's sign-in did not complete")
 	}

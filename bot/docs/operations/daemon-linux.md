@@ -115,16 +115,29 @@ A Bot reaches the tools the owner's app serves it, the hub's among them, with or
 
 ## Engine logins
 
-No Bot is shown your own engine folder (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), and none runs on a login you made with an engine's own command ([ADR 0109](../architecture/adr/0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md)). The login folders that take their place are not turned on yet: until they are, a Bot reaches its model with an API key alone, and the daemon logs at its start that the place has no login.
+No Bot is shown your own engine folder (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), and none runs on a login you made with an engine's own command ([ADR 0109](../architecture/adr/0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md)). You sign in once for each engine account on this PC, in the desktop's settings, and every Bot of the account runs on that login. Your own daemon keeps it in `~/.local/state/garam-bot/logins/`; the engine writes it and garam reads none of it. Do not copy a login in or out of there: the provider takes each renewal once, so of two copies one is signed out.
 
-Two flags name what an earlier daemon gave its Bots. Nothing in either folder is changed or deleted while the login folders are off.
+The first start after the update keeps what your Bots have:
+
+- **Your conversations with a Bot and its memory** stay where they are.
+- **The engine's own records of a Bot's runs** are copied from your engine folder to the Bot's. Those the daemon cannot tell are a Bot's stay where they are, and the desktop's settings say how many and where.
+- **A further Claude account** keeps its login. The rest of its folder is moved to `~/.local/state/garam-bot/set-aside/`.
+- **Your own `~/.claude` and `~/.codex`** are read and not changed, and the login in them is not used: sign in to the default account once.
+
+opencode keeps its login in the database of its conversations, so an opencode Bot without an API key still runs on your own opencode folder and reads what is in it.
+
+A Bot that was given no model key and declares no `auth` waits until the desktop has said once which Bots have one. Where no desktop runs, declare `auth: subscription`.
+
+Two flags name what an earlier daemon gave its Bots, from which the records and the accounts are taken over.
 
 | Flag | What it names |
 |---|---|
 | `--user-login-dir` | the Claude Code folder of the default account, by default `~/.claude` for your own daemon |
 | `--claude-accounts-dir` | the folder of the further accounts, by default `~/.local/state/garam-bot/claude-accounts` for your own daemon |
 
-`--login-uid` names the uids a login is served to in place of your own; it is never the `garam-connector` account's, which the daemon refuses. A daemon that shares its socket (`--socket-group`, `--admit-dir`) takes no folder and no uid by itself: name both.
+`--login-uid` names the uids a login is served to in place of your own; it is never the `garam-connector` account's, which the daemon refuses. A daemon that shares its socket (`--socket-group`, `--admit-dir`) takes no folder and no uid by itself. It keeps login folders only where `--login-uid` and one of the two flags above are given, and else no Bot of it runs on a login, which it logs at its start: a Bot with no model key waits there with its messages, but for an opencode Bot whose model needs neither.
+
+`--sandbox-read-only` takes no path that is, holds or lies in an engine's own folder in the daemon's home (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), there or not yet. A daemon that named one before links no host sandbox after the update, and its Bots wait until the flag is changed.
 
 ## The browser target's pin
 

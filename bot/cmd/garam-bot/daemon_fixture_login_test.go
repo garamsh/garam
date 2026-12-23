@@ -115,7 +115,7 @@ func (r *fixtureSignIn) URL() string { return r.address }
 
 func (r *fixtureSignIn) Code(code string) error {
 	if r.code == "" || code != r.code {
-		return r.finish(errors.New("the engine did not take the code"))
+		return r.finish(daemon.ErrCodeRefused)
 	}
 	return r.finish(nil)
 }

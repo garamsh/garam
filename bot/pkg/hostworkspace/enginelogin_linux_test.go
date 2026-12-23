@@ -136,7 +136,7 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 		require.NoError(t, err)
 		for name, end := range map[string]func(run daemon.LoginSignIn){
 			"a code it does not take": func(run daemon.LoginSignIn) {
-				assert.EqualError(t, run.Code("half-a-code"), "the engine did not take the code")
+				assert.ErrorIs(t, run.Code("half-a-code"), daemon.ErrCodeRefused)
 			},
 			"an end": func(run daemon.LoginSignIn) { run.End() },
 		} {

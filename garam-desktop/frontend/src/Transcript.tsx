@@ -17,6 +17,20 @@ function awaitsSignIn(entry: Entry, signInWaiting?: boolean) {
   return !!signInWaiting;
 }
 
+// What is said under a message the bot holds until it has a model key,
+// by the reason its daemon gives.
+const KEY_WAITS = {
+  modelKeysUnlisted: "transcript.keysUnread",
+  modelKeyMissing: "transcript.keyNotFound",
+  modelKeyRefused: "transcript.keyNotUsable",
+  noModelKey: "transcript.noKey",
+} as const;
+
+function awaitsKey(entry: Entry) {
+  if (entry.task !== "pending" && entry.task !== "given") return undefined;
+  return KEY_WAITS[entry.reason as keyof typeof KEY_WAITS];
+}
+
 // The messages of a chat in order: left's on the left under its face
 // and name, the other one's in a bubble on the right. Each day opens
 // with its date. The message marked, where there is one, stands out and
@@ -75,7 +89,8 @@ export function Transcript({
           : entry.task === "failed"
             ? "failed"
             : undefined;
-        const held = awaitsSignIn(entry, signInWaiting);
+        const key = awaitsKey(entry);
+        const held = !!key || awaitsSignIn(entry, signInWaiting);
         // Where the login ended partway the task is not sent again,
         // which could do a thing twice.
         const lost = entry.task === "failed" && entry.reason === "signInLost";
@@ -144,6 +159,11 @@ export function Transcript({
                 {lost && (
                   <span className="text-xs text-muted-foreground">
                     {t("transcript.signInLost")}
+                  </span>
+                )}
+                {key && (
+                  <span className="text-xs text-muted-foreground">
+                    {t(key)}
                   </span>
                 )}
                 {!held && !lost && mark && (

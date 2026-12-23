@@ -294,3 +294,26 @@ func TestPersonsOwn_GivesNoLoginWhereAFileHasTheFoldersName(t *testing.T) {
 	assert.Empty(t, cfg.userLoginDir)
 	assert.Empty(t, cfg.claudeAccountsDir)
 }
+
+func TestPersonsEngineFolders_AreHiddenBeforeAnEngineMakesThem(t *testing.T) {
+	home, data := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_DATA_HOME", data)
+	assert.ElementsMatch(t, []string{
+		filepath.Join(home, ".claude"), filepath.Join(home, ".codex"),
+		filepath.Join(home, ".local", "share", "opencode"), filepath.Join(data, "opencode"),
+	}, personsEngineFolders())
+
+	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
+	runtime, err := os.MkdirTemp("", "gb")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(runtime) })
+	cfg.socketGroup, cfg.options.StateDir, cfg.sandbox.runtimeDir = 1000, t.TempDir(), runtime
+	cfg.options.Logger = slog.New(slog.DiscardHandler)
+	cfg.sandbox.readOnly = []string{filepath.Join(home, ".codex")}
+	if why := hostSandboxMissing(cfg.sandbox); why != "" {
+		t.Skip("this host cannot run the host sandbox: " + why)
+	}
+	_, _, err = linkHostSandbox(cfg, "pc")
+	assert.ErrorContains(t, err, ".codex", "a daemon that shares its socket and names no folder")
+}

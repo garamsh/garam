@@ -101,7 +101,7 @@ func TestMessage_SaysWhyItsBotWaitsForItsModelKey_MSG12(t *testing.T) {
 		"no key is listed yet":              {"", unlisted, nil, v1alpha1.ReasonModelKeysUnlisted},
 		"its key has no value":              {"", listed, missing(egresssocket.MissingValue), v1alpha1.ReasonModelKeyMissing},
 		"its key has no use":                {"", listed, missing(egresssocket.MissingRefused), v1alpha1.ReasonModelKeyRefused},
-		"it declares a key and has none":    {`,"auth":"apiKey"`, listed, nil, v1alpha1.ReasonModelKeyMissing},
+		"it declares a key and has none":    {`,"auth":"apiKey"`, listed, nil, v1alpha1.ReasonNoModelKey},
 		"it declares a login":               {`,"auth":"subscription"`, unlisted, missing(egresssocket.MissingValue), v1alpha1.ReasonSignInNeeded},
 		"another provider's key is missing": {"", listed, []egresssocket.Model{{Provider: "openai", Missing: egresssocket.MissingValue}}, v1alpha1.ReasonSignInNeeded},
 		"it has a key":                      {"", unlisted, []egresssocket.Model{{Provider: "anthropic", Secret: "g", Placeholder: "p"}}, ""},
@@ -192,8 +192,13 @@ func TestAccounts_SaysThatASignInMayBeNeeded_ACCT6(t *testing.T) {
 
 	a := accountNow(t, s, accounts.DefaultID)
 	assert.Equal(t, v1alpha1.SignInMayBeNeeded, a.SignIn)
-	assert.Equal(t, v1alpha1.LoginExpired, a.State)
-	assert.Equal(t, []string{"ada"}, a.WaitingBots)
+	assert.Equal(t, string(accounts.StateReady), a.State, "only a confirmed answer says that a login ended")
+	assert.Empty(t, a.WaitingBots, "the daemon asks the engine again, and the person nothing")
+	s.refreshFolderLogin(hostworkspace.ClaudeHarness)
+	loginState(t, s, v1alpha1.LoginLoggedIn)
+	_, err := s.GiveMessage("ada", "m", "hello", nil, nil)
+	require.NoError(t, err)
+	assert.Empty(t, reasonOf(t, s, "ada", "m"))
 }
 
 // refusedByGuard has the guard hold the account's login refused, as after it found ada could have changed it.
@@ -221,14 +226,17 @@ func TestAccounts_ABotThatMovedOnBeforeWaitsForNoSignIn_ACCT6(t *testing.T) {
 	for name, tt := range map[string]struct {
 		change func(t *testing.T, s *service, g *LoginGuard, e *loginEngine)
 		says   string
+		// waiting are the Bots that then wait for a sign-in, and reason what their messages say.
+		waiting []string
+		reason  string
 	}{
 		"refused": {func(t *testing.T, s *service, g *LoginGuard, e *loginEngine) {
 			e.set(func() { e.err = errors.New("the provider is not reached") })
 			refusedByGuard(t, s, g, accounts.DefaultID)
-		}, "needs a new sign-in"},
+		}, "needs a new sign-in", []string{"ada"}, v1alpha1.ReasonSignInNeeded},
 		"in doubt": {func(_ *testing.T, _ *service, g *LoginGuard, e *loginEngine) {
 			inDoubt(g, e, accounts.DefaultID, "ada")
-		}, mayNeedSignIn},
+		}, notConfirmed, nil, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := &loginEngine{}
@@ -253,20 +261,17 @@ func TestAccounts_ABotThatMovedOnBeforeWaitsForNoSignIn_ACCT6(t *testing.T) {
 			// Her workspace is asked for again: she may be what changed the first login, and waits there.
 			_, err = s.EngineAccount("ada")
 			require.ErrorIs(t, err, ErrAuthExhausted)
-			assert.Equal(t, []string{"ada"}, accountNow(t, s, accounts.DefaultID).WaitingBots)
+			assert.Equal(t, tt.waiting, accountNow(t, s, accounts.DefaultID).WaitingBots)
 			assert.Empty(t, accountNow(t, s, second).WaitingBots)
-			assert.Equal(t, v1alpha1.ReasonSignInNeeded, reasonOf(t, s, "ada", "m"))
+			assert.Equal(t, tt.reason, reasonOf(t, s, "ada", "m"))
 			assert.Contains(t, available(s), tt.says)
 		})
 	}
 }
 
 func TestMessage_ATaskThatRunsWaitsForNoSignInUntilItIsHeldAgain_MSG12(t *testing.T) {
-	e := &loginEngine{}
-	s, g := guardedPlace(t, e)
-	g.mu.Lock()
-	g.retry = 0
-	g.mu.Unlock()
+	const harness = hostworkspace.ClaudeHarness
+	s, g := guardedPlace(t, &loginEngine{})
 	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
 	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
 	_, err := s.EngineAccount("ada")
@@ -276,11 +281,11 @@ func TestMessage_ATaskThatRunsWaitsForNoSignInUntilItIsHeldAgain_MSG12(t *testin
 		require.NoError(t, err)
 	}
 	startTask(t, s, "ada", "runs")
-	inDoubt(g, e, accounts.DefaultID)
+	require.NoError(t, s.opts.Accounts.Expire(harness, accounts.DefaultID))
 	assert.Equal(t, v1alpha1.ReasonSignInNeeded, reasonOf(t, s, "ada", "runs"), "it is taken and not let run yet")
-	e.set(func() { e.err = nil })
+	require.NoError(t, s.opts.Accounts.Renewed(harness, accounts.DefaultID))
 	require.Equal(t, http.StatusOK, environmentOf(t, s).Code)
-	inDoubt(g, e, accounts.DefaultID, "ada")
+	require.NoError(t, s.opts.Accounts.Expire(harness, accounts.DefaultID))
 	assert.Empty(t, reasonOf(t, s, "ada", "runs"))
 	assert.Equal(t, v1alpha1.ReasonSignInNeeded, reasonOf(t, s, "ada", "next"))
 
@@ -400,5 +405,42 @@ func TestHandler_ServesTheLoginsNewsToTheOwnerAlone(t *testing.T) {
 			h.ServeHTTP(w, r)
 			assert.Equal(t, tt.code, w.Code, path)
 		}
+	}
+}
+
+// A place without login folders says why a message waits: nothing given is told from a value that is gone.
+func TestMessage_SaysWhyItWaitsAtAPlaceWithNoLogin_MSG12(t *testing.T) {
+	const key = `[{"provider":"anthropic","secret":"s","placeholder":"p"}]`
+	for name, tt := range map[string]struct{ provider, agent, models, want string }{
+		"it was given no key":                 {"host-sandbox", `"harness":"claude-code"`, "", v1alpha1.ReasonNoModelKey},
+		"it declares a key":                   {"host-sandbox", `"harness":"claude-code","auth":"apiKey"`, "", v1alpha1.ReasonNoModelKey},
+		"it declares a login":                 {"host-sandbox", `"harness":"claude-code","auth":"subscription"`, key, v1alpha1.ReasonNoModelKey},
+		"its key has no value":                {"host-sandbox", `"harness":"claude-code"`, `[{"provider":"anthropic","missing":"value"}]`, v1alpha1.ReasonModelKeyMissing},
+		"it has a key":                        {"host-sandbox", `"harness":"claude-code"`, key, ""},
+		"opencode, of a provider of keys":     {"host-sandbox", `"harness":"opencode","model":"anthropic/x"`, "", v1alpha1.ReasonNoModelKey},
+		"opencode, of a provider on the PC":   {"host-sandbox", `"harness":"opencode","model":"ollama/x"`, "", ""},
+		"opencode, of the model it chooses":   {"host-sandbox", `"harness":"opencode"`, "", ""},
+		"its workspace is another provider's": {"container", `"harness":"claude-code"`, "", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := loginFoldersPlace(t)
+			dir := t.TempDir()
+			require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+			require.NoError(t, egresssocket.MarkModelsListed(dir))
+			if tt.models != "" {
+				require.NoError(t, os.WriteFile(egresssocket.ModelsFile(dir, "ada"), []byte(tt.models), 0o600))
+			}
+			_, _, err := s.PutObject(v1alpha1.KindWorkspaceClass, "standard", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"WorkspaceClass",`+
+				`"metadata":{"name":"standard"},"spec":{"provider":"`+tt.provider+`","resources":{"cpu":"1","memory":"1Gi","disk":"1Gi"}}}`), Precondition{})
+			require.NoError(t, err)
+			_, _, err = s.PutObject(v1alpha1.KindBot, "ada", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"ada"},`+
+				`"spec":{"persona":{"role":"Helper"},"agent":{`+tt.agent+`},`+
+				`"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`), Precondition{})
+			require.NoError(t, err)
+			s.SetLoginless(&WorkspaceProvider{Name: "host-sandbox", EgressGateway: dir, Loginless: true})
+			_, err = s.GiveMessage("ada", "m", "hello", nil, nil)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, reasonOf(t, s, "ada", "m"))
+		})
 	}
 }

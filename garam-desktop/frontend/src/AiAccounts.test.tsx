@@ -506,6 +506,43 @@ test("a message keeps its state unless the sign-in line is shown", () => {
   expect(screen.queryByText("No answer yet.")).toBeNull();
 });
 
+test("a message that waits for a model key says so in one line", () => {
+  for (const [reason, line] of Object.entries({
+    modelKeysUnlisted: "Waiting: the keys can’t be read yet",
+    modelKeyMissing: "Waiting: the saved key can’t be found",
+    modelKeyRefused: "Waiting: this bot can’t use its key now",
+    noModelKey: "Waiting: this bot has no key yet",
+  })) {
+    const draw = (task: string) =>
+      render(
+        <Transcript
+          entries={
+            [
+              {
+                id: "1",
+                sender: "me",
+                recipient: "jin",
+                body: "hi",
+                task,
+                reason,
+              },
+            ] as never
+          }
+          left="jin"
+          names={(id) => id}
+          marks={new Map([["1", "queued" as const]])}
+        />,
+      );
+    draw("pending");
+    expect(screen.getByText(line)).toBeDefined();
+    expect(screen.queryByText("No answer yet.")).toBeNull();
+    cleanup();
+    draw("done");
+    expect(screen.queryByText(line)).toBeNull();
+    cleanup();
+  }
+});
+
 test("an engine that could not be read keeps its card, and can be tried again", async () => {
   let broken = true;
   await show(

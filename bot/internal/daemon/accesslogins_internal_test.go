@@ -258,3 +258,24 @@ func TestAccessServer_ABotWithNoLoginAndNoModelKeyWaitsUntilThePlaceHasOne(t *te
 		}
 	}
 }
+
+// opencode runs a model on the computer or a free one with no login and no key, so a Bot on one waits for
+// neither, whether the place has login folders or not.
+func TestAccessServer_OpencodeOnAModelThatNeedsNoLoginWaitsForNone(t *testing.T) {
+	for _, model := range []string{"ollama/x", "opencode/free", ""} {
+		for name, change := range map[string]func(p *WorkspaceProvider){
+			"with login folders": func(*WorkspaceProvider) {},
+			"with login folders, on a PC with no folder of its own": func(p *WorkspaceProvider) { delete(p.Logins.opts.Own, "opencode") },
+			"with none": func(p *WorkspaceProvider) { p.Logins, p.Loginless = nil, true },
+		} {
+			t.Run(model+" "+name, func(t *testing.T) {
+				s, place, svc := loginsAccess(t, newMovePlace(t), nil)
+				provider := s.providers["container"]
+				require.NoError(t, egresssocket.UnmarkModelsListed(provider.EgressGateway))
+				putAdaRuns(t, svc, "opencode", model)
+				change(provider)
+				accountOf(t, s, place, newKey(t))
+			})
+		}
+	}
+}

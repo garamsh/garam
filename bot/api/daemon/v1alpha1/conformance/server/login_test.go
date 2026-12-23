@@ -327,6 +327,9 @@ func loginsRefusedSignInFails(t *testing.T, harness string) {
 	ended := finishSession(t, harness, session, true)
 	assert.Equal(t, v1alpha1.SessionFailed, ended.State, "a sign-in the engine refuses fails the session (LOGIN-4, LOGIN-6, LOGIN-10)")
 	assert.NotEmpty(t, ended.Message, "a failed session says why (LOGIN-3)")
+	if session.TakesCode {
+		assert.Equal(t, v1alpha1.SessionCodeRefused, ended.Reason, "a code the engine refused is told from every other failure (LOGIN-3)")
+	}
 	assert.Equal(t, before.State, loginOf(t, harness).State, "a session that fails leaves the login as it was (LOGIN-4)")
 	retry := sendCode(t, harness, session.ID, "a-code")
 	assert.Equal(t, v1alpha1.ErrLoginNotWaiting, retry.code, "a failed session takes no second code (LOGIN-6)")

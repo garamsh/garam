@@ -18,6 +18,26 @@ import (
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
+// The failures of a sign-in that a client is told the reason of (LOGIN-3).
+var (
+	// ErrCodeRefused is an engine that said that the pasted code is none of its own.
+	ErrCodeRefused = errors.New("the engine did not take the code")
+	// ErrSignInTimedOut is an engine that neither finished its sign-in nor refused the code in time.
+	ErrSignInTimedOut = errors.New("the engine's sign-in was not finished in time")
+)
+
+// failureReason is the reason of a session that failed with err, empty for none a client acts on.
+func failureReason(err error) string {
+	switch {
+	case errors.Is(err, ErrCodeRefused):
+		return v1alpha1.SessionCodeRefused
+	case errors.Is(err, ErrSignInTimedOut):
+		return v1alpha1.SessionTimedOut
+	}
+
+	return ""
+}
+
 // LoginSignIn is one running sign-in (LOGIN-4): a run of the engine's own login command, whose
 // result the daemon never reads (bot ADR 0077, ADR 0097).
 type LoginSignIn interface {
@@ -132,6 +152,15 @@ func (s *service) updateSessionLocked(l *login, change func(*v1alpha1.LoginSessi
 
 // sessionIs says whether l's session is the one of id, whatever its transitions since. s.mu is held.
 func sessionIs(l *login, id string) bool { return l.Session != nil && l.Session.ID == id }
+
+// failSessionLocked ends l's running session as failed with err, which is display text that carries none
+// of the engine's output (LOGIN-7). s.mu is held.
+func (s *service) failSessionLocked(l *login, err error) {
+	if l.Session != nil {
+		s.updateSessionLocked(l, func(session *v1alpha1.LoginSession) { session.Reason = failureReason(err) })
+	}
+	s.endSessionLocked(l, v1alpha1.SessionFailed, err.Error())
+}
 
 // endSessionLocked ends l's running session in state, dropping its address and its run (LOGIN-8). The
 // run's end is waited for with s.mu free, since the end of a sign-in takes it: l.over is closed then.
@@ -331,8 +360,7 @@ func (s *service) startLogin(ctx context.Context, harness, account, bot string, 
 			return
 		}
 		if err != nil {
-			// A run's errors are display text that carries none of Claude Code's output (LOGIN-7).
-			s.endSessionLocked(l, v1alpha1.SessionFailed, err.Error())
+			s.failSessionLocked(l, err)
 			return
 		}
 		address := run.URL()
@@ -397,7 +425,7 @@ func (s *service) awaitDevice(l *login, id string, device LoginDeviceSignIn) {
 		return
 	}
 	if err != nil {
-		s.endSessionLocked(l, v1alpha1.SessionFailed, err.Error())
+		s.failSessionLocked(l, err)
 		return
 	}
 	s.endSessionLocked(l, v1alpha1.SessionSucceeded, "")
@@ -450,7 +478,7 @@ func (s *service) AnswerLoginCode(ctx context.Context, harness, id, code string)
 			return
 		}
 		if err != nil {
-			s.endSessionLocked(l, v1alpha1.SessionFailed, err.Error())
+			s.failSessionLocked(l, err)
 			return
 		}
 		s.endSessionLocked(l, v1alpha1.SessionSucceeded, "")

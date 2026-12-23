@@ -252,7 +252,10 @@ func (s *accessServer) loginAccount(c caller, t target) (string, error) {
 		}
 		if t.provider.Loginless {
 			c.place.LeaveEngineAccount(c.name)
-			return "", waiting(noLogin)
+			if needsLogin(c.bot.Harness, c.bot.Model) {
+				return "", waiting(noLogin)
+			}
+			return "", nil
 		}
 		if t.provider.Logins.OwnLogin(c.bot.Harness) {
 			return hostworkspace.DefaultAccount, nil

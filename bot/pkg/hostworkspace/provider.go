@@ -66,6 +66,9 @@ type Config struct {
 	// workspace: New refuses a Logins that holds or lies in one of them, and a workspace is refused a
 	// path of ClaudeAccounts.
 	LoginDir, ClaudeAccounts string
+	// Hidden are further folders of the host that no workspace is shown, there or not yet: New refuses a
+	// ReadOnly path that is, holds or lies in one.
+	Hidden []string
 	// Logins, where set, is the folder of the engine accounts' login folders, one for each account at
 	// <harness>/<account>, and turns the place to them (bot ADR 0109): a workspace sees its engine
 	// folder and HOME, its own alone, and the login folder of the account its LabelAccount label
@@ -243,7 +246,7 @@ func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) 
 // follows a link at its source.
 func (c Config) otherPrincipalsPath(path string) (string, bool) {
 	paths := []string{path, resolve(path)}
-	dirs := []string{c.StateDir, c.RuntimeDir, c.LoginDir, c.ClaudeAccounts, c.Logins, c.EgressGateway}
+	dirs := append([]string{c.StateDir, c.RuntimeDir, c.LoginDir, c.ClaudeAccounts, c.Logins, c.EgressGateway}, c.Hidden...)
 	for _, e := range c.Engines {
 		dirs = append(dirs, e.LoginDir)
 	}

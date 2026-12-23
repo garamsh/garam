@@ -213,6 +213,18 @@ func TestMessage_SaysThatItsBotsEngineGivesNoAnswerForLong_MSG12(t *testing.T) {
 		now := g.opts.Now()
 		g.unanswered[hostworkspace.ClaudeHarness+"/"+accounts.DefaultID] = missedAnswers{since: now.Add(-d), last: now}
 	}
+	askedFor := func(d time.Duration) {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		g.checks[hostworkspace.ClaudeHarness+"/"+accounts.DefaultID] = &loginCheck{began: g.opts.Now().Add(-d), done: make(chan struct{})}
+	}
+	askedFor(guardSlow - 10*time.Second)
+	assert.Empty(t, reasonOf(t, s, "ada", "m"), "the first question has not been answered yet")
+	askedFor(guardSlow)
+	assert.Equal(t, v1alpha1.ReasonEngineUnanswered, reasonOf(t, s, "ada", "m"), "nor for long, though none was missed")
+	g.mu.Lock()
+	delete(g.checks, hostworkspace.ClaudeHarness+"/"+accounts.DefaultID)
+	g.mu.Unlock()
 	missedFor(guardSlow - 10*time.Second)
 	assert.Empty(t, reasonOf(t, s, "ada", "m"), "it may answer any moment")
 	missedFor(guardSlow)

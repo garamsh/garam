@@ -515,3 +515,52 @@ echo "$answer"
 	require.NoError(t, err)
 	assert.Contains(t, out.String(), " 403 ")
 }
+
+// TestEngines_AStopThatWaitsLosesNoRenewal has a place end while an engine renews its login, once its
+// provider has taken the renewal token: waited for with Renewed, the login kept is the one renewed.
+func TestEngines_AStopThatWaitsLosesNoRenewal(t *testing.T) {
+	for _, harness := range []string{ClaudeHarness, "codex"} {
+		t.Run(harness, func(t *testing.T) {
+			t.Parallel()
+			e := realEngineOf(t, harness)
+			own := aProvider(t)
+			taken := make(chan struct{})
+			own.onRenew = sync.OnceFunc(func() {
+				close(taken)
+				time.Sleep(3 * time.Second)
+			})
+			p := e.aPlaceOf(t, harness, own)
+			raw, err := json.Marshal(e.expired)
+			require.NoError(t, err)
+			account := filepath.Join(p.cfg.Logins, harness, DefaultAccount)
+			writeFiles(t, account, map[string]string{e.file: string(raw)})
+			running(t, p, "one", engineSpec(harness, DefaultAccount))
+			now := time.Now()
+			p.Renewed(t.Context())
+			assert.Less(t, time.Since(now), time.Second, "nothing renews yet")
+			ended := make(chan struct{})
+			go func() {
+				defer close(ended)
+				_ = e.answers(t, p, "one") // the stop may cut it short
+			}()
+			<-taken
+			gone, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+			defer cancel()
+			p.Renewed(gone)
+			require.Error(t, gone.Err(), "the renewal is under way")
+			limit, cancel := context.WithTimeout(t.Context(), time.Minute)
+			defer cancel()
+			now = time.Now()
+			p.Renewed(limit)
+			t.Log("waited", time.Since(now))
+			require.NoError(t, limit.Err())
+			require.NoError(t, p.Close())
+			<-ended
+			left, err := os.ReadFile(filepath.Join(account, e.file))
+			require.NoError(t, err)
+			own.mu.Lock()
+			defer own.mu.Unlock()
+			assert.Contains(t, string(left), `"`+own.renewal+`"`)
+		})
+	}
+}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -327,9 +328,12 @@ func TestPersonsEngineFolders_AreHiddenBeforeAnEngineMakesThem(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(runtime) })
 	cfg.socketGroup, cfg.options.StateDir, cfg.sandbox.runtimeDir = 1000, t.TempDir(), runtime
-	cfg.options.Logger = slog.New(slog.DiscardHandler)
+	var log bytes.Buffer
+	cfg.options.Logger = slog.New(slog.NewTextHandler(&log, nil))
 	cfg.sandbox.readOnly = []string{filepath.Join(home, ".codex")}
 	needsHostSandbox(t, cfg)
-	_, _, err = linkHostSandbox(cfg, "pc")
-	assert.ErrorContains(t, err, ".codex", "a daemon that shares its socket and names no folder")
+	_, stop, err := linkHostSandbox(cfg, "pc")
+	require.NoError(t, err, "every Bot goes on without the path")
+	require.NoError(t, stop())
+	assert.Regexp(t, `level=ERROR .*\.codex`, log.String(), "a daemon that shares its socket and names no folder")
 }

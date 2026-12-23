@@ -79,6 +79,9 @@ type EngineCommand struct {
 	// *os.File, which the command holds itself.
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
+	// Left is called by SignIn alone, once the engine ended and left a login, which then waits for what
+	// goes on on the account's: a command that may be renewing it, and its workspaces' end.
+	Left func()
 	// Place is called by SignIn alone, once the new login may have the account's place: it calls put,
 	// which gives it the place, or answers why it may not have it. Nil calls put.
 	Place func(put func() error) error
@@ -242,6 +245,9 @@ func (p *Provider) ownMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error
 	s.binds = append(s.binds, "--bind", l.home, homePath)
 	if login != "" {
 		s.loginHosts = profile.Hosts
+		if profile.Account != nil {
+			s.renewsAt = profile.Account.RenewsAt
+		}
 	}
 	if profile.Login == "" {
 		return nil

@@ -24,9 +24,12 @@ const (
 	// ownerTimeout bounds one question of whose a login is. It leaves claudeOwnerScript all it waits for: a
 	// question that is cut short may lose the login it renews.
 	ownerTimeout = 150 * time.Second
-	// codeTimeout is how long an engine may take to take a pasted code and the place to put the login
-	// in its place. Claude Code asks again for a code it does not take, and does not end.
+	// codeTimeout is how long an engine may take to take a pasted code. Claude Code asks again for a code
+	// it does not take, and does not end.
 	codeTimeout = 90 * time.Second
+	// placeTimeout is how long the place may take to put the new login in its place: a question of whose
+	// the old one is goes on to its end, and then the account's workspaces end.
+	placeTimeout = ownerTimeout + 30*time.Second
 	// stopGrace is how long a workspace on a login that is not the account's gets to end.
 	stopGrace = 5 * time.Second
 )
@@ -407,8 +410,8 @@ func (e *Engines) SignIn(ctx context.Context, harness, account string, hooks dae
 	if err != nil {
 		return nil, errors.Join(err, hooks.Ended(false))
 	}
-	run := &engineSignIn{codes: codes, seen: make(chan struct{}), done: make(chan struct{})}
-	c := hostworkspace.EngineCommand{Harness: harness, Account: account, Stdin: in, Stdout: run, Stderr: run, Place: hooks.Place}
+	run := &engineSignIn{codes: codes, seen: make(chan struct{}), left: make(chan struct{}), done: make(chan struct{})}
+	c := hostworkspace.EngineCommand{Harness: harness, Account: account, Stdin: in, Stdout: run, Stderr: run, Place: hooks.Place, Left: func() { close(run.left) }}
 	device := harness != hostworkspace.ClaudeHarness
 	if device {
 		c.Args, c.Env = []string{"login", "--device-auth"}, map[string]string{}
@@ -424,7 +427,7 @@ func (e *Engines) SignIn(ctx context.Context, harness, account string, hooks dae
 	if e.Isolated != nil {
 		others = append(others, e.Isolated)
 	}
-	runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), v1alpha1.CodeWait+codeTimeout)
+	runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), v1alpha1.CodeWait+codeTimeout+placeTimeout)
 	run.cancel = cancel
 	go func() {
 		defer close(run.done)
@@ -472,8 +475,10 @@ type engineSignIn struct {
 	// code is what the user's code looks like, nil where the engine shows none.
 	code *regexp.Regexp
 	// again is what the engine says of a pasted code it does not take, nil where it takes none.
-	again      *regexp.Regexp
-	seen, done chan struct{}
+	again *regexp.Regexp
+	// seen is closed once the engine showed its address, left once it left a login, and done once that
+	// has the account's place or never will.
+	seen, left, done chan struct{}
 	// err is why no new login has the account's place, and endErr what went wrong after one had. They
 	// are set once done is closed.
 	err, endErr error
@@ -535,19 +540,16 @@ func (r *engineSignIn) Code(code string) error {
 		return errors.New("the engine's sign-in has ended")
 	}
 
-	return r.wait(codeTimeout)
+	return r.wait(codeTimeout, placeTimeout)
 }
 
-func (r *engineSignIn) wait(limit time.Duration) error {
-	timeout := time.NewTimer(limit)
-	defer timeout.Stop()
-	late := false
-	select {
-	case <-r.done:
-	case <-timeout.C:
+// wait waits for the engine to leave a login and then for the login to have the account's place, each
+// for as long as it may take.
+func (r *engineSignIn) wait(leaves, placed time.Duration) error {
+	late := !within(leaves, r.left, r.done) || !within(placed, r.done, nil)
+	if late {
 		// The new login may have taken the account's place meanwhile.
 		r.End()
-		late = true
 	}
 	r.mu.Lock()
 	refused := r.refused
@@ -563,6 +565,20 @@ func (r *engineSignIn) wait(limit time.Duration) error {
 	default:
 		return errors.New("the engine's sign-in did not complete")
 	}
+}
+
+// within reports whether either came within limit.
+func within(limit time.Duration, one, other <-chan struct{}) bool {
+	timeout := time.NewTimer(limit)
+	defer timeout.Stop()
+	select {
+	case <-one:
+	case <-other:
+	case <-timeout.C:
+		return false
+	}
+
+	return true
 }
 
 // End ends the run and waits for it, so that no login takes the account's place afterwards.
@@ -582,4 +598,4 @@ func (r *engineDeviceSignIn) UserCode() string {
 }
 
 // Wait waits for the person to finish the sign-in.
-func (r *engineDeviceSignIn) Wait(func()) error { return r.wait(v1alpha1.CodeWait) }
+func (r *engineDeviceSignIn) Wait(func()) error { return r.wait(v1alpha1.CodeWait, placeTimeout) }

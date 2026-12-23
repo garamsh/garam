@@ -103,7 +103,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 		}
 		rules := newEgressRules(spec.Egress, p.cfg.PublicNetwork)
 		rules.any = p.cfg.Unsandboxed
-		rules.login = sb.loginHosts
+		rules.login, rules.renewsAt, rules.renewals = sb.loginHosts, sb.renewsAt, &p.renewals
 		if bot := p.gatewayBot(spec); bot != "" {
 			trust, err := newGatewayTrust(l.egress, p.cfg.EgressGateway, bot, hostRoots(hostRootFiles))
 			if err != nil {

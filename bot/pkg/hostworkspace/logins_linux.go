@@ -344,6 +344,9 @@ func (p *Provider) SignIn(ctx context.Context, c EngineCommand, others ...*Provi
 	if !state.Present {
 		return 0, fmt.Errorf("the %s sign-in ended and left no login", c.Harness)
 	}
+	if c.Left != nil {
+		c.Left()
+	}
 	// No workspace of the account starts between the stop and the change.
 	providers := append([]*Provider{p}, others...)
 	for _, each := range providers {
@@ -476,7 +479,7 @@ func (p *Provider) runEngineOn(ctx context.Context, c EngineCommand, dir string,
 	if err != nil {
 		return 0, err
 	}
-	rules := egressRules{login: hosts}
+	rules := egressRules{login: hosts, renewsAt: Profiles[c.Harness].Account.RenewsAt, renewals: &p.renewals}
 	egress, err := startEgress(filepath.Join(spec.egressDir, egressSocketName), rules, p.log.With("engine", c.Harness), p.network)
 	if err != nil {
 		return 0, fmt.Errorf("the egress proxy: %w", err)

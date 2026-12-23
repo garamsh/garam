@@ -37,6 +37,10 @@ type egressRules struct {
 	// at a public address that is not the host's own whatever else the rules say, and its stream is
 	// tunnelled unopened (bot ADR 0099 decision 5).
 	login []string
+	// renewsAt, where set, is the one of login where the engine renews its login, and renewals has each
+	// connection to it.
+	renewsAt string
+	renewals *renewals
 	// gateway, where set, is the Bot's way through the PC's egress gateway: a destination it serves
 	// for the Bot goes through the Bot's proxy socket rather than straight out.
 	gateway *gatewayRoute
@@ -214,6 +218,15 @@ func (e *egressProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // connect opens a tunnel to the request's host:port, when the rules allow it.
 func (e *egressProxy) connect(w http.ResponseWriter, r *http.Request) {
+	var renews *renewal
+	if host, _, err := net.SplitHostPort(r.Host); err == nil && e.rules.renewsAt != "" && hostIn([]string{e.rules.renewsAt}, host) {
+		renews = e.rules.renewals.begin()
+		defer func() {
+			if renews != nil {
+				renews.may(0)
+			}
+		}()
+	}
 	upstream, err := e.dial(r.Context(), "tcp", r.Host)
 	if err != nil {
 		e.refuse(w, r, err)
@@ -236,13 +249,21 @@ func (e *egressProxy) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e.tunnels.Add(1)
+	sent := io.Writer(upstream)
+	one := renews
+	if renews != nil {
+		sent, renews = renews.sends(upstream), nil
+	}
 	go func() {
+		if one != nil {
+			defer one.may(renewalWrites)
+		}
 		defer e.tunnels.Done()
 		defer client.Close()
 		defer upstream.Close()
 		done := make(chan struct{})
 		go func() {
-			_, _ = io.Copy(upstream, buffered)
+			_, _ = io.Copy(sent, buffered)
 			closeWrite(upstream)
 			close(done)
 		}()

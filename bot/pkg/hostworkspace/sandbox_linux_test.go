@@ -2,13 +2,16 @@ package hostworkspace
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -542,9 +545,10 @@ func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 	}
 }
 
-// TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders holds that an operator cannot bind the state,
-// the runtime, the accounts or the person's own engine folders, or a folder holding or inside one, or a link that leads to one,
-// into every workspace.
+// TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders holds that an operator cannot bind a folder of
+// the place's own, or a folder holding or inside one, or a link that leads to one, into every workspace,
+// and that a path of which that is true of an engine folder of the person's is left out and logged, while
+// the place and its other read-only paths go on.
 func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 	requireSandbox(t)
 	base := testConfig(t)
@@ -575,31 +579,16 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 		return path
 	}
 	for name, path := range map[string]string{
-		"a hidden folder not yet there": later,
-		"holding it before it is there": filepath.Dir(later),
-		"the state folder":              base.StateDir,
-		"inside the state folder":       filepath.Join(base.StateDir, base.Place, "alpha"),
-		"holding the state":             filepath.Dir(base.StateDir),
-		"the runtime folder":            base.RuntimeDir,
-		"the accounts folder":           base.ClaudeAccounts,
-		"a link to the state folder":    link("state", base.StateDir),
-		"a link to the accounts folder": link("accounts", base.ClaudeAccounts),
-		"below a link to the state":     filepath.Join(link("up", base.StateDir), "later"),
-		"the egress gateway's folder":   base.EgressGateway,
-		"its sockets":                   egresssocket.Sockets(base.EgressGateway),
-		"holding the egress gateway":    filepath.Dir(filepath.Dir(base.EgressGateway)),
-		"a link to the egress gateway":  link("egress", base.EgressGateway),
-		"the person's Claude folder":    base.LoginDir,
-		"where a link has it":           filepath.Join(dotfiles, "claude"),
-		"holding where a link has it":   dotfiles,
-		"inside it":                     filepath.Join(base.LoginDir, "projects"),
-		"the person's Codex folder":     codex,
-		"a file in it":                  filepath.Join(codex, "auth.json"),
-		"a link to it":                  link("codex", codex),
-		"the person's opencode folder":  base.Engines["opencode"].LoginDir,
-		"holding it, not yet there":     filepath.Join(home, ".local", "share"),
-		"the person's home":             home,
-		"a link to the person's home":   link("home", home),
+		"the state folder":             base.StateDir,
+		"inside the state folder":      filepath.Join(base.StateDir, base.Place, "alpha"),
+		"holding the state":            filepath.Dir(base.StateDir),
+		"the runtime folder":           base.RuntimeDir,
+		"a link to the state folder":   link("state", base.StateDir),
+		"below a link to the state":    filepath.Join(link("up", base.StateDir), "later"),
+		"the egress gateway's folder":  base.EgressGateway,
+		"its sockets":                  egresssocket.Sockets(base.EgressGateway),
+		"holding the egress gateway":   filepath.Dir(filepath.Dir(base.EgressGateway)),
+		"a link to the egress gateway": link("egress", base.EgressGateway),
 	} {
 		cfg := base
 		cfg.ReadOnly = []string{path}
@@ -612,12 +601,38 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 	if err := os.MkdirAll(beside, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	base.ReadOnly = []string{beside}
-	p, err := New(base)
-	if err != nil {
-		t.Fatalf("control: a folder beside them: %v", err)
+	for name, path := range map[string]string{
+		"a hidden folder not yet there": later,
+		"holding it before it is there": filepath.Dir(later),
+		"the accounts folder":           base.ClaudeAccounts,
+		"a link to the accounts folder": link("accounts", base.ClaudeAccounts),
+		"the person's Claude folder":    base.LoginDir,
+		"where a link has it":           filepath.Join(dotfiles, "claude"),
+		"holding where a link has it":   dotfiles,
+		"inside it":                     filepath.Join(base.LoginDir, "projects"),
+		"the person's Codex folder":     codex,
+		"a file in it":                  filepath.Join(codex, "auth.json"),
+		"a link to it":                  link("codex", codex),
+		"the person's opencode folder":  base.Engines["opencode"].LoginDir,
+		"holding it, not yet there":     filepath.Join(home, ".local", "share"),
+		"the person's home":             home,
+		"a link to the person's home":   link("home", home),
+	} {
+		cfg, log := base, &bytes.Buffer{}
+		cfg.ReadOnly = []string{path, beside}
+		cfg.Logger = slog.New(slog.NewTextHandler(log, nil))
+		p, err := New(cfg)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !slices.Equal(p.cfg.ReadOnly, []string{beside}) {
+			t.Errorf("%s: the workspaces are shown %v", name, p.cfg.ReadOnly)
+		}
+		if !strings.Contains(log.String(), "level=ERROR") || !strings.Contains(log.String(), path) {
+			t.Errorf("%s: logged %q", name, log)
+		}
+		_ = p.Close()
 	}
-	_ = p.Close()
 }
 
 // TestNew_RefusesAnEgressGatewayEveryWorkspaceSees holds that the egress gateway's folder cannot lie

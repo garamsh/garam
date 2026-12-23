@@ -343,7 +343,11 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
-	defer func() { _ = closeProvider() }()
+	ctx, renewed := afterRenewals(ctx, workspaces, cfg.options.Logger)
+	defer func() {
+		renewed()
+		_ = closeProvider()
+	}()
 	svc.SetAccountSwitchers(switchersOf(workspaces))
 	for _, p := range workspaces {
 		if p.Guard != nil {
@@ -414,6 +418,39 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	go admission.Run(ctx)
 	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
 		daemon.WithMemory(daemon.NewMemory(svc, workspaces)), daemon.WithScreens(screens)))
+}
+
+// stopRenewals is how long a stop waits for a login that is being renewed: an engine gives a renewal up
+// after half a minute. The unit's TimeoutStopSec= leaves room for both waits and what is ended between.
+const stopRenewals = 40 * time.Second
+
+// afterRenewals is ctx for what the daemon runs: it ends once ctx did and no engine is renewing its login,
+// since an engine ended meanwhile loses it. The function waits so again: what ctx ended took a while.
+func afterRenewals(ctx context.Context, workspaces []daemon.WorkspaceProvider, log *slog.Logger) (context.Context, func()) {
+	renewed := func() {
+		limit, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopRenewals)
+		defer cancel()
+		began := time.Now()
+		for _, w := range workspaces {
+			for _, p := range []any{w.Provider, w.Isolated} {
+				if r, ok := p.(interface{ Renewed(context.Context) }); ok {
+					r.Renewed(limit)
+				}
+			}
+		}
+		if limit.Err() != nil {
+			log.Warn("the daemon stops while an engine may be renewing its login")
+		} else if waited := time.Since(began); waited > time.Second {
+			log.Info("the daemon stops after an engine renewed its login", "waited", waited)
+		}
+	}
+	runs, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	context.AfterFunc(ctx, func() {
+		renewed()
+		cancel()
+	})
+
+	return runs, renewed
 }
 
 // switchersOf is each linked provider that seeds a running workspace from another engine account, the

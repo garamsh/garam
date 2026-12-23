@@ -18,6 +18,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -180,4 +182,31 @@ func TestRunDaemon_KeepsLoginFoldersAsTheInstalledUnitStartsIt(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, body)
 	assert.Contains(t, body, `"id":"default"`)
 	assert.DirExists(t, filepath.Join(root, "state", "garam-bot", "accounts"))
+}
+
+// renewing is a workspace provider an engine of which renews its login until done is closed.
+type renewing struct {
+	workspace.Provider
+	done chan struct{}
+}
+
+func (r renewing) Renewed(ctx context.Context) {
+	select {
+	case <-r.done:
+	case <-ctx.Done():
+	}
+}
+
+func TestAfterRenewals_RunsOnUntilNoEngineRenewsItsLogin(t *testing.T) {
+	provider, isolated := renewing{done: make(chan struct{})}, renewing{done: make(chan struct{})}
+	signalled, signal := context.WithCancel(t.Context())
+	ctx, renewed := afterRenewals(signalled, []daemon.WorkspaceProvider{{Provider: provider, Isolated: isolated}, {}}, slog.New(slog.DiscardHandler))
+	signal()
+	ends := func() bool { return ctx.Err() != nil }
+	require.Never(t, ends, 50*time.Millisecond, 5*time.Millisecond)
+	close(provider.done)
+	require.Never(t, ends, 50*time.Millisecond, 5*time.Millisecond, "the workspaces with no network of the place's are asked too")
+	close(isolated.done)
+	require.Eventually(t, ends, 5*time.Second, time.Millisecond)
+	renewed()
 }

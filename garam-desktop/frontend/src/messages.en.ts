@@ -109,6 +109,7 @@ export const en = {
   "transcript.keyNotUsable": "Waiting: this bot can’t use its key now",
   "transcript.noKey": "Waiting: this bot has no key yet",
   "transcript.engineUnanswered": "The AI is not answering. Checking again",
+  "transcript.movedTo": "Switched to {account}",
   "transcript.usageLimit": "Usage limit reached. Waiting for it to end",
   "transcript.usageLimitUntil": "Usage limit reached. Goes on: {time}",
   "claude.invalid": "The code is not one line of text. Check it and try again.",

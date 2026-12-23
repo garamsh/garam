@@ -740,6 +740,11 @@ where its engine has more than one. A bot whose own list
 the row says so and offers to follow the account in use, which empties
 the list after the bot's current task.
 
+The first message a bot handles on another account after a limit, and
+the first one back, say so in one line under them (interface 12's
+MSG-13, release 0.35.0). The hub keeps the account's name with the
+message's task. A switch the person made is not said.
+
 A card of an engine with no login holds only "Sign in". Elsewhere "+"
 adds a further account of Claude Code (the session's account `new`,
 ACCT-5, release 0.11.0), and a row's menu, which a right click opens

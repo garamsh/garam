@@ -111,7 +111,29 @@ func (s *service) Message(name, id string) (v1alpha1.Message, error) {
 	if bot, ok := s.botLocked(name); ok && record.Outcome == "" && !s.runsLocked(records, name, id) {
 		m.Reason = s.waitReasonLocked(bot)
 	}
+	m.MovedTo = s.movedToLocked(name, record.MovedTo)
 	return m, nil
+}
+
+// movedToLocked is the name of the account a message moved to, empty where there is none or the place holds
+// it no longer. s.mu is held.
+func (s *service) movedToLocked(name, account string) string {
+	decl, ok := s.botLocked(name)
+	if account == "" || !ok {
+		return ""
+	}
+	list, err := s.opts.Accounts.List(decl.Spec.Agent.Harness)
+	if err != nil {
+		s.log.Warn("the account a message moved to was not named", "bot", name, "error", err)
+		return ""
+	}
+	for _, a := range list {
+		if a.ID == account {
+			return a.Label
+		}
+	}
+
+	return ""
 }
 
 // runsLocked reports whether the task of the Bot's message runs now: it is the one in hand, the guard let

@@ -51,9 +51,11 @@ export const accountName = (
   account: Pick<EngineAccount, "id" | "label">,
   t: (word: Word) => string,
 ) =>
-  account.id === "default" && account.label === UNNAMED
-    ? t("aiAccounts.ofPc")
-    : account.label;
+  account.id === "default" ? accountLabel(account.label, t) : account.label;
+
+// An account the daemon names by its label alone.
+export const accountLabel = (label: string, t: (word: Word) => string) =>
+  label === UNNAMED ? t("aiAccounts.ofPc") : label;
 
 // An account as the screen draws it. A window a later daemon adds has
 // no name here, so its limit is not drawn.

@@ -85,6 +85,11 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 			return nil, err
 		}
 	}
+	if result.MovedTo != "" && result.MovedTo != task.MovedTo {
+		if err := s.repository.Moved(ctx, id, result.MovedTo); err != nil {
+			return nil, err
+		}
+	}
 	if !result.Ended {
 		if result.Reason == task.Reason {
 			return nil, nil

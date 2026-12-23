@@ -588,6 +588,34 @@ test("a message that waits for a usage limit says when it goes on, with the day 
   ).toBeDefined();
 });
 
+test("the message a bot went on to another account with says so in one line", () => {
+  const draw = (movedTo?: string, task = "done") =>
+    render(
+      <Transcript
+        entries={
+          [
+            {
+              id: "1",
+              sender: "me",
+              recipient: "jin",
+              body: "hi",
+              task,
+              movedTo,
+            },
+          ] as never
+        }
+        left="jin"
+        names={(id) => id}
+      />,
+    );
+
+  draw("team@example.com");
+  expect(screen.getByText("Switched to team@example.com")).toBeDefined();
+  cleanup();
+  draw();
+  expect(screen.queryByText(/Switched to/)).toBeNull();
+});
+
 test("a message that waits for a model key or its engine says so in one line", () => {
   for (const [reason, line] of Object.entries({
     modelKeysUnlisted: "Waiting: the keys can’t be read yet",

@@ -2,6 +2,8 @@ package daemon
 
 import (
 	"errors"
+	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -10,6 +12,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -103,4 +106,64 @@ func TestSetAccountAuto_ALimitMovesABotAndItsEndBringsItBack_ACCT11(t *testing.T
 	account, err := s.EngineAccount("mira")
 	require.NoError(t, err)
 	assert.Equal(t, accounts.DefaultID, account.ID)
+}
+
+func TestMessage_NamesTheAccountTheBotWentOnToByItselfOnce_MSG13(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	s, _, _, second := twoAccounts(t)
+	var clock atomic.Int64
+	clock.Store(time.Now().UnixNano())
+	now := func() time.Time { return time.Unix(0, clock.Load()) }
+	s.opts.Now = now
+	s.opts.Accounts = accounts.Open(now).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
+	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.SetAccountLabel(harness, second, "team"))
+	list, err := s.Accounts(harness)
+	require.NoError(t, err)
+	home := list[0].Label
+	records := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), "ada"))
+	// run has the message run as the task, which is another where the message runs again.
+	run := func(id, task string) {
+		t.Helper()
+		_, err := s.EngineAccount("ada")
+		require.NoError(t, err)
+		require.NoError(t, s.ReportTask("instance-1", "ada", task, hosting.Task{Summary: "review", Message: id}))
+		require.Eventually(t, func() bool { return s.LoginWaits(t.Context(), "ada") == "" }, 5*time.Second, time.Millisecond)
+	}
+	movedTo := func(id string) string {
+		t.Helper()
+		m, err := s.Message("ada", id)
+		require.NoError(t, err)
+		return m.MovedTo
+	}
+	gives := func(id string) string {
+		t.Helper()
+		require.NoError(t, records.Create(id, now()))
+		run(id, "t-"+id)
+		require.NoError(t, s.ReportTask("instance-1", "ada", "t-"+id, hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: id}))
+		return movedTo(id)
+	}
+
+	assert.Empty(t, gives("m1"))
+	require.NoError(t, records.Create("m2", now()))
+	run("m2", "t-m2")
+	askTask(t, s, "ada", "m2", "You've hit your usage limit. Try again in 2 hours.")
+	require.Eventually(t, func() bool {
+		record, err := records.Get("m2")
+		require.NoError(t, err)
+		return record.Retry == bot.RetryRun
+	}, 5*time.Second, time.Millisecond)
+	assert.Empty(t, movedTo("m2"), "it has not run there yet")
+	run("m2", "again")
+	assert.Equal(t, "team", movedTo("m2"), "the message that met the limit ran again there")
+	require.NoError(t, s.ReportTask("instance-1", "ada", "again", hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: "m2"}))
+	assert.Empty(t, gives("m3"), "it is said once")
+
+	clock.Add(int64(2*time.Hour + time.Minute))
+	assert.Equal(t, home, gives("m4"), "and once on the way back")
+	assert.Empty(t, gives("m5"))
+
+	require.NoError(t, s.UseAccount(harness, second))
+	assert.Empty(t, gives("m6"), "a move the person made is not said")
+	assert.Equal(t, "team", movedTo("m2"))
 }

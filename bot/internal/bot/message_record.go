@@ -32,6 +32,8 @@ type MessageRecord struct {
 	Taken     bool       `json:"taken,omitempty"`
 	// LoginEnded is set where the end of its engine's login cut the task short after it called a tool.
 	LoginEnded bool `json:"loginEnded,omitempty"`
+	// MovedTo is the engine account the Bot had gone on to by itself when the message's task ran (MSG-13).
+	MovedTo string `json:"movedTo,omitempty"`
 
 	// Retry, Said and Tried are the host's and the daemon's exchange over a task that failed where it may
 	// run again on another engine account (ADR 0072), and no client's. Retry is RetryAsked while the host
@@ -182,10 +184,42 @@ const (
 	// loginStoppedFile is there from when the daemon stops the Bot's workspace over its engine's login
 	// until the host has dealt with the run that was cut short. The daemon alone makes it.
 	loginStoppedFile = ".login-stopped"
+	// ranOnFile holds the engine account the Bot's last message ran on. The daemon alone writes it.
+	ranOnFile = ".ran-on"
 )
 
 // Acted records that the task of id called a tool, so that a later host knows it too.
 func (r *MessageRecords) Acted(id string) error { return r.note(actedFile, id) }
+
+// RunsOn records that the task of id is about to run on the engine account, where home is the one the Bot
+// would run on if no usage limit were reached. Where the Bot's last message ran on another and home is the
+// same, the Bot moved by itself, and the record says where to. The host is waiting to hear whether the task
+// runs, so it writes no record meanwhile. An id with no record is left without one.
+func (r *MessageRecords) RunsOn(id, account, home string) error {
+	record, err := r.Get(id)
+	if errors.Is(err, ErrNoMessage) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	now := account + "\n" + home
+	last, err := os.ReadFile(filepath.Join(r.dir, ranOnFile))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read what the last message ran on: %w", err)
+	}
+	if string(last) == now {
+		return nil
+	}
+	if ran, of, ok := strings.Cut(string(last), "\n"); ok && of == home && ran != account && record.Outcome == "" {
+		record.MovedTo = account
+		if err := r.replace(record); err != nil {
+			return fmt.Errorf("keep the account the message %s moved to: %w", id, err)
+		}
+	}
+
+	return r.note(ranOnFile, now)
+}
 
 // LoginStops records that the Bot's workspace is about to be stopped over its engine's login.
 func (r *MessageRecords) LoginStops() error { return r.note(loginStoppedFile, "") }

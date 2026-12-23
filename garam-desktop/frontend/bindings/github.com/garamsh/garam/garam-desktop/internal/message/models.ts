@@ -134,6 +134,13 @@ export interface Entry {
      * reader takes one it does not know for none.
      */
     "reason"?: string;
+
+    /**
+     * MovedTo is the engine account the bot went on to by itself at a
+     * usage limit or its end, first with this message, and empty where
+     * it did not.
+     */
+    "movedTo"?: string;
 }
 
 /**

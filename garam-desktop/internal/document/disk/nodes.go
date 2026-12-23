@@ -216,16 +216,16 @@ func (s *Store) roomAt(sc *document.Schedule) error {
 }
 
 // refit keeps, in each child of the drawer at p, the values the
-// drawer's properties still hold: a property of that ID and kind, and a
-// select's option that is still there.
+// drawer's properties and the child's own still hold: a property of that
+// ID and kind, and a select's option that is still there.
 func (s *Store) refit(p string) error {
 	id, ok := s.idAt(p)
 	if !ok {
 		return nil
 	}
-	defs := cowork.Definitions(s.sheetOf(id))
 	for _, kid := range s.childIDs(id) {
 		child := s.pages[kid]
+		defs := cowork.PageDefinitions(s.sheetOf(id), child.Sheet)
 		kept := map[cowork.PropertyID]json.RawMessage{}
 		for pid, v := range child.Properties {
 			if def, ok := defs[pid]; ok {

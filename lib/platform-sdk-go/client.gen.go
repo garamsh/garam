@@ -5187,7 +5187,7 @@ type CoworkPage struct {
 	// Shared Whether the page itself is shared with anyone but the caller, a person, a bot or a team. Absent where it is not.
 	Shared *bool `json:"shared,omitempty"`
 
-	// Sheet What a page says of its children (ADR-0356 decision 2).
+	// Sheet What a page says of its children (ADR-0356 decision 2), and the properties it has of its own (ADR-0409).
 	Sheet CoworkSheet `json:"sheet"`
 
 	// Size The bytes it keeps, its file included, its versions not.
@@ -5458,7 +5458,7 @@ type CoworkPageVersion struct {
 	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377).
 	Properties CoworkPropertyValues `json:"properties"`
 
-	// Sheet What a page says of its children (ADR-0356 decision 2).
+	// Sheet What a page says of its children (ADR-0356 decision 2), and the properties it has of its own (ADR-0409).
 	Sheet   *CoworkSheet `json:"sheet,omitempty"`
 	Title   string       `json:"title"`
 	Version int          `json:"version"`
@@ -5873,11 +5873,14 @@ type CoworkSharing struct {
 	Shares     []CoworkShare     `json:"shares"`
 }
 
-// CoworkSheet What a page says of its children (ADR-0356 decision 2).
+// CoworkSheet What a page says of its children (ADR-0356 decision 2), and the properties it has of its own (ADR-0409).
 type CoworkSheet struct {
 	// Drawer Marks the page a drawer, which a page at the top is drawn as (ADR-0388). A sheet written without the field leaves the mark as it is; `false` clears it.
-	Drawer     *bool                      `json:"drawer,omitempty"`
-	Properties []CoworkPropertyDefinition `json:"properties"`
+	Drawer *bool `json:"drawer,omitempty"`
+
+	// OwnProperties The properties this page alone has, which its children do not. A sheet written without the field keeps them; an empty list takes them away. A page's sheet is always answered with the list, empty where it has none, and a screen offers a page at the top a property only where the answer carries it (ADR-0409).
+	OwnProperties *[]CoworkPropertyDefinition `json:"ownProperties,omitempty"`
+	Properties    []CoworkPropertyDefinition  `json:"properties"`
 
 	// Template The body a new child starts with.
 	Template *string          `json:"template,omitempty"`
@@ -5886,7 +5889,7 @@ type CoworkSheet struct {
 
 // CoworkSheetChange defines model for CoworkSheetChange.
 type CoworkSheetChange struct {
-	// Sheet What a page says of its children (ADR-0356 decision 2).
+	// Sheet What a page says of its children (ADR-0356 decision 2), and the properties it has of its own (ADR-0409).
 	Sheet CoworkSheet `json:"sheet"`
 
 	// Version The version the sheet was written over.
@@ -12615,7 +12618,7 @@ type ClientInterface interface {
 
 	// SetCoworkPagePropertiesWithBody Set or clear some of a page's values. Requires `iam:document.write`.
 	//
-	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property, one the page's parent defines or one of the page's own, and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12624,7 +12627,7 @@ type ClientInterface interface {
 
 	// SetCoworkPageProperties Set or clear some of a page's values. Requires `iam:document.write`.
 	//
-	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property, one the page's parent defines or one of the page's own, and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12726,7 +12729,7 @@ type ClientInterface interface {
 
 	// ChangeCoworkPageSheetWithBody Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
-	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is. Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12735,7 +12738,7 @@ type ClientInterface interface {
 
 	// ChangeCoworkPageSheet Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
-	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is. Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -19456,7 +19459,7 @@ func (c *Client) MoveCoworkPage(ctx context.Context, org Org, coworkPageID Cowor
 
 // SetCoworkPagePropertiesWithBody Set or clear some of a page's values. Requires `iam:document.write`.
 //
-// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property, one the page's parent defines or one of the page's own, and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 //
 // Takes any type of body and a specified content type.
 //
@@ -19475,7 +19478,7 @@ func (c *Client) SetCoworkPagePropertiesWithBody(ctx context.Context, org Org, c
 
 // SetCoworkPageProperties Set or clear some of a page's values. Requires `iam:document.write`.
 //
-// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property, one the page's parent defines or one of the page's own, and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -19697,7 +19700,7 @@ func (c *Client) AddCoworkPageActionItem(ctx context.Context, org Org, coworkPag
 
 // ChangeCoworkPageSheetWithBody Replace the sheet a page's children follow. Requires `iam:document.write`.
 //
-// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is. Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
 //
 // Takes any type of body and a specified content type.
 //
@@ -19716,7 +19719,7 @@ func (c *Client) ChangeCoworkPageSheetWithBody(ctx context.Context, org Org, cow
 
 // ChangeCoworkPageSheet Replace the sheet a page's children follow. Requires `iam:document.write`.
 //
-// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is. Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -46712,7 +46715,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetCoworkPagePropertiesWithBodyWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
 	//
-	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property, one the page's parent defines or one of the page's own, and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -46721,7 +46724,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetCoworkPagePropertiesWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
 	//
-	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+	// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property, one the page's parent defines or one of the page's own, and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -46829,7 +46832,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeCoworkPageSheetWithBodyWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
-	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is. Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -46838,7 +46841,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeCoworkPageSheetWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
-	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is. Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+	// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -80687,7 +80690,7 @@ func (c *ClientWithResponses) MoveCoworkPageWithResponse(ctx context.Context, or
 
 // SetCoworkPagePropertiesWithBodyWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
 //
-// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property, one the page's parent defines or one of the page's own, and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -80702,7 +80705,7 @@ func (c *ClientWithResponses) SetCoworkPagePropertiesWithBodyWithResponse(ctx co
 
 // SetCoworkPagePropertiesWithResponse Set or clear some of a page's values. Requires `iam:document.write`.
 //
-// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+// Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property, one the page's parent defines or one of the page's own, and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -80882,7 +80885,7 @@ func (c *ClientWithResponses) AddCoworkPageActionItemWithResponse(ctx context.Co
 
 // ChangeCoworkPageSheetWithBodyWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
 //
-// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is. Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -80897,7 +80900,7 @@ func (c *ClientWithResponses) ChangeCoworkPageSheetWithBodyWithResponse(ctx cont
 
 // ChangeCoworkPageSheetWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
 //
-// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is. Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+// Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

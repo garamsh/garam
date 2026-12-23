@@ -315,6 +315,15 @@ function Row({ row }: { row: MenuRow }) {
   // gives way to that one, and what folds it or starts a chat shows on
   // approach where there is a pointer to approach with.
   const quiet = out && row.key === "chat";
+  // The arrow lies over the row's end. A folded row with nothing beside
+  // it gives it no room, so its count and unread mark, which give way to
+  // the arrow, end where every other row's do. Where nothing can hover
+  // the arrow is always shown, and every row gives it room.
+  const room = !!row.nests && (out || !!action);
+  const giveWay =
+    row.nests && !room
+      ? "group-focus-within/row:opacity-0 group-hover/row:opacity-0 touch:opacity-100!"
+      : undefined;
   return (
     <li className={cn("group/row", row.held && "invisible")}>
       <div className="relative" onContextMenu={openMore}>
@@ -325,7 +334,7 @@ function Row({ row }: { row: MenuRow }) {
           aria-current={row.current ? "page" : undefined}
           aria-expanded={list?.fold ? out : undefined}
           className={cn(
-            "flex h-8.5 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-150 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.99] has-data-[pending=true]:bg-sidebar-accent max-md:h-11",
+            "relative flex h-8.5 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-150 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring active:scale-[0.99] has-data-[pending=true]:bg-sidebar-accent max-md:h-11",
             row.current &&
               !row.nests &&
               "bg-sidebar-accent font-semibold text-sidebar-accent-foreground",
@@ -335,7 +344,7 @@ function Row({ row }: { row: MenuRow }) {
             row.current && row.nests && "bg-sidebar-accent/60",
             row.current &&
               quiet &&
-              "group-has-[[data-list]_[aria-current]]/row:bg-transparent",
+              "group-has-[[data-list]_[aria-current]]/row:not-hover:not-has-data-[pending=true]:bg-transparent",
           )}
         >
           <Icon
@@ -350,14 +359,19 @@ function Row({ row }: { row: MenuRow }) {
             <>
               <span
                 aria-hidden
-                className="text-xs font-normal text-muted-foreground tabular-nums"
+                className={cn(
+                  "text-xs font-normal text-muted-foreground tabular-nums",
+                  giveWay,
+                )}
               >
                 {count.text}
               </span>
               <span className="sr-only">{count.label}</span>
             </>
           )}
-          {row.unread && !out && <UnreadDot label={row.unread} />}
+          {row.unread && !out && (
+            <UnreadDot label={row.unread} className={giveWay} />
+          )}
           {action && (
             <span
               aria-hidden
@@ -366,18 +380,18 @@ function Row({ row }: { row: MenuRow }) {
               }
             />
           )}
+          <span
+            aria-hidden
+            data-room
+            className={cn("size-4 shrink-0", !room && "hidden touch:block")}
+          />
           {row.nests && (
             <ChevronRightIcon
               aria-hidden
               className={cn(
-                "size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,rotate] duration-200 ease-out group-focus-within/row:opacity-100 group-hover/row:opacity-100 motion-reduce:transition-none",
+                "absolute right-2.5 size-4 text-muted-foreground opacity-0 transition-[opacity,rotate] duration-200 ease-out group-focus-within/row:opacity-100 group-hover/row:opacity-100 touch:opacity-100 motion-reduce:transition-none",
                 out && "rotate-90",
                 out && !quiet && "opacity-100",
-                // Folded with nothing beside it, it takes no room until
-                // it shows, so a row's mark ends where a count does.
-                !out &&
-                  !action &&
-                  "hidden group-focus-within/row:block group-hover/row:block",
               )}
             />
           )}

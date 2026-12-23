@@ -16,10 +16,10 @@ const LIST_FACES = 5;
 const OPEN_ALL = 20;
 // The indent of each level, as far as the list draws one.
 const INDENT = ["", "pl-6", "pl-12", "pl-18", "pl-24"];
-// A phone has no column for who receives the team's mail, and there the
-// members give up width first, so a team keeps its name.
+// A narrow list has no column for who receives the team's mail, and in
+// the narrowest the members give up width first: a team keeps its name.
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_minmax(0,9.5rem)_auto] items-center gap-4 px-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)_minmax(0,16.5rem)_auto]";
+  "grid grid-cols-[minmax(0,1fr)_minmax(0,9.5rem)_auto] items-center gap-4 px-2 @lg:grid-cols-[minmax(0,1fr)_minmax(0,16.5rem)_auto] @2xl:grid-cols-[minmax(0,1fr)_minmax(0,11rem)_minmax(0,16.5rem)_auto]";
 
 // The teams as a tree. `flat` lists just the ones given, as a search
 // finds them.
@@ -55,13 +55,13 @@ export function TeamList({
   };
   walk(teams, 0);
   return (
-    <div>
+    <div className="@container">
       <div
         aria-hidden
         className={`${COLUMNS} min-h-9 text-xs text-muted-foreground`}
       >
         <span className="pl-8">{t("team.name")}</span>
-        <span className="max-sm:hidden">{t("team.lead")}</span>
+        <span className="@max-2xl:hidden">{t("team.lead")}</span>
         <span>{t("team.members")}</span>
         <span className="size-7" />
       </div>
@@ -111,7 +111,7 @@ export function TeamList({
                   )}
                 </span>
               </div>
-              <span className="flex min-w-0 items-center gap-2 text-sm max-sm:hidden">
+              <span className="flex min-w-0 items-center gap-2 text-sm @max-2xl:hidden">
                 {lead && (
                   <>
                     <Face person={lead} size={24} />

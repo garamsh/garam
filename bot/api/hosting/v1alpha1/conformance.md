@@ -1,6 +1,6 @@
 # Hosting v1alpha1 conformance
 
-The tests an implementation of `README.md`'s server must pass, each named and mapped to the requirements it holds. KEY-1, AUTH-2, ASSIGN-3, REP-2, REN-1, TASK-2, TASK-3, DRAIN-1 and the client's part of PLACE-1 are the client's; no client suite is built yet, and the host client in `internal/bot/` is the first client to hold them. CRED-2's binding to a place's own workload, PIN-1's binding cache and HOST-1's resolution from what a place runs need a place that runs workloads; the fixture models them, and each production server's own tests hold them for its place.
+The tests an implementation of `README.md`'s server must pass, each named and mapped to the requirements it holds. KEY-1, AUTH-2, ASSIGN-3, ASSIGN-4's client rule, REP-2, REN-1, TASK-2, TASK-3, DRAIN-1 and the client's part of PLACE-1 are the client's; no client suite is built yet, and the host client in `internal/bot/` is the first client to hold them. CRED-2's binding to a place's own workload, PIN-1's binding cache and HOST-1's resolution from what a place runs need a place that runs workloads; the fixture models them, and each production server's own tests hold them for its place.
 
 ## The suite
 
@@ -67,4 +67,5 @@ Each case is a subtest of `TestServer`.
 | FILES-3 | `FILES-3/files of a bot with no workspace are no_home`. That the host repeats the call and gives no task while it fails is the host client's own tests' |
 | ENV-2 | `ENV-2/a refusal and a report carry no value of an environment`. That a place writes no value to a file or a log, and holds none past the message's task, is the production servers' tests' (`internal/daemon`'s `TestMessageEnvironment_…`) |
 | KEY-1, AUTH-2, ASSIGN-3, REP-2, REN-1, TASK-2, TASK-3, ITEM-2, ITEM-3, USAGE-2, DRAIN-1, ENV-3, PLACE-1's client rule | the client's. No client suite is built yet: the host client in `internal/bot/` holds them in its own tests until one is |
+| ASSIGN-4 | the server's rule is of the logins a place keeps, which the fixture models none of: the daemon's own tests hold it (`internal/daemon/`), and the host client's its client rule (`internal/bot/`) |
 | VER-1 | `SpecRelease` in this package, read by review: the release is a constant, not behaviour |

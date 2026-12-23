@@ -1032,10 +1032,14 @@ keyring, and calls the connectors' servers itself.
   the Cowork the palette offers to make a drawer and to make the open
   page one or a page again, and a drawer's find button opens it on the
   pages below that one, matched by title or body: the core reads its
-  own, and an organization's server is asked under that page. The web
-  does not build drawers yet. No mark is offered on a to-do, a schedule
-  or a page in the trash
+  own, and an organization's server is asked under that page. No mark
+  is offered on a to-do, a schedule or a page in the trash
   ([ADR-0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)).
+- A page under another is saved as that one's template, its markdown on
+  that page's sheet, in both spaces; an empty page there offers it before
+  the built-in ones. Saving over one asks first. A top page, a page in
+  the trash and one under a page the person may not change are offered
+  no saving.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
   lines in the file `a/b` beside its node file; its members are the
   person and the bots they run. The room screen draws the talk and,

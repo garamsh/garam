@@ -104,7 +104,7 @@ func (s *service) signedIn(harness, account string, guard *LoginGuard) error {
 	if err := s.opts.Accounts.Complete(harness, account); err != nil && !errors.Is(err, accounts.ErrNotFound) {
 		return errors.New("the account could not be listed after its sign-in")
 	}
-	if err := s.opts.Accounts.Renewed(harness, account); err != nil {
+	if err := s.opts.Accounts.SignedIn(harness, account); err != nil {
 		return errors.New("the account could not be marked ready after its sign-in")
 	}
 	if err := guard.listed(harness, account); err != nil {

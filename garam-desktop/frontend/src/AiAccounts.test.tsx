@@ -644,6 +644,78 @@ test("offers no order while the switch is off", async () => {
   expect(screen.queryByRole("menuitem", { name: "Move down" })).toBeNull();
 });
 
+test("says when a resting account is back beside limits that are not reached", async () => {
+  const asOf = new Date().toISOString();
+  await show(
+    core([
+      account({
+        state: "resting",
+        restUntil: new Date(Date.now() + 3_600_000).toISOString(),
+        usage: [{ window: "week", percent: 57, asOf }],
+      }),
+    ]),
+  );
+
+  expect(screen.getByText("57%")).toBeDefined();
+  expect(screen.getByText(/^Back at /)).toBeDefined();
+});
+
+test("says the day a limit ends on another day than this", async () => {
+  // The same time of day: a day of a clock change has another length.
+  const days = (n: number) => {
+    const at = new Date();
+    at.setDate(at.getDate() + n);
+    return at;
+  };
+  const later = days(3);
+  await show(
+    core([
+      account({
+        usage: [
+          {
+            window: "week",
+            limited: true,
+            resetsAt: later.toISOString(),
+            asOf: days(-8).toISOString(),
+          },
+        ],
+      }),
+      account({
+        id: "b",
+        usage: [
+          {
+            window: "week",
+            limited: true,
+            resetsAt: days(7).toISOString(),
+            asOf: days(-6).toISOString(),
+          },
+        ],
+      }),
+    ]),
+  );
+
+  const day = (at: Date) => at.toLocaleDateString("en", { weekday: "long" });
+  const date = (at: Date) =>
+    at.toLocaleDateString("en", { month: "short", day: "numeric" });
+  const text = (words: string) => new RegExp(`${words},? \\d\\d:\\d\\d$`);
+  expect(screen.getByText(text(`^Back at ${day(later)}`))).toBeDefined();
+  expect(screen.getByText(text(`^Back at ${date(days(7))}`))).toBeDefined();
+  expect(screen.getByTitle(text(`^As of ${date(days(-8))}`))).toBeDefined();
+  expect(screen.getByTitle(text(`^As of ${day(days(-6))}`))).toBeDefined();
+});
+
+test("draws no limit over a window it does not know", async () => {
+  const asOf = new Date().toISOString();
+  const usage = [
+    { window: "month", percent: 12, asOf },
+    { window: "week", percent: 57, asOf },
+  ];
+  await show(core([{ ...account(), usage } as ShownAccount]));
+
+  expect(screen.getAllByRole("meter")).toHaveLength(1);
+  expect(screen.queryByText("12%")).toBeNull();
+});
+
 test("names each meter by its account", async () => {
   const usage = [
     { window: "week" as const, percent: 1, asOf: new Date().toISOString() },

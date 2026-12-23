@@ -221,6 +221,23 @@ type Account struct {
 	SignIn string `json:"signIn,omitempty"`
 	// WaitingBots are the Bots that wait for that sign-in, sorted (ACCT-6). Since 0.28.0.
 	WaitingBots []string `json:"waitingBots,omitempty"`
+	// Usage is what the engine last said of the account's usage limits, each window once, and absent where
+	// it said nothing that still holds (ACCT-9). Since 0.31.0.
+	Usage []AccountUsage `json:"usage,omitempty"`
+}
+
+// AccountUsage is one of an account's usage limits (ACCT-9). Since 0.31.0.
+type AccountUsage struct {
+	// Window is UsageFiveHour or UsageWeek.
+	Window string `json:"window"`
+	// Percent is how much of it was used, 0 to 100, absent where the engine named none.
+	Percent *float64 `json:"percent,omitempty"`
+	// Limited is true where the limit was reached.
+	Limited bool `json:"limited,omitempty"`
+	// ResetsAt is when the window begins anew, absent where the engine named none.
+	ResetsAt *time.Time `json:"resetsAt,omitempty"`
+	// AsOf is when the engine said so.
+	AsOf time.Time `json:"asOf"`
 }
 
 // LoginChange is a change of an account's login that the daemon saw (ACCT-7). Since 0.28.0.

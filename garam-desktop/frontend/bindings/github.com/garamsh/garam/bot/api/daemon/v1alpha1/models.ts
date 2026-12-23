@@ -34,6 +34,42 @@ export interface Account {
      * WaitingBots are the Bots that wait for that sign-in, sorted (ACCT-6). Since 0.28.0.
      */
     "waitingBots"?: string[] | null;
+
+    /**
+     * Usage is what the engine last said of the account's usage limits, each window once, and absent where
+     * it said nothing that still holds (ACCT-9). Since 0.31.0.
+     */
+    "usage"?: AccountUsage[] | null;
+}
+
+/**
+ * AccountUsage is one of an account's usage limits (ACCT-9). Since 0.31.0.
+ */
+export interface AccountUsage {
+    /**
+     * Window is UsageFiveHour or UsageWeek.
+     */
+    "window": string;
+
+    /**
+     * Percent is how much of it was used, 0 to 100, absent where the engine named none.
+     */
+    "percent"?: number | null;
+
+    /**
+     * Limited is true where the limit was reached.
+     */
+    "limited"?: boolean;
+
+    /**
+     * ResetsAt is when the window begins anew, absent where the engine named none.
+     */
+    "resetsAt"?: string | null;
+
+    /**
+     * AsOf is when the engine said so.
+     */
+    "asOf": string;
 }
 
 /**

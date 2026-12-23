@@ -56,6 +56,8 @@ Each case is a subtest of `TestServer`.
 | TASK-5 | `TASK-5/a task its host's end cut short is cancelled`, for a restart. An unassignment is the production servers' tests' |
 | ITEM-1 | `ITEM-1/an item is taken, a body that is not an item is refused, and another host's bot is unknown_bot`. `TestCheckItem_ITEM1` holds the rule for an item's members |
 | ITEM-4 | None: the fixture's `activity` models a task's report alone, and the reference keeps no item. The daemon's own tests hold it (`internal/daemon/activity_test.go`, `TestItems_*`) |
+| USAGE-1 | `USAGE-1/a usage report is taken, a body that is none is refused, and another host's bot is unknown_bot`. `TestCheckUsage_USAGE1` holds the rule for a report's members |
+| USAGE-3 | None: the reference keeps no accounts. The daemon's own tests hold it (`internal/daemon/accountusage_internal_test.go`) |
 | DRAIN-2 | `DRAIN-1/a pending stop marks the bot to drain, wakes a held read, and a start clears it`, `DRAIN-2/the end of the task in hand completes the pending stop` |
 | PLACE-1 | `PLACE-1/the assignment of a host at a PC says so, and no other does` |
 | LIMIT-1 | `LIMIT-1/an instance past its request limit is answered 429, refused requests counted`, with another instance as its control |
@@ -64,5 +66,5 @@ Each case is a subtest of `TestServer`.
 | FILES-1 | `FILES-1/a message's files are answered to its bot alone, in order, and none for a message without`, `FILES-1/files of a bot not assigned to the instance are unknown_bot, and a bad identifier or a body invalid`. Each reads `Cache-Control: no-store` |
 | FILES-3 | `FILES-3/files of a bot with no workspace are no_home`. That the host repeats the call and gives no task while it fails is the host client's own tests' |
 | ENV-2 | `ENV-2/a refusal and a report carry no value of an environment`. That a place writes no value to a file or a log, and holds none past the message's task, is the production servers' tests' (`internal/daemon`'s `TestMessageEnvironment_…`) |
-| KEY-1, AUTH-2, ASSIGN-3, REP-2, REN-1, TASK-2, TASK-3, ITEM-2, ITEM-3, DRAIN-1, ENV-3, PLACE-1's client rule | the client's. No client suite is built yet: the host client in `internal/bot/` holds them in its own tests until one is |
+| KEY-1, AUTH-2, ASSIGN-3, REP-2, REN-1, TASK-2, TASK-3, ITEM-2, ITEM-3, USAGE-2, DRAIN-1, ENV-3, PLACE-1's client rule | the client's. No client suite is built yet: the host client in `internal/bot/` holds them in its own tests until one is |
 | VER-1 | `SpecRelease` in this package, read by review: the release is a constant, not behaviour |

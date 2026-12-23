@@ -524,6 +524,9 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		}
 		if event.Task == d.run {
 			d.trackItem(event)
+			if event.Type == agent.EventUsage && event.Usage != nil {
+				d.cfg.Tasks.Usage(*event.Usage)
+			}
 		}
 		if event.Type == agent.EventConversationStarted && event.Task == d.run {
 			d.current.renewed = true

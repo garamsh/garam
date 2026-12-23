@@ -16,6 +16,8 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 	c.Struct("Report", v1alpha1.Report{})
 	c.Struct("Task", v1alpha1.Task{})
 	c.Struct("Item", v1alpha1.Item{})
+	c.Struct("Usage", v1alpha1.Usage{})
+	c.Struct("UsageLimit", v1alpha1.UsageLimit{})
 	c.Struct("MessageEnvironment", v1alpha1.MessageEnvironment{})
 	c.Struct("MessageFiles", v1alpha1.MessageFiles{})
 	c.Struct("MessageFile", v1alpha1.MessageFile{})
@@ -31,6 +33,7 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 		"PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.AvailabilitySuffix,
 		"PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.TasksSegment+"{task}",
 		"PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.TasksSegment+"{task}"+v1alpha1.ItemsSegment+"{item}",
+		"PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.TasksSegment+"{task}"+v1alpha1.UsageSuffix,
 		"GET "+v1alpha1.BotsPath+"{name}"+v1alpha1.MessagesSegment+"{message}"+v1alpha1.EnvironmentSuffix,
 		"PUT "+v1alpha1.BotsPath+"{name}"+v1alpha1.MessagesSegment+"{message}"+v1alpha1.FilesSuffix,
 	)

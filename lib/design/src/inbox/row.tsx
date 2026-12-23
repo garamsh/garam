@@ -120,7 +120,7 @@ export function InboxListRow({
         // Over the row's time, and out of the way until the row is
         // pointed at or holds the focus. A finger has no hover: it
         // holds the row instead.
-        <div className="pointer-events-none absolute top-1 right-1.5 flex items-center gap-0.5 rounded-md bg-popover p-0.5 opacity-0 shadow-sm group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100 touch:group-hover/row:pointer-events-none touch:group-hover/row:opacity-0">
+        <div className="pointer-events-none absolute top-1 right-1.5 flex items-center gap-0.5 rounded-md bg-popover p-0.5 opacity-0 shadow-sm group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-has-focus-visible/row:pointer-events-auto group-has-focus-visible/row:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100 touch:group-hover/row:pointer-events-none touch:group-hover/row:opacity-0">
           {actions
             .filter((one) => one.quick)
             .slice(0, QUICK)

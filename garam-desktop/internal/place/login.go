@@ -3,6 +3,7 @@ package place
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -60,6 +61,17 @@ type Login = v1alpha1.Login
 // harness is ErrNoLogin.
 func (c *Client) Login(ctx context.Context, harness string) (Login, error) {
 	return c.login(ctx, loginsSince, http.MethodGet, loginPath(harness), http.StatusOK, nil)
+}
+
+// NamesWaiting reports whether the daemon names, on each account, the
+// Bots that wait for a sign-in to it (ACCT-6), as one of loginValuesSince
+// does.
+func (c *Client) NamesWaiting(ctx context.Context) (bool, error) {
+	err := c.requires(ctx, loginValuesSince)
+	if errors.Is(err, ErrUnsupported) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // StartLogin starts a session of harness's login and answers the login

@@ -87,6 +87,18 @@ func TestLogin_AnswersWhyTheStepIsUnavailable(t *testing.T) {
 	}
 }
 
+func TestLogin_SaysWhetherTheDaemonNamesTheBotsThatWait(t *testing.T) {
+	for release, named := range map[string]bool{"0.27.0": false, "0.28.0": true} {
+		serveDaemon(t, http.StatusOK, `{"versions":[{"version":"v1alpha1","specRelease":"`+release+`"}],"harness":"claude-code","state":"missing"}`)
+
+		answer, err := app.NewLoginService(place.New(nil)).Login(t.Context())
+
+		require.NoError(t, err)
+		assert.Equal(t, app.LoginRead, answer.State)
+		assert.Equal(t, named, answer.WaitingNamed, release)
+	}
+}
+
 func TestLogin_AnswersADaemonOlderThanLogins(t *testing.T) {
 	serveDaemon(t, http.StatusOK, `{"versions":[{"version":"v1alpha1","specRelease":"0.3.0"}]}`)
 

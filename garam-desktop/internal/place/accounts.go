@@ -16,8 +16,8 @@ import (
 // ACCT-4).
 const accountsSince = "0.10.0"
 
-// loginValuesSince is the release that added the folders records stayed
-// in (ACCT-8).
+// loginValuesSince is the release that added the Bots that wait for a
+// sign-in (ACCT-6) and the folders records stayed in (ACCT-8).
 const loginValuesSince = "0.28.0"
 
 // LeftRecords is a folder that records of runs before the login folders

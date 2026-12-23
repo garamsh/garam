@@ -809,9 +809,11 @@ an account the daemon is not sure of (`mayBeNeeded`) is not asked for.
 The hub keeps the daemon's reason of a message with its task (MSG-12).
 A message says nothing under it while the chat shows that line; one that the login's
 end stopped partway says so and offers no "Send again", which could do
-a thing twice. A place with no login folders answers no waiting bot:
-there the chat of a bot on this PC's login shows the same line where the
-place holds no Claude login, and "Sign in" opens Settings > AI accounts.
+a thing twice. A daemon older than 0.28.0, or with no login store, names
+no waiting bot: there the chat of a bot with no model key of its own
+shows the same line where the place holds no Claude login, and "Sign in"
+opens Settings > AI accounts. Where Claude Code is not installed the
+chat says how to install it and shows no line.
 
 ## Signing the bots in to Claude
 

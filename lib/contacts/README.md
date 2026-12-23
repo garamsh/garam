@@ -10,7 +10,9 @@ alike. The doc comments in the package are authoritative for each rule.
   organization's contacts, and by `garam-desktop/` for a person's own
   bots. Neither imports it yet.
 - **It decides nothing of permission.** It ranks what it is given, and
-  its caller shows only what the asker may see.
+  its caller shows only what the asker may see. An entry is found by a
+  team of its only where `Query.Teams` names that team, so its caller
+  asks about those `TeamsNamed` answers first (garam-server ADR-0409).
 - **What it finds is held by a test**: `found_test.go` makes 10,000
   entries and asks for 40 duties and 100 names, and fails when a share
   of them found differs from the one it states. Those are ADR-0394's,

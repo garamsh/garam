@@ -135,7 +135,10 @@ export function TeamPage({
           >
             {t("team.add.action")}
           </ActionButton>
-          <Button onClick={() => ask({ kind: "mail", team })}>
+          <Button
+            className="bg-foreground text-background hover:bg-foreground/85"
+            onClick={() => ask({ kind: "mail", team })}
+          >
             {t("team.mail.action")}
           </Button>
           <span className="max-sm:hidden">

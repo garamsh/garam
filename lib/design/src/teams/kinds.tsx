@@ -24,8 +24,10 @@ export function KindChoice({
         <Button
           key={one}
           size="sm"
-          variant={kind === one ? "secondary" : "outline"}
-          className="rounded-full border"
+          variant={kind === one ? "secondary" : "ghost"}
+          className={
+            kind === one ? "rounded-full" : "rounded-full border-border"
+          }
           aria-pressed={kind === one}
           onClick={() => choose(one)}
         >

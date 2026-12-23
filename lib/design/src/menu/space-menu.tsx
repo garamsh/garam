@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { UnreadDot } from "../components/unread-dot";
+import { openMore } from "../teams/context-menu";
 import { orgColor } from "../lib/org-color";
 import { cn } from "../lib/utils";
 import {
@@ -73,7 +74,9 @@ export interface MenuRow extends MenuPlace {
   count?: { text: string; label: string };
   // What the unread mark says, where something is unread.
   unread?: string;
-  // What the menu shown offers beside its row, and how many buttons it is.
+  // What the menu shown offers beside its row, and how many buttons it
+  // is. A right click on the row opens the menu of the one marked
+  // `data-more`.
   action?: { content: React.ReactNode; buttons: 1 | 2 };
   // Drawn without showing, while where it leads is still being read.
   held?: boolean;
@@ -312,7 +315,7 @@ function Row({ row }: { row: MenuRow }) {
   const quiet = out && row.key === "chat";
   return (
     <li className={cn("group/row", row.held && "invisible")}>
-      <div className="relative">
+      <div className="relative" onContextMenu={openMore}>
         <Place
           to={row}
           data-row

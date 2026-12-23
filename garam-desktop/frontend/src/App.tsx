@@ -1027,6 +1027,7 @@ function Screens({ core }: { core: Core }) {
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button
+                                data-more
                                 variant="ghost"
                                 size="icon-xs"
                                 aria-label={t("cowork.ui.more")}

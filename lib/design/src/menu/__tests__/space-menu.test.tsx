@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -60,6 +60,31 @@ describe("SpaceMenu", () => {
 
     expect(screen.queryByRole("button", { name: "menu.store" })).toBeNull();
     expect(container.querySelector("kbd")).toBeNull();
+  });
+
+  it("opens the row's ⋯ by a right click", () => {
+    const opened = vi.fn();
+    show({
+      mine: [
+        {
+          key: "documents",
+          action: {
+            buttons: 1,
+            content: (
+              <button data-more onKeyDown={(event) => opened(event.key)}>
+                more
+              </button>
+            ),
+          },
+        },
+      ],
+    });
+
+    fireEvent.contextMenu(
+      screen.getByRole("button", { name: "menu.documents" }),
+    );
+
+    expect(opened).toHaveBeenCalledWith("Enter");
   });
 
   it("walks the rows with the arrows and folds the list shown", async () => {

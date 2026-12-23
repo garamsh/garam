@@ -19693,6 +19693,14 @@ components:
           description: Who it may be shared with.
           items:
             $ref: '#/components/schemas/CoworkRecipient'
+        managers:
+          type: array
+          description: >-
+            The GRNs of the people who manage the page now, by their role in
+            the organization or by a share, as many as the server asked
+            about. Their names are those `shares` and `recipients` give.
+          items:
+            type: string
     CoworkComment:
       type: object
       required: [id, author, name, bot, body, at]
@@ -20362,6 +20370,11 @@ components:
           $ref: '#/components/schemas/CoworkSheet'
         access:
           $ref: '#/components/schemas/CoworkPageAccess'
+        shared:
+          type: boolean
+          description: >-
+            Whether the page itself is shared with anyone but the caller, a
+            person, a bot or a team. Absent where it is not.
         commentsState:
           $ref: '#/components/schemas/CoworkCommentsState'
         trashedAt:

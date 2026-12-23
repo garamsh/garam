@@ -4862,6 +4862,9 @@ type CoworkPage struct {
 	// Runs The runs of the bots it was assigned to, the oldest first; absent where none ran.
 	Runs *[]CoworkRun `json:"runs,omitempty"`
 
+	// Shared Whether the page itself is shared with anyone but the caller, a person, a bot or a team. Absent where it is not.
+	Shared *bool `json:"shared,omitempty"`
+
 	// Sheet What a page says of its children (ADR-0356 decision 2).
 	Sheet CoworkSheet `json:"sheet"`
 
@@ -5527,7 +5530,10 @@ type CoworkSharedPageList struct {
 // CoworkSharing defines model for CoworkSharing.
 type CoworkSharing struct {
 	// ListedOnly Whether only those listed reach the page and the pages under it.
-	ListedOnly  bool               `json:"listedOnly"`
+	ListedOnly bool `json:"listedOnly"`
+
+	// Managers The GRNs of the people who manage the page now, by their role in the organization or by a share, as many as the server asked about. Their names are those `shares` and `recipients` give.
+	Managers    *[]string          `json:"managers,omitempty"`
 	Publication *CoworkPublication `json:"publication,omitempty"`
 
 	// Recipients Who it may be shared with.

@@ -279,10 +279,13 @@ function OwnCowork(props: Parameters<typeof SpaceCowork>[0]) {
   // The core opens it by itself once the keyring is unlocked outside
   // this screen.
   const { refresh } = notices;
-  useEffect(
-    () => (locked ? cowork.pages.watch("", refresh) : undefined),
-    [cowork, locked, refresh],
-  );
+  useEffect(() => {
+    if (!locked) return;
+    const stop = cowork.pages.watch("", refresh);
+    // It may have been unlocked before anything was listening.
+    refresh();
+    return stop;
+  }, [cowork, locked, refresh]);
   if (!notices.data && !notices.failure) return <RowsLoading />;
   if (!locked) return <SpaceCowork {...props} />;
   return (

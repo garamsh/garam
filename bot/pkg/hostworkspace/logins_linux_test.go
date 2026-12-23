@@ -154,6 +154,9 @@ func TestLogins_AWorkspaceSeesItsOwnEngineFolderAndTheLoginItsLabelNamesAlone(t 
 // and the workspace's spec of then names an account.
 func TestSandbox_WithoutLoginFoldersShowsNothingOfThePersonsEngines(t *testing.T) {
 	requireSandbox(t)
+	// The host's own system paths are bound as they are, and may hold gigabytes: the owner's folders are
+	// not below them. Every other entry of the sandbox's root is read.
+	passed := strings.Join(append([]string{"/proc", "/sys"}, systemPaths...), " ")
 	for _, harness := range []string{ClaudeHarness, "codex", "opencode"} {
 		t.Run(harness, func(t *testing.T) {
 			o := anOwner(t)
@@ -167,7 +170,7 @@ func TestSandbox_WithoutLoginFoldersShowsNothingOfThePersonsEngines(t *testing.T
 			p := newTestProvider(t, cfg)
 			for name, account := range map[v1alpha1.Name]string{"unnamed": "", "default": DefaultAccount, "second": "second"} {
 				running(t, p, name, engineSpec(harness, account))
-				code, out := run(t, p, name, "sh", "-c", "echo SEEN > /workspace/control; grep -rhs -e "+ownersMark+" -e SEEN /workspace /run /tmp /home /root /mnt /srv /opt /var; ls "+o.dir+" "+accounts+"; true")
+				code, out := run(t, p, name, "sh", "-c", "echo SEEN > /workspace/control; for entry in /* /.[!.]*; do case \" $1 \" in *\" $entry \"*) ;; *) grep -rhs -e "+ownersMark+" -e SEEN \"$entry\" ;; esac; done; ls "+o.dir+" "+accounts+"; true", "sh", passed)
 				require.Zero(t, code, out)
 				assert.Contains(t, out, "SEEN", "control: the workspace is read")
 				assert.NotContains(t, out, ownersMark, name)

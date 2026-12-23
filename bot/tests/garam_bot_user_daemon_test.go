@@ -40,7 +40,10 @@ func TestGaramBotDaemon_RunsAsThePersonInTheirOwnFolders(t *testing.T) {
 		"class.yaml": "apiVersion: bot.garam.sh/v1alpha1\nkind: WorkspaceClass\nmetadata: {name: standard}\n" +
 			"spec: {provider: host-sandbox, resources: {cpu: '1', memory: 1Gi, disk: 1Gi}}\n",
 		"ada.yaml": "apiVersion: bot.garam.sh/v1alpha1\nkind: Bot\nmetadata: {name: ada, namespace: default}\n" +
-			"spec:\n  persona: {role: Writer}\n  agent: {harness: claude-code}\n" +
+			"spec:\n  persona: {role: Writer}\n  agent: {harness: claude-code, auth: subscription}\n" +
+			"  workspaces: [{name: main, template: {class: standard, lifetime: Bot}}]\n",
+		"bea.yaml": "apiVersion: bot.garam.sh/v1alpha1\nkind: Bot\nmetadata: {name: bea, namespace: default}\n" +
+			"spec:\n  persona: {role: Writer}\n  agent: {harness: opencode}\n" +
 			"  workspaces: [{name: main, template: {class: standard, lifetime: Bot}}]\n",
 	} {
 		require.NoError(t, os.WriteFile(filepath.Join(declarations, name), []byte(manifest), 0o600))
@@ -117,7 +120,12 @@ func TestGaramBotDaemon_RunsAsThePersonInTheirOwnFolders(t *testing.T) {
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		body, err := get("/workspaces")
 		if assert.NoError(c, err) {
-			assert.True(c, strings.Contains(body, `"ada`), "ada's workspace is made in the host sandbox: %s", body)
+			assert.True(c, strings.Contains(body, `"bea`), "bea's workspace is made in the host sandbox: %s", body)
+		}
+		// This home has no Claude Code and no login of it, so ada waits, and its status says for what.
+		body, err = get("/objects/Bot/ada")
+		if assert.NoError(c, err) {
+			assert.Regexp(c, `"message":"(the engine is not installed on this PC|auth expired, the account needs a new sign-in)"`, body)
 		}
 	}, 30*time.Second, 100*time.Millisecond)
 }

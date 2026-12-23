@@ -144,6 +144,12 @@ func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
 	if !s.accountEngine(bot.Spec.Agent.Harness) || s.guard != nil && !s.usesLoginLocked(bot) {
 		return "", false
 	}
+	if s.guard != nil {
+		// No account of an engine that is not here, or takes none of the place's logins, is of use.
+		if why := s.guard.unfitted(bot.Spec.Agent.Harness); why != nil {
+			return why.Error(), true
+		}
+	}
 	if s.goesOnLocked(bot) {
 		return "", false
 	}

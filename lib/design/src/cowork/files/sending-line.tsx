@@ -13,6 +13,10 @@ function why(t: T, s: Sending): string[] {
       return [t("noFiles")];
     case "cowork.file_size":
       return [t("file.tooLarge", { limit: sizeOf(refusal.limit ?? 0) })];
+    case "cowork.uploads":
+      return [t("file.tooMany")];
+    case "cowork.uploads_room":
+      return [t("file.reserved")];
     case "cowork.files_full":
       return [
         t("file.full", { left: sizeOf(refusal.left ?? 0) }),

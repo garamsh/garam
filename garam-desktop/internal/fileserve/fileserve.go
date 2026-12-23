@@ -39,6 +39,8 @@ type Refusal struct {
 	Left      int64  `json:"left,omitempty"`
 	Returning int64  `json:"returning,omitempty"`
 	ReturnsAt int64  `json:"returnsAt,omitempty"`
+	// RetryAfter is how long to wait before sending again, in ms.
+	RetryAfter int64 `json:"retryAfter,omitempty"`
 }
 
 func (r *Refusal) Error() string { return "refused: " + r.Code }

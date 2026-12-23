@@ -10,6 +10,12 @@ import type {
 
 // The parts of one file sent at once.
 const AT_ONCE = 3;
+// The parts sent at once over every upload: the server takes no more
+// from one person, however many files they are of.
+const PARTS_AT_ONCE = 4;
+// The times in a row one part is asked to be sent later before it is
+// said to have failed.
+const LATER = 30;
 // The files sent at once into a drawer (ADR-0388 decision 6); into a
 // body they go one by one, so their lines stand in the order chosen.
 const DRAWER_AT_ONCE = 3;
@@ -168,6 +174,51 @@ const MOVING: SendingState[] = [
   "cancelling",
 ];
 
+let sendingParts = 0;
+const turns: (() => void)[] = [];
+
+// Answers true once one of the PARTS_AT_ONCE places is the caller's, and
+// false once `signal` aborts first.
+function turn(signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) return Promise.resolve(false);
+  if (sendingParts < PARTS_AT_ONCE) {
+    sendingParts++;
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    const take = () => {
+      signal.removeEventListener("abort", leave);
+      sendingParts++;
+      resolve(true);
+    };
+    const leave = () => {
+      turns.splice(turns.indexOf(take), 1);
+      resolve(false);
+    };
+    turns.push(take);
+    signal.addEventListener("abort", leave, { once: true });
+  });
+}
+
+function yieldTurn() {
+  sendingParts--;
+  turns.shift()?.();
+}
+
+// Over after `ms`, or as soon as `signal` aborts.
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const over = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", over);
+      resolve();
+    };
+    const timer = setTimeout(over, ms);
+    signal.addEventListener("abort", over, { once: true });
+    if (signal.aborted) over();
+  });
+}
+
 const unknown = (e: unknown) =>
   (e as FileRefusal | null)?.code === "cowork.upload_unknown";
 
@@ -193,7 +244,13 @@ function uploads(port: FilePort): Uploads {
   // next is asked for.
   let mending = Promise.resolve();
 
+  // The window asks before it is closed while a file is on its way.
+  const ask = (e: BeforeUnloadEvent) => e.preventDefault();
   const notify = () => {
+    // Where there is no window, as in a test without one, nothing closes.
+    if (jobs.some((job) => MOVING.includes(job.state)))
+      globalThis.addEventListener?.("beforeunload", ask);
+    else globalThis.removeEventListener?.("beforeunload", ask);
     shown = jobs.map((job) => ({ ...job }));
     for (const listener of listeners) listener();
   };
@@ -303,13 +360,30 @@ function uploads(port: FilePort): Uploads {
     }
     set(job, { sent });
     let refused: unknown;
+    // Sends one part, waiting where the server says to send it later.
+    const put = async (n: number, bytes: Blob) => {
+      for (let later = 0; ; later++) {
+        if (!(await turn(job.abort.signal))) return false;
+        let wait: number;
+        try {
+          await port.putPart(id, n, bytes, job.abort.signal);
+          return true;
+        } catch (e) {
+          const after = (e as FileRefusal | null)?.retryAfter;
+          if (after === undefined || later >= LATER) throw e;
+          wait = after;
+        } finally {
+          yieldTurn();
+        }
+        await pause(wait, job.abort.signal);
+      }
+    };
     const next = async () => {
       while (left.length && !refused && !job.abort.signal.aborted) {
         const n = left.shift()!;
         const bytes = bytesOf(n);
         try {
-          await port.putPart(id, n, bytes, job.abort.signal);
-          set(job, { sent: job.sent + bytes.size });
+          if (await put(n, bytes)) set(job, { sent: job.sent + bytes.size });
         } catch (e) {
           // The parts already on their way are let finish, so that a
           // second try sends the failed ones alone.

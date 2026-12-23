@@ -13,6 +13,9 @@ export function useFiles(
   stamp?: number,
 ) {
   const [files, setFiles] = useState(() => new Map<string, FileAbout | null>());
+  // Those whose asking failed, and how often all of them were asked again.
+  const [failed, setFailed] = useState(() => new Set<string>());
+  const [tries, setTries] = useState(0);
   const asked = useRef(new Set<string>());
   const stamped = useRef(stamp);
   const wanted = refs.join(" ");
@@ -20,6 +23,16 @@ export function useFiles(
   const put = useCallback((ref: string, file: FileAbout | null) => {
     asked.current.add(ref);
     setFiles((was) => new Map(was).set(ref, file));
+    setFailed((was) => {
+      if (!was.has(ref)) return was;
+      const left = new Set(was);
+      left.delete(ref);
+      return left;
+    });
+  }, []);
+  const again = useCallback(() => {
+    setFailed(new Set());
+    setTries((n) => n + 1);
   }, []);
 
   useEffect(() => {
@@ -46,18 +59,21 @@ export function useFiles(
             error instanceof Error && "status" in error && error.status === 404;
           if (none || refusalOf(error) === "denied") put(ref, null);
           // Not read is not refused: it is asked again another time.
-          else asked.current.delete(ref);
+          else {
+            asked.current.delete(ref);
+            setFailed((was) => new Set(was).add(ref));
+          }
         }
       }
     };
     // One that was not read is asked for as the person comes back.
-    const again = () => void ask();
-    addEventListener("focus", again);
+    const back = () => void ask();
+    addEventListener("focus", back);
     void ask();
     return () => {
       current = false;
-      removeEventListener("focus", again);
+      removeEventListener("focus", back);
     };
-  }, [port, wanted, stamp, put]);
-  return { files, put };
+  }, [port, wanted, stamp, put, tries]);
+  return { files, put, failed, again };
 }

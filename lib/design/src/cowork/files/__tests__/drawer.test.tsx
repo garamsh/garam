@@ -384,3 +384,61 @@ describe("a drawer's page", () => {
     expect(uploadsOf(port).list()).toEqual([]);
   });
 });
+
+describe("an upload the server refuses", () => {
+  it.each([
+    ["cowork.uploads", "file.tooMany"],
+    ["cowork.uploads_room", "file.reserved"],
+  ])("says why, for %s", async (code, word) => {
+    const { port } = memoryFiles();
+    port.startUpload = async () => {
+      throw refusal(code, { status: 429 });
+    };
+    list(port);
+    await act(() => sendToDrawer({ files: port }, "d", chosen("a")));
+    expect(await screen.findByText(word)).toBeVisible();
+  });
+});
+
+describe("a drawer where no file can be kept", () => {
+  it("draws no button to send one", async () => {
+    const { port } = memoryFiles();
+    const room = vi.spyOn(port, "room").mockResolvedValue({
+      usable: false,
+      fileLimit: 0,
+      left: 0,
+      returning: 0,
+    });
+    list(port);
+    await waitFor(() => expect(room).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /file\.upload/ })).toBeNull(),
+    );
+  });
+});
+
+describe("closing the window", () => {
+  it("is asked about while a file is on its way, and not after", async () => {
+    // Other tests leave uploads of their own on the way, so only what
+    // these uploads listen with is looked at.
+    const add = vi.spyOn(globalThis, "addEventListener");
+    const remove = vi.spyOn(globalThis, "removeEventListener");
+    const { port } = memoryFiles();
+    const gate = held();
+    const put = port.putPart;
+    port.putPart = async (id, n, blob, signal) => {
+      await gate.promise;
+      await put(id, n, blob, signal);
+    };
+    await act(() => sendToDrawer({ files: port }, "d", chosen("a")));
+    const ask = add.mock.calls.find(([type]) => type === "beforeunload")![1];
+    const event = new Event("beforeunload", { cancelable: true });
+    (ask as EventListener)(event);
+    expect(event.defaultPrevented).toBe(true);
+    remove.mockClear();
+    await act(async () => gate.release());
+    await waitFor(() => expect(uploadsOf(port).list()).toEqual([]));
+    expect(remove).toHaveBeenLastCalledWith("beforeunload", ask);
+    vi.restoreAllMocks();
+  });
+});

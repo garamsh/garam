@@ -3014,6 +3014,13 @@ ADRs:
   — a sheet's views do not change what its page is, a drawer turned
   back is a page again, and a to-do, a schedule or a page in the trash
   is not turned; supersedes in part 0409; accepted
+- [0411](./adr/0411-mail-to-a-team-with-no-contact-stays-with-who-received-it-when-it-came-and-moving-such-a-team-asks-the-right-to-add-its-members.md)
+  — mail to a team with no contact is for who receives it when it is
+  stored, whoever is above it later; a contact of the team's own reads
+  what waits and its writer may send it; a change of parent, and one of
+  contact that changes who receives, asks `iam:group.member-add` too;
+  `receivedBy` names a team the reader may read or nothing; supersedes
+  0396 in part; accepted, not built
 - [0413](./adr/0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)
   — a chat's name, archiving and deletion are kept where the chat is,
   and deleting it removes its words, files and the engine's records

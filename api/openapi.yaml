@@ -1984,6 +1984,204 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/contacts/intro:
+    put:
+      operationId: putContactIntro
+      tags: [contact]
+      summary: Write the introduction of a person, a bot or a seat, or take it away.
+      description: >-
+        What it does and when to write to it, which `Contact.about` answers
+        in place of a declared bot's role or a seat's job. A team's is
+        written by `updateGroup`, and its address is refused here with 400
+        `contact.intro_team`.
+
+
+        A person writes their own in this organization and nobody else's.
+        A declared bot's asks for `iam:bot.configure` on it, and a seat's
+        for `iam:bot.register` on the organization. One the caller may
+        write no introduction for is 403, and one the caller may not see
+        404, as one that is not there. A bot's token writes none, its own
+        included (ADR-0396 decision 6).
+
+
+        `about` is one line. A line break, a character nobody sees and one
+        that turns the direction of the text are refused with 400
+        `contact.intro_unseen`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactIntro'
+      responses:
+        '200':
+          description: The introduction as it is kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactIntro'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/groups/{group}/mail:
+    post:
+      operationId: sendTeamMail
+      tags: [contact]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
+      description: >-
+        The team's contact receives it, a person or a bot, and answers in
+        the team's name. With no contact who can receive, the contact of
+        the nearest team above does, and past the top the organization's
+        owners and administrators. `receivedBy` of the answer names the
+        team whose contact it is, as `Contact.receivedBy` does before a
+        send. The mail starts nothing at a bot that receives it (ADR-0396
+        decision 7).
+
+
+        Mail that came while the team had no such contact stays with who
+        received it then: a team that is moved, or another contact above,
+        shows it to nobody new. Where that one can receive for the team
+        above no longer, or that team is deleted, the owners and
+        administrators receive it. A contact the team itself is given later
+        reads everything not answered yet that its writer may send it
+        (ADR-0411).
+
+
+        A person is authorized by `iam:group.read` on the team, and a bot
+        by `iam:message.send` on it, a member's bot together with that
+        member. A caller refused is answered 404, as at a team that is not
+        there, and 403 says nothing of the team: the caller is not of the
+        organization, or its token does not carry the action.
+
+
+        A bot the writer may not write to is passed over as if the team had
+        not named it, and nothing in the answer says so. That is asked again
+        of the writer at every list, taking and answer, so such a bot never
+        reads the piece, the team's contact before it came or after. Whoever
+        writes is passed over too: the contact of a team writes to the next
+        who receives, and where nobody else does, it is 400 `message.self`.
+
+
+        429 is `mail.team_full` where 1,000 pieces to the team wait, and
+        `mail.sender_full` where 100 of the caller's do. A garam of before
+        answers 404 with no problem to read.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/group'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamMailBody'
+      responses:
+        '201':
+          description: The mail, stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamMailSent'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/team-mail/{mail}/taking:
+    post:
+      operationId: takeTeamMail
+      tags: [contact]
+      summary: Take a piece of a team's mail, so that nobody else answers it. Requires receiving it.
+      description: >-
+        The first to take a piece holds it, and to take what one holds
+        already changes nothing. One another holds is 409 `mail.held`;
+        `holder` in `listMyTeamMail` names them. A holder who can no longer
+        receive the piece counts as none. One that was answered is 409
+        `mail.answered`, whoever held it. Who receives is decided again
+        here, and a piece the caller does not receive is 404, as one that
+        is not there. A bot takes by `takeRegisteredBotMail`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/teamMailId'
+      responses:
+        '200':
+          description: The piece, which the caller holds.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamMail'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/team-mail/{mail}/reply:
+    post:
+      operationId: replyTeamMail
+      tags: [contact]
+      summary: Answer a piece of a team's mail in the team's name. Requires receiving it.
+      description: >-
+        Takes the piece as `takeTeamMail` does and answers it, once: a
+        second answer is 409 `mail.answered`, and one to a piece another
+        holds 409 `mail.held`. The answer says who wrote it. It goes to who
+        wrote the piece and to nobody else: a person reads it by
+        `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks
+        for `iam:bot.read` on it, and is 403 `mail.writer_refused` without.
+        An answer that is refused takes nothing: a piece the caller held
+        already stays held, and one nobody held stays free. A bot answers by
+        `replyRegisteredBotMail`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/teamMailId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotMailBody'
+      responses:
+        '201':
+          description: The answer, stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamReply'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/seats/{seat}/mail:
     post:
       operationId: sendSeatMail
@@ -2071,8 +2269,12 @@ paths:
         Authorized on `iam:group.update` on the group. With `parent`, the
         same is asked on the group it names, whether there is one or not,
         so a caller who may not change it is refused 403 and learns no
-        more; moving to the top asks it of the group alone. A bot's token
-        moves none.
+        more; moving to the top asks it of the group alone. A change of
+        `parent` asks `iam:group.member-add` on the group too, the top
+        included, since who stands above receives the group's mail once
+        its contact no longer can. So does a `contact` after which another
+        receives it: naming one, the caller included, and taking one away
+        (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 
         A move takes every group beneath along and changes no identifier,
         member, role, grant or share: a group gives nothing to the groups
@@ -2083,6 +2285,11 @@ paths:
         moved one counted, `group.too_deep`; and where the organization
         has no such group, another organization's included,
         `group.parent_not_found`.
+
+        `contact` is refused with 400 `group.contact_cannot_receive` where
+        it could not receive the group's mail now, as `GroupContact` says
+        who can, and one the caller may not see is refused the same.
+        `about` is refused as `putContactIntro` refuses it.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/group'
@@ -3889,6 +4096,64 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/me/team-mail:
+    get:
+      operationId: listMyTeamMail
+      tags: [contact]
+      summary: List the mail of teams that the signed-in person receives and nobody has answered.
+      description: >-
+        The oldest first, at most 100 to a page, from every organization
+        the caller is an active member of. Reading takes nothing: a piece
+        stays until it is answered. Who receives it is `sendTeamMail`'s to
+        say and is decided at each read, so a piece the caller receives no
+        longer, and one they wrote, are not here.
+
+
+        A garam of before answers 404 with no problem to read.
+      parameters:
+        - $ref: '#/components/parameters/onlyOrg'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The mail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamMailList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/team-replies:
+    get:
+      operationId: listMyTeamReplies
+      tags: [contact]
+      summary: List what teams answered the signed-in person.
+      description: >-
+        Newest first, at most 100 to a page, while the person is a member
+        of the team's organization. A team that is deleted leaves an answer
+        of garam's to each piece nobody had answered, `byGaram`.
+      parameters:
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The answers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamReplyList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots:
     get:
       operationId: listRegisteredBots
@@ -4255,11 +4520,27 @@ paths:
       summary: Read the mail waiting for the registered bot. Presents the bot's credential.
       description: >-
         The mail members and bots of the organization sent this bot that it
-        has not taken, oldest first, at most 100. Only the bot's own credential reads it
+        has not taken, oldest first, at most 100 to a page. What a team
+        answered this bot is among it, with `team`. Only the bot's own credential reads it
         (ADR-0255): an owner's or an administrator's session does not.
+
+
+        With `teamMail`, the mail of teams this bot receives for and nobody
+        has answered stands among it too, with `team` and, where somebody
+        took it, `heldAt` and `holder`. It stays listed until it is answered, and one
+        another holds is not this bot's to take, so a client asks for it
+        only where it can pass such a piece by.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
+        - name: teamMail
+          in: query
+          description: Lists the mail of teams this bot receives for too.
+          schema:
+            type: boolean
+            default: false
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
       security:
         - registeredBotCredential: []
       responses:
@@ -4269,6 +4550,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BotMailList'
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '404':
@@ -4449,7 +4732,10 @@ paths:
       summary: Mark mail the registered bot read as taken. Presents the bot's credential.
       description: >-
         Taking mail twice changes nothing. Mail of another bot, or a
-        reply this bot wrote, is not found.
+        reply this bot wrote, is not found. Mail written to a team is held
+        by the first who takes it, as `takeTeamMail` says: one another
+        holds is 409 `mail.held`, and one that was answered 409
+        `mail.answered`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -4463,6 +4749,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/reply:
@@ -4475,7 +4763,10 @@ paths:
         is 409. A member reads it with `listMyBotReplies` while they are a
         member and the registration is active. A bot finds it in its own
         mail, and answering one asks for `iam:message.send` on that bot
-        (ADR-0389).
+        (ADR-0389). Mail written to a team is taken and answered in the
+        team's name, and refused as `replyTeamMail` refuses it, but that
+        answering a bot asks for `iam:message.send` on it here too. Who
+        wrote it reads the answer by `listMyTeamReplies` or in its own mail.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -13961,6 +14252,15 @@ components:
       schema:
         type: string
         maxLength: 64
+    teamMailId:
+      name: mail
+      in: path
+      required: true
+      description: The identifier of a piece of a team's mail.
+      x-go-name: TeamMailId
+      schema:
+        type: string
+        maxLength: 64
     chatWith:
       name: with
       in: query
@@ -15184,6 +15484,22 @@ components:
             changes when a group above is moved or renamed.
           items:
             type: string
+        about:
+          type: string
+          maxLength: 200
+          description: >-
+            What the group does and when to write to it, in one line.
+            Absent where nobody wrote one.
+        contact:
+          $ref: '#/components/schemas/GroupContact'
+          description: >-
+            Who the group named to receive its mail. Answered to a caller
+            who may change the group, and absent where it names nobody.
+        receivedBy:
+          $ref: '#/components/schemas/ContactName'
+          description: >-
+            The group whose contact receives what this caller sends the
+            group now, itself or one above, as `Contact.receivedBy` has it.
         roles:
           $ref: '#/components/schemas/ScopedRoles'
         grants:
@@ -15193,6 +15509,28 @@ components:
             and its projects, ordered by resource GRN.
           items:
             $ref: '#/components/schemas/GroupGrant'
+    GroupContact:
+      type: object
+      description: >-
+        One member of a group who receives its mail. A person receives
+        while they are in the group and not suspended; a bot the
+        organization declares while it is in the group and switched on; a
+        member's bot, named by its seat, while the seat holds a bot that is
+        switched on and both the bot and its owner are in the group and
+        neither is suspended.
+      required: [id, receives]
+      properties:
+        id:
+          type: string
+          description: Its address, as `Contact.id` has it.
+        name:
+          type: string
+          description: Absent where it has none to show.
+        receives:
+          type: boolean
+          description: >-
+            False where it cannot receive now, so that the mail goes on to
+            the group above.
     ContactKind:
       type: string
       description: >-
@@ -15233,28 +15571,6 @@ components:
         takes it, and it changes when a team is moved or renamed.
       items:
         type: string
-    ContactReceiver:
-      type: object
-      description: Who reads what is sent to a team now, which may change while it waits.
-      required: [kind]
-      properties:
-        kind:
-          type: string
-          description: >-
-            `team` is the team `id` names, itself or one above it as the
-            caller reads the teams, which is one its `path` names.
-            `organization` is the organization's owners and
-            administrators, and also any other team above: one the caller
-            may not read, and one it may read that stands above such a
-            team. Nothing tells these apart.
-          enum: [team, organization]
-          x-enum-varnames: [ContactReceiverTeam, ContactReceiverOrganization]
-        id:
-          type: string
-          description: The team's address, with `team` alone.
-        name:
-          type: string
-          description: The team's name, with `team` alone.
     Contact:
       type: object
       description: >-
@@ -15320,8 +15636,13 @@ components:
             enum: [mail, chat]
             x-enum-varnames: [ContactAcceptsMail, ContactAcceptsChat]
         receivedBy:
-          $ref: '#/components/schemas/ContactReceiver'
-          description: Who reads what is sent to it, on a team that takes mail.
+          $ref: '#/components/schemas/ContactName'
+          description: >-
+            Of a team, the team whose contact reads what this caller sends
+            it now, itself or one above. It may change while mail waits.
+            Absent where that is the organization's owners and
+            administrators, and where it is a team the caller may not read
+            or one above such a team: nothing tells these apart.
         presence:
           $ref: '#/components/schemas/PresenceState'
         match:
@@ -15338,7 +15659,8 @@ components:
           type: boolean
           description: >-
             True where another entry the caller may see has a name that
-            looks the same, in other letters or another case.
+            looks the same, in other letters or another case. Absent, none
+            was found, which does not say that there is none.
         note:
           type: string
           maxLength: 500
@@ -15520,6 +15842,23 @@ components:
           description: >-
             The GRN of the group to move this one under, or null to move
             it to the top. Absent, it stays where it is.
+        about:
+          type: [string, 'null']
+          maxLength: 200
+          x-go-type: json.RawMessage
+          x-go-type-skip-optional-pointer: true
+          x-omitempty: true
+          description: >-
+            The group's introduction, one line; null takes it away. Absent,
+            it stays.
+        contact:
+          type: [string, 'null']
+          x-go-type: json.RawMessage
+          x-go-type-skip-optional-pointer: true
+          x-omitempty: true
+          description: >-
+            The address of the member who receives the group's mail, a
+            member's bot by its seat's; null names nobody. Absent, it stays.
         roles:
           $ref: '#/components/schemas/ScopedRoles'
     Project:
@@ -17489,10 +17828,25 @@ components:
           description: The registered bot's GRN.
         person:
           type: string
-          description: The member or the other bot who wrote it, or who it answers.
+          description: >-
+            The member or the other bot who wrote it, or who it answers.
+            The team's address where the bot may not see who wrote a team's
+            answer, and where garam did.
         direction:
           type: string
           enum: [in, out]
+        team:
+          $ref: '#/components/schemas/BotMailTeam'
+          description: Present where it is mail of a team's.
+        holder:
+          $ref: '#/components/schemas/ContactName'
+          description: Who took a piece written to a team, as `TeamMail.holder`.
+        heldAt:
+          type: string
+          format: date-time
+          description: >-
+            When a piece written to a team was taken. Absent where nobody
+            holds it, and on any other mail.
         body:
           type: string
         inReplyTo:
@@ -17500,6 +17854,164 @@ components:
         createdAt:
           type: string
           format: date-time
+    BotMailTeam:
+      type: object
+      required: [id, side]
+      properties:
+        id:
+          type: string
+          description: The team's address.
+        name:
+          type: string
+          description: Absent where the bot may not read the team.
+        side:
+          type: string
+          description: >-
+            `to` is mail written to the team, which this bot receives for
+            it: it stays listed until it is answered, and taking it holds
+            it. `from` is the team's answer to what this bot wrote, which
+            is this bot's own mail.
+          enum: [to, from]
+          x-enum-varnames: [BotMailToTeam, BotMailFromTeam]
+        byGaram:
+          type: boolean
+          description: >-
+            True where garam wrote the answer, for a team that was deleted.
+    TeamMailBody:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 65536
+        inReplyTo:
+          type: string
+          maxLength: 64
+          description: >-
+            The identifier of the team's answer this writes back on. One
+            that was not to the caller, or not this team's, is 400.
+    TeamMailSent:
+      type: object
+      required: [id, team, body, createdAt]
+      properties:
+        id:
+          type: string
+        team:
+          type: string
+          description: The team's address.
+        receivedBy:
+          $ref: '#/components/schemas/ContactName'
+          description: >-
+            The team whose contact received it, absent as
+            `Contact.receivedBy` is.
+        inReplyTo:
+          type: string
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    TeamMail:
+      type: object
+      description: A piece of a team's mail, as who receives it reads it.
+      required: [id, org, team, from, body, createdAt]
+      properties:
+        id:
+          type: string
+        org:
+          type: string
+          description: The organization's identifier.
+        team:
+          $ref: '#/components/schemas/ContactName'
+          description: The team it was written to, which may stand beneath the reader's.
+        from:
+          $ref: '#/components/schemas/ContactName'
+          description: Who wrote it, a person or a bot. Its body is their words.
+        inReplyTo:
+          type: string
+          description: The answer of the team's it writes back on.
+        holder:
+          $ref: '#/components/schemas/ContactName'
+          description: >-
+            Who took it. Absent where nobody holds it, and with `heldAt`
+            where the reader may not see who does.
+        heldAt:
+          type: string
+          format: date-time
+          description: When it was taken. Absent where nobody holds it.
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    TeamMailList:
+      type: object
+      required: [mail]
+      properties:
+        mail:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamMail'
+        orgs:
+          $ref: '#/components/schemas/OrgReads'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    TeamReply:
+      type: object
+      description: A team's answer.
+      required: [id, org, team, inReplyTo, body, createdAt]
+      properties:
+        id:
+          type: string
+        org:
+          type: string
+          description: The organization's identifier.
+        team:
+          $ref: '#/components/schemas/ContactName'
+          description: The team that answers.
+        by:
+          $ref: '#/components/schemas/ContactName'
+          description: >-
+            Who wrote it for the team. Absent where the reader may not see
+            them, and with `byGaram`.
+        byGaram:
+          type: boolean
+          description: True where garam wrote it, for a team that was deleted.
+        inReplyTo:
+          type: string
+          description: The piece it answers.
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    TeamReplyList:
+      type: object
+      required: [replies]
+      properties:
+        replies:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamReply'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    ContactIntro:
+      type: object
+      required: [id, about]
+      properties:
+        id:
+          type: string
+          description: >-
+            The address of who it is of, as `Contact.id` has it, a member's
+            bot by its seat's.
+        about:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 200
+          description: One line; null where there is none, or to take it away.
     SeatMail:
       type: object
       description: Mail stored for the bot in a seat, or for the next one there.

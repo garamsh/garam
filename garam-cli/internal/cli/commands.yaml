@@ -80,6 +80,7 @@ rows:
   listMyCoworkTasks: tasks
   listMyDoneCoworkTasks: tasks
   listMyOrgMail: mail
+  listMyTeamMail: mail
 
 # Header parameters the CLI sends with a fixed value.
 headers:

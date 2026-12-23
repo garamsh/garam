@@ -4,7 +4,10 @@
 > to 12, 15, 16, 19, and of 18 before seats) and not for a team's mail
 > and introduction (7 and 8), what a bot keeps (9), a successor (13),
 > garam's bounds (14) and the A2A card (17); supersedes in part ADR-0258's rule table
-> (`list_participants` and who is served it); adds two tools to ADR-0389
+> (`list_participants` and who is served it); adds two tools to ADR-0389;
+> superseded in part by ADR-0411 (whose the waiting mail of a team
+> with no contact is, what a change of who receives asks, and what
+> `receivedBy` says)
 > Date: 2026-12-23
 
 The owner's decision of 2026-12-22 (sauce), drafted before the code:

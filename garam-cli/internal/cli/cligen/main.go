@@ -219,8 +219,9 @@ func (s spec) operations(rows map[string]string) ([]operation, error) {
 				schema := s.deref(get(content.Content[1], "schema"))
 				o.Body = s.properties(schema, "body")
 			}
-			o.Columns, o.Rows = s.columns(op, rows[o.ID])
-			if named := rows[o.ID]; o.Rows != named && named != "" {
+			named, chosen := rows[o.ID]
+			o.Columns, o.Rows = s.columns(op, named, chosen && named == "")
+			if o.Rows != named && named != "" {
 				return nil, fmt.Errorf("%s answers no array of objects %q", o.ID, named)
 			}
 			if sec := get(op, "security"); sec != nil && sec.Kind == yaml.SequenceNode && len(sec.Content) == 0 {
@@ -304,8 +305,9 @@ func (s spec) properties(schema *yaml.Node, in string) []field {
 // property's own scalars one level down as parent.child. An answer
 // object whose one array property holds objects is tabulated by those
 // objects, and rows names that property. Where it has more than one,
-// named says which is the table.
-func (s spec) columns(op *yaml.Node, named string) (cols []string, rows string) {
+// named says which is the table. one is that none is: the answer is one
+// row.
+func (s spec) columns(op *yaml.Node, named string, one bool) (cols []string, rows string) {
 	responses := get(op, "responses")
 	for i := 0; i+1 < len(responses.Content); i += 2 {
 		if !strings.HasPrefix(responses.Content[i].Value, "2") {
@@ -319,7 +321,7 @@ func (s spec) columns(op *yaml.Node, named string) (cols []string, rows string) 
 		schema := s.deref(get(content.Content[1], "schema"))
 		if typeOf(schema) == "array" {
 			schema = s.deref(get(schema, "items"))
-		} else if name, items := s.arrayOfObjects(schema, named); name != "" {
+		} else if name, items := s.arrayOfObjects(schema, named); name != "" && !one {
 			schema, rows = items, name
 		}
 		return s.scalars(schema, "", 1), rows

@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
-	"time"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 )
@@ -36,8 +36,10 @@ var _ hubtool.Messages = messages{}
 // garamItself is who refuses a message.
 const garamItself = "garam"
 
+// mailBody is mail to anyone. InReplyTo is of mail to a team alone, the answer of its that this writes back to.
 type mailBody struct {
-	Body string `json:"body"`
+	Body      string `json:"body"`
+	InReplyTo string `json:"inReplyTo,omitempty"`
 }
 
 type chatDraft struct {
@@ -46,16 +48,14 @@ type chatDraft struct {
 	RepliedTo string `json:"repliedTo,omitempty"`
 }
 
-// mail is one mail as garam's mail routes answer it: Bot holds it and Person is at its other end.
-type mail struct {
-	ID        string    `json:"id"`
-	Bot       string    `json:"bot"`
-	Person    string    `json:"person"`
-	Body      string    `json:"body"`
-	InReplyTo string    `json:"inReplyTo"`
-	CreatedAt time.Time `json:"createdAt"`
-	Standing  string    `json:"standing"`
+// sentMail is what garam answers of a message it took. ReceivedBy is of mail to a team alone.
+type sentMail struct {
+	ID         string               `json:"id"`
+	ReceivedBy *hubtool.ContactName `json:"receivedBy"`
 }
+
+// teamPages is how many pages of a hundred the mail of the teams a bot receives for is read from.
+const teamPages = 10
 
 // Send implements hubtool.Messages.
 func (m messages) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, error) {
@@ -63,11 +63,15 @@ func (m messages) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, er
 	if err != nil {
 		return hubtool.Sent{}, err
 	}
-	c := call{method: http.MethodPost, scope: []string{scopeSend}, body: mailBody{d.Text}, by: garamItself}
+	c := call{method: http.MethodPost, scope: []string{scopeSend}, body: mailBody{Body: d.Text}, by: garamItself}
 	switch {
 	case d.Kind == hubtool.KindChat:
 		c.path, err = m.as.path("/registered-bots/" + m.as.slug + "/chat/messages")
 		c.body = chatDraft{To: d.To, Body: d.Text, RepliedTo: d.ReplyTo}
+	case to.Team:
+		// garam names who receives to one that may read the team.
+		c.path, err = m.as.path("/groups/{}/mail", to.Slug)
+		c.scope, c.body = []string{scopeSend, scopeGroups}, mailBody{Body: d.Text, InReplyTo: d.ReplyTo}
 	case d.ReplyTo != "":
 		c.path, err = m.as.path("/registered-bots/"+m.as.slug+"/mail/{}/reply", d.ReplyTo)
 	case to.Seat:
@@ -90,15 +94,19 @@ func (m messages) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, er
 	if err := m.as.service.reach(m.as.grn); err != nil {
 		return hubtool.Sent{}, err
 	}
-	var made mail
+	var made sentMail
 	if err := m.as.send(ctx, c, &made); err != nil {
 		return hubtool.Sent{}, err
 	}
-	return hubtool.Sent{ID: made.ID, State: hubtool.StateSent}, nil
+	out := hubtool.Sent{ID: made.ID, State: hubtool.StateSent}
+	if to.Team {
+		out.Note = hubtool.TeamNote(d.To, made.ReceivedBy)
+	}
+	return out, nil
 }
 
-// writer is who wrote the mail id. garam lists mail until it is taken and tells of it no more, so whose the
-// bot was shown is kept.
+// writer is who wrote the mail id. garam lists the bot's own mail until it is taken and tells of it no more, so
+// whose the bot was shown is kept. A team's is listed until it is answered.
 func (m messages) writer(ctx context.Context, id string) (string, error) {
 	if who := m.as.service.writer(m.as.grn, id); who != "" {
 		return who, nil
@@ -109,29 +117,64 @@ func (m messages) writer(ctx context.Context, id string) (string, error) {
 	if who := m.as.service.writer(m.as.grn, id); who != "" {
 		return who, nil
 	}
+	received, _, err := m.TeamMail(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, one := range received {
+		if one.ID == id {
+			return one.Writer(), nil
+		}
+	}
 	return "", hubtool.ErrNoWriter
 }
 
 // Inbox implements hubtool.Messages: the mail the bot has not read, which is what garam lists.
 func (m messages) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
-	path, err := m.as.path("/registered-bots/" + m.as.slug + "/mail")
+	listed, err := m.list(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	var listed struct {
-		Mail []mail `json:"mail"`
-	}
-	if err := m.as.send(ctx, call{method: http.MethodGet, path: path, scope: []string{scopeSend}, by: garamItself}, &listed); err != nil {
-		return nil, err
-	}
 	out := make([]hubtool.Mail, 0, len(listed.Mail))
-	m.as.service.wrote(m.as.grn, listed.Mail)
 	for _, one := range listed.Mail {
-		out = append(out, hubtool.Mail{
-			ID: one.ID, From: one.Person, ReplyTo: one.InReplyTo, Standing: one.Standing, SentAt: one.CreatedAt, Body: one.Body,
-		})
+		out = append(out, one.Mail())
 	}
+	m.as.service.wrote(m.as.grn, out)
 	return out, nil
+}
+
+// TeamMail implements hubtool.Messages. A garam of before a team's mail lists the bot's own alone.
+func (m messages) TeamMail(ctx context.Context) ([]hubtool.Mail, bool, error) {
+	var out []hubtool.Mail
+	query := url.Values{"teamMail": {"true"}}
+	for range teamPages {
+		listed, err := m.list(ctx, query)
+		if err != nil {
+			return nil, false, err
+		}
+		out = append(out, hubtool.Received(listed.Mail)...)
+		if listed.Next == "" {
+			return out, false, nil
+		}
+		query.Set("pageToken", listed.Next)
+	}
+	return out, true, nil
+}
+
+type mailPage struct {
+	Mail []hubtool.OrgMail `json:"mail"`
+	Next string            `json:"nextPageToken"`
+}
+
+// list answers a page of the mail that waits for the bot.
+func (m messages) list(ctx context.Context, query url.Values) (mailPage, error) {
+	var page mailPage
+	path, err := m.as.path("/registered-bots/" + m.as.slug + "/mail")
+	if err != nil {
+		return page, err
+	}
+	err = m.as.send(ctx, call{method: http.MethodGet, path: path, query: query, scope: []string{scopeSend}, by: garamItself}, &page)
+	return page, err
 }
 
 // MarkRead implements hubtool.Messages. Mail that may have been taken is read as taken: one that was is

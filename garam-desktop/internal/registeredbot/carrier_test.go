@@ -1,0 +1,109 @@
+package registeredbot_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+)
+
+// crossed is a Repository that keeps the mail that crossed, by the hub's
+// message.
+type crossed struct {
+	*kept
+	in map[string]string
+}
+
+func (*crossed) Delivered(context.Context, string, string) (bool, error) { return false, nil }
+
+func (c *crossed) AddMail(_ context.Context, _, message, remote string, _ bool) error {
+	c.in[message] = remote
+	return nil
+}
+
+func (c *crossed) Remote(_ context.Context, _, message string) (string, bool, error) {
+	remote, ok := c.in[message]
+	return remote, ok, nil
+}
+
+// sending is an organization with mail for the bot.
+type sending struct {
+	registeredbot.Platform
+	mail  []registeredbot.Mail
+	taken []string
+}
+
+func (s *sending) Mail(context.Context, string, string) ([]registeredbot.Mail, error) {
+	return s.mail, nil
+}
+
+func (s *sending) Take(_ context.Context, _, _, mail string) error {
+	s.taken = append(s.taken, mail)
+	return nil
+}
+
+// inbox is a Hub that keeps the bodies it receives.
+type inbox struct {
+	registeredbot.Hub
+	bodies []string
+}
+
+func (*inbox) Correspondent(_ context.Context, org string) (string, error) { return "org:" + org, nil }
+
+func (i *inbox) Receive(_ context.Context, _, _, body, _ string) (message.Message, error) {
+	i.bodies = append(i.bodies, body)
+	return message.Message{ID: "l" + body[:1]}, nil
+}
+
+func (*inbox) Replies(context.Context, string) ([]message.Message, error) { return nil, nil }
+
+func TestDeliver_KeepsWhoWroteEachMailAndTheTeamThatAnswers(t *testing.T) {
+	const team = "grn:acme/iam/group/refunds"
+	repository := &crossed{kept: active(), in: map[string]string{}}
+	platform := &sending{mail: []registeredbot.Mail{
+		{ID: "m1", Person: "kim", Body: "Now?"},
+		{ID: "m2", Person: "kim", Team: team, Body: "Done"},
+		{ID: "m3", Person: "refunds", Team: team, Closed: true, Body: "The team is gone"},
+	}}
+	hub := &inbox{}
+	service := registeredbot.NewService(repository, platform, hub, nil, time.Now)
+
+	require.NoError(t, service.Deliver(t.Context()))
+
+	assert.Equal(t, []string{"kim:\nNow?", team + " (kim):\nDone", team + " [closed]:\nThe team is gone"}, hub.bodies)
+	assert.Equal(t, []string{"m1", "m2", "m3"}, platform.taken)
+	for i, want := range []string{"kim", team, team} {
+		writer, ok := registeredbot.WriterOf(hub.bodies[i])
+		assert.True(t, ok)
+		assert.Equal(t, want, writer)
+	}
+	for i, want := range []struct {
+		team       string
+		closed, ok bool
+	}{{}, {team, false, true}, {team, true, true}} {
+		got, closed, ok := registeredbot.TeamOf(hub.bodies[i])
+		assert.Equal(t, want.team, got)
+		assert.Equal(t, want.closed, closed)
+		assert.Equal(t, want.ok, ok)
+	}
+	for _, writer := range []string{"grn:/iam/user/bea", "grn:acme/iam/bot/helper", "bea"} {
+		got, closed, ok := registeredbot.TeamOf(writer + ":\nHi")
+		assert.False(t, ok || closed, writer)
+		assert.Empty(t, got)
+	}
+	_, ok := registeredbot.WriterOf("hi")
+	assert.False(t, ok)
+
+	remote, err := service.Remote(t.Context(), "b1", "lk")
+	require.NoError(t, err)
+	assert.Equal(t, "m1", remote)
+	_, err = service.Remote(t.Context(), "b1", "other")
+	require.ErrorIs(t, err, registeredbot.ErrUnknown)
+	_, err = service.Remote(t.Context(), "b2", "lk")
+	require.ErrorIs(t, err, registeredbot.ErrNotRegistered)
+}

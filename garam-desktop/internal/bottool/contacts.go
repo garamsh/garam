@@ -20,7 +20,12 @@ type Contacts interface {
 	Find(ctx context.Context, bot string, s hubtool.ContactSearch) (hubtool.ContactsFound, error)
 	// Self answers how garam names bot.
 	Self(ctx context.Context, bot string) (string, error)
-	// Write sends m to to, whom hubtool.AddresseeOf answers of it. It
+	// TeamMail answers what was written to the teams bot receives for
+	// and nobody has answered, the oldest first, and whether there may
+	// be more than it read.
+	TeamMail(ctx context.Context, bot string) ([]hubtool.Mail, bool, error)
+	// Write sends m to to, whom hubtool.AddresseeOf answers of it. Its
+	// ReplyTo is the id garam knows the mail by that it answers. It
 	// answers ErrUnsure where it cannot tell whether it was sent.
 	Write(ctx context.Context, bot string, to hubtool.Addressee, m hubtool.Message) (hubtool.Sent, error)
 }
@@ -28,6 +33,15 @@ type Contacts interface {
 // WithContacts gives the registered bots the contacts c answers.
 func WithContacts(c Contacts) Option {
 	return func(s *service) { s.contacts = c }
+}
+
+// Remotes answers the id garam knows the mail message by, which it
+// brought to bot on this PC.
+type Remotes func(ctx context.Context, bot, message string) (string, error)
+
+// WithRemotes lets a registered bot write back to a team's answer.
+func WithRemotes(r Remotes) Option {
+	return func(s *service) { s.remotes = r }
 }
 
 // errAsksFirst is a message a registered bot may send only where its

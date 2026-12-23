@@ -52,6 +52,7 @@ type provider struct {
 	down    bool          // it answers nothing but that it is not there
 	renews  time.Duration // how long a renewal takes
 	slow    time.Duration // how long it takes to name a token's owner
+	fails   int           // how many renewals more it answers that it is not there
 	usage   time.Duration // how long it takes to say how much of the limits is used
 	onRenew func()        // run once a renewal token was taken, before it is answered
 }
@@ -155,6 +156,16 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		if asked["code"] == "refused" {
 			answer(http.StatusBadRequest, map[string]string{"error": "invalid_grant", "error_description": "Invalid 'code' in request."})
+			return
+		}
+		p.mu.Lock()
+		failing := p.fails > 0
+		if failing {
+			p.fails--
+		}
+		p.mu.Unlock()
+		if failing {
+			answer(http.StatusServiceUnavailable, map[string]string{})
 			return
 		}
 		time.Sleep(renews)

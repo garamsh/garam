@@ -182,14 +182,14 @@ func (e *Engines) DropSignIns(ctx context.Context, harness string, held func(acc
 }
 
 // Owner asks the engine whose login the account's is.
-func (e *Engines) Owner(ctx context.Context, harness, account string, renew bool) (daemon.LoginOwner, error) {
+func (e *Engines) Owner(ctx context.Context, harness, account string, ask daemon.OwnerQuestion) (daemon.LoginOwner, error) {
 	ctx, cancel := context.WithTimeout(ctx, ownerTimeout)
 	defer cancel()
 	if harness == hostworkspace.ClaudeHarness {
 		return e.claudeOwner(ctx, account)
 	}
 
-	return e.codexOwner(ctx, harness, account, renew)
+	return e.codexOwner(ctx, harness, account, ask)
 }
 
 // claudeRefused is what Claude Code (2.1.354) writes to its debug log where its provider refused the
@@ -317,9 +317,10 @@ const (
 	askUsage   = 3
 )
 
-// codexOwner reads account/read of `codex app-server`, and then account/rateLimits/read. A login that needs
-// a renewal gets it for the first question, so none is under way when the second is cut short.
-func (e *Engines) codexOwner(ctx context.Context, harness, account string, renew bool) (daemon.LoginOwner, error) {
+// codexOwner reads account/read of `codex app-server`, and then account/rateLimits/read where the usage is
+// asked for. Either question may have Codex renew the login, so a second one with no answer is given up only
+// once no renewal is under way.
+func (e *Engines) codexOwner(ctx context.Context, harness, account string, question daemon.OwnerQuestion) (daemon.LoginOwner, error) {
 	in, ask, err := os.Pipe()
 	if err != nil {
 		return daemon.LoginOwner{}, err
@@ -329,18 +330,19 @@ func (e *Engines) codexOwner(ctx context.Context, harness, account string, renew
 	if _, err := fmt.Fprintf(ask, `{"id":1,"method":"initialize","params":{"clientInfo":{"name":"garam","version":"1"}}}
 {"method":"initialized"}
 {"id":%d,"method":"account/read","params":{"refreshToken":%t}}
-`, askAccount, renew); err != nil {
+`, askAccount, question.Renew); err != nil {
 		return daemon.LoginOwner{}, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	late := make(chan struct{})
 	answers := &rpcAnswers{lines: map[int][]byte{}}
 	answers.got = func(id int, line []byte) {
-		if id == askAccount {
+		if id == askAccount && question.Usage {
 			if _, err := codexAccount(line); err == nil {
 				_, err = fmt.Fprintf(ask, `{"id":%d,"method":"account/rateLimits/read","params":{"excludeResetCreditDetails":true}}`+"\n", askUsage)
 				if err == nil {
-					time.AfterFunc(usageTimeout, cancel)
+					time.AfterFunc(usageTimeout, func() { close(late) })
 					return
 				}
 			}
@@ -349,7 +351,7 @@ func (e *Engines) codexOwner(ctx context.Context, harness, account string, renew
 			cancel()
 		}
 	}
-	_, err = e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{Harness: harness, Account: account, Args: []string{"app-server"}, Stdin: in, Stdout: answers})
+	_, err = e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{Harness: harness, Account: account, Args: []string{"app-server"}, Stdin: in, Stdout: answers, Enough: late})
 	raw := answers.of(askAccount)
 	if raw == nil {
 		return daemon.LoginOwner{}, errors.Join(errors.New("codex did not say whose login it runs on"), err)

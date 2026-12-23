@@ -80,6 +80,8 @@ type EngineCommand struct {
 	// *os.File, which the command holds itself.
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
+	// Enough, once closed, ends the command as soon as it is not renewing its login.
+	Enough <-chan struct{}
 	// Left is called by SignIn alone, once the engine ended and left a login, which then waits for what
 	// goes on on the account's: a command that may be renewing it, and its workspaces' end.
 	Left func()

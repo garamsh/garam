@@ -115,6 +115,21 @@ func (p EnginePlace) SetRenews(renews time.Duration) {
 	p.own.renews = renews
 }
 
+// SetFails has the stand-in answer that many renewals more that it is not there.
+func (p EnginePlace) SetFails(renewals int) {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+	p.own.fails = renewals
+}
+
+// Fails is how many of SetFails' are left.
+func (p EnginePlace) Fails() int {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+
+	return p.own.fails
+}
+
 // LeaveLock leaves the lock Claude Code holds while it renews the account's login, dated so.
 func (p EnginePlace) LeaveLock(t *testing.T, dated time.Time) {
 	t.Helper()

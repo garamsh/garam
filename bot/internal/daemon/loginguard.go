@@ -53,12 +53,11 @@ type LoginEngine interface {
 	// SignIn starts the engine's sign-in to the account. The run has ended well once the new login has
 	// the account's place.
 	SignIn(ctx context.Context, harness, account string, hooks LoginSignInHooks) (LoginSignIn, error)
-	// Owner is what the engine answers of whose login the account's is. renew has an engine that can renew
-	// the login first. It answers ErrSignedOut where the engine takes no login there, and another error
-	// where it could not tell.
+	// Owner is what the engine answers of whose login the account's is. It answers ErrSignedOut where the
+	// engine takes no login there, and another error where it could not tell.
 	// The provider's refusal is ErrSignedOut and that it was not reached is not, as far as the engine
 	// tells them apart.
-	Owner(ctx context.Context, harness, account string, renew bool) (LoginOwner, error)
+	Owner(ctx context.Context, harness, account string, ask OwnerQuestion) (LoginOwner, error)
 	// File readies the account's login folder and answers the state of its login file, or
 	// hostworkspace.ErrNoLogin.
 	File(ctx context.Context, harness, account string) (hostworkspace.LoginFile, error)
@@ -68,6 +67,14 @@ type LoginEngine interface {
 	Stop(ctx context.Context, harness, account string) error
 	// DropSignIns removes what sign-ins that were killed left of accounts that held does not know.
 	DropSignIns(ctx context.Context, harness string, held func(account string) bool) error
+}
+
+// OwnerQuestion is what an engine is asked with whose a login is.
+type OwnerQuestion struct {
+	// Renew has an engine that can renew the login first.
+	Renew bool
+	// Usage asks an engine that can tell without a task how much of the usage limits is used too.
+	Usage bool
 }
 
 // LoginSignInHooks are what the guard does as a sign-in ends.
@@ -801,6 +808,8 @@ func (g *LoginGuard) check(ctx context.Context, harness, account string) (of *gu
 	// The person's engine made a fresh login a moment ago and no Bot has run on it, so it needs no proof
 	// that it can be renewed, and a daemon that ends in the middle of a renewal loses it.
 	renew := !l.Fresh || l.Suspect
+	// The Bots wait for the usage too, so it is asked for once.
+	asked, usage := false, []accounts.Usage(nil)
 	for range guardAsks {
 		file, err := g.opts.Engine.File(ctx, harness, account)
 		if errors.Is(err, hostworkspace.ErrNoLogin) || err == nil && !file.Present {
@@ -820,7 +829,8 @@ func (g *LoginGuard) check(ctx context.Context, harness, account string) (of *gu
 			return l.kept, "", false
 		}
 		// A login that looks as it was is asked of often, and each renewal ends the one before it.
-		said, err := g.opts.Engine.Owner(ctx, harness, account, renew && !same)
+		said, err := g.opts.Engine.Owner(ctx, harness, account, OwnerQuestion{Renew: renew && !same, Usage: !asked})
+		asked = true
 		if errors.Is(err, ErrSignedOut) {
 			if file == refused {
 				why, unanswered = g.refuse(ctx, harness, account, LoginGone, l)
@@ -845,6 +855,10 @@ func (g *LoginGuard) check(ctx context.Context, harness, account string) (of *gu
 			why, unanswered = g.refuse(ctx, harness, account, LoginReplaced, l)
 			return l.kept, why, unanswered
 		}
+		if len(said.Usage) > 0 {
+			usage = said.Usage
+		}
+		said.Usage = usage
 		// Only a file that was the same before the question and after it is known to be the owner's.
 		after, err := g.opts.Engine.File(ctx, harness, account)
 		if err != nil || after != file {

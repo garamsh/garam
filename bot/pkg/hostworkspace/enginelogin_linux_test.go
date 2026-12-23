@@ -99,7 +99,7 @@ func TestEngines_NamesTheOwnerHoweverLongTheProviderTakesAndAsksNoModel(t *testi
 			p := hostworkspace.NewEnginePlace(t, hostworkspace.ClaudeHarness)
 			p.PutLogin(t, hostworkspace.Tokens{})
 			p.SetSlow(slow)
-			owner, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, false)
+			owner, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{Usage: true})
 			require.NoError(t, err)
 			assert.Equal(t, daemon.LoginOwner{ID: "fake@example.invalid\x00o", Email: "fake@example.invalid"}, owner)
 			assert.Zero(t, p.ModelCalls())
@@ -124,7 +124,7 @@ func TestEngines_AQuestionBesideRunsThatRenewSendsNoToken(t *testing.T) {
 			wg.Go(func() { assert.NoError(t, run(), name) })
 		}
 		time.Sleep(time.Duration(round) * 60 * time.Millisecond)
-		_, err := engines.Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, true)
+		_, err := engines.Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: true, Usage: true})
 		assert.NoError(t, err)
 		wg.Wait()
 	}
@@ -141,7 +141,7 @@ func TestEngines_AQuestionKeepsTheLoginItRenewsHoweverLongTheProviderTakes(t *te
 	before := p.EndLogin(t)
 	p.SetRenews(28 * time.Second)
 	p.SetSlow(5 * time.Second)
-	of, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, true)
+	of, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: true, Usage: true})
 	require.NoError(t, err)
 	assert.NotEmpty(t, of)
 	renewed, refused, kept := p.Renewals(t)
@@ -159,7 +159,7 @@ func TestEngines_AQuestionWaitsForNoLockThatWasLeftBehind(t *testing.T) {
 	p.Start(t, "beside")
 	p.LeaveLock(t, time.Now().Add(-13*time.Second))
 	began := time.Now()
-	_, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, true)
+	_, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: true, Usage: true})
 	require.NoError(t, err)
 	assert.Less(t, time.Since(began), 30*time.Second)
 }
@@ -207,14 +207,14 @@ func TestEngines_AProviderThatIsNotReachedChangesNoLogin(t *testing.T) {
 			engines := &loginrun.Engines{Provider: p.Provider}
 			p.PutLogin(t, hostworkspace.Tokens{})
 			p.SetDown(true)
-			_, err := engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
+			_, err := engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: true, Usage: true})
 			require.Error(t, err)
 			require.NotErrorIs(t, err, daemon.ErrSignedOut)
 			p.SetDown(false)
-			_, err = engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
+			_, err = engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: true, Usage: true})
 			require.NoError(t, err)
 			p.DropLogin(t)
-			_, err = engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
+			_, err = engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: true, Usage: true})
 			assert.ErrorIs(t, err, daemon.ErrSignedOut)
 		})
 	}
@@ -225,16 +225,16 @@ func TestEngines_CodexNamesTheWorkspaceItsRunsReachBeforeItRenews(t *testing.T) 
 	p := hostworkspace.NewEnginePlace(t, "codex")
 	engines := &loginrun.Engines{Provider: p.Provider}
 	p.PutLogin(t, hostworkspace.Tokens{})
-	owner, err := engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, false)
+	owner, err := engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, daemon.OwnerQuestion{Usage: true})
 	require.NoError(t, err)
 	p.PutLogin(t, hostworkspace.Tokens{Access: "two", Account: "two"})
-	other, err := engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, false)
+	other, err := engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, daemon.OwnerQuestion{Usage: true})
 	require.NoError(t, err)
 	assert.NotEqual(t, owner, other)
 }
 
 // TestEngines_CodexSaysItsUsageBesideWhoseTheLoginIsAndLosesNoLoginToIt has the login need a renewal, and
-// a provider that says the usage at once, too late, or refuses to.
+// a provider that says the usage at once or too late.
 func TestEngines_CodexSaysItsUsageBesideWhoseTheLoginIsAndLosesNoLoginToIt(t *testing.T) {
 	const harness = "codex"
 	five, week, resets := 42.0, 100.0, time.Unix(hostworkspace.UsageResets, 0).UTC()
@@ -252,7 +252,7 @@ func TestEngines_CodexSaysItsUsageBesideWhoseTheLoginIsAndLosesNoLoginToIt(t *te
 				p.SetUsage(takes)
 				p.SetRenews(3 * time.Second)
 				began := time.Now()
-				owner, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), harness, hostworkspace.DefaultAccount, renew)
+				owner, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), harness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: renew, Usage: true})
 				require.NoError(t, err)
 				assert.NotEmpty(t, owner.ID)
 				if takes == 0 {
@@ -273,6 +273,35 @@ func TestEngines_CodexSaysItsUsageBesideWhoseTheLoginIsAndLosesNoLoginToIt(t *te
 				assert.Zero(t, p.ModelCalls())
 			})
 		}
+	}
+}
+
+// TestEngines_CodexIsNotEndedWhileItRenewsForItsUsage has the renewals for the first question fail in passing.
+// Codex (0.179.0) says whose the login is all the same, and renews it for the second, here for longer than
+// the usage is waited for. It tries as often as fails says before that.
+func TestEngines_CodexIsNotEndedWhileItRenewsForItsUsage(t *testing.T) {
+	const harness = "codex"
+	for renew, fails := range map[bool]int{true: 6, false: 2} {
+		t.Run(fmt.Sprintf("renewed first %t", renew), func(t *testing.T) {
+			t.Parallel()
+			p := hostworkspace.NewEnginePlace(t, harness)
+			p.PutLogin(t, hostworkspace.Tokens{})
+			before := p.EndLogin(t)
+			p.SetFails(fails)
+			p.SetRenews(15 * time.Second)
+			began := time.Now()
+			owner, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), harness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: renew, Usage: true})
+			require.NoError(t, err)
+			assert.NotEmpty(t, owner.ID)
+			assert.Less(t, time.Since(began), 30*time.Second)
+			require.Zero(t, p.Fails(), "the renewals for the first question failed")
+			// A renewal the stand-in took goes on there where the engine was ended.
+			time.Sleep(16 * time.Second)
+			renewed, refused, kept := p.Renewals(t)
+			require.Equal(t, before+1, renewed, "it was renewed for the second")
+			assert.Zero(t, refused)
+			assert.True(t, kept, "the login is the one of the last renewal")
+		})
 	}
 }
 
@@ -313,7 +342,7 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 		state := signInState.FindStringSubmatch(run.URL())
 		require.NotNil(t, state, run.URL())
 		require.NoError(t, run.Code("code#"+state[1]))
-		_, err = engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
+		_, err = engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: true, Usage: true})
 		assert.NoError(t, err)
 	})
 	t.Run("codex", func(t *testing.T) {
@@ -327,7 +356,7 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 		assert.Equal(t, "ABCD-1234", device.UserCode())
 		assert.Regexp(t, "^https://auth.openai.com/", device.URL())
 		require.NoError(t, device.Wait(func() {}))
-		_, err = engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, true)
+		_, err = engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, daemon.OwnerQuestion{Renew: true, Usage: true})
 		assert.NoError(t, err)
 	})
 }

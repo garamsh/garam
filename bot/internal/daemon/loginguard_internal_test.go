@@ -31,6 +31,7 @@ type loginEngine struct {
 	stopErr  error
 	running  []string
 	asked    int
+	usages   int // how often it was asked for its usage too
 	renewed  int // how often it was asked to renew first
 	refusals int // how many answers more are that it takes no login
 	stopped  int
@@ -65,7 +66,7 @@ func (e *loginEngine) put(owner string) {
 	e.set(func() { e.owner, e.file.Present, e.file.Inode = owner, true, e.file.Inode+1 })
 }
 
-func (e *loginEngine) Owner(ctx context.Context, _, _ string, renew bool) (LoginOwner, error) {
+func (e *loginEngine) Owner(ctx context.Context, _, _ string, ask OwnerQuestion) (LoginOwner, error) {
 	e.mu.Lock()
 	waits := e.onWait
 	e.mu.Unlock()
@@ -78,7 +79,10 @@ func (e *loginEngine) Owner(ctx context.Context, _, _ string, renew bool) (Login
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.asked++
-	if renew {
+	if ask.Usage {
+		e.usages++
+	}
+	if ask.Renew {
 		e.renewed++
 	}
 	if e.refusals > 0 {
@@ -95,7 +99,11 @@ func (e *loginEngine) Owner(ctx context.Context, _, _ string, renew bool) (Login
 	if owner == "" {
 		return LoginOwner{}, ErrSignedOut
 	}
-	return LoginOwner{ID: owner, Email: e.email, Usage: slices.Clone(e.usage)}, nil
+	said := LoginOwner{ID: owner, Email: e.email}
+	if ask.Usage {
+		said.Usage = slices.Clone(e.usage)
+	}
+	return said, nil
 }
 
 func (e *loginEngine) File(context.Context, string, string) (hostworkspace.LoginFile, error) {

@@ -484,12 +484,28 @@ func (p *Provider) runEngineOn(ctx context.Context, c EngineCommand, dir string,
 	if err != nil {
 		return 0, err
 	}
-	rules := egressRules{login: hosts, renewing: p.renewing(*Profiles[c.Harness].Account, "", dir)}
+	renewing := p.renewing(*Profiles[c.Harness].Account, "", dir)
+	rules := egressRules{login: hosts, renewing: renewing}
 	egress, err := startEgress(filepath.Join(spec.egressDir, egressSocketName), rules, p.log.With("engine", c.Harness), p.network)
 	if err != nil {
 		return 0, fmt.Errorf("the egress proxy: %w", err)
 	}
 	defer egress.close()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if c.Enough != nil {
+		go func() {
+			defer cancel()
+			select {
+			case <-c.Enough:
+			case <-ctx.Done():
+				return
+			}
+			limit, stop := context.WithTimeout(ctx, p.renewalWait)
+			defer stop()
+			_ = p.renewals.wait(limit, func(r *renewal) bool { return r.workspace == "" && r.file == renewing.file })
+		}()
+	}
 
 	return p.bubblewrap.once(ctx, spec, streams{in: c.Stdin, out: c.Stdout, err: c.Stderr})
 }

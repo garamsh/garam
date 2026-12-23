@@ -30,6 +30,8 @@ type OrgTasks interface {
 	OrgQuestions(ctx context.Context, org, page string) ([]document.TaskQuestion, error)
 	OrgCreateTask(ctx context.Context, org string, d document.TaskDraft) (document.Task, error)
 	OrgMoveTask(ctx context.Context, org, page string, d document.TaskMoveDraft) (document.Task, error)
+	OrgDeferTask(ctx context.Context, org, page string, until time.Time) error
+	OrgResumeTask(ctx context.Context, org, page string) error
 	OrgAnswer(ctx context.Context, org, page, question string, d document.TaskAnswerDraft) (document.TaskAnswered, error)
 	OrgWithdraw(ctx context.Context, org, page, question string) (document.Task, error)
 	MyOrgTasks(ctx context.Context, only string) (document.TaskList, error)
@@ -159,6 +161,28 @@ func (s *CoworkTaskService) Move(ctx context.Context, space, page string, d docu
 	return mine(s, func(own *document.TaskService) (document.Task, error) {
 		return own.Move(ctx, participant.OwnerID, page, d)
 	})
+}
+
+// Defer puts the task at page off for the person until until.
+func (s *CoworkTaskService) Defer(ctx context.Context, space, page string, until time.Time) error {
+	if space != "" {
+		return s.orgs.OrgDeferTask(ctx, space, page, until)
+	}
+	_, err := mine(s, func(own *document.TaskService) (document.Task, error) {
+		return own.Defer(ctx, participant.OwnerID, page, until)
+	})
+	return err
+}
+
+// Resume takes back the person's "later" on the task at page.
+func (s *CoworkTaskService) Resume(ctx context.Context, space, page string) error {
+	if space != "" {
+		return s.orgs.OrgResumeTask(ctx, space, page)
+	}
+	_, err := mine(s, func(own *document.TaskService) (document.Task, error) {
+		return own.Resume(ctx, participant.OwnerID, page)
+	})
+	return err
 }
 
 // AssignErrand has a bot of the person's do an organization's task.

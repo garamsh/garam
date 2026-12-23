@@ -1,18 +1,12 @@
-import {
-  InboxDetailHead,
-  inboxHeadAction,
-  OrgBadge,
-} from "@garam/design/components/inbox";
 import { CoworkProvider } from "@garam/design/cowork/env/env";
 import type { Question, Stage } from "@garam/design/cowork/port/model";
 import { type Refusal, refusalOf } from "@garam/design/cowork/port/port";
 import { QuestionCard } from "@garam/design/cowork/task/question";
-import { TaskFrame } from "@garam/design/cowork/task/task-frame";
 import { particles } from "@garam/design/cowork/errand/josa";
 import { beginningOf, TaskReply } from "@garam/design/cowork/task/task-window";
 import { partyOf } from "@garam/design/inbox/party";
 import { TaskList } from "@garam/design/inbox/task-list";
-import { Button } from "@garam/design/ui/button";
+import { InboxTaskPane } from "@garam/design/inbox/task-pane";
 import { ExternalLinkIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -42,6 +36,9 @@ export const taskKey = (task: { org?: string; page: string }) =>
   `task:${task.org ?? ""}/${task.page}`;
 
 const nothingRead = async () => undefined;
+
+// How long "later" puts a task off.
+const LATER_MS = 24 * 60 * 60 * 1000;
 
 // Who the person is in each organization named, by its id; one not read
 // yet is left out. In the personal space they are OWNER.
@@ -290,7 +287,9 @@ export function TaskPane({
   newBot,
   openChat,
   viewer,
+  standingOf,
 }: {
+  standingOf?: (org: string | undefined, who: string) => string | undefined;
   // Who the person is in the task's space; absent until that is read.
   viewer?: string;
   core: CoworkCore & { tasks: TaskCalls };
@@ -350,6 +349,26 @@ export function TaskPane({
       setMoving(false);
     }
   };
+  // Puts the task off for a day, or takes that back.
+  const putOff = async () => {
+    setMoving(true);
+    setRefused(undefined);
+    try {
+      await (task.later
+        ? core.tasks.resume(space, task.page)
+        : core.tasks.defer(
+            space,
+            task.page,
+            new Date(Date.now() + LATER_MS).toISOString(),
+          ));
+      changed();
+    } catch (error) {
+      setRefused(refusalOf(error));
+      changed();
+    } finally {
+      setMoving(false);
+    }
+  };
   const problem = refused ?? failed;
   const organization = spaceName(task);
   // The open question that waits for this person, whose answer the box
@@ -380,9 +399,12 @@ export function TaskPane({
 
   return (
     <CoworkProvider env={env}>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <InboxDetailHead
-          avatar={
+      <InboxTaskPane
+        avatar={
+          <PartyFace
+            status={standingOf?.(task.org, who?.id ?? "")}
+            bot={!!who?.bot}
+          >
             <Avatar
               id={who?.id ?? ""}
               bot={!!who?.bot}
@@ -390,69 +412,46 @@ export function TaskPane({
               name={name}
               size="head"
             />
-          }
-          name={name}
-          affiliation={
-            organization !== name && <OrgBadge name={organization} />
-          }
-        >
-          {/* The button that gives the task to a bot stands here. */}
-          <div ref={setErrandAt} className="contents" />
-          {openCowork && (
-            <Button
-              variant="outline"
-              size="sm"
-              className={inboxHeadAction}
-              onClick={() => openCowork(space, task.page)}
-            >
-              {t("inbox.openInCowork")}
-            </Button>
-          )}
-          {(["finish", "reopen"] as const)
+          </PartyFace>
+        }
+        name={name}
+        organization={organization}
+        // The button that gives the task to a bot stands here.
+        lead={<div ref={setErrandAt} className="contents" />}
+        actions={[
+          ...(openCowork
+            ? [
+                {
+                  key: "cowork",
+                  label: t("inbox.openInCowork"),
+                  run: () => openCowork(space, task.page),
+                },
+              ]
+            : []),
+          ...(["finish", "reopen"] as const)
             .filter((to) => task.moves?.includes(to as never))
-            .map((to) => (
-              <Button
-                key={to}
-                variant="outline"
-                size="sm"
-                className={inboxHeadAction}
-                disabled={moving}
-                onClick={() => void move(to)}
-              >
-                {t(to === "finish" ? "inbox.finish" : "inbox.reopen")}
-              </Button>
-            ))}
-        </InboxDetailHead>
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-8 py-9 max-md:px-4">
-          {beginning && (
-            <p className="mb-6 max-w-159 shrink-0 text-read wrap-anywhere whitespace-pre-line text-foreground/90">
-              {beginning}
-            </p>
-          )}
-          <div className="shrink-0">
-            <TaskFrame
-              stage={task.stage as Stage}
-              title={task.title || t("inbox.untitled")}
-              state={t(`cowork.task.stage.${task.stage}` as Word)}
-            >
-              {shown.map((question) => (
-                <QuestionCard
-                  key={question.id}
-                  page={task.page}
-                  question={question}
-                  changed={changed}
-                  hug
-                  // Another question that waits for them takes its
-                  // words under its own buttons.
-                  answerIn={
-                    answersBelow && question.id === mine?.id
-                      ? { place: replyAt, label: replyTo ?? "" }
-                      : undefined
-                  }
-                />
-              ))}
-            </TaskFrame>
-          </div>
+            .map((to) => ({
+              key: to,
+              label: t(to === "finish" ? "inbox.finish" : "inbox.reopen"),
+              disabled: moving,
+              run: () => void move(to),
+            })),
+          ...(task.later || task.stage === "yours"
+            ? [
+                {
+                  key: "later",
+                  label: t(task.later ? "inbox.resume" : "inbox.later"),
+                  disabled: moving,
+                  run: () => void putOff(),
+                },
+              ]
+            : []),
+        ]}
+        beginning={beginning}
+        stage={task.stage as Stage}
+        title={task.title || t("inbox.untitled")}
+        state={t(`cowork.task.stage.${task.stage}` as Word)}
+        after={
           <TaskErrand
             calls={core.tasks}
             task={task}
@@ -464,14 +463,10 @@ export function TaskPane({
             openChat={openChat}
             answerIn={answersBelow && !mine && botAsks ? replyAt : undefined}
           />
-          {problem && (
-            <p role="alert" className="mt-3 text-xs text-destructive">
-              {t(`cowork.task.task.failed.${problem}` as Word)}
-            </p>
-          )}
-        </div>
-        <div className="shrink-0 px-8 pb-7 max-md:px-4">
-          {answersBelow ? (
+        }
+        problem={problem && t(`cowork.task.task.failed.${problem}` as Word)}
+        foot={
+          answersBelow ? (
             <div ref={setReplyAt} />
           ) : (
             read && (
@@ -482,9 +477,26 @@ export function TaskPane({
                 holds={setWriting}
               />
             )
-          )}
-        </div>
-      </div>
+          )
+        }
+      >
+        {shown.map((question) => (
+          <QuestionCard
+            key={question.id}
+            page={task.page}
+            question={question}
+            changed={changed}
+            hug
+            // Another question that waits for them takes its words
+            // under its own buttons.
+            answerIn={
+              answersBelow && question.id === mine?.id
+                ? { place: replyAt, label: replyTo ?? "" }
+                : undefined
+            }
+          />
+        ))}
+      </InboxTaskPane>
     </CoworkProvider>
   );
 }

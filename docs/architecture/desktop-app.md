@@ -1024,12 +1024,12 @@ keyring, and calls the connectors' servers itself.
   controls that make a drawer are drawn only where the listing says the
   server knows drawers. The pages are read once more after files sent
   into a drawer are all kept. The order picked for a list is kept on
-  this PC; a list picked as a page's view is written on its sheet. In the
-  Cowork the palette offers to make a drawer and to make the open page
-  one or a page again, and a drawer's find button opens it on the pages
-  below that one, matched by title or body: the core reads its own, and
-  an organization's server is asked under that page. The web does not
-  build drawers yet.
+  this PC; a list picked as a page's view is written on its sheet. In
+  the Cowork the palette offers to make a drawer and to make the open
+  page one or a page again, and a drawer's find button opens it on the
+  pages below that one, matched by title or body: the core reads its
+  own, and an organization's server is asked under that page. The web
+  does not build drawers yet.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
   lines in the file `a/b` beside its node file; its members are the
   person and the bots they run. The room screen draws the talk and,

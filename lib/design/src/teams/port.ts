@@ -1,0 +1,57 @@
+// What the Teams screen reads and changes of an organization's teams
+// (ADR-0396). Each app answers these its own way; who may change the
+// teams is the platform's answer alone.
+export interface Team {
+  id: string;
+  grn: string;
+  name: string;
+  // The GRN of the team above, empty at the top or where the account may
+  // not read it.
+  parent: string;
+  // What else an app says of a team, such as the roles and the access
+  // it gives, each a short line of its own words.
+  tags?: string[];
+}
+
+export interface TeamBot {
+  id: string;
+  name: string;
+  // Who registered it, for a bot a person runs.
+  owner?: string;
+}
+
+// What a person may change about the teams.
+export type TeamAct =
+  "create" | "rename" | "move" | "add" | "remove" | "delete";
+
+export interface TeamsPort {
+  teams: (org: string) => Promise<Team[]>;
+  teamMembers: (org: string, team: string) => Promise<string[]>;
+  members: (
+    org: string,
+  ) => Promise<
+    { id: string; name: string; role: string; you: boolean }[] | undefined
+  >;
+  teamBots: (org: string) => Promise<TeamBot[]>;
+  // Whether some of the bots could not be read, where an app reads them
+  // from more than one place.
+  botsPartly?: (org: string) => Promise<boolean>;
+  // What the account may not do, as `create` or `<act>:<team id>`. An
+  // app that does not ask, or an answer not had, denies nothing: the
+  // platform still decides each change.
+  denied?: (org: string, teams: string[]) => Promise<ReadonlySet<string>>;
+  presence: (org: string) => Promise<{ who: string; status: string }[]>;
+  // What each person is on, by their ID: the title of one task under way
+  // that the viewer may read. An app that reads none leaves it out.
+  doing?: (org: string) => Promise<ReadonlyMap<string, string>>;
+  createTeam: (org: string, name: string, parent: string) => Promise<unknown>;
+  renameTeam: (org: string, team: string, name: string) => Promise<void>;
+  moveTeam: (org: string, team: string, parent: string) => Promise<void>;
+  deleteTeam: (org: string, team: string) => Promise<void>;
+  addTeamMember: (org: string, team: string, member: string) => Promise<void>;
+  removeTeamMember: (
+    org: string,
+    team: string,
+    member: string,
+  ) => Promise<void>;
+}

@@ -155,6 +155,7 @@ export const orgEn = {
   "team.unassigned.unread":
     "Couldn’t read every team, so who is in none isn’t known.",
   "team.botsUnread": "Couldn’t read the bots",
+  "team.access": "Permissions",
   "team.actions": "Actions for {name}",
   "team.show": "Show in list",
   "team.remove": "Remove from {name}",
@@ -177,6 +178,14 @@ export const orgEn = {
   "team.add.who": "Who",
   "team.add.choose": "Choose",
   "team.delete.title": "Delete {name}?",
+  "team.back": "Back to {name}",
+  "team.denied": "No permission",
+  "team.owner": "owner {name}",
+  "team.peopleUnread": "Couldn’t read the people.",
+  "team.remove.body": "What the team’s access gave them goes too.",
+  "team.remove.confirm": "Remove",
+  "team.remove.title": "Remove {member} from {name}?",
+  "team.retry": "Try again",
   "team.delete.body":
     "The team is removed. Its members stay in the organization.",
   "team.delete.action": "Delete",

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -87,7 +87,7 @@ describe("an errand's question", () => {
   });
 
   it("lets a page with no title be read, under the word for none", () => {
-    card(asked({ kind: "read", pages: [{ id: "p", title: "" }] }));
+    card(asked({ kind: "read", pages: [{ id: "p", title: "" }], readers: [] }));
     expect(screen.getByRole("listitem")).toHaveTextContent(
       "errand.read.untitled",
     );
@@ -102,6 +102,49 @@ describe("an errand's question", () => {
     expect(screen.getByText("errand.copy.length 40")).toBeInTheDocument();
     await press("errand.copy.let");
     expect(answer).toHaveBeenCalledWith({ press: "let" });
+  });
+
+  it.each([
+    ["read", "errand.read.let"],
+    ["readers", "errand.readers.let"],
+    ["copy", "errand.copy.let"],
+  ] as const)(
+    "lets a %s question only where let may be pressed",
+    (kind, word) => {
+      card(asked({ kind, presses: ["start_over"] }));
+      expect(screen.queryByRole("button", { name: word })).toBeNull();
+      cleanup();
+      card(asked({ kind, presses: ["let"] }));
+      expect(screen.getByRole("button", { name: word })).toBeInTheDocument();
+    },
+  );
+
+  it("starts over only where start over may be pressed", () => {
+    card(asked({ kind: "readers", presses: ["let"] }));
+    expect(
+      screen.queryByRole("button", { name: "errand.readers.startOver" }),
+    ).toBeNull();
+  });
+
+  it.each(["read", "readers"] as const)(
+    "says of a %s question that the readers are too many to name, and lets nobody",
+    (kind) => {
+      card(asked({ kind, pages: [{ id: "p", title: "Prices" }] }));
+      expect(screen.getByText("errand.read.tooMany")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /\.let$/ })).toBeNull();
+    },
+  );
+
+  it("says nothing of too many where nobody new would read", () => {
+    card(
+      asked({
+        kind: "read",
+        pages: [{ id: "p", title: "Prices" }],
+        readers: [],
+      }),
+    );
+    expect(screen.queryByText("errand.read.tooMany")).toBeNull();
+    expect(screen.queryByText(/errand\.read\.readers/)).toBeNull();
   });
 
   it("can start over where the readers grew", async () => {

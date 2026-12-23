@@ -47,7 +47,12 @@ export interface ErrandQuestion {
   buttons?: TaskButton[];
   // The title is empty where the owner may not read the page any more.
   pages?: { id: string; title: string; unreadable?: boolean }[];
+  // Empty where nobody new would come to read, and absent where they are
+  // too many to name.
   readers?: ErrandReader[];
+  // garam's own buttons the owner may press now; absent where the server
+  // does not say.
+  presses?: ErrandPress[];
   skill?: string;
   length?: number;
   handedBack?: ErrandHandBack;

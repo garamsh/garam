@@ -349,6 +349,8 @@ export const en = {
   ...prefixed("cowork.ui.", coworkWordsEn),
   ...prefixed("cowork.task.", taskWordsEn),
   ...prefixed("cowork.", commentWordsEn),
+  "errand.read.tooMany":
+    "Too many people would come to read this to name them.",
 } as const;
 
 // A word of the app.

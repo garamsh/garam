@@ -186,11 +186,16 @@ type TaskErrand struct {
 type ErrandQuestion struct {
 	ID string `json:"id"`
 	// Kind is `question`, `read`, `readers`, `copy` or `handed_back`.
-	Kind       string          `json:"kind"`
-	Text       string          `json:"text,omitempty"`
-	Buttons    []TaskButton    `json:"buttons,omitempty"`
-	Pages      []ErrandPage    `json:"pages,omitempty"`
-	Readers    []ErrandReader  `json:"readers,omitempty"`
+	Kind    string       `json:"kind"`
+	Text    string       `json:"text,omitempty"`
+	Buttons []TaskButton `json:"buttons,omitempty"`
+	Pages   []ErrandPage `json:"pages,omitempty"`
+	// Readers is empty where nobody new would come to read, and absent
+	// where they are too many to name.
+	Readers []ErrandReader `json:"readers,omitzero"`
+	// Presses are garam's own buttons the owner may press now; absent
+	// where the server does not say.
+	Presses    []string        `json:"presses,omitzero"`
 	Skill      string          `json:"skill,omitempty"`
 	Length     int             `json:"length,omitempty"`
 	HandedBack *ErrandHandBack `json:"handedBack,omitempty"`

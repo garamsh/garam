@@ -46,3 +46,15 @@ func TestClaudeAnswer_KeepsABoundedPartOfWhatTheEngineWrites(t *testing.T) {
 	assert.ErrorIs(t, ask("\n", ""), daemon.ErrSignedOut)
 	assert.ErrorIs(t, ask(strings.Repeat("\n", maxAnswer), ""), errUnnamed, "and nothing past the bound is kept")
 }
+
+// The lines are those of Claude Code 2.1.354.
+func TestCodeAgain_IsWhatIsSaidOfTheCodeAlone(t *testing.T) {
+	for line, refused := range map[string]bool{
+		"Paste code here if prompted > That doesn't look like the full code. Copy all of it, including the # in the middle.":                                                                          true,
+		"Paste code here if prompted > Couldn't log in: That code wasn't accepted. It may be incomplete, expired, already used, or from an earlier sign-in attempt. Sign in again to get a new code.": true,
+		"Paste code here if prompted > ":                      false,
+		"Couldn't log in: connect ECONNREFUSED 127.0.0.1:443": false,
+	} {
+		assert.Equal(t, refused, codeAgain.MatchString(line), line)
+	}
+}

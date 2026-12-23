@@ -94,6 +94,7 @@ func newMovePlace(t *testing.T) *movePlace {
 	t.Helper()
 	dir := t.TempDir()
 	p := &movePlace{state: filepath.Join(dir, "state"), own: filepath.Join(dir, "own"), whole: filepath.Join(dir, "state", "claude-accounts")}
+	require.NoError(t, os.Mkdir(p.own, 0o700))
 	p.isolated = &keeper{}
 	p.k = &keeper{aside: map[string]error{}, records: map[string][]hostworkspace.Record{p.own: {
 		record("a1"), record("k1"), record("x.1"), record("gone"), {Path: "projects/-workspace", Workdir: "-workspace"},
@@ -123,7 +124,7 @@ func (p *movePlace) open(t *testing.T) *LoginMoves {
 	store := accounts.Open(nil).WithLogins(AccountsDir(p.state), filepath.Join(p.state, "logins"))
 	require.NoError(t, store.Adopt(p.whole))
 	m, err := NewLoginMoves(LoginMovesOptions{
-		StateDir: p.state, Accounts: store, Whole: p.whole, Own: map[string]string{hostworkspace.ClaudeHarness: p.own, "opencode": "/own"},
+		StateDir: p.state, Accounts: store, Whole: p.whole, Own: map[string]string{hostworkspace.ClaudeHarness: p.own, "opencode": t.TempDir()},
 		Provider: p.k, Isolated: p.isolated, Retry: 10 * time.Millisecond,
 		Shown: func(string, string) error {
 			p.mu.Lock()

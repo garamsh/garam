@@ -207,7 +207,7 @@ test("says plainly that the sign-in could not be checked", async () => {
         message: "the daemon does not read the login",
       }),
   });
-  render(<ClaudeLogin core={core} waiting={false} always />);
+  render(<ClaudeLogin core={core} waiting />);
 
   expect(await screen.findByText("Couldn’t check the sign-in.")).toBeTruthy();
   expect(screen.queryByText(/does not read the login/)).toBeNull();
@@ -227,7 +227,7 @@ test("words a service that is off, and reads again once it runs", async () => {
   const core = coreOf({ login });
   const { rerender } = render(
     <PlaceStateContext.Provider value={ListingState.ListingDown}>
-      <ClaudeLogin core={core} waiting={false} always />
+      <ClaudeLogin core={core} waiting />
     </PlaceStateContext.Provider>,
   );
 
@@ -239,7 +239,7 @@ test("words a service that is off, and reads again once it runs", async () => {
   login.mockImplementation(async () => read({ state: "loggedIn" }));
   rerender(
     <PlaceStateContext.Provider value={ListingState.ListingRead}>
-      <ClaudeLogin core={core} waiting={false} always />
+      <ClaudeLogin core={core} waiting />
     </PlaceStateContext.Provider>,
   );
 
@@ -252,7 +252,7 @@ test("says Claude Code is not installed and offers no sign-in that would fail", 
     openLink,
     login: async () => read({ state: "notInstalled" }),
   });
-  render(<ClaudeLogin core={core} waiting={false} always />);
+  render(<ClaudeLogin core={core} waiting />);
 
   await screen.findByText("Claude Code isn’t installed on this PC.");
   expect(

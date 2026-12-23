@@ -90,3 +90,18 @@ func (p EnginePlace) DropLogin(t *testing.T) {
 	t.Helper()
 	require.NoError(t, os.Remove(filepath.Join(p.cfg.Logins, p.harness, DefaultAccount, p.engine.file)))
 }
+
+// NewProgramPlace is a place of login folders whose Claude Code is the file program alone, and whose
+// sandboxes see the readable paths too.
+func NewProgramPlace(t *testing.T, program string, readable ...string) *Provider {
+	t.Helper()
+	requireSandbox(t)
+	cfg := testConfig(t)
+	cfg.Logins = filepath.Join(filepath.Dir(cfg.StateDir), "logins")
+	cfg.ClaudeCommand = program
+	cfg.ReadOnly = append(cfg.ReadOnly, readable...)
+	p := newTestProvider(t, cfg)
+	p.commandPath = t.TempDir()
+
+	return p
+}

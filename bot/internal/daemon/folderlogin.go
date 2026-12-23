@@ -45,6 +45,7 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 		s.matchGuard(harness, guard)
 		s.dropUnfinished(harness, guard)
 		s.refreshFolderLogin(harness)
+		guard.lookFit(harness)
 		list, err := s.opts.Accounts.List(harness)
 		if err != nil {
 			continue
@@ -61,13 +62,14 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 // matchGuard marks the harness's accounts as the guard knows them, where a daemon ended after the guard
 // kept a refusal or a sign-in and before the account was marked.
 func (s *service) matchGuard(harness string, guard *LoginGuard) {
-	for account := range guard.Refused(harness) {
-		s.signInNeeded(harness, account)
-	}
 	for _, account := range guard.unlisted(harness) {
 		if err := s.signedIn(harness, account, guard); err != nil {
 			s.log.Warn("an account that was signed in to was not marked", "harness", harness, "account", account, "error", err)
 		}
+	}
+	// Last, since a login refused after its sign-in needs another one.
+	for account := range guard.Refused(harness) {
+		s.signInNeeded(harness, account)
 	}
 }
 
@@ -270,7 +272,8 @@ func (s *service) doubted(harness, account string) bool {
 }
 
 // refreshFolderLogin writes the state of the place's login of the harness from its accounts (LOGIN-2):
-// signed in where any is, expired where one was, and missing where none has been.
+// signed in where any is, expired where one was, and missing where none has been; not installed or
+// unsupported where the engine can run on none of them.
 func (s *service) refreshFolderLogin(harness string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -293,6 +296,14 @@ func (s *service) refreshFolderLoginLocked(harness string) {
 			break
 		}
 		state = v1alpha1.LoginExpired
+	}
+	if s.guard != nil {
+		switch why := s.guard.unfitted(harness); {
+		case errors.Is(why, ErrNoEngine):
+			state = v1alpha1.LoginNotInstalled
+		case why != nil:
+			state = v1alpha1.LoginUnsupported
+		}
 	}
 	if l, ok := s.logins[harness]; ok && l.State != state {
 		l.State = state

@@ -5,20 +5,22 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@garam/design/ui/breadcrumb";
-import { Button } from "@garam/design/ui/button";
-import { Input } from "@garam/design/ui/input";
+} from "../ui/breadcrumb";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { ChevronLeftIcon } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 
-import { useT } from "./i18n";
-import { message } from "./message";
-import type { Core } from "./place";
-import type { TeamChange } from "./TeamDialog";
-import { Faces } from "./TeamFaces";
-import { TeamMember } from "./TeamMember";
-import { TeamMenu } from "./TeamMenu";
-import { rollOf, type Team } from "./teams";
-import type { Teamwork } from "./useTeams";
+import { openMore } from "./context-menu";
+import { ActionButton } from "./denied";
+import { useEnv } from "./env";
+import type { TeamChange } from "./dialog";
+import { Faces } from "./faces";
+import { TeamMember } from "./member";
+import { TeamMenu } from "./menu";
+import type { Team } from "./port";
+import { rollOf } from "./tree";
+import type { Teamwork } from "./use-teams";
 
 // How many of the teams under one are shown before asking for all.
 const SUBTEAMS = 4;
@@ -27,8 +29,6 @@ const KINDS = ["all", "people", "bots"] as const;
 
 // One team: the teams under it and everyone in it or in them.
 export function TeamPage({
-  core,
-  org,
   work,
   team,
   back,
@@ -36,8 +36,6 @@ export function TeamPage({
   ask,
   show,
 }: {
-  core: Core;
-  org: string;
   work: Teamwork;
   team: Team;
   // The team under this one the person comes back from.
@@ -48,7 +46,7 @@ export function TeamPage({
   // Opens someone in the list of people or of bots.
   show: (id: string, bot: boolean) => void;
 }) {
-  const t = useT();
+  const { t } = useEnv();
   const [all, setAll] = useState(
     () => work.tree.under(team).findIndex((one) => one.id === back) >= SUBTEAMS,
   );
@@ -57,7 +55,6 @@ export function TeamPage({
   useEffect(() => title.current?.focus(), []);
   const [kind, setKind] = useState<(typeof KINDS)[number]>("all");
   const [find, setFind] = useState("");
-  const [failure, setFailure] = useState<string>();
   const under = work.tree.under(team);
   const within = work.tree.within(team);
   const roll = rollOf(within, work.members);
@@ -74,18 +71,29 @@ export function TeamPage({
         (kind === "all" || person.bot === (kind === "bots")) &&
         person.name.toLocaleLowerCase().includes(wanted),
     );
-  const remove = (from: Team, id: string) => {
-    setFailure(undefined);
-    core
-      .removeTeamMember(org, from.id, id)
-      .then(work.refresh, (error) =>
-        setFailure(t("team.changeFailed", { reason: message(error, t) })),
-      );
-  };
+  const parent = work.tree.above(team).at(-1);
   return (
     <div className="flex flex-col gap-6">
+      {/* On a phone the way up is one bar, with the team's menu. */}
+      <div
+        className="-mx-4 -mt-7 flex items-center gap-2 border-b px-2 py-2 sm:hidden"
+        onContextMenu={openMore}
+      >
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t("team.back", { name: parent?.name ?? t("menu.teams") })}
+          onClick={() => open(parent)}
+        >
+          <ChevronLeftIcon aria-hidden />
+        </Button>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+          {parent?.name ?? t("menu.teams")}
+        </span>
+        <TeamMenu team={team} work={work} ask={ask} />
+      </div>
       <header className="flex flex-col gap-2">
-        <Breadcrumb>
+        <Breadcrumb className="max-sm:hidden">
           <BreadcrumbList>
             {[undefined, ...work.tree.above(team)].map((one) => (
               <Fragment key={one?.id ?? ""}>
@@ -104,18 +112,24 @@ export function TeamPage({
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3" onContextMenu={openMore}>
           <h1
             ref={title}
             tabIndex={-1}
-            className="screen-title min-w-0 flex-1 break-words outline-none"
+            className="screen-title min-w-0 flex-1 break-words outline-none focus-visible:ring-0"
           >
             {team.name}
           </h1>
-          <Button variant="outline" onClick={() => ask({ kind: "add", team })}>
+          <ActionButton
+            variant="outline"
+            allowed={work.may("add", team)}
+            onClick={() => ask({ kind: "add", team })}
+          >
             {t("team.add.action")}
-          </Button>
-          <TeamMenu team={team} ask={ask} />
+          </ActionButton>
+          <span className="max-sm:hidden">
+            <TeamMenu team={team} work={work} ask={ask} />
+          </span>
         </div>
       </header>
       {under.length > 0 && (
@@ -132,28 +146,33 @@ export function TeamPage({
             {(all ? under : under.slice(0, SUBTEAMS)).map((one) => {
               const theirs = rollOf(work.tree.within(one), work.members);
               return (
-                <li key={one.id}>
+                <li
+                  key={one.id}
+                  onContextMenu={openMore}
+                  className="relative flex min-h-14 items-center gap-3 rounded-xl border bg-card px-4 py-2 [--status-surface:var(--card)] hover:bg-muted"
+                >
                   <button
                     type="button"
                     data-team={one.id}
-                    className="flex min-h-14 w-full items-center gap-3 rounded-xl border bg-card px-4 py-2 text-left [--status-surface:var(--card)] hover:bg-muted"
+                    className="min-w-0 flex-1 truncate text-left text-sm font-semibold after:absolute after:inset-0 after:rounded-xl rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     onClick={() => open(one)}
                   >
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                      {one.name}
-                    </span>
-                    {theirs.state === "read" ? (
-                      <Faces
-                        work={work}
-                        members={theirs.members}
-                        most={SUB_FACES}
-                      />
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        {t(`team.members.${theirs.state}`)}
-                      </span>
-                    )}
+                    {one.name}
                   </button>
+                  {theirs.state === "read" ? (
+                    <Faces
+                      work={work}
+                      members={theirs.members}
+                      most={SUB_FACES}
+                    />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      {t(`team.members.${theirs.state}`)}
+                    </span>
+                  )}
+                  <span className="relative">
+                    <TeamMenu team={one} work={work} ask={ask} />
+                  </span>
                 </li>
               );
             })}
@@ -162,7 +181,7 @@ export function TeamPage({
       )}
       <section className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="flex-1 text-sm font-semibold">
+          <h2 className="flex-1 text-sm font-semibold whitespace-nowrap">
             {roll.state === "read"
               ? t("team.membersCount", { count: String(roll.members.length) })
               : t("team.members")}
@@ -180,8 +199,8 @@ export function TeamPage({
               <Button
                 key={one}
                 size="sm"
-                variant={kind === one ? "secondary" : "outline"}
-                className="rounded-full"
+                variant={kind === one ? "default" : "ghost"}
+                className="rounded-full border"
                 aria-pressed={kind === one}
                 onClick={() => setKind(one)}
               >
@@ -198,11 +217,6 @@ export function TeamPage({
             {t(`team.members.${roll.state}`)}
           </p>
         )}
-        {failure && (
-          <p role="alert" className="text-xs text-danger">
-            {failure}
-          </p>
-        )}
         <ul aria-label={t("team.members")}>
           {rows.map(({ person, at }) => (
             <TeamMember
@@ -216,7 +230,8 @@ export function TeamPage({
                 },
                 {
                   label: t("team.remove", { name: at.name }),
-                  run: () => remove(at, person.id),
+                  run: () => ask({ kind: "remove", team: at, member: person }),
+                  denied: !work.may("remove", at),
                 },
               ]}
             />

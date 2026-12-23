@@ -1,0 +1,194 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../ui/dropdown-menu";
+import { type MenuEnv, MenuProvider } from "../env";
+import { type MenuOrg, type MenuRow, SpaceMenu } from "../space-menu";
+
+const env: MenuEnv = {
+  t: (word, values) => [word, ...Object.values(values ?? {})].join(" "),
+  link: ({ href, ...props }) => <a {...props} href={href} />,
+};
+
+const acme = { id: "acme", name: "Acme" };
+
+function show({
+  mine = [{ key: "chat", href: "/chat" }],
+  organization = [],
+  org = acme,
+  orgs = [acme],
+}: {
+  mine?: MenuRow[];
+  organization?: MenuRow[];
+  org?: typeof acme | null;
+  orgs?: MenuOrg[];
+} = {}) {
+  return render(
+    <MenuProvider env={env}>
+      <SpaceMenu
+        org={org ?? undefined}
+        orgs={orgs}
+        home={{ href: "/acme" }}
+        join={{}}
+        search={() => {}}
+        mine={mine}
+        organization={organization}
+        account={null}
+        settings={null}
+      />
+    </MenuProvider>,
+  );
+}
+
+describe("SpaceMenu", () => {
+  it("draws a link where a row has an address, and a button where not", () => {
+    show({ mine: [{ key: "chat", href: "/chat" }, { key: "inbox" }] });
+
+    expect(screen.getByRole("link", { name: "menu.chat" })).toHaveAttribute(
+      "href",
+      "/chat",
+    );
+    expect(
+      screen.getByRole("button", { name: "menu.inbox" }),
+    ).toBeInTheDocument();
+  });
+
+  it("names no group for an organization the app has no rows of", () => {
+    show();
+
+    expect(
+      screen.queryByRole("list", { name: "shell.organization" }),
+    ).toBeNull();
+  });
+
+  it("shows neither a Store nor a shortcut the app does not give", () => {
+    const { container } = show();
+
+    expect(screen.queryByRole("button", { name: "menu.store" })).toBeNull();
+    expect(container.querySelector("kbd")).toBeNull();
+  });
+
+  it("opens the row's ⋯ menu by a right click", async () => {
+    show({
+      mine: [
+        {
+          key: "documents",
+          action: {
+            buttons: 1,
+            content: (
+              <DropdownMenu>
+                <DropdownMenuTrigger data-more>more</DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem>rename</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ),
+          },
+        },
+      ],
+    });
+
+    fireEvent.contextMenu(
+      screen.getByRole("button", { name: "menu.documents" }),
+    );
+
+    expect(
+      await screen.findByRole("menuitem", { name: "rename" }),
+    ).toBeInTheDocument();
+  });
+
+  it("walks the rows with the arrows and folds the list shown", async () => {
+    const fold = vi.fn();
+    show({
+      mine: [
+        {
+          key: "bots",
+          current: true,
+          nests: true,
+          list: { out: true, content: <p>bots</p>, fold },
+        },
+        { key: "documents" },
+      ],
+    });
+    const user = userEvent.setup();
+
+    screen.getByRole("button", { name: "menu.mybots" }).focus();
+    await user.keyboard("{ArrowDown}");
+    expect(
+      screen.getByRole("button", { name: "menu.documents" }),
+    ).toHaveFocus();
+    await user.keyboard("{ArrowUp}{ArrowLeft}");
+
+    expect(fold).toHaveBeenCalledWith(false);
+  });
+
+  it("offers only the way to join where there is no organization", () => {
+    show({ org: null, orgs: [] });
+
+    expect(
+      screen.getByRole("button", { name: "shell.joinOrg" }),
+    ).toHaveTextContent("shell.joinOrg");
+    expect(
+      screen.queryByRole("button", { name: /shell\.switchOrg/ }),
+    ).toBeNull();
+  });
+
+  it.each([1, 8])(
+    "lists %i organizations and marks the one chosen",
+    async (count) => {
+      const orgs = [
+        acme,
+        ...Array.from({ length: count - 1 }, (_, at) => ({
+          id: `org-${at}`,
+          name: `Org ${at}`,
+        })),
+      ];
+      show({ orgs });
+      const user = userEvent.setup();
+
+      await user.click(
+        screen.getByRole("button", { name: "shell.switchOrg Acme" }),
+      );
+      const items = screen.getAllByRole("menuitem");
+
+      expect(items).toHaveLength(count);
+      expect(items.filter((item) => item.ariaCurrent === "true")).toEqual([
+        items[0],
+      ]);
+      expect(items[0].querySelector(".lucide-check")).not.toBeNull();
+    },
+  );
+
+  it("chooses the organization picked from the list", async () => {
+    const chosen = vi.fn();
+    show({ orgs: [acme, { id: "miru", name: "Miru", onSelect: chosen }] });
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole("button", { name: "shell.switchOrg Acme" }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Miru" }));
+
+    expect(chosen).toHaveBeenCalledOnce();
+  });
+
+  it.each([{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }])(
+    "stays put where a link is clicked to open elsewhere (%o)",
+    (modifier) => {
+      const chosen = vi.fn();
+      show({ mine: [{ key: "chat", href: "/chat", onSelect: chosen }] });
+      const link = screen.getByRole("link", { name: "menu.chat" });
+
+      fireEvent.click(link, modifier);
+      expect(chosen).not.toHaveBeenCalled();
+      fireEvent.click(link);
+      expect(chosen).toHaveBeenCalledOnce();
+    },
+  );
+});

@@ -60,6 +60,10 @@ superseding the rail of
 [ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)):
 one column of 260 pixels, and a tab bar above one content column.
 
+The column is the menu the web console draws too
+([Shared screens](./shared-screens.md)); `SpaceMenu.tsx` gives it the
+rows, the words and the screens' lists.
+
 The column holds, at its top, the chosen organization's mark and name,
 which open its home; a switch listing the organizations alone, the one
 chosen checked; and a + that offers joining or creating one. A person in
@@ -268,6 +272,11 @@ task, and neither is drawn where the server says nothing of errands. The
 window lists the person's bots, each with its PC's name where garam has
 one. A bot of this PC on Codex or OpenCode is shown and cannot be picked;
 the engine of a bot on another PC is not known here.
+What the bot asks is answered under the task, by its button or in the
+person's own words, and a stopped errand is started again there. A task
+a bot of this PC hands back opens that bot's chat. The errand's screen
+is `lib/design`'s (`cowork/errand`), which the web can use too; the app
+gives it the calls on the errand and what this PC knows of its bots.
 Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md),
 [ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)),
@@ -703,26 +712,55 @@ leave the core as they are.
 `internal/place/` lists, orders, renames and removes the accounts of an
 engine over interface 12 (ACCT-1 to ACCT-4, ADR 0070), and
 `internal/app/`'s `EngineAccountService` binds them. Settings > AI
-accounts shows the accounts of `codex` and `opencode` in the place's
-order with their state, and a resting account's resume time. A daemon
-older than release 0.10.0, or a place that keeps no accounts of an
-engine, shows nothing for it. A Bot whose Available condition has the
-reason `AuthExhausted` shows the daemon's message as its sentence.
-An account of Claude Code is signed in from there too: "Add an account"
-starts the daemon's session with the account `new`, and an `expired`
-account's "Sign in again" starts it with the account's id (ACCT-5,
-release 0.11.0). Codex and opencode are signed in with the engine's own
-command, so their list shows that command and no sign-in button. The panel opens the address the session
-answers in the system's browser, shows the one-time code of a device
-sign-in, or takes the code the sign-in page shows, which passes through
-the core in one call and is kept nowhere. The daemon's own message of a
-session is shown under the label "The daemon says", not as the app's
-words. A session still starting,
-verifying or waiting on a device code is read again every 2 seconds, and
-the list is read again once it succeeded. A daemon older than 0.11.0
-and a place that keeps no accounts of the engine answer why in the
-panel. The list also shows `claude-code`, where the place keeps further
-Claude accounts.
+accounts shows a card for each of `claude-code`, `codex` and `opencode`
+the place keeps accounts of, and a row for each account. A daemon older
+than release 0.10.0, or a place that keeps no accounts of an engine,
+shows nothing for it, save that Claude Code's one login on the PC is
+then signed in as before. An engine whose accounts could not be read
+keeps its card, which offers to read again. The screen does not rename
+an account.
+
+The screen draws what the daemon answers and nothing else. The account
+in use, the two usage limits of an account, the switch to another
+account and the setting that moves on at a limit are members of the
+port that the core does not fill yet: `ShownAccount.inUse` and `usage`,
+and `Core.accountSwitching`. Without them the screen shows no badge, no
+bar, no "Switch" and no toggle. The daemon moves on in the accounts'
+order without that setting, so a row's menu then moves it up or down;
+with the setting, the menu and a drag handle do so while it is on.
+
+A card of an engine with no login holds only "Sign in". Elsewhere "+"
+adds a further account of Claude Code (the session's account `new`,
+ACCT-5, release 0.11.0), and a row's menu, which a right click opens
+too, signs its account in again or disconnects it after a confirmation;
+the engine's own login is not disconnected. opencode is signed in with
+the engine's own command, which the row shows where a sign-in is
+needed.
+
+A sign-in opens the address its session answers in the system's browser
+and shows, under the row, the one-time code of a device sign-in or a
+field for the code the sign-in page shows. A pasted code is sent at
+once, passes through the core in one call and is kept nowhere. After a
+code that is not taken the page starts another session and says so. A
+sign-in is cancelled by its button, or by Escape while the keyboard is
+in its step, and the accounts are read again after it. Where the daemon
+answers a start that one already runs, the page cancels it and starts
+the one asked for, unless that attempt was itself given up. A session
+the daemon ends by itself is read again every 2 seconds, and the
+accounts are read again once it succeeded. An answer of a session the
+page no longer waits on is dropped. A failed read or change
+is one line in the app's words; what the daemon said goes to the
+console alone. A person the daemon does not answer logins to
+(`login_forbidden`, T-5) reads that only the PC's owner signs accounts
+in.
+
+Where the daemon names folders that records of earlier runs stayed in
+(ACCT-8), a button at the bottom opens them in the system's file
+manager. The page writes no folder's path and names none: the core opens
+the folders the place answers.
+
+A Bot whose Available condition has the reason `AuthExhausted` shows
+the daemon's message as its sentence.
 
 On the first-run card, a place that keeps Claude accounts makes "Sign in
 with another account" add one (`new`) beside this PC's login instead of
@@ -752,6 +790,23 @@ entry of the login's `botSessions` that names the bot (LOGIN-12, interface
 12 release 0.16.0), reads the address it opens from that entry, and falls
 back to `session` against a daemon that lists none.
 
+## Sign-ins the bots wait for
+
+At a place whose bots run on login folders (bot ADR 0109), the daemon
+names on each account the sign-in it asks for and the bots that wait for
+it (interface 12 ACCT-6). The page reads the accounts of `claude-code`,
+`codex` and `opencode` every 10 seconds. The chat of a waiting bot shows
+one line with "Sign in" under its last message, and the settings button
+carries a dot. The line and the settings row are one sign-in, so a
+session started in one shows in the other. Nothing opens by itself, and
+an account the daemon is not sure of (`mayBeNeeded`) is not asked for.
+
+The hub keeps the daemon's reason of a message with its task (MSG-12).
+A message says nothing under it while the chat shows that line; one that the login's
+end stopped partway says so and offers no "Send again", which could do
+a thing twice. A place with no login folders answers no waiting bot,
+and the screens are as without any of this.
+
 ## Signing the bots in to Claude
 
 `internal/place/` reads the place's `claude-code` login and starts,
@@ -766,12 +821,11 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
 - The state is the daemon's, from Claude Code's own status command
   (LOGIN-2, interface 12 release 0.26.0). On `missing` and `expired`
   the chat of a bot on this PC's login and these screens offer the
-  sign-in, and an account with no login is shown "Not signed in" with
-  its own button. On `notInstalled` they say Claude Code is not
+  sign-in. On `notInstalled` they say Claude Code is not
   installed, show its official installer's command and guide with a
   "Check again" button, and offer no sign-in; the app installs nothing. The
-  screen of a PC's first bot shows the same, and in Settings "Check again" reads
-  the engines' accounts too.
+  screen of a PC's first bot shows the same, and so does the Claude card
+  of Settings > AI accounts.
 - The dashboard shows the step "Sign in to Claude for your bots" where
   the login is anything but `loggedIn`, or where a Bot reports
   `WaitingForGateway`, and a Bot's profile shows it where that Bot
@@ -870,7 +924,9 @@ on a desktop connected to it, with no default cluster offered
   its lock, at start, reading neither: that session has no key, which
   the platform no longer takes. Instances of the app that share the
   keyring take a lock file (`$XDG_RUNTIME_DIR/garam-desktop-session.lock`)
-  around a refresh, so a refresh token is spent once. A rotated token
+  around a refresh, so a refresh token is spent once. A quit starts no
+  refresh and waits for one already sent, 30 seconds at most, since an
+  answer lost would sign the person out. A rotated token
   the keyring refuses to keep stays in memory and is saved again at the
   next call; a keyring that cannot be read leaves the session in memory.
   A locked keyring is read as locked and not as signed out, and the

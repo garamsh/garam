@@ -95,9 +95,9 @@ func (s *SecretService) Give(ctx context.Context, id, bot string) error {
 	return s.secrets.Give(ctx, id, bot)
 }
 
-// TakeBack takes a secret back from a bot.
+// TakeBack takes a secret back from a bot. It needs no keyring, so it
+// asks for none to be unlocked.
 func (s *SecretService) TakeBack(ctx context.Context, id, bot string) error {
-	_ = s.askKeyring(ctx)
 	return s.secrets.TakeBack(ctx, id, bot)
 }
 

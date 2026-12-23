@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -125,12 +126,34 @@ func TestDaemonOptions_ReportsDeveloperModeOnlyWhereTheHostSandboxIsLinked(t *te
 	cfg.options.StateDir = filepath.Join(t.TempDir(), "state")
 	opts, err := daemonOptions(cfg)
 	require.NoError(t, err)
-	assert.False(t, opts.DeveloperMode, "off unless the flag is given")
+	assert.Empty(t, opts.UnsandboxedProvider, "off unless the flag is given")
 
 	cfg.sandbox.developerMode = true
 	opts, err = daemonOptions(cfg)
 	require.NoError(t, err)
-	assert.True(t, opts.DeveloperMode, "--sandbox-developer-mode reaches the place's answer (PLACE-2)")
+	assert.Equal(t, hostProvider, opts.UnsandboxedProvider, "--sandbox-developer-mode reaches the place's answer (PLACE-2)")
+}
+
+func TestLinkHostSandbox_SaysThatDeveloperModeRunsWorkspacesWithNoSandbox(t *testing.T) {
+	for _, developer := range []bool{false, true} {
+		cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
+		if why := hostSandboxMissing(cfg.sandbox); why != "" {
+			t.Skip("this host cannot run the host sandbox: " + why)
+		}
+		cfg.options.StateDir = filepath.Join(t.TempDir(), "state")
+		runtime, err := os.MkdirTemp("", "gb")
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = os.RemoveAll(runtime) })
+		cfg.sandbox.runtimeDir, cfg.sandbox.developerMode = runtime, developer
+		cfg.options.Logger = slog.New(slog.DiscardHandler)
+		opts, err := daemonOptions(cfg)
+		require.NoError(t, err)
+		cfg.options = opts
+		linked, closeAll, err := linkHostSandbox(cfg, "pc")
+		require.NoError(t, err)
+		require.NoError(t, closeAll())
+		assert.Equal(t, developer, linked.Unsandboxed, "what keeps a bot that requires a sandbox out (OBJ-10)")
+	}
 }
 
 func TestLoginless_SaysAPCNamesNoClaudeLoginWhereNeitherFolderIsGiven(t *testing.T) {

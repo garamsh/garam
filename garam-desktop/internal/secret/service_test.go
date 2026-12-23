@@ -73,6 +73,10 @@ type keyring struct {
 	deletes []string
 	reads   int
 	locked  bool
+	// fails is why it answers no value, nil where it does.
+	fails error
+	// reading is called at the start of each read.
+	reading func()
 }
 
 func (k *keyring) Available(context.Context) error {
@@ -84,8 +88,14 @@ func (k *keyring) Available(context.Context) error {
 
 func (k *keyring) Get(_ context.Context, ref string) (secret.Value, error) {
 	k.reads++
+	if k.reading != nil {
+		k.reading()
+	}
 	if k.locked {
 		return "", secret.ErrKeyringLocked
+	}
+	if k.fails != nil {
+		return "", k.fails
 	}
 	v, ok := k.values[ref]
 	if !ok {

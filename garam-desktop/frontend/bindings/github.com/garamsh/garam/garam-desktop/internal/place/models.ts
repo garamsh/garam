@@ -311,6 +311,12 @@ export interface Isolation {
 }
 
 /**
+ * LeftRecords is a folder that records of runs before the login folders
+ * stayed in (ACCT-8).
+ */
+export type LeftRecords = v1alpha1$0.LeftRecords;
+
+/**
  * Login is the harness's login at the place, read through
  * v1alpha1.Login, which holds no credential (LOGIN-7).
  */

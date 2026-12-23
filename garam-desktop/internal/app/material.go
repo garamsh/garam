@@ -84,8 +84,8 @@ func (r recordedMessages) Release(ctx context.Context, id string) (bool, error) 
 }
 
 // Finish implements message.Repository.
-func (r recordedMessages) Finish(ctx context.Context, id string, state message.TaskState, reply *message.Message) (bool, error) {
-	finished, err := r.Repository.Finish(ctx, id, state, reply)
+func (r recordedMessages) Finish(ctx context.Context, id string, state message.TaskState, reason string, reply *message.Message) (bool, error) {
+	finished, err := r.Repository.Finish(ctx, id, state, reason, reply)
 	if err == nil && finished && reply != nil {
 		r.material.message(ctx, *reply)
 	}

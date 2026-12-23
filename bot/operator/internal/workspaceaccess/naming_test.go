@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
 )
 
 // gatewayProxy is the place's gateway proxy in the tests below.
@@ -16,7 +17,7 @@ const gatewayProxy = "http://10.77.255.1:3128"
 func TestSpecOf_GivesTheGatewayProxyAndLoopbackAsNoProxy(t *testing.T) {
 	place := Place{GatewayProxyURL: gatewayProxy, GatewayHosts: []string{"garam-tool-proxy.bot-tool-proxy.svc:443"}}
 
-	spec := specOf("image", Class{}, place, v1alpha1.Capabilities{GatewayHosts: true})
+	spec := specOf("image", "claude-code", Class{}, place, v1alpha1.Capabilities{GatewayHosts: true})
 
 	assert.Equal(t, map[string]string{
 		"HTTPS_PROXY": gatewayProxy, "https_proxy": gatewayProxy,
@@ -25,7 +26,26 @@ func TestSpecOf_GivesTheGatewayProxyAndLoopbackAsNoProxy(t *testing.T) {
 }
 
 func TestSpecOf_GivesNoEnvWhereThePlaceHasNoGatewayProxy(t *testing.T) {
-	spec := specOf("image", Class{}, Place{}, v1alpha1.Capabilities{GatewayHosts: true})
+	spec := specOf("image", "claude-code", Class{}, Place{}, v1alpha1.Capabilities{GatewayHosts: true})
 
 	assert.Empty(t, spec.Env)
+}
+
+// A place's harness context reaches its Claude Code workspaces beside the gateway proxy, and alone
+// where it has none. No other harness reads it, so no other workspace is given it.
+func TestSpecOf_GivesTheHarnessContextOfThePlaceToClaudeCodeAlone(t *testing.T) {
+	place := Place{HarnessContext: harnesscontext.Search, GatewayProxyURL: gatewayProxy}
+	served := v1alpha1.Capabilities{GatewayHosts: true}
+
+	with := specOf("image", "claude-code", Class{}, place, served)
+	without := specOf("image", "claude-code", Class{}, Place{HarnessContext: harnesscontext.Upfront}, v1alpha1.Capabilities{})
+
+	assert.Equal(t, harnesscontext.Search, with.Env[harnesscontext.Variable])
+	assert.Equal(t, gatewayProxy, with.Env["HTTPS_PROXY"])
+	assert.Equal(t, map[string]string{harnesscontext.Variable: harnesscontext.Upfront}, without.Env)
+	for _, harness := range []string{"codex", "opencode"} {
+		other := specOf("image", harness, Class{}, place, served)
+		assert.NotContains(t, other.Env, harnesscontext.Variable, harness)
+		assert.Equal(t, gatewayProxy, other.Env["HTTPS_PROXY"], harness)
+	}
 }

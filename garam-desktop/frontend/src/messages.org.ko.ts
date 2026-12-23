@@ -155,6 +155,7 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "team.unassigned.unread":
     "읽지 못한 팀이 있어 어느 팀에도 없는 사람을 알 수 없습니다.",
   "team.botsUnread": "봇을 읽지 못했습니다",
+  "team.access": "권한",
   "team.actions": "{name} 작업",
   "team.show": "목록에서 보기",
   "team.remove": "{name}에서 빼기",
@@ -177,6 +178,14 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "team.add.who": "누구",
   "team.add.choose": "고르기",
   "team.delete.title": "{name} 팀을 삭제할까요?",
+  "team.back": "{name}(으)로 돌아가기",
+  "team.denied": "권한 없음",
+  "team.owner": "주인 {name}",
+  "team.peopleUnread": "사람을 읽지 못했어요.",
+  "team.remove.body": "이 팀에서 받은 권한도 함께 없어져요.",
+  "team.remove.confirm": "빼기",
+  "team.remove.title": "{member}님을 {name}에서 뺄까요?",
+  "team.retry": "다시 시도",
   "team.delete.body": "팀만 없어지고 멤버는 조직에 남습니다.",
   "team.delete.action": "삭제",
   "error.group.parent_beneath":

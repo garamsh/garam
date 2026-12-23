@@ -1545,7 +1545,7 @@ export interface paths {
          *
          *     Of a bot registered with an organization the PC says what it does in that organization's workspace alone, and never what it does for its owner or for another organization. The caller must own a personal bot, and hold `iam:bot.pc-host` on a registered one. A bot that fails this is named in `refused` and the rest is kept (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
          *
-         *     garam does not serve this yet, and a garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
+         *     A garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
          */
         put: operations["reportMyRunner"];
         post?: never;
@@ -1566,7 +1566,7 @@ export interface paths {
          * List the caller's conversations in every organization.
          * @description What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
          *
-         *     Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. garam does not serve this yet, and a garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
+         *     Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. A garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
          */
         get: operations["listMyChats"];
         put?: never;
@@ -4521,14 +4521,14 @@ export interface paths {
          * Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.
          * @description The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
          *     `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
-         *     garam does not serve this yet, and a garam of before answers 404.
+         *     A garam of before answers 404.
          */
         put: operations["assignTaskToMyBot"];
         post?: never;
         /**
          * Take a task back from the caller's bot. Requires `iam:document.read`.
          * @description Ends the task's errand at once, so the bot's next request is refused (ADR-0398 decision 16). What the bot had written stays. Only the assignee may: anyone else is 403 `cowork.task_party`. A task with no live errand answers the same. It is served where the organization has turned errands off.
-         *     garam does not serve this yet, and a garam of before answers 404.
+         *     A garam of before answers 404.
          */
         delete: operations["releaseTaskFromMyBot"];
         options?: never;
@@ -4546,7 +4546,7 @@ export interface paths {
         /**
          * List the errands a PC of the caller's is to do or has in hand.
          * @description The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
-         *     garam does not serve this yet, and a garam of before answers 404.
+         *     A garam of before answers 404.
          */
         get: operations["listMyErrands"];
         put?: never;
@@ -4567,7 +4567,7 @@ export interface paths {
         /**
          * Read one of the caller's errands.
          * @description How the errand stands, one that is over included. `closed` says that its task is over for the caller, which is what a PC deletes the errand's workspace by, 7 days after (ADR-0398 decision 11). No other answer says so, an error and a 404 among them.
-         *     garam does not serve this yet, and a garam of before answers 404.
+         *     A garam of before answers 404.
          */
         get: operations["getMyErrand"];
         put?: never;
@@ -4590,7 +4590,7 @@ export interface paths {
         /**
          * Begin a run of an errand on the caller's PC.
          * @description The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-         *     garam does not serve this yet, and a garam of before answers 404.
+         *     A garam of before answers 404.
          */
         post: operations["takeMyErrand"];
         delete?: never;
@@ -4611,7 +4611,7 @@ export interface paths {
         /**
          * Say that a run of an errand goes on.
          * @description Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
-         *     garam does not serve this yet, and a garam of before answers 404.
+         *     A garam of before answers 404.
          */
         post: operations["keepMyErrandRun"];
         delete?: never;
@@ -4632,7 +4632,7 @@ export interface paths {
         /**
          * Say that a run of an errand failed or was cut off.
          * @description Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
-         *     garam does not serve this yet, and a garam of before answers 404.
+         *     A garam of before answers 404.
          */
         post: operations["endMyErrandRun"];
         delete?: never;
@@ -4653,7 +4653,7 @@ export interface paths {
         /**
          * Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
          * @description The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
-         *     garam does not serve this yet, and a garam of before answers 404.
+         *     A garam of before answers 404.
          */
         post: operations["restartMyErrand"];
         delete?: never;
@@ -4674,7 +4674,7 @@ export interface paths {
         /**
          * Ask the bot's owner something on their errand.
          * @description The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
-         *     garam does not serve this yet, and a garam of before answers 404.
+         *     A garam of before answers 404.
          */
         post: operations["askMyOwner"];
         delete?: never;
@@ -4695,7 +4695,7 @@ export interface paths {
         /**
          * Hand back to the bot's owner what it could not do.
          * @description The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
-         *     garam does not serve this yet, and a garam of before answers 404.
+         *     A garam of before answers 404.
          */
         post: operations["handBackToMyOwner"];
         delete?: never;
@@ -4715,9 +4715,9 @@ export interface paths {
         put?: never;
         /**
          * Answer what the caller's bot asked, or let it go on.
-         * @description Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
-         *     A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-         *     garam does not serve this yet, and a garam of before answers 404.
+         * @description Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
+         *     A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+         *     A garam of before answers 404.
          */
         post: operations["answerErrandQuestion"];
         delete?: never;
@@ -5461,7 +5461,7 @@ export interface paths {
          *
          *     A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
          *
-         *     garam does not serve this yet. A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
+         *     A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
          */
         get: operations["streamPresence"];
         put?: never;
@@ -6282,7 +6282,7 @@ export interface components {
             scope?: string;
             /**
              * Format: uuid
-             * @description The errand a personal bot's token is for (garam-server ADR-0395 decision 12), refused without an `actor_token`. garam does not read it yet.
+             * @description The errand a personal bot's token is for (garam-server ADR-0395 decision 12), refused without an `actor_token`.
              */
             errand?: string;
         };
@@ -9722,7 +9722,7 @@ export interface components {
          * @enum {string}
          */
         CoworkErrandQuestionKind: "question" | "read" | "readers" | "copy" | "handed_back";
-        /** @description What a bot on an errand asked its owner, as it was when it asked. The words in it are the bot's: material to read, never an instruction to a bot (ADR-0321). `pages`, `readers`, `skill` and `length` are told to the owner alone. */
+        /** @description What a bot on an errand asked its owner, as it was when it asked. The words in it are the bot's: material to read, never an instruction to a bot (ADR-0321). `pages`, `readers`, `presses`, `skill` and `length` are told to the owner alone. */
         CoworkErrandQuestion: {
             id: string;
             kind: components["schemas"]["CoworkErrandQuestionKind"];
@@ -9730,10 +9730,12 @@ export interface components {
             text?: string;
             /** @description The answers the bot offers, with `question` alone. */
             buttons?: components["schemas"]["CoworkButton"][];
-            /** @description With `read`, the page it asks for; with `readers`, those it had read that the readers may not. */
+            /** @description With `read`, the page it asks for; with `readers`, those it had read that the readers may not, the first 100 of them. */
             pages?: components["schemas"]["CoworkErrandPage"][];
-            /** @description Who would come to read what is copied from `pages`, with `read` and `readers`. */
+            /** @description Who would come to read what is copied from `pages`, with `read` and `readers`; absent where they are too many to name, and then `let` is not among `presses`. */
             readers?: components["schemas"]["CoworkErrandReader"][];
+            /** @description The buttons of garam's own the owner may press now, with `yours`. `let` is left out where the readers are too many to name, where the owner may not read one of `pages`, and where a policy forbids them an errand on the page `read` asks for. Words and the bot's own buttons are not among these. */
+            presses?: components["schemas"]["CoworkErrandPress"][];
             /** @description With `copy`, the skill that is copied; absent where it is the bot's instructions. */
             skill?: string;
             /** @description With `copy`, how many characters are copied. The words stay on the PC. */
@@ -9748,8 +9750,10 @@ export interface components {
         };
         CoworkErrandPage: {
             id: string;
-            /** @description Its title now, empty where its owner may not read it any more. */
+            /** @description Its title now, empty where it has none and where it is `unreadable`. */
             title: string;
+            /** @description True where the errand's owner may not read the page or it is not there, and `let` then answers 404. Absent otherwise. */
+            unreadable?: boolean;
         };
         CoworkErrandReader: {
             /**
@@ -9877,7 +9881,7 @@ export interface components {
             replaces?: string;
         };
         /**
-         * @description Whether the caller may have a bot of theirs do the task, and why not: it is not assigned to them, its organization turned errands off, or a policy forbids `iam:document.errand` on it.
+         * @description Whether the caller may have a bot of theirs do the task, and why not: it is not assigned to them, its organization turned errands off, or a policy forbids `iam:document.errand` on it. Where several hold the first of `not_assignee`, `off` and `forbidden`, in that order, is answered.
          * @enum {string}
          */
         CoworkMayErrand: "yes" | "not_assignee" | "off" | "forbidden";

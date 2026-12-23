@@ -37,6 +37,18 @@ type loginEngine struct {
 	noSignIn error
 	placing  chan struct{} // fakeSignIn's
 	left     []string      // the accounts of the sign-ins that were killed
+	unfit    error         // why it takes no login folder
+	onTakes  func()        // run once it is read whether it takes one, with no lock held
+}
+
+func (e *loginEngine) Takes(context.Context, string) error {
+	e.mu.Lock()
+	unfit, then := e.unfit, e.onTakes
+	e.mu.Unlock()
+	if then != nil {
+		then()
+	}
+	return unfit
 }
 
 func (e *loginEngine) set(change func()) {
@@ -541,4 +553,40 @@ func TestNewLoginGuard_DoesNotBeginAnewOverAFileItCannotRead(t *testing.T) {
 		_, err := NewLoginGuard(LoginGuardOptions{StateDir: state, Engine: &loginEngine{}})
 		assert.Error(t, err, "a refused login would run again")
 	}
+}
+
+func TestLoginGuard_LooksAtTheAccountsOnceTheEngineTakesALoginFolder(t *testing.T) {
+	e := &loginEngine{unfit: ErrLoginUnsupported}
+	e.put("owner")
+	g := openGuard(t, t.TempDir(), e)
+	g.looks = 5 * time.Millisecond
+	require.Equal(t, ErrLoginUnsupported.Error(), checked(t, g, "ada"))
+	e.set(func() { e.unfit = nil })
+	require.Eventually(t, func() bool { return g.SignedInOnce(hostworkspace.ClaudeHarness, accounts.DefaultID) }, 5*time.Second, 5*time.Millisecond,
+		"no Bot asked again")
+}
+
+func TestLoginGuard_ACheckKeepsWhatWasNotedWhileItAsked(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{}
+	e.put("owner")
+	g := openGuard(t, t.TempDir(), e)
+	require.Empty(t, checked(t, g, "ada"))
+	key := harness + "/" + accounts.DefaultID
+	g.mu.Lock()
+	g.kept.Logins[key].Unlisted = true
+	g.mu.Unlock()
+	e.put("owner")
+	e.set(func() {
+		e.running = []string{"zoe"}
+		e.onAsk = func() {
+			assert.NoError(t, g.listed(harness, accounts.DefaultID))
+			assert.NoError(t, g.Admit(harness, accounts.DefaultID, "mira"))
+		}
+	})
+	require.Empty(t, checked(t, g, ""))
+	assert.Empty(t, g.unlisted(harness), "it was listed")
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	assert.ElementsMatch(t, []string{"zoe", "mira"}, g.kept.Logins[key].Bots, "ada runs no more")
 }

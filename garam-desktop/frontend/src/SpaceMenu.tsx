@@ -40,8 +40,6 @@ export function SpaceMenu({
   action,
   search,
   account,
-  store,
-  storeCurrent,
   settings,
   settingsCurrent,
 }: {
@@ -76,9 +74,6 @@ export function SpaceMenu({
   action?: React.ReactNode;
   search: () => void;
   account: React.ReactNode;
-  // Absent where there is no account to order with.
-  store?: () => void;
-  storeCurrent: boolean;
   settings: () => void;
   settingsCurrent: boolean;
 }) {
@@ -105,8 +100,10 @@ export function SpaceMenu({
               content: (
                 <div
                   ref={setSlot}
+                  // A page tree meets the rows above and below it.
                   className={cn(
-                    "pt-0.5 pb-1 empty:p-0",
+                    "empty:p-0",
+                    item !== "cowork" && item !== "documents" && "pt-0.5 pb-1",
                     item !== "chat" && "pl-4",
                   )}
                 />
@@ -153,7 +150,6 @@ export function SpaceMenu({
           org ? items.filter((item) => !UPPER.includes(item)).map(row) : []
         }
         account={account}
-        store={store && { onSelect: store, current: storeCurrent }}
         settings={
           <button
             type="button"

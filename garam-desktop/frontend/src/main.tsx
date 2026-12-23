@@ -7,6 +7,7 @@ import "./fonts.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { TitleHints } from "@garam/design/ui/title-hints";
 
 import { App } from "./App";
 import { CloseGuard } from "./CloseGuard";
@@ -23,6 +24,7 @@ createRoot(document.getElementById("root")!).render(
     <LanguageProvider core={core}>
       <App core={core} />
       <CloseGuard core={core} />
+      <TitleHints />
     </LanguageProvider>
   </StrictMode>,
 );

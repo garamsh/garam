@@ -23,6 +23,7 @@ import type { ChatBot, HubCore } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
+import { useNames } from "./names";
 import { administers } from "./organization";
 import { PauseDialog } from "./PauseDialog";
 import { PlacedStatus } from "./PlacedStatus";
@@ -30,7 +31,7 @@ import { type Bot, type Core, StopMode } from "./place";
 import { RestartDialog } from "./RestartDialog";
 import { StarButton } from "./StarButton";
 import { dayClock } from "./dayClock";
-import { clock, stateOf } from "./state";
+import { botStateWord, clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
 
 // The reasons a stopped workspace is started again on the word of one
@@ -259,9 +260,10 @@ export function BotProfile({
   // later stop is asked about anew.
   const [askedFor, setAskedFor] = useState<string>();
   const asked = !!bot?.available && askedFor === bot.available.since;
+  const called = useNames(core)(name);
   if (!bot) {
     return (
-      <Panel name={name} close={close}>
+      <Panel name={called} close={close}>
         <p className="p-5 text-sm text-muted-foreground">
           {t("botScreen.gone")}
         </p>
@@ -298,16 +300,18 @@ export function BotProfile({
     (at) => dayClock(at, format),
   );
   return (
-    <Panel name={name} close={close}>
+    <Panel name={called} close={close}>
       <Top
         star
         avatar={name}
-        name={name}
+        name={called}
         state={
-          <span className="flex items-center gap-1.5">
-            <Dot kind={state.kind} />
-            {t(`state.${state.kind}`)}
-          </span>
+          state.kind !== "unreported" && (
+            <span className="flex items-center gap-1.5">
+              <Dot kind={state.kind} />
+              {botStateWord(state.kind, t)}
+            </span>
+          )
         }
         ai={words(declaredAI(bot))}
       >
@@ -378,10 +382,7 @@ export function BotProfile({
         <h3 className="px-4 pt-3 text-sm font-semibold">{t("work.tab")}</h3>
         <BotWork core={core} bot={bot} openLink={core.openLink} quote={quote} />
       </section>
-      <section aria-label={t("screen.tab")} className="border-b pb-2">
-        <h3 className="px-4 pt-3 text-sm font-semibold">{t("screen.tab")}</h3>
-        <BotScreen core={core} bot={name} />
-      </section>
+      <BotScreen core={core} bot={name} />
       <BotSettings
         core={core}
         bot={bot}
@@ -392,7 +393,7 @@ export function BotProfile({
       />
       {(asking === "pause" || asking === "stop-now") && (
         <PauseDialog
-          bot={bot}
+          bot={{ ...bot, name: called }}
           now={now}
           stop={(mode) => core.stop(name, mode)}
           close={closeDialog}
@@ -402,7 +403,7 @@ export function BotProfile({
       )}
       {asking === "restart" && (
         <RestartDialog
-          bot={bot}
+          bot={{ ...bot, name: called }}
           now={now}
           restart={() => core.restart(name)}
           close={() => {
@@ -413,7 +414,7 @@ export function BotProfile({
       )}
       {asking === "delete" && (
         <DeleteDialog
-          bot={bot}
+          bot={{ ...bot, name: called }}
           now={now}
           remove={async (withChat) => {
             // The chat goes first, while the bot is there to stop and

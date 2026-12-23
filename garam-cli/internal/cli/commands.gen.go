@@ -417,6 +417,20 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listBotSeatTasks", Method: "GET", Path: "/v1/orgs/{org}/seats/{seat}/tasks",
+		Words: []string{"seats", "tasks"}, Verb: "list", Short: "List a seat's open tasks. Requires `iam:bot.read`, and `iam:document.read` on each.",
+		Args: []string{"seat"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"org", "orgName", "page", "title", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due.start", "due.end", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "later", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "doneAt"},
+		Rows:    "tasks",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotSeatTasksRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
 		ID: "changeBotSeatTerms", Method: "PUT", Path: "/v1/orgs/{org}/seats/{seat}/terms",
 		Words: []string{"seats", "terms"}, Verb: "change", Short: "Change a seat's name, job or instructions. Requires `iam:bot.register`.",
 		Args: []string{"seat"}, FromOrg: true,
@@ -3365,7 +3379,7 @@ var apiOperations = []apiOperation{
 			{Name: "title", In: "body", Kind: "string", Required: true, Help: "May be empty, as a page's may."},
 			{Name: "body", In: "body", Kind: "string", Required: false, Help: "The page's markdown body."},
 			{Name: "ask", In: "body", Kind: "json", Required: false, Help: "A question as it is sent; it does not change after."},
-			{Name: "assignee", In: "body", Kind: "string", Required: false, Help: "The GRN of the member or the registered bot it is given to; the caller where absent."},
+			{Name: "assignee", In: "body", Kind: "string", Required: false, Help: "The GRN of the member or the registered bot it is given to, or the address of a seat; the caller where absent."},
 			{Name: "due", In: "body", Kind: "string", Required: false, Help: ""},
 			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The ID of the page it goes under, the top where absent."},
 			{Name: "origin", In: "body", Kind: "string", Required: false, Help: "What it is made from, named and never quoted: `chat/<message>`, `mail/<mail>`, `org-mail/<mail>`, `room/<page>/<message>`, `comment/<page>/<comment>`, `page/<page>` or `page/<page>/<block>`, each of this organization."},

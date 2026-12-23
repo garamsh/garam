@@ -1,7 +1,12 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { expect } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
 
 // The column's menu.
+// The Store has no button in the column; Ctrl+K opens it, signed in or not.
+export function toStore(name = "Store") {
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  fireEvent.click(screen.getByRole("option", { name }));
+}
+
 export const spaceMenu = () => screen.getByRole("navigation", { name: "Menu" });
 
 // Opens a menu from its row in the column; a row
@@ -14,26 +19,29 @@ export function toMenu(name: string) {
   if (row.getAttribute("aria-current") !== "page") fireEvent.click(row);
 }
 
-// Shows the list of an organization's teams, people or bots on the
-// Teams screen.
-export async function toTeamsList(kind: "Teams" | "People" | "Bots") {
-  // An organization with no team has no view to choose.
+// Goes to the list of teams, or to the organization's bots.
+export async function toTeamsList(kind: "Teams" | "Bots") {
+  if (kind === "Bots") {
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    fireEvent.click(
+      await screen.findByRole("option", { name: "Organization bots" }),
+    );
+    return;
+  }
   await screen.findByRole("heading", { name: /^Teams/ });
-  await waitFor(() =>
-    expect(
-      screen.queryByRole("group", { name: "Kind" }) ??
-        screen.queryByRole("tab", { name: "List" }),
-    ).not.toBeNull(),
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: "List" }), {
+    button: 0,
+  });
+}
+
+// Goes from the list of teams to the people, through a person's row.
+export async function toPeople(name: string) {
+  await toTeamsList("Teams");
+  fireEvent.keyDown(
+    await screen.findByRole("button", { name: `Actions for ${name}` }),
+    { key: "Enter" },
   );
-  const list = screen.queryByRole("tab", { name: "List" });
-  if (list && !screen.queryByRole("group", { name: "Kind" }))
-    fireEvent.mouseDown(list, { button: 0 });
-  fireEvent.click(
-    within(await screen.findByRole("group", { name: "Kind" })).getByRole(
-      "button",
-      { name: kind },
-    ),
-  );
+  fireEvent.click(screen.getByRole("menuitem", { name: "Show in list" }));
 }
 
 // Chooses an organization from the column's top.

@@ -5,12 +5,11 @@ import {
   ChevronsUpDownIcon,
   FileTextIcon,
   InboxIcon,
-  LayoutGridIcon,
   MessageCircleIcon,
+  NotebookTextIcon,
   PlusIcon,
   SearchIcon,
   SettingsIcon,
-  StoreIcon,
   UsersIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -50,7 +49,7 @@ export const MENU_ICONS: Record<MenuKey, LucideIcon> = {
   bots: BotIcon,
   documents: FileTextIcon,
   teams: UsersIcon,
-  cowork: LayoutGridIcon,
+  cowork: NotebookTextIcon,
   admin: SettingsIcon,
 };
 
@@ -95,7 +94,7 @@ const SIDE =
 
 // The column (ADR-0398): the organization and the way to another at
 // the top, the search, the person's own menu above the organization's,
-// and the account, the Store and the settings at the bottom. The menu
+// and the account and the settings at the bottom. The menu
 // shown folds its screen's list out under its row; folded, its row
 // keeps a faint mark, so where the person is stays in sight.
 export function SpaceMenu({
@@ -110,7 +109,6 @@ export function SpaceMenu({
   organizationHeld = false,
   after,
   account,
-  store,
   settings,
 }: {
   // The organization chosen; absent in none.
@@ -130,8 +128,6 @@ export function SpaceMenu({
   // What the app shows under the menu, inside the same scroll.
   after?: React.ReactNode;
   account: React.ReactNode;
-  // Absent where there is no account to order with.
-  store?: MenuPlace & { current?: boolean };
   settings: React.ReactNode;
 }) {
   const { t } = useEnv();
@@ -265,17 +261,6 @@ export function SpaceMenu({
       </nav>
       <div className="flex items-center gap-1 border-t border-sidebar-border px-2 py-2">
         <div className="min-w-0 flex-1">{account}</div>
-        {store && (
-          <Place
-            to={store}
-            aria-label={t("menu.store")}
-            title={t("menu.store")}
-            aria-current={store.current || undefined}
-            className={MENU_CORNER}
-          >
-            <StoreIcon aria-hidden className="size-4" />
-          </Place>
-        )}
         {settings}
       </div>
     </div>

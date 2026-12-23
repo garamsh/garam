@@ -6,6 +6,7 @@ export type Word =
   | "botProfile.title"
   | "bots.ai"
   | "bots.clear"
+  | "bots.everywhere"
   | "bots.name"
   | "bots.pick"
   | "bots.pickAll"

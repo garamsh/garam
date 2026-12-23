@@ -1,5 +1,6 @@
 import { useId } from "react";
 
+import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
 import { useT } from "./env";
 
@@ -10,27 +11,35 @@ export function ActionButton({
   allowed,
   onClick,
   children,
+  holder,
   ...button
 }: Omit<React.ComponentProps<typeof Button>, "onClick"> & {
   allowed: boolean;
   onClick: () => void;
+  // Laid on whatever stands in the row: the button, or the column that
+  // holds it and why it is inactive.
+  holder?: string;
 }) {
   const t = useT();
   const why = useId();
   if (allowed)
     return (
-      <Button {...button} onClick={onClick}>
+      <Button
+        {...button}
+        className={cn(button.className, holder)}
+        onClick={onClick}
+      >
         {children}
       </Button>
     );
   return (
-    <span className="flex flex-col items-center gap-1">
+    <span className={cn("flex flex-col items-center gap-1", holder)}>
       <Button
         {...button}
         type="button"
         aria-disabled
         aria-describedby={why}
-        className="cursor-not-allowed opacity-50"
+        className={cn(button.className, "cursor-not-allowed opacity-50")}
       >
         {children}
       </Button>

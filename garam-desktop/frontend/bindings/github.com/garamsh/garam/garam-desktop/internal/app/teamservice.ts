@@ -45,6 +45,13 @@ export function Delete(org: string, team: string): $CancellablePromise<void> {
 }
 
 /**
+ * Mail writes to a team at its address.
+ */
+export function Mail(org: string, team: string, body: string): $CancellablePromise<void> {
+    return $Call.ByID(3174029503, org, team, body);
+}
+
+/**
  * Members answers the GRNs of a team's members.
  */
 export function Members(org: string, team: string): $CancellablePromise<string[] | null> {

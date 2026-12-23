@@ -3,20 +3,19 @@ import type { botsEn } from "./messages.bots.en";
 // The words of the bots' list and the tabs of a bot that do not need
 // its state, in Korean. Merged into `ko` in messages.ko.ts.
 export const botsKo: Record<keyof typeof botsEn, string> = {
-  "botList.none": "이 PC에는 아직 봇이 없습니다",
+  "botList.none": "아직 내 봇이 없습니다",
   "botList.left": "조직과 연결이 끝남",
   "botList.leftLine":
     "조직과 연결이 끝났습니다. 기억과 파일, 내 대화는 이 PC에 남아 있습니다. 계속 쓰거나 지울 수 있습니다.",
   "bot.back": "뒤로",
 
   "state.working": "작업 중",
-  "state.ready": "준비됨",
+  "state.ready": "온라인",
   "state.starting": "시작하는 중",
   "state.notReady": "준비되지 않음",
   "state.pausing": "일시 중지하는 중",
   "state.paused": "일시 중지됨",
   "state.notRunning": "실행 중이 아님",
-  "state.unreported": "알 수 없음",
   "state.unresponsive": "응답 없음",
   "state.failed": "시작하지 못함",
 
@@ -245,6 +244,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "bots.state": "상태",
   "bots.ai": "AI",
   "bots.where": "실행 위치",
+  "bots.everywhere": "전체",
   "bots.failed": "{name}을(를) 바꾸지 못했습니다: {reason}",
   "work.none": "맡은 일이 없습니다.",
   "work.inProgress": "진행 중",
@@ -278,8 +278,6 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botScreen.pauseButton": "일시 중지",
   "screen.tab": "화면",
   "screen.settings": "브라우저",
-  "screen.none":
-    "볼 수 있는 화면이 없습니다. 설정 › 브라우저에서 브라우저를 켜세요.",
   "screen.readFailed": "화면을 읽지 못했습니다: {reason}",
   "screen.target": "{target} 화면",
   "screen.frame": "{target}의 화면",

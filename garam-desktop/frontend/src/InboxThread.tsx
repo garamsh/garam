@@ -7,6 +7,7 @@ import {
   useHeld,
   useHeldAct,
 } from "@garam/design/hooks/use-held";
+import { replyDraft } from "./drafts";
 
 import { sentWhen } from "./sentWhen";
 import { type Mail, Standing } from "./hub";
@@ -196,11 +197,7 @@ export function InboxThread({
         <div className="flex flex-col gap-1.5 px-7 pb-5">
           <Compose
             key={other.id}
-            about={{
-              org: "",
-              screen: "inboxReply",
-              id: `${reader}/${other.id}`,
-            }}
+            about={replyDraft(reader, other.id)}
             label={t("inbox.replyTo", { name: other.name })}
             send={(body) => reply(body, answered?.id ?? "")}
           />

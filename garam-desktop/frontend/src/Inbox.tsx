@@ -9,6 +9,7 @@ import { StageIcon } from "@garam/design/cowork/task/stage";
 import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon, ChevronUpIcon, MailIcon } from "lucide-react";
 import { useHeld } from "@garam/design/hooks/use-held";
+import { NEW_MESSAGE, NEW_RECIPIENT } from "./drafts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { sentWhen } from "./sentWhen";
@@ -1423,10 +1424,7 @@ function NewMessage({
   send: (to: string, body: string) => Promise<void>;
 }) {
   const t = useT();
-  const [to, setTo] = useHeld<string | undefined>(
-    { org: "", screen: "inboxNew", id: "to" },
-    undefined,
-  );
+  const [to, setTo] = useHeld<string | undefined>(NEW_RECIPIENT, undefined);
   const chosen = to === undefined ? undefined : counterpart(to);
   return (
     <div className="flex max-w-2xl flex-col gap-4 overflow-y-auto px-7 py-7">
@@ -1460,14 +1458,22 @@ function NewMessage({
         })}
       </fieldset>
       <Compose
-        about={{ org: "", screen: "inboxNew" }}
+        about={NEW_MESSAGE}
         label={
           chosen
             ? t("inbox.messageTo", { name: chosen.name })
             : t("inbox.pickSomeone")
         }
         disabled={!chosen}
-        send={(body) => (to ? send(to, body) : Promise.resolve())}
+        // Once sent, whom it went to is chosen no longer, so the next
+        // message does not go there unasked.
+        send={(body) =>
+          to
+            ? send(to, body).then(() =>
+                setTo((now) => (now === to ? undefined : now)),
+              )
+            : Promise.resolve()
+        }
       />
       <p className="text-xs text-muted-foreground">
         {t("inbox.landsEvenOff")}{" "}

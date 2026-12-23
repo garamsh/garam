@@ -8,6 +8,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -282,9 +283,28 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 			s.log.Warn("that a Bot runs on an account again was not kept", "bot", name, "account", account, "error", err)
 		}
 		s.ranOn[name] = taskAccount{task: ran.task, account: account, model: taskModel(bot), signIns: signIns, letRun: true}
+		s.runsOnLocked(bot, account)
 	}
 
 	return ""
+}
+
+// runsOnLocked notes with the Bot's message in hand which account it runs on. s.mu is held.
+func (s *service) runsOnLocked(decl *declaration.Bot, account string) {
+	id := s.activity[decl.Name].message()
+	if !bot.ValidTaskID(id) {
+		return
+	}
+	home, err := s.opts.Accounts.Home(decl.Spec.Agent.Harness, decl.Spec.Agent.Accounts)
+	if err == nil {
+		var records *bot.MessageRecords
+		if records, err = s.recordsLocked(decl.Name); err == nil {
+			err = records.RunsOn(id, account, home, s.opts.Accounts.Auto())
+		}
+	}
+	if err != nil {
+		s.log.Warn("the account a message runs on was not noted", "bot", decl.Name, "message", id, "error", err)
+	}
 }
 
 // loginWaits answers why the Bot does not run on the account: its provider refused the login, or the

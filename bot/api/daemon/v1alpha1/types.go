@@ -406,6 +406,9 @@ type Message struct {
 	// Reason is why the message waits, or why its task failed, where its engine's login is why (MSG-12).
 	// Since 0.28.0.
 	Reason string `json:"reason,omitempty"`
+	// MovedTo is the label of the engine account the Bot had gone on to by itself when the message's task
+	// ran (MSG-13). Since 0.35.0.
+	MovedTo string `json:"movedTo,omitempty"`
 }
 
 // MaxForgotten is the most messages one request forgets (MSG-13). Since 0.32.0.

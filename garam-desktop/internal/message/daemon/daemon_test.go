@@ -73,7 +73,7 @@ func startDaemon(t *testing.T, release string) *fakeDaemon {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /daemon/v1alpha1/objects/Bot/{name}/messages/{id}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":"` + r.PathValue("id") + `","state":"done","outcome":"failed","reason":"signInLost","givenAt":"2026-12-12T00:00:00Z"}`))
+		_, _ = w.Write([]byte(`{"id":"` + r.PathValue("id") + `","state":"done","outcome":"failed","reason":"signInLost","movedTo":"team@example.com","givenAt":"2026-12-12T00:00:00Z"}`))
 	})
 	mux.HandleFunc("GET "+v1alpha1.VersionsPath, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"versions":[{"version":"` + v1alpha1.Version + `","specRelease":"` + release + `"}]}`))
@@ -119,7 +119,7 @@ func TestRead_AnswersWhyTheTaskFailed(t *testing.T) {
 	result, err := daemon.New(place.New(nil)).Read(t.Context(), "bob", "m1")
 
 	require.NoError(t, err)
-	assert.Equal(t, message.Result{Ended: true, Failed: true, Reason: message.ReasonSignInLost}, result)
+	assert.Equal(t, message.Result{Ended: true, Failed: true, Reason: message.ReasonSignInLost, MovedTo: "team@example.com"}, result)
 }
 
 // No message carries an environment, so no secret reaches a bot as a

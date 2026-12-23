@@ -114,6 +114,7 @@ export const ko: Record<Word, string> = {
   "transcript.keyNotUsable": "지금 이 봇이 쓸 수 없는 키라서 기다리고 있어요",
   "transcript.noKey": "이 봇에게 준 키가 없어 기다리고 있어요",
   "transcript.engineUnanswered": "AI가 답하지 않아 다시 확인하고 있어요",
+  "transcript.movedTo": "{account} 계정으로 전환했어요",
   "transcript.usageLimit": "사용 한도를 다 써서 기다리고 있어요",
   "transcript.usageLimitUntil":
     "사용 한도를 다 써서 기다리고 있어요. {time}에 이어서 할게요",

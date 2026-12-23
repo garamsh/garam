@@ -437,12 +437,16 @@ func (h *handler) putMessage(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusCreated, message)
 }
 
-// getMessage answers one message and its task's end (MSG-3).
+// getMessage answers one message and its task's end (MSG-3). The account it moved to may be named by its
+// owner's email, which the place's owners alone are answered (MSG-13).
 func (h *handler) getMessage(w http.ResponseWriter, r *http.Request) {
 	message, err := h.svc.Message(r.PathValue("name"), r.PathValue("id"))
 	if err != nil {
 		h.fail(w, r, err)
 		return
+	}
+	if !v1alpha1.Admitted(r.Context(), h.owners) {
+		message.MovedTo = ""
 	}
 	answer(w, http.StatusOK, message)
 }

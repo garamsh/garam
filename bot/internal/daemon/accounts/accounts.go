@@ -739,6 +739,16 @@ func (s *Store) Ordered(harness string, wanted []string, model string) ([]Accoun
 	return s.orderedLocked(harness, list, wanted, model), nil
 }
 
+// Home is the account a Bot runs on where no usage limit is reached, none where it has none.
+func (s *Store) Home(harness string, wanted []string) (string, error) {
+	ordered, err := s.Ordered(harness, wanted, "")
+	if err != nil || len(ordered) == 0 {
+		return "", err
+	}
+
+	return ordered[0].ID, nil
+}
+
 func (s *Store) orderedLocked(harness string, list []Account, wanted []string, model string) []Account {
 	own := s.ownLocked(harness, list, wanted)
 	if len(own) == 0 {

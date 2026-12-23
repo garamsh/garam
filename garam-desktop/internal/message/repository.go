@@ -111,6 +111,9 @@ type Repository interface {
 	// Reason keeps why the task id waits, empty for one that waits for
 	// nothing the daemon names.
 	Reason(ctx context.Context, id, reason string) error
+	// Moved keeps the engine account the bot had gone on to by itself
+	// when it handled the task id.
+	Moved(ctx context.Context, id, account string) error
 	// Finish ends the task id in state for reason and keeps reply, where there is
 	// one, in one step. It reports false, and keeps nothing, for a task
 	// that had ended.

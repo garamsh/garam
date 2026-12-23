@@ -20,7 +20,7 @@ const folderLoginMessage = "the person signs in once for each account; the engin
 func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 	guard := p.Guard
 	s.mu.Lock()
-	s.guard, s.moves, s.modelKeys = guard, p.Logins, p.EgressGateway
+	s.guard, s.moves, s.modelKeys, s.loginProvider = guard, p.Logins, p.EgressGateway, p.Name
 	var harnesses []string
 	for harness := range hostworkspace.Profiles {
 		if s.accountEngine(harness) {
@@ -262,17 +262,8 @@ func (s *service) neverSignedIn(harness, account string) bool {
 	return guard != nil && !guard.SignedInOnce(harness, account)
 }
 
-// doubted reports whether the account may need a sign-in, its engine having given no answer for long.
-func (s *service) doubted(harness, account string) bool {
-	s.mu.Lock()
-	guard := s.guard
-	s.mu.Unlock()
-
-	return guard != nil && guard.Doubted(harness, account)
-}
-
 // refreshFolderLogin writes the state of the place's login of the harness from its accounts (LOGIN-2):
-// signed in where any is, expired where one was, and missing where none has been; not installed or
+// signed in where any is, one whose engine has not said for long whose it is included, expired where one was, and missing where none has been; not installed or
 // unsupported where the engine can run on none of them.
 func (s *service) refreshFolderLogin(harness string) {
 	s.mu.Lock()
@@ -291,7 +282,7 @@ func (s *service) refreshFolderLoginLocked(harness string) {
 		if s.guard != nil && !s.guard.SignedInOnce(harness, a.ID) {
 			continue
 		}
-		if a.State != accounts.StateExpired && (s.guard == nil || !s.guard.Doubted(harness, a.ID)) {
+		if a.State != accounts.StateExpired {
 			state = v1alpha1.LoginLoggedIn
 			break
 		}

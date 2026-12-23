@@ -2,6 +2,7 @@ package cowork
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"strconv"
 	"unicode/utf8"
@@ -89,7 +90,8 @@ func CheckTitle(s string) error {
 
 // Sheet is what a page says of its children: the properties they have
 // beside the built-in ones, how it shows them, and the body a new
-// child starts with.
+// child starts with. It also holds the properties of the page itself
+// that no parent gives it (ADR-0409).
 type Sheet struct {
 	Properties []Definition `json:"properties"`
 	Views      []View       `json:"views"`
@@ -97,6 +99,10 @@ type Sheet struct {
 	// Drawer marks the page a drawer (ADR-0388). A write that leaves it
 	// out says nothing of the mark: see [Sheet.Keep].
 	Drawer *bool `json:"drawer,omitempty"`
+	// Own are the properties this page alone has, which its children
+	// do not. A write that leaves them out keeps them and an empty list
+	// takes them away: see [Sheet.Keep].
+	Own []Definition `json:"ownProperties,omitzero"`
 }
 
 // NewSheet is the sheet of a page nobody has given one: no properties
@@ -142,12 +148,41 @@ func (s Sheet) AddList(cur *Sheet) Sheet {
 // Marked says the sheet marks its page a drawer.
 func (s Sheet) Marked() bool { return s.Drawer != nil && *s.Drawer }
 
+// bare says whether s says nothing of the pages under its page: no
+// property for them, the views a new sheet has, no template and no
+// drawer mark. A writer that sends a view back with an empty list where
+// there was none has changed nothing.
+func (s Sheet) bare() bool {
+	views := len(s.Views) == 0 || slices.EqualFunc(s.Views, NewSheet().Views, func(a, b View) bool {
+		return a.ID == b.ID && a.Name == b.Name && a.Layout == b.Layout && a.GroupBy == b.GroupBy && a.DateBy == b.DateBy &&
+			len(a.Filter) == 0 && len(a.Sort) == 0 && len(a.Hidden) == 0
+	})
+	return len(s.Properties) == 0 && views && s.Template == "" && !s.Marked()
+}
+
+// MadeForOwn says whether next, written over cur, is a sheet made for
+// properties of the page's own alone, which does not make the page a
+// drawer (ADR-0409). was is what was said of cur. The first sheet of a
+// page is so where that is all it holds, and it stays so until it says
+// something of the pages under it. It is never read off what a sheet
+// holds alone: a drawer with no property holds the same.
+func MadeForOwn(was bool, cur *Sheet, next Sheet) bool {
+	return next.bare() && (was || cur == nil && len(next.Own) > 0)
+}
+
 // Keep is s as written over cur: where s says nothing of the drawer
-// mark, cur's stays, so that a writer that does not know the field
-// cannot clear it. A nil cur is a page without a sheet.
+// mark or of the page's own properties, cur's stay, so that a writer
+// that does not know a field cannot clear it. A nil cur is a page
+// without a sheet.
 func (s Sheet) Keep(cur *Sheet) Sheet {
-	if s.Drawer == nil && cur != nil {
+	if cur == nil {
+		return s
+	}
+	if s.Drawer == nil {
 		s.Drawer = cur.Drawer
+	}
+	if s.Own == nil {
+		s.Own = cur.Own
 	}
 	return s
 }
@@ -189,6 +224,50 @@ func Definitions(s *Sheet) Defined {
 	return out
 }
 
+// PageDefinitions are what the values of a page are held to: what
+// [Definitions] answers for its parent's sheet, and the page's own
+// properties from own, its sheet. Where both define an ID the parent's
+// stands.
+func PageDefinitions(parent, own *Sheet) Defined {
+	out := Definitions(parent)
+	if own != nil {
+		for _, d := range own.Own {
+			if _, ok := out[d.ID]; !ok {
+				out[d.ID] = d
+			}
+		}
+	}
+	return out
+}
+
+// WithoutRemoved is the values of a page whose sheet was old and is
+// next, under a page whose sheet is parent, without those of the
+// properties of its own that next no longer defines or no longer holds.
+// values is not changed.
+func WithoutRemoved(values map[PropertyID]json.RawMessage, parent, old, next *Sheet) map[PropertyID]json.RawMessage {
+	if old == nil || len(old.Own) == 0 {
+		return values
+	}
+	given, has := Definitions(parent), PageDefinitions(parent, next)
+	out := maps.Clone(values)
+	for _, d := range old.Own {
+		if _, ok := given[d.ID]; ok {
+			continue
+		}
+		v, ok := out[d.ID]
+		if !ok {
+			continue
+		}
+		if def, kept := has[d.ID]; kept {
+			if _, ok := def.Parse(v); ok {
+				continue
+			}
+		}
+		delete(out, d.ID)
+	}
+	return out
+}
+
 // Defined are the properties a page has, by ID.
 type Defined map[PropertyID]Definition
 
@@ -196,26 +275,18 @@ type Defined map[PropertyID]Definition
 // or, where it replaces old, changes the kind of a property old
 // defines.
 func (s Sheet) Check(old *Sheet) error {
-	if len(s.Properties) > MaxProperties || len(s.Views) > MaxViews || len(s.Template) > MaxTemplateBytes || !text(s.Template) {
+	if len(s.Views) > MaxViews || len(s.Template) > MaxTemplateBytes || !text(s.Template) {
 		return ErrSheet
 	}
-	seen := map[PropertyID]bool{}
-	for _, d := range s.Properties {
-		if seen[d.ID] {
-			return ErrSheet
-		}
-		seen[d.ID] = true
-		if err := d.check(); err != nil {
-			return err
-		}
-	}
+	var was Sheet
 	if old != nil {
-		for _, was := range old.Properties {
-			i := slices.IndexFunc(s.Properties, func(d Definition) bool { return d.ID == was.ID })
-			if i >= 0 && s.Properties[i].Kind != was.Kind {
-				return ErrKindChanged
-			}
-		}
+		was = *old
+	}
+	if err := checkDefined(s.Properties, was.Properties); err != nil {
+		return err
+	}
+	if err := checkDefined(s.Own, was.Own); err != nil {
+		return err
 	}
 	defs := Definitions(&s)
 	views := map[string]bool{}
@@ -226,6 +297,31 @@ func (s Sheet) Check(old *Sheet) error {
 		views[v.ID] = true
 		if err := v.Check(defs); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// checkDefined refuses a list of definitions a sheet may not hold where
+// it replaces old.
+func checkDefined(next, old []Definition) error {
+	if len(next) > MaxProperties {
+		return ErrSheet
+	}
+	seen := map[PropertyID]bool{}
+	for _, d := range next {
+		if seen[d.ID] {
+			return ErrSheet
+		}
+		seen[d.ID] = true
+		if err := d.check(); err != nil {
+			return err
+		}
+	}
+	for _, was := range old {
+		i := slices.IndexFunc(next, func(d Definition) bool { return d.ID == was.ID })
+		if i >= 0 && next[i].Kind != was.Kind {
+			return ErrKindChanged
 		}
 	}
 	return nil

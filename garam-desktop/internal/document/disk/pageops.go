@@ -79,6 +79,10 @@ func (s *Store) coworkPage(p page.Page, body bool) document.CoworkPage {
 	if p.Sheet != nil {
 		sheet = *p.Sheet
 	}
+	// A page always answers its own properties, though it has none.
+	if sheet.Own == nil {
+		sheet.Own = []cowork.Definition{}
+	}
 	out := document.CoworkPage{
 		ID: p.ID, Title: p.Title, Kind: p.Kind, Properties: properties, Sheet: sheet,
 		Order: p.Position, Editor: p.Editor, ChangedAt: p.ChangedAt, Version: p.Version,
@@ -277,7 +281,8 @@ func (s *Store) ChangePage(_ context.Context, editor, id string, e document.Cowo
 }
 
 // SetPageValues sets and clears values of a page over its latest
-// version, each checked against the properties its parent gives it.
+// version, each checked against the properties its parent gives it and
+// those it keeps to itself.
 func (s *Store) SetPageValues(_ context.Context, editor, id string, values map[string]json.RawMessage) (document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -288,7 +293,7 @@ func (s *Store) SetPageValues(_ context.Context, editor, id string, values map[s
 	if err != nil {
 		return document.CoworkPage{}, err
 	}
-	defs := cowork.Definitions(s.sheetOf(p.Parent))
+	defs := cowork.PageDefinitions(s.sheetOf(p.Parent), p.Sheet)
 	next := maps.Clone(p.Properties)
 	if next == nil {
 		next = map[cowork.PropertyID]json.RawMessage{}
@@ -334,23 +339,39 @@ func (s *Store) SetPageSheet(_ context.Context, editor, id string, sheet cowork.
 		return document.CoworkPage{}, err
 	}
 	sheet = sheet.AddList(p.Sheet)
-	sheet.Properties = slices.Clone(sheet.Properties)
-	for i, d := range sheet.Properties {
-		if d.ID == "" {
-			sheet.Properties[i].ID = cowork.PropertyID(cowork.NewID())
-		}
-		sheet.Properties[i].Options = slices.Clone(d.Options)
-		for j, o := range d.Options {
-			if o.ID == "" {
-				sheet.Properties[i].Options[j].ID = cowork.NewID()
-			}
-		}
+	// Every page is answered an empty list, which a writer sends back: it
+	// is not kept on a sheet that never held one, or a drawer that holds
+	// nothing would stop being one (see typeOf).
+	if len(sheet.Own) == 0 && p.Sheet != nil && p.Sheet.Own == nil {
+		sheet.Own = nil
 	}
+	sheet.Properties = identified(sheet.Properties)
+	sheet.Own = identified(sheet.Own)
 	if err := sheet.Check(p.Sheet); err != nil {
 		return document.CoworkPage{}, err
 	}
+	p.Properties = cowork.WithoutRemoved(p.Properties, s.sheetOf(p.Parent), p.Sheet, &sheet)
+	p.OwnSheet = cowork.MadeForOwn(p.OwnSheet, p.Sheet, sheet)
 	p.Sheet = &sheet
 	return s.keepPage(editor, causeSheet, p)
+}
+
+// identified is defs with an ID on each property and option sent without
+// one.
+func identified(defs []cowork.Definition) []cowork.Definition {
+	out := slices.Clone(defs)
+	for i, d := range out {
+		if d.ID == "" {
+			out[i].ID = cowork.PropertyID(cowork.NewID())
+		}
+		out[i].Options = slices.Clone(d.Options)
+		for j, o := range d.Options {
+			if o.ID == "" {
+				out[i].Options[j].ID = cowork.NewID()
+			}
+		}
+	}
+	return out
 }
 
 // MovePage puts a page under parent, the top where empty, after the
@@ -556,6 +577,7 @@ func (s *Store) RevertPage(_ context.Context, editor, id string, version int, un
 		}
 	}
 	p.Title, p.Body, p.Properties, p.Sheet, p.File = v.Title, v.Body, v.Properties, v.Sheet, v.File
+	p.OwnSheet = v.OwnSheet
 	return s.keepPage(editor, causeRevert, p)
 }
 
@@ -585,6 +607,7 @@ func (s *Store) revertUnder(editor, id string, at time.Time) error {
 			continue
 		}
 		p.Title, p.Body, p.Properties, p.Sheet, p.File, p.TrashedAt = was.Title, was.Body, was.Properties, was.Sheet, was.File, was.TrashedAt
+		p.OwnSheet = was.OwnSheet
 		if _, err := s.keepPage(editor, causeRevert, p); err != nil {
 			return err
 		}

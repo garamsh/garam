@@ -555,6 +555,8 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	later := filepath.Join(shortDir(t), "later", ".codex")
+	base.Hidden = []string{later}
 	links := shortDir(t)
 	link := func(name, target string) string {
 		path := filepath.Join(links, name)
@@ -564,6 +566,8 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 		return path
 	}
 	for name, path := range map[string]string{
+		"a hidden folder not yet there": later,
+		"holding it before it is there": filepath.Dir(later),
 		"the state folder":              base.StateDir,
 		"inside the state folder":       filepath.Join(base.StateDir, base.Place, "alpha"),
 		"holding the state":             filepath.Dir(base.StateDir),

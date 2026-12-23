@@ -69,8 +69,10 @@ export interface PageActions {
   // Hands the page to a bot, which then writes in it.
   handTo: (bot: string) => void;
   addOption: (prop: string, name: string) => string | Promise<string>;
-  // Absent where the page has nothing above it to define a property.
-  addProp?: (name: string, kind: Kind) => void;
+  // Defines one on the parent, or on the page itself where it has none.
+  // Absent where the app defines none from a page. One that could not be
+  // defined is answered false.
+  addProp?: (name: string, kind: Kind) => void | Promise<boolean>;
   renameProp: (prop: string, name: string) => void;
   removeProp: (prop: string) => void;
   // Takes the page to the trash and says so, with the way back.
@@ -157,8 +159,9 @@ export function PageView({
   // Every page the screen holds: the path above this one, its pages
   // below and the grants it goes by are read from them.
   pages: Pages;
-  // The properties this page may have, which its parent defines: the
-  // ones with a value are listed, the others offered to add.
+  // The properties this page may have of its parent's, which are listed
+  // before the page's own: the ones with a value are listed, the others
+  // offered to add.
   sheet: PropDef[];
   role: Role | null;
   // Absent where the app has no organization to share with.
@@ -221,19 +224,43 @@ export function PageView({
   }>();
   // The properties without a value that this person took up on the page
   // open, kept in sight until they leave it.
-  const [taken, setTaken] = useState<{ page: string; props: string[] }>();
+  const [taken, setTaken] = useState<{
+    page: string;
+    props: string[];
+    // One that arrived by itself, whose row takes the focus.
+    focus?: string;
+  }>();
   const takenHere = taken?.page === page.id ? taken.props : [];
   const take = (prop: string) =>
     setTaken({ page: page.id, props: [...takenHere, prop] });
   // The property just added, whose row takes the focus.
   const added = useRef<string | null>(null);
   useEffect(() => {
-    if (!added.current) return;
+    const prop = added.current ?? taken?.focus;
+    if (!prop) return;
     document
-      .querySelector<HTMLElement>(`[data-prop="${added.current}"] button`)
+      .querySelector<HTMLElement>(`[data-prop="${prop}"] button`)
       ?.focus();
     added.current = null;
   }, [taken]);
+  // The definition asked for, whose row is shown once the page has it.
+  const [wanted, setWanted] = useState<{
+    page: string;
+    known: string[];
+    name: string;
+    // Whether its row takes the focus.
+    focus: boolean;
+  }>();
+  // What a person does next is theirs: the row asked for no longer takes
+  // the focus from it.
+  useEffect(() => {
+    if (!wanted?.focus) return;
+    const drop = () => setWanted((w) => w && { ...w, focus: false });
+    const on = ["pointerdown", "keydown"] as const;
+    on.forEach((type) => document.addEventListener(type, drop, true));
+    return () =>
+      on.forEach((type) => document.removeEventListener(type, drop, true));
+  }, [wanted]);
   // A window that closes gives the focus back to where it was opened
   // from: the ⋯ for its menu, the Share button for sharing.
   const shareButton = useRef<HTMLButtonElement>(null);
@@ -255,16 +282,46 @@ export function PageView({
     page.collection;
   // A page with an assignee is a task, whose status shows whatever it is.
   const isTask = hasValue(page.values.assignee);
-  const shownProps = sheet.filter(
+  // The parent's definition holds where the page's own has its ID.
+  const defined = [
+    ...sheet,
+    ...(page.own ?? []).filter(
+      (d) => !sheet.some((above) => above.id === d.id),
+    ),
+  ];
+  const shownProps = defined.filter(
     (d) =>
       hasValue(page.values[d.id]) ||
       (isTask && d.kind === "status") ||
       (!readOnly && takenHere.includes(d.id)),
   );
-  const unset = sheet.filter(
+  const unset = defined.filter(
     (d) => !shownProps.includes(d) && d.kind !== "unknown",
   );
   const mayAdd = !readOnly && (!!actions.addProp || unset.length > 0);
+  const defines =
+    actions.addProp &&
+    ((name: string, kind: Kind, away?: boolean) => {
+      const known = defined.map((d) => d.id);
+      setWanted({ page: page.id, known, name, focus: !away });
+      void Promise.resolve(actions.addProp?.(name, kind)).then(
+        (done) => done === false && setWanted(undefined),
+      );
+    });
+  const arrived =
+    wanted?.page === page.id
+      ? defined.find(
+          (d) => d.name === wanted.name && !wanted.known.includes(d.id),
+        )?.id
+      : undefined;
+  if (arrived) {
+    setWanted(undefined);
+    setTaken({
+      page: page.id,
+      props: [...takenHere, arrived],
+      focus: wanted?.focus ? arrived : undefined,
+    });
+  }
   const seen = page.blocks.filter((b) => b.type !== "hidden");
   const blank =
     seen.length === 1 &&
@@ -623,7 +680,7 @@ export function PageView({
                   added.current = prop;
                   take(prop);
                 }}
-                add={actions.addProp}
+                add={defines}
                 className={reveal(design, "head")}
               />
             )}

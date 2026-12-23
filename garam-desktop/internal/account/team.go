@@ -276,8 +276,8 @@ func (c *Client) RemoveTeamMember(ctx context.Context, org, id, member string) e
 	return nil
 }
 
-// MailTeam writes body to team of org at its address. Who receives it is
-// the platform's answer (ADR-0411).
+// MailTeam writes body to team of org at its address. Who receives it
+// is the platform's answer (ADR-0411).
 func (c *Client) MailTeam(ctx context.Context, org, id, body string) error {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {

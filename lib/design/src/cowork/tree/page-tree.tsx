@@ -355,8 +355,8 @@ export function PageTree({
             </span>
           )}
           {controls && (
-            // They take no room until the row is pointed at or holds the
-            // focus, so a name is cut no sooner than it must be.
+            // They take no room until the row is pointed at or holds
+            // the focus, so a name is cut no sooner than it must be.
             <span className="-ml-1 hidden shrink-0 justify-end group-focus-within/item:flex group-hover/item:flex has-data-[state=open]:flex touch:flex">
               {editable && (
                 <button

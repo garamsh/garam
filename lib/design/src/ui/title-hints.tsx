@@ -58,8 +58,8 @@ export function TitleHints() {
         }
       }, WAIT);
     };
-    // Pressing or scrolling puts the hint away; the title stays off until
-    // the element is left, or the browser's box would come back.
+    // Pressing or scrolling puts the hint away; the title stays off
+    // until the element is left, or the browser's box would come back.
     const hide = () => {
       window.clearTimeout(timer);
       setAt(undefined);

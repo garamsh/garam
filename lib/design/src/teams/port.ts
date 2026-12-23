@@ -60,7 +60,7 @@ export interface TeamsPort {
     team: string,
     member: string,
   ) => Promise<void>;
-  // Writes to a team at its address. Its contact receives it and answers
-  // in the team's name.
+  // Writes to a team at its address. Its contact receives it and
+  // answers in the team's name.
   mailTeam: (org: string, team: string, body: string) => Promise<void>;
 }

@@ -223,7 +223,10 @@ packages-check: test-package-arch test-packages repositories-check desktop-appim
 repositories-check: package
 	@$(MAKE) --no-print-directory test-repositories
 
-desktop-packages: package
+# The desktop app's own packages take package-build's binaries from
+# package-files and nothing from the bundle's packages, so they do not
+# wait for them.
+desktop-packages: package-files
 	@$(MAKE) --no-print-directory -C garam-desktop package-linux
 
 desktop-appimage: desktop-packages

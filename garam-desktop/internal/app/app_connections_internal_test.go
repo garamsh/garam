@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -123,9 +124,11 @@ type identity struct {
 	looks map[string]account.Look
 	drawn map[string]account.Look
 	// asked counts the declarations garam was asked for, taken or not.
-	// While hangs, none is answered.
+	// While hangs, none is answered, and while loses, garam takes each
+	// and its answer is lost.
 	asked int
 	hangs bool
+	loses bool
 }
 
 func (i *identity) DeclarePersonalBot(ctx context.Context, name string, shown account.Shown) (string, error) {
@@ -145,6 +148,9 @@ func (i *identity) DeclarePersonalBot(ctx context.Context, name string, shown ac
 		i.typed, i.drawn = map[string]string{}, map[string]account.Look{}
 	}
 	i.typed[name], i.drawn[name] = shown.Typed, shown.Look
+	if i.loses {
+		return "", context.DeadlineExceeded
+	}
 	delete(i.unnamed, name)
 	if held, ok := i.held[name]; ok {
 		return held, nil
@@ -346,7 +352,7 @@ func TestSetLook_HasGaramHoldTheNewLookBesideTheName(t *testing.T) {
 
 func TestSetLook_SendsNoLookOfARegisteredBot(t *testing.T) {
 	i := &identity{held: map[string]string{}}
-	personal := &PersonalBotService{personal: personalOf(i, place.Bot{Name: "ann-local"}), removed: OpenPersonalRemovals("")}
+	personal := personalServiceFor(personalOf(i, place.Bot{Name: "ann-local"}))
 
 	synctest.Test(t, func(t *testing.T) {
 		personal.redrawn(t.Context(), "ann-local")
@@ -370,7 +376,7 @@ func (s *PersonalBotService) hasAsked(t *testing.T, i *identity, n int) {
 func TestRedrawn_WaitsForNoAnswerAndGivesUpInTime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		i := &identity{held: map[string]string{}, hangs: true}
-		personal := &PersonalBotService{personal: personalOf(i, place.Bot{Name: "bot"}), removed: OpenPersonalRemovals("")}
+		personal := personalServiceFor(personalOf(i, place.Bot{Name: "bot"}))
 		began := time.Now()
 
 		personal.redrawn(t.Context(), "bot")
@@ -402,7 +408,7 @@ func TestPersonalBots_DeclareALookThatWasPutBackWhileGaramWasDown(t *testing.T) 
 	looks := hubLooks{"bot": rose}
 	bind := personalOf(i, place.Bot{Name: "bot"})
 	bind.typed = looks
-	page := &PersonalBotService{personal: bind, removed: bind.removed}
+	page := personalServiceFor(bind)
 	require.NoError(t, bind.Declare(t.Context()))
 	i.looks["bot"] = i.drawn["bot"]
 	require.Equal(t, "rose", i.drawn["bot"].Color)
@@ -422,6 +428,53 @@ func TestPersonalBots_DeclareALookThatWasPutBackWhileGaramWasDown(t *testing.T) 
 	require.NoError(t, bind.Declare(t.Context()))
 	assert.Equal(t, 4, i.asked)
 	assert.Equal(t, "rose", i.drawn["bot"].Color, "garam is left with the look the page draws")
+}
+
+func TestPersonalBots_DeclareALookThatWasPutBackAfterGaramTookOneUnanswered(t *testing.T) {
+	const rose, teal = `{"color":"rose"}`, `{"color":"teal"}`
+	i := &identity{held: map[string]string{"bot": "grn:root/iam/bot/bot"}, looks: map[string]account.Look{"bot": {}}}
+	looks := hubLooks{"bot": rose}
+	bind := personalOf(i, place.Bot{Name: "bot"})
+	bind.typed = looks
+	require.NoError(t, bind.Declare(t.Context()))
+
+	i.loses = true
+	looks["bot"] = teal
+	page := personalServiceFor(bind)
+	page.redrawn(t.Context(), "bot")
+	page.hasAsked(t, i, 2)
+	i.loses = false
+	i.looks["bot"] = i.drawn["bot"]
+	require.Equal(t, "teal", i.drawn["bot"].Color)
+	looks["bot"] = rose
+
+	require.NoError(t, bind.Declare(t.Context()))
+	assert.Equal(t, "rose", i.drawn["bot"].Color, "garam is left with the look the page draws")
+}
+
+func TestServiceShutdown_EndsTheLooksBeingSentAndSendsNoMore(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		i := &identity{held: map[string]string{}, hangs: true}
+		var log bytes.Buffer
+		bots := personalOf(i, place.Bot{Name: "bot"})
+		bots.log = slog.New(slog.NewTextHandler(&log, nil))
+		personal := personalServiceFor(bots)
+		began := time.Now()
+		// A look waits behind what a start takes up.
+		go personal.Retry(context.Background())
+		synctest.Wait()
+		require.False(t, personal.mu.TryLock(), "control: garam is still asked")
+		personal.redrawn(context.Background(), "bot")
+
+		require.NoError(t, personal.ServiceShutdown())
+		personal.redrawn(context.Background(), "bot")
+		synctest.Wait()
+
+		assert.Zero(t, time.Since(began), "nothing is waited out")
+		assert.True(t, personal.mu.TryLock())
+		assert.Equal(t, 2, i.asked)
+		assert.Empty(t, log.String())
+	})
 }
 
 func TestRetry_GivesTheTypedNameToABotDeclaredBefore(t *testing.T) {

@@ -173,7 +173,7 @@ func (p personalBots) Declare(ctx context.Context) error {
 		}
 		shown := looks.of(name)
 		changed := record.PC != "" && (record.DisplayName != account.DisplayName(shown.Typed) || record.Look != shown.Look)
-		if record.PC != "" && (!changed || p.removed.tookLast(record.GRN, shown)) {
+		if record.PC != "" && (!changed || p.removed.tookLast(name, record.GRN, shown)) {
 			continue
 		}
 		if _, err := p.send(ctx, name, shown); err != nil {
@@ -184,12 +184,16 @@ func (p personalBots) Declare(ctx context.Context) error {
 }
 
 // send declares the bot name as shown, and keeps that garam took it.
+// One that failed may have been taken all the same, its answer alone
+// lost, so what garam took last is then not known.
 func (p personalBots) send(ctx context.Context, name string, shown account.Shown) (string, error) {
 	grn, err := p.account.DeclarePersonalBot(ctx, name, shown)
-	if err == nil {
-		p.removed.took(grn, shown)
+	if err != nil {
+		p.removed.tookUnknown(name)
+		return "", err
 	}
-	return grn, err
+	p.removed.took(name, grn, shown)
+	return grn, nil
 }
 
 // shownBots is what people see of the bots of the hub, by the ID of

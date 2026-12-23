@@ -18,7 +18,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ownBot } from "./ownBot";
 import { sentWhen } from "./sentWhen";
 import { OWNER } from "./hub";
-import type { CoworkCore } from "./cowork";
+import type { CoworkCore } from "./coworkCore";
 import { useFormat, useT } from "./i18n";
 import { HubAvatar } from "./HubAvatar";
 import { Avatar } from "./InboxRow";

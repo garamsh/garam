@@ -28,7 +28,7 @@ import {
   useState,
 } from "react";
 
-import type { CoworkCore } from "./cowork";
+import type { CoworkCore } from "./coworkCore";
 import type { Entry } from "./hub";
 import { useT } from "./i18n";
 import type { Word } from "./messages.en";

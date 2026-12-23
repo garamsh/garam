@@ -10,7 +10,7 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
-import { type CoworkCore, NodeType } from "./cowork";
+import { type CoworkCore, NodeType } from "./coworkCore";
 import { Inbox } from "./Inbox";
 import { stubCore } from "./stubCore";
 import { coworkNode, fakeCowork } from "./stubCowork";

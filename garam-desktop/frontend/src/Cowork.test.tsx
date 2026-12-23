@@ -20,7 +20,7 @@ import {
   RunOutcome,
   ShareRole,
   TodoStatus,
-} from "./cowork";
+} from "./coworkCore";
 import { LanguageProvider } from "./i18n";
 import { stubCore } from "./stubCore";
 import type { StoredPage } from "./cowork";

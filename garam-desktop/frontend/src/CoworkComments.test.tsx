@@ -11,7 +11,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type { CommentCalls } from "./comments";
 import { Cowork } from "./Cowork";
-import { type CoworkSpace, NodeType } from "./cowork";
+import { type CoworkSpace, NodeType } from "./coworkCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { taskCalls, type TaskCalls } from "./tasks";
 

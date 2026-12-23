@@ -11,7 +11,7 @@ import { ChevronRightIcon, ChevronUpIcon, MailIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { sentWhen } from "./sentWhen";
-import type { CoworkCore } from "./cowork";
+import type { CoworkCore } from "./coworkCore";
 import { GrantAsk, grantAsk } from "./GrantAsk";
 import { HeldCommentRequest } from "./HeldComment";
 import { mentionedIn } from "./mentions";

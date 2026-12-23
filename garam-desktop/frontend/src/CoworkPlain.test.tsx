@@ -2,7 +2,7 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Cowork } from "./Cowork";
-import { NodeType } from "./cowork";
+import { NodeType } from "./coworkCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 
 // The tree is given the same pages as the choice of a page to link,

@@ -11,7 +11,7 @@ import {
 } from "react";
 
 import { ClaudeInstall } from "./ClaudeInstall";
-import type { CoworkCore } from "./cowork";
+import type { CoworkCore } from "./coworkCore";
 import { useT } from "./i18n";
 import { type ChatRow, ChatList } from "./ChatList";
 import type { Whose } from "./ChatWhose";

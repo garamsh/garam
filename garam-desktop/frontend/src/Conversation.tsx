@@ -144,7 +144,7 @@ export function Conversation({
       return;
     }
     end.current?.scrollIntoView?.({ block: "end" });
-  }, [count, found, shown]);
+  }, [count, found, shown, signInWaiting]);
   // What is on the screen of a window in use is read. One the core could
   // not mark stays marked unread in the list, and the next message tries
   // again.
@@ -326,13 +326,13 @@ export function Conversation({
               {t("conversation.waiting", { name: other.name })}
             </p>
           )}
+          {signInWaiting && <SignInNeeded bot={other.id} />}
           <div ref={end} />
         </div>
       </div>
       <div className="px-6 pt-2 pb-5">
         <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
           {notice}
-          {signInWaiting && <SignInNeeded bot={other.id} />}
           {sendFailure && (
             <p role="alert" className="text-xs text-danger">
               {sendFailure}

@@ -733,10 +733,13 @@ and shows, under the row, the one-time code of a device sign-in or a
 field for the code the sign-in page shows. A pasted code is sent at
 once, passes through the core in one call and is kept nowhere. After a
 code that is not taken the page starts another session and says so. A
-sign-in is cancelled by its button or Escape. Where the daemon answers
-a start that one already runs, the page cancels it and starts the one
-asked for. A session the daemon ends by itself is read again every 2 seconds, and
-the accounts are read again once it succeeded. A failed read or change
+sign-in is cancelled by its button, or by Escape while the keyboard is
+in its step, and the accounts are read again after it. Where the daemon
+answers a start that one already runs, the page cancels it and starts
+the one asked for, unless that attempt was itself given up. A session
+the daemon ends by itself is read again every 2 seconds, and the
+accounts are read again once it succeeded. An answer of a session the
+page no longer waits on is dropped. A failed read or change
 is one line in the app's words; what the daemon said goes to the
 console alone. A person the daemon does not answer logins to
 (`login_forbidden`, T-5) reads that only the PC's owner signs accounts
@@ -784,7 +787,7 @@ At a place whose bots run on login folders (bot ADR 0109), the daemon
 names on each account the sign-in it asks for and the bots that wait for
 it (interface 12 ACCT-6). The page reads the accounts of `claude-code`,
 `codex` and `opencode` every 10 seconds. The chat of a waiting bot shows
-one line with "Sign in" above the message box, and the settings button
+one line with "Sign in" under its last message, and the settings button
 carries a dot. The line and the settings row are one sign-in, so a
 session started in one shows in the other. Nothing opens by itself, and
 an account the daemon is not sure of (`mayBeNeeded`) is not asked for.

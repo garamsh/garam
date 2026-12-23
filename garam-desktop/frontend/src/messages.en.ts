@@ -72,7 +72,7 @@ export const en = {
   "aiAccounts.wrongCode": "That code did not work",
   "aiAccounts.signInFailed": "Could not sign in",
   "aiAccounts.needed": "{engine} needs a sign-in",
-  "aiAccounts.settingsNeeded": "Settings · sign-in needed",
+  "aiAccounts.settingsNeeded": "Settings, sign-in needed",
   "aiAccounts.add": "Add an account",
   "aiAccounts.risk":
     "Bots can read this login. Use an API key if you would rather they did not.",
@@ -101,6 +101,7 @@ export const en = {
   "aiAccounts.changeFailed": "Could not change it. Try again.",
   "aiAccounts.retry": "Try again",
   "aiAccounts.openRecords": "Open the records that could not be moved",
+  "aiAccounts.openRecordsFailed": "Could not open the folder.",
   "transcript.signInLost": "The login was lost, so this stopped",
   "claude.invalid": "The code is not one line of text. Check it and try again.",
   "newBot.engineLogin":

@@ -60,7 +60,7 @@ async function show(over: {
 test("marks the gear while a bot waits for a sign-in", async () => {
   const gear = await show({ signIn: "needed", waitingBots: ["jin"] });
 
-  expect(gear.getAttribute("aria-label")).toBe("Settings · sign-in needed");
+  expect(gear.getAttribute("aria-label")).toBe("Settings, sign-in needed");
   expect(gear.querySelector("span[aria-hidden]")).not.toBeNull();
 });
 

@@ -29,6 +29,9 @@ const FOLLOW_EVERY = 2_000;
 
 const RUNNING = ["starting", "waitingForCode", "verifying"];
 
+// The sign-in button of a card, a row or a chat, as large as the switch.
+export const SIGN_IN = "h-8.5 rounded-row px-4 text-sm font-semibold";
+
 // Whether the daemon ends the session by itself, so it is read again: a
 // session that takes no code finishes once the person is done in the
 // browser (LOGIN-10).
@@ -138,8 +141,11 @@ export function AccountsProvider({
         .then(begin)
         // One this page does not hold, as after it was opened again,
         // is ended for the one asked for now.
+        // An attempt given up meanwhile ends nothing and starts nothing.
         .then((answer) =>
-          answer.state === "busy" ? cancelRunning().then(begin) : answer,
+          answer.state === "busy" && !given()
+            ? cancelRunning().then(() => (given() ? answer : begin()))
+            : answer,
         )
         .then(
           (answer) => {
@@ -148,7 +154,7 @@ export function AccountsProvider({
               // Cancelled before it had started. A newer attempt ends
               // it by itself.
               if (!latest.current[harness] && session) {
-                void cancelRunning().catch(console.error);
+                void cancelRunning().catch(console.error).then(refresh);
               }
               return;
             }
@@ -167,30 +173,40 @@ export function AccountsProvider({
           },
         );
     },
-    [core, put],
+    [core, put, refresh],
   );
   const cancel = useCallback(
     (harness: string) => {
       const session = latest.current[harness]?.session;
       attempts.current[harness] = (attempts.current[harness] ?? 0) + 1;
       put(harness);
-      if (session && RUNNING.includes(session.state)) {
-        void core.cancelAccountLogin(harness).catch(console.error);
-      }
+      const ended =
+        session && RUNNING.includes(session.state)
+          ? core.cancelAccountLogin(harness)
+          : Promise.resolve();
+      // The accounts are read once the daemon has let the sign-in go.
+      void ended.catch(console.error).then(refresh);
     },
-    [core, put],
+    [core, put, refresh],
   );
 
+  // `asked` is the session the answer was asked of. A late one says
+  // nothing of the attempt that took its place.
   const take = useCallback(
-    (harness: string, answer: LoginAnswer) => {
+    (harness: string, asked: string, answer: LoginAnswer) => {
       const current = latest.current[harness];
       const session = answer.login?.session;
-      if (!current) return;
+      if (!current || current.renewing || current.session?.id !== asked) return;
       if (answer.state === "invalid" && current.sent) {
         put(harness, { ...current, sent: false, wrong: true });
         return;
       }
       if (answer.state !== "read" || !session) {
+        put(harness, { ...current, failed: true });
+        return;
+      }
+      // The daemon runs another sign-in now, so this one is gone.
+      if (session.id !== asked) {
         put(harness, { ...current, failed: true });
         return;
       }
@@ -222,9 +238,11 @@ export function AccountsProvider({
     if (!following) return;
     const every = setInterval(() => {
       for (const harness of following.split(" ")) {
+        const asked = latest.current[harness]?.session?.id;
+        if (!asked) continue;
         void core
           .accountLogin(harness)
-          .then((answer) => take(harness, answer), console.error);
+          .then((answer) => take(harness, asked, answer), console.error);
       }
     }, FOLLOW_EVERY);
     return () => clearInterval(every);
@@ -239,15 +257,18 @@ export function AccountsProvider({
       const current = latest.current[harness];
       if (!current?.session || !code) return Promise.resolve(true);
       put(harness, { ...current, sent: true, wrong: false, unsent: false });
-      return core.answerAccountLogin(harness, current.session.id, code).then(
+      const asked = current.session.id;
+      return core.answerAccountLogin(harness, asked, code).then(
         (answer) => {
-          take(harness, answer);
+          take(harness, asked, answer);
           return true;
         },
         (error: unknown) => {
           console.error(error);
           const now = latest.current[harness];
-          if (now) put(harness, { ...now, sent: false, unsent: true });
+          if (now?.session?.id === asked) {
+            put(harness, { ...now, sent: false, unsent: true });
+          }
           return false;
         },
       );
@@ -332,15 +353,6 @@ export function SignInStep({
   const { signing, answerCode, openAgain, cancel } = useAccounts();
   const [code, setCode] = useState("");
   const one = signing[harness];
-  const shown = one?.account === account;
-  useEffect(() => {
-    if (!shown) return;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) cancel(harness);
-    };
-    document.addEventListener("keydown", escape);
-    return () => document.removeEventListener("keydown", escape);
-  }, [shown, harness, cancel]);
   if (one?.account !== account) return null;
   const { session, wrong, failed, unsent, renewing } = one;
   const send = (value: string) => {
@@ -352,7 +364,20 @@ export function SignInStep({
     });
   };
   return (
-    <div className={className}>
+    <div
+      className={className}
+      // Escape gives up the sign-in the keyboard is in, and no other.
+      // One that ends an input method's composition is not for it.
+      onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          !event.defaultPrevented &&
+          !event.nativeEvent.isComposing
+        ) {
+          cancel(harness);
+        }
+      }}
+    >
       {!failed && session?.state === "waitingForCode" && (
         <div className="flex flex-wrap items-center gap-2">
           {session.userCode && (
@@ -434,7 +459,11 @@ export function SignInNeeded({ bot }: { bot: string }) {
         <p className="text-sm font-semibold">
           {t("aiAccounts.needed", { engine: engineName(one.harness) })}
         </p>
-        <SignInButton harness={one.harness} account={one.account} />
+        <SignInButton
+          harness={one.harness}
+          account={one.account}
+          className={SIGN_IN}
+        />
       </div>
       <SignInStep harness={one.harness} account={one.account} />
     </section>

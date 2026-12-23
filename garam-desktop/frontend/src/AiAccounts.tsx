@@ -36,7 +36,7 @@ import {
   type UsageLimit,
   useAccounts,
 } from "./signIns";
-import { SignInButton, SignInStep } from "./SignIns";
+import { SIGN_IN, SignInButton, SignInStep } from "./SignIns";
 
 // The codes of a daemon this account cannot use at all.
 const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
@@ -45,9 +45,6 @@ const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
 // can sign in; the others take the engine's own command.
 const ADDS = "claude-code";
 const SIGNS_IN = ["claude-code", "codex"];
-
-// The sign-in button of a card or a row, as large as the switch beside it.
-const SIGN_IN = "h-8.5 rounded-row px-4 text-sm font-semibold";
 
 const WINDOWS: Record<UsageLimit["window"], Word> = {
   fiveHour: "aiAccounts.fiveHour",
@@ -67,6 +64,8 @@ export function AiAccounts({ core }: { core: Core }) {
   const place = useContext(PlaceStateContext);
   const { engines, refresh } = useAccounts();
   const [login, setLogin] = useState<LoginRead>();
+  // Read once, so the switch and every card's order say the same.
+  const { auto, setAuto } = useAuto(core);
   const [commands, setCommands] = useState<Record<string, string>>({});
 
   const readLogin = useCallback(() => {
@@ -134,7 +133,8 @@ export function AiAccounts({ core }: { core: Core }) {
       {core.accountSwitching &&
         read.some((engine) => engine.accounts.length > 1) && (
           <AutoSwitch
-            core={core}
+            auto={auto}
+            setAuto={setAuto}
             codexSeveral={read.some(
               (e) => e.harness === "codex" && e.accounts.length > 1,
             )}
@@ -150,6 +150,7 @@ export function AiAccounts({ core }: { core: Core }) {
             <Engine
               key={engine.harness}
               core={core}
+              auto={auto}
               {...shown}
               command={commands[engine.harness] ?? ""}
               notInstalled={engine.harness === ADDS && !!login?.notInstalled}
@@ -209,14 +210,16 @@ function asked() {
 }
 
 function AutoSwitch({
-  core,
+  auto,
+  setAuto,
   codexSeveral,
 }: {
-  core: Core;
+  // Absent until the place has answered, or where it has no switch.
+  auto?: boolean;
+  setAuto: (on: boolean) => void;
   codexSeveral: boolean;
 }) {
   const t = useT();
-  const { auto, setAuto } = useAuto(core);
   const [asking, setAsking] = useState(false);
   if (auto === undefined) return null;
   const turnOn = () => {
@@ -280,6 +283,7 @@ function useAuto(core: Core) {
 
 function Engine({
   core,
+  auto,
   harness,
   name,
   accounts,
@@ -288,6 +292,7 @@ function Engine({
   onCheck,
 }: {
   core: Core;
+  auto?: boolean;
   harness: string;
   name: string;
   accounts: ShownAccount[];
@@ -298,7 +303,6 @@ function Engine({
 }) {
   const t = useT();
   const { engines, signing, signIn, change } = useAccounts();
-  const { auto } = useAuto(core);
   const [dragged, setDragged] = useState<number>();
   const [removing, setRemoving] = useState<ShownAccount>();
   const changeFailed = engines[harness]?.changeFailed;
@@ -396,6 +400,8 @@ function Engine({
                               if (dragged !== undefined) move(dragged, i);
                               setDragged(undefined);
                             },
+                            // A drag given up lands nowhere.
+                            end: () => setDragged(undefined),
                           }
                         : undefined,
                     }
@@ -468,7 +474,7 @@ interface Order {
   busy: boolean;
   up?: () => void;
   down?: () => void;
-  handle?: { drag: () => void; drop: () => void };
+  handle?: { drag: () => void; drop: () => void; end: () => void };
 }
 
 function Row({
@@ -516,6 +522,7 @@ function Row({
             type="button"
             draggable
             onDragStart={order.handle.drag}
+            onDragEnd={order.handle.end}
             aria-label={t("aiAccounts.move", { account: account.label })}
             className="cursor-grab rounded-sm text-muted-foreground opacity-55 outline-none focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50"
             onKeyDown={(event) => {
@@ -643,7 +650,7 @@ function Row({
   );
 }
 
-// One limit's bar. What the engine did not say is left empty.
+// One limit's bar. A share the engine did not say has none.
 function Usage({
   account,
   limit,
@@ -663,6 +670,7 @@ function Usage({
   // A limit past its reset says nothing of now.
   if (limit.resetsAt && Date.parse(limit.resetsAt) <= now) return null;
   const percent = limit.limited ? 100 : limit.percent;
+  if (percent === undefined) return null;
   const name = t(WINDOWS[limit.window]);
   return (
     <div
@@ -680,7 +688,7 @@ function Usage({
       >
         <div
           className={limit.limited ? "h-full bg-destructive" : "h-full bg-ok"}
-          style={{ width: `${percent ?? 0}%` }}
+          style={{ width: `${percent}%` }}
         />
       </div>
       <span
@@ -688,9 +696,7 @@ function Usage({
       >
         {limit.limited && limit.resetsAt
           ? t("aiAccounts.resets", { time: clock(limit.resetsAt) })
-          : percent !== undefined
-            ? `${Math.round(percent)}%`
-            : ""}
+          : `${Math.round(percent)}%`}
       </span>
     </div>
   );
@@ -701,6 +707,7 @@ function Usage({
 function Records({ core }: { core: Core }) {
   const t = useT();
   const [left, setLeft] = useState<string[]>([]);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     void Promise.all(
       ENGINES.map(async ({ harness }) =>
@@ -709,18 +716,30 @@ function Records({ core }: { core: Core }) {
     ).then((all) => setLeft(all.flat()), console.error);
   }, [core]);
   if (left.length === 0) return null;
+  const open = () => {
+    setFailed(false);
+    for (const harness of left) {
+      void core.openLeftRecords(harness).catch((error: unknown) => {
+        console.error(error);
+        setFailed(true);
+      });
+    }
+  };
   return (
-    <Button
-      variant="link"
-      size="sm"
-      className="self-start px-0 text-muted-foreground"
-      onClick={() => {
-        for (const harness of left) {
-          void core.openLeftRecords(harness).catch(console.error);
-        }
-      }}
-    >
-      {t("aiAccounts.openRecords")}
-    </Button>
+    <div className="flex flex-wrap items-center gap-x-3">
+      <Button
+        variant="link"
+        size="sm"
+        className="px-0 text-muted-foreground"
+        onClick={open}
+      >
+        {t("aiAccounts.openRecords")}
+      </Button>
+      {failed && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("aiAccounts.openRecordsFailed")}
+        </p>
+      )}
+    </div>
   );
 }

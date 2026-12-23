@@ -142,7 +142,8 @@ test("shows the usage, the limit's end and the account in use", async () => {
   expect(screen.getByText("57%")).toBeDefined();
   expect(screen.getByText(/^Back at /)).toBeDefined();
   expect(screen.queryByText("99%")).toBeNull();
-  expect(screen.getAllByRole("meter")).toHaveLength(3);
+  // A share the engine did not name has no bar.
+  expect(screen.getAllByRole("meter")).toHaveLength(2);
 
   await click("Switch");
   expect(use).toHaveBeenCalledWith("claude-code", "b");
@@ -161,8 +162,16 @@ test("asks once before moving on by itself, then offers the order", async () => 
   fireEvent.click(screen.getByRole("switch"));
   await act(async () => {});
   expect(setAuto).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: /^Move / })).toBeNull();
   await click("Turn on");
   expect(setAuto).toHaveBeenCalledWith(true);
+  // The rows follow the switch at once, both ways.
+  expect(
+    screen.getByRole("button", { name: "Move sam@example.com" }),
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("switch"));
+  await act(async () => {});
+  expect(screen.queryByRole("button", { name: /^Move / })).toBeNull();
 
   cleanup();
   await show(
@@ -623,4 +632,108 @@ test("shows no Claude account or sign-in on a PC without Claude Code", async () 
   expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Add an account" })).toBeNull();
   expect(screen.getByRole("button", { name: "Check again" })).toBeDefined();
+});
+
+test("Escape gives up only the sign-in the keyboard is in", async () => {
+  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
+  await show(
+    core([account()], {
+      startAccountLogin: async () => pasting,
+      cancelAccountLogin,
+    }),
+  );
+  await click("Add an account");
+  const field = screen.getByLabelText("Paste the code");
+
+  // From elsewhere, as the box of a chat, and while Korean is composed.
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  fireEvent.keyDown(field, { key: "Escape", isComposing: true });
+  await act(async () => {});
+  expect(cancelAccountLogin).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(field, { key: "Escape" });
+  await act(async () => {});
+  expect(cancelAccountLogin).toHaveBeenCalledTimes(1);
+});
+
+test("an attempt given up ends and starts nothing when told busy", async () => {
+  let answered: (answer: LoginAnswer) => void = () => {};
+  const startAccountLogin = vi.fn(
+    () => new Promise<LoginAnswer>((resolve) => (answered = resolve)),
+  );
+  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
+  await show(core([account()], { startAccountLogin, cancelAccountLogin }));
+
+  await click("Add an account");
+  await click("Cancel");
+  await act(async () => answered(busy));
+
+  expect(cancelAccountLogin).not.toHaveBeenCalled();
+  expect(startAccountLogin).toHaveBeenCalledTimes(1);
+});
+
+test("a late answer of a sign-in given up is not the new one's", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const device = session("waitingForCode", { userCode: "AB-12" });
+  const next = session("waitingForCode", { id: "s2", userCode: "CD-34" });
+  let late: (answer: LoginAnswer) => void = () => {};
+  const startAccountLogin = vi
+    .fn(async () => next)
+    .mockResolvedValueOnce(device);
+  await show(
+    core([account()], {
+      startAccountLogin,
+      cancelAccountLogin: async () => session("cancelled"),
+      accountLogin: () =>
+        new Promise<LoginAnswer>((resolve) => (late = resolve)),
+    }),
+  );
+
+  await click("Add an account");
+  await act(() => vi.advanceTimersByTimeAsync(2_100));
+  await click("Cancel");
+  await click("Add an account");
+  await act(async () => late(session("succeeded")));
+
+  expect(screen.getByText("CD-34")).toBeDefined();
+});
+
+test("reads the accounts again once a sign-in is given up", async () => {
+  let ended: (answer: LoginAnswer) => void = () => {};
+  const listAccounts = vi.fn(async (harness: string) =>
+    harness === "claude-code" ? read([account()]) : none,
+  );
+  await show(
+    core([], {
+      listAccounts,
+      startAccountLogin: async () => pasting,
+      cancelAccountLogin: () =>
+        new Promise<LoginAnswer>((resolve) => (ended = resolve)),
+    }),
+  );
+
+  await click("Add an account");
+  await click("Cancel");
+  const before = listAccounts.mock.calls.length;
+  await act(async () => ended(session("cancelled")));
+
+  // Each engine once.
+  expect(listAccounts.mock.calls.length).toBe(before + 3);
+});
+
+test("says in one line that a folder did not open", async () => {
+  await show(
+    core([account()], {
+      leftRecords: async () => [{ folder: "/home/sam/.claude", unknown: 2 }],
+      openLeftRecords: async () => {
+        throw new Error("no opener");
+      },
+    }),
+  );
+
+  await click("Open the records that could not be moved");
+
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Could not open the folder.",
+  );
 });

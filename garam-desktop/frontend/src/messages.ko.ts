@@ -73,7 +73,7 @@ export const ko: Record<Word, string> = {
   "aiAccounts.wrongCode": "코드가 맞지 않아요",
   "aiAccounts.signInFailed": "로그인하지 못했어요",
   "aiAccounts.needed": "{engine} 로그인이 필요해요",
-  "aiAccounts.settingsNeeded": "설정 · 로그인 필요",
+  "aiAccounts.settingsNeeded": "설정, 로그인 필요",
   "aiAccounts.add": "계정 추가",
   "aiAccounts.risk": "봇이 이 로그인을 읽을 수 있어요. 싫으면 API 키를 쓰세요.",
   "aiAccounts.apiKey": "API 키",
@@ -101,6 +101,7 @@ export const ko: Record<Word, string> = {
   "aiAccounts.changeFailed": "바꾸지 못했어요. 다시 해 주세요.",
   "aiAccounts.retry": "다시 시도",
   "aiAccounts.openRecords": "옮기지 못한 기록 폴더 열기",
+  "aiAccounts.openRecordsFailed": "폴더를 열지 못했어요.",
   "transcript.signInLost": "로그인이 끊겨 멈췄어요",
   "claude.invalid": "코드가 한 줄이 아닙니다. 확인한 뒤 다시 시도하세요.",
   "newBot.engineLogin":

@@ -378,13 +378,19 @@ function SpaceCowork({
   const [gone, setGone] = useState<Undoable>();
   const [sharing, setSharing] = useState<PageSharing>();
 
+  // The reads of the tree sent so far: an earlier one that answers late
+  // would put a page back where it was.
+  const loads = useRef(0);
   const load = useCallback(() => {
+    const sent = ++loads.current;
     port.all().then(
       (list) => {
+        if (sent !== loads.current) return;
         setPages(Object.fromEntries(list.map((p) => [p.id, p])));
         setDrawers(port.drawers());
       },
       (error: unknown) => {
+        if (sent !== loads.current) return;
         setDrawers(false);
         setFailure(t("cowork.readFailed", { reason: message(error, t) }));
       },

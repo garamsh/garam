@@ -203,10 +203,17 @@ export function PageScreen({
   // What the last write answered.
   const [written, setWritten] = useState<typeof sharingRead.data>();
   useEffect(() => setWritten(undefined), [place]);
-  const last = written ?? sharingRead.data;
-  const sharing = last?.place === place ? last.read : undefined;
-  const wrote = (read: PageSharing | undefined) =>
-    setWritten(read && { place, read });
+  const sharing = [written, sharingRead.data].find(
+    (last) => last?.place === place,
+  )?.read;
+  // A write sent before a move answers of where the page was: its
+  // sharing is read again.
+  const placeNow = useRef(place);
+  placeNow.current = place;
+  const wrote = (read: PageSharing | undefined) => {
+    if (placeNow.current !== place) sharingRead.refresh();
+    else setWritten(read && { place, read });
+  };
   useEffect(() => shared(sharing), [sharing]);
 
   const shown = useShownView(p.page);

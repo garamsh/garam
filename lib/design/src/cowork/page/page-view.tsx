@@ -517,9 +517,9 @@ export function PageView({
         toggleChat={comments ? comments.toggleList : actions.toggleChat}
         chatLabel={comments?.label}
         chatButton={comments?.bubbleRef}
-        // Unread grants say nothing of whom the page reaches.
+        // Unread grants or narrowing say nothing of whom the page reaches.
         shareLabel={
-          sharesUnread
+          sharesUnread || restrictionUnread
             ? ""
             : shareSummary(t, access, {
                 above: !!narrowedAbove(pages, page),

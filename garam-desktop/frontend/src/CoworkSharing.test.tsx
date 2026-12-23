@@ -80,6 +80,9 @@ test("the narrowing cannot be set before the sharing is read", async () => {
   const dialog = await openShare();
 
   expect(narrowing(dialog)).toHaveProperty("disabled", true);
+  expect(
+    screen.getByRole("button", { name: /^Share/, hidden: true }).textContent,
+  ).not.toMatch(/organization/i);
 });
 
 test("a role changed alone says nothing of the narrowing", async () => {
@@ -113,6 +116,8 @@ async function renderPlaces(
     above: () => Record<string, string>;
     refused?: string[];
     moved?: () => void;
+    shares?: PageSharing["shares"];
+    space?: (space: ReturnType<typeof fakeCowork>) => void;
   },
 ) {
   vi.spyOn(OrgCoworkService, "Sharing").mockImplementation(((
@@ -123,7 +128,7 @@ async function renderPlaces(
       ? Promise.reject(new Error("refused"))
       : Promise.resolve({
           ...held,
-          shares: [],
+          shares: says.shares ?? [],
           listedOnly: says.only.includes(id),
           listedAbove: says.above()[id],
         })) as unknown as typeof OrgCoworkService.Sharing);
@@ -139,6 +144,7 @@ async function renderPlaces(
     says.moved?.();
     return move(...asked);
   };
+  says.space?.(space);
   render(
     <Cowork
       openLink={vi.fn()}
@@ -216,4 +222,89 @@ test("a page open while it moves out reads its sharing again", async () => {
     expect(narrowing(dialog)).toHaveProperty("checked", false),
   );
   expect(narrowing(dialog)).toHaveProperty("disabled", false);
+});
+
+test("a share write answered after the page moved does not stand", async () => {
+  let above: Record<string, string> = { "n-Plans/Kickoff": "n-Plans" };
+  let answer = () => {};
+  vi.spyOn(OrgCoworkService, "SetShares").mockImplementation(
+    (() =>
+      new Promise((done) => {
+        const was = above["n-Plans/Kickoff"];
+        answer = () => done({ ...held, listedAbove: was });
+      })) as unknown as typeof OrgCoworkService.SetShares,
+  );
+  const tree = await renderPlaces(["Plans", "Plans/Kickoff"], {
+    only: ["n-Plans"],
+    above: () => above,
+    moved: () => {
+      above = {};
+    },
+    space: (space) => {
+      space.setShares = coworkCore.coworkSpace("acme").setShares;
+    },
+    shares: held.shares,
+  });
+  fireEvent.click(await tree.findByText("Kickoff"));
+  const share = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: /^Share/ }));
+    return within(await screen.findByRole("dialog"));
+  };
+  let dialog = await share();
+  fireEvent.pointerDown(await dialog.findByRole("button", { name: "edit" }), {
+    button: 0,
+    ctrlKey: false,
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "comment" }));
+  await waitFor(() => expect(OrgCoworkService.SetShares).toHaveBeenCalled());
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  await press(tree, "ArrowLeft");
+  await screen.findByText(/Access now follows/);
+  answer();
+
+  dialog = await share();
+  await waitFor(() =>
+    expect(narrowing(dialog)).toHaveProperty("checked", false),
+  );
+  expect(narrowing(dialog)).toHaveProperty("disabled", false);
+});
+
+test("a read of the tree answered late does not put a page back", async () => {
+  let release: (() => void) | undefined;
+  let holding = false;
+  const tree = await renderPlaces(["Plans", "Plans/Kickoff", "Zed"], {
+    only: [],
+    above: () => ({}),
+    space: (space) => {
+      const list = space.pages.list;
+      space.pages.list = async (...asked) => {
+        const read = await list(...asked);
+        if (holding && !release)
+          await new Promise<void>((done) => {
+            release = done;
+          });
+        return read;
+      };
+    },
+  });
+  const level = async () =>
+    (await tree.findByRole("treeitem", { name: /Kickoff/ })).getAttribute(
+      "aria-level",
+    );
+  await tree.findByRole("treeitem", { name: /Kickoff/ });
+
+  holding = true;
+  fireEvent.keyDown(await tree.findByRole("treeitem", { name: /Zed/ }), {
+    key: "ArrowRight",
+    altKey: true,
+  });
+  await waitFor(() => expect(release).toBeTruthy());
+  await press(tree, "ArrowLeft");
+  await waitFor(async () => expect(await level()).toBe("1"));
+  release?.();
+  await new Promise((done) => setTimeout(done, 50));
+
+  expect(await level()).toBe("1");
 });

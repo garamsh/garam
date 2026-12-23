@@ -1,5 +1,6 @@
 import { Button } from "@garam/design/ui/button";
 import { BotIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile } from "./BotProfile";
@@ -8,6 +9,7 @@ import { type BotRow, BotTable } from "./BotTable";
 import { Dot } from "./Dot";
 import { EmptyPane } from "./EmptyPane";
 import { useFormat, useT } from "./i18n";
+import { useNames } from "./names";
 import type { Bot, Core } from "./place";
 import { RegistrationState } from "./registeredBots";
 import { clock, stateOf } from "./state";
@@ -26,6 +28,7 @@ export function BotList({
   changed,
   paused,
   chat,
+  signIn,
 }: {
   core: Core;
   bots: Bot[];
@@ -38,10 +41,13 @@ export function BotList({
   paused: (done: Undoable) => void;
   // Opens the chat with a bot.
   chat: (name: string) => void;
+  // The login the bots wait for, drawn under the screen's header.
+  signIn?: ReactNode;
 }) {
   const t = useT();
   const format = useFormat();
   const words = useAIWords(core);
+  const names = useNames(core);
   // The bots an organization's registration ended for: they stay the
   // owner's (ADR-0394).
   const registered = usePolled(core.registrations);
@@ -65,6 +71,7 @@ export function BotList({
             </Button>
           }
         />
+        <div className="px-6 pb-4 empty:hidden">{signIn}</div>
       </>
     );
   }
@@ -72,7 +79,7 @@ export function BotList({
     const { kind } = stateOf(bot, t, (at) => clock(at, format.time));
     return {
       id: bot.name,
-      name: bot.name,
+      name: names(bot.name),
       avatar: bot.name,
       word: t(`state.${kind}`),
       dot: <Dot kind={kind} />,
@@ -93,6 +100,8 @@ export function BotList({
         held={{ org: "", screen: "botList" }}
         core={core}
         changed={changed}
+        newBot={newBot}
+        above={signIn && <div className="empty:hidden">{signIn}</div>}
       >
         {selected !== undefined && (
           <BotProfile

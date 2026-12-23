@@ -351,7 +351,6 @@ function Step({ children }: { children: ReactNode }) {
       className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
     >
       <h2 className="text-sm font-semibold">{t("claude.step")}</h2>
-      <p className="text-xs text-muted-foreground">{t("claude.stepAbout")}</p>
       {children}
     </section>
   );

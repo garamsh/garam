@@ -274,8 +274,6 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botScreen.pauseButton": "일시 중지",
   "screen.tab": "화면",
   "screen.settings": "브라우저",
-  "screen.none":
-    "볼 수 있는 화면이 없습니다. 설정 › 브라우저에서 브라우저를 켜세요.",
   "screen.readFailed": "화면을 읽지 못했습니다: {reason}",
   "screen.target": "{target} 화면",
   "screen.frame": "{target}의 화면",

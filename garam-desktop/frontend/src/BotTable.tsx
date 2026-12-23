@@ -46,6 +46,7 @@ export function BotTable({
   core,
   changed,
   above,
+  newBot,
   children,
 }: {
   title: string;
@@ -60,6 +61,8 @@ export function BotTable({
   changed: () => void;
   // What the screen says above the list.
   above?: ReactNode;
+  // Given where the screen makes bots.
+  newBot?: () => void;
   children?: ReactNode;
 }) {
   const scrolled = useHeldScroll(held);
@@ -174,6 +177,11 @@ export function BotTable({
         <div className="flex items-center gap-3">
           <h1 className="screen-title">{title}</h1>
           <span className="mt-1.5 text-muted-foreground">{rows.length}</span>
+          {newBot && (
+            <Button variant="outline" className="ml-auto" onClick={newBot}>
+              {t("chat.newBot")}
+            </Button>
+          )}
         </div>
         {above}
         <BotWords>

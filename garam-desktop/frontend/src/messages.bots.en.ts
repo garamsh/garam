@@ -270,8 +270,6 @@ export const botsEn = {
   "botScreen.pauseButton": "Pause",
   "screen.tab": "Screen",
   "screen.settings": "Browser",
-  "screen.none":
-    "This bot has no screen to watch. Turn its browser on in Settings › Browser.",
   "screen.readFailed": "Couldn’t read the screens: {reason}",
   "screen.target": "Screen {target}",
   "screen.frame": "The screen of {target}",

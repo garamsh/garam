@@ -59,6 +59,7 @@ import { Teams, type TeamsPart } from "./Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
 import { RowsLoading } from "./Loading";
 import { message } from "./message";
+import { useNames } from "./names";
 import { type Participant, Kind } from "./hub";
 import { HubAvatar, LooksContext } from "./HubAvatar";
 import { MEMORY, NodeType, TRASH } from "./coworkCore";
@@ -170,6 +171,7 @@ export function App({ core }: { core: Core }) {
 function Screens({ core }: { core: Core }) {
   const { refresh: refreshLanguage, forget: forgetLanguage } = useLanguage();
   const t = useT();
+  const botNames = useNames(core);
   const { listBots, participants } = core;
   // Absent until the first reads say which screen to open on.
   const [view, setViewState] = useState<View>();
@@ -745,7 +747,7 @@ function Screens({ core }: { core: Core }) {
     })),
     ...(state.read?.bots ?? []).map((bot): Command => ({
       key: `bot:${bot.name}`,
-      label: bot.name,
+      label: botNames(bot.name),
       group: "bots",
       icon: <HubAvatar id={bot.name} size={18} />,
       where: t("menu.mybots"),
@@ -1394,10 +1396,10 @@ function Content({
           {t("shell.checkFailedNow", { reason: failure })}
         </p>
       )}
-      <div className="px-6 empty:hidden">
-        <ClaudeLogin core={core} waiting={read.bots.some(waitsForModel)} />
-      </div>
       <BotList
+        signIn={
+          <ClaudeLogin core={core} waiting={read.bots.some(waitsForModel)} />
+        }
         core={core}
         bots={read.bots}
         selected={open}

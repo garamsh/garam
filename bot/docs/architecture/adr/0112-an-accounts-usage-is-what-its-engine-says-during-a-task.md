@@ -14,11 +14,11 @@ It adds to ADR 0070, which has a limit's failure rest an account, and keeps ADR 
 ## Decision
 
 1. **The engine's own words are the one source.** The claude-code adapter passes on what the line says as interface 2's event `usage`, the Bot's host reports it as interface 9's `usage` of the task, and the daemon keeps it with the account the task started on and answers it over interface 12. None of them reads a login or asks a provider.
-2. **Each limit stands by itself,** named by its window, with the part used, whether it was reached, when it begins anew and when the engine said so. A limit the engine did not name stays as it was last said; one whose window has ended is not answered, and is not answered as 0.
-3. **A limit of one model alone is not reported,** since it is not of the whole account.
+2. **Each limit stands by itself,** named by its window, with the part used, whether it was reached, when it begins anew and when the engine said so. A limit the engine did not name stays as it was last said; one whose window has ended is not answered, and is not answered as 0. Only the two known windows are kept.
+3. **A limit of one model alone is not reported and refuses no account,** since the account's other models go on.
 4. **A refusal the engine reported is surer than the words of the failure.** A task that fails while its account is refused rests the account until the time the engine named, whatever the failure says, except where it says the login was refused.
-5. **A report is a Bot's word.** A workspace could make one up, so it decides no more than the words of a failure already did: it rests the account the Bot's own task ran on, only once that task failed, and for 32 days at most, past which the daemon's default rest is taken.
-6. **A sign-in drops what was known,** and a task that began before it adds nothing, since the login may be another provider account's.
+5. **A report is a Bot's word.** A workspace could make one up, so it decides no more than the words of a failure already did: it rests the account the Bot's own task ran on, only once that task failed, and no longer than the window reached is long: five hours or seven days. What is shown of a limit ends then too, whatever reset was named.
+6. **A sign-in drops what was known and ends the account's rest,** and a task that began before it adds nothing and rests nothing, since the login may be another provider account's. That holds with login folders and without.
 
 ## Consequences
 

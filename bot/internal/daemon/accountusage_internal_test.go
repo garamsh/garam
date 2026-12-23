@@ -85,26 +85,32 @@ func TestReportUsage_AfterASignInIsNoWordOfTheNewLogin(t *testing.T) {
 	assert.Empty(t, usageOf(t, s, accounts.DefaultID), "the task that still runs began on the login of before")
 }
 
-func TestAccountFailed_ARefusalTheEngineReportedRestsTheAccountWhateverItsWordsAre(t *testing.T) {
+func TestAccountFailed_ARefusalTheEngineReportedRestsTheAccountNoLongerThanItsWindow(t *testing.T) {
+	const day = 24 * time.Hour
 	for label, c := range map[string]struct {
 		words   string
-		refused bool
+		window  string
+		limited bool
 		resumes time.Duration
 		state   accounts.State
 		rests   time.Duration
 	}{
-		"until the time it named":       {"Something went wrong", true, 90 * time.Minute, accounts.StateResting, 90 * time.Minute},
-		"no longer than a limit lasts":  {"Something went wrong", true, 10 * accounts.MaxRest, accounts.StateResting, accounts.DefaultRest},
-		"a login that was refused":      {"OAuth token has expired. Please run /login", true, time.Hour, accounts.StateExpired, 0},
-		"a word that it is used, alone": {"Something went wrong", false, 0, accounts.StateReady, 0},
+		"until the time it named":           {"Something went wrong", accounts.WindowWeek, true, 90 * time.Minute, accounts.StateResting, 90 * time.Minute},
+		"five hours at most":                {"Something went wrong", accounts.WindowFiveHour, true, 3000 * day, accounts.StateResting, 5 * time.Hour},
+		"a week at most":                    {"Something went wrong", accounts.WindowWeek, true, 3000 * day, accounts.StateResting, 7 * day},
+		"a week at most in words":           {"You've hit your limit. Try again in 900 days.", accounts.WindowWeek, false, 0, accounts.StateResting, 7 * day},
+		"none for a limit that is not its":  {"Something went wrong", "opusWeek", true, time.Hour, accounts.StateReady, 0},
+		"none for one that is not reached":  {"Something went wrong", accounts.WindowWeek, false, time.Hour, accounts.StateReady, 0},
+		"none for a login that was refused": {"OAuth token has expired. Please run /login", accounts.WindowWeek, true, time.Hour, accounts.StateExpired, 0},
 	} {
 		t.Run(label, func(t *testing.T) {
 			s, store, _, now, _ := accountPlace(t)
 			_, err := s.EngineAccount("mira")
 			require.NoError(t, err)
 			startTask(t, s, "mira", "m1")
-			said := used(accounts.WindowWeek, 100, now.Add(time.Hour))
-			if c.refused {
+			said := used(c.window, 100, now.Add(time.Hour))
+			said.Limits[0].Limited = c.limited
+			if c.resumes > 0 {
 				at := now.Add(c.resumes)
 				said.Refused, said.ResumesAt = true, &at
 			}

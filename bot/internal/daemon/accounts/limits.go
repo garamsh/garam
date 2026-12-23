@@ -25,10 +25,6 @@ const (
 // be tried on every task, short enough to be tried again within the usual window of a limit.
 const DefaultRest = time.Hour
 
-// MaxRest is longer than the window of any usage limit. An engine that names a later reset, or a Bot that
-// has it seem to, is rested for DefaultRest.
-const MaxRest = 32 * 24 * time.Hour
-
 // maxScanned is how much of a failed turn's text is read: the end of it, where an engine puts its
 // last error.
 const maxScanned = 8 << 10

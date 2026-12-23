@@ -660,6 +660,30 @@ test("says when a resting account is back beside limits that are not reached", a
   expect(screen.getByText(/^Back at /)).toBeDefined();
 });
 
+test("says the day a limit ends on another day than this", async () => {
+  const later = new Date(Date.now() + 3 * 86_400_000);
+  await show(
+    core([
+      account({
+        usage: [
+          {
+            window: "week",
+            limited: true,
+            resetsAt: later.toISOString(),
+            asOf: new Date().toISOString(),
+          },
+        ],
+      }),
+    ]),
+  );
+
+  const day = later.toLocaleDateString("en", {
+    month: "short",
+    day: "numeric",
+  });
+  expect(screen.getByText(new RegExp(`^Back at ${day}, `))).toBeDefined();
+});
+
 test("draws no limit over a window it does not know", async () => {
   const asOf = new Date().toISOString();
   const usage = [

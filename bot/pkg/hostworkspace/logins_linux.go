@@ -262,6 +262,10 @@ func (p *Provider) RunEngine(ctx context.Context, c EngineCommand) (int, error) 
 	account := p.accounts.of(c.Harness + "/" + c.Account)
 	account.RLock()
 	defer account.RUnlock()
+	if err := ctx.Err(); err != nil {
+		// A sign-in held the account, and its login is not the one the caller asks of.
+		return 0, err
+	}
 	release, err := p.useLogin(ctx, c.Harness, c.Account)
 	if err != nil {
 		return 0, err

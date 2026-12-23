@@ -204,7 +204,7 @@ func TestRename_NamesTheDefaultAccountToo_ACCT3(t *testing.T) {
 
 func TestEmail_NamesNoAccountTheStoreDoesNotHoldAndTakesOneLineAlone(t *testing.T) {
 	s := Open(nil).WithLogins(t.TempDir(), t.TempDir())
-	news, err := s.Email("claude-code", "gone", "me@example.invalid")
+	news, err := s.Email("claude-code", "gone", "ada", "me@example.invalid")
 	require.NoError(t, err)
 	assert.False(t, news)
 	list, err := s.List("claude-code")
@@ -217,9 +217,9 @@ func TestEmail_NamesNoAccountTheStoreDoesNotHoldAndTakesOneLineAlone(t *testing.
 		"\x1b[31mme@example.invalid":    own,
 		strings.Repeat("a", maxLabel+1): own,
 	} {
-		_, err := s.Email("claude-code", DefaultID, "")
+		_, err := s.Email("claude-code", DefaultID, "", "")
 		require.NoError(t, err)
-		news, err := s.Email("claude-code", DefaultID, email)
+		news, err := s.Email("claude-code", DefaultID, "ada", email)
 		require.NoError(t, err)
 		assert.Equal(t, label != own, news)
 		list, err := s.List("claude-code")
@@ -238,21 +238,29 @@ func TestEmail_OfALoginBeforeIsNotShownWhereItCouldNotBeDropped(t *testing.T) {
 		return list[0].Label
 	}
 	own := label()
-	_, err := s.Email("codex", DefaultID, email)
+	_, err := s.Email("codex", DefaultID, "ada", email)
 	require.NoError(t, err)
 	require.Equal(t, email, label())
 
 	// A folder where the file is written first.
 	require.NoError(t, os.Mkdir(s.metaPath("codex", DefaultID)+".tmp", 0o700))
-	_, err = s.Email("codex", DefaultID, "")
+	_, err = s.Email("codex", DefaultID, "", "")
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), email)
 	assert.Equal(t, own, label())
 
-	news, err := s.Email("codex", DefaultID, email)
+	news, err := s.Email("codex", DefaultID, "ada", email)
 	require.NoError(t, err)
 	assert.True(t, news)
 	assert.Equal(t, email, label(), "the same person signed in again")
+
+	// A store opened again knows of no drop that failed.
+	for owner, want := range map[string]string{"ada": email, "": own, "kai": own} {
+		s = Open(nil).WithLogins(s.records, s.logins)
+		require.Equal(t, email, label())
+		require.Equal(t, want == own, s.EmailOf("codex", DefaultID, owner) != nil)
+		assert.Equal(t, want, label(), "%q", owner)
+	}
 }
 
 func TestCreate_TakesALabelOf128Characters_ACCT3(t *testing.T) {

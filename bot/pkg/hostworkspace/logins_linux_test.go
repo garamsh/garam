@@ -509,6 +509,42 @@ func TestRunEngine_EndsWithItsContext(t *testing.T) {
 	assert.ErrorIs(t, err, context.DeadlineExceeded)
 }
 
+// A question of the login before, which a sign-in ends while it holds the account.
+func TestRunEngine_StartsNothingOnceItsContextEndedWhileASignInHeldTheAccount(t *testing.T) {
+	requireSandbox(t)
+	cfg := loginsConfig(t, anOwner(t))
+	codex := cfg.Engines["codex"]
+	codex.Command = []string{"sh"}
+	cfg.Engines["codex"] = codex
+	p := newTestProvider(t, cfg)
+	for _, ended := range []bool{false, true} {
+		account := p.accounts.of("codex/" + DefaultAccount)
+		account.Lock()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var said bytes.Buffer
+		asked := make(chan error, 1)
+		go func() {
+			_, err := p.RunEngine(ctx, EngineCommand{Harness: "codex", Account: DefaultAccount, Args: []string{"-c", "echo ran"}, Stdout: &said})
+			asked <- err
+		}()
+		// Where it is not at the lock yet, it meets the context's end the same.
+		time.Sleep(50 * time.Millisecond)
+		if ended {
+			cancel()
+		}
+		account.Unlock()
+		err := <-asked
+		if ended {
+			require.ErrorIs(t, err, context.Canceled)
+			assert.Empty(t, said.String())
+		} else {
+			require.NoError(t, err)
+			require.Equal(t, "ran\n", said.String(), "control")
+		}
+	}
+}
+
 // TestLogins_OpensNoLoginFile holds that the provider keeps a login file it could not read, starts on
 // it and tells its states apart.
 func TestLogins_OpensNoLoginFile(t *testing.T) {

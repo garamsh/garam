@@ -80,8 +80,10 @@ type Account struct {
 type meta struct {
 	// Label is what the person named the account, and Email what its engine says its owner is known by,
 	// which names it where the person did not.
-	Label     string     `json:"label"`
-	Email     string     `json:"email,omitempty"`
+	Label string `json:"label"`
+	Email string `json:"email,omitempty"`
+	// EmailOf is whose login gave the email, as the guard's digest.
+	EmailOf   string     `json:"emailOf,omitempty"`
 	State     State      `json:"state"`
 	RestUntil *time.Time `json:"restUntil,omitempty"`
 	// Made is set on a Claude folder the daemon created, which Remove deletes; a folder the person
@@ -491,10 +493,24 @@ func (s *Store) Rename(harness, id, label string) error {
 	return s.writeMeta(harness, id, m)
 }
 
-// Email keeps the email the owner of the account's login is known by, none where it is empty, and answers
-// whether it is another than before. The one before is shown no more, also where the new one could not be
+// EmailOf drops the account's email where another login than owner's gave it, or none where owner is
+// empty. A daemon that ended may have left one it could not drop.
+func (s *Store) EmailOf(harness, id, owner string) error {
+	s.mu.Lock()
+	m := s.readMeta(harness, id)
+	s.mu.Unlock()
+	if m.Email == "" || owner != "" && m.EmailOf == owner {
+		return nil
+	}
+	_, err := s.Email(harness, id, "", "")
+
+	return err
+}
+
+// Email keeps the email that owner, whose login the account is, is known by, none where it is empty, and
+// answers whether it is another than before. The one before is shown no more, also where the new one could not be
 // written. One that is no line of a label's length is taken for none, and no error carries it.
-func (s *Store) Email(harness, id, email string) (news bool, err error) {
+func (s *Store) Email(harness, id, owner, email string) (news bool, err error) {
 	if utf8.RuneCountInString(email) > maxLabel || strings.ContainsFunc(email, func(r rune) bool { return !unicode.IsPrint(r) }) {
 		email = ""
 	}
@@ -505,7 +521,10 @@ func (s *Store) Email(harness, id, email string) (news bool, err error) {
 	}
 	m := s.readMeta(harness, id)
 	key := harness + "/" + id
-	if m.Email == email || m.Removed {
+	if email == "" {
+		owner = ""
+	}
+	if m.Email == email && m.EmailOf == owner || m.Removed {
 		news = s.unnamed[key]
 		delete(s.unnamed, key)
 		return news, nil
@@ -514,14 +533,15 @@ func (s *Store) Email(harness, id, email string) (news bool, err error) {
 		// The person removed the account meanwhile.
 		return false, nil //nolint:nilerr // there is no account to name
 	}
-	m.Email = email
+	news = m.Email != email || s.unnamed[key]
+	m.Email, m.EmailOf = email, owner
 	if err := s.writeMeta(harness, id, m); err != nil {
 		s.unnamed[key] = true
 		return true, err
 	}
 	delete(s.unnamed, key)
 
-	return true, nil
+	return news, nil
 }
 
 // mark records the state of an account.

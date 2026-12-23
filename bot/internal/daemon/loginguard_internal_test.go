@@ -34,6 +34,7 @@ type loginEngine struct {
 	refusals int // how many answers more are that it takes no login
 	stopped  int
 	onAsk    func() // run while the engine is asked
+	onWait   func() // run where a question waits for the account, with no lock held
 	signIns  []*fakeSignIn
 	noSignIn error
 	placing  chan struct{} // fakeSignIn's
@@ -63,7 +64,16 @@ func (e *loginEngine) put(owner string) {
 	e.set(func() { e.owner, e.file.Present, e.file.Inode = owner, true, e.file.Inode+1 })
 }
 
-func (e *loginEngine) Owner(_ context.Context, _, _ string, renew bool) (LoginOwner, error) {
+func (e *loginEngine) Owner(ctx context.Context, _, _ string, renew bool) (LoginOwner, error) {
+	e.mu.Lock()
+	waits := e.onWait
+	e.mu.Unlock()
+	if waits != nil {
+		waits()
+	}
+	if err := ctx.Err(); err != nil {
+		return LoginOwner{}, err
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.asked++

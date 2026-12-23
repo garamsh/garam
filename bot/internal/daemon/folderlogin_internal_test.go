@@ -232,6 +232,70 @@ func TestFolderLogin_TheQuestionAfterASignInRenewsNothingAndOneOfBeforeAsksNoMor
 	})
 }
 
+func TestFolderLogin_AQuestionThatWaitsForTheAccountWhileThePersonSignsInStartsNoEngine(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{}
+	e.put("owner")
+	s, g := guardedPlace(t, e)
+	require.Empty(t, g.Check(t.Context(), harness, accounts.DefaultID, "ada"))
+	g.work.Wait()
+	waits, signed := make(chan struct{}), make(chan struct{})
+	e.put("owner")
+	e.set(func() {
+		e.asked, e.renewed = 0, 0
+		e.onWait = func() {
+			e.set(func() { e.onWait = nil })
+			close(waits)
+			<-signed
+		}
+	})
+	g.look(harness, accounts.DefaultID)
+	<-waits
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	require.Empty(t, g.Check(t.Context(), harness, accounts.DefaultID, "ada"))
+	close(signed)
+
+	g.work.Wait()
+	e.set(func() {
+		assert.Zero(t, e.renewed)
+		assert.Equal(t, 1, e.asked, "the question of before starts no engine")
+	})
+}
+
+func TestFolderLogin_ADaemonStartedAgainShowsNoEmailOfALoginBefore(t *testing.T) {
+	const harness, email = hostworkspace.ClaudeHarness, "me@example.invalid"
+	e := &loginEngine{email: email}
+	e.put("owner")
+	s, g := guardedPlace(t, e)
+	require.Empty(t, g.Check(t.Context(), harness, accounts.DefaultID, "ada"))
+	g.work.Wait()
+	label := func() string {
+		list, err := s.Accounts(harness)
+		require.NoError(t, err)
+		return list[0].Label
+	}
+	restart := func() {
+		require.NoError(t, g.Close())
+		s.opts.Accounts = accounts.Open(nil).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
+		require.Equal(t, email, label(), "control: the file says it")
+		g = openGuard(t, s.opts.StateDir, e)
+		s.SetLoginFolders(&WorkspaceProvider{Guard: g})
+	}
+	restart()
+	require.Equal(t, email, label())
+
+	// The drop at the sign-in fails, and the engine names no email of the new login.
+	e.set(func() { e.email = "" })
+	written := filepath.Join(s.opts.Accounts.Dir(harness), accounts.DefaultID+".json.tmp")
+	require.NoError(t, os.Mkdir(written, 0o700))
+	g.mu.Lock()
+	g.signedInLocked(harness, accounts.DefaultID)
+	g.mu.Unlock()
+	restart()
+	assert.NotEqual(t, email, label(), "where the engine has not said whose the new login is")
+	require.NoError(t, os.Remove(written))
+}
+
 func TestFolderLogin_AnAccountAlreadySignedInToIsFoundAtTheStart(t *testing.T) {
 	e := &loginEngine{}
 	e.put("owner")

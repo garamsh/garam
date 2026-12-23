@@ -200,6 +200,15 @@ workspaces:
   namespace: ""
   # maxDials is the most dials open in all (DIAL-3).
   maxDials: 256
+  # botHarnessContext is how much a Claude Code Bot's workspace has its harness send its model with
+  # each request (bot ADR 0111): search, the harness's short prompt with tool search, which has a tool
+  # sent once the model asks for it; upfront, the short prompt with every tool in every request, for a
+  # model route that refuses tool search; full, the harness as it is by itself. A running Bot takes a
+  # change only once it is turned off and on again: its workspace is replaced at its next create and
+  # keeps its /workspace. With agentSandbox.dataVolume "none", a change of this alone brings a Sandbox
+  # back from its suspend snapshot with its old memory, and so its old setting, until its image changes.
+  # A conversation begun before a change keeps the prompt and the tools it began with.
+  botHarnessContext: search
   # pod is the Pod provider, which runs every workspace as a Pod in namespace.
   pod:
     # enforcesNetworkPolicy says the cluster's network plugin enforces NetworkPolicy egress. Where it

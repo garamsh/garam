@@ -59,7 +59,7 @@ const sandboxRuntimeClass = "test-runtime-class"
 
 // workspaceFlags are the connector's flags of interface 7 (cmd/connector/workspaces.go).
 var workspaceFlags = []string{
-	"--workspace-", "--agent-image", "--max-dials", "--pod-", "--agent-sandbox-",
+	"--workspace-", "--agent-image", "--max-dials", "--bot-harness-context", "--pod-", "--agent-sandbox-",
 	"--tool-proxy-", "--api-audience",
 }
 
@@ -127,6 +127,7 @@ func TestChart_ServesTheBotsWorkspacesOnlyWhereANamespaceIsSet(t *testing.T) {
 		"--agent-image=claude-code=" + agentImage,
 		"--workspace-helper-image=" + helperImage,
 		"--max-dials=256",
+		"--bot-harness-context=search",
 		"--pod-workspace-enforces-egress=true",
 		"--pod-egress-llm-url=https://gateway.example",
 		"--pod-tool-proxy-url=https://tools.example",

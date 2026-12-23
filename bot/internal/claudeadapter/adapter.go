@@ -252,6 +252,9 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 		// worktree under the home's root, so the root is one of them.
 		args = append(args, "--add-dir", s.cfg.DefaultDir)
 	}
+	if lean() {
+		instructions = strings.TrimSpace(instructions + "\n\n" + leanRules)
+	}
 	if instructions != "" {
 		args = append(args, "--append-system-prompt", instructions)
 	}
@@ -344,6 +347,9 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 		"DISABLE_AUTOUPDATER=1",
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
 	)
+	if lean() {
+		env = append(env, leanEnv...)
+	}
 	if s.spec.Model.UserLogin {
 		// The harness finds its login in the folder the place bound for it, apart from its configuration
 		// folder where loginDirVariable names one (bot ADR 0109). The adapter reads no file of it and gives the harness

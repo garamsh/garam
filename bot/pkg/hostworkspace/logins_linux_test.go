@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1035,6 +1036,48 @@ func TestAdmitLogins_ARefusedStartRunsNothingAndIsAskedOnlyOfALogin(t *testing.T
 	require.NoError(t, err)
 	assert.False(t, alone, "it is on the login")
 	require.NoError(t, file.Close())
+}
+
+// The workspace of a confined Bot starts only on the very program that was seen to confine one.
+func TestAdmitConfined_AWorkspaceStartsOnAProgramThatWasAdmittedAlone(t *testing.T) {
+	requireSandbox(t)
+	cfg := loginsConfig(t, anOwner(t))
+	programs := t.TempDir()
+	first, second, link := filepath.Join(programs, "1"), filepath.Join(programs, "2"), filepath.Join(programs, "claude")
+	for _, file := range []string{first, second} {
+		require.NoError(t, os.WriteFile(file, []byte("#!/bin/sh\n"), 0o700))
+	}
+	require.NoError(t, os.Symlink(first, link))
+	cfg.ClaudeCommand = link
+	p := newTestProvider(t, cfg)
+	p.commandPath = t.TempDir()
+	spec := engineSpec(ClaudeHarness, DefaultAccount)
+	spec.Labels = maps.Clone(spec.Labels)
+	spec.Labels[LabelConfined], spec.Resources = "true", resources
+	_, _, err := p.Create(t.Context(), "w", spec)
+	require.NoError(t, err)
+	starts := func(phase v1alpha1.Phase) {
+		t.Helper()
+		_, err := p.Start(t.Context(), "w")
+		require.NoError(t, err)
+		waitPhase(t, p, "w", phase)
+	}
+
+	starts(v1alpha1.PhaseFailed) // nobody admits any
+	p.AdmitConfined(func(file string) error {
+		if file != first {
+			return errors.New("it was not looked at")
+		}
+		return nil
+	})
+	starts(v1alpha1.PhaseRunning)
+	_, err = p.Stop(t.Context(), "w", 0)
+	require.NoError(t, err)
+	require.NoError(t, os.Remove(link))
+	require.NoError(t, os.Symlink(second, link))
+	starts(v1alpha1.PhaseFailed)
+
+	running(t, p, "free", engineSpec(ClaudeHarness, DefaultAccount))
 }
 
 func TestDropSignIns_RemovesThoseOfNoAccountAlone(t *testing.T) {

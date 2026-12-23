@@ -52,11 +52,11 @@ func taskModel(bot *declaration.Bot) string {
 // accountChoiceLocked is the account the Bot runs on now, from its declared list and the place's
 // order, and when the first resting one resumes where none is usable. s.mu is held.
 func (s *service) accountChoiceLocked(bot *declaration.Bot) (accounts.Choice, error) {
-	order, err := s.opts.Accounts.Ordered(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts, taskModel(bot))
+	order, err := s.opts.Accounts.Ordered(bot.Spec.Agent.Harness, s.wantedLocked(bot), taskModel(bot))
 	if err != nil {
 		return accounts.Choice{}, err
 	}
-	reach, err := s.opts.Accounts.Reach(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts)
+	reach, err := s.opts.Accounts.Reach(bot.Spec.Agent.Harness, s.wantedLocked(bot))
 	if err != nil {
 		return accounts.Choice{}, err
 	}
@@ -72,7 +72,7 @@ func (s *service) accountChoiceLocked(bot *declaration.Bot) (accounts.Choice, er
 		}
 	}
 
-	return s.opts.Accounts.Choose(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts, bot.Spec.Agent.PaidKeys, taskModel(bot))
+	return s.opts.Accounts.Choose(bot.Spec.Agent.Harness, s.wantedLocked(bot), bot.Spec.Agent.PaidKeys, taskModel(bot))
 }
 
 // EngineAccount chooses the account the Bot's workspace is seeded from, and remembers it as the
@@ -101,8 +101,8 @@ func (s *service) EngineAccount(name string) (EngineAccount, error) {
 		if moved {
 			s.loginWaiters[name] = true
 		}
-		if moved || guard.goodsOf(harness, account.ID) != goods {
-			// The answer, a sign-in or a switch came after the account was asked about and before the Bot
+		if moved || guard.goodsOf(harness, account.ID) != goods || login && s.confinedByNowLocked(name) {
+			// The answer, a sign-in, a switch or a look at the engine came after the account was asked about and before the Bot
 			// was noted, so nothing else would wake it.
 			s.wakeLocked(harness)
 		}
@@ -530,7 +530,7 @@ func (s *service) botsByAccount(harness string) map[string][]string {
 		}
 		if account == "" {
 			// It waits for a limit to end: its first account's, where the person looks for it.
-			order, err := s.opts.Accounts.Ordered(harness, bot.Spec.Agent.Accounts, taskModel(bot))
+			order, err := s.opts.Accounts.Ordered(harness, s.wantedLocked(bot), taskModel(bot))
 			if err != nil || len(order) == 0 {
 				continue
 			}
@@ -686,7 +686,7 @@ func (s *service) WorkspaceAsked(name string) {
 // lacksLoginLocked reports whether an account of the Bot needs a sign-in or was refused, so a login that
 // comes back may be what the Bot, refused an account, waits for. s.mu is held.
 func (s *service) lacksLoginLocked(bot *declaration.Bot) bool {
-	order, err := s.opts.Accounts.Ordered(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts, taskModel(bot))
+	order, err := s.opts.Accounts.Ordered(bot.Spec.Agent.Harness, s.wantedLocked(bot), taskModel(bot))
 	if err != nil {
 		return false
 	}
@@ -704,7 +704,7 @@ func (s *service) wakeLocked(harness string) {
 			continue
 		}
 		choice, err := s.accountChoiceLocked(bot)
-		if err != nil || choice.ID == "" || s.guard.asking(harness, choice.ID) {
+		if err != nil || choice.ID == "" || s.guard.asking(harness, choice.ID) || s.confinedReasonLocked(bot) != "" {
 			continue
 		}
 		delete(s.loginWaiters, name)

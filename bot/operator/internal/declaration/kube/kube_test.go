@@ -171,6 +171,28 @@ func TestApply_RevertsAHandEdit(t *testing.T) {
 	})
 }
 
+// A definition older than the declaration does not know its newest fields, and dropping one in silence would
+// have a Bot run without the limit it stands for.
+func TestWrites_RefuseAFieldTheDefinitionDoesNotKnow(t *testing.T) {
+	ns := namespace(t)
+	objects := started(t, cfg, ns)
+	unknown := func(name string) *unstructured.Unstructured {
+		o := bot(t, ns, name, "api.example.com")
+		require.NoError(t, unstructured.SetNestedField(o.Object, true, specKey, "agent", "newerThanTheDefinition"))
+		return o
+	}
+
+	require.ErrorContains(t, objects.Create(context.Background(), unknown("new")), "newerThanTheDefinition")
+
+	require.NoError(t, objects.Create(context.Background(), bot(t, ns, "b", "old.example.com")))
+	err := objects.Apply(context.Background(), unknown("b"), heldAs(t, objects, ns, "b", present))
+
+	require.ErrorContains(t, err, "newerThanTheDefinition")
+	got := &botv1.Bot{}
+	require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: "b"}, got))
+	assert.Equal(t, []botv1.EgressPermission{{Host: "old.example.com"}}, got.Spec.Permissions.Egress, "it is as it was")
+}
+
 func TestApply_RefusesAnObjectChangedAfterItWasRead(t *testing.T) {
 	ns := namespace(t)
 	objects := started(t, cfg, ns)

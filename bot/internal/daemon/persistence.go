@@ -26,6 +26,9 @@ type kept struct {
 	Bindings []v1alpha1.Binding `json:"bindings"`
 	// BotUIDs is the identity of each Bot by its name, which names its workspaces.
 	BotUIDs map[string]string `json:"botUids,omitempty"`
+	// ConfinedBots names those of BotUIDs that are confined, in name order. A place kept before it was
+	// written had none.
+	ConfinedBots []string `json:"confinedBots,omitempty"`
 	// Tools are the tool lists of each Bot's controller-mode entries (TOOLS-4).
 	Tools map[string]map[string]v1alpha1.ToolList `json:"tools,omitempty"`
 }
@@ -83,13 +86,17 @@ func (s *service) saveLocked() error {
 		}
 	}
 	for name, uid := range s.botUIDs {
-		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok {
+		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok || s.withheld[name] {
 			if k.BotUIDs == nil {
 				k.BotUIDs = map[string]string{}
 			}
 			k.BotUIDs[name] = uid
+			if s.botConfined[name] {
+				k.ConfinedBots = append(k.ConfinedBots, name)
+			}
 		}
 	}
+	slices.Sort(k.ConfinedBots)
 	k.Tools = s.keptToolsLocked()
 	data, err := json.Marshal(k)
 	if err != nil {

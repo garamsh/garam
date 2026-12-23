@@ -88,6 +88,10 @@ type Entry struct {
 	Activity *Activity `json:"activity,omitempty"`
 	// AuthKind is a Bot's alone, since release 0.4.0 (OBJ-9).
 	AuthKind string `json:"authKind,omitempty"`
+	// ConfinedReason is a Bot's alone (OBJ-11): why a confined Bot with its engine, accounts and keys
+	// would do no work, one of the reasons of MSG-12 or ReasonEngineNotConfined, and absent where it
+	// would. Since 0.36.0.
+	ConfinedReason string `json:"confinedReason,omitempty"`
 }
 
 // Workspace is one workspace of the place (WS-1).

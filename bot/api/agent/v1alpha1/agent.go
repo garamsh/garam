@@ -6,7 +6,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.14.0"
+const SpecRelease = "0.15.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -55,6 +55,9 @@ type SessionSpec struct {
 	// new conversation for each task, from the Bot's SOUL and memory (HOME-1). With it, Instructions
 	// and WorkingDir are empty. Added in release 0.9.0.
 	Home *Home `json:"home,omitempty"`
+	// Confined has the harness work with its tool servers and its skills alone (CONF-1). It is named
+	// only with Home. Added in release 0.15.0.
+	Confined bool `json:"confined,omitempty"`
 }
 
 // Home is the definition the adapter writes into the Bot's home at every task's start, replacing

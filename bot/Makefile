@@ -304,7 +304,7 @@ test-login-engine:
 	tar -xzf $(LOGIN_ENGINE_ARCHIVE) -C $(LOGIN_ENGINE)
 	program=$(LOGIN_ENGINE)/package/claude && \
 	case "$$($$program --version)" in "$(LOGIN_ENGINE_VERSION) "*) ;; *) echo "$$program is not Claude Code $(LOGIN_ENGINE_VERSION)" >&2; exit 1 ;; esac && \
-	GARAM_BOT_CLAUDE=$$program go test -count=1 -timeout 15m -v ./pkg/hostworkspace/ -run TestEngines
+	GARAM_BOT_CLAUDE=$$program go test -count=1 -timeout 15m -v ./pkg/hostworkspace/ ./internal/claudeadapter/ -run "TestEngines|TestEngine_"
 
 # `go build ./...` prints nothing on success and reports an empty match as a
 # stderr warning rather than an error, so a module holding no packages exits

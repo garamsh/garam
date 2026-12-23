@@ -370,3 +370,16 @@ func TestAccessServer_ABotOfAContainerWaitsForNoLoginOfThePlace(t *testing.T) {
 		})
 	}
 }
+
+func TestAccessServer_NamesTheWorkspaceOfAConfinedBot(t *testing.T) {
+	for _, confined := range []bool{true, false} {
+		s, place, _, svc := socketAccess(t, v1alpha1.PlacePC, "")
+		bornConfined(svc.(*service), "ada", confined)
+		acquired(t, s, place, newKey(t))
+		all, err := s.providers["container"].Provider.List(t.Context())
+		require.NoError(t, err)
+		require.Len(t, all, 1)
+		_, named := all[0].Spec.Labels[hostworkspace.LabelConfined]
+		assert.Equal(t, confined, named)
+	}
+}

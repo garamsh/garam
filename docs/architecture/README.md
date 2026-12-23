@@ -3008,7 +3008,19 @@ ADRs:
 - [0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)
   — a page's sealed sheet holds `ownProperties`, definitions of the page
   alone which its children do not take, kept where the page goes and
-  through a version put back and a copy; adds to 0363; accepted
+  through a version put back and a copy; adds to 0363; accepted,
+  superseded in part by 0410
+- [0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)
+  — a sheet's views do not change what its page is, a drawer turned
+  back is a page again, and a to-do, a schedule or a page in the trash
+  is not turned; supersedes in part 0409; accepted
+- [0411](./adr/0411-mail-to-a-team-with-no-contact-stays-with-who-received-it-when-it-came-and-moving-such-a-team-asks-the-right-to-add-its-members.md)
+  — mail to a team with no contact is for who receives it when it is
+  stored, whoever is above it later; a contact of the team's own reads
+  what waits and its writer may send it; a change of parent, and one of
+  contact that changes who receives, asks `iam:group.member-add` too;
+  `receivedBy` names a team the reader may read or nothing; supersedes
+  0396 in part; accepted, not built
 - [0413](./adr/0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)
   — a chat's name, archiving and deletion are kept where the chat is,
   and deleting it removes its words, files and the engine's records

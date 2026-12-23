@@ -103,6 +103,8 @@ export interface PageScreenProps {
   // Offers the palette the way to show this page's pages another way,
   // while the person may change the page.
   offerViews?: OfferViews;
+  // Opens the palette narrowed to the pages below one.
+  find: (id: string) => void;
   // Says that the page is there no more, or is not the person's to read.
   gone?: () => void;
 }
@@ -150,6 +152,7 @@ export function PageScreen({
   titleFocused,
   offerViews,
   gone,
+  find,
 }: PageScreenProps) {
   const t = useT();
   const name = useName();
@@ -256,7 +259,7 @@ export function PageScreen({
     };
   }, [cowork, id, version, sharing, p.shares.length, unshown, recovered]);
   const view = shown.view ?? "list";
-  const { sort, sortBy } = useShownSort(id);
+  const { sort, sortBy } = useShownSort(id, port.sorts);
   // The rows drawn of a long list; more as the person asks.
   const [shownRows, setShownRows] = useState(ROWS);
   const inside = childrenOf(all, id);
@@ -441,10 +444,11 @@ export function PageScreen({
     if (now) p.adopt(port.page(now));
   };
   // Makes a view the one the page opens with: the sheet's first, for
-  // everyone, and a list, which a sheet cannot say, for this PC.
+  // everyone. A server that knows no drawers holds no list view, so
+  // there a list is kept on this PC.
   const opensWith = (next: ViewType) => {
     shown.showView(next);
-    if (next === "list") return choose({ view: next });
+    if (next === "list" && !port.drawers()) return choose({ view: next });
     port.choose(id, { view: undefined });
     quietly(
       changeSheet(id, (sheet) => {
@@ -685,6 +689,7 @@ export function PageScreen({
       return role === "edit" || role === "manage";
     },
     sortBy,
+    find: () => find(id),
     ...(cut &&
       rows.length > shownRows && {
         showMore: () => setShownRows((n) => n + ROWS),

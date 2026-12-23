@@ -1,5 +1,6 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { byId, makePage, mount } from "../../../testing/cowork";
@@ -272,6 +273,65 @@ describe("the palette narrowed or picking", () => {
     await userEvent.click(await screen.findByText("Inside"));
     expect(under).toHaveBeenLastCalledWith("in");
     expect(go).toHaveBeenCalledWith("a");
+  });
+
+  // A search below a drawer picks no link and has missed nothing before
+  // it was asked.
+  it("asks to search, and says nothing was found only after looking", async () => {
+    let answer: (named: []) => void = () => {};
+    const under = vi.fn(() => new Promise<[]>((done) => (answer = done)));
+    palette({ picking: true, under });
+    const field = screen.getByRole("combobox");
+    expect(field.getAttribute("placeholder")).toBe("search");
+    expect(screen.queryByText("nothingFound")).toBeNull();
+    await userEvent.type(field, "in");
+    await waitFor(() => expect(under).toHaveBeenCalledWith("in"));
+    expect(screen.queryByText("nothingFound")).toBeNull();
+    answer([]);
+    expect(await screen.findByText("nothingFound")).toBeTruthy();
+    // Asked once the typing stopped.
+    expect(under).toHaveBeenCalledTimes(1);
+  });
+
+  // What one drawer answered, late or not, is not another's.
+  it("never shows one drawer what was found below another", async () => {
+    let late: (named: { id: string; name: string }[]) => void = () => {};
+    const first = vi.fn(async () => [{ id: "a", name: "Of the first" }]);
+    const second = vi.fn(
+      () =>
+        new Promise<{ id: string; name: string }[]>((done) => (late = done)),
+    );
+    function Two() {
+      const [at, setAt] = useState(0);
+      return (
+        <>
+          <button type="button" onClick={() => setAt(at + 1)}>
+            next
+          </button>
+          <Palette
+            pages={held}
+            open
+            picking={false}
+            close={() => {}}
+            go={() => {}}
+            pick={() => {}}
+            commands={[]}
+            under={[first, second, first][at]}
+          />
+        </>
+      );
+    }
+    mount(<Two />);
+    const next = screen.getByText("next");
+    await userEvent.type(screen.getByRole("combobox"), "in");
+    await screen.findByText("Of the first");
+    fireEvent.click(next);
+    expect(screen.queryByText("Of the first")).toBeNull();
+    await waitFor(() => expect(second).toHaveBeenCalled());
+    fireEvent.click(next);
+    late([{ id: "b", name: "Of the second" }]);
+    await screen.findByText("Of the first");
+    expect(screen.queryByText("Of the second")).toBeNull();
   });
 
   it("offers where a page may go, the top among them", async () => {

@@ -20,7 +20,11 @@ export type Spoken = Exclude<Language, "system">;
 
 const WORDS: Record<Spoken, Record<Word, string>> = { en, ko };
 
+// This PC's copy of the account's choice.
 const STORAGE_KEY = "garam-desktop:language";
+
+// What a person chose with no account signed in, which is this PC's own.
+const HERE_KEY = "garam-desktop:language-here";
 
 // parseLanguage reads what was stored or the core answered; anything
 // else is the system's.
@@ -28,19 +32,24 @@ export function parseLanguage(value: unknown): Language {
   return value === "en" || value === "ko" ? value : "system";
 }
 
-// storedLanguage is the choice last kept on this PC, which the first
-// screen uses before the account has answered.
-export function storedLanguage(): Language {
+function languageAt(key: string) {
   try {
-    return parseLanguage(window.localStorage.getItem(STORAGE_KEY));
+    return window.localStorage.getItem(key);
   } catch {
-    return "system";
+    return null;
   }
 }
 
-function keepLanguage(language: Language) {
+// storedLanguage is the choice last kept on this PC, the account's
+// before this PC's own, which the first screen uses before the account
+// has answered.
+export function storedLanguage(): Language {
+  return parseLanguage(languageAt(STORAGE_KEY) ?? languageAt(HERE_KEY));
+}
+
+function keepLanguage(language: Language, key = STORAGE_KEY) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, language);
+    window.localStorage.setItem(key, language);
   } catch {
     // The choice still applies until the app closes.
   }
@@ -84,8 +93,9 @@ type Value = {
   choose: (language: Language, withAccount?: boolean) => Promise<void>;
   // Reads the choice from the account again, as after signing in.
   refresh: () => void;
-  // Forgets the choice and this PC's copy of it, as after signing out,
-  // so the next account does not start in this one's language.
+  // Forgets the account's choice and this PC's copy of it, as after
+  // signing out, so the next account does not start in this one's
+  // language. What was chosen with no account signed in applies again.
   forget: () => void;
 };
 
@@ -129,14 +139,14 @@ export function LanguageProvider({
     } catch {
       // A copy that stays is read over by the next account's choice.
     }
-    setLanguage("system");
+    setLanguage(parseLanguage(languageAt(HERE_KEY)));
   }, []);
   const choose = useCallback(
     async (chosen: Language, withAccount = true) => {
       const kept = withAccount
         ? parseLanguage(await core.setLanguage(chosen))
         : chosen;
-      keepLanguage(kept);
+      keepLanguage(kept, withAccount ? STORAGE_KEY : HERE_KEY);
       setLanguage(kept);
     },
     [core],

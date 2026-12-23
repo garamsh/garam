@@ -151,6 +151,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0110` — A chat with a cluster bot is one conversation, garam names it at random, and the adapter continues it in one worktree or begins anew and says so
 - `0111` — A cluster bot's harness sends its model its short prompt and searches for the tools it does not use every day
 - `0112` — How much of an engine account's usage limits is used is what its engine says of it
+- `0113` — A place forgets a message with what the workspaces and engines keep of its task
 - `0114` — The Bots of an engine run on the account the person has in use, and go on with another only where they allow it
 - `0115` — A confined Bot works with its tool servers and its skills alone
 

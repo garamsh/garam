@@ -336,10 +336,11 @@ export const botsEn = {
   "settings.restart": "Restart…",
   "settings.delete": "Delete…",
   "delete.title": "Delete {name}?",
-  "delete.action": "Delete {name}",
+  "delete.action": "Delete",
   "delete.working": "Deleting…",
   "delete.body":
-    "{name} leaves this PC once its task has ended, with its instructions and memory.",
+    "The bot leaves the list. Its working folder stays on this PC.",
+  "delete.withChat": "Delete the chat too",
   "delete.tooOld":
     "The daemon is too old to wait for the task, so {name} was left as it was.",
 } as const;

@@ -14,7 +14,9 @@ export {
 
 export type {
     Ask,
+    ChatChange,
     Conversation,
+    Deletion,
     Entry,
     Event,
     FileInfo,

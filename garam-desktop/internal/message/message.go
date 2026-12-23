@@ -331,6 +331,9 @@ type Conversation struct {
 	With   string  `json:"with"`
 	Last   Message `json:"last"`
 	Unread int     `json:"unread"`
+	// Name is the name the owner gave the chat, empty for none.
+	Name     string `json:"name"`
+	Archived bool   `json:"archived"`
 }
 
 // Result is how the daemon says a task stands.

@@ -73,7 +73,10 @@ func TestAdapter_AConfinedSessionIsGivenItsSkillsAndToolServersAlone(t *testing.
 	assert.Equal(t, "Skill", flagValue(seen.Args, "--tools"))
 	assert.NotContains(t, seen.Args, "--add-dir")
 	prompt := flagValue(seen.Args, "--append-system-prompt")
-	assert.Equal(t, "I am Mira.\n\nBe brief.\n\nAnswer in Korean.", prompt, "the definition alone: no memory and no word of one")
+	definition, account, ok := strings.Cut(prompt, "\n\nThe email address of the account")
+	assert.True(t, ok, "it is told of its login as every Bot is")
+	assert.Equal(t, "I am Mira.\n\nBe brief.\n\nAnswer in Korean.", definition)
+	assert.NotContains(t, strings.ToLower(account), "memory", "no memory and no word of one")
 	for _, name := range []string{"CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1"} {
 		assert.Contains(t, seen.Env, name)
 	}

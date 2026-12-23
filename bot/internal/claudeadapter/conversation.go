@@ -1,9 +1,15 @@
 package claudeadapter
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"os/exec"
+	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -107,8 +113,8 @@ const forgetTimeout = time.Minute
 // saysNothingKept is what `claude project purge` says, failing, where it keeps nothing of a folder.
 const saysNothingKept = "No Claude Code project data found"
 
-// Forget removes a conversation (CONV-3): what Claude Code keeps of its worktree, by its own command,
-// then the worktree and the record.
+// Forget removes a conversation (CONV-3): the todo lists of its sessions, what Claude Code keeps of
+// its worktree, by its own command, then the worktree and the record.
 func (s *session) Forget(ctx context.Context, name string) error {
 	kept := s.conversation(name)
 	ctx, cancel := context.WithTimeout(ctx, forgetTimeout)
@@ -117,9 +123,76 @@ func (s *session) Forget(ctx context.Context, name string) error {
 	cmd.Dir = s.cfg.DefaultDir
 	cmd.Env = s.harnessEnv(nil)
 	cmd.WaitDelay = 5 * time.Second
+	// The purge leaves todos/, and takes the transcripts that name the sessions, so these go first.
+	if err := removeTodos(harnessFolder(cmd.Env), kept.Dir()); err != nil {
+		return fmt.Errorf("remove the conversation's todo lists: %w", err)
+	}
 	if out, err := cmd.CombinedOutput(); err != nil && !strings.Contains(string(out), saysNothingKept) {
 		return fmt.Errorf("the harness did not remove its records: %w", err)
 	}
 
 	return kept.Forget()
+}
+
+// notInProjectName is what Claude Code writes as "-" in the name of its folder for a working folder.
+var notInProjectName = regexp.MustCompile(`[^A-Za-z0-9]`)
+
+// harnessFolder is the configuration folder a harness started with env keeps its state in.
+func harnessFolder(env []string) string {
+	home, dir := "", ""
+	for _, entry := range env {
+		name, value, _ := strings.Cut(entry, "=")
+		switch name {
+		case "HOME":
+			home = value
+		case "CLAUDE_CONFIG_DIR":
+			dir = value
+		}
+	}
+
+	return cmp.Or(dir, filepath.Join(home, ".claude"))
+}
+
+// removeTodos removes the todo lists in the harness's folder of every session it holds a transcript
+// of for the working folder workdir. It follows no link out of the harness's folder.
+func removeTodos(harness, workdir string) error {
+	root, err := os.OpenRoot(harness)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	read := func(dir string) ([]fs.DirEntry, error) {
+		entries, err := fs.ReadDir(root.FS(), dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+
+		return entries, err
+	}
+	sessions, err := read(path.Join("projects", notInProjectName.ReplaceAllString(workdir, "-")))
+	if err != nil {
+		return err
+	}
+	todos, err := read("todos")
+	if err != nil {
+		return err
+	}
+	for _, entry := range sessions {
+		session, ok := strings.CutSuffix(entry.Name(), ".jsonl")
+		if !ok {
+			continue
+		}
+		for _, todo := range todos {
+			if strings.HasPrefix(todo.Name(), session+"-") {
+				if err := root.Remove(path.Join("todos", todo.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+					return err
+				}
+			}
+		}
+	}
+
+	return nil
 }

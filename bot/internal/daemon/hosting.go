@@ -313,14 +313,25 @@ func (s *hostingServer) environment(w http.ResponseWriter, r *http.Request, sess
 		refuseHost(w, http.StatusBadRequest, hosting.CodeInvalid, "the message's identifier is not of MSG-1's form")
 		return
 	}
-	// The last call before the message's task starts, so the login is looked at here.
+	// The last call before the message's task starts, so the login is looked at here. A message whose
+	// task ended is refused whatever the login is, since it never starts again.
+	env, err := session.Place.MessageEnvironment(name, message)
+	if errors.Is(err, ErrMessageDone) {
+		refuseHost(w, http.StatusConflict, hosting.CodeMessageDone, "the message's task ended")
+		return
+	}
+	if err != nil {
+		w.Header().Set("Retry-After", "1")
+		refuseHost(w, http.StatusServiceUnavailable, hosting.CodeTemporarilyUnavailable, "the message's record cannot be read")
+		return
+	}
 	if why := session.Place.LoginWaits(r.Context(), name); why != "" {
 		w.Header().Set("Retry-After", "1")
 		refuseHost(w, http.StatusServiceUnavailable, hosting.CodeTemporarilyUnavailable, why)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	answer(w, http.StatusOK, hosting.MessageEnvironment{Environment: session.Place.MessageEnvironment(name, message)})
+	answer(w, http.StatusOK, hosting.MessageEnvironment{Environment: env})
 }
 
 // messageFiles puts the files the place keeps for one message of an assigned Bot in the Bot's

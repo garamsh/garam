@@ -430,11 +430,15 @@ test("pins what needs the owner above a bot's answer in Chat", async () => {
           {
             with: "bo",
             unread: 0,
+            name: "",
+            archived: false,
             last: { ...held, id: "c9", sender: "bo", recipient: "owner" },
           },
           {
             with: "ada",
             unread: 0,
+            name: "",
+            archived: false,
             last: { ...held, sender: "owner", recipient: "ada" },
           },
         ],

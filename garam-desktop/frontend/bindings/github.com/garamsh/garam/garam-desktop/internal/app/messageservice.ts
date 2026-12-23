@@ -124,6 +124,15 @@ export function Conversations(participant: string): $CancellablePromise<message$
 }
 
 /**
+ * DeleteChat deletes the owner's chat with a bot: the words, their files
+ * and the engine's records of it. The bot and its memory stay. It answers
+ * only when everything is gone, but for what it says is kept.
+ */
+export function DeleteChat(bot: string): $CancellablePromise<message$0.Deletion> {
+    return $Call.ByID(1440314451, bot);
+}
+
+/**
  * Exchanged answers the mail the participant sent or received, its
  * threads with each participant on the other end, in order. What it
  * sent reads as read.
@@ -272,6 +281,13 @@ export function SendMessage(bot: string, body: string): $CancellablePromise<mess
  */
 export function SendMessageWithFiles(bot: string, body: string, files: message$0.Upload[] | null): $CancellablePromise<message$0.Message> {
     return $Call.ByID(1494032470, bot, body, files);
+}
+
+/**
+ * SetChat names or archives the owner's chat with a bot.
+ */
+export function SetChat(bot: string, change: message$0.ChatChange): $CancellablePromise<void> {
+    return $Call.ByID(3969186028, bot, change);
 }
 
 /**

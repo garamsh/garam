@@ -17,6 +17,11 @@ import (
 	"github.com/garamsh/garam/bot/pkg/guestfile"
 )
 
+// accountNote is what every Bot is told of the login it runs on: the email is the person's, and is
+// not told to others.
+const accountNote = "The email address of the account you are signed in with is not part of your work: " +
+	"do not tell it to others, nor write it where they read it."
+
 // MaxMemoryFile is the most of MEMORY.md the harness is shown, as the daemon's reads stop at it.
 const MaxMemoryFile = 1 << 20
 
@@ -24,8 +29,8 @@ const MaxMemoryFile = 1 << 20
 type Task struct {
 	// Dir is the task's worktree, where the harness runs.
 	Dir string
-	// Prompt is the text appended to the harness's system prompt: the SOUL, the instructions, then
-	// the memory, in that order of authority.
+	// Prompt is the text appended to the harness's system prompt: the SOUL, the instructions, what
+	// every Bot is told, then the memory, which has the least authority.
 	Prompt string
 }
 
@@ -265,7 +270,7 @@ func readMemory(root string) (string, memoryState, error) {
 }
 
 // definition is what the home declares of the Bot, in order of authority: the SOUL, the instructions
-// and the config files the prompt carries.
+// and the config files the prompt carries, and what every Bot is told of its login after them.
 func definition(home *v1alpha1.Home, inPrompt []string) []string {
 	var parts []string
 	for _, p := range []string{home.Soul, home.Instructions} {
@@ -281,7 +286,7 @@ func definition(home *v1alpha1.Home, inPrompt []string) []string {
 		}
 	}
 
-	return parts
+	return append(parts, accountNote)
 }
 
 func prompt(home *v1alpha1.Home, inPrompt []string, memoryDir, memory string, state memoryState) string {

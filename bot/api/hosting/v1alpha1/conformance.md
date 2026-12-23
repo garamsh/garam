@@ -58,6 +58,7 @@ Each case is a subtest of `TestServer`.
 | ITEM-4 | None: the fixture's `activity` models a task's report alone, and the reference keeps no item. The daemon's own tests hold it (`internal/daemon/activity_test.go`, `TestItems_*`) |
 | USAGE-1 | `USAGE-1/a usage report is taken, a body that is none is refused, and another host's bot is unknown_bot`. `TestCheckUsage_USAGE1` holds the rule for a report's members |
 | USAGE-3 | None: the reference keeps no accounts. The daemon's own tests hold it (`internal/daemon/accountusage_internal_test.go`) |
+| ENV-4 | None: the reference keeps no message's end. The daemon's own tests hold it (`internal/daemon/messages_test.go`) |
 | DRAIN-2 | `DRAIN-1/a pending stop marks the bot to drain, wakes a held read, and a start clears it`, `DRAIN-2/the end of the task in hand completes the pending stop` |
 | PLACE-1 | `PLACE-1/the assignment of a host at a PC says so, and no other does` |
 | LIMIT-1 | `LIMIT-1/an instance past its request limit is answered 429, refused requests counted`, with another instance as its control |

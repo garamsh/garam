@@ -439,20 +439,29 @@ The app around them is [desktop-app.md](./desktop-app.md).
   (`egresssocket.MarkModelsListed`): without the mark a daemon whose
   bots run on login folders (bot ADR 0109) has a bot wait rather than
   run on the owner's login. `internal/secret/` takes the mark back
-  before it keeps a grant of a model key and at the start of each sync,
-  and one lock holds the grant and its sync. A bot's list also names a
-  key it has no use of, with why. A gateway that does not run is marked
-  too where no bot was given a key. A sync the gateway did not take is
-  tried again each minute, and one a locked keyring held back once it
-  is unlocked.
+  before it keeps a grant of a model key, at the first sync of a run and
+  where a sync fails, and one lock holds the grant and its sync. The
+  mark stays while a sync asks what each bot may use, which can wait for
+  garam. A bot's list also names a key it has no use of, with why. A
+  gateway that does not run is marked too where no bot was given a key.
+  A sync the gateway did not take is tried again each minute, as is one
+  whose permission check denied a bot a secret it was given, and one a
+  locked keyring held back once it is unlocked. After a sign-in the
+  gateway is brought in step once more, since the organizations'
+  decisions can then be asked for. Each call of the gateway ends after
+  ten seconds.
   `internal/secret/` sets the
   table after an add, a change, a removal, a give and a take-back, so
   a take-back drops that bot's copy at once, answers a table the
   gateway refused as `gatewayRefused` with the hub's step kept, and
-  `SyncGateway` sets it at every start. A site that is an address is
-  refused before anything is sent; a secret of another kind is not
-  put; a model key kept from before a key had to name its models has
-  no copy, and `SyncGateway` answers `secret.ErrNoModels` naming it.
+  `SyncGateway` sets it at every start. The gateway takes a table whole
+  or not at all, so a copy it would refuse, as one for a site that is an
+  address, is left out and the rest is set. So is the copy of a bot
+  whose permission check fails, and of a model key kept from before a
+  key had to name its models (`secret.ErrNoModels`). `SyncGateway`
+  answers every secret left out with why, and a step answers its own
+  secret's alone. A model key left out is listed for its bot as one it
+  has no use of. A secret of another kind is not put.
   Where the app finds no gateway program, the hub asks nothing of a
   gateway.
 - The page's secrets screen, under Settings, lists each secret with its

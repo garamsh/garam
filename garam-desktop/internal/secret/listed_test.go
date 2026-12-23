@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -20,7 +21,9 @@ import (
 
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/garam-desktop/internal/egress"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // place is a PC's gateway folder with a gateway's control API on its
@@ -51,7 +54,19 @@ func placeOf(t *testing.T) *place {
 		pub := key.PublicKey().Bytes()
 		_ = json.NewEncoder(w).Encode(egressapi.Keys{Keys: []egressapi.Key{{ID: sealed.KeyID(pub), PublicKey: pub}}})
 	})
-	mux.HandleFunc("PUT /v1/table", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("PUT /v1/table", func(w http.ResponseWriter, r *http.Request) {
+		var table egressapi.Table
+		err := json.NewDecoder(r.Body).Decode(&table)
+		if err == nil {
+			_, err = table.Check()
+		}
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(egressapi.ErrorAnswer{Message: err.Error()})
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("GET /v1/workspaces/{id}/ca", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		_ = json.NewEncoder(w).Encode(egressapi.ErrorAnswer{Message: "no such workspace"})
@@ -262,4 +277,95 @@ func TestSyncGateway_TellsOfAKeyTheBotHasNoUseOf(t *testing.T) {
 	assert.True(t, p.listed(t))
 	assert.False(t, secrets.GatewayBehind())
 	assert.Equal(t, []egresssocket.Model{{Provider: "anthropic", Missing: egresssocket.MissingRefused}}, p.models(t, "bob"))
+}
+
+// The hub takes a site and a value the gateway does not, and the gateway
+// takes a table whole or not at all.
+func TestGive_ASecretTheGatewayDoesNotTakeHoldsNoOtherBack(t *testing.T) {
+	for name, bad := range map[string]secret.NewSecret{
+		"a site that is an address":    {Name: "Home", Value: value, Sites: []string{"192.168.0.10:8123"}},
+		"a value longer than it takes": {Name: "Home", Value: strings.Repeat("v", egressapi.MaxValue+1), Sites: []string{"api.example.com"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := placeOf(t)
+			secrets, _ := withGateway(t, p.gateway)
+			home, err := secrets.Add(t.Context(), bad)
+			require.NoError(t, err)
+
+			err = secrets.Give(t.Context(), home.ID, "ann")
+			require.ErrorIs(t, err, secret.ErrGateway)
+			require.ErrorContains(t, err, home.ID)
+			assert.True(t, p.listed(t), "no bot was given a model key")
+			assert.False(t, secrets.GatewayBehind(), "another try changes nothing")
+
+			key := claude(t, secrets, "ann", "bob")
+			for _, bot := range []string{"ann", "bob"} {
+				require.Len(t, p.models(t, bot), 1)
+				assert.Equal(t, secret.GatewayName(key.ID, bot), p.models(t, bot)[0].Secret)
+			}
+			require.ErrorIs(t, secrets.SyncGateway(t.Context()), secret.ErrGateway)
+			assert.True(t, p.listed(t))
+			bound, err := secrets.Bindings(t.Context())
+			require.NoError(t, err)
+			assert.Len(t, bound["ann"], 1, "the model key alone")
+			require.ErrorIs(t, secrets.Give(t.Context(), home.ID, "bob"), secret.ErrGateway)
+			require.NoError(t, secrets.TakeBack(t.Context(), home.ID, "bob"), "his is gone, whatever hers is")
+		})
+	}
+}
+
+// A grant left of a renamed bot names one the hub knows no more.
+func TestSyncGateway_ACheckThatFailsHoldsNoOtherBotBack(t *testing.T) {
+	for name, tt := range map[string]struct {
+		err    error
+		behind bool
+	}{
+		"the bot is not known":  {participant.ErrUnknown, false},
+		"the check cannot tell": {errorx.New(errorx.KindInternal, "the database did not answer"), true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := placeOf(t)
+			var fails error
+			secrets, _ := withGateway(t, p.gateway, secret.WithCheck(func(_ context.Context, bot, _ string) (bool, error) {
+				if bot == "ann" {
+					return false, fails
+				}
+				return true, nil
+			}))
+			fails = tt.err
+			key := claude(t, secrets)
+			require.ErrorIs(t, secrets.Give(t.Context(), key.ID, "ann"), tt.err)
+			require.ErrorIs(t, secrets.Give(t.Context(), key.ID, "bob"), tt.err, "it is of the same key")
+
+			assert.True(t, p.listed(t))
+			assert.Equal(t, tt.behind, secrets.GatewayBehind())
+			assert.Equal(t, []egresssocket.Model{{Provider: "anthropic", Missing: egresssocket.MissingRefused}}, p.models(t, "ann"))
+			require.Len(t, p.models(t, "bob"), 1)
+			assert.Equal(t, secret.GatewayName(key.ID, "bob"), p.models(t, "bob")[0].Secret)
+			require.NoError(t, secrets.TakeBack(t.Context(), key.ID, "bob"))
+			github(t, secrets, "bob")
+		})
+	}
+}
+
+// An organization whose decision cannot be had denies, and allows once
+// garam.sh is reached.
+func TestSyncGateway_AKeyACheckDeniedIsTriedAgain(t *testing.T) {
+	p := placeOf(t)
+	allows, asked := false, false
+	secrets, _ := withGateway(t, p.gateway, secret.WithCheck(func(context.Context, string, string) (bool, error) {
+		if asked {
+			assert.True(t, p.listed(t), "no bot waits while the checks are asked")
+		}
+		return allows, nil
+	}))
+	key := claude(t, secrets, "ann")
+	require.Equal(t, []egresssocket.Model{{Provider: "anthropic", Missing: egresssocket.MissingRefused}}, p.models(t, "ann"))
+	assert.True(t, secrets.GatewayBehind())
+
+	allows, asked = true, true
+	require.NoError(t, secrets.SyncGateway(t.Context()))
+	require.Len(t, p.models(t, "ann"), 1)
+	assert.Equal(t, secret.GatewayName(key.ID, "ann"), p.models(t, "ann")[0].Secret)
+	assert.False(t, secrets.GatewayBehind())
 }

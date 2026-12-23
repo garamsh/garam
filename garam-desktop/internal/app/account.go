@@ -115,12 +115,14 @@ func (s *AccountService) FinishSignIn(ctx context.Context) error {
 	s.gate.Reset()
 	s.speech.Reset()
 	_ = s.gate.Refresh(ctx)
+	// Nor are the decisions of the organizations the last one was in,
+	// which the hook asks for again.
+	forgotten := s.decisions.Forget(ctx, "")
 	if s.hooks.SignedIn != nil {
 		// The bots made or deleted while signed out are put right now.
 		s.hooks.SignedIn(context.WithoutCancel(ctx))
 	}
-	// Nor are the decisions of the organizations the last one was in.
-	return s.decisions.Forget(ctx, "")
+	return forgotten
 }
 
 // SignOut revokes the session.

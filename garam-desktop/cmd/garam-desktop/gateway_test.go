@@ -41,3 +41,18 @@ func TestGatewayStart_TriesAGatewayThatIsBehindUntilItIsInStep(t *testing.T) {
 	<-done
 	assert.Equal(t, 2, secrets.synced)
 }
+
+// Before a sign-in no organization's decision can be asked for.
+func TestGatewayStart_BringsTheGatewayInStepAfterASignIn(t *testing.T) {
+	secrets := &lateGateway{synced: 2}
+	ctx, cancel := context.WithCancel(t.Context())
+	signedIn, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		(&gatewayStart{secrets: secrets, signedIn: signedIn}).retry(ctx, nil)
+	}()
+	signedIn <- struct{}{}
+	cancel()
+	<-done
+	assert.Equal(t, 3, secrets.synced)
+}

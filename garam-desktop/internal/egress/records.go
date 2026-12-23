@@ -23,6 +23,8 @@ type UsagePage struct {
 // and limits reached of the secrets this app put. Every other record
 // is skipped.
 func (g *Gateway) Usage(ctx context.Context, epoch string, after int64) (UsagePage, error) {
+	ctx, cancel := context.WithTimeout(ctx, g.limit)
+	defer cancel()
 	r, err := g.client.Records(ctx, epoch, after)
 	if err != nil {
 		return UsagePage{Epoch: epoch, Through: after}, called(err)
@@ -43,6 +45,8 @@ func (g *Gateway) Usage(ctx context.Context, epoch string, after int64) (UsagePa
 // Forget has the gateway forget its records of epoch up to and
 // including through, which the app has kept.
 func (g *Gateway) Forget(ctx context.Context, epoch string, through int64) error {
+	ctx, cancel := context.WithTimeout(ctx, g.limit)
+	defer cancel()
 	return called(g.client.Forget(ctx, epoch, through))
 }
 

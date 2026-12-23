@@ -58,12 +58,14 @@ type Service interface {
 
 	// SyncGateway brings the gateway in step with the hub: every HTTP
 	// secret in it with its sites and the value the keyring holds, and
-	// no other.
+	// no other. It answers why each secret it left out is, with every
+	// other one set.
 	SyncGateway(ctx context.Context) error
-	// GatewayBehind reports whether the last SyncGateway left bots
-	// waiting for their model keys for a reason other than the keyring:
-	// it failed, or the gateway did not answer. The next that succeeds
-	// ends their wait.
+	// GatewayBehind reports whether another SyncGateway may give a bot
+	// what the last did not, for a reason other than the keyring: the
+	// last failed, the gateway did not answer, or a check did not allow a
+	// bot a secret it was given, as one without its organization's
+	// decision does not.
 	GatewayBehind() bool
 	// GatewayWaits reports whether the last SyncGateway is waiting for
 	// a locked keyring to be unlocked.
@@ -80,7 +82,12 @@ type service struct {
 	// the sync after it, at a time, so that no sync marks as listed what
 	// another step changes.
 	step sync.Mutex
-	// behind is set while the gateway did not take the last sync.
+	// listed says that the last sync listed every bot's model keys, and
+	// none was given since. step guards it.
+	listed bool
+	// unset are the secrets the gateway did not take at the last sync.
+	unset atomic.Pointer[LeftOut]
+	// behind is what GatewayBehind answers.
 	behind atomic.Bool
 	// waits is set while a locked keyring holds the gateway back.
 	waits atomic.Bool

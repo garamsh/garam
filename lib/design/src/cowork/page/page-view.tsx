@@ -248,12 +248,14 @@ export function PageView({
     page: string;
     known: string[];
     name: string;
+    // Whether its row takes the focus.
+    focus: boolean;
   }>();
   // What a person does next is theirs: the row asked for no longer takes
   // the focus from it.
   useEffect(() => {
-    if (!wanted) return;
-    const drop = () => setWanted(undefined);
+    if (!wanted?.focus) return;
+    const drop = () => setWanted((w) => w && { ...w, focus: false });
     const on = ["pointerdown", "keydown"] as const;
     on.forEach((type) => document.addEventListener(type, drop, true));
     return () =>
@@ -299,8 +301,9 @@ export function PageView({
   const mayAdd = !readOnly && (!!actions.addProp || unset.length > 0);
   const defines =
     actions.addProp &&
-    ((name: string, kind: Kind) => {
-      setWanted({ page: page.id, known: defined.map((d) => d.id), name });
+    ((name: string, kind: Kind, away?: boolean) => {
+      const known = defined.map((d) => d.id);
+      setWanted({ page: page.id, known, name, focus: !away });
       void Promise.resolve(actions.addProp?.(name, kind)).then(
         (done) => done === false && setWanted(undefined),
       );
@@ -316,7 +319,7 @@ export function PageView({
     setTaken({
       page: page.id,
       props: [...takenHere, arrived],
-      focus: arrived,
+      focus: wanted?.focus ? arrived : undefined,
     });
   }
   const seen = page.blocks.filter((b) => b.type !== "hidden");

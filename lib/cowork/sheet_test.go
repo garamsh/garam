@@ -286,3 +286,25 @@ func TestSheet_Check_OwnPropertiesHoldTheCollectionsRules(t *testing.T) {
 		})
 	}
 }
+
+func TestWithoutRemoved_DropsTheValuesOfThePagesOwnDefinitionsTakenAway(t *testing.T) {
+	text := func(id cowork.PropertyID) cowork.Definition {
+		return cowork.Definition{ID: id, Name: string(id), Kind: cowork.KindText}
+	}
+	old := cowork.NewSheet()
+	old.Own = []cowork.Definition{text("kept"), text("gone"), text("given")}
+	next := cowork.NewSheet()
+	next.Own = []cowork.Definition{text("kept")}
+	parent := cowork.NewSheet()
+	parent.Properties = []cowork.Definition{text("given")}
+	values := map[cowork.PropertyID]json.RawMessage{
+		"kept": []byte(`"a"`), "gone": []byte(`"b"`), "given": []byte(`"c"`), "other": []byte(`"d"`),
+	}
+
+	got := cowork.WithoutRemoved(values, &parent, &old, &next)
+
+	assert.Equal(t, map[cowork.PropertyID]json.RawMessage{
+		"kept": []byte(`"a"`), "given": []byte(`"c"`), "other": []byte(`"d"`),
+	}, got)
+	assert.Len(t, values, 4, "what it was given stays as it was")
+}

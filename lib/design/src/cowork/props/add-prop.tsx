@@ -25,8 +25,9 @@ export function AddProp({
   take,
   className,
 }: {
-  // Absent where no new property may be defined.
-  add?: (name: string, kind: Kind) => void;
+  // Absent where no new property may be defined. `away` says the name
+  // was kept by going elsewhere.
+  add?: (name: string, kind: Kind, away?: boolean) => void;
   unset?: PropDef[];
   // Takes up one of `unset`.
   take?: (prop: string) => void;
@@ -38,8 +39,11 @@ export function AddProp({
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<Kind | null>(null);
   const kind = picked ?? kindFromName(name);
-  const finish = (keep: boolean) => {
-    if (keep && name.trim()) add?.(name.trim(), kind);
+  const finish = (keep: boolean, away?: boolean) => {
+    if (keep && name.trim()) {
+      if (away) add?.(name.trim(), kind, true);
+      else add?.(name.trim(), kind);
+    }
     setNaming(false);
     setName("");
     setPicked(null);
@@ -60,7 +64,8 @@ export function AddProp({
             if (e.key === "Escape") finish(false);
           }}
           onBlur={(e) => {
-            if (!e.relatedTarget?.closest("[data-kind-pick]")) finish(true);
+            if (!e.relatedTarget?.closest("[data-kind-pick]"))
+              finish(true, true);
           }}
         />
         <DropdownMenu>

@@ -421,16 +421,15 @@ func kindOf(t document.NodeType) cowork.PageKind {
 	return cowork.PageKindPage
 }
 
-// ownOnly says whether a sheet holds nothing but the page's own
-// properties, which say nothing of pages under it.
-func ownOnly(s *cowork.Sheet) bool {
+// bare says whether a sheet says nothing of the pages under its page.
+func bare(s cowork.Sheet) bool {
 	views := len(s.Views) == 0 || same(s.Views, cowork.NewSheet().Views)
-	return s.Own != nil && len(s.Properties) == 0 && views && s.Template == "" && !s.Marked()
+	return len(s.Properties) == 0 && views && s.Template == "" && !s.Marked()
 }
 
 // typeOf is the type of node a page projects as: a page that has a
-// sheet of more than its own properties is a drawer, one with a time a schedule and one with a status or
-// someone accountable a to-do.
+// sheet, unless one made for its own properties, is a drawer, one with a
+// time a schedule and one with a status or someone accountable a to-do.
 func typeOf(p page.Page) document.NodeType {
 	switch p.Kind {
 	case cowork.PageKindChatRoom:
@@ -441,7 +440,7 @@ func typeOf(p page.Page) document.NodeType {
 		return document.NodeCanvas
 	}
 	switch {
-	case p.Sheet != nil && !ownOnly(p.Sheet):
+	case p.Sheet != nil && !p.OwnSheet:
 		return document.NodeDrawer
 	case p.Properties[cowork.PropertyWhen] != nil:
 		return document.NodeSchedule

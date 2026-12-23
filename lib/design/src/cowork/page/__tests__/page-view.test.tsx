@@ -477,7 +477,22 @@ describe("the page's properties", () => {
     const title = screen.getByRole("textbox", { name: "title" });
     await user.click(title);
     give([budget]);
-    expect(names()).toEqual([]);
+    expect(names()).toEqual(["Budget"]);
+    expect(title).toHaveFocus();
+  });
+
+  it("takes no focus where the name was kept by pressing elsewhere", async () => {
+    const { a, give } = view({ sheet });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /addProperty/ }));
+    await user.click(screen.getByRole("menuitem", { name: "newProperty" }));
+    await screen.findByRole("textbox", { name: "propertyName" });
+    await user.keyboard("Budget");
+    const title = screen.getByRole("textbox", { name: "title" });
+    await user.click(title);
+    expect(a.addProp).toHaveBeenCalledWith("Budget", expect.anything());
+    give([budget]);
+    expect(names()).toEqual(["Budget"]);
     expect(title).toHaveFocus();
   });
 

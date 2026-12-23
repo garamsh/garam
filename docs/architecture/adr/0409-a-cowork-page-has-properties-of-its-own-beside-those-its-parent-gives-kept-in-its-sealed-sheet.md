@@ -36,8 +36,12 @@ to its children and not to itself.
    page's sheet is always answered with `ownProperties`, empty where it
    has none, and a screen offers a page at the top none where the answer
    leaves it out.
-7. **A sheet that holds nothing but properties of the page's own does not
-   make it a drawer** where a page's node type is read off its sheet.
+7. **A sheet made for properties of the page's own does not make it a
+   drawer** where a page's node type is read off its sheet. The page is
+   marked so when its first sheet is that, and the mark goes once the
+   sheet gives the pages under it fields, views, a template or the drawer
+   mark. It is never read off what a sheet holds, so a drawer with no
+   field stays one.
 
 ## Rationale
 

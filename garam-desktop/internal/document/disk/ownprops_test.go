@@ -118,3 +118,57 @@ func TestOwnProperties_ADrawerThatHoldsNothingStaysADrawer(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, document.NodeDrawer, after.Type)
 }
+
+// A drawer made through the node API with no field carries no mark, and
+// its sheet reads as one made for properties of its own would.
+func TestOwnProperties_ADrawerWithNoFieldGivenOneStaysADrawer(t *testing.T) {
+	s, _ := open(t)
+	box := create(t, s, document.NodeDraft{Name: "Box", Type: document.NodeDrawer})
+	note := create(t, s, document.NodeDraft{Parent: "Box", Name: "Note", Type: document.NodePage})
+	todo := create(t, s, document.NodeDraft{Parent: "Box", Name: "Receipts", Type: document.NodeTodo, Todo: &document.Todo{Assignee: "loa"}})
+	p, err := s.Page(t.Context(), box.ID)
+	require.NoError(t, err)
+
+	sheet := p.Sheet
+	sheet.Own = []cowork.Definition{{Name: "Venue", Kind: cowork.KindText}}
+	given, err := s.SetPageSheet(t.Context(), "owner", p.ID, sheet, p.Version)
+	require.NoError(t, err)
+	sheet = given.Sheet
+	sheet.Own = []cowork.Definition{}
+	_, err = s.SetPageSheet(t.Context(), "owner", p.ID, sheet, given.Version)
+	require.NoError(t, err)
+
+	after, err := s.Node(t.Context(), box.ID)
+	require.NoError(t, err)
+	assert.Equal(t, document.NodeDrawer, after.Type)
+	body := "written after"
+	_, err = s.ChangeNode(t.Context(), "owner", note.ID, document.NodeChange{Body: &body, Version: note.Version})
+	require.NoError(t, err)
+	todos, err := s.MyTodos(t.Context())
+	require.NoError(t, err)
+	require.Len(t, todos, 1)
+	assert.Equal(t, todo.ID, todos[0].ID)
+}
+
+func TestOwnProperties_APageTheyWereMadeForBecomesADrawerOnceGivenFields(t *testing.T) {
+	s, _ := open(t)
+	n := create(t, s, document.NodeDraft{Name: "Plans", Type: document.NodePage})
+	p, err := s.Page(t.Context(), n.ID)
+	require.NoError(t, err)
+	sheet := p.Sheet
+	sheet.Own = []cowork.Definition{{Name: "Venue", Kind: cowork.KindText}}
+	p, err = s.SetPageSheet(t.Context(), "owner", p.ID, sheet, p.Version)
+	require.NoError(t, err)
+	before, err := s.Node(t.Context(), n.ID)
+	require.NoError(t, err)
+	assert.Equal(t, document.NodePage, before.Type)
+
+	sheet = p.Sheet
+	sheet.Properties = []cowork.Definition{{Name: "Stage", Kind: cowork.KindText}}
+	_, err = s.SetPageSheet(t.Context(), "owner", p.ID, sheet, p.Version)
+	require.NoError(t, err)
+
+	after, err := s.Node(t.Context(), p.ID)
+	require.NoError(t, err)
+	assert.Equal(t, document.NodeDrawer, after.Type)
+}

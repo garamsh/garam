@@ -351,6 +351,9 @@ func (s *Store) SetPageSheet(_ context.Context, editor, id string, sheet cowork.
 		return document.CoworkPage{}, err
 	}
 	p.Properties = cowork.WithoutRemoved(p.Properties, s.sheetOf(p.Parent), p.Sheet, &sheet)
+	// A first sheet that holds its own properties alone is marked so, and
+	// the mark goes once the sheet says something of the pages under it.
+	p.OwnSheet = bare(sheet) && (p.OwnSheet || p.Sheet == nil && len(sheet.Own) > 0)
 	p.Sheet = &sheet
 	return s.keepPage(editor, causeSheet, p)
 }
@@ -576,6 +579,7 @@ func (s *Store) RevertPage(_ context.Context, editor, id string, version int, un
 		}
 	}
 	p.Title, p.Body, p.Properties, p.Sheet, p.File = v.Title, v.Body, v.Properties, v.Sheet, v.File
+	p.OwnSheet = v.OwnSheet
 	return s.keepPage(editor, causeRevert, p)
 }
 
@@ -605,6 +609,7 @@ func (s *Store) revertUnder(editor, id string, at time.Time) error {
 			continue
 		}
 		p.Title, p.Body, p.Properties, p.Sheet, p.File, p.TrashedAt = was.Title, was.Body, was.Properties, was.Sheet, was.File, was.TrashedAt
+		p.OwnSheet = was.OwnSheet
 		if _, err := s.keepPage(editor, causeRevert, p); err != nil {
 			return err
 		}

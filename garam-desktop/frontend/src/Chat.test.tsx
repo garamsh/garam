@@ -1490,6 +1490,28 @@ test("says in a bot's chat that Claude Code is not installed, how to install it,
   await screen.findByRole("region", { name: signInLine });
 });
 
+test("says why a message got no answer in one place, then offers only to send it again", async () => {
+  let state = "notInstalled";
+  signedOut(unsigned({ signIn: "needed", waitingBots: [] }), {
+    login: async () => claudeLogin(state)(),
+    conversation: async () => [entry({ task: TaskState.TaskFailed })],
+  });
+
+  await screen.findByText(
+    "Ada can’t answer: Claude Code isn’t installed on this PC.",
+  );
+  await screen.findByText("Hello");
+  expect(screen.queryByText("Ada couldn’t answer this.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Send again" })).toBeNull();
+
+  state = "signedIn";
+  fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+  expect(
+    await screen.findByRole("button", { name: "Send again" }),
+  ).toBeTruthy();
+  expect(screen.queryByText("Ada couldn’t answer this.")).toBeNull();
+});
+
 const openPlaced = (core: Partial<Core>) =>
   render(
     <Chat

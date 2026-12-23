@@ -54,6 +54,8 @@ export function Transcript({
   resent,
   signInWaiting,
   limitEnds,
+  told,
+  explained,
 }: {
   entries: Entry[];
   left: string;
@@ -76,6 +78,10 @@ export function Transcript({
   signInWaiting?: boolean;
   // When the usage limit the other waits for ends, where it does.
   limitEnds?: string;
+  // Why nothing is answered, and what to do about it, is said elsewhere.
+  told?: boolean;
+  // The messages that reason was said of, once it is gone.
+  explained?: ReadonlySet<string>;
 }) {
   const t = useT();
   const format = useFormat();
@@ -111,6 +117,7 @@ export function Transcript({
       body: <Markdown text={entry.body} />,
       current: entry.id === marked,
       above: above?.(entry),
+      menu: task?.menu,
       under: (
         <>
           {entry.files && entry.files.length > 0 && (
@@ -149,7 +156,7 @@ export function Transcript({
               })}
             </span>
           )}
-          {!held && !lost && mark && (
+          {!held && !lost && !told && mark && !explained?.has(entry.id) && (
             <span
               className={`text-xs ${mark === "failed" ? "text-danger" : "text-muted-foreground"}`}
             >
@@ -164,6 +171,7 @@ export function Transcript({
             queued, which would then be done twice. */}
           {!held &&
             !lost &&
+            !told &&
             mark &&
             mark !== "queued" &&
             again &&
@@ -179,7 +187,6 @@ export function Transcript({
               </Button>
             )}
           {task?.cards}
-          {task?.menu}
         </>
       ),
       below: under && <div className="pl-10.5">{under}</div>,

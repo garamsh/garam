@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode, type Ref } from "react";
 
+import { useLongPress } from "../hooks/use-long-press";
 import { cn } from "../lib/utils";
 
 /**
@@ -30,6 +31,10 @@ export interface ChatLine {
   // row, within its item of the list.
   above?: ReactNode;
   under?: ReactNode;
+  // The message's ⋯, a button marked data-more that opens its menu. It
+  // shows while the message is pointed at or holds the focus; a right
+  // click and a long press open it.
+  menu?: ReactNode;
   below?: ReactNode;
   // A list item of the app's own that follows this message's.
   after?: ReactNode;
@@ -51,6 +56,7 @@ export function ChatTranscript({
   label?: string;
   currentRef?: Ref<HTMLLIElement>;
 }) {
+  const press = useLongPress();
   return (
     <ol aria-label={label} className="flex flex-col gap-4.5">
       {lines.map((line, at) => {
@@ -62,6 +68,16 @@ export function ChatTranscript({
           >
             {line.time}
           </time>
+        );
+        const menu = line.menu && (
+          <span
+            className={cn(
+              "pointer-events-none absolute opacity-0 group-focus-within/said:pointer-events-auto group-focus-within/said:opacity-100 group-hover/said:pointer-events-auto group-hover/said:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100",
+              line.mine ? "top-0.5 right-full pr-1" : "-top-1 right-0",
+            )}
+          >
+            {line.menu}
+          </span>
         );
         return (
           <Fragment key={line.id}>
@@ -85,8 +101,11 @@ export function ChatTranscript({
                 {/* Focusable, so a tap shows what an app lays over it. */}
                 <div
                   tabIndex={-1}
+                  {...(line.menu ? press : undefined)}
                   className={cn(
                     "group/said relative flex min-w-0 flex-col gap-1 outline-none",
+                    !!line.menu &&
+                      "touch:select-none touch:[-webkit-touch-callout:none]",
                     line.mine
                       ? "max-w-4/5 items-end sm:max-w-130"
                       : "flex-1 items-start",
@@ -105,17 +124,31 @@ export function ChatTranscript({
                     </p>
                   )}
                   {line.above}
-                  <div
-                    className={cn(
-                      "min-w-0 text-sm wrap-anywhere",
-                      line.mine
-                        ? "max-w-full rounded-composer rounded-br-sm bg-muted px-3 py-2"
-                        : "w-full",
-                      line.current && "ring-2 ring-ring",
-                    )}
-                  >
-                    {line.body}
-                  </div>
+                  {line.mine ? (
+                    <div className="relative flex max-w-full min-w-0 justify-end">
+                      <div
+                        className={cn(
+                          "max-w-full min-w-0 rounded-composer rounded-br-sm bg-muted px-3 py-2 text-sm wrap-anywhere",
+                          line.current && "ring-2 ring-ring",
+                        )}
+                      >
+                        {line.body}
+                      </div>
+                      {menu}
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        className={cn(
+                          "w-full min-w-0 text-sm wrap-anywhere",
+                          line.current && "ring-2 ring-ring",
+                        )}
+                      >
+                        {line.body}
+                      </div>
+                      {menu}
+                    </>
+                  )}
                   {line.under}
                   {line.mine && (
                     <span className="-mt-0.25 text-caption">{time}</span>

@@ -280,8 +280,9 @@ function MessageMenu({
       <DropdownMenuTrigger asChild>
         <Button
           ref={setButton}
+          data-more
           variant="ghost"
-          size="sm"
+          size="icon-sm"
           aria-label={t("transcript.actions")}
           title={t("transcript.actions")}
         >

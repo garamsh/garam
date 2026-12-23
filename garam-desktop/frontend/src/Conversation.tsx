@@ -1,7 +1,7 @@
 import { MessageBox } from "@garam/design/chat/message-box";
 import { StatusFace } from "@garam/design/components/status-mark";
 import { Button } from "@garam/design/ui/button";
-import { ChevronRightIcon, PaperclipIcon, XIcon } from "lucide-react";
+import { PaperclipIcon, XIcon } from "lucide-react";
 import { useHeldAct } from "@garam/design/hooks/use-held";
 import {
   type Dispatch,
@@ -218,6 +218,11 @@ export function Conversation({
     );
     return () => window.clearTimeout(timer);
   }, [next]);
+  // What the notice gives the reason of is not said again under each
+  // message; once it is gone, those keep their way to be sent again.
+  const [explained, setExplained] = useState<ReadonlySet<string>>(new Set());
+  if (notice && [...marks.keys()].some((id) => !explained.has(id)))
+    setExplained(new Set([...explained, ...marks.keys()]));
   // A chat takes words, files or both.
   const sendable = Boolean(draft.trim() || files.length);
   const send = () => {
@@ -277,6 +282,8 @@ export function Conversation({
       marks={marks}
       signInWaiting={signInWaiting}
       limitEnds={limitEnds}
+      told={!!notice}
+      explained={explained}
       again={gone ? undefined : sendAgain}
       resent={resent.ids}
       above={(entry) => {
@@ -321,10 +328,6 @@ export function Conversation({
                   className="-ml-1.5 flex max-w-full items-center gap-1 rounded-md px-1.5 font-name hover:bg-muted"
                 >
                   <span className="truncate">{other.name}</span>
-                  <ChevronRightIcon
-                    aria-hidden
-                    className="size-3.75 shrink-0 text-muted-foreground"
-                  />
                 </button>
               ) : (
                 <span className="font-name">{other.name}</span>
@@ -380,8 +383,8 @@ export function Conversation({
         </div>
       </div>
       {!gone && (
-        <div className="px-6 pt-2 pb-5">
-          <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
+        <div className="px-8 pt-2 pb-7">
+          <div className="flex w-full flex-col gap-2">
             {notice}
             {(sendFailure ?? unsent) && (
               <p role="alert" className="text-xs text-danger">

@@ -20,8 +20,8 @@ type Bots interface {
 	// no longer is taken.
 	Take(ctx context.Context, bot, id string) error
 	// Forget removes what the daemon and the bot's workspace keep of the
-	// task id, stopping a task that runs, and answers the engine that
+	// tasks ids, stopping one that runs, and answers the engine that
 	// keeps a record it cannot remove, empty where none does. A bot the
 	// daemon does not hold has nothing left.
-	Forget(ctx context.Context, bot, id string) (string, error)
+	Forget(ctx context.Context, bot string, ids []string) (string, error)
 }

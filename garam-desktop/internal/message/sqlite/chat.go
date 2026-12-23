@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -98,24 +99,23 @@ func (r *Repository) EndChatTasks(ctx context.Context, ids []string) error {
 // DeleteMessages implements message.Repository. What points at a message
 // from outside the chat stays and points at nothing.
 func (r *Repository) DeleteMessages(ctx context.Context, ids []string) error {
-	err := r.write(ctx, func(tx *sql.Tx) error {
+	list, err := json.Marshal(ids)
+	if err != nil {
+		return fmt.Errorf("delete the chat's messages: %w", err)
+	}
+	err = r.write(ctx, func(tx *sql.Tx) error {
 		// A message may answer one deleted after it, so every reference is
-		// dropped before any row is.
-		for _, id := range ids {
-			for _, drop := range []string{
-				"UPDATE messages SET replied_to = NULL WHERE replied_to = ?",
-				"DELETE FROM registered_bot_mail WHERE message = ?",
-				"DELETE FROM tool_uses WHERE task = ?",
-				"DELETE FROM tasks WHERE message = ?",
-			} {
-				if _, err := tx.ExecContext(ctx, drop, id); err != nil {
-					return err
-				}
-			}
-		}
-		for _, id := range ids {
+		// dropped before any row is. Each statement takes all of them, so
+		// that a table is read once.
+		for _, drop := range []string{
+			"UPDATE messages SET replied_to = NULL WHERE replied_to IN (SELECT value FROM json_each(?))",
+			"DELETE FROM registered_bot_mail WHERE message IN (SELECT value FROM json_each(?))",
+			"DELETE FROM tool_uses WHERE task IN (SELECT value FROM json_each(?))",
+			"DELETE FROM tasks WHERE message IN (SELECT value FROM json_each(?))",
 			// message_files go with their message.
-			if _, err := tx.ExecContext(ctx, "DELETE FROM messages WHERE id = ?", id); err != nil {
+			"DELETE FROM messages WHERE id IN (SELECT value FROM json_each(?))",
+		} {
+			if _, err := tx.ExecContext(ctx, drop, string(list)); err != nil {
 				return err
 			}
 		}
@@ -123,6 +123,20 @@ func (r *Repository) DeleteMessages(ctx context.Context, ids []string) error {
 	})
 	if err != nil {
 		return fmt.Errorf("delete the chat's messages: %w", err)
+	}
+	return r.truncateLog(ctx)
+}
+
+// truncateLog moves the write-ahead log into the database and empties
+// it: the log holds the deleted words until then.
+func (r *Repository) truncateLog(ctx context.Context) error {
+	var busy, frames, moved int
+	err := r.db.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &frames, &moved)
+	if err != nil {
+		return fmt.Errorf("empty the log of the deleted messages: %w", err)
+	}
+	if busy != 0 {
+		return errors.New("empty the log of the deleted messages: the database is in use")
 	}
 	return nil
 }

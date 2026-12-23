@@ -64,9 +64,9 @@ type Service interface {
 	Message(name, id string) (v1alpha1.Message, error)
 	// TakeMessage drops a message whose task has ended (MSG-7).
 	TakeMessage(name, id string) error
-	// EndForgottenMessage ends a message whose records are to be removed and answers the identifiers
-	// its tasks may have run under and whether the adapter may run one still (MSG-13).
-	EndForgottenMessage(name, id string) (runs []string, mayRun bool, err error)
+	// EndForgottenMessages ends the messages whose records are to be removed and answers the
+	// identifiers their tasks may have run under and whether the adapter may run one still (MSG-13).
+	EndForgottenMessages(name string, ids []string) (runs []string, mayRun bool, err error)
 
 	// PutToolList gives the list of the MCP tools a Bot's controller-mode entry offers (TOOLS-1, TOOLS-2).
 	PutToolList(name, tool string, list v1alpha1.ToolList) (v1alpha1.ToolList, error)

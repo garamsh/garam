@@ -12,6 +12,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	botpkg "github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon"
 )
@@ -262,14 +263,14 @@ func TestGiveMessage_RefusesFilesBreakingMSG10NamingNoNameOrContent(t *testing.T
 	assert.ErrorIs(t, err, daemon.ErrNotFound, "a refused message is not held")
 }
 
-func TestEndForgottenMessage_EndsAWaitingMessageAndAnswersItsRuns(t *testing.T) {
+func TestEndForgottenMessages_EndsAWaitingMessageAndAnswersItsRuns(t *testing.T) {
 	f := newFixture(t)
 	svc := f.start(t)
 	putBot(t, svc, "mira", "", "Game Lead")
 	_, err := svc.GiveMessage("mira", "task-1", "hello", nil, nil)
 	require.NoError(t, err)
 
-	runs, mayRun, err := svc.EndForgottenMessage("mira", "task-1")
+	runs, mayRun, err := svc.EndForgottenMessages("mira", []string{"task-1"})
 
 	require.NoError(t, err)
 	assert.False(t, mayRun, "a task never given runs nowhere")
@@ -277,7 +278,7 @@ func TestEndForgottenMessage_EndsAWaitingMessageAndAnswersItsRuns(t *testing.T) 
 	ended, err := svc.Message("mira", "task-1")
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.MessageDone, ended.State, "no task of it begins while its records go")
-	never, _, err := svc.EndForgottenMessage("mira", "task-2")
+	never, _, err := svc.EndForgottenMessages("mira", []string{"task-2"})
 	require.NoError(t, err)
 	assert.Empty(t, never)
 }
@@ -289,7 +290,7 @@ func environment(t *testing.T, svc daemon.Service, bot, id string) map[string]st
 	return env
 }
 
-func TestEndForgottenMessage_AStoppedTaskMayRunUntilALaterOneHasRunToItsEnd(t *testing.T) {
+func TestEndForgottenMessages_AStoppedTaskMayRunUntilALaterOneHasRunToItsEnd(t *testing.T) {
 	f := newFixture(t)
 	svc := f.start(t)
 	putBot(t, svc, "mira", "", "Game Lead")
@@ -301,14 +302,39 @@ func TestEndForgottenMessage_AStoppedTaskMayRunUntilALaterOneHasRunToItsEnd(t *t
 	environment(t, svc, "mira", "stopped")
 	require.NoError(t, records.Finish("stopped", agent.OutcomeStopped, "", time.Unix(0, 0)))
 
-	_, mayRun, err := svc.EndForgottenMessage("mira", "stopped")
+	_, mayRun, err := svc.EndForgottenMessages("mira", []string{"stopped"})
 	require.NoError(t, err)
 	assert.True(t, mayRun, "a stop is no proof that the run returned")
 
 	environment(t, svc, "mira", "later")
 	require.NoError(t, records.Finish("later", agent.OutcomeCompleted, "hi", time.Now()))
 
-	_, mayRun, err = svc.EndForgottenMessage("mira", "stopped")
+	_, mayRun, err = svc.EndForgottenMessages("mira", []string{"stopped"})
 	require.NoError(t, err)
 	assert.False(t, mayRun)
+}
+
+func TestEndForgottenMessages_EndsATaskInHandAndAPendingStopThenCompletes(t *testing.T) {
+	svc := newFixture(t).start(t)
+	putBot(t, svc, "mira", "", "Game Lead")
+	_, err := svc.GiveMessage("mira", "task-1", "hello", nil, nil)
+	require.NoError(t, err)
+	svc.SetHost(v1alpha1.HostRunning, "child-1", "")
+	environment(t, svc, "mira", "task-1")
+	require.NoError(t, svc.ReportTask("child-1", "mira", "t-1", hosting.Task{Summary: "hello", Message: "task-1"}))
+	stopping, err := svc.StopAfterCurrent("mira")
+	require.NoError(t, err)
+	require.True(t, stopping.Stopping)
+
+	_, mayRun, err := svc.EndForgottenMessages("mira", []string{"task-1"})
+
+	require.NoError(t, err)
+	assert.True(t, mayRun, "the adapter may run it still")
+	ended, err := svc.Message("mira", "task-1")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.MessageDone, ended.State)
+	held, err := svc.Object(v1alpha1.KindBot, "mira")
+	require.NoError(t, err)
+	assert.True(t, held.Stopped, "the person's stop stays theirs")
+	assert.False(t, held.Stopping)
 }

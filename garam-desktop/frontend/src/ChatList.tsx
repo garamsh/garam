@@ -11,7 +11,7 @@ import {
 } from "@garam/design/components/status-mark";
 import { UnreadDot } from "@garam/design/components/unread-dot";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { CHAT_NAME, type ChatManage } from "./chatManage";
 import { ChatWhose, type Whose } from "./ChatWhose";
@@ -85,6 +85,9 @@ export function ChatList({
   const [picked, setPicked] = useState<ReadonlySet<string>>();
   const [naming, setNaming] = useState<Participant>();
   const [removing, setRemoving] = useState<Participant[]>();
+  // The engine that keeps a record of a chat that went, kept while the
+  // rest are tried again.
+  const keptBy = useRef<string>(undefined);
   const [failure, setFailure] = useState<string>();
   // With nothing archived there is no archive to be in.
   const archive = inArchive && archived.length > 0;
@@ -319,6 +322,10 @@ export function ChatList({
           confirm={async () => {
             const came = await manage.remove(removing);
             stopPicking();
+            keptBy.current = came.keptBy || keptBy.current;
+            const note = keptBy.current
+              ? t("chat.deleteKept", { engine: keptBy.current })
+              : undefined;
             // Confirming again goes on with what did not go.
             if (came.left.length > 0) {
               setRemoving(came.left);
@@ -327,13 +334,15 @@ export function ChatList({
                   came.left.length > 1
                     ? t("chat.deleteSomeFailed", { count: came.left.length })
                     : t("chat.deleteFailed", { reason: came.failure ?? "" }),
+                note,
               };
             }
-            return came.keptBy
-              ? { note: t("chat.deleteKept", { engine: came.keptBy }) }
-              : undefined;
+            return note ? { note } : undefined;
           }}
-          close={() => setRemoving(undefined)}
+          close={() => {
+            keptBy.current = undefined;
+            setRemoving(undefined);
+          }}
         />
       )}
     </InColumn>

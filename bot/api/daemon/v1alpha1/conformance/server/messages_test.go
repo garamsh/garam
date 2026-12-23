@@ -49,16 +49,25 @@ func messagesForgotten(t *testing.T) {
 	got := give(t, bot, id, "hello")
 	require.Equal(t, http.StatusCreated, got.status, got.raw)
 
-	for _, which := range []string{id, id, unique("task")} {
-		forgotten := api(t, http.MethodDelete, messagePath(bot, which)+"/records", nil)
+	for _, ids := range [][]string{{id, unique("task")}, {id}} {
+		forgotten := forget(t, bot, ids...)
 		assert.Equal(t, http.StatusNoContent, forgotten.status, forgotten.raw)
 	}
+	none := forget(t, bot)
+	assert.Equal(t, http.StatusBadRequest, none.status, none.raw)
 	gone := api(t, http.MethodGet, messagePath(bot, id), nil)
 	assert.Equal(t, http.StatusNotFound, gone.status, gone.raw)
 	reused := give(t, bot, id, "again")
 	assert.Equal(t, v1alpha1.ErrMessageHeld, reused.code, reused.raw)
-	unknown := api(t, http.MethodDelete, messagePath(unique("msg"), id)+"/records", nil)
+	unknown := forget(t, unique("msg"), id)
 	assert.Equal(t, http.StatusNotFound, unknown.status, unknown.raw)
+}
+
+func forget(t *testing.T, bot string, ids ...string) answer {
+	t.Helper()
+	body, err := json.Marshal(v1alpha1.ForgetMessages{IDs: ids})
+	require.NoError(t, err)
+	return api(t, http.MethodPost, "/objects/Bot/"+bot+"/forget-messages", body)
 }
 
 func messagePath(bot, id string) string { return "/objects/Bot/" + bot + "/messages/" + id }

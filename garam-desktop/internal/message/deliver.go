@@ -14,8 +14,6 @@ import (
 // Deliver implements Service. One bot's failure does not hold up
 // another's task.
 func (s *service) Deliver(ctx context.Context) ([]Message, error) {
-	s.delivering.Lock()
-	defer s.delivering.Unlock()
 	heads, err := s.repository.Heads(ctx)
 	if err != nil {
 		return nil, err
@@ -23,7 +21,7 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 	var replies []Message
 	var failed []error
 	for _, task := range heads {
-		reply, err := s.step(ctx, task)
+		reply, err := s.stepHeld(ctx, task.Bot)
 		if reply != nil {
 			replies = append(replies, *reply)
 		}
@@ -37,6 +35,23 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 		failed = append(failed, waits(task, s.take(ctx, task)))
 	}
 	return replies, errors.Join(failed...)
+}
+
+// stepHeld steps the bot's head task, read with its delivery held, since
+// a chat deleted meanwhile takes its tasks with it.
+func (s *service) stepHeld(ctx context.Context, bot string) (*Message, error) {
+	release := s.hold(bot)
+	defer release()
+	heads, err := s.repository.Heads(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, task := range heads {
+		if task.Bot == bot {
+			return s.step(ctx, task)
+		}
+	}
+	return nil, nil
 }
 
 // waits drops the error of a daemon that cannot be asked now.

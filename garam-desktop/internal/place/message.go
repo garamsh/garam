@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -136,30 +137,38 @@ func (c *Client) TakeMessage(ctx context.Context, bot, id string) error {
 // VER-3).
 const forgetSince = "0.32.0"
 
-// ForgetMessage removes what the daemon and the Bot's workspaces keep of
-// the message id and its task, and answers the engine that keeps a
-// record the daemon cannot remove, empty where nothing is left. A task
-// that runs is ErrMessageNotDone.
-func (c *Client) ForgetMessage(ctx context.Context, bot, id string) (string, error) {
+// ForgetMessages removes what the daemon and the Bot's workspaces keep
+// of the messages ids and their tasks, and answers the engine that keeps
+// a record the daemon cannot remove, empty where nothing is left. One
+// request takes at most v1alpha1.MaxForgotten of them.
+func (c *Client) ForgetMessages(ctx context.Context, bot string, ids []string) (string, error) {
 	if err := c.requires(ctx, forgetSince); err != nil {
 		return "", err
 	}
-	path := objectPath(v1alpha1.KindBot, bot) + "/messages/" + url.PathEscape(id) + "/records"
-	a, err := send(ctx, http.MethodDelete, path, nil)
-	if err != nil {
-		return "", err
-	}
-	switch a.status {
-	case http.StatusNoContent:
-		return "", nil
-	case http.StatusOK:
-		var forgotten v1alpha1.MessageForgotten
-		if err := json.Unmarshal(a.body, &forgotten); err != nil {
-			return "", fmt.Errorf("read what was forgotten: %w", err)
+	path := objectPath(v1alpha1.KindBot, bot) + "/forget-messages"
+	kept := ""
+	for batch := range slices.Chunk(ids, v1alpha1.MaxForgotten) {
+		body, err := json.Marshal(v1alpha1.ForgetMessages{IDs: batch})
+		if err != nil {
+			return "", fmt.Errorf("write what to forget: %w", err)
 		}
-		return forgotten.KeptBy, nil
+		a, err := sendBody(ctx, http.MethodPost, path, nil, nil, body)
+		if err != nil {
+			return "", err
+		}
+		switch a.status {
+		case http.StatusNoContent:
+		case http.StatusOK:
+			var forgotten v1alpha1.MessageForgotten
+			if err := json.Unmarshal(a.body, &forgotten); err != nil {
+				return "", fmt.Errorf("read what was forgotten: %w", err)
+			}
+			kept = forgotten.KeptBy
+		default:
+			return "", a.failure(http.MethodPost, path)
+		}
 	}
-	return "", a.failure(http.MethodDelete, path)
+	return kept, nil
 }
 
 func (c *Client) message(ctx context.Context, method, bot, id string, body []byte, expect int) (answer, error) {

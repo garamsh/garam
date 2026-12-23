@@ -48,7 +48,7 @@ func (silentBots) Read(context.Context, string, string) (message.Result, error) 
 	return message.Result{}, message.ErrGone
 }
 func (silentBots) Take(context.Context, string, string) error { return nil }
-func (silentBots) Forget(context.Context, string, string) (string, error) {
+func (silentBots) Forget(context.Context, string, []string) (string, error) {
 	return "", nil
 }
 

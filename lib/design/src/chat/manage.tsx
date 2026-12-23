@@ -357,7 +357,8 @@ export function RenameChatDialog({
 export interface Deleted {
   // Why not everything went; confirming again goes on with the rest.
   failure?: string;
-  // What stayed although the chat is gone.
+  // What stayed although a chat is gone, said beside a failure too, for
+  // the chats that did go.
   note?: string;
 }
 
@@ -380,12 +381,14 @@ export function DeleteChatDialog({
 }) {
   const [working, setWorking] = useState(false);
   const [came, setCame] = useState<Deleted>();
-  const note = came?.note;
+  // With a failure the question stands, to be confirmed again.
+  const note = came?.failure ? undefined : came?.note;
   return (
     <AlertDialog open onOpenChange={(open) => !open && !working && close()}>
       <AlertDialogContent>
         <AlertDialogTitle>{words.title}</AlertDialogTitle>
         <AlertDialogDescription>{note ?? words.line}</AlertDialogDescription>
+        {came?.failure && came.note && <p className="text-sm">{came.note}</p>}
         {came?.failure && (
           <p role="alert" className="text-xs text-danger">
             {came.failure}
@@ -416,6 +419,31 @@ export function DeleteChatDialog({
               </Button>
             </>
           )}
+        </div>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Says what stayed of a chat deleted along with something else. */
+export function KeptDialog({
+  title,
+  note,
+  done,
+  close,
+}: {
+  title: string;
+  note: string;
+  done: string;
+  close: () => void;
+}) {
+  return (
+    <AlertDialog open onOpenChange={(open) => !open && close()}>
+      <AlertDialogContent>
+        <AlertDialogTitle>{title}</AlertDialogTitle>
+        <AlertDialogDescription>{note}</AlertDialogDescription>
+        <div className="flex justify-end">
+          <Button onClick={close}>{done}</Button>
         </div>
       </AlertDialogContent>
     </AlertDialog>

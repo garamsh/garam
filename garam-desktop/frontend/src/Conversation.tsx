@@ -260,7 +260,7 @@ export function Conversation({
       tasks={of}
       marks={marks}
       signInWaiting={signInWaiting}
-      again={sendAgain}
+      again={gone ? undefined : sendAgain}
       resent={resent.ids}
       above={(entry) => {
         const done = work.above.get(entry.id);

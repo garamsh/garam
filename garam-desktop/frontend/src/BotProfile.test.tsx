@@ -748,6 +748,15 @@ test("deletes the bot's chat with it unless unticked", async () => {
   expect(core.deleteBot).toHaveBeenCalledTimes(1);
 });
 
+test("says where the engine keeps a record of the chat deleted with the bot", async () => {
+  const core = fake(busy);
+  await openBot({ ...core, deleteChat: async () => ({ keptBy: "codex" }) });
+  await choose("Delete…");
+  await press("Delete reviewer");
+
+  await screen.findByText(/codex still keeps its record/);
+});
+
 test("archives the chat of a deleted bot where it is kept", async () => {
   const core = fake(busy);
   const deleteChat = vi.fn(async () => ({ keptBy: "" }));

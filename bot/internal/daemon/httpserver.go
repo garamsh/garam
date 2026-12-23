@@ -54,7 +54,7 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: h.getMessage, http.MethodPut: h.putMessage, http.MethodDelete: h.deleteMessage,
 	})
-	route(p+"/objects/Bot/{name}/messages/{id}/records", map[string]http.HandlerFunc{http.MethodDelete: h.forgetMessage})
+	route(p+"/objects/Bot/{name}/forget-messages", map[string]http.HandlerFunc{http.MethodPost: h.forgetMessages})
 	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.editMemory)})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.forgetMemory)})
@@ -452,11 +452,21 @@ func (h *handler) deleteMessage(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// forgetMessage removes what the daemon and the Bot's workspaces keep of a message and its task
-// (MSG-13). The message is ended first, so that no task of it begins while its records go.
-func (h *handler) forgetMessage(w http.ResponseWriter, r *http.Request) {
-	name, id := r.PathValue("name"), r.PathValue("id")
-	runs, mayRun, err := h.svc.EndForgottenMessage(name, id)
+// forgetMessages removes what the daemon and the Bot's workspaces keep of messages and their tasks
+// (MSG-13). The messages are ended first, so that no task of one begins while their records go, and
+// the records of all go in one pass over the Bot's folders.
+func (h *handler) forgetMessages(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	var request v1alpha1.ForgetMessages
+	if err := decode(r, &request); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if len(request.IDs) == 0 || len(request.IDs) > v1alpha1.MaxForgotten {
+		h.fail(w, r, fmt.Errorf("%w: ids takes 1 to %d message identifiers", ErrInvalidRequest, v1alpha1.MaxForgotten))
+		return
+	}
+	runs, mayRun, err := h.svc.EndForgottenMessages(name, request.IDs)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -471,10 +481,12 @@ func (h *handler) forgetMessage(w http.ResponseWriter, r *http.Request) {
 			h.fail(w, r, err)
 			return
 		}
-		// A message taken before is held no longer, and is so already.
-		if err := h.svc.TakeMessage(name, id); err != nil && !errors.Is(err, ErrNotFound) {
-			h.fail(w, r, err)
-			return
+		for _, id := range request.IDs {
+			// A message never given, or taken before, is held no longer.
+			if err := h.svc.TakeMessage(name, id); err != nil && !errors.Is(err, ErrNotFound) {
+				h.fail(w, r, err)
+				return
+			}
 		}
 	}
 	if kept != "" {

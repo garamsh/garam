@@ -197,6 +197,28 @@ test("says where an engine keeps its record of a deleted chat", async () => {
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 });
 
+test("keeps saying an engine's record stays while some chats did not go", async () => {
+  const deleteChat = vi
+    .fn()
+    .mockResolvedValueOnce({ keptBy: "codex" })
+    .mockRejectedValueOnce(new Error("the daemon does not answer"))
+    .mockResolvedValue({ keptBy: "" });
+  show({ deleteChat }, [chatWith("ada"), chatWith("bo")]);
+
+  await menuOf("Ada", "Select");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Bo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  const dialog = await screen.findByRole("alertdialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+  await within(dialog).findByRole("alert");
+  within(dialog).getByText(/codex still keeps its record/);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+  await within(dialog).findByRole("button", { name: "OK" });
+  within(dialog).getByText(/codex still keeps its record/);
+});
+
 test("reads a deleted bot's chat and offers nothing to write it with", async () => {
   show({}, [chatWith("bo")], ["ada"]);
 

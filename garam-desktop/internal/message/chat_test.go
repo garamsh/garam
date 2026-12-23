@@ -64,6 +64,25 @@ func TestDeleteChat_AForgetThatFailsKeepsTheWordsAndGivesNoMoreTasks(t *testing.
 	assert.Empty(t, h.said(t))
 }
 
+func TestDeleteChat_HoldsNoDeliveryToABotOutsideTheChat(t *testing.T) {
+	h := team(t)
+	h.send(t, "one")
+	var other message.Message
+	h.forgetting = func() {
+		h.forgetting = nil
+		var err error
+		other, err = h.ask(t, "noor", "meanwhile")
+		require.NoError(t, err)
+		h.deliver(t)
+	}
+
+	_, err := h.DeleteChat(t.Context(), "mira")
+
+	require.NoError(t, err)
+	_, given := h.inputs.Load(other.ID)
+	assert.True(t, given)
+}
+
 func TestSetChat_NamesAndArchivesAChatWhichAMessageTakesOutOfTheArchive(t *testing.T) {
 	h := newHub(t)
 	h.send(t, "one")

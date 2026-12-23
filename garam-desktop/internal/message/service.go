@@ -146,9 +146,10 @@ type service struct {
 	deciding sync.Mutex
 	// answering holds the answer to an ask, which may send a message.
 	answering sync.Mutex
-	// delivering holds from a task's read to what was done with it, so
-	// that a chat is not deleted while a task of it is being given.
-	delivering sync.Mutex
+	// delivering holds, for each bot, from a task's read to what was
+	// done with it, so that a chat is not deleted while a task of it is
+	// being given: a bot's id to its *sync.Mutex.
+	delivering sync.Map
 
 	repository   Repository
 	participants Participants

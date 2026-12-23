@@ -9,7 +9,7 @@ A person deletes a chat with a Bot of their PC, and the words are to be gone ([g
 
 ## Decision
 
-Interface 12 removes a message's records (MSG-13), one message at a time. The daemon ends a waiting message, then has the workspace provider remove its task's folders, branch and the records Claude Code and Codex keep by the working folder and session, following no link out, and only then takes the message. It needs no running workspace.
+Interface 12 removes the records of one Bot's messages (MSG-13), all those of a chat in one request, so that the Bot's folders are walked once. The daemon ends the waiting messages, then has the workspace provider remove its task's folders, branch and the records Claude Code and Codex keep by the working folder and session, following no link out, and only then takes the message. It needs no running workspace.
 
 A stop of a task is no proof that the adapter's run of it has returned: a Bot's stop cancels the activity, and the adapter keeps a run until its harness returns. So where a task began and neither ran to its end nor has a later task run to its end after it, the daemon stops the Bot's workspaces and sees them stopped before it removes anything, and fails where it cannot, or where the Bot works on another task. A message whose task ended is refused at the last call before a task starts (interface 9's ENV-4), so that a host still holding it starts none.
 
@@ -19,7 +19,7 @@ Where the Bot's engine keeps a record in a store of its own, the daemon removes 
 
 - A forget that fails leaves the message held, and asking again removes what is left.
 - The layout of each engine's records is the daemon's to follow, and a new release of an engine may write one it misses.
-- A task that is in hand is not stopped by it: the client stops the Bot first.
+- A task that is in hand ends with it, without the Bot being stopped: a person's pending stop stays theirs, and a client that dies leaves no Bot stopped.
 - Forgetting a message whose run may remain stops the Bot's workspaces, ending what else runs in them.
 - What the Bot wrote in its memory or elsewhere in its workspace stays.
 - opencode's and antigravity's records stay.

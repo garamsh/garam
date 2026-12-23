@@ -165,62 +165,75 @@ func (s *service) TakeMessage(name, id string) error {
 	return nil
 }
 
-// EndForgottenMessage ends the message of the Bot name whose records are to be removed, so that no
-// task of it begins, and answers the identifiers its tasks may have run under, none where the Bot was
-// never given it, and whether the adapter may run one still (MSG-13). One whose task is in hand is
-// refused, and so is one the adapter may run still while the Bot works on another task, which ending
-// that run would cut.
-func (s *service) EndForgottenMessage(name, id string) (runs []string, mayRun bool, err error) {
+// EndForgottenMessages ends the messages of the Bot name whose records are to be removed, so that no
+// task of one begins, and answers the identifiers their tasks may have run under, none where the Bot
+// was given none of them, and whether the adapter may run one still (MSG-13). A task of one in hand is
+// ended with it, and a pending stop then completes as at any task's end. Where the adapter may run one
+// still while the Bot works on a task that is none of them, which ending that run would cut, they are
+// refused and none is ended.
+func (s *service) EndForgottenMessages(name string, ids []string) (runs []string, mayRun bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	records, err := s.recordsLocked(name)
 	if err != nil {
 		return nil, false, err
 	}
-	if !bot.ValidTaskID(id) {
-		return nil, false, fmt.Errorf("%w: %q is not a message identifier", ErrInvalidRequest, id)
-	}
-	record, err := records.Get(id)
-	if errors.Is(err, bot.ErrNoMessage) {
-		return nil, false, nil
-	}
-	if err != nil {
-		return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+	for _, id := range ids {
+		if !bot.ValidTaskID(id) {
+			return nil, false, fmt.Errorf("%w: %q is not a message identifier", ErrInvalidRequest, id)
+		}
 	}
 	a := s.activity[name]
-	// A Bot on no engine account has no task the guard holds back.
-	account, onAccount := s.ranOn[name]
-	if record.Outcome == "" && a.message() == id && (!onAccount || account.letRun) {
-		stopped, _, err := records.CutShort(id)
+	held := make([]bot.MessageRecord, 0, len(ids))
+	inHand := false
+	for _, id := range ids {
+		record, err := records.Get(id)
+		if errors.Is(err, bot.ErrNoMessage) {
+			continue
+		}
 		if err != nil {
 			return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
 		}
-		if !stopped {
-			return nil, false, fmt.Errorf("%w: %s", ErrMessageNotDone, id)
+		held = append(held, record)
+		if record.Outcome == "" && a.message() == id {
+			inHand, mayRun = true, true
 		}
-	}
-	// A task stopped is no proof that the adapter's run of it has returned.
-	if record.StartedAt != nil && (record.Outcome == "" || record.Outcome == agent.OutcomeStopped) {
+		// A task stopped is no proof that the adapter's run of it has returned.
+		if record.StartedAt == nil || record.Outcome != "" && record.Outcome != agent.OutcomeStopped {
+			continue
+		}
 		returned := false
 		if record.DoneAt != nil {
 			if returned, err = records.RanAfter(*record.DoneAt); err != nil {
 				return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
 			}
 		}
-		mayRun = !returned
+		mayRun = mayRun || !returned
 	}
-	if mayRun && a.busy() && a.message() != id {
-		return nil, false, fmt.Errorf("%w: %s works on another task, so the task of %s cannot be ended yet", ErrNotKept, name, id)
+	if mayRun && a.busy() && !inHand {
+		return nil, false, fmt.Errorf("%w: %s works on another task, so a task that may run still cannot be ended yet", ErrNotKept, name)
 	}
-	// The host may set the message aside after its records were last removed.
-	if err := bot.DropMessage(filepath.Join(InboxDir(s.opts.StateDir), name), id); err != nil {
-		return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
-	}
-	runs = records.RunsOf(id)
-	if record.Outcome == "" {
-		if err := records.Finish(id, agent.OutcomeStopped, "", s.clock()); err != nil {
+	for _, record := range held {
+		// The host may set a message aside after its records were last removed.
+		if err := bot.DropMessage(filepath.Join(InboxDir(s.opts.StateDir), name), record.ID); err != nil {
 			return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
 		}
+		runs = append(runs, records.RunsOf(record.ID)...)
+		if record.Outcome == "" {
+			if err := records.Finish(record.ID, agent.OutcomeStopped, "", s.clock()); err != nil {
+				return nil, false, fmt.Errorf("%w: %v", ErrNotKept, err)
+			}
+		}
+	}
+	if inHand {
+		a.cancel(s.clock())
+		delete(s.ranOn, name)
+		if s.stops[name] == stopPending {
+			s.completeStopLocked(name)
+		} else {
+			s.writeStatus(s.objects[v1alpha1.KindBot+"/"+name])
+		}
+		s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
 	}
 	return runs, mayRun, nil
 }

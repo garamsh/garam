@@ -1677,3 +1677,45 @@ test("files sent into a drawer have the pages read once, after the last", async 
   await waitFor(() => expect(list.mock.calls.length).toBe(before + 1));
   expect(started).toHaveLength(3);
 });
+
+test("a page is saved as its parent's template and another page there starts from it", async () => {
+  const space = fakeCowork([
+    coworkNode("Notes"),
+    coworkNode("Notes/Monday", NodeType.NodePage, { body: "Agenda" }),
+    coworkNode("Notes/Tuesday"),
+  ]);
+  const open = show(space, "You", "");
+  open({ id: "n-Notes/Monday" });
+  await screen.findByText("Agenda");
+  await more();
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: /Save as template/ }),
+  );
+  expect(await screen.findByText("Saved as a template")).toBeTruthy();
+  expect((await space.pages.get("n-Notes")).sheet.template).toContain("Agenda");
+
+  open({ id: "n-Notes/Tuesday" });
+  // A page's own come after the four built-ins, behind the list's "more".
+  const list = (await screen.findByText("Weekly report")).closest("ul")!;
+  fireEvent.click(within(list).getByRole("button", { name: "More" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Template of Notes" }),
+  );
+  await waitFor(async () =>
+    expect((await space.pages.get("n-Notes/Tuesday")).body).toContain("Agenda"),
+  );
+  expect(screen.queryByText("Saved as a template")).toBeNull();
+});
+
+test("a page with none above it is not offered to be saved as a template", async () => {
+  const space = fakeCowork([
+    coworkNode("Plan", NodeType.NodePage, { body: "Agenda" }),
+  ]);
+  show(space)({ id: "n-Plan" });
+  await screen.findByText("Agenda");
+  await more();
+  await screen.findByRole("menuitem", { name: /Duplicate/ });
+  expect(
+    screen.queryByRole("menuitem", { name: /Save as template/ }),
+  ).toBeNull();
+});

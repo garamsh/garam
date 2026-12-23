@@ -1085,7 +1085,9 @@ function InboxOf({
   if (empty)
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="w-full max-w-80 px-2 min-[1100px]:max-w-105">{heading}</div>
+        <div className="w-full max-w-80 px-2 min-[1100px]:max-w-105">
+          {heading}
+        </div>
         <InboxEmpty line={t("inbox.empty")} />
         {otherBoxes}
       </div>

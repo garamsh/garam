@@ -48,7 +48,7 @@ type daemonConfig struct {
 	// which the person signs in to (ADR 0077); it needs no userLoginDir.
 	claudeAccountsDir string
 	// The folder of the engine accounts' login folders, below the state folder, which turns the place to
-	// them (bot ADR 0109). No flag sets it: the place's sign-in does not run in them yet.
+	// them (bot ADR 0109). No flag sets it (loginFolders).
 	loginsDir string
 	// The folder of the PC's egress gateway, which the desktop app runs (bot ADR 0096 decision 5);
 	// at a PC, empty is egresssocket.DefaultDir().
@@ -315,7 +315,7 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 // made, so that a client never reaches a socket whose place is not read yet. It returns once the host
 // child has ended too.
 func runDaemon(ctx context.Context, cfg daemonConfig) error {
-	cfg = personsOwn(cfg, os.Getuid())
+	cfg = loginFolders(personsOwn(cfg, os.Getuid()))
 	on, err := developerModeFromFile(cfg.developerModeFile)
 	if err != nil {
 		return err

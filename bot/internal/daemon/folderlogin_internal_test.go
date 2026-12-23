@@ -598,6 +598,8 @@ func TestFolderLogin_NoBotRunsOnAnEngineThatTakesNoLoginFolder_LOGIN2(t *testing
 			require.NoError(t, err)
 			loginState(t, s, state)
 			require.Equal(t, why.Error(), checked(t, g, "ada"))
+			reason, message := conditionOf(t, s, "ada")
+			assert.Equal(t, []string{reasonAuthExhausted, why.Error()}, []string{reason, message}, "the Bot says what it waits for")
 			now := g.opts.Now()
 			g.opts.Now = func() time.Time { return now.Add(guardDoubts + time.Hour) }
 			assert.Equal(t, why.Error(), checked(t, g, "ada"))

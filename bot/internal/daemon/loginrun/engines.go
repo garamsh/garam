@@ -21,8 +21,9 @@ import (
 )
 
 const (
-	// ownerTimeout bounds one question of whose a login is.
-	ownerTimeout = 40 * time.Second
+	// ownerTimeout bounds one question of whose a login is. It leaves claudeOwnerScript all it waits for: a
+	// question that is cut short may lose the login it renews.
+	ownerTimeout = 150 * time.Second
 	// codeTimeout is how long an engine may take to take a pasted code and the place to put the login
 	// in its place. Claude Code asks again for a code it does not take, and does not end.
 	codeTimeout = 90 * time.Second
@@ -193,10 +194,16 @@ var claudeRefused = regexp.MustCompile(`Failed to fetch oauth profile from OAuth
 
 // claudeOwnerScript has Claude Code, $0, say whose login it holds. `auth status` (2.1.354) asks its
 // provider and answers without waiting for it: it names the owner only where a session in the same
-// configuration folder was told before, and the folder of an engine command is new. So where it names
-// none, a session that is sent no message, and so asks no model, is kept open beside it, and `auth status`
-// is asked again until it names the owner or the provider refused the login. Asked first, it renews a login
-// whose access token ended, so that the session finds nothing to renew.
+// configuration folder was told before, and the folder of an engine command is new. So a session that is
+// sent no message, and so asks no model, is kept open beside it, and `auth status` is asked until it names
+// the owner or the provider refused the login.
+//
+// The session renews a login whose access token ends within minutes, and `auth status` is asked once it
+// has: that one gives a renewal of its own up after some eight seconds, and loses the login the provider
+// renewed meanwhile, as a session does two seconds after it is ended. A session that renews holds
+// .oauth_refresh.lock before it answers what it is sent first, gives up after half a minute, and dates the
+// lock anew every five seconds: one that was not dated for twelve, or is dated ahead, was left behind.
+// The answer is written before the last wait, which changes nothing of it.
 const claudeOwnerScript = `
 trap 'cat /tmp/log >&2' EXIT
 status() { answer=$("$0" --debug-file /tmp/log auth status --json); }
@@ -204,28 +211,36 @@ unnamed() {
 	case $answer in *'"loggedIn": true'*'"email": null'*) ;; *) return 1 ;; esac
 	! grep -qs 'Failed to fetch oauth profile from OAuth token: .*status code 401\|OAuth refresh failed (expected): .*status code 40[01]' /tmp/log
 }
+within() { until=$(($(date +%s) + $1)); }
+early() { [ $(date +%s) -lt $until ]; }
+renewing() {
+	dated=$(stat -c %Y "$CLAUDE_SECURESTORAGE_CONFIG_DIR/.oauth_refresh.lock" 2>/dev/null) || return 1
+	age=$(($(date +%s) - dated))
+	[ $age -ge -2 ] && [ $age -lt 12 ]
+}
+renewed() {
+	within 45
+	while renewing && early; do sleep 0.1; done
+}
+mkfifo /tmp/ask || exit
+"$0" --debug-file /tmp/log -p --input-format stream-json --output-format stream-json --verbose \
+	--strict-mcp-config --tools "" --no-session-persistence </tmp/ask >/tmp/said 2>&1 &
+exec 3>/tmp/ask
+echo '{"type":"control_request","request_id":"1","request":{"subtype":"initialize"}}' >&3
+within 15
+while ! grep -qs '"control_response"' /tmp/said && early && kill -0 $! 2>/dev/null; do sleep 0.1; done
+renewed
 status
-if unnamed && mkfifo /tmp/ask; then
-	"$0" --debug-file /tmp/log -p --input-format stream-json --output-format stream-json --verbose \
-		--strict-mcp-config --tools "" --no-session-persistence </tmp/ask >/dev/null 2>&1 &
-	exec 3>/tmp/ask
-	echo '{"type":"control_request","request_id":"1","request":{"subtype":"initialize"}}' >&3
-	tries=0
-	while unnamed && [ $tries -lt 20 ] && kill -0 $! 2>/dev/null; do
-		tries=$((tries + 1))
-		sleep 0.5
-		status
-	done
-	# Ended while it renews the login, it waits two seconds and loses the renewed one. It holds this lock then.
-	tries=0
-	while [ $tries -lt 200 ] && [ -e "$CLAUDE_SECURESTORAGE_CONFIG_DIR/.oauth_refresh.lock" ]; do
-		tries=$((tries + 1))
-		sleep 0.1
-	done
-	exec 3>&-
-	wait $!
-fi
+within 15
+while unnamed && early && kill -0 $! 2>/dev/null; do
+	sleep 0.5
+	status
+done
 printf '%s' "$answer"
+renewed
+exec 3>&-
+wait $!
+exit 0
 `
 
 // errUnnamed is an answer of Claude Code that names no owner and no refusal.
@@ -242,14 +257,21 @@ func (e *Engines) claudeOwner(ctx context.Context, account string) (string, erro
 
 // claudeAnswer reads `claude auth status`, which run runs. It says the same of a login its provider refused as where it
 // could not reach the provider, signed in with no email or organization, so its debug log is asked
-// which it was. A log that says neither is no answer.
+// which it was. A log that says neither is no answer. An answer that names the owner is one however run ends.
 func claudeAnswer(run func(stdout, stderr io.Writer) error) (string, error) {
 	log := &hostworkspace.Bounded{Left: maxAnswer}
-	status, err := askStatus(func(stdout io.Writer) error { return run(stdout, log) })
-	if err != nil {
-		return "", err
-	}
+	var ended error
+	status, err := askStatus(func(stdout io.Writer) error {
+		ended = run(stdout, log)
+		return nil
+	})
+	named := err == nil && *status.LoggedIn && status.AuthMethod == "claude.ai" && status.Email != "" && status.OrgID != ""
 	switch {
+	case ended != nil && !named:
+		// What it wrote may be a part of what it had to say.
+		return "", ended
+	case err != nil:
+		return "", err
 	case !*status.LoggedIn || status.AuthMethod != "claude.ai":
 		return "", daemon.ErrSignedOut
 	case (status.Email == "" || status.OrgID == "") && claudeRefused.Match(log.Bytes()):

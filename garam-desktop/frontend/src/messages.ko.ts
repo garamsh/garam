@@ -105,6 +105,9 @@ export const ko: Record<Word, string> = {
   "transcript.noKey": "이 봇에게 준 키가 없어 기다리고 있어요",
   "transcript.engineUnanswered": "AI가 답하지 않아 다시 확인하고 있어요",
   "claude.invalid": "코드가 한 줄이 아닙니다. 확인한 뒤 다시 시도하세요.",
+  "newBot.accountLogin":
+    "이 봇은 이 PC의 {engine} 계정으로 일합니다. 아직 로그인하지 않았다면 설정의 AI 계정에서 로그인하세요.",
+  "newBot.openAccounts": "AI 계정 열기",
   "newBot.engineLogin":
     "이 봇은 직접 쓰실 때와 같은 이 PC의 {engine} 로그인을 씁니다. 아직 로그인하지 않았다면 이 PC에서 “{command}”를 실행하세요.",
   "settings.notifications": "알림",

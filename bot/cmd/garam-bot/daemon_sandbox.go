@@ -169,6 +169,21 @@ func loginless(cfg daemonConfig) string {
 	return "no Claude login is found in the person's home, and none is named by --user-login-dir or --claude-accounts-dir: a Bot on the person's own login is refused its session until the daemon starts with one"
 }
 
+// loginFolders names the place's login folders (bot ADR 0109), logins/ in its state folder, at a PC whose
+// login has an owner to sign in: the person's own service (personsOwn), and one that shares its socket
+// where its flags name what an earlier daemon ran the Bots on. Such a place that names nothing ran no Bot
+// on a login, and goes on so. Only the host sandbox runs a Bot on them.
+func loginFolders(cfg daemonConfig) daemonConfig {
+	shared := cfg.socketGroup >= 0 || cfg.admitDir != ""
+	named := cfg.userLoginDir != "" || cfg.claudeAccountsDir != ""
+	if cfg.options.Kind != v1alpha1.PlacePC || cfg.sandbox.off || len(cfg.loginUIDs) == 0 || shared && !named || !filepath.IsAbs(cfg.options.StateDir) {
+		return cfg
+	}
+	cfg.loginsDir = filepath.Join(cfg.options.StateDir, "logins")
+
+	return cfg
+}
+
 // personsOwn fills in what the person's own service leaves unnamed (ADR 0100): a PC's daemon whose
 // socket is its own account's alone. That account is the place owner's, the only one the socket
 // admits, and its Bots run on the person's own Claude login and with their own claude command, as

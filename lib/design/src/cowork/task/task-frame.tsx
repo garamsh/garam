@@ -8,12 +8,15 @@ const FRAME = "flex flex-col gap-3 rounded-card border border-edge px-5 py-4.5";
 
 function Head({
   stage,
+  mark,
   title,
   state,
   heading: Title = "span",
   headingRef,
 }: {
   stage?: Stage;
+  // Drawn in place of the stage's icon.
+  mark?: ReactNode;
   title: string;
   state?: string;
   heading?: "h2" | "span";
@@ -21,7 +24,7 @@ function Head({
 }) {
   return (
     <span className="flex w-full items-center gap-2.25">
-      {stage && <StageIcon stage={stage} />}
+      {mark ?? (stage && <StageIcon stage={stage} />)}
       <Title
         ref={headingRef}
         tabIndex={headingRef ? -1 : undefined}
@@ -41,12 +44,14 @@ function Head({
 // A task as a card: its stage, title and state over what it asks.
 export function TaskFrame({
   stage,
+  mark,
   title,
   state,
   headingRef,
   children,
 }: {
   stage: Stage;
+  mark?: ReactNode;
   title: string;
   state: string;
   // Where the title takes the focus.
@@ -57,6 +62,7 @@ export function TaskFrame({
     <div className={`${FRAME} max-w-140 min-w-0 bg-transparent`}>
       <Head
         stage={stage}
+        mark={mark}
         title={title}
         state={state}
         heading="h2"

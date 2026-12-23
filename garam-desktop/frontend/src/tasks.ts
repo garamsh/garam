@@ -33,6 +33,9 @@ export interface TaskCalls {
     page: string,
     draft: document.TaskMoveDraft,
   ) => Promise<document.Task>;
+  // Puts the task off for the person until a time, and takes that back.
+  defer: (space: string, page: string, until: string) => Promise<void>;
+  resume: (space: string, page: string) => Promise<void>;
   answer: (
     space: string,
     page: string,
@@ -124,6 +127,8 @@ export const taskCalls: TaskCalls = {
     CoworkTaskService.Questions(space, page).then((all) => all ?? []),
   create: (space, draft) => CoworkTaskService.Create(space, draft),
   move: (space, page, draft) => CoworkTaskService.Move(space, page, draft),
+  defer: (space, page, until) => CoworkTaskService.Defer(space, page, until),
+  resume: (space, page) => CoworkTaskService.Resume(space, page),
   answer: (space, page, question, draft) =>
     CoworkTaskService.Answer(space, page, question, draft),
   withdraw: (space, page, question) =>

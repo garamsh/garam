@@ -28,4 +28,6 @@ type TeamDirectory interface {
 	AddTeamMember(ctx context.Context, org, team, member string) error
 	// RemoveTeamMember removes the member or bot from team.
 	RemoveTeamMember(ctx context.Context, org, team, member string) error
+	// MailTeam writes body to team at its address, as the person.
+	MailTeam(ctx context.Context, org, team, body string) error
 }

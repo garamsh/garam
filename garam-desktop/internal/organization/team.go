@@ -11,6 +11,11 @@ type Team struct {
 	// Parent is the GRN of the team it stands directly under, empty at
 	// the top and where the account may not read that team.
 	Parent string `json:"parent"`
+	// About is what the team does, in one line.
+	About string `json:"about"`
+	// Contact is the address of who receives the team's mail, empty
+	// where it names nobody and where the account may not change it.
+	Contact string `json:"contact"`
 }
 
 // TeamBot is a bot of an organization, as a team may hold it: one it
@@ -28,4 +33,6 @@ type Presence struct {
 	Who string `json:"who"`
 	// Status is online, away or offline.
 	Status string `json:"status"`
+	// Doing is the title of the page a bot is working on.
+	Doing string `json:"doing"`
 }

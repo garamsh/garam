@@ -92,10 +92,10 @@ const heading = (name: string) =>
 // screen asks for a name alone (ADR-0364, S10·1).
 async function card() {
   await heading("Name your first bot");
+  // The first screen is Bots' own, so the list is reached from another.
+  toMenu("Inbox");
   toMenu("My bots");
-  fireEvent.click(
-    (await screen.findAllByRole("button", { name: "New bot" }))[0],
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "New bot" }));
   await heading("New bot");
 }
 const layers = (within_: Element) =>
@@ -538,7 +538,7 @@ test("makes a later bot with the same card, from Bots", async () => {
   expect(screen.getByRole("button", { name: "Create bot" })).toBeDefined();
 
   click("Cancel");
-  await heading("No bots on this PC yet");
+  await screen.findByText("No bots on this PC yet");
 });
 
 test("draws a bot's saved look in the chats and saves a new one", async () => {
@@ -590,9 +590,9 @@ test("draws a bot's saved look in the chats and saves a new one", async () => {
 
   toMenu("My bots");
   fireEvent.click(
-    await within(
-      await screen.findByRole("navigation", { name: "My bots" }),
-    ).findByRole("button", { name: /^loa/ }),
+    await within(await screen.findByRole("table")).findByRole("button", {
+      name: /^Loa/,
+    }),
   );
   fireEvent.click(screen.getByRole("button", { name: "Instructions" }));
   fireEvent.click(await screen.findByRole("button", { name: "Change look" }));

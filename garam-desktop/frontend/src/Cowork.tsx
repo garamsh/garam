@@ -219,6 +219,7 @@ export type CoworkOpening =
         | "trash"
         | "page"
         | "top"
+        | "drawer"
         | NodeType.NodeChatRoom
         | NodeType.NodeSchedule
         | NodeType.NodeCanvas;
@@ -469,6 +470,8 @@ function SpaceCowork({
         return void newPage(current);
       case "top":
         return void newPage(null);
+      case "drawer":
+        return void newDrawer();
       default:
         setAdding({ type: opening.ask });
     }
@@ -733,7 +736,7 @@ function SpaceCowork({
         <nav
           ref={treeScroll}
           aria-label={title}
-          className="-ml-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-1"
+          className="-ml-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
         >
           {pinned.length > 0 && (
             <section aria-label={t("cowork.pinned")}>
@@ -771,7 +774,6 @@ function SpaceCowork({
             iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
             onMove={(to) => moveAndSay(to.id, to.parent, to.before)}
             onTrash={(id) => void trashFromTree(id)}
-            onNewDrawer={drawers ? () => void newDrawer() : undefined}
             onDrawer={
               drawers
                 ? (id, on) =>
@@ -875,7 +877,9 @@ function SpaceCowork({
           </div>
         ) : (
           <div className="flex flex-col gap-6 px-9 py-8">
-            <h1 className="min-w-0 truncate screen-title">{title}</h1>
+            <h1 className="min-w-0 truncate screen-title">
+              {space === "" ? title : t("menu.cowork")}
+            </h1>
             {mySchedule.data && myTodos.data && (
               <AgendaCards
                 agenda={{ schedule: mySchedule.data, todos: myTodos.data }}

@@ -21,6 +21,8 @@ import {
   SettingsIcon,
   Trash2Icon,
   ArchiveIcon,
+  BotIcon,
+  StoreIcon,
   UserIcon,
   ZapIcon,
 } from "lucide-react";
@@ -59,6 +61,7 @@ import { Teams, type TeamsPart } from "./Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
 import { RowsLoading } from "./Loading";
 import { message } from "./message";
+import { useNames } from "./names";
 import { type Participant, Kind } from "./hub";
 import { HubAvatar, LooksContext } from "./HubAvatar";
 import { MEMORY, NodeType, TRASH } from "./coworkCore";
@@ -171,6 +174,7 @@ export function App({ core }: { core: Core }) {
 function Screens({ core }: { core: Core }) {
   const { refresh: refreshLanguage, forget: forgetLanguage } = useLanguage();
   const t = useT();
+  const botNames = useNames(core);
   const { listBots, participants } = core;
   // Absent until the first reads say which screen to open on.
   const [view, setViewState] = useState<View>();
@@ -637,6 +641,12 @@ function Screens({ core }: { core: Core }) {
   // A task's page is read in its space's Cowork.
   const openCowork = (space: string, page: string, comment?: string) =>
     enter(coworkOf(space), { drill: true, opening: { id: page, comment } });
+  // The organization's bots, where one of them is offered to it: a list
+  // under Teams, which no menu row opens.
+  const openOrgBots = () => {
+    enter(screenOf("teams", orgId));
+    chooseTeamsPart("bots");
+  };
   // Ctrl+K lists the screens and what they can do.
   const [commandsOpen, setCommandsOpen] = useState(false);
   // How the open Cowork page shows its pages another way.
@@ -748,7 +758,7 @@ function Screens({ core }: { core: Core }) {
     })),
     ...(state.read?.bots ?? []).map((bot): Command => ({
       key: `bot:${bot.name}`,
-      label: bot.name,
+      label: botNames(bot.name),
       group: "bots",
       icon: <HubAvatar id={bot.name} size={18} />,
       where: t("menu.mybots"),
@@ -802,6 +812,24 @@ function Screens({ core }: { core: Core }) {
         run: () => enter(screenOf(menu, orgId)),
       };
     }),
+    ...(org
+      ? [
+          {
+            key: "org:bots",
+            label: t("orgBots.command"),
+            group: "go" as const,
+            icon: <BotIcon />,
+            run: openOrgBots,
+          },
+        ]
+      : []),
+    {
+      key: "go:store",
+      label: t("menu.store"),
+      group: "go",
+      icon: <StoreIcon />,
+      run: () => enter(screenOf("store")),
+    },
     ...(
       [
         ["home", "cowork.home", <HouseIcon />],
@@ -860,11 +888,11 @@ function Screens({ core }: { core: Core }) {
                       shown === "cowork" ||
                       shown === "documents") &&
                       !signingIn) ||
-                    // My bots fills the room once it has a bot to show.
+                    // My bots fills the room once its bots are read.
                     (shown === "bots" &&
                       !signingIn &&
                       !state.blocked &&
-                      !!state.read?.bots.length)
+                      !!state.read)
                   }
                   wide={
                     (shown === "home" ||
@@ -924,10 +952,6 @@ function Screens({ core }: { core: Core }) {
                       yoursPartial={yoursPartial}
                       unread={unread}
                       search={() => setCommandsOpen(true)}
-                      store={
-                        signedIn ? () => enter(screenOf("store")) : undefined
-                      }
-                      storeCurrent={active === "store"}
                       settings={() => enter(screenOf("settings"))}
                       settingsCurrent={active === "settings"}
                       account={
@@ -945,6 +969,7 @@ function Screens({ core }: { core: Core }) {
                                 person={person}
                                 signIn={() => setSigningIn(true)}
                                 signOut={signOut}
+                                store={() => enter(screenOf("store"))}
                               />
                             )}
                         </>
@@ -992,6 +1017,11 @@ function Screens({ core }: { core: Core }) {
                                 className="w-auto"
                               >
                                 <DropdownMenuItem
+                                  onSelect={() => askCowork("drawer")}
+                                >
+                                  {t("cowork.ui.newDrawer")}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
                                   onSelect={() => askCowork("home")}
                                 >
                                   {t("cowork.home")}
@@ -1016,26 +1046,14 @@ function Screens({ core }: { core: Core }) {
                             <PencilIcon aria-hidden />
                           </Button>
                         ) : (
-                          (active === "bots" ||
-                            (active === "teams" && teamsPart === "bots")) && (
+                          active === "teams" &&
+                          teamsPart === "bots" && (
                             <Button
                               variant="ghost"
                               size="icon-xs"
-                              aria-label={t(
-                                active === "teams"
-                                  ? "orgBots.offer"
-                                  : "chat.newBot",
-                              )}
-                              title={t(
-                                active === "teams"
-                                  ? "orgBots.offer"
-                                  : "chat.newBot",
-                              )}
-                              onClick={
-                                active === "teams"
-                                  ? () => setOffering(true)
-                                  : newBot
-                              }
+                              aria-label={t("orgBots.offer")}
+                              title={t("orgBots.offer")}
+                              onClick={() => setOffering(true)}
                             >
                               <PlusIcon aria-hidden />
                             </Button>
@@ -1256,6 +1274,7 @@ function Screens({ core }: { core: Core }) {
                         role={role?.role ?? ""}
                         section={adminSection}
                         show={setAdminSection}
+                        orgBots={openOrgBots}
                         changed={readOrganizations}
                       />
                     ) : (

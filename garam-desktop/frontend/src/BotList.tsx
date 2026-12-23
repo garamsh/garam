@@ -1,16 +1,17 @@
+import { BotsEmpty } from "@garam/design/bots/empty";
+import { ScreenHead } from "@garam/design/components/screen-head";
 import { Button } from "@garam/design/ui/button";
-import { BotIcon } from "lucide-react";
 
 import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile } from "./BotProfile";
 import { PersonalBotNotice } from "./PersonalBotNotice";
 import { type BotRow, BotTable } from "./BotTable";
 import { Dot } from "./Dot";
-import { EmptyPane } from "./EmptyPane";
 import { useFormat, useT } from "./i18n";
+import { useNames } from "./names";
 import type { Bot, Core } from "./place";
 import { RegistrationState } from "./registeredBots";
-import { clock, stateOf } from "./state";
+import { clock, stateOf, botStateWord } from "./state";
 import type { Undoable } from "./Toast";
 import { usePolled } from "./usePolled";
 
@@ -42,6 +43,7 @@ export function BotList({
   const t = useT();
   const format = useFormat();
   const words = useAIWords(core);
+  const names = useNames(core);
   // The bots an organization's registration ended for: they stay the
   // owner's (ADR-0394).
   const registered = usePolled(core.registrations);
@@ -55,12 +57,19 @@ export function BotList({
     return (
       <>
         {notice}
-        <EmptyPane
-          icon={BotIcon}
-          heading
-          line={t("botList.none")}
-          action={<Button onClick={newBot}>{t("chat.newBot")}</Button>}
-        />
+        {/* The title and its count stay; one line and the button
+            sit in the middle (ADR-0398). */}
+        <div className="flex min-h-0 flex-1 flex-col gap-6 px-4 pb-7.5 md:px-10 md:pt-7.5">
+          <ScreenHead title={t("menu.mybots")} count={0} />
+          <BotsEmpty
+            line={t("botList.none")}
+            action={
+              <Button variant="outline" size="lg" onClick={newBot}>
+                {t("chat.newBot")}
+              </Button>
+            }
+          />
+        </div>
       </>
     );
   }
@@ -68,9 +77,9 @@ export function BotList({
     const { kind } = stateOf(bot, t, (at) => clock(at, format.time));
     return {
       id: bot.name,
-      name: bot.name,
+      name: names(bot.name),
       avatar: bot.name,
-      word: t(`state.${kind}`),
+      word: botStateWord(kind, t),
       dot: <Dot kind={kind} />,
       ai: words(declaredAI(bot)),
       note: left.has(bot.name) ? t("botList.left") : undefined,
@@ -89,6 +98,7 @@ export function BotList({
         held={{ org: "", screen: "botList" }}
         core={core}
         changed={changed}
+        newBot={newBot}
       >
         {selected !== undefined && (
           <BotProfile

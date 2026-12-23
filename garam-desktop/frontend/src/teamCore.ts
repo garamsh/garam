@@ -31,6 +31,9 @@ export const teamCore = {
   removeTeamMember: async (org: string, team: string, member: string) => {
     await TeamService.RemoveMember(org, team, member);
   },
+  mailTeam: async (org: string, team: string, body: string) => {
+    await TeamService.Mail(org, team, body);
+  },
 };
 
 export type TeamCore = typeof teamCore;

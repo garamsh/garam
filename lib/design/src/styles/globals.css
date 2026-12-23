@@ -245,9 +245,9 @@
 /* A screen's own title: bold, a step over a page's first heading,
    which is told apart from text by size alone (ADR-0364, S9·3). */
 @utility screen-title {
-  font-size: 1.75rem;
+  font-size: 1.625rem;
   line-height: 1.2;
-  font-weight: 700;
+  font-weight: 650;
   letter-spacing: -0.025em;
 }
 

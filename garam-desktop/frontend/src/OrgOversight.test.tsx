@@ -29,6 +29,7 @@ const admin = (core: ReturnType<typeof stubCore>, section: AdminSection) => (
     role="admin"
     section={section}
     show={() => {}}
+    orgBots={() => {}}
     changed={() => {}}
   />
 );
@@ -266,6 +267,7 @@ test("the overview says what waits and what happened last, from one read of the 
       role="admin"
       section="overview"
       show={show}
+      orgBots={() => {}}
       changed={() => {}}
     />,
   );

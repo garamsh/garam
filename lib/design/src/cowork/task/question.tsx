@@ -49,8 +49,9 @@ export function QuestionCard({
   // The task as an answer or a withdrawal left it; absent where the
   // question was found settled by someone else.
   changed?: (task?: Task) => void;
-  // The buttons are as wide as their words, as on a card; otherwise two
-  // short ones fill the small window between them.
+  // One or two buttons are as wide as their words, as on a card, and
+  // more are stacked; otherwise two short ones fill the small window
+  // between them.
   hug?: boolean;
   // Where the box for other words stands, when not under the buttons,
   // and what it asks. No box is drawn while the place is not there.
@@ -81,6 +82,8 @@ export function QuestionCard({
   const over = (q: Question) => !!q.answer || q.withdrawnAt !== undefined;
   const question = !over(given) && settled?.id === given.id ? settled : given;
   const { answer, buttons } = question;
+  // Up to two stand beside each other; more are stacked.
+  const row = hug && buttons.length <= 2;
 
   // The button pressed is gone, and the focus with it.
   useEffect(() => {
@@ -171,8 +174,9 @@ export function QuestionCard({
           {buttons.length > 0 && (
             <div
               className={cn(
-                "mb-1",
-                hug ? "mt-1 flex flex-wrap gap-2.5" : "grid gap-2",
+                "mb-1 last:mb-0",
+                row ? "mt-1 flex flex-wrap gap-2.5" : "grid gap-2",
+                hug && !row && "mt-1",
                 !hug &&
                   sideBySide(buttons) &&
                   buttons.length === 2 &&
@@ -187,8 +191,8 @@ export function QuestionCard({
                   disabled={!question.yours || sending}
                   onClick={() => void reply({ button: i })}
                   className={cn(
-                    "h-auto flex-col gap-0 rounded-row bg-transparent py-2 leading-5 font-choice whitespace-normal touch:min-h-11 dark:bg-transparent",
-                    hug ? "min-h-10 px-4" : "min-h-10.5 px-3",
+                    "h-auto flex-col gap-0 rounded-row border-edge bg-transparent py-2 leading-5 font-choice whitespace-normal touch:min-h-11 dark:border-edge dark:bg-transparent",
+                    row ? "min-h-10 px-4" : "min-h-10.5 px-3",
                     TONE[b.kind],
                   )}
                 >

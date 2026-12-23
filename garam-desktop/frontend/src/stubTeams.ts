@@ -11,10 +11,13 @@ export const stubTeams: TeamCore = {
     grn: name,
     name,
     parent,
+    about: "",
+    contact: "",
   }),
   renameTeam: async () => {},
   moveTeam: async () => {},
   deleteTeam: async () => {},
   addTeamMember: async () => {},
   removeTeamMember: async () => {},
+  mailTeam: async () => {},
 };

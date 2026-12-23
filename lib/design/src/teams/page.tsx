@@ -16,6 +16,7 @@ import { ActionButton } from "./denied";
 import { useEnv } from "./env";
 import type { TeamChange } from "./dialog";
 import { Faces } from "./faces";
+import { type Kind, KindChoice, ofKind } from "./kinds";
 import { TeamMember } from "./member";
 import { TeamMenu } from "./menu";
 import type { Team } from "./port";
@@ -25,7 +26,8 @@ import type { Teamwork } from "./use-teams";
 // How many of the teams under one are shown before asking for all.
 const SUBTEAMS = 4;
 const SUB_FACES = 3;
-const KINDS = ["all", "people", "bots"] as const;
+// A member is found by name without asking, above this many.
+const FINDS = 10;
 
 // One team: the teams under it and everyone in it or in them.
 export function TeamPage({
@@ -35,6 +37,7 @@ export function TeamPage({
   open,
   ask,
   show,
+  mailed,
 }: {
   work: Teamwork;
   team: Team;
@@ -45,15 +48,17 @@ export function TeamPage({
   ask: (change: TeamChange) => void;
   // Opens someone in the list of people or of bots.
   show: (id: string, bot: boolean) => void;
+  // A message to this team was just sent.
+  mailed: boolean;
 }) {
-  const { t } = useEnv();
+  const { t, menu } = useEnv();
   const [all, setAll] = useState(
     () => work.tree.under(team).findIndex((one) => one.id === back) >= SUBTEAMS,
   );
   // The card that opened this page is gone, so its title takes the focus.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
-  const [kind, setKind] = useState<(typeof KINDS)[number]>("all");
+  const [kind, setKind] = useState<Kind>("all");
   const [find, setFind] = useState("");
   const under = work.tree.under(team);
   const within = work.tree.within(team);
@@ -68,32 +73,34 @@ export function TeamPage({
     .map(([id, at]) => ({ person: work.person(id), at }))
     .filter(
       ({ person }) =>
-        (kind === "all" || person.bot === (kind === "bots")) &&
+        ofKind(person, kind) &&
         person.name.toLocaleLowerCase().includes(wanted),
     );
   const parent = work.tree.above(team).at(-1);
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 max-md:gap-5.5">
       {/* On a phone the way up is one bar, with the team's menu. */}
       <div
-        className="-mx-4 -mt-7 flex items-center gap-2 border-b px-2 py-2 sm:hidden"
+        data-own-bar={menu ? "" : undefined}
+        className="-mx-4 -mb-1.5 flex h-13 shrink-0 items-center gap-1.5 border-b pr-1.5 pl-1 md:hidden"
         onContextMenu={openMore}
       >
         <Button
           variant="ghost"
           size="icon"
+          className="size-11"
           aria-label={t("team.back", { name: parent?.name ?? t("menu.teams") })}
           onClick={() => open(parent)}
         >
           <ChevronLeftIcon aria-hidden />
         </Button>
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+        <span className="min-w-0 flex-1 truncate text-base font-semibold">
           {parent?.name ?? t("menu.teams")}
         </span>
         <TeamMenu team={team} work={work} ask={ask} />
       </div>
-      <header className="flex flex-col gap-2">
-        <Breadcrumb className="max-sm:hidden">
+      <header className="flex flex-col gap-3.5">
+        <Breadcrumb className="max-md:hidden">
           <BreadcrumbList>
             {[undefined, ...work.tree.above(team)].map((one) => (
               <Fragment key={one?.id ?? ""}>
@@ -112,26 +119,41 @@ export function TeamPage({
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <div className="flex items-start gap-3" onContextMenu={openMore}>
-          <h1
-            ref={title}
-            tabIndex={-1}
-            className="screen-title min-w-0 flex-1 break-words outline-none focus-visible:ring-0"
-          >
-            {team.name}
-          </h1>
+        <div className="flex items-start gap-3 max-md:flex-wrap max-md:gap-x-2.5 max-md:gap-y-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 max-md:basis-full">
+            <h1
+              ref={title}
+              tabIndex={-1}
+              className="screen-title break-words outline-none focus-visible:ring-0 max-md:text-2xl"
+            >
+              {team.name}
+            </h1>
+            {team.about && <p className="text-sm">{team.about}</p>}
+          </div>
           <ActionButton
             variant="outline"
+            size="lg"
+            className="px-3.5 max-md:h-10 max-md:w-full"
+            holder="max-md:flex-1"
             allowed={work.may("add", team)}
             onClick={() => ask({ kind: "add", team })}
           >
             {t("team.add.action")}
           </ActionButton>
-          <span className="max-sm:hidden">
-            <TeamMenu team={team} work={work} ask={ask} />
-          </span>
+          <Button
+            size="lg"
+            className="bg-foreground px-3.5 text-background hover:bg-foreground/85 max-md:h-10 max-md:flex-1"
+            onClick={() => ask({ kind: "mail", team })}
+          >
+            {t("team.mail.action")}
+          </Button>
         </div>
       </header>
+      {mailed && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("team.mail.sent")}
+        </p>
+      )}
       {under.length > 0 && (
         <section className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
@@ -186,28 +208,17 @@ export function TeamPage({
               ? t("team.membersCount", { count: String(roll.members.length) })
               : t("team.members")}
           </h2>
-          <Input
-            type="search"
-            className="w-48"
-            value={find}
-            onChange={(event) => setFind(event.target.value)}
-            placeholder={t("team.findMember")}
-            aria-label={t("team.findMember")}
-          />
-          <div role="group" aria-label={t("team.kind")} className="flex gap-1">
-            {KINDS.map((one) => (
-              <Button
-                key={one}
-                size="sm"
-                variant={kind === one ? "default" : "ghost"}
-                className="rounded-full border"
-                aria-pressed={kind === one}
-                onClick={() => setKind(one)}
-              >
-                {t(`team.kind.${one}`)}
-              </Button>
-            ))}
-          </div>
+          {held.size > FINDS && (
+            <Input
+              type="search"
+              className="w-48"
+              value={find}
+              onChange={(event) => setFind(event.target.value)}
+              placeholder={t("team.findMember")}
+              aria-label={t("team.findMember")}
+            />
+          )}
+          <KindChoice kind={kind} choose={setKind} />
         </div>
         {roll.state !== "read" && (
           <p
@@ -223,6 +234,7 @@ export function TeamPage({
               key={person.id}
               person={person}
               team={at.name}
+              lead={team.contact === person.id}
               actions={[
                 {
                   label: t("team.show"),

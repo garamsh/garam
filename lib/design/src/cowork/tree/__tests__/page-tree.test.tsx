@@ -41,6 +41,15 @@ const row = (title: string | RegExp) =>
   screen.getByRole("treeitem", { name: title });
 
 describe("the tree of pages", () => {
+  // The mockup's column: a top row starts 20px in, each level under it
+  // 14px further. A shell adds no indent of its own.
+  it("indents a row by its depth alone", () => {
+    tree({ current: "a1" });
+
+    expect(row(/Alpha/).style.paddingLeft).toBe("20px");
+    expect(row(/Child/).style.paddingLeft).toBe("34px");
+  });
+
   it("draws the icon the app gives a row's kind", () => {
     const Room = () => <svg data-testid="room" />;
     const File = () => <svg data-testid="page" />;
@@ -249,7 +258,7 @@ describe("drawers in the tree", () => {
     makePage("under", { parent: "p", title: "Under" }),
   );
   function drawers(role: Role = "edit") {
-    const calls = { newDrawer: vi.fn(), drawer: vi.fn(), move: vi.fn() };
+    const calls = { drawer: vi.fn(), move: vi.fn() };
     mount(
       <PageTree
         pages={held}
@@ -259,7 +268,6 @@ describe("drawers in the tree", () => {
         onOpen={() => {}}
         onNewPage={() => {}}
         onMove={calls.move}
-        onNewDrawer={calls.newDrawer}
         onDrawer={calls.drawer}
         mayBeDrawer={(page) => page.id !== "f"}
       />,
@@ -271,16 +279,10 @@ describe("drawers in the tree", () => {
     return screen.findByRole("menu");
   };
 
-  it("makes a drawer by the button beside the heading", async () => {
-    const calls = drawers();
-    await userEvent.click(screen.getByRole("button", { name: "newDrawer" }));
-    expect(calls.newDrawer).toHaveBeenCalled();
-    expect(row(/untitledDrawer/)).toBeInTheDocument();
-  });
-
-  it("has no heading where the app makes none", () => {
-    tree();
+  it("has no heading over the pages", () => {
+    drawers();
     expect(screen.queryByRole("heading")).toBeNull();
+    expect(row(/untitledDrawer/)).toBeInTheDocument();
   });
 
   it("turns a top page into a drawer and back from the keyboard", async () => {

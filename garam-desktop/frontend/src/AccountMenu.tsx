@@ -17,12 +17,15 @@ export function AccountMenu({
   person,
   signIn,
   signOut,
+  store,
 }: {
   signedIn: boolean;
   // Absent until the core answers, or where it could not read it.
   person?: Person;
   signIn: () => void;
   signOut: () => void;
+  // Opens the Store, which an account orders from.
+  store: () => void;
 }) {
   const t = useT();
   if (!signedIn) {
@@ -66,6 +69,7 @@ export function AccountMenu({
             <DropdownMenuSeparator />
           </>
         )}
+        <DropdownMenuItem onSelect={store}>{t("menu.store")}</DropdownMenuItem>
         <DropdownMenuItem onSelect={signOut}>
           {t("account.signOut")}
         </DropdownMenuItem>

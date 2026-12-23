@@ -568,62 +568,70 @@ function Row({
             ))}
           </div>
         )}
-        <span className="flex min-w-18 justify-end">
-          {needed && signsIn && (
-            <SignInButton
-              harness={harness}
-              account={account.id}
-              className={SIGN_IN}
-            />
-          )}
-          {use && !needed && (
-            <Button
-              variant="outline"
-              className="h-8.5 w-18 rounded-row border-edge text-table font-semibold dark:border-edge"
-              onClick={use}
-            >
-              {t("aiAccounts.use")}
-            </Button>
-          )}
-        </span>
-        <span className="flex w-6 justify-end">
-          {hasMenu && (
-            <DropdownMenu open={menu} onOpenChange={setMenu}>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="text-muted-foreground"
-                  aria-label={t("aiAccounts.more", { account: account.label })}
-                >
-                  <EllipsisIcon className="size-4.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-auto">
-                {again && (
-                  <DropdownMenuItem onSelect={again}>
-                    {t("aiAccounts.signInAgain")}
-                  </DropdownMenuItem>
-                )}
-                {order?.up && (
-                  <DropdownMenuItem disabled={order.busy} onSelect={order.up}>
-                    {t("aiAccounts.up")}
-                  </DropdownMenuItem>
-                )}
-                {order?.down && (
-                  <DropdownMenuItem disabled={order.busy} onSelect={order.down}>
-                    {t("aiAccounts.down")}
-                  </DropdownMenuItem>
-                )}
-                {remove && (
-                  <DropdownMenuItem variant="destructive" onSelect={remove}>
-                    {t("aiAccounts.remove")}
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </span>
+        {/* Together, so a narrow window keeps them at the row's end. */}
+        <div className="ml-auto flex items-center gap-3.5">
+          <span className="flex min-w-18 justify-end">
+            {needed && signsIn && (
+              <SignInButton
+                harness={harness}
+                account={account.id}
+                className={SIGN_IN}
+              />
+            )}
+            {use && !needed && (
+              <Button
+                variant="outline"
+                className="h-8.5 w-18 rounded-row border-edge text-table font-semibold dark:border-edge dark:bg-transparent"
+                onClick={use}
+              >
+                {t("aiAccounts.use")}
+              </Button>
+            )}
+          </span>
+          <span className="flex w-6 justify-end">
+            {hasMenu && (
+              <DropdownMenu open={menu} onOpenChange={setMenu}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="text-muted-foreground"
+                    aria-label={t("aiAccounts.more", {
+                      account: account.label,
+                    })}
+                  >
+                    <EllipsisIcon className="size-4.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-auto">
+                  {again && (
+                    <DropdownMenuItem onSelect={again}>
+                      {t("aiAccounts.signInAgain")}
+                    </DropdownMenuItem>
+                  )}
+                  {order?.up && (
+                    <DropdownMenuItem disabled={order.busy} onSelect={order.up}>
+                      {t("aiAccounts.up")}
+                    </DropdownMenuItem>
+                  )}
+                  {order?.down && (
+                    <DropdownMenuItem
+                      disabled={order.busy}
+                      onSelect={order.down}
+                    >
+                      {t("aiAccounts.down")}
+                    </DropdownMenuItem>
+                  )}
+                  {remove && (
+                    <DropdownMenuItem variant="destructive" onSelect={remove}>
+                      {t("aiAccounts.remove")}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </span>
+        </div>
       </div>
       {needed && !signsIn && (
         <p className="pb-3 text-sm text-muted-foreground">

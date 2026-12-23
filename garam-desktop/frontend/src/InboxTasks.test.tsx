@@ -766,3 +766,42 @@ test("takes the words for a bot that asks in the box at the foot", async () => {
   // Outside what scrolls, where the foot's box stands.
   expect(box.closest(".overflow-y-auto")).toBeNull();
 });
+
+test("puts an open task off for a day and brings it back", async () => {
+  const defer = vi.fn(async () => {});
+  const resume = vi.fn(async () => {});
+  show({
+    defer,
+    resume,
+    inbox: async () => ({
+      tasks: [task({})],
+      counts,
+      orgsUnread: false,
+    }),
+  });
+
+  fireEvent.click(await rowOf(/Pick a day/));
+  fireEvent.click(await opened().findByRole("button", { name: "Later" }));
+  await waitFor(() =>
+    expect(defer).toHaveBeenCalledWith("", "p", expect.any(String)),
+  );
+  const [, , until] = defer.mock.calls[0] as unknown as string[];
+  expect(Date.parse(until) - Date.now()).toBeGreaterThan(23 * 60 * 60 * 1000);
+  expect(resume).not.toHaveBeenCalled();
+});
+
+test("offers to bring back a task that was put off", async () => {
+  const resume = vi.fn(async () => {});
+  show({
+    resume,
+    inbox: async () => ({
+      tasks: [task({ later: "2026-12-30T09:00:00Z" } as never)],
+      counts,
+      orgsUnread: false,
+    }),
+  });
+
+  fireEvent.click(await rowOf(/Pick a day/));
+  fireEvent.click(await opened().findByRole("button", { name: "Bring back" }));
+  await waitFor(() => expect(resume).toHaveBeenCalledWith("", "p"));
+});

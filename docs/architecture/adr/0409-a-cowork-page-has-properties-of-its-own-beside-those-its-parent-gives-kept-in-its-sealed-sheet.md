@@ -1,6 +1,9 @@
 # ADR 0409: A Cowork page has properties of its own beside those its parent gives, kept in its sealed sheet
 
-> Status: accepted; adds to
+> Status: accepted; superseded in part by
+> [ADR-0410](./0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)
+> (decision 7's rule that views make a page a drawer where a node type
+> is read off its sheet; the rest stands); adds to
 > [ADR-0363](./0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)
 > Date: 2026-12-23
 

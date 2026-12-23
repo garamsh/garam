@@ -239,8 +239,8 @@ test("People says the AI a bot of this PC runs on now, whatever garam was told b
   withScribe([{ name: "scribe", harness: "claude-code", model: "opus-5-5" }]);
   fireEvent.click(await screen.findByRole("button", { name: /^Scribe/ }));
 
-  expect(await screen.findByText(/^Anthropic · /)).toBeDefined();
-  expect(screen.queryByText(/OpenAI/)).toBeNull();
+  expect(await screen.findByText("opus-5-5")).toBeDefined();
+  expect(screen.queryByText("gpt-9")).toBeNull();
   expect(screen.getByText("On this PC")).toBeDefined();
 });
 
@@ -248,7 +248,7 @@ test("People says garam's answer for a bot that is not on this PC, and not that 
   withScribe([]);
   fireEvent.click(await screen.findByRole("button", { name: /^Scribe/ }));
 
-  expect(await screen.findByText("OpenAI · gpt-9")).toBeDefined();
+  expect(await screen.findByText("gpt-9")).toBeDefined();
   expect(screen.queryByText("On this PC")).toBeNull();
   expect(screen.queryByText("Runs")).toBeNull();
 });

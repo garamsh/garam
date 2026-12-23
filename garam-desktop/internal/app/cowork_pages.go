@@ -31,6 +31,7 @@ type PageStore interface {
 	TakeBackPage(ctx context.Context, editor, id, who string, since int) (document.CoworkPage, error)
 	QueryPageView(ctx context.Context, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error)
 	CreateDrawer(ctx context.Context, author, after string) (document.CoworkPage, error)
+	SearchPages(ctx context.Context, under, query string) ([]document.CoworkPage, error)
 	// Locked is why the Cowork takes no writing, nil where it is open,
 	// Unlock asks the keychain for its key again, and Damaged names the
 	// files that did not open.
@@ -58,6 +59,7 @@ type OrgPages interface {
 	OrgTakeBackPage(ctx context.Context, org, id, who string, since int) (document.CoworkPage, error)
 	OrgQueryPageView(ctx context.Context, org, id string, layout cowork.Layout, sort *cowork.SortKey) ([]document.CoworkPage, error)
 	OrgCreateDrawer(ctx context.Context, org, after string) (document.CoworkPage, error)
+	OrgSearchPages(ctx context.Context, org, under, query string) ([]document.CoworkPage, error)
 }
 
 // CoworkPageService is what the page's CoworkPort calls: the pages of
@@ -161,6 +163,15 @@ func (s *CoworkPageService) Children(ctx context.Context, space, parent string) 
 	}
 	pages, err := s.own.Pages(ctx, false)
 	return slices.DeleteFunc(pages, func(p document.CoworkPage) bool { return p.Parent != parent }), err
+}
+
+// Search answers the pages below under whose name or body holds query,
+// the latest change first, without their bodies.
+func (s *CoworkPageService) Search(ctx context.Context, space, under, query string) ([]document.CoworkPage, error) {
+	if space == "" {
+		return s.own.SearchPages(ctx, under, query)
+	}
+	return s.orgs.OrgSearchPages(ctx, space, under, query)
 }
 
 // Page answers a page with its body.

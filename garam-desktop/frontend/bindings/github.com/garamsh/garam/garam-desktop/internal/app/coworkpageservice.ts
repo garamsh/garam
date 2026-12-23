@@ -122,6 +122,14 @@ export function Revert(space: string, id: string, version: number, under: boolea
 }
 
 /**
+ * Search answers the pages below under whose name or body holds query,
+ * the latest change first, without their bodies.
+ */
+export function Search(space: string, under: string, query: string): $CancellablePromise<document$0.CoworkPage[] | null> {
+    return $Call.ByID(4015575209, space, under, query);
+}
+
+/**
  * SetSheet replaces what a page says of its children, over version.
  */
 export function SetSheet(space: string, id: string, sheet: cowork$0.Sheet, version: number): $CancellablePromise<document$0.CoworkPage> {

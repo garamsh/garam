@@ -172,13 +172,16 @@ function show(bots: Bot[]) {
 }
 
 const pick = (name: RegExp) =>
-  within(screen.getByRole("navigation", { name: "Bots" })).getByRole("button", {
-    name,
-  });
+  within(screen.getByRole("navigation", { name: "My bots" })).getByRole(
+    "button",
+    {
+      name,
+    },
+  );
 
 const rows = () =>
   [
-    ...within(screen.getByRole("navigation", { name: "Bots" })).getByRole(
+    ...within(screen.getByRole("navigation", { name: "My bots" })).getByRole(
       "list",
     ).children,
   ].map((row) => row.textContent);
@@ -386,7 +389,7 @@ test("carries no bot's failure to the next bot opened", async () => {
   await toBots();
   fireEvent.click(
     await within(
-      await screen.findByRole("navigation", { name: "Bots" }),
+      await screen.findByRole("navigation", { name: "My bots" }),
     ).findByRole("button", { name: /^first/ }),
   );
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));

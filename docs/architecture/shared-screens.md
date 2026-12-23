@@ -23,7 +23,8 @@ console draw, and how one drawing serves both.
   and how far they scrolled is held by `hooks/use-held.ts`, by account,
   organization, screen and what on it, in memory alone. It is emptied as
   it is sent or thrown away, and all of it as the person signs out. No
-  screen is kept up for it.
+  screen is kept up for it
+  ([ADR-0404](./adr/0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)).
 - **What one app alone has is not merged**: conversations saved on the
   PC, the bots that run on this PC and the administration of an
   organization.

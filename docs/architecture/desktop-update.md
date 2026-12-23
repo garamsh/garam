@@ -357,7 +357,7 @@ pressed.
 2. It closes the hub's database, records the new version as turned on
    for the app, and starts the launcher. Its own window stays up.
 3. It gives its view over a socket pair the new process inherits, whose
-   other end only the old process holds: the space, the tabs, the
+   other end only the old process holds: the space, the screen shown, the
    scroll, what is typed and not sent, the open dialogs. The pair has no
    name in the file system for another program to open. Nothing of the
    view is written to disk, because a personal page's words are not. The
@@ -543,7 +543,7 @@ Arch.
   `noexec` home, a signature made after its subkey expired. The root
   helper refuses another package's name and a PC whose administrator
   turned updates off.
-- **The view:** the text typed and the tab shown are there after the
+- **The view:** the text typed and the screen shown are there after the
   press, read through the web view's accessibility tree.
 
 ## Open questions

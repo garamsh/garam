@@ -350,7 +350,7 @@ export const en = {
   ...prefixed("cowork.task.", taskWordsEn),
   ...prefixed("cowork.", commentWordsEn),
   "errand.read.tooMany":
-    "Too many people would come to read this to name them.",
+    "Too many people would read this to allow it.",
 } as const;
 
 // A word of the app.

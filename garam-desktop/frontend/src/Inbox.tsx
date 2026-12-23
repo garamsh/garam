@@ -1242,8 +1242,9 @@ function InboxOf({
                                     name={who.sender ?? who.organization ?? "?"}
                                   />
                                 }
-                                // One from outside or from a sender the server
-                                // could not tell opens before it is read.
+                                // One from outside, or from a sender
+                                // the server could not tell, opens
+                                // before it is read.
                                 title={
                                   folded(last.standing)
                                     ? t("inbox.showMessage")

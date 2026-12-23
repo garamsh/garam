@@ -6,6 +6,13 @@ packages:
   - garam-desktop/frontend
   - lib/design
   - lib/platform-sdk-ts
+# Versions a parent pins exactly, raised to the patched release.
+# @excalidraw/excalidraw pins nanoid 3.3.3 and its mermaid converter
+# 4.0.2, whose fix is only in 5; chevrotain pins lodash-es 4.17.21.
+overrides:
+  nanoid@3.3.3: 3.3.20
+  nanoid@4.0.2: 5.1.16
+  lodash-es@4.17.21: 4.18.1
 # sharp backs Next.js image optimisation; unrs-resolver backs the ESLint
 # import resolver; esbuild bundles
 # garam-desktop/engine. Each ships a native binary through an install

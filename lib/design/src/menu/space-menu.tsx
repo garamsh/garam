@@ -204,7 +204,7 @@ export function SpaceMenu({
                       aria-current={one.id === org.id ? "true" : undefined}
                       data-org={one.id}
                     >
-                      {badge(one, "size-4")}
+                      {badge(one, "size-5")}
                       <span className="min-w-0 flex-1 truncate text-left">
                         {one.name}
                       </span>

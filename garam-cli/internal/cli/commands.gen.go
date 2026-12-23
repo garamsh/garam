@@ -245,7 +245,7 @@ var apiOperations = []apiOperation{
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
 			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
-			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The GRN of the group to make it under; absent or null for the top."},
+			{Name: "parent", In: "body", Kind: "string", Required: false, Nullable: true, Help: "The GRN of the group to make it under; absent or null for the top."},
 			{Name: "roles", In: "body", Kind: "strings", Required: false, Help: "Roles a group or project grants its own members, scoped to that group or project alone."},
 		},
 		BodyType: "application/json",
@@ -269,7 +269,7 @@ var apiOperations = []apiOperation{
 		Args: []string{"group"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "name", In: "body", Kind: "string", Required: false, Help: ""},
-			{Name: "parent", In: "body", Kind: "string", Required: false, Help: "The GRN of the group to move this one under, or null to move it to the top."},
+			{Name: "parent", In: "body", Kind: "string", Required: false, Nullable: true, Help: "The GRN of the group to move this one under, or null to move it to the top."},
 			{Name: "roles", In: "body", Kind: "strings", Required: false, Help: "Roles a group or project grants its own members, scoped to that group or project alone."},
 		},
 		BodyType: "application/json",

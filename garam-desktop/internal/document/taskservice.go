@@ -51,6 +51,18 @@ type TaskPerson struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Bot  bool   `json:"bot"`
+	// Look is that of a bot on an errand, as it was when the bot was
+	// picked, nil on any other (ADR-0403).
+	Look *BotLook `json:"look,omitempty"`
+}
+
+// BotLook is the names of the parts a bot is drawn with, as garam
+// answers them, each empty where the bot has none.
+type BotLook struct {
+	Color string `json:"color"`
+	Head  string `json:"head,omitempty"`
+	Face  string `json:"face,omitempty"`
+	Tool  string `json:"tool,omitempty"`
 }
 
 // TaskMove is one thing that happened to a task. Note is its writer's
@@ -263,6 +275,8 @@ type ErrandBot struct {
 	Off    bool   `json:"off"`
 	Status string `json:"status,omitempty"`
 	PC     string `json:"pc,omitempty"`
+	// Look is nil where garam holds none.
+	Look *BotLook `json:"look,omitempty"`
 }
 
 // TaskCounts is how many tasks of a list are at each stage.

@@ -1,7 +1,11 @@
 import { createContext, type ReactNode, useContext } from "react";
 
 import { BotAvatar } from "../../components/bot-avatar";
-import type { BotLook } from "../../lib/bot-look";
+import {
+  type AnsweredLook,
+  type BotLook,
+  lookOfAnswer,
+} from "../../lib/bot-look";
 import { cn } from "../../lib/utils";
 import type { Marks } from "../editor/format-bubble";
 import type { FilePort } from "../files/port";
@@ -158,18 +162,30 @@ const tint = (id: string) =>
 export function Face({
   id,
   called,
+  bot,
+  look,
   size = 18,
 }: {
   id: string;
   // The name of someone who may not be among the app's people.
   called?: string;
+  // Whether they are a bot, where the app may not have them among its
+  // people, and the look garam answered with it, which goes before the
+  // app's own.
+  bot?: boolean;
+  look?: AnsweredLook | null;
   size?: number;
 }) {
   const name = useName();
   const who = usePerson()(id);
-  if (who?.bot)
+  if (who?.bot || bot)
     return (
-      <BotAvatar botId={id} look={who.look} size={size} className="shrink-0" />
+      <BotAvatar
+        botId={id}
+        look={look ? lookOfAnswer(look, id) : who?.look}
+        size={size}
+        className="shrink-0"
+      />
     );
   return (
     <span

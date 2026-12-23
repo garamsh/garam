@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -25,6 +26,14 @@ type PersonalBotService struct {
 	// across a declaration.
 	mu      sync.Mutex
 	removed *PersonalRemovals
+
+	// over ends with the app, by end, and with it every call to garam
+	// that no page waits for. ending keeps a look from being sent once
+	// it did, and looks are those being sent.
+	over   context.Context
+	end    context.CancelFunc
+	ending sync.Mutex
+	looks  sync.WaitGroup
 }
 
 // NewPersonalBotService returns the service over the bots of the
@@ -36,9 +45,32 @@ func NewPersonalBotService(bots localBots, names typedNames, registered register
 	if removals == nil {
 		removals = OpenPersonalRemovals("")
 	}
-	return &PersonalBotService{personal: personalBots{
-		bots: bots, typed: names, sent: &sync.Map{}, registered: registered, account: identity, log: slog.Default().With("component", "personal-bots"), removed: removals,
-	}, removed: removals}
+	return personalServiceFor(personalBots{
+		bots: bots, typed: names, registered: registered, account: identity, log: slog.Default().With("component", "personal-bots"), removed: removals,
+	})
+}
+
+func personalServiceFor(personal personalBots) *PersonalBotService {
+	over, end := context.WithCancel(context.Background())
+	return &PersonalBotService{personal: personal, removed: personal.removed, over: over, end: end}
+}
+
+// ServiceShutdown ends what is asked of garam and waits for the looks
+// being sent, so that none reads the hub once it is closed. A look garam
+// did not take is sent at the next bind.
+func (s *PersonalBotService) ServiceShutdown() error {
+	s.ending.Lock()
+	s.end()
+	s.ending.Unlock()
+	s.looks.Wait()
+	return nil
+}
+
+// whileOpen is ctx until the app ends.
+func (s *PersonalBotService) whileOpen(ctx context.Context) (context.Context, context.CancelFunc) {
+	ctx, stop := context.WithCancel(ctx)
+	kept := context.AfterFunc(s.over, stop)
+	return ctx, func() { kept(); stop() }
 }
 
 // PersonalBotSwitch is whether garam answers for a personal bot.
@@ -123,6 +155,10 @@ type personalRecord interface {
 	// first, so the bot gets a GRN of its own with none of the old
 	// grants. Another PC's of the name is left as it is.
 	made(ctx context.Context, name string)
+	// redrawn has garam hold the look the bot name is now drawn with. It
+	// waits for no answer: one garam does not take in time is sent again
+	// at the next bind.
+	redrawn(ctx context.Context, name string)
 	// isPersonal says whether name is a personal bot, which only a bot
 	// not yet deleted can be told by.
 	isPersonal(ctx context.Context, name string) bool
@@ -176,6 +212,8 @@ func (s *PersonalBotService) Trouble(ctx context.Context) (PersonalBotTrouble, e
 // take the name this session signed in with (ADR-0400). The app calls
 // it at start and after a sign-in.
 func (s *PersonalBotService) Retry(ctx context.Context) {
+	ctx, stop := s.whileOpen(ctx)
+	defer stop()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	names, err := s.personal.names(ctx)
@@ -198,6 +236,8 @@ func (s *PersonalBotService) Retry(ctx context.Context) {
 }
 
 func (s *PersonalBotService) made(ctx context.Context, name string) {
+	ctx, stop := s.whileOpen(ctx)
+	defer stop()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.isPersonal(ctx, name) {
@@ -206,6 +246,30 @@ func (s *PersonalBotService) made(ctx context.Context, name string) {
 	s.removed.add(name)
 	s.settle(ctx)
 	s.declare(ctx, name)
+}
+
+// redrawnLimit is how long garam has to take a look.
+const redrawnLimit = 30 * time.Second
+
+// redrawn reads the look once it holds mu, so of two changes made one
+// after the other garam is left with the later.
+func (s *PersonalBotService) redrawn(ctx context.Context, name string) {
+	s.ending.Lock()
+	defer s.ending.Unlock()
+	if s.over.Err() != nil {
+		return
+	}
+	s.looks.Go(func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		ctx, stop := s.whileOpen(ctx)
+		defer stop()
+		ctx, late := context.WithTimeout(ctx, redrawnLimit)
+		defer late()
+		if s.isPersonal(ctx, name) {
+			s.declare(ctx, name)
+		}
+	})
 }
 
 // declare has garam hold the personal bot name for this PC, unless it
@@ -229,6 +293,8 @@ func (s *PersonalBotService) isPersonal(ctx context.Context, name string) bool {
 }
 
 func (s *PersonalBotService) deleted(ctx context.Context, name string) {
+	ctx, stop := s.whileOpen(ctx)
+	defer stop()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.removed.add(name)
@@ -293,7 +359,7 @@ func (s *PersonalBotService) sharedWithOther(records []account.PersonalBot, loca
 // warn logs a failure to keep garam's record, except for a PC signed
 // out, which holds no record to keep.
 func (s *PersonalBotService) warn(ctx context.Context, what, name string, err error) {
-	if errorx.IsKind(err, errorx.KindUnauthenticated) {
+	if errorx.IsKind(err, errorx.KindUnauthenticated) || s.over.Err() != nil {
 		return
 	}
 	s.personal.log.WarnContext(ctx, what, "bot", name, "error", err)
@@ -304,16 +370,58 @@ func (s *PersonalBotService) warn(ctx context.Context, what, name string, err er
 // forget them. A name on it is bound to no bot and declared for none
 // until the record is deleted. A file that cannot be written leaves the
 // names in memory, which holds until the app ends.
+//
+// Both that declare the bots, a bind and the page's changes, have it, so
+// it also keeps, in memory alone, what garam last took of each record.
 type PersonalRemovals struct {
 	mu   sync.Mutex
 	path string
 	set  map[string]struct{}
+	last map[string]takenShown
+}
+
+// takenShown is what garam took for the record grn.
+type takenShown struct {
+	grn   string
+	shown account.Shown
+}
+
+// took keeps that garam took shown for the bot name, whose record is
+// grn.
+func (r *PersonalRemovals) took(name, grn string, shown account.Shown) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.last[name] = takenShown{grn: grn, shown: shown}
+}
+
+// tookUnknown forgets what garam took last for the bot name.
+func (r *PersonalRemovals) tookUnknown(name string) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.last, name)
+}
+
+// tookLast says whether shown is what garam last took for the bot name,
+// whose record is grn, since the app began.
+func (r *PersonalRemovals) tookLast(name, grn string, shown account.Shown) bool {
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.last[name] == takenShown{grn: grn, shown: shown}
 }
 
 // OpenPersonalRemovals reads the names kept in the file at path; an
 // empty path keeps them in memory only.
 func OpenPersonalRemovals(path string) *PersonalRemovals {
-	r := &PersonalRemovals{path: path, set: map[string]struct{}{}}
+	r := &PersonalRemovals{path: path, set: map[string]struct{}{}, last: map[string]takenShown{}}
 	if path == "" {
 		return r
 	}

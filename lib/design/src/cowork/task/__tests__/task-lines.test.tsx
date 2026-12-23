@@ -10,7 +10,12 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { expectTouchSized, makePage, mount } from "../../../testing/cowork";
+import {
+  expectTouchSized,
+  layersIn,
+  makePage,
+  mount,
+} from "../../../testing/cowork";
 import { commentEnv } from "../../../testing/cowork-comments";
 import {
   makeQuestion,
@@ -120,6 +125,24 @@ describe("a task's line in a body", () => {
     show("[](node:t1)", taskEnv({ tasks: [makeTask("t1")] }));
     expect(await line(/Task t1/)).toHaveTextContent("Task t1stage.doing");
     expect(await line(/Task t1/)).toHaveTextContent("Loa");
+  });
+
+  it("draws a bot the app does not know with the look garam answered, in the line and its window", async () => {
+    const naru = {
+      id: "grn:naru",
+      name: "Naru",
+      bot: true,
+      look: { color: "rose", tool: "pencil" },
+    };
+    const picked = ["body-rose", "tool-pencil"];
+    show(
+      "[](node:t1)",
+      taskEnv({ tasks: [makeTask("t1", { assignee: naru })] }),
+    );
+    const at = await line(/Task t1/);
+    expect(layersIn(at)).toEqual(picked);
+    await userEvent.click(at);
+    expect(layersIn(shown()!)).toEqual(picked);
   });
 
   it("names the reader to the word for them, so none shows a blank name", async () => {

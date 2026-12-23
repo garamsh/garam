@@ -14,6 +14,7 @@ export {
 
 export type {
     ActionItem,
+    BotLook,
     Comment,
     CommentChange,
     CommentDraft,

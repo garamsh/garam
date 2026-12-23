@@ -37,10 +37,12 @@ type Comment struct {
 	Name   string `json:"name"`
 	Bot    bool   `json:"bot"`
 	// For is the assignee whose errand the bot that wrote it was on.
-	For      *CommentPerson `json:"for,omitempty"`
-	Body     string         `json:"body"`
-	At       time.Time      `json:"at"`
-	EditedAt *time.Time     `json:"editedAt,omitempty"`
+	For *CommentPerson `json:"for,omitempty"`
+	// Look is that bot's, as it was when it was picked (ADR-0403).
+	Look     *BotLook   `json:"look,omitempty"`
+	Body     string     `json:"body"`
+	At       time.Time  `json:"at"`
+	EditedAt *time.Time `json:"editedAt,omitempty"`
 	// Deleted marks the first comment of a conversation that was deleted
 	// and still has replies.
 	Deleted  bool               `json:"deleted,omitempty"`
@@ -64,6 +66,9 @@ type CommentPerson struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Bot  bool   `json:"bot"`
+	// Look is that of a bot on an errand, as it was when the bot was
+	// picked, nil on any other (ADR-0403).
+	Look *BotLook `json:"look,omitempty"`
 }
 
 // CommentPlace is the words a conversation is on. Without Start they

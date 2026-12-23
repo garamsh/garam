@@ -160,6 +160,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.newCanvas": "새 캔버스",
   "cowork.copyOf": "{name} (사본)",
   "cowork.movedToTrash": "“{name}”을(를) 휴지통으로 옮겼습니다.",
+  "cowork.movedToTrashWithOne":
+    "“{name}”과(와) 하위 페이지 1개를 휴지통으로 옮겼습니다.",
   "cowork.movedToTrashWith":
     "“{name}”과(와) 하위 페이지 {count}개를 휴지통으로 옮겼습니다.",
   "cowork.unlock": "키링 잠금 해제",

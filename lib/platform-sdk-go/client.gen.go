@@ -503,6 +503,78 @@ func (e BotRuntimeState) Valid() bool {
 	}
 }
 
+// Defines values for BotSeatRequestBy.
+const (
+	BotSeatRequestByMember       BotSeatRequestBy = "member"
+	BotSeatRequestByOrganization BotSeatRequestBy = "organization"
+)
+
+// Valid indicates whether the value is a known member of the BotSeatRequestBy enum.
+func (e BotSeatRequestBy) Valid() bool {
+	switch e {
+	case BotSeatRequestByMember:
+		return true
+	case BotSeatRequestByOrganization:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotSeatRightKind.
+const (
+	BotSeatRightAppConnection BotSeatRightKind = "app_connection"
+	BotSeatRightPage          BotSeatRightKind = "page"
+	BotSeatRightPolicy        BotSeatRightKind = "policy"
+	BotSeatRightProject       BotSeatRightKind = "project"
+	BotSeatRightRole          BotSeatRightKind = "role"
+	BotSeatRightTeam          BotSeatRightKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the BotSeatRightKind enum.
+func (e BotSeatRightKind) Valid() bool {
+	switch e {
+	case BotSeatRightAppConnection:
+		return true
+	case BotSeatRightPage:
+		return true
+	case BotSeatRightPolicy:
+		return true
+	case BotSeatRightProject:
+		return true
+	case BotSeatRightRole:
+		return true
+	case BotSeatRightTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotSeatState.
+const (
+	BotSeatApplied BotSeatState = "applied"
+	BotSeatAsked   BotSeatState = "asked"
+	BotSeatFilled  BotSeatState = "filled"
+	BotSeatOpen    BotSeatState = "open"
+)
+
+// Valid indicates whether the value is a known member of the BotSeatState enum.
+func (e BotSeatState) Valid() bool {
+	switch e {
+	case BotSeatApplied:
+		return true
+	case BotSeatAsked:
+		return true
+	case BotSeatFilled:
+		return true
+	case BotSeatOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotUsageNoticesKind.
 const (
 	BotUsageNoticesKindDiskFull    BotUsageNoticesKind = "disk-full"
@@ -2219,6 +2291,30 @@ func (e ModelRouteProvider) Valid() bool {
 	}
 }
 
+// Defines values for MyBotSeatState.
+const (
+	MyBotSeatApplied MyBotSeatState = "applied"
+	MyBotSeatAsked   MyBotSeatState = "asked"
+	MyBotSeatFilled  MyBotSeatState = "filled"
+	MyBotSeatRemoved MyBotSeatState = "removed"
+)
+
+// Valid indicates whether the value is a known member of the MyBotSeatState enum.
+func (e MyBotSeatState) Valid() bool {
+	switch e {
+	case MyBotSeatApplied:
+		return true
+	case MyBotSeatAsked:
+		return true
+	case MyBotSeatFilled:
+		return true
+	case MyBotSeatRemoved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MyErrandState.
 const (
 	MyErrandAsking  MyErrandState = "asking"
@@ -3888,6 +3984,302 @@ type BotProvisioningState string
 
 // BotRuntimeState What the bot reports about itself. `unknown` is a bot that has not reported since it was created. `connected` and `disconnected` are what the bot last reported about whether it is running: garam records the report and checks nothing behind it, so each names what the bot last said rather than what is true now.
 type BotRuntimeState string
+
+// BotSeat A place the organization keeps for a member's bot. It is a record and no principal.
+type BotSeat struct {
+	// About Its introduction. Absent where nobody wrote one.
+	About *string `json:"about,omitempty"`
+
+	// Bot Present while the seat is `filled`.
+	Bot       *BotSeatBot `json:"bot,omitempty"`
+	CreatedAt time.Time   `json:"createdAt"`
+
+	// Id Its address, which stays whatever bot is in it.
+	//
+	// Example: grn:acme/iam/seat/4k7q2m
+	Id string `json:"id"`
+
+	// Instructions Answered by `getBotSeat` alone, to who may read them.
+	Instructions *string `json:"instructions,omitempty"`
+
+	// InstructionsShown Whether every member may read the instructions while the seat is open.
+	InstructionsShown bool `json:"instructionsShown"`
+
+	// Job What it is for; empty where nobody wrote it.
+	Job string `json:"job"`
+
+	// Keeper The administrator who answers for it. Absent where they left or are none any more; the organization's owners answer then.
+	Keeper *ContactName `json:"keeper,omitempty"`
+
+	// LeftOut What was confirmed for the bot in it and not given, since who confirmed it could not give it any more at the acceptance. Answered to a holder of `iam:bot.register`.
+	LeftOut *[]BotSeatRight `json:"leftOut,omitempty"`
+	Name    string          `json:"name"`
+
+	// Request The live one, while the seat is `asked` or `applied`. Answered to a holder of `iam:bot.register` and to the member it names.
+	Request *BotSeatRequest `json:"request,omitempty"`
+
+	// State `open` has nobody asked and no bot; `asked` waits for a member's answer; `applied` waits for the organization's; in `filled` a member's bot is in it.
+	State BotSeatState `json:"state"`
+
+	// Teams The teams it is in that the caller may read.
+	Teams []ContactName `json:"teams"`
+
+	// TeamsApart Of a filled seat, each team that it or its bot is in and the other is not.
+	TeamsApart *[]ContactName `json:"teamsApart,omitempty"`
+
+	// Version The last version of its terms.
+	Version int `json:"version"`
+
+	// Waiting What waits for the next bot of a seat, answered to a holder of `iam:bot.register`. No text of it is answered to anybody but who sent it.
+	Waiting *BotSeatWaiting `json:"waiting,omitempty"`
+}
+
+// BotSeatAcceptance defines model for BotSeatAcceptance.
+type BotSeatAcceptance struct {
+	Ai        *BotAIBody   `json:"ai,omitempty"`
+	Isolation BotIsolation `json:"isolation"`
+
+	// Pc A PC of the member's, by their word.
+	Pc BotSeatPC `json:"pc"`
+
+	// Version The version of the terms the member read.
+	Version int `json:"version"`
+}
+
+// BotSeatApplication An application for an open seat has `seat` and `version`, and one for a new seat `terms`. Both, or neither, is 400.
+type BotSeatApplication struct {
+	// Seat The address of the open seat.
+	Seat *string `json:"seat,omitempty"`
+
+	// Terms What both sides agree to. A version is never rewritten.
+	Terms *BotSeatTerms `json:"terms,omitempty"`
+
+	// Version The version of that seat's terms the caller read.
+	Version *int `json:"version,omitempty"`
+}
+
+// BotSeatApproval defines model for BotSeatApproval.
+type BotSeatApproval struct {
+	// Rights The confirmed entries, as `BotSeatAsk.rights` has them.
+	Rights []string `json:"rights"`
+
+	// Version The version of the terms the caller read.
+	Version int `json:"version"`
+}
+
+// BotSeatAsk defines model for BotSeatAsk.
+type BotSeatAsk struct {
+	// Member The GRN of the member.
+	Member string `json:"member"`
+
+	// Rights The identifiers of the entries of `listBotSeatRights` that are confirmed. Empty gives the bot nothing.
+	Rights []string `json:"rights"`
+
+	// Seat The seat's address.
+	Seat string `json:"seat"`
+
+	// Version The version of the terms the caller read.
+	Version int `json:"version"`
+}
+
+// BotSeatBot The bot in a seat.
+type BotSeatBot struct {
+	// AcceptedVersion The version of the terms it runs with.
+	AcceptedVersion int `json:"acceptedVersion"`
+
+	// Ai Which AI runs a bot. It is shown, and nothing is decided by it. A bot whose AI garam was not told carries none.
+	Ai *BotAI `json:"ai,omitempty"`
+
+	// DeclinedVersion The later version its owner declined, while that is the last.
+	DeclinedVersion *int          `json:"declinedVersion,omitempty"`
+	Grn             string        `json:"grn"`
+	Isolation       *BotIsolation `json:"isolation,omitempty"`
+
+	// Name What it is called now: the name of the terms it runs with, which is not the seat's until its owner accepts a later one.
+	Name string `json:"name"`
+
+	// Owner Another entry an entry names.
+	Owner ContactName `json:"owner"`
+	Since time.Time   `json:"since"`
+}
+
+// BotSeatDraft defines model for BotSeatDraft.
+type BotSeatDraft struct {
+	// About The seat's introduction, one line.
+	About *string `json:"about,omitempty"`
+
+	// InstructionsShown Whether every member may read the instructions while the seat is open.
+	InstructionsShown *bool `json:"instructionsShown,omitempty"`
+
+	// Keeper The GRN of the administrator who answers for the seat; the caller where absent.
+	Keeper *string `json:"keeper,omitempty"`
+
+	// Teams The GRNs of the teams the seat is in. That gives its bot none of what a team has.
+	Teams *[]string `json:"teams,omitempty"`
+
+	// Terms What both sides agree to. A version is never rewritten.
+	Terms BotSeatTerms `json:"terms"`
+}
+
+// BotSeatList defines model for BotSeatList.
+type BotSeatList struct {
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string   `json:"nextPageToken,omitempty"`
+	Seats         []BotSeat `json:"seats"`
+}
+
+// BotSeatMove defines model for BotSeatMove.
+type BotSeatMove struct {
+	// Bot The GRN of the bot in the seat.
+	Bot string `json:"bot"`
+
+	// From The identifier of the PC the seat named when it was read. Absent where it named none.
+	From *string `json:"from,omitempty"`
+
+	// Pc A PC of the member's, by their word.
+	Pc BotSeatPC `json:"pc"`
+}
+
+// BotSeatPC A PC of the member's, by their word.
+type BotSeatPC struct {
+	// Id An identifier the desktop draws once and keeps.
+	Id string `json:"id"`
+
+	// Name A name for people to read.
+	Name string `json:"name"`
+}
+
+// BotSeatPatch What is absent stays as it is.
+type BotSeatPatch struct {
+	// About The seat's introduction, one line; null takes it away.
+	About json.RawMessage `json:"about,omitempty"`
+
+	// InstructionsShown Whether every member may read the instructions while the seat is open.
+	InstructionsShown *bool `json:"instructionsShown,omitempty"`
+
+	// Keeper The GRN of the administrator who answers for the seat.
+	Keeper *string `json:"keeper,omitempty"`
+
+	// Teams The GRNs of every team the seat is in.
+	Teams *[]string `json:"teams,omitempty"`
+}
+
+// BotSeatRequest One request of the organization's or one application of a member's. Every answer to it names it, and it is good once.
+type BotSeatRequest struct {
+	At time.Time `json:"at"`
+
+	// By Which side waits for the other's answer. An approved application is a request of the organization's.
+	By BotSeatRequestBy `json:"by"`
+	Id string           `json:"id"`
+
+	// Member Another entry an entry names.
+	Member ContactName `json:"member"`
+
+	// Version The version of the terms it is for.
+	Version int `json:"version"`
+}
+
+// BotSeatRequestBy Which side waits for the other's answer. An approved application is a request of the organization's.
+type BotSeatRequestBy string
+
+// BotSeatRight defines model for BotSeatRight.
+type BotSeatRight struct {
+	// Givable Whether the caller may give it now. It is asked again where it is confirmed and where the member accepts.
+	Givable bool   `json:"givable"`
+	Id      string `json:"id"`
+
+	// Kind `policy` is a policy the organization wrote that names the last bot. garam does not write it again: it is listed to be written by hand, and confirming it is 400.
+	Kind BotSeatRightKind `json:"kind"`
+
+	// Name What the resource is called. Absent where the caller may not read it.
+	Name *string `json:"name,omitempty"`
+
+	// Resource As `BotSeatRightDraft.resource` has it; of a `policy`, its name.
+	Resource string  `json:"resource"`
+	Role     *string `json:"role,omitempty"`
+}
+
+// BotSeatRightDraft defines model for BotSeatRightDraft.
+type BotSeatRightDraft struct {
+	// Kind `policy` is a policy the organization wrote that names the last bot. garam does not write it again: it is listed to be written by hand, and confirming it is 400.
+	Kind BotSeatRightKind `json:"kind"`
+
+	// Resource The GRN of the team, the project or what a role is linked on, the identifier of the page, or the name of the app connection.
+	Resource string `json:"resource"`
+
+	// Role Of a `role`, the role's name, and of a `page`, a `CoworkShareRole`. Absent otherwise.
+	Role *string `json:"role,omitempty"`
+}
+
+// BotSeatRightKind `policy` is a policy the organization wrote that names the last bot. garam does not write it again: it is listed to be written by hand, and confirming it is 400.
+type BotSeatRightKind string
+
+// BotSeatRightList defines model for BotSeatRightList.
+type BotSeatRightList struct {
+	Rights []BotSeatRight `json:"rights"`
+}
+
+// BotSeatState `open` has nobody asked and no bot; `asked` waits for a member's answer; `applied` waits for the organization's; in `filled` a member's bot is in it.
+type BotSeatState string
+
+// BotSeatTerms What both sides agree to. A version is never rewritten.
+type BotSeatTerms struct {
+	// Instructions What the bot in the seat is told.
+	Instructions string `json:"instructions"`
+
+	// Job What the seat is for, in a few words. It gives no right.
+	Job string `json:"job"`
+
+	// Name The seat's name, and that of the bot in it.
+	Name string `json:"name"`
+}
+
+// BotSeatTermsAnswer defines model for BotSeatTermsAnswer.
+type BotSeatTermsAnswer struct {
+	// Version The version of the terms the caller read.
+	Version int `json:"version"`
+}
+
+// BotSeatTermsChange defines model for BotSeatTermsChange.
+type BotSeatTermsChange struct {
+	// Terms What both sides agree to. A version is never rewritten.
+	Terms BotSeatTerms `json:"terms"`
+
+	// Version The version the caller read.
+	Version int `json:"version"`
+}
+
+// BotSeatVersion One version of a seat's terms.
+type BotSeatVersion struct {
+	// At When it was written.
+	At time.Time `json:"at"`
+
+	// Instructions What the bot in the seat is told. Absent where `instructionsHidden` is true.
+	Instructions *string `json:"instructions,omitempty"`
+
+	// InstructionsHidden True where the seat does not show its instructions to members, and the caller applied, is not asked yet and did not write this version. Absent otherwise.
+	InstructionsHidden *bool `json:"instructionsHidden,omitempty"`
+
+	// Job What the seat is for, in a few words. It gives no right.
+	Job string `json:"job"`
+
+	// Name The seat's name, and that of the bot in it.
+	Name    string `json:"name"`
+	Version int    `json:"version"`
+}
+
+// BotSeatWaiting What waits for the next bot of a seat, answered to a holder of `iam:bot.register`. No text of it is answered to anybody but who sent it.
+type BotSeatWaiting struct {
+	// From Who sent the messages, the one who has waited longest first.
+	From     []ContactName `json:"from"`
+	Messages int           `json:"messages"`
+
+	// Since When the oldest message came.
+	Since *time.Time `json:"since,omitempty"`
+
+	// Tasks The open tasks given to the seat or to the bot in it, which go back to who gave them where the seat is deleted.
+	Tasks int `json:"tasks"`
+}
 
 // BotSoul defines model for BotSoul.
 type BotSoul struct {
@@ -7307,6 +7699,97 @@ type ModelRouteList struct {
 	Routes []ModelRoute `json:"routes"`
 }
 
+// MovedMemory defines model for MovedMemory.
+type MovedMemory struct {
+	Pages []struct {
+		Id string `json:"id"`
+
+		// Version The version the PC wrote.
+		Version int `json:"version"`
+	} `json:"pages"`
+}
+
+// MovedMemoryKept defines model for MovedMemoryKept.
+type MovedMemoryKept struct {
+	// Kept The identifiers of the pages named that were kept: each that changed since its version, and each with a page beneath it that is still there. A page beneath it that was not named is found by reading the memory again.
+	Kept []string `json:"kept"`
+}
+
+// MyBotMemory defines model for MyBotMemory.
+type MyBotMemory struct {
+	Body string `json:"body"`
+
+	// Bot Another entry an entry names.
+	Bot       ContactName `json:"bot"`
+	ChangedAt time.Time   `json:"changedAt"`
+	Id        string      `json:"id"`
+
+	// Organization Another entry an entry names.
+	Organization ContactName `json:"organization"`
+
+	// Path The titles of the pages above it in the bot's memory, the top one first.
+	Path    []string `json:"path"`
+	Title   string   `json:"title"`
+	Version int      `json:"version"`
+}
+
+// MyBotMemoryList defines model for MyBotMemoryList.
+type MyBotMemoryList struct {
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string       `json:"nextPageToken,omitempty"`
+	Pages         []MyBotMemory `json:"pages"`
+}
+
+// MyBotSeat A seat as the member it asks, who applied, or whose bot is or was in it reads it.
+type MyBotSeat struct {
+	// AcceptedTerms The version the bot runs with, where that is not `terms`.
+	AcceptedTerms *BotSeatVersion `json:"acceptedTerms,omitempty"`
+
+	// Bot The GRN of the member's bot that is or was in the seat.
+	Bot *string `json:"bot,omitempty"`
+
+	// DeclinedVersion Present where the member declined `terms` for the bot in the seat.
+	DeclinedVersion *int `json:"declinedVersion,omitempty"`
+
+	// Keeper Another entry an entry names.
+	Keeper *ContactName `json:"keeper,omitempty"`
+
+	// Organization Another entry an entry names.
+	Organization ContactName `json:"organization"`
+
+	// Pc Where the bot runs. Absent where no PC has said so yet.
+	Pc        *BotSeatPC `json:"pc,omitempty"`
+	RemovedAt *time.Time `json:"removedAt,omitempty"`
+
+	// Request The live one, while the state is `asked` or `applied`.
+	Request *BotSeatRequest `json:"request,omitempty"`
+
+	// Seat The seat's address.
+	Seat string `json:"seat"`
+
+	// Since When the bot came to the seat.
+	Since *time.Time `json:"since,omitempty"`
+
+	// State `removed` says that the bot was taken out. garam keeps no word on what becomes of it on the PC.
+	State MyBotSeatState `json:"state"`
+
+	// Teams The teams the seat is in that the member may read.
+	Teams *[]ContactName `json:"teams,omitempty"`
+
+	// Terms The last version; of a `removed` one, the version its owner accepted. While the state is `applied` its instructions may be hidden.
+	Terms BotSeatVersion `json:"terms"`
+}
+
+// MyBotSeatState `removed` says that the bot was taken out. garam keeps no word on what becomes of it on the PC.
+type MyBotSeatState string
+
+// MyBotSeatList defines model for MyBotSeatList.
+type MyBotSeatList struct {
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string     `json:"nextPageToken,omitempty"`
+	Seats         []MyBotSeat `json:"seats"`
+}
+
 // MyChat A conversation of the caller's, with the organization it is in.
 type MyChat struct {
 	// Archived Whether the caller archived the chat; absent means not.
@@ -8476,7 +8959,10 @@ type RegisteredBot struct {
 	EndedAt   *time.Time    `json:"endedAt,omitempty"`
 	Grn       string        `json:"grn"`
 	Isolation *BotIsolation `json:"isolation,omitempty"`
-	Name      string        `json:"name"`
+
+	// Job What its seat is for. Absent where nobody wrote it.
+	Job  *string `json:"job,omitempty"`
+	Name string  `json:"name"`
 
 	// Notice That the bot runs on its owner's PC, where the owner and their personal bot can open it.
 	Notice *string `json:"notice,omitempty"`
@@ -8487,6 +8973,9 @@ type RegisteredBot struct {
 
 	// PlaceChangedAt When its isolation last changed while active.
 	PlaceChangedAt *time.Time `json:"placeChangedAt,omitempty"`
+
+	// Seat The address of the seat it is in, or was in last. Absent where the server keeps no seats yet.
+	Seat *string `json:"seat,omitempty"`
 
 	// Soul The SOUL text. Only `getBotRegistration` answers it.
 	Soul        *string            `json:"soul,omitempty"`
@@ -8755,6 +9244,14 @@ type SeatMail struct {
 
 	// Waiting True where the seat has no bot in it, and the mail waits for the next one.
 	Waiting bool `json:"waiting"`
+}
+
+// SeatMailList defines model for SeatMailList.
+type SeatMailList struct {
+	Mail []SeatMail `json:"mail"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
 // SendEvent defines model for SendEvent.
@@ -9277,6 +9774,15 @@ type RegistryHost = string
 // SeatSlug defines model for seat.
 type SeatSlug = string
 
+// SeatMailID defines model for seatMailId.
+type SeatMailID = string
+
+// SeatRequestID defines model for seatRequest.
+type SeatRequestID = string
+
+// SeatRightID defines model for seatRight.
+type SeatRightID = string
+
 // TeamMailId defines model for teamMailId.
 type TeamMailId = string
 
@@ -9347,8 +9853,29 @@ type CompleteConnectionParams struct {
 	Error *string `form:"error,omitempty" json:"error,omitempty"`
 }
 
+// ListMyBotMemoriesParams defines parameters for ListMyBotMemories.
+type ListMyBotMemoriesParams struct {
+	// Bot Lists those of this bot alone, by its GRN.
+	Bot *string `form:"bot,omitempty" json:"bot,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
 // ListMyBotRepliesParams defines parameters for ListMyBotReplies.
 type ListMyBotRepliesParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListMyBotSeatsParams defines parameters for ListMyBotSeats.
+type ListMyBotSeatsParams struct {
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
@@ -10051,6 +10578,51 @@ type SearchOrgParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// WithdrawBotSeatApplicationParams defines parameters for WithdrawBotSeatApplication.
+type WithdrawBotSeatApplicationParams struct {
+	// Version The version of the terms the caller read.
+	Version int `form:"version" json:"version"`
+}
+
+// ListMySeatMailParams defines parameters for ListMySeatMail.
+type ListMySeatMailParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// TakeBackBotSeatParams defines parameters for TakeBackBotSeat.
+type TakeBackBotSeatParams struct {
+	// Version The version of the terms the caller read.
+	Version int `form:"version" json:"version"`
+}
+
+// ListBotSeatsParams defines parameters for ListBotSeats.
+type ListBotSeatsParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// DeleteBotSeatParams defines parameters for DeleteBotSeat.
+type DeleteBotSeatParams struct {
+	// Version The version of the terms the caller read.
+	Version int `form:"version" json:"version"`
+
+	// Bot The GRN of the bot in the seat. Absent where the seat was read with none.
+	Bot *string `form:"bot,omitempty" json:"bot,omitempty"`
+}
+
+// RemoveBotFromSeatParams defines parameters for RemoveBotFromSeat.
+type RemoveBotFromSeatParams struct {
+	// Bot The GRN of the bot to take out.
+	Bot string `form:"bot" json:"bot"`
+}
+
 // ListSendEventsParams defines parameters for ListSendEvents.
 type ListSendEventsParams struct {
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -10212,6 +10784,9 @@ type PutContactIntroJSONRequestBody = ContactIntro
 
 // RememberCoworkPageJSONRequestBody defines body for RememberCoworkPage for application/json ContentType.
 type RememberCoworkPageJSONRequestBody = CoworkPageDraft
+
+// ForgetMovedMemoryJSONRequestBody defines body for ForgetMovedMemory for application/json ContentType.
+type ForgetMovedMemoryJSONRequestBody = MovedMemory
 
 // ChangeCoworkMemoryPageJSONRequestBody defines body for ChangeCoworkMemoryPage for application/json ContentType.
 type ChangeCoworkMemoryPageJSONRequestBody = CoworkPageChange
@@ -10464,6 +11039,8 @@ type UpdateProjectJSONRequestBody = ProjectPatch
 type AddProjectMemberJSONRequestBody = MemberRef
 
 // RequestBotRegistrationJSONRequestBody defines body for RequestBotRegistration for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type RequestBotRegistrationJSONRequestBody = BotOffer
 
 // RecordRegisteredBotAccessJSONRequestBody defines body for RecordRegisteredBotAccess for application/json ContentType.
@@ -10473,6 +11050,8 @@ type RecordRegisteredBotAccessJSONRequestBody = BotAccessBody
 type SetBotAIJSONRequestBody = BotAIBody
 
 // ApproveBotRegistrationJSONRequestBody defines body for ApproveBotRegistration for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type ApproveBotRegistrationJSONRequestBody = BotApproval
 
 // PostBotChatMessageJSONRequestBody defines body for PostBotChatMessage for application/json ContentType.
@@ -10517,10 +11096,51 @@ type ReplyRegisteredBotMailJSONRequestBody = BotMailBody
 type ReportRegisteredBotPresenceJSONRequestBody = BotPresenceReport
 
 // ReviseBotSoulJSONRequestBody defines body for ReviseBotSoul for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type ReviseBotSoulJSONRequestBody = BotSoul
+
+// ApplyForBotSeatJSONRequestBody defines body for ApplyForBotSeat for application/json ContentType.
+type ApplyForBotSeatJSONRequestBody = BotSeatApplication
+
+// ApproveBotSeatJSONRequestBody defines body for ApproveBotSeat for application/json ContentType.
+type ApproveBotSeatJSONRequestBody = BotSeatApproval
+
+// DeclineBotSeatApplicationJSONRequestBody defines body for DeclineBotSeatApplication for application/json ContentType.
+type DeclineBotSeatApplicationJSONRequestBody = BotSeatTermsAnswer
+
+// AskForBotSeatJSONRequestBody defines body for AskForBotSeat for application/json ContentType.
+type AskForBotSeatJSONRequestBody = BotSeatAsk
+
+// AcceptBotSeatJSONRequestBody defines body for AcceptBotSeat for application/json ContentType.
+type AcceptBotSeatJSONRequestBody = BotSeatAcceptance
+
+// DeclineBotSeatJSONRequestBody defines body for DeclineBotSeat for application/json ContentType.
+type DeclineBotSeatJSONRequestBody = BotSeatTermsAnswer
+
+// CreateBotSeatJSONRequestBody defines body for CreateBotSeat for application/json ContentType.
+type CreateBotSeatJSONRequestBody = BotSeatDraft
+
+// ChangeBotSeatJSONRequestBody defines body for ChangeBotSeat for application/json ContentType.
+type ChangeBotSeatJSONRequestBody = BotSeatPatch
 
 // SendSeatMailJSONRequestBody defines body for SendSeatMail for application/json ContentType.
 type SendSeatMailJSONRequestBody = BotMailBody
+
+// MoveBotSeatJSONRequestBody defines body for MoveBotSeat for application/json ContentType.
+type MoveBotSeatJSONRequestBody = BotSeatMove
+
+// AddBotSeatRightJSONRequestBody defines body for AddBotSeatRight for application/json ContentType.
+type AddBotSeatRightJSONRequestBody = BotSeatRightDraft
+
+// ChangeBotSeatTermsJSONRequestBody defines body for ChangeBotSeatTerms for application/json ContentType.
+type ChangeBotSeatTermsJSONRequestBody = BotSeatTermsChange
+
+// AcceptBotSeatTermsJSONRequestBody defines body for AcceptBotSeatTerms for application/json ContentType.
+type AcceptBotSeatTermsJSONRequestBody = BotSeatTermsAnswer
+
+// DeclineBotSeatTermsJSONRequestBody defines body for DeclineBotSeatTerms for application/json ContentType.
+type DeclineBotSeatTermsJSONRequestBody = BotSeatTermsAnswer
 
 // ReplyTeamMailJSONRequestBody defines body for ReplyTeamMail for application/json ContentType.
 type ReplyTeamMailJSONRequestBody = BotMailBody
@@ -11045,12 +11665,33 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/me (the `UpdateMe` operationId).
 	UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMyBotMemories Read what garam still holds of the memory of the signed-in person's bots.
+	//
+	// The pages a bot of theirs wrote of itself in an organization, with their text, the oldest first, at most 20 to a page. They are answered to that person alone, a member of the organization still or not, and whatever a policy grants (garam-server ADR-0393 decision 10).
+	//
+	// Corresponds with GET /v1/me/bot-memories (the `ListMyBotMemories` operationId).
+	ListMyBotMemories(ctx context.Context, params *ListMyBotMemoriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMyBotMemory Delete a page of the memory of the signed-in person's bot.
+	//
+	// The page goes with the pages beneath it, for good and not to the trash. One that is not of a bot of theirs is 404, as one that is not there.
+	//
+	// Corresponds with DELETE /v1/me/bot-memories/{page} (the `DeleteMyBotMemory` operationId).
+	DeleteMyBotMemory(ctx context.Context, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMyBotReplies List the replies registered bots sent the signed-in person.
 	//
 	// Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
 	//
 	// Corresponds with GET /v1/me/bot-replies (the `ListMyBotReplies` operationId).
 	ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyBotSeats List the seats that wait on the signed-in person or hold their bot, in every organization.
+	//
+	// Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list. Where an organization cannot be read the answer is 503 and no shorter list. At most 100 to a page.
+	//
+	// Corresponds with GET /v1/me/bot-seats (the `ListMyBotSeats` operationId).
+	ListMyBotSeats(ctx context.Context, params *ListMyBotSeatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPersonalBots List the signed-in person's personal bots.
 	//
@@ -11771,9 +12412,13 @@ type ClientInterface interface {
 
 	// ListBotRegistrations List an organization's bot registrations in every state. Requires membership of it.
 	//
+	// Deprecated: `listBotSeats` and `listMyBotSeats` replace it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+	//
 	// A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListBotRegistrations(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBotUsage Read the stops of the organization's bots this month. Requires the `member` role.
@@ -12002,6 +12647,8 @@ type ClientInterface interface {
 	//
 	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
+	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/chat/messages (the `PostChatMessage` operationId).
@@ -12010,6 +12657,8 @@ type ClientInterface interface {
 	// PostChatMessage Say something to a bot. Requires `iam:chat.post`.
 	//
 	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+	//
+	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12197,6 +12846,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot} (the `RememberCoworkPage` operationId).
 	RememberCoworkPage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ForgetMovedMemoryWithBody Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
+	//
+	// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot}/moved (the `ForgetMovedMemory` operationId).
+	ForgetMovedMemoryWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ForgetMovedMemory Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
+	//
+	// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot}/moved (the `ForgetMovedMemory` operationId).
+	ForgetMovedMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ForgetMovedMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCoworkMemoryPage Read a page of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 	//
@@ -14633,34 +15300,50 @@ type ClientInterface interface {
 
 	// RequestBotRegistrationWithBody Offer a personal bot to an organization. Requires membership of it.
 	//
+	// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+	//
 	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RequestBotRegistrationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RequestBotRegistration Offer a personal bot to an organization. Requires membership of it.
+	//
+	// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RequestBotRegistration(ctx context.Context, org Org, body RequestBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// EndBotRegistration End a registration. Requires being its owner or holding `iam:bot.register`.
 	//
+	// Deprecated: `removeBotFromSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+	//
 	// Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot} (the `EndBotRegistration` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	EndBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBotRegistration Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 	//
+	// Deprecated: `getBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+	//
 	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRegisteredBotAccess Read who opened a registered bot's mailbox or chat. Requires the `admin` role.
@@ -14708,39 +15391,57 @@ type ClientInterface interface {
 
 	// ApproveBotRegistrationWithBody Accept a member's offer. Requires `iam:bot.register`.
 	//
+	// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+	//
 	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ApproveBotRegistrationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ApproveBotRegistration Accept a member's offer. Requires `iam:bot.register`.
+	//
+	// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ApproveBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBotChats List the registered bot's conversations. Presents the bot's credential.
 	//
+	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+	//
 	// The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListBotChats(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBotChatMessages Read one conversation of the registered bot. Presents the bot's credential.
 	//
+	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+	//
 	// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListBotChatMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostBotChatMessageWithBody Say something as the registered bot. Presents the bot's credential.
 	//
 	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
+	//
+	// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14751,6 +15452,8 @@ type ClientInterface interface {
 	//
 	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 	//
+	// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
@@ -14758,9 +15461,13 @@ type ClientInterface interface {
 
 	// ReadBotChat Mark a conversation of the registered bot read. Presents the bot's credential.
 	//
+	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+	//
 	// The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ReadBotChat(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// IssueRegisteredBotConnectionTokenWithBody Answer an app connection's short access token for the registered bot. Presents the bot's credential.
@@ -15055,20 +15762,28 @@ type ClientInterface interface {
 
 	// ReviseBotSoulWithBody Replace the SOUL of a requested registration. Requires being its owner.
 	//
+	// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+	//
 	// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ReviseBotSoulWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReviseBotSoul Replace the SOUL of a requested registration. Requires being its owner.
+	//
+	// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ReviseBotSoul(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReviseBotSoulJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchOrg Find an organization's people, bots, teams, policies and projects by name. Requires the `member` role.
@@ -15082,9 +15797,238 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/search (the `SearchOrg` operationId).
 	SearchOrg(ctx context.Context, org Org, params *SearchOrgParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ApplyForBotSeatWithBody Apply for a seat for one's own bot. Requires membership of the organization.
+	//
+	// For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+	//
+	// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
+	//
+	// An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-applications (the `ApplyForBotSeat` operationId).
+	ApplyForBotSeatWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyForBotSeat Apply for a seat for one's own bot. Requires membership of the organization.
+	//
+	// For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+	//
+	// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
+	//
+	// An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-applications (the `ApplyForBotSeat` operationId).
+	ApplyForBotSeat(ctx context.Context, org Org, body ApplyForBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WithdrawBotSeatApplication Take back an application. Requires being who applied.
+	//
+	// The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/seat-applications/{request} (the `WithdrawBotSeatApplication` operationId).
+	WithdrawBotSeatApplication(ctx context.Context, org Org, seatRequestID SeatRequestID, params *WithdrawBotSeatApplicationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveBotSeatWithBody Approve an application. Requires `iam:bot.register`.
+	//
+	// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/approval (the `ApproveBotSeat` operationId).
+	ApproveBotSeatWithBody(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveBotSeat Approve an application. Requires `iam:bot.register`.
+	//
+	// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/approval (the `ApproveBotSeat` operationId).
+	ApproveBotSeat(ctx context.Context, org Org, seatRequestID SeatRequestID, body ApproveBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeclineBotSeatApplicationWithBody Decline an application. Requires `iam:bot.register`.
+	//
+	// The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms, which were the applicant's words.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/refusal (the `DeclineBotSeatApplication` operationId).
+	DeclineBotSeatApplicationWithBody(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeclineBotSeatApplication Decline an application. Requires `iam:bot.register`.
+	//
+	// The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms, which were the applicant's words.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/refusal (the `DeclineBotSeatApplication` operationId).
+	DeclineBotSeatApplication(ctx context.Context, org Org, seatRequestID SeatRequestID, body DeclineBotSeatApplicationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMySeatMail List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
+	//
+	// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted. A sender who may no longer see the seat still reads their message here and takes it back, and learns by it that the seat is empty, which is intended.
+	//
+	// Corresponds with GET /v1/orgs/{org}/seat-mail (the `ListMySeatMail` operationId).
+	ListMySeatMail(ctx context.Context, org Org, params *ListMySeatMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AskForBotSeatWithBody Ask a member for a bot for an open seat. Requires `iam:bot.register`.
+	//
+	// The seat is `asked`, and the member reads the request, with the instructions whole, by `listMyBotSeats`. Only their acceptance fills the seat (ADR-0394 decision 2).
+	//
+	// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
+	//
+	// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-requests (the `AskForBotSeat` operationId).
+	AskForBotSeatWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AskForBotSeat Ask a member for a bot for an open seat. Requires `iam:bot.register`.
+	//
+	// The seat is `asked`, and the member reads the request, with the instructions whole, by `listMyBotSeats`. Only their acceptance fills the seat (ADR-0394 decision 2).
+	//
+	// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
+	//
+	// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-requests (the `AskForBotSeat` operationId).
+	AskForBotSeat(ctx context.Context, org Org, body AskForBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeBackBotSeat Take back a request to a member. Requires `iam:bot.register`.
+	//
+	// The seat is `open` again. A request that is over is 409 `bot_seat.changed`, so one that was accepted a moment before is not undone by it.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/seat-requests/{request} (the `TakeBackBotSeat` operationId).
+	TakeBackBotSeat(ctx context.Context, org Org, seatRequestID SeatRequestID, params *TakeBackBotSeatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptBotSeatWithBody Accept a request with a bot on one PC. Requires being the member it names.
+	//
+	// This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
+	//
+	// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
+	//
+	// What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/acceptance (the `AcceptBotSeat` operationId).
+	AcceptBotSeatWithBody(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptBotSeat Accept a request with a bot on one PC. Requires being the member it names.
+	//
+	// This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
+	//
+	// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
+	//
+	// What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/acceptance (the `AcceptBotSeat` operationId).
+	AcceptBotSeat(ctx context.Context, org Org, seatRequestID SeatRequestID, body AcceptBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeclineBotSeatWithBody Decline a request. Requires being the member it names.
+	//
+	// The seat is `open` again, and its keeper reads that the member declined. A seat that was made by the member's own application stays: the organization agreed to it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/refusal (the `DeclineBotSeat` operationId).
+	DeclineBotSeatWithBody(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeclineBotSeat Decline a request. Requires being the member it names.
+	//
+	// The seat is `open` again, and its keeper reads that the member declined. A seat that was made by the member's own application stays: the organization agreed to it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/refusal (the `DeclineBotSeat` operationId).
+	DeclineBotSeat(ctx context.Context, org Org, seatRequestID SeatRequestID, body DeclineBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotSeats List the organization's seats for members' bots. Requires `iam:bot.read`.
+	//
+	// Every seat by name, at most 100 to a page, with the bot in it and the AI that runs it. The instructions are not listed: `getBotSeat` answers them. A caller who may not hold `iam:bot.register` is not answered who is asked or has applied, unless it is them.
+	//
+	// Corresponds with GET /v1/orgs/{org}/seats (the `ListBotSeats` operationId).
+	ListBotSeats(ctx context.Context, org Org, params *ListBotSeatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBotSeatWithBody Make a seat for a member's bot. Requires `iam:bot.register`.
+	//
+	// The seat is `open`: nobody is asked and no bot is in it. It is among its teams' members and in the organization's contacts from then on, under the address it is answered with, which stays whatever bot comes and goes (ADR-0394). It holds no right, and no policy can name it. The caller is its keeper where the body names none. 429 is an organization with 1,000 seats.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats (the `CreateBotSeat` operationId).
+	CreateBotSeatWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBotSeat Make a seat for a member's bot. Requires `iam:bot.register`.
+	//
+	// The seat is `open`: nobody is asked and no bot is in it. It is among its teams' members and in the organization's contacts from then on, under the address it is answered with, which stays whatever bot comes and goes (ADR-0394). It holds no right, and no policy can name it. The caller is its keeper where the body names none. 429 is an organization with 1,000 seats.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats (the `CreateBotSeat` operationId).
+	CreateBotSeat(ctx context.Context, org Org, body CreateBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteBotSeat Delete a seat. Requires `iam:bot.register`.
+	//
+	// A bot in it is taken out as `removeBotFromSeat` does. Each open task given to the seat or to that bot goes back to whoever gave it, with the reason, and who wrote a message that waits at the seat is told that it was not delivered. The address is not used again.
+	//
+	// `version` and `bot` are what the caller read. Where the seat has other terms, another bot, or one the caller did not name, it is 409 `bot_seat.changed` and nothing is deleted.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/seats/{seat} (the `DeleteBotSeat` operationId).
+	DeleteBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, params *DeleteBotSeatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBotSeat Read a seat with its instructions. Requires `iam:bot.read`.
+	//
+	// `instructions` is answered to a holder of `iam:bot.register`, to the member who is asked or whose bot is in it, and, while the seat is open and shows them, to every member. Who applied reads them where the seat shows them or they wrote that version, and otherwise once they are asked. To anybody else they are left out.
+	//
+	// Corresponds with GET /v1/orgs/{org}/seats/{seat} (the `GetBotSeat` operationId).
+	GetBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeBotSeatWithBody Change a seat's introduction, teams or keeper, or whether members read its instructions. Requires `iam:bot.register`.
+	//
+	// It changes nothing of the terms, which `changeBotSeatTerms` does, and what it changes waits for nobody's answer.
+	//
+	// This alone shows a seat's instructions to members or stops showing them. A change of the terms leaves that as it was.
+	//
+	// Changing the teams of a seat with a bot in it moves the seat and not the bot: the bot is put in a team, or out of it, by `addGroupMember` and `removeGroupMember`. `teamsApart` names each team the two differ in.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/seats/{seat} (the `ChangeBotSeat` operationId).
+	ChangeBotSeatWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeBotSeat Change a seat's introduction, teams or keeper, or whether members read its instructions. Requires `iam:bot.register`.
+	//
+	// It changes nothing of the terms, which `changeBotSeatTerms` does, and what it changes waits for nobody's answer.
+	//
+	// This alone shows a seat's instructions to members or stops showing them. A change of the terms leaves that as it was.
+	//
+	// Changing the teams of a seat with a bot in it moves the seat and not the bot: the bot is put in a team, or out of it, by `addGroupMember` and `removeGroupMember`. `teamsApart` names each team the two differ in.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/seats/{seat} (the `ChangeBotSeat` operationId).
+	ChangeBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, body ChangeBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveBotFromSeat Take the bot out of its seat. Requires being its owner or holding `iam:bot.register` on it.
+	//
+	// The bot's registration ends: its rights, teams, tokens and app connections end at once, and the answer waits until the policy service no longer holds it. The seat is `open` again and keeps its address, its terms and its teams. What the bot was given is kept as a list at the seat (`listBotSeatRights`), which gives nothing.
+	//
+	// `bot` names the one to take out, so that a call sent again takes out no other: with another in the seat it is 409 `bot_seat.changed`, and with that one gone already it is 204. The bot stays on its owner's PC, and garam deletes nothing there.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/bot (the `RemoveBotFromSeat` operationId).
+	RemoveBotFromSeat(ctx context.Context, org Org, seatSlug SeatSlug, params *RemoveBotFromSeatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SendSeatMailWithBody Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 	//
-	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 	//
 	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 	//
@@ -15095,7 +16039,7 @@ type ClientInterface interface {
 
 	// SendSeatMail Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 	//
-	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 	//
 	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 	//
@@ -15103,6 +16047,125 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/mail (the `SendSeatMail` operationId).
 	SendSeatMail(ctx context.Context, org Org, seatSlug SeatSlug, body SendSeatMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeBackSeatMail Take back a message that waits at an empty seat. Requires having sent it, as a person or a bot.
+	//
+	// The message is deleted. One the seat's next bot has been given already is 409, and one the caller did not send 404.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/mail/{mail} (the `TakeBackSeatMail` operationId).
+	TakeBackSeatMail(ctx context.Context, org Org, seatSlug SeatSlug, seatMailID SeatMailID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveBotSeatWithBody Say which PC the bot in a seat runs on. Requires being its owner.
+	//
+	// One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+	//
+	// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/pc (the `MoveBotSeat` operationId).
+	MoveBotSeatWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveBotSeat Say which PC the bot in a seat runs on. Requires being its owner.
+	//
+	// One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+	//
+	// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/pc (the `MoveBotSeat` operationId).
+	MoveBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, body MoveBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotSeatRights List what the next bot of a seat may be given. Requires `iam:bot.register`.
+	//
+	// What the last bot in the seat had, and what an administrator added: teams, projects, roles, page shares and app connections. **The list gives nothing.** An administrator confirms entries of it when they ask a member (`askForBotSeat`) or approve an application (`approveBotSeat`), and the bot has them once its owner accepted, never more than its owner may do. The last bot's secrets, sign-ins, tokens and switches over other bots are not on it.
+	//
+	// Corresponds with GET /v1/orgs/{org}/seats/{seat}/rights (the `ListBotSeatRights` operationId).
+	ListBotSeatRights(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddBotSeatRightWithBody Add to what the next bot of a seat may be given. Requires `iam:bot.register`.
+	//
+	// It gives nothing by itself, as `listBotSeatRights` says. Whether the caller may give it is asked where it is confirmed. One that is on the list already is answered as it stands.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/rights (the `AddBotSeatRight` operationId).
+	AddBotSeatRightWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddBotSeatRight Add to what the next bot of a seat may be given. Requires `iam:bot.register`.
+	//
+	// It gives nothing by itself, as `listBotSeatRights` says. Whether the caller may give it is asked where it is confirmed. One that is on the list already is answered as it stands.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/rights (the `AddBotSeatRight` operationId).
+	AddBotSeatRight(ctx context.Context, org Org, seatSlug SeatSlug, body AddBotSeatRightJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveBotSeatRight Take an entry off what the next bot of a seat may be given. Requires `iam:bot.register`.
+	//
+	// It takes nothing from a bot that is in the seat. One that is off the list already is 204.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/rights/{right} (the `RemoveBotSeatRight` operationId).
+	RemoveBotSeatRight(ctx context.Context, org Org, seatSlug SeatSlug, seatRightID SeatRightID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeBotSeatTermsWithBody Change a seat's name, job or instructions. Requires `iam:bot.register`.
+	//
+	// The three are the seat's terms and make one version together. `version` is the one the caller read, and one that is not the seat's last is 409 `bot_seat.changed`.
+	//
+	// With a bot in the seat its owner is asked for the new version (`acceptBotSeatTerms`), and until they accept it the bot runs with, and is called by, the version they accepted. A live request or application goes on with the new version, so an answer to the one before it is refused.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/terms (the `ChangeBotSeatTerms` operationId).
+	ChangeBotSeatTermsWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeBotSeatTerms Change a seat's name, job or instructions. Requires `iam:bot.register`.
+	//
+	// The three are the seat's terms and make one version together. `version` is the one the caller read, and one that is not the seat's last is 409 `bot_seat.changed`.
+	//
+	// With a bot in the seat its owner is asked for the new version (`acceptBotSeatTerms`), and until they accept it the bot runs with, and is called by, the version they accepted. A live request or application goes on with the new version, so an answer to the one before it is refused.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/terms (the `ChangeBotSeatTerms` operationId).
+	ChangeBotSeatTerms(ctx context.Context, org Org, seatSlug SeatSlug, body ChangeBotSeatTermsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptBotSeatTermsWithBody Accept changed terms for a bot in its seat. Requires being the bot's owner.
+	//
+	// The bot runs with the version named and is called by its name from then on. One that is not the seat's last is 409 `bot_seat.changed`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/acceptance (the `AcceptBotSeatTerms` operationId).
+	AcceptBotSeatTermsWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptBotSeatTerms Accept changed terms for a bot in its seat. Requires being the bot's owner.
+	//
+	// The bot runs with the version named and is called by its name from then on. One that is not the seat's last is 409 `bot_seat.changed`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/acceptance (the `AcceptBotSeatTerms` operationId).
+	AcceptBotSeatTerms(ctx context.Context, org Org, seatSlug SeatSlug, body AcceptBotSeatTermsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeclineBotSeatTermsWithBody Decline changed terms for a bot in its seat. Requires being the bot's owner.
+	//
+	// The bot stays in its seat with the version its owner accepted, and the organization reads that the new one was declined.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/refusal (the `DeclineBotSeatTerms` operationId).
+	DeclineBotSeatTermsWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeclineBotSeatTerms Decline changed terms for a bot in its seat. Requires being the bot's owner.
+	//
+	// The bot stays in its seat with the version its owner accepted, and the organization reads that the new one was declined.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/refusal (the `DeclineBotSeatTerms` operationId).
+	DeclineBotSeatTerms(ctx context.Context, org Org, seatSlug SeatSlug, body DeclineBotSeatTermsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSendEvents List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
 	//
@@ -15944,6 +17007,40 @@ func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, req
 	return c.Client.Do(req)
 }
 
+// ListMyBotMemories Read what garam still holds of the memory of the signed-in person's bots.
+//
+// The pages a bot of theirs wrote of itself in an organization, with their text, the oldest first, at most 20 to a page. They are answered to that person alone, a member of the organization still or not, and whatever a policy grants (garam-server ADR-0393 decision 10).
+//
+// Corresponds with GET /v1/me/bot-memories (the `ListMyBotMemories` operationId).
+func (c *Client) ListMyBotMemories(ctx context.Context, params *ListMyBotMemoriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyBotMemoriesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteMyBotMemory Delete a page of the memory of the signed-in person's bot.
+//
+// The page goes with the pages beneath it, for good and not to the trash. One that is not of a bot of theirs is 404, as one that is not there.
+//
+// Corresponds with DELETE /v1/me/bot-memories/{page} (the `DeleteMyBotMemory` operationId).
+func (c *Client) DeleteMyBotMemory(ctx context.Context, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMyBotMemoryRequest(c.Server, coworkPageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListMyBotReplies List the replies registered bots sent the signed-in person.
 //
 // Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
@@ -15951,6 +17048,23 @@ func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, req
 // Corresponds with GET /v1/me/bot-replies (the `ListMyBotReplies` operationId).
 func (c *Client) ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListMyBotRepliesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyBotSeats List the seats that wait on the signed-in person or hold their bot, in every organization.
+//
+// Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list. Where an organization cannot be read the answer is 503 and no shorter list. At most 100 to a page.
+//
+// Corresponds with GET /v1/me/bot-seats (the `ListMyBotSeats` operationId).
+func (c *Client) ListMyBotSeats(ctx context.Context, params *ListMyBotSeatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyBotSeatsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -17520,9 +18634,12 @@ func (c *Client) GetBotModelUsage(ctx context.Context, org Org, reqEditors ...Re
 
 // ListBotRegistrations List an organization's bot registrations in every state. Requires membership of it.
 //
+// Deprecated: `listBotSeats` and `listMyBotSeats` replace it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
 //
 // Corresponds with GET /v1/orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListBotRegistrations(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListBotRegistrationsRequest(c.Server, org)
 	if err != nil {
@@ -18051,6 +19168,8 @@ func (c *Client) ListChatMessages(ctx context.Context, org Org, params *ListChat
 //
 // `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
+// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/chat/messages (the `PostChatMessage` operationId).
@@ -18069,6 +19188,8 @@ func (c *Client) PostChatMessageWithBody(ctx context.Context, org Org, contentTy
 // PostChatMessage Say something to a bot. Requires `iam:chat.post`.
 //
 // `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+//
+// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18457,6 +19578,44 @@ func (c *Client) RememberCoworkPageWithBody(ctx context.Context, org Org, regist
 // Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot} (the `RememberCoworkPage` operationId).
 func (c *Client) RememberCoworkPage(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRememberCoworkPageRequest(c.Server, org, registeredBotSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ForgetMovedMemoryWithBody Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
+//
+// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot}/moved (the `ForgetMovedMemory` operationId).
+func (c *Client) ForgetMovedMemoryWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewForgetMovedMemoryRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ForgetMovedMemory Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
+//
+// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot}/moved (the `ForgetMovedMemory` operationId).
+func (c *Client) ForgetMovedMemory(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ForgetMovedMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewForgetMovedMemoryRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -23721,11 +24880,14 @@ func (c *Client) ListRegisteredBots(ctx context.Context, org Org, reqEditors ...
 
 // RequestBotRegistrationWithBody Offer a personal bot to an organization. Requires membership of it.
 //
+// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) RequestBotRegistrationWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRequestBotRegistrationRequestWithBody(c.Server, org, contentType, body)
 	if err != nil {
@@ -23740,11 +24902,14 @@ func (c *Client) RequestBotRegistrationWithBody(ctx context.Context, org Org, co
 
 // RequestBotRegistration Offer a personal bot to an organization. Requires membership of it.
 //
+// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) RequestBotRegistration(ctx context.Context, org Org, body RequestBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRequestBotRegistrationRequest(c.Server, org, body)
 	if err != nil {
@@ -23759,9 +24924,12 @@ func (c *Client) RequestBotRegistration(ctx context.Context, org Org, body Reque
 
 // EndBotRegistration End a registration. Requires being its owner or holding `iam:bot.register`.
 //
+// Deprecated: `removeBotFromSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
 //
 // Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot} (the `EndBotRegistration` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) EndBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEndBotRegistrationRequest(c.Server, org, registeredBotSlug)
 	if err != nil {
@@ -23776,9 +24944,12 @@ func (c *Client) EndBotRegistration(ctx context.Context, org Org, registeredBotS
 
 // GetBotRegistration Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 //
+// Deprecated: `getBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) GetBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetBotRegistrationRequest(c.Server, org, registeredBotSlug)
 	if err != nil {
@@ -23886,11 +25057,14 @@ func (c *Client) SetBotAI(ctx context.Context, org Org, registeredBotSlug Regist
 
 // ApproveBotRegistrationWithBody Accept a member's offer. Requires `iam:bot.register`.
 //
+// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ApproveBotRegistrationWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewApproveBotRegistrationRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
 	if err != nil {
@@ -23905,11 +25079,14 @@ func (c *Client) ApproveBotRegistrationWithBody(ctx context.Context, org Org, re
 
 // ApproveBotRegistration Accept a member's offer. Requires `iam:bot.register`.
 //
+// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ApproveBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewApproveBotRegistrationRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
@@ -23924,9 +25101,12 @@ func (c *Client) ApproveBotRegistration(ctx context.Context, org Org, registered
 
 // ListBotChats List the registered bot's conversations. Presents the bot's credential.
 //
+// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+//
 // The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListBotChats(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListBotChatsRequest(c.Server, org, registeredBotSlug, params)
 	if err != nil {
@@ -23941,9 +25121,12 @@ func (c *Client) ListBotChats(ctx context.Context, org Org, registeredBotSlug Re
 
 // ListBotChatMessages Read one conversation of the registered bot. Presents the bot's credential.
 //
+// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+//
 // The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListBotChatMessages(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListBotChatMessagesRequest(c.Server, org, registeredBotSlug, params)
 	if err != nil {
@@ -23959,6 +25142,8 @@ func (c *Client) ListBotChatMessages(ctx context.Context, org Org, registeredBot
 // PostBotChatMessageWithBody Say something as the registered bot. Presents the bot's credential.
 //
 // The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
+//
+// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
 //
 // Takes any type of body and a specified content type.
 //
@@ -23979,6 +25164,8 @@ func (c *Client) PostBotChatMessageWithBody(ctx context.Context, org Org, regist
 //
 // The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 //
+// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
@@ -23996,9 +25183,12 @@ func (c *Client) PostBotChatMessage(ctx context.Context, org Org, registeredBotS
 
 // ReadBotChat Mark a conversation of the registered bot read. Presents the bot's credential.
 //
+// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+//
 // The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ReadBotChat(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReadBotChatRequest(c.Server, org, registeredBotSlug, params)
 	if err != nil {
@@ -24641,11 +25831,14 @@ func (c *Client) ReportRegisteredBotPresence(ctx context.Context, org Org, regis
 
 // ReviseBotSoulWithBody Replace the SOUL of a requested registration. Requires being its owner.
 //
+// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ReviseBotSoulWithBody(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReviseBotSoulRequestWithBody(c.Server, org, registeredBotSlug, contentType, body)
 	if err != nil {
@@ -24660,11 +25853,14 @@ func (c *Client) ReviseBotSoulWithBody(ctx context.Context, org Org, registeredB
 
 // ReviseBotSoul Replace the SOUL of a requested registration. Requires being its owner.
 //
+// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ReviseBotSoul(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReviseBotSoulJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReviseBotSoulRequest(c.Server, org, registeredBotSlug, body)
 	if err != nil {
@@ -24698,9 +25894,468 @@ func (c *Client) SearchOrg(ctx context.Context, org Org, params *SearchOrgParams
 	return c.Client.Do(req)
 }
 
+// ApplyForBotSeatWithBody Apply for a seat for one's own bot. Requires membership of the organization.
+//
+// For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+//
+// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
+//
+// An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seat-applications (the `ApplyForBotSeat` operationId).
+func (c *Client) ApplyForBotSeatWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyForBotSeatRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyForBotSeat Apply for a seat for one's own bot. Requires membership of the organization.
+//
+// For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+//
+// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
+//
+// An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seat-applications (the `ApplyForBotSeat` operationId).
+func (c *Client) ApplyForBotSeat(ctx context.Context, org Org, body ApplyForBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyForBotSeatRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WithdrawBotSeatApplication Take back an application. Requires being who applied.
+//
+// The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms.
+//
+// Corresponds with DELETE /v1/orgs/{org}/seat-applications/{request} (the `WithdrawBotSeatApplication` operationId).
+func (c *Client) WithdrawBotSeatApplication(ctx context.Context, org Org, seatRequestID SeatRequestID, params *WithdrawBotSeatApplicationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWithdrawBotSeatApplicationRequest(c.Server, org, seatRequestID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApproveBotSeatWithBody Approve an application. Requires `iam:bot.register`.
+//
+// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/approval (the `ApproveBotSeat` operationId).
+func (c *Client) ApproveBotSeatWithBody(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveBotSeatRequestWithBody(c.Server, org, seatRequestID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApproveBotSeat Approve an application. Requires `iam:bot.register`.
+//
+// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/approval (the `ApproveBotSeat` operationId).
+func (c *Client) ApproveBotSeat(ctx context.Context, org Org, seatRequestID SeatRequestID, body ApproveBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveBotSeatRequest(c.Server, org, seatRequestID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeclineBotSeatApplicationWithBody Decline an application. Requires `iam:bot.register`.
+//
+// The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms, which were the applicant's words.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/refusal (the `DeclineBotSeatApplication` operationId).
+func (c *Client) DeclineBotSeatApplicationWithBody(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclineBotSeatApplicationRequestWithBody(c.Server, org, seatRequestID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeclineBotSeatApplication Decline an application. Requires `iam:bot.register`.
+//
+// The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms, which were the applicant's words.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/refusal (the `DeclineBotSeatApplication` operationId).
+func (c *Client) DeclineBotSeatApplication(ctx context.Context, org Org, seatRequestID SeatRequestID, body DeclineBotSeatApplicationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclineBotSeatApplicationRequest(c.Server, org, seatRequestID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMySeatMail List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
+//
+// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted. A sender who may no longer see the seat still reads their message here and takes it back, and learns by it that the seat is empty, which is intended.
+//
+// Corresponds with GET /v1/orgs/{org}/seat-mail (the `ListMySeatMail` operationId).
+func (c *Client) ListMySeatMail(ctx context.Context, org Org, params *ListMySeatMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMySeatMailRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AskForBotSeatWithBody Ask a member for a bot for an open seat. Requires `iam:bot.register`.
+//
+// The seat is `asked`, and the member reads the request, with the instructions whole, by `listMyBotSeats`. Only their acceptance fills the seat (ADR-0394 decision 2).
+//
+// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
+//
+// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seat-requests (the `AskForBotSeat` operationId).
+func (c *Client) AskForBotSeatWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAskForBotSeatRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AskForBotSeat Ask a member for a bot for an open seat. Requires `iam:bot.register`.
+//
+// The seat is `asked`, and the member reads the request, with the instructions whole, by `listMyBotSeats`. Only their acceptance fills the seat (ADR-0394 decision 2).
+//
+// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
+//
+// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seat-requests (the `AskForBotSeat` operationId).
+func (c *Client) AskForBotSeat(ctx context.Context, org Org, body AskForBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAskForBotSeatRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeBackBotSeat Take back a request to a member. Requires `iam:bot.register`.
+//
+// The seat is `open` again. A request that is over is 409 `bot_seat.changed`, so one that was accepted a moment before is not undone by it.
+//
+// Corresponds with DELETE /v1/orgs/{org}/seat-requests/{request} (the `TakeBackBotSeat` operationId).
+func (c *Client) TakeBackBotSeat(ctx context.Context, org Org, seatRequestID SeatRequestID, params *TakeBackBotSeatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeBackBotSeatRequest(c.Server, org, seatRequestID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptBotSeatWithBody Accept a request with a bot on one PC. Requires being the member it names.
+//
+// This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
+//
+// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
+//
+// What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/acceptance (the `AcceptBotSeat` operationId).
+func (c *Client) AcceptBotSeatWithBody(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptBotSeatRequestWithBody(c.Server, org, seatRequestID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptBotSeat Accept a request with a bot on one PC. Requires being the member it names.
+//
+// This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
+//
+// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
+//
+// What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/acceptance (the `AcceptBotSeat` operationId).
+func (c *Client) AcceptBotSeat(ctx context.Context, org Org, seatRequestID SeatRequestID, body AcceptBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptBotSeatRequest(c.Server, org, seatRequestID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeclineBotSeatWithBody Decline a request. Requires being the member it names.
+//
+// The seat is `open` again, and its keeper reads that the member declined. A seat that was made by the member's own application stays: the organization agreed to it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/refusal (the `DeclineBotSeat` operationId).
+func (c *Client) DeclineBotSeatWithBody(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclineBotSeatRequestWithBody(c.Server, org, seatRequestID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeclineBotSeat Decline a request. Requires being the member it names.
+//
+// The seat is `open` again, and its keeper reads that the member declined. A seat that was made by the member's own application stays: the organization agreed to it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/refusal (the `DeclineBotSeat` operationId).
+func (c *Client) DeclineBotSeat(ctx context.Context, org Org, seatRequestID SeatRequestID, body DeclineBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclineBotSeatRequest(c.Server, org, seatRequestID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotSeats List the organization's seats for members' bots. Requires `iam:bot.read`.
+//
+// Every seat by name, at most 100 to a page, with the bot in it and the AI that runs it. The instructions are not listed: `getBotSeat` answers them. A caller who may not hold `iam:bot.register` is not answered who is asked or has applied, unless it is them.
+//
+// Corresponds with GET /v1/orgs/{org}/seats (the `ListBotSeats` operationId).
+func (c *Client) ListBotSeats(ctx context.Context, org Org, params *ListBotSeatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotSeatsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBotSeatWithBody Make a seat for a member's bot. Requires `iam:bot.register`.
+//
+// The seat is `open`: nobody is asked and no bot is in it. It is among its teams' members and in the organization's contacts from then on, under the address it is answered with, which stays whatever bot comes and goes (ADR-0394). It holds no right, and no policy can name it. The caller is its keeper where the body names none. 429 is an organization with 1,000 seats.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seats (the `CreateBotSeat` operationId).
+func (c *Client) CreateBotSeatWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBotSeatRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBotSeat Make a seat for a member's bot. Requires `iam:bot.register`.
+//
+// The seat is `open`: nobody is asked and no bot is in it. It is among its teams' members and in the organization's contacts from then on, under the address it is answered with, which stays whatever bot comes and goes (ADR-0394). It holds no right, and no policy can name it. The caller is its keeper where the body names none. 429 is an organization with 1,000 seats.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seats (the `CreateBotSeat` operationId).
+func (c *Client) CreateBotSeat(ctx context.Context, org Org, body CreateBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBotSeatRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteBotSeat Delete a seat. Requires `iam:bot.register`.
+//
+// A bot in it is taken out as `removeBotFromSeat` does. Each open task given to the seat or to that bot goes back to whoever gave it, with the reason, and who wrote a message that waits at the seat is told that it was not delivered. The address is not used again.
+//
+// `version` and `bot` are what the caller read. Where the seat has other terms, another bot, or one the caller did not name, it is 409 `bot_seat.changed` and nothing is deleted.
+//
+// Corresponds with DELETE /v1/orgs/{org}/seats/{seat} (the `DeleteBotSeat` operationId).
+func (c *Client) DeleteBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, params *DeleteBotSeatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteBotSeatRequest(c.Server, org, seatSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBotSeat Read a seat with its instructions. Requires `iam:bot.read`.
+//
+// `instructions` is answered to a holder of `iam:bot.register`, to the member who is asked or whose bot is in it, and, while the seat is open and shows them, to every member. Who applied reads them where the seat shows them or they wrote that version, and otherwise once they are asked. To anybody else they are left out.
+//
+// Corresponds with GET /v1/orgs/{org}/seats/{seat} (the `GetBotSeat` operationId).
+func (c *Client) GetBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBotSeatRequest(c.Server, org, seatSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeBotSeatWithBody Change a seat's introduction, teams or keeper, or whether members read its instructions. Requires `iam:bot.register`.
+//
+// It changes nothing of the terms, which `changeBotSeatTerms` does, and what it changes waits for nobody's answer.
+//
+// This alone shows a seat's instructions to members or stops showing them. A change of the terms leaves that as it was.
+//
+// Changing the teams of a seat with a bot in it moves the seat and not the bot: the bot is put in a team, or out of it, by `addGroupMember` and `removeGroupMember`. `teamsApart` names each team the two differ in.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/seats/{seat} (the `ChangeBotSeat` operationId).
+func (c *Client) ChangeBotSeatWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeBotSeatRequestWithBody(c.Server, org, seatSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeBotSeat Change a seat's introduction, teams or keeper, or whether members read its instructions. Requires `iam:bot.register`.
+//
+// It changes nothing of the terms, which `changeBotSeatTerms` does, and what it changes waits for nobody's answer.
+//
+// This alone shows a seat's instructions to members or stops showing them. A change of the terms leaves that as it was.
+//
+// Changing the teams of a seat with a bot in it moves the seat and not the bot: the bot is put in a team, or out of it, by `addGroupMember` and `removeGroupMember`. `teamsApart` names each team the two differ in.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/seats/{seat} (the `ChangeBotSeat` operationId).
+func (c *Client) ChangeBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, body ChangeBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeBotSeatRequest(c.Server, org, seatSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveBotFromSeat Take the bot out of its seat. Requires being its owner or holding `iam:bot.register` on it.
+//
+// The bot's registration ends: its rights, teams, tokens and app connections end at once, and the answer waits until the policy service no longer holds it. The seat is `open` again and keeps its address, its terms and its teams. What the bot was given is kept as a list at the seat (`listBotSeatRights`), which gives nothing.
+//
+// `bot` names the one to take out, so that a call sent again takes out no other: with another in the seat it is 409 `bot_seat.changed`, and with that one gone already it is 204. The bot stays on its owner's PC, and garam deletes nothing there.
+//
+// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/bot (the `RemoveBotFromSeat` operationId).
+func (c *Client) RemoveBotFromSeat(ctx context.Context, org Org, seatSlug SeatSlug, params *RemoveBotFromSeatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveBotFromSeatRequest(c.Server, org, seatSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SendSeatMailWithBody Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 //
-// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 //
 // A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 //
@@ -24721,7 +26376,7 @@ func (c *Client) SendSeatMailWithBody(ctx context.Context, org Org, seatSlug Sea
 
 // SendSeatMail Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 //
-// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 //
 // A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 //
@@ -24730,6 +26385,255 @@ func (c *Client) SendSeatMailWithBody(ctx context.Context, org Org, seatSlug Sea
 // Corresponds with POST /v1/orgs/{org}/seats/{seat}/mail (the `SendSeatMail` operationId).
 func (c *Client) SendSeatMail(ctx context.Context, org Org, seatSlug SeatSlug, body SendSeatMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSendSeatMailRequest(c.Server, org, seatSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeBackSeatMail Take back a message that waits at an empty seat. Requires having sent it, as a person or a bot.
+//
+// The message is deleted. One the seat's next bot has been given already is 409, and one the caller did not send 404.
+//
+// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/mail/{mail} (the `TakeBackSeatMail` operationId).
+func (c *Client) TakeBackSeatMail(ctx context.Context, org Org, seatSlug SeatSlug, seatMailID SeatMailID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeBackSeatMailRequest(c.Server, org, seatSlug, seatMailID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveBotSeatWithBody Say which PC the bot in a seat runs on. Requires being its owner.
+//
+// One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+//
+// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/pc (the `MoveBotSeat` operationId).
+func (c *Client) MoveBotSeatWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveBotSeatRequestWithBody(c.Server, org, seatSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveBotSeat Say which PC the bot in a seat runs on. Requires being its owner.
+//
+// One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+//
+// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/pc (the `MoveBotSeat` operationId).
+func (c *Client) MoveBotSeat(ctx context.Context, org Org, seatSlug SeatSlug, body MoveBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveBotSeatRequest(c.Server, org, seatSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotSeatRights List what the next bot of a seat may be given. Requires `iam:bot.register`.
+//
+// What the last bot in the seat had, and what an administrator added: teams, projects, roles, page shares and app connections. **The list gives nothing.** An administrator confirms entries of it when they ask a member (`askForBotSeat`) or approve an application (`approveBotSeat`), and the bot has them once its owner accepted, never more than its owner may do. The last bot's secrets, sign-ins, tokens and switches over other bots are not on it.
+//
+// Corresponds with GET /v1/orgs/{org}/seats/{seat}/rights (the `ListBotSeatRights` operationId).
+func (c *Client) ListBotSeatRights(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotSeatRightsRequest(c.Server, org, seatSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddBotSeatRightWithBody Add to what the next bot of a seat may be given. Requires `iam:bot.register`.
+//
+// It gives nothing by itself, as `listBotSeatRights` says. Whether the caller may give it is asked where it is confirmed. One that is on the list already is answered as it stands.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/rights (the `AddBotSeatRight` operationId).
+func (c *Client) AddBotSeatRightWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddBotSeatRightRequestWithBody(c.Server, org, seatSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddBotSeatRight Add to what the next bot of a seat may be given. Requires `iam:bot.register`.
+//
+// It gives nothing by itself, as `listBotSeatRights` says. Whether the caller may give it is asked where it is confirmed. One that is on the list already is answered as it stands.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/rights (the `AddBotSeatRight` operationId).
+func (c *Client) AddBotSeatRight(ctx context.Context, org Org, seatSlug SeatSlug, body AddBotSeatRightJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddBotSeatRightRequest(c.Server, org, seatSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveBotSeatRight Take an entry off what the next bot of a seat may be given. Requires `iam:bot.register`.
+//
+// It takes nothing from a bot that is in the seat. One that is off the list already is 204.
+//
+// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/rights/{right} (the `RemoveBotSeatRight` operationId).
+func (c *Client) RemoveBotSeatRight(ctx context.Context, org Org, seatSlug SeatSlug, seatRightID SeatRightID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveBotSeatRightRequest(c.Server, org, seatSlug, seatRightID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeBotSeatTermsWithBody Change a seat's name, job or instructions. Requires `iam:bot.register`.
+//
+// The three are the seat's terms and make one version together. `version` is the one the caller read, and one that is not the seat's last is 409 `bot_seat.changed`.
+//
+// With a bot in the seat its owner is asked for the new version (`acceptBotSeatTerms`), and until they accept it the bot runs with, and is called by, the version they accepted. A live request or application goes on with the new version, so an answer to the one before it is refused.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/terms (the `ChangeBotSeatTerms` operationId).
+func (c *Client) ChangeBotSeatTermsWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeBotSeatTermsRequestWithBody(c.Server, org, seatSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeBotSeatTerms Change a seat's name, job or instructions. Requires `iam:bot.register`.
+//
+// The three are the seat's terms and make one version together. `version` is the one the caller read, and one that is not the seat's last is 409 `bot_seat.changed`.
+//
+// With a bot in the seat its owner is asked for the new version (`acceptBotSeatTerms`), and until they accept it the bot runs with, and is called by, the version they accepted. A live request or application goes on with the new version, so an answer to the one before it is refused.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/terms (the `ChangeBotSeatTerms` operationId).
+func (c *Client) ChangeBotSeatTerms(ctx context.Context, org Org, seatSlug SeatSlug, body ChangeBotSeatTermsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeBotSeatTermsRequest(c.Server, org, seatSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptBotSeatTermsWithBody Accept changed terms for a bot in its seat. Requires being the bot's owner.
+//
+// The bot runs with the version named and is called by its name from then on. One that is not the seat's last is 409 `bot_seat.changed`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/acceptance (the `AcceptBotSeatTerms` operationId).
+func (c *Client) AcceptBotSeatTermsWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptBotSeatTermsRequestWithBody(c.Server, org, seatSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptBotSeatTerms Accept changed terms for a bot in its seat. Requires being the bot's owner.
+//
+// The bot runs with the version named and is called by its name from then on. One that is not the seat's last is 409 `bot_seat.changed`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/acceptance (the `AcceptBotSeatTerms` operationId).
+func (c *Client) AcceptBotSeatTerms(ctx context.Context, org Org, seatSlug SeatSlug, body AcceptBotSeatTermsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptBotSeatTermsRequest(c.Server, org, seatSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeclineBotSeatTermsWithBody Decline changed terms for a bot in its seat. Requires being the bot's owner.
+//
+// The bot stays in its seat with the version its owner accepted, and the organization reads that the new one was declined.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/refusal (the `DeclineBotSeatTerms` operationId).
+func (c *Client) DeclineBotSeatTermsWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclineBotSeatTermsRequestWithBody(c.Server, org, seatSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeclineBotSeatTerms Decline changed terms for a bot in its seat. Requires being the bot's owner.
+//
+// The bot stays in its seat with the version its owner accepted, and the organization reads that the new one was declined.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/refusal (the `DeclineBotSeatTerms` operationId).
+func (c *Client) DeclineBotSeatTerms(ctx context.Context, org Org, seatSlug SeatSlug, body DeclineBotSeatTermsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclineBotSeatTermsRequest(c.Server, org, seatSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -26275,6 +28179,118 @@ func NewUpdateMeRequestWithBody(server string, contentType string, body io.Reade
 	return req, nil
 }
 
+// NewListMyBotMemoriesRequest constructs an http.Request for the ListMyBotMemories method
+func NewListMyBotMemoriesRequest(server string, params *ListMyBotMemoriesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/bot-memories"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Bot != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "bot", *params.Bot, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteMyBotMemoryRequest constructs an http.Request for the DeleteMyBotMemory method
+func NewDeleteMyBotMemoryRequest(server string, coworkPageID CoworkPageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/bot-memories/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMyBotRepliesRequest constructs an http.Request for the ListMyBotReplies method
 func NewListMyBotRepliesRequest(server string, params *ListMyBotRepliesParams) (*http.Request, error) {
 	var err error
@@ -26285,6 +28301,72 @@ func NewListMyBotRepliesRequest(server string, params *ListMyBotRepliesParams) (
 	}
 
 	operationPath := "/v1/me/bot-replies"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMyBotSeatsRequest constructs an http.Request for the ListMyBotSeats method
+func NewListMyBotSeatsRequest(server string, params *ListMyBotSeatsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/bot-seats"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -31659,6 +33741,60 @@ func NewRememberCoworkPageRequestWithBody(server string, org Org, registeredBotS
 	}
 
 	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/memory-pages/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewForgetMovedMemoryRequest calls the generic ForgetMovedMemory builder with application/json body
+func NewForgetMovedMemoryRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, body ForgetMovedMemoryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewForgetMovedMemoryRequestWithBody(server, org, registeredBotSlug, "application/json", bodyReader)
+}
+
+// NewForgetMovedMemoryRequestWithBody constructs an http.Request for the ForgetMovedMemory method, with any body, and a specified content type
+func NewForgetMovedMemoryRequestWithBody(server string, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/memory-pages/" + pathParam1 + "/moved"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -44371,6 +46507,872 @@ func NewSearchOrgRequest(server string, org Org, params *SearchOrgParams) (*http
 	return req, nil
 }
 
+// NewApplyForBotSeatRequest calls the generic ApplyForBotSeat builder with application/json body
+func NewApplyForBotSeatRequest(server string, org Org, body ApplyForBotSeatJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApplyForBotSeatRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewApplyForBotSeatRequestWithBody constructs an http.Request for the ApplyForBotSeat method, with any body, and a specified content type
+func NewApplyForBotSeatRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seat-applications"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewWithdrawBotSeatApplicationRequest constructs an http.Request for the WithdrawBotSeatApplication method
+func NewWithdrawBotSeatApplicationRequest(server string, org Org, seatRequestID SeatRequestID, params *WithdrawBotSeatApplicationParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "request", seatRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seat-applications/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewApproveBotSeatRequest calls the generic ApproveBotSeat builder with application/json body
+func NewApproveBotSeatRequest(server string, org Org, seatRequestID SeatRequestID, body ApproveBotSeatJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApproveBotSeatRequestWithBody(server, org, seatRequestID, "application/json", bodyReader)
+}
+
+// NewApproveBotSeatRequestWithBody constructs an http.Request for the ApproveBotSeat method, with any body, and a specified content type
+func NewApproveBotSeatRequestWithBody(server string, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "request", seatRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seat-applications/" + pathParam1 + "/approval"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeclineBotSeatApplicationRequest calls the generic DeclineBotSeatApplication builder with application/json body
+func NewDeclineBotSeatApplicationRequest(server string, org Org, seatRequestID SeatRequestID, body DeclineBotSeatApplicationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeclineBotSeatApplicationRequestWithBody(server, org, seatRequestID, "application/json", bodyReader)
+}
+
+// NewDeclineBotSeatApplicationRequestWithBody constructs an http.Request for the DeclineBotSeatApplication method, with any body, and a specified content type
+func NewDeclineBotSeatApplicationRequestWithBody(server string, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "request", seatRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seat-applications/" + pathParam1 + "/refusal"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListMySeatMailRequest constructs an http.Request for the ListMySeatMail method
+func NewListMySeatMailRequest(server string, org Org, params *ListMySeatMailParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seat-mail"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAskForBotSeatRequest calls the generic AskForBotSeat builder with application/json body
+func NewAskForBotSeatRequest(server string, org Org, body AskForBotSeatJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAskForBotSeatRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewAskForBotSeatRequestWithBody constructs an http.Request for the AskForBotSeat method, with any body, and a specified content type
+func NewAskForBotSeatRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seat-requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTakeBackBotSeatRequest constructs an http.Request for the TakeBackBotSeat method
+func NewTakeBackBotSeatRequest(server string, org Org, seatRequestID SeatRequestID, params *TakeBackBotSeatParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "request", seatRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seat-requests/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAcceptBotSeatRequest calls the generic AcceptBotSeat builder with application/json body
+func NewAcceptBotSeatRequest(server string, org Org, seatRequestID SeatRequestID, body AcceptBotSeatJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAcceptBotSeatRequestWithBody(server, org, seatRequestID, "application/json", bodyReader)
+}
+
+// NewAcceptBotSeatRequestWithBody constructs an http.Request for the AcceptBotSeat method, with any body, and a specified content type
+func NewAcceptBotSeatRequestWithBody(server string, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "request", seatRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seat-requests/" + pathParam1 + "/acceptance"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeclineBotSeatRequest calls the generic DeclineBotSeat builder with application/json body
+func NewDeclineBotSeatRequest(server string, org Org, seatRequestID SeatRequestID, body DeclineBotSeatJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeclineBotSeatRequestWithBody(server, org, seatRequestID, "application/json", bodyReader)
+}
+
+// NewDeclineBotSeatRequestWithBody constructs an http.Request for the DeclineBotSeat method, with any body, and a specified content type
+func NewDeclineBotSeatRequestWithBody(server string, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "request", seatRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seat-requests/" + pathParam1 + "/refusal"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListBotSeatsRequest constructs an http.Request for the ListBotSeats method
+func NewListBotSeatsRequest(server string, org Org, params *ListBotSeatsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateBotSeatRequest calls the generic CreateBotSeat builder with application/json body
+func NewCreateBotSeatRequest(server string, org Org, body CreateBotSeatJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateBotSeatRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCreateBotSeatRequestWithBody constructs an http.Request for the CreateBotSeat method, with any body, and a specified content type
+func NewCreateBotSeatRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteBotSeatRequest constructs an http.Request for the DeleteBotSeat method
+func NewDeleteBotSeatRequest(server string, org Org, seatSlug SeatSlug, params *DeleteBotSeatParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Bot != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "bot", *params.Bot, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBotSeatRequest constructs an http.Request for the GetBotSeat method
+func NewGetBotSeatRequest(server string, org Org, seatSlug SeatSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeBotSeatRequest calls the generic ChangeBotSeat builder with application/json body
+func NewChangeBotSeatRequest(server string, org Org, seatSlug SeatSlug, body ChangeBotSeatJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeBotSeatRequestWithBody(server, org, seatSlug, "application/json", bodyReader)
+}
+
+// NewChangeBotSeatRequestWithBody constructs an http.Request for the ChangeBotSeat method, with any body, and a specified content type
+func NewChangeBotSeatRequestWithBody(server string, org Org, seatSlug SeatSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveBotFromSeatRequest constructs an http.Request for the RemoveBotFromSeat method
+func NewRemoveBotFromSeatRequest(server string, org Org, seatSlug SeatSlug, params *RemoveBotFromSeatParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1 + "/bot"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "bot", params.Bot, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSendSeatMailRequest calls the generic SendSeatMail builder with application/json body
 func NewSendSeatMailRequest(server string, org Org, seatSlug SeatSlug, body SendSeatMailJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -44406,6 +47408,413 @@ func NewSendSeatMailRequestWithBody(server string, org Org, seatSlug SeatSlug, c
 	}
 
 	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1 + "/mail"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTakeBackSeatMailRequest constructs an http.Request for the TakeBackSeatMail method
+func NewTakeBackSeatMailRequest(server string, org Org, seatSlug SeatSlug, seatMailID SeatMailID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "mail", seatMailID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1 + "/mail/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewMoveBotSeatRequest calls the generic MoveBotSeat builder with application/json body
+func NewMoveBotSeatRequest(server string, org Org, seatSlug SeatSlug, body MoveBotSeatJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveBotSeatRequestWithBody(server, org, seatSlug, "application/json", bodyReader)
+}
+
+// NewMoveBotSeatRequestWithBody constructs an http.Request for the MoveBotSeat method, with any body, and a specified content type
+func NewMoveBotSeatRequestWithBody(server string, org Org, seatSlug SeatSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1 + "/pc"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListBotSeatRightsRequest constructs an http.Request for the ListBotSeatRights method
+func NewListBotSeatRightsRequest(server string, org Org, seatSlug SeatSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1 + "/rights"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddBotSeatRightRequest calls the generic AddBotSeatRight builder with application/json body
+func NewAddBotSeatRightRequest(server string, org Org, seatSlug SeatSlug, body AddBotSeatRightJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddBotSeatRightRequestWithBody(server, org, seatSlug, "application/json", bodyReader)
+}
+
+// NewAddBotSeatRightRequestWithBody constructs an http.Request for the AddBotSeatRight method, with any body, and a specified content type
+func NewAddBotSeatRightRequestWithBody(server string, org Org, seatSlug SeatSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1 + "/rights"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveBotSeatRightRequest constructs an http.Request for the RemoveBotSeatRight method
+func NewRemoveBotSeatRightRequest(server string, org Org, seatSlug SeatSlug, seatRightID SeatRightID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "right", seatRightID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1 + "/rights/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeBotSeatTermsRequest calls the generic ChangeBotSeatTerms builder with application/json body
+func NewChangeBotSeatTermsRequest(server string, org Org, seatSlug SeatSlug, body ChangeBotSeatTermsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeBotSeatTermsRequestWithBody(server, org, seatSlug, "application/json", bodyReader)
+}
+
+// NewChangeBotSeatTermsRequestWithBody constructs an http.Request for the ChangeBotSeatTerms method, with any body, and a specified content type
+func NewChangeBotSeatTermsRequestWithBody(server string, org Org, seatSlug SeatSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1 + "/terms"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAcceptBotSeatTermsRequest calls the generic AcceptBotSeatTerms builder with application/json body
+func NewAcceptBotSeatTermsRequest(server string, org Org, seatSlug SeatSlug, body AcceptBotSeatTermsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAcceptBotSeatTermsRequestWithBody(server, org, seatSlug, "application/json", bodyReader)
+}
+
+// NewAcceptBotSeatTermsRequestWithBody constructs an http.Request for the AcceptBotSeatTerms method, with any body, and a specified content type
+func NewAcceptBotSeatTermsRequestWithBody(server string, org Org, seatSlug SeatSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1 + "/terms/acceptance"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeclineBotSeatTermsRequest calls the generic DeclineBotSeatTerms builder with application/json body
+func NewDeclineBotSeatTermsRequest(server string, org Org, seatSlug SeatSlug, body DeclineBotSeatTermsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeclineBotSeatTermsRequestWithBody(server, org, seatSlug, "application/json", bodyReader)
+}
+
+// NewDeclineBotSeatTermsRequestWithBody constructs an http.Request for the DeclineBotSeatTerms method, with any body, and a specified content type
+func NewDeclineBotSeatTermsRequestWithBody(server string, org Org, seatSlug SeatSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1 + "/terms/refusal"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -45832,6 +49241,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/me (the `UpdateMe` operationId).
 	UpdateMeWithResponse(ctx context.Context, body UpdateMeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMeResponse, error)
 
+	// ListMyBotMemoriesWithResponse Read what garam still holds of the memory of the signed-in person's bots.
+	//
+	// The pages a bot of theirs wrote of itself in an organization, with their text, the oldest first, at most 20 to a page. They are answered to that person alone, a member of the organization still or not, and whatever a policy grants (garam-server ADR-0393 decision 10).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/bot-memories (the `ListMyBotMemories` operationId).
+	ListMyBotMemoriesWithResponse(ctx context.Context, params *ListMyBotMemoriesParams, reqEditors ...RequestEditorFn) (*ListMyBotMemoriesResponse, error)
+
+	// DeleteMyBotMemoryWithResponse Delete a page of the memory of the signed-in person's bot.
+	//
+	// The page goes with the pages beneath it, for good and not to the trash. One that is not of a bot of theirs is 404, as one that is not there.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/bot-memories/{page} (the `DeleteMyBotMemory` operationId).
+	DeleteMyBotMemoryWithResponse(ctx context.Context, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*DeleteMyBotMemoryResponse, error)
+
 	// ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 	//
 	// Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
@@ -45840,6 +49267,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/me/bot-replies (the `ListMyBotReplies` operationId).
 	ListMyBotRepliesWithResponse(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*ListMyBotRepliesResponse, error)
+
+	// ListMyBotSeatsWithResponse List the seats that wait on the signed-in person or hold their bot, in every organization.
+	//
+	// Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list. Where an organization cannot be read the answer is 503 and no shorter list. At most 100 to a page.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/bot-seats (the `ListMyBotSeats` operationId).
+	ListMyBotSeatsWithResponse(ctx context.Context, params *ListMyBotSeatsParams, reqEditors ...RequestEditorFn) (*ListMyBotSeatsResponse, error)
 
 	// ListPersonalBotsWithResponse List the signed-in person's personal bots.
 	//
@@ -46636,11 +50072,15 @@ type ClientWithResponsesInterface interface {
 
 	// ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
 	//
+	// Deprecated: `listBotSeats` and `listMyBotSeats` replace it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+	//
 	// A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListBotRegistrationsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotRegistrationsResponse, error)
 
 	// GetBotUsageWithResponse Read the stops of the organization's bots this month. Requires the `member` role.
@@ -46911,6 +50351,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
+	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/chat/messages (the `PostChatMessage` operationId).
@@ -46919,6 +50361,8 @@ type ClientWithResponsesInterface interface {
 	// PostChatMessageWithResponse Say something to a bot. Requires `iam:chat.post`.
 	//
 	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+	//
+	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -47126,6 +50570,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot} (the `RememberCoworkPage` operationId).
 	RememberCoworkPageWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body RememberCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*RememberCoworkPageResponse, error)
+
+	// ForgetMovedMemoryWithBodyWithResponse Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
+	//
+	// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot}/moved (the `ForgetMovedMemory` operationId).
+	ForgetMovedMemoryWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ForgetMovedMemoryResponse, error)
+
+	// ForgetMovedMemoryWithResponse Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
+	//
+	// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot}/moved (the `ForgetMovedMemory` operationId).
+	ForgetMovedMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ForgetMovedMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*ForgetMovedMemoryResponse, error)
 
 	// GetCoworkMemoryPageWithResponse Read a page of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
 	//
@@ -49812,38 +53274,54 @@ type ClientWithResponsesInterface interface {
 
 	// RequestBotRegistrationWithBodyWithResponse Offer a personal bot to an organization. Requires membership of it.
 	//
+	// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+	//
 	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RequestBotRegistrationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestBotRegistrationResponse, error)
 
 	// RequestBotRegistrationWithResponse Offer a personal bot to an organization. Requires membership of it.
+	//
+	// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RequestBotRegistrationWithResponse(ctx context.Context, org Org, body RequestBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestBotRegistrationResponse, error)
 
 	// EndBotRegistrationWithResponse End a registration. Requires being its owner or holding `iam:bot.register`.
+	//
+	// Deprecated: `removeBotFromSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot} (the `EndBotRegistration` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	EndBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*EndBotRegistrationResponse, error)
 
 	// GetBotRegistrationWithResponse Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
+	//
+	// Deprecated: `getBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*GetBotRegistrationResponse, error)
 
 	// ListRegisteredBotAccessWithResponse Read who opened a registered bot's mailbox or chat. Requires the `admin` role.
@@ -49893,43 +53371,61 @@ type ClientWithResponsesInterface interface {
 
 	// ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
 	//
+	// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+	//
 	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ApproveBotRegistrationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveBotRegistrationResponse, error)
 
 	// ApproveBotRegistrationWithResponse Accept a member's offer. Requires `iam:bot.register`.
+	//
+	// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ApproveBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveBotRegistrationResponse, error)
 
 	// ListBotChatsWithResponse List the registered bot's conversations. Presents the bot's credential.
+	//
+	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
 	//
 	// The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListBotChatsWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*ListBotChatsResponse, error)
 
 	// ListBotChatMessagesWithResponse Read one conversation of the registered bot. Presents the bot's credential.
+	//
+	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
 	//
 	// The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListBotChatMessagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*ListBotChatMessagesResponse, error)
 
 	// PostBotChatMessageWithBodyWithResponse Say something as the registered bot. Presents the bot's credential.
 	//
 	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
+	//
+	// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49940,6 +53436,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 	//
+	// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
@@ -49947,11 +53445,15 @@ type ClientWithResponsesInterface interface {
 
 	// ReadBotChatWithResponse Mark a conversation of the registered bot read. Presents the bot's credential.
 	//
+	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+	//
 	// The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ReadBotChatWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*ReadBotChatResponse, error)
 
 	// IssueRegisteredBotConnectionTokenWithBodyWithResponse Answer an app connection's short access token for the registered bot. Presents the bot's credential.
@@ -50266,20 +53768,28 @@ type ClientWithResponsesInterface interface {
 
 	// ReviseBotSoulWithBodyWithResponse Replace the SOUL of a requested registration. Requires being its owner.
 	//
+	// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+	//
 	// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ReviseBotSoulWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviseBotSoulResponse, error)
 
 	// ReviseBotSoulWithResponse Replace the SOUL of a requested registration. Requires being its owner.
+	//
+	// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
 	//
 	// Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ReviseBotSoulWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReviseBotSoulJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviseBotSoulResponse, error)
 
 	// SearchOrgWithResponse Find an organization's people, bots, teams, policies and projects by name. Requires the `member` role.
@@ -50295,9 +53805,252 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/search (the `SearchOrg` operationId).
 	SearchOrgWithResponse(ctx context.Context, org Org, params *SearchOrgParams, reqEditors ...RequestEditorFn) (*SearchOrgResponse, error)
 
+	// ApplyForBotSeatWithBodyWithResponse Apply for a seat for one's own bot. Requires membership of the organization.
+	//
+	// For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+	//
+	// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
+	//
+	// An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-applications (the `ApplyForBotSeat` operationId).
+	ApplyForBotSeatWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyForBotSeatResponse, error)
+
+	// ApplyForBotSeatWithResponse Apply for a seat for one's own bot. Requires membership of the organization.
+	//
+	// For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+	//
+	// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
+	//
+	// An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-applications (the `ApplyForBotSeat` operationId).
+	ApplyForBotSeatWithResponse(ctx context.Context, org Org, body ApplyForBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyForBotSeatResponse, error)
+
+	// WithdrawBotSeatApplicationWithResponse Take back an application. Requires being who applied.
+	//
+	// The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/seat-applications/{request} (the `WithdrawBotSeatApplication` operationId).
+	WithdrawBotSeatApplicationWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, params *WithdrawBotSeatApplicationParams, reqEditors ...RequestEditorFn) (*WithdrawBotSeatApplicationResponse, error)
+
+	// ApproveBotSeatWithBodyWithResponse Approve an application. Requires `iam:bot.register`.
+	//
+	// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/approval (the `ApproveBotSeat` operationId).
+	ApproveBotSeatWithBodyWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveBotSeatResponse, error)
+
+	// ApproveBotSeatWithResponse Approve an application. Requires `iam:bot.register`.
+	//
+	// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/approval (the `ApproveBotSeat` operationId).
+	ApproveBotSeatWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, body ApproveBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveBotSeatResponse, error)
+
+	// DeclineBotSeatApplicationWithBodyWithResponse Decline an application. Requires `iam:bot.register`.
+	//
+	// The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms, which were the applicant's words.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/refusal (the `DeclineBotSeatApplication` operationId).
+	DeclineBotSeatApplicationWithBodyWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineBotSeatApplicationResponse, error)
+
+	// DeclineBotSeatApplicationWithResponse Decline an application. Requires `iam:bot.register`.
+	//
+	// The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms, which were the applicant's words.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/refusal (the `DeclineBotSeatApplication` operationId).
+	DeclineBotSeatApplicationWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, body DeclineBotSeatApplicationJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineBotSeatApplicationResponse, error)
+
+	// ListMySeatMailWithResponse List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
+	//
+	// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted. A sender who may no longer see the seat still reads their message here and takes it back, and learns by it that the seat is empty, which is intended.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/seat-mail (the `ListMySeatMail` operationId).
+	ListMySeatMailWithResponse(ctx context.Context, org Org, params *ListMySeatMailParams, reqEditors ...RequestEditorFn) (*ListMySeatMailResponse, error)
+
+	// AskForBotSeatWithBodyWithResponse Ask a member for a bot for an open seat. Requires `iam:bot.register`.
+	//
+	// The seat is `asked`, and the member reads the request, with the instructions whole, by `listMyBotSeats`. Only their acceptance fills the seat (ADR-0394 decision 2).
+	//
+	// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
+	//
+	// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-requests (the `AskForBotSeat` operationId).
+	AskForBotSeatWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AskForBotSeatResponse, error)
+
+	// AskForBotSeatWithResponse Ask a member for a bot for an open seat. Requires `iam:bot.register`.
+	//
+	// The seat is `asked`, and the member reads the request, with the instructions whole, by `listMyBotSeats`. Only their acceptance fills the seat (ADR-0394 decision 2).
+	//
+	// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
+	//
+	// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-requests (the `AskForBotSeat` operationId).
+	AskForBotSeatWithResponse(ctx context.Context, org Org, body AskForBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*AskForBotSeatResponse, error)
+
+	// TakeBackBotSeatWithResponse Take back a request to a member. Requires `iam:bot.register`.
+	//
+	// The seat is `open` again. A request that is over is 409 `bot_seat.changed`, so one that was accepted a moment before is not undone by it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/seat-requests/{request} (the `TakeBackBotSeat` operationId).
+	TakeBackBotSeatWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, params *TakeBackBotSeatParams, reqEditors ...RequestEditorFn) (*TakeBackBotSeatResponse, error)
+
+	// AcceptBotSeatWithBodyWithResponse Accept a request with a bot on one PC. Requires being the member it names.
+	//
+	// This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
+	//
+	// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
+	//
+	// What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/acceptance (the `AcceptBotSeat` operationId).
+	AcceptBotSeatWithBodyWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptBotSeatResponse, error)
+
+	// AcceptBotSeatWithResponse Accept a request with a bot on one PC. Requires being the member it names.
+	//
+	// This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
+	//
+	// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
+	//
+	// What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/acceptance (the `AcceptBotSeat` operationId).
+	AcceptBotSeatWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, body AcceptBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptBotSeatResponse, error)
+
+	// DeclineBotSeatWithBodyWithResponse Decline a request. Requires being the member it names.
+	//
+	// The seat is `open` again, and its keeper reads that the member declined. A seat that was made by the member's own application stays: the organization agreed to it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/refusal (the `DeclineBotSeat` operationId).
+	DeclineBotSeatWithBodyWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineBotSeatResponse, error)
+
+	// DeclineBotSeatWithResponse Decline a request. Requires being the member it names.
+	//
+	// The seat is `open` again, and its keeper reads that the member declined. A seat that was made by the member's own application stays: the organization agreed to it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/refusal (the `DeclineBotSeat` operationId).
+	DeclineBotSeatWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, body DeclineBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineBotSeatResponse, error)
+
+	// ListBotSeatsWithResponse List the organization's seats for members' bots. Requires `iam:bot.read`.
+	//
+	// Every seat by name, at most 100 to a page, with the bot in it and the AI that runs it. The instructions are not listed: `getBotSeat` answers them. A caller who may not hold `iam:bot.register` is not answered who is asked or has applied, unless it is them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/seats (the `ListBotSeats` operationId).
+	ListBotSeatsWithResponse(ctx context.Context, org Org, params *ListBotSeatsParams, reqEditors ...RequestEditorFn) (*ListBotSeatsResponse, error)
+
+	// CreateBotSeatWithBodyWithResponse Make a seat for a member's bot. Requires `iam:bot.register`.
+	//
+	// The seat is `open`: nobody is asked and no bot is in it. It is among its teams' members and in the organization's contacts from then on, under the address it is answered with, which stays whatever bot comes and goes (ADR-0394). It holds no right, and no policy can name it. The caller is its keeper where the body names none. 429 is an organization with 1,000 seats.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats (the `CreateBotSeat` operationId).
+	CreateBotSeatWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBotSeatResponse, error)
+
+	// CreateBotSeatWithResponse Make a seat for a member's bot. Requires `iam:bot.register`.
+	//
+	// The seat is `open`: nobody is asked and no bot is in it. It is among its teams' members and in the organization's contacts from then on, under the address it is answered with, which stays whatever bot comes and goes (ADR-0394). It holds no right, and no policy can name it. The caller is its keeper where the body names none. 429 is an organization with 1,000 seats.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats (the `CreateBotSeat` operationId).
+	CreateBotSeatWithResponse(ctx context.Context, org Org, body CreateBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBotSeatResponse, error)
+
+	// DeleteBotSeatWithResponse Delete a seat. Requires `iam:bot.register`.
+	//
+	// A bot in it is taken out as `removeBotFromSeat` does. Each open task given to the seat or to that bot goes back to whoever gave it, with the reason, and who wrote a message that waits at the seat is told that it was not delivered. The address is not used again.
+	//
+	// `version` and `bot` are what the caller read. Where the seat has other terms, another bot, or one the caller did not name, it is 409 `bot_seat.changed` and nothing is deleted.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/seats/{seat} (the `DeleteBotSeat` operationId).
+	DeleteBotSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, params *DeleteBotSeatParams, reqEditors ...RequestEditorFn) (*DeleteBotSeatResponse, error)
+
+	// GetBotSeatWithResponse Read a seat with its instructions. Requires `iam:bot.read`.
+	//
+	// `instructions` is answered to a holder of `iam:bot.register`, to the member who is asked or whose bot is in it, and, while the seat is open and shows them, to every member. Who applied reads them where the seat shows them or they wrote that version, and otherwise once they are asked. To anybody else they are left out.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/seats/{seat} (the `GetBotSeat` operationId).
+	GetBotSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*GetBotSeatResponse, error)
+
+	// ChangeBotSeatWithBodyWithResponse Change a seat's introduction, teams or keeper, or whether members read its instructions. Requires `iam:bot.register`.
+	//
+	// It changes nothing of the terms, which `changeBotSeatTerms` does, and what it changes waits for nobody's answer.
+	//
+	// This alone shows a seat's instructions to members or stops showing them. A change of the terms leaves that as it was.
+	//
+	// Changing the teams of a seat with a bot in it moves the seat and not the bot: the bot is put in a team, or out of it, by `addGroupMember` and `removeGroupMember`. `teamsApart` names each team the two differ in.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/seats/{seat} (the `ChangeBotSeat` operationId).
+	ChangeBotSeatWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeBotSeatResponse, error)
+
+	// ChangeBotSeatWithResponse Change a seat's introduction, teams or keeper, or whether members read its instructions. Requires `iam:bot.register`.
+	//
+	// It changes nothing of the terms, which `changeBotSeatTerms` does, and what it changes waits for nobody's answer.
+	//
+	// This alone shows a seat's instructions to members or stops showing them. A change of the terms leaves that as it was.
+	//
+	// Changing the teams of a seat with a bot in it moves the seat and not the bot: the bot is put in a team, or out of it, by `addGroupMember` and `removeGroupMember`. `teamsApart` names each team the two differ in.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/seats/{seat} (the `ChangeBotSeat` operationId).
+	ChangeBotSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body ChangeBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeBotSeatResponse, error)
+
+	// RemoveBotFromSeatWithResponse Take the bot out of its seat. Requires being its owner or holding `iam:bot.register` on it.
+	//
+	// The bot's registration ends: its rights, teams, tokens and app connections end at once, and the answer waits until the policy service no longer holds it. The seat is `open` again and keeps its address, its terms and its teams. What the bot was given is kept as a list at the seat (`listBotSeatRights`), which gives nothing.
+	//
+	// `bot` names the one to take out, so that a call sent again takes out no other: with another in the seat it is 409 `bot_seat.changed`, and with that one gone already it is 204. The bot stays on its owner's PC, and garam deletes nothing there.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/bot (the `RemoveBotFromSeat` operationId).
+	RemoveBotFromSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, params *RemoveBotFromSeatParams, reqEditors ...RequestEditorFn) (*RemoveBotFromSeatResponse, error)
+
 	// SendSeatMailWithBodyWithResponse Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 	//
-	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 	//
 	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 	//
@@ -50308,7 +54061,7 @@ type ClientWithResponsesInterface interface {
 
 	// SendSeatMailWithResponse Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 	//
-	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 	//
 	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 	//
@@ -50316,6 +54069,131 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/mail (the `SendSeatMail` operationId).
 	SendSeatMailWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body SendSeatMailJSONRequestBody, reqEditors ...RequestEditorFn) (*SendSeatMailResponse, error)
+
+	// TakeBackSeatMailWithResponse Take back a message that waits at an empty seat. Requires having sent it, as a person or a bot.
+	//
+	// The message is deleted. One the seat's next bot has been given already is 409, and one the caller did not send 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/mail/{mail} (the `TakeBackSeatMail` operationId).
+	TakeBackSeatMailWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, seatMailID SeatMailID, reqEditors ...RequestEditorFn) (*TakeBackSeatMailResponse, error)
+
+	// MoveBotSeatWithBodyWithResponse Say which PC the bot in a seat runs on. Requires being its owner.
+	//
+	// One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+	//
+	// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/pc (the `MoveBotSeat` operationId).
+	MoveBotSeatWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveBotSeatResponse, error)
+
+	// MoveBotSeatWithResponse Say which PC the bot in a seat runs on. Requires being its owner.
+	//
+	// One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+	//
+	// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/pc (the `MoveBotSeat` operationId).
+	MoveBotSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body MoveBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveBotSeatResponse, error)
+
+	// ListBotSeatRightsWithResponse List what the next bot of a seat may be given. Requires `iam:bot.register`.
+	//
+	// What the last bot in the seat had, and what an administrator added: teams, projects, roles, page shares and app connections. **The list gives nothing.** An administrator confirms entries of it when they ask a member (`askForBotSeat`) or approve an application (`approveBotSeat`), and the bot has them once its owner accepted, never more than its owner may do. The last bot's secrets, sign-ins, tokens and switches over other bots are not on it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/seats/{seat}/rights (the `ListBotSeatRights` operationId).
+	ListBotSeatRightsWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*ListBotSeatRightsResponse, error)
+
+	// AddBotSeatRightWithBodyWithResponse Add to what the next bot of a seat may be given. Requires `iam:bot.register`.
+	//
+	// It gives nothing by itself, as `listBotSeatRights` says. Whether the caller may give it is asked where it is confirmed. One that is on the list already is answered as it stands.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/rights (the `AddBotSeatRight` operationId).
+	AddBotSeatRightWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddBotSeatRightResponse, error)
+
+	// AddBotSeatRightWithResponse Add to what the next bot of a seat may be given. Requires `iam:bot.register`.
+	//
+	// It gives nothing by itself, as `listBotSeatRights` says. Whether the caller may give it is asked where it is confirmed. One that is on the list already is answered as it stands.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/rights (the `AddBotSeatRight` operationId).
+	AddBotSeatRightWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body AddBotSeatRightJSONRequestBody, reqEditors ...RequestEditorFn) (*AddBotSeatRightResponse, error)
+
+	// RemoveBotSeatRightWithResponse Take an entry off what the next bot of a seat may be given. Requires `iam:bot.register`.
+	//
+	// It takes nothing from a bot that is in the seat. One that is off the list already is 204.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/rights/{right} (the `RemoveBotSeatRight` operationId).
+	RemoveBotSeatRightWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, seatRightID SeatRightID, reqEditors ...RequestEditorFn) (*RemoveBotSeatRightResponse, error)
+
+	// ChangeBotSeatTermsWithBodyWithResponse Change a seat's name, job or instructions. Requires `iam:bot.register`.
+	//
+	// The three are the seat's terms and make one version together. `version` is the one the caller read, and one that is not the seat's last is 409 `bot_seat.changed`.
+	//
+	// With a bot in the seat its owner is asked for the new version (`acceptBotSeatTerms`), and until they accept it the bot runs with, and is called by, the version they accepted. A live request or application goes on with the new version, so an answer to the one before it is refused.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/terms (the `ChangeBotSeatTerms` operationId).
+	ChangeBotSeatTermsWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeBotSeatTermsResponse, error)
+
+	// ChangeBotSeatTermsWithResponse Change a seat's name, job or instructions. Requires `iam:bot.register`.
+	//
+	// The three are the seat's terms and make one version together. `version` is the one the caller read, and one that is not the seat's last is 409 `bot_seat.changed`.
+	//
+	// With a bot in the seat its owner is asked for the new version (`acceptBotSeatTerms`), and until they accept it the bot runs with, and is called by, the version they accepted. A live request or application goes on with the new version, so an answer to the one before it is refused.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/terms (the `ChangeBotSeatTerms` operationId).
+	ChangeBotSeatTermsWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body ChangeBotSeatTermsJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeBotSeatTermsResponse, error)
+
+	// AcceptBotSeatTermsWithBodyWithResponse Accept changed terms for a bot in its seat. Requires being the bot's owner.
+	//
+	// The bot runs with the version named and is called by its name from then on. One that is not the seat's last is 409 `bot_seat.changed`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/acceptance (the `AcceptBotSeatTerms` operationId).
+	AcceptBotSeatTermsWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptBotSeatTermsResponse, error)
+
+	// AcceptBotSeatTermsWithResponse Accept changed terms for a bot in its seat. Requires being the bot's owner.
+	//
+	// The bot runs with the version named and is called by its name from then on. One that is not the seat's last is 409 `bot_seat.changed`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/acceptance (the `AcceptBotSeatTerms` operationId).
+	AcceptBotSeatTermsWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body AcceptBotSeatTermsJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptBotSeatTermsResponse, error)
+
+	// DeclineBotSeatTermsWithBodyWithResponse Decline changed terms for a bot in its seat. Requires being the bot's owner.
+	//
+	// The bot stays in its seat with the version its owner accepted, and the organization reads that the new one was declined.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/refusal (the `DeclineBotSeatTerms` operationId).
+	DeclineBotSeatTermsWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineBotSeatTermsResponse, error)
+
+	// DeclineBotSeatTermsWithResponse Decline changed terms for a bot in its seat. Requires being the bot's owner.
+	//
+	// The bot stays in its seat with the version its owner accepted, and the organization reads that the new one was declined.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/refusal (the `DeclineBotSeatTerms` operationId).
+	DeclineBotSeatTermsWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body DeclineBotSeatTermsJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineBotSeatTermsResponse, error)
 
 	// ListSendEventsWithResponse List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
 	//
@@ -51791,6 +55669,123 @@ func (r UpdateMeResponse) ContentType() string {
 	return ""
 }
 
+type ListMyBotMemoriesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MyBotMemoryList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyBotMemoriesResponse) GetJSON200() *MyBotMemoryList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyBotMemoriesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyBotMemoriesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyBotMemoriesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyBotMemoriesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyBotMemoriesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyBotMemoriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyBotMemoriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMyBotMemoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteMyBotMemoryResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteMyBotMemoryResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteMyBotMemoryResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMyBotMemoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMyBotMemoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMyBotMemoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMyBotMemoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMyBotRepliesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -51840,6 +55835,68 @@ func (r ListMyBotRepliesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListMyBotRepliesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyBotSeatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MyBotSeatList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyBotSeatsResponse) GetJSON200() *MyBotSeatList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyBotSeatsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyBotSeatsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyBotSeatsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyBotSeatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyBotSeatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyBotSeatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyBotSeatsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -55975,6 +60032,8 @@ type ListBotRegistrationsResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -55997,6 +60056,11 @@ func (r ListBotRegistrationsResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r ListBotRegistrationsResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r ListBotRegistrationsResponse) GetApplicationproblemJSON410() *Error {
+	return r.ApplicationproblemJSON410
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -58982,6 +63046,82 @@ func (r RememberCoworkPageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RememberCoworkPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ForgetMovedMemoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MovedMemoryKept
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ForgetMovedMemoryResponse) GetJSON200() *MovedMemoryKept {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ForgetMovedMemoryResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ForgetMovedMemoryResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ForgetMovedMemoryResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ForgetMovedMemoryResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ForgetMovedMemoryResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ForgetMovedMemoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ForgetMovedMemoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ForgetMovedMemoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ForgetMovedMemoryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -74491,6 +78631,8 @@ type RequestBotRegistrationResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *Error
 	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
 	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
@@ -74520,6 +78662,11 @@ func (r RequestBotRegistrationResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r RequestBotRegistrationResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r RequestBotRegistrationResponse) GetApplicationproblemJSON410() *Error {
+	return r.ApplicationproblemJSON410
 }
 
 // GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
@@ -74570,6 +78717,8 @@ type EndBotRegistrationResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -74587,6 +78736,11 @@ func (r EndBotRegistrationResponse) GetApplicationproblemJSON403() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r EndBotRegistrationResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r EndBotRegistrationResponse) GetApplicationproblemJSON410() *Error {
+	return r.ApplicationproblemJSON410
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -74942,6 +79096,8 @@ type ApproveBotRegistrationResponse struct {
 	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
 	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -74974,6 +79130,11 @@ func (r ApproveBotRegistrationResponse) GetApplicationproblemJSON404() *Error {
 // GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
 func (r ApproveBotRegistrationResponse) GetApplicationproblemJSON409() *Error {
 	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r ApproveBotRegistrationResponse) GetApplicationproblemJSON410() *Error {
+	return r.ApplicationproblemJSON410
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -76966,6 +81127,8 @@ type ReviseBotSoulResponse struct {
 	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
 	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON410 the response for an HTTP 410 `application/problem+json` response
+	ApplicationproblemJSON410 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -76998,6 +81161,11 @@ func (r ReviseBotSoulResponse) GetApplicationproblemJSON404() *Error {
 // GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
 func (r ReviseBotSoulResponse) GetApplicationproblemJSON409() *Error {
 	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON410 returns the response for an HTTP 410 `application/problem+json` response
+func (r ReviseBotSoulResponse) GetApplicationproblemJSON410() *Error {
+	return r.ApplicationproblemJSON410
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -77096,6 +81264,1202 @@ func (r SearchOrgResponse) ContentType() string {
 	return ""
 }
 
+type ApplyForBotSeatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *MyBotSeat
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ApplyForBotSeatResponse) GetJSON201() *MyBotSeat {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ApplyForBotSeatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ApplyForBotSeatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ApplyForBotSeatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ApplyForBotSeatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ApplyForBotSeatResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ApplyForBotSeatResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ApplyForBotSeatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ApplyForBotSeatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApplyForBotSeatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApplyForBotSeatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApplyForBotSeatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WithdrawBotSeatApplicationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r WithdrawBotSeatApplicationResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r WithdrawBotSeatApplicationResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r WithdrawBotSeatApplicationResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r WithdrawBotSeatApplicationResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r WithdrawBotSeatApplicationResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r WithdrawBotSeatApplicationResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r WithdrawBotSeatApplicationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WithdrawBotSeatApplicationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WithdrawBotSeatApplicationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WithdrawBotSeatApplicationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApproveBotSeatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotSeat
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApproveBotSeatResponse) GetJSON200() *BotSeat {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ApproveBotSeatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ApproveBotSeatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ApproveBotSeatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ApproveBotSeatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ApproveBotSeatResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ApproveBotSeatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ApproveBotSeatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApproveBotSeatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApproveBotSeatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApproveBotSeatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeclineBotSeatApplicationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeclineBotSeatApplicationResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeclineBotSeatApplicationResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeclineBotSeatApplicationResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeclineBotSeatApplicationResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeclineBotSeatApplicationResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeclineBotSeatApplicationResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeclineBotSeatApplicationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeclineBotSeatApplicationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeclineBotSeatApplicationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeclineBotSeatApplicationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMySeatMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SeatMailList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMySeatMailResponse) GetJSON200() *SeatMailList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMySeatMailResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMySeatMailResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListMySeatMailResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMySeatMailResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMySeatMailResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMySeatMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMySeatMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMySeatMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMySeatMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AskForBotSeatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BotSeat
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AskForBotSeatResponse) GetJSON201() *BotSeat {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AskForBotSeatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AskForBotSeatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AskForBotSeatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AskForBotSeatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AskForBotSeatResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r AskForBotSeatResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r AskForBotSeatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AskForBotSeatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AskForBotSeatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AskForBotSeatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AskForBotSeatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeBackBotSeatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r TakeBackBotSeatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TakeBackBotSeatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TakeBackBotSeatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r TakeBackBotSeatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r TakeBackBotSeatResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r TakeBackBotSeatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeBackBotSeatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeBackBotSeatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeBackBotSeatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeBackBotSeatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptBotSeatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MyBotSeat
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AcceptBotSeatResponse) GetJSON200() *MyBotSeat {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AcceptBotSeatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AcceptBotSeatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AcceptBotSeatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AcceptBotSeatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AcceptBotSeatResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r AcceptBotSeatResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r AcceptBotSeatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptBotSeatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptBotSeatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptBotSeatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptBotSeatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeclineBotSeatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeclineBotSeatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeclineBotSeatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeclineBotSeatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeclineBotSeatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeclineBotSeatResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeclineBotSeatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeclineBotSeatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeclineBotSeatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeclineBotSeatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeclineBotSeatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBotSeatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotSeatList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotSeatsResponse) GetJSON200() *BotSeatList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListBotSeatsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListBotSeatsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListBotSeatsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListBotSeatsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListBotSeatsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotSeatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotSeatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotSeatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotSeatsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateBotSeatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BotSeat
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateBotSeatResponse) GetJSON201() *BotSeat {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CreateBotSeatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CreateBotSeatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CreateBotSeatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CreateBotSeatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CreateBotSeatResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CreateBotSeatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateBotSeatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateBotSeatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateBotSeatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateBotSeatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteBotSeatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteBotSeatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteBotSeatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteBotSeatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteBotSeatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeleteBotSeatResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteBotSeatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteBotSeatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteBotSeatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteBotSeatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteBotSeatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBotSeatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotSeat
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBotSeatResponse) GetJSON200() *BotSeat {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetBotSeatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetBotSeatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetBotSeatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetBotSeatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBotSeatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBotSeatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBotSeatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBotSeatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeBotSeatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotSeat
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeBotSeatResponse) GetJSON200() *BotSeat {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeBotSeatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeBotSeatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeBotSeatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ChangeBotSeatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ChangeBotSeatResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ChangeBotSeatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeBotSeatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeBotSeatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeBotSeatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeBotSeatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveBotFromSeatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RemoveBotFromSeatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RemoveBotFromSeatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RemoveBotFromSeatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RemoveBotFromSeatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RemoveBotFromSeatResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r RemoveBotFromSeatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveBotFromSeatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveBotFromSeatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveBotFromSeatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveBotFromSeatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SendSeatMailResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -77180,6 +82544,621 @@ func (r SendSeatMailResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SendSeatMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeBackSeatMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TakeBackSeatMailResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TakeBackSeatMailResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r TakeBackSeatMailResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r TakeBackSeatMailResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r TakeBackSeatMailResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeBackSeatMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeBackSeatMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeBackSeatMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeBackSeatMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveBotSeatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MyBotSeat
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveBotSeatResponse) GetJSON200() *MyBotSeat {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r MoveBotSeatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r MoveBotSeatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r MoveBotSeatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r MoveBotSeatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r MoveBotSeatResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r MoveBotSeatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveBotSeatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveBotSeatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveBotSeatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveBotSeatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBotSeatRightsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotSeatRightList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotSeatRightsResponse) GetJSON200() *BotSeatRightList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListBotSeatRightsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListBotSeatRightsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListBotSeatRightsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListBotSeatRightsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotSeatRightsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotSeatRightsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotSeatRightsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotSeatRightsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddBotSeatRightResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BotSeatRight
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddBotSeatRightResponse) GetJSON201() *BotSeatRight {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AddBotSeatRightResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AddBotSeatRightResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AddBotSeatRightResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AddBotSeatRightResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AddBotSeatRightResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r AddBotSeatRightResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AddBotSeatRightResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddBotSeatRightResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddBotSeatRightResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddBotSeatRightResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveBotSeatRightResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RemoveBotSeatRightResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RemoveBotSeatRightResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RemoveBotSeatRightResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r RemoveBotSeatRightResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveBotSeatRightResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveBotSeatRightResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveBotSeatRightResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveBotSeatRightResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeBotSeatTermsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotSeat
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeBotSeatTermsResponse) GetJSON200() *BotSeat {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeBotSeatTermsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeBotSeatTermsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeBotSeatTermsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ChangeBotSeatTermsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ChangeBotSeatTermsResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ChangeBotSeatTermsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeBotSeatTermsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeBotSeatTermsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeBotSeatTermsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeBotSeatTermsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptBotSeatTermsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MyBotSeat
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AcceptBotSeatTermsResponse) GetJSON200() *MyBotSeat {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AcceptBotSeatTermsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AcceptBotSeatTermsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AcceptBotSeatTermsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AcceptBotSeatTermsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AcceptBotSeatTermsResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r AcceptBotSeatTermsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptBotSeatTermsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptBotSeatTermsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptBotSeatTermsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptBotSeatTermsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeclineBotSeatTermsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MyBotSeat
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeclineBotSeatTermsResponse) GetJSON200() *MyBotSeat {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeclineBotSeatTermsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeclineBotSeatTermsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeclineBotSeatTermsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeclineBotSeatTermsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeclineBotSeatTermsResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeclineBotSeatTermsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeclineBotSeatTermsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeclineBotSeatTermsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeclineBotSeatTermsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeclineBotSeatTermsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -79294,6 +85273,36 @@ func (c *ClientWithResponses) UpdateMeWithResponse(ctx context.Context, body Upd
 	return ParseUpdateMeResponse(rsp)
 }
 
+// ListMyBotMemoriesWithResponse Read what garam still holds of the memory of the signed-in person's bots.
+//
+// The pages a bot of theirs wrote of itself in an organization, with their text, the oldest first, at most 20 to a page. They are answered to that person alone, a member of the organization still or not, and whatever a policy grants (garam-server ADR-0393 decision 10).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/bot-memories (the `ListMyBotMemories` operationId).
+func (c *ClientWithResponses) ListMyBotMemoriesWithResponse(ctx context.Context, params *ListMyBotMemoriesParams, reqEditors ...RequestEditorFn) (*ListMyBotMemoriesResponse, error) {
+	rsp, err := c.ListMyBotMemories(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyBotMemoriesResponse(rsp)
+}
+
+// DeleteMyBotMemoryWithResponse Delete a page of the memory of the signed-in person's bot.
+//
+// The page goes with the pages beneath it, for good and not to the trash. One that is not of a bot of theirs is 404, as one that is not there.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/bot-memories/{page} (the `DeleteMyBotMemory` operationId).
+func (c *ClientWithResponses) DeleteMyBotMemoryWithResponse(ctx context.Context, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*DeleteMyBotMemoryResponse, error) {
+	rsp, err := c.DeleteMyBotMemory(ctx, coworkPageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMyBotMemoryResponse(rsp)
+}
+
 // ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 //
 // Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
@@ -79307,6 +85316,21 @@ func (c *ClientWithResponses) ListMyBotRepliesWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseListMyBotRepliesResponse(rsp)
+}
+
+// ListMyBotSeatsWithResponse List the seats that wait on the signed-in person or hold their bot, in every organization.
+//
+// Each request to them and application of theirs that is live, each bot of theirs in a seat, and each that was taken out, as `removed`, for as long as garam keeps its registration. So a desktop cuts a bot off on the word `removed` alone, and never because one is missing from the list. Where an organization cannot be read the answer is 503 and no shorter list. At most 100 to a page.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/bot-seats (the `ListMyBotSeats` operationId).
+func (c *ClientWithResponses) ListMyBotSeatsWithResponse(ctx context.Context, params *ListMyBotSeatsParams, reqEditors ...RequestEditorFn) (*ListMyBotSeatsResponse, error) {
+	rsp, err := c.ListMyBotSeats(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyBotSeatsResponse(rsp)
 }
 
 // ListPersonalBotsWithResponse List the signed-in person's personal bots.
@@ -80608,11 +86632,15 @@ func (c *ClientWithResponses) GetBotModelUsageWithResponse(ctx context.Context, 
 
 // ListBotRegistrationsWithResponse List an organization's bot registrations in every state. Requires membership of it.
 //
+// Deprecated: `listBotSeats` and `listMyBotSeats` replace it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // A holder of `iam:bot.register` reads every registration of the organization, ended ones too, which the organization keeps with their mail. Any other member reads only their own. The SOUL is not listed: `getBotRegistration` answers it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/bot-registrations (the `ListBotRegistrations` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListBotRegistrationsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListBotRegistrationsResponse, error) {
 	rsp, err := c.ListBotRegistrations(ctx, org, reqEditors...)
 	if err != nil {
@@ -81063,6 +87091,8 @@ func (c *ClientWithResponses) ListChatMessagesWithResponse(ctx context.Context, 
 //
 // `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
+// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/chat/messages (the `PostChatMessage` operationId).
@@ -81077,6 +87107,8 @@ func (c *ClientWithResponses) PostChatMessageWithBodyWithResponse(ctx context.Co
 // PostChatMessageWithResponse Say something to a bot. Requires `iam:chat.post`.
 //
 // `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+//
+// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -81409,6 +87441,36 @@ func (c *ClientWithResponses) RememberCoworkPageWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseRememberCoworkPageResponse(rsp)
+}
+
+// ForgetMovedMemoryWithBodyWithResponse Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
+//
+// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot}/moved (the `ForgetMovedMemory` operationId).
+func (c *ClientWithResponses) ForgetMovedMemoryWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ForgetMovedMemoryResponse, error) {
+	rsp, err := c.ForgetMovedMemoryWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseForgetMovedMemoryResponse(rsp)
+}
+
+// ForgetMovedMemoryWithResponse Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
+//
+// The desktop brings its bot's memory to the PC, and names here each page it has written there with the version it wrote. garam deletes those, and no page that is not named. One that changed since that version is kept, and so is each page above one that is kept or was not named. The answer names what was kept, to be read again.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/memory-pages/{bot}/moved (the `ForgetMovedMemory` operationId).
+func (c *ClientWithResponses) ForgetMovedMemoryWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ForgetMovedMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*ForgetMovedMemoryResponse, error) {
+	rsp, err := c.ForgetMovedMemory(ctx, org, registeredBotSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseForgetMovedMemoryResponse(rsp)
 }
 
 // GetCoworkMemoryPageWithResponse Read a page of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.
@@ -85798,11 +91860,15 @@ func (c *ClientWithResponses) ListRegisteredBotsWithResponse(ctx context.Context
 
 // RequestBotRegistrationWithBodyWithResponse Offer a personal bot to an organization. Requires membership of it.
 //
+// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) RequestBotRegistrationWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestBotRegistrationResponse, error) {
 	rsp, err := c.RequestBotRegistrationWithBody(ctx, org, contentType, body, reqEditors...)
 	if err != nil {
@@ -85813,11 +91879,14 @@ func (c *ClientWithResponses) RequestBotRegistrationWithBodyWithResponse(ctx con
 
 // RequestBotRegistrationWithResponse Offer a personal bot to an organization. Requires membership of it.
 //
+// Deprecated: `applyForBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // The signed-in member asks the organization to take a personal bot by its SOUL alone: the name, the SOUL text and its isolation. Nothing else of the bot is sent. Only the owner offers a bot: an organization asks no member for one (ADR-0335). The registration waits as `requested` until an administrator holding `iam:bot.register` approves or ends it. At most 50 open and 200 registrations a member holds in one organization.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots (the `RequestBotRegistration` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) RequestBotRegistrationWithResponse(ctx context.Context, org Org, body RequestBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestBotRegistrationResponse, error) {
 	rsp, err := c.RequestBotRegistration(ctx, org, body, reqEditors...)
 	if err != nil {
@@ -85828,11 +91897,15 @@ func (c *ClientWithResponses) RequestBotRegistrationWithResponse(ctx context.Con
 
 // EndBotRegistrationWithResponse End a registration. Requires being its owner or holding `iam:bot.register`.
 //
+// Deprecated: `removeBotFromSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // Sets the state to `ended` and keeps the record and its mail with the organization. The bot's group and project memberships go in the same transaction, so the roles they carried go with them, and the answer waits until the policy service no longer holds the bot as a principal of the organization (ADR-0309). Ending an ended registration changes nothing. The bot itself stays where it runs.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot} (the `EndBotRegistration` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) EndBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*EndBotRegistrationResponse, error) {
 	rsp, err := c.EndBotRegistration(ctx, org, registeredBotSlug, reqEditors...)
 	if err != nil {
@@ -85843,11 +91916,15 @@ func (c *ClientWithResponses) EndBotRegistrationWithResponse(ctx context.Context
 
 // GetBotRegistrationWithResponse Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
 //
+// Deprecated: `getBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // The registration with the SOUL text and its version, which the owner and the organization's administrators read before acceptance. Where there is none to answer, because it is missing, the caller may not read it or it ended, the answer is 410 with reason `app.update_needed`, never 404 or the state `ended`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot} (the `GetBotRegistration` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) GetBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*GetBotRegistrationResponse, error) {
 	rsp, err := c.GetBotRegistration(ctx, org, registeredBotSlug, reqEditors...)
 	if err != nil {
@@ -85933,11 +92010,15 @@ func (c *ClientWithResponses) SetBotAIWithResponse(ctx context.Context, org Org,
 
 // ApproveBotRegistrationWithBodyWithResponse Accept a member's offer. Requires `iam:bot.register`.
 //
+// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ApproveBotRegistrationWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveBotRegistrationResponse, error) {
 	rsp, err := c.ApproveBotRegistrationWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
 	if err != nil {
@@ -85948,11 +92029,14 @@ func (c *ClientWithResponses) ApproveBotRegistrationWithBodyWithResponse(ctx con
 
 // ApproveBotRegistrationWithResponse Accept a member's offer. Requires `iam:bot.register`.
 //
+// Deprecated: `approveBotSeat` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // Makes a `requested` registration `active`. The body names the SOUL version the administrator read: if the owner revised it since, the approval is refused with 409, so what is accepted is what was read. The bot is then a principal of the organization of its own, as the organization's own bots are: it is given roles through the groups and projects it is added to (`addGroupMember`, `addProjectMember`), and the answer waits until the policy service holds it (ADR-0309).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/approval (the `ApproveBotRegistration` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ApproveBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveBotRegistrationResponse, error) {
 	rsp, err := c.ApproveBotRegistration(ctx, org, registeredBotSlug, body, reqEditors...)
 	if err != nil {
@@ -85963,11 +92047,15 @@ func (c *ClientWithResponses) ApproveBotRegistrationWithResponse(ctx context.Con
 
 // ListBotChatsWithResponse List the registered bot's conversations. Presents the bot's credential.
 //
+// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+//
 // The same answer `listChats` gives a member, for the bot the credential stands for: the chats it takes part in, the latest first, 50 to a page, with how many it has not read (ADR-0276). Only the bot's own credential reads it; a session does not, and the credential of another bot is not found.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat (the `ListBotChats` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListBotChatsWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams, reqEditors ...RequestEditorFn) (*ListBotChatsResponse, error) {
 	rsp, err := c.ListBotChats(ctx, org, registeredBotSlug, params, reqEditors...)
 	if err != nil {
@@ -85978,11 +92066,15 @@ func (c *ClientWithResponses) ListBotChatsWithResponse(ctx context.Context, org 
 
 // ListBotChatMessagesWithResponse Read one conversation of the registered bot. Presents the bot's credential.
 //
+// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+//
 // The same answer `listChatMessages` gives a member, for the bot: a page of 50 messages, oldest first, of its chat with a member or another bot, or of a group it is in, paged as there. A participant who has left keeps the chat readable with `canPost` false.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `ListBotChatMessages` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListBotChatMessagesWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatMessagesParams, reqEditors ...RequestEditorFn) (*ListBotChatMessagesResponse, error) {
 	rsp, err := c.ListBotChatMessages(ctx, org, registeredBotSlug, params, reqEditors...)
 	if err != nil {
@@ -85994,6 +92086,8 @@ func (c *ClientWithResponses) ListBotChatMessagesWithResponse(ctx context.Contex
 // PostBotChatMessageWithBodyWithResponse Say something as the registered bot. Presents the bot's credential.
 //
 // The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
+//
+// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86010,6 +92104,8 @@ func (c *ClientWithResponses) PostBotChatMessageWithBodyWithResponse(ctx context
 //
 // The same as `postChatMessage` with the bot as the sender: the sender is the bot's GRN and a request never names one. `to` is a member of the organization; a message to a bot or to a group is refused 400 `message.person_and_bot`, since bots send each other messages (ADR-0321).
 //
+// It is for a bot on a cluster. Once seats are served, a member's bot, which has one, is refused 400 `chat.bot_takes_messages`, whose words name `send_mail`: a member could answer what it opens, and that is a chat (ADR-0394 decision 16).
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/messages (the `PostBotChatMessage` operationId).
@@ -86023,11 +92119,15 @@ func (c *ClientWithResponses) PostBotChatMessageWithResponse(ctx context.Context
 
 // ReadBotChatWithResponse Mark a conversation of the registered bot read. Presents the bot's credential.
 //
+// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
+//
 // The same as `readChat` for the bot: marks the conversation read up to the message `upTo`, never back.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/chat/read (the `ReadBotChat` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ReadBotChatWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ReadBotChatParams, reqEditors ...RequestEditorFn) (*ReadBotChatResponse, error) {
 	rsp, err := c.ReadBotChat(ctx, org, registeredBotSlug, params, reqEditors...)
 	if err != nil {
@@ -86551,11 +92651,15 @@ func (c *ClientWithResponses) ReportRegisteredBotPresenceWithResponse(ctx contex
 
 // ReviseBotSoulWithBodyWithResponse Replace the SOUL of a requested registration. Requires being its owner.
 //
+// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ReviseBotSoulWithBodyWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviseBotSoulResponse, error) {
 	rsp, err := c.ReviseBotSoulWithBody(ctx, org, registeredBotSlug, contentType, body, reqEditors...)
 	if err != nil {
@@ -86566,11 +92670,14 @@ func (c *ClientWithResponses) ReviseBotSoulWithBodyWithResponse(ctx context.Cont
 
 // ReviseBotSoulWithResponse Replace the SOUL of a requested registration. Requires being its owner.
 //
+// Deprecated: `changeBotSeatTerms` replaces it. Once the apps with the seats' screens are out it answers 410 `app.update_needed` (ADR-0394 decision 21).
+//
 // Only while the registration is `requested`. The SOUL's version rises, so an approval of an earlier version is refused.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /v1/orgs/{org}/registered-bots/{bot}/soul (the `ReviseBotSoul` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ReviseBotSoulWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ReviseBotSoulJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviseBotSoulResponse, error) {
 	rsp, err := c.ReviseBotSoul(ctx, org, registeredBotSlug, body, reqEditors...)
 	if err != nil {
@@ -86598,9 +92705,390 @@ func (c *ClientWithResponses) SearchOrgWithResponse(ctx context.Context, org Org
 	return ParseSearchOrgResponse(rsp)
 }
 
+// ApplyForBotSeatWithBodyWithResponse Apply for a seat for one's own bot. Requires membership of the organization.
+//
+// For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+//
+// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
+//
+// An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seat-applications (the `ApplyForBotSeat` operationId).
+func (c *ClientWithResponses) ApplyForBotSeatWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyForBotSeatResponse, error) {
+	rsp, err := c.ApplyForBotSeatWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyForBotSeatResponse(rsp)
+}
+
+// ApplyForBotSeatWithResponse Apply for a seat for one's own bot. Requires membership of the organization.
+//
+// For an open seat the body names it and the version read. For a new one it holds the terms, and garam makes the seat, `applied`, with them: its instructions are not shown to members until `changeBotSeat` shows them.
+//
+// An application opens no instructions that the seat does not show to members: the answer says `instructionsHidden`, and the member reads them whole once the application is approved, before they accept.
+//
+// An application makes no bot. An administrator approves it (`approveBotSeat`), which makes it a request the member then accepts. At most 50 of a member's bots, requests and applications are open in one organization, and 200 of their registrations are kept.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seat-applications (the `ApplyForBotSeat` operationId).
+func (c *ClientWithResponses) ApplyForBotSeatWithResponse(ctx context.Context, org Org, body ApplyForBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyForBotSeatResponse, error) {
+	rsp, err := c.ApplyForBotSeat(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyForBotSeatResponse(rsp)
+}
+
+// WithdrawBotSeatApplicationWithResponse Take back an application. Requires being who applied.
+//
+// The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/seat-applications/{request} (the `WithdrawBotSeatApplication` operationId).
+func (c *ClientWithResponses) WithdrawBotSeatApplicationWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, params *WithdrawBotSeatApplicationParams, reqEditors ...RequestEditorFn) (*WithdrawBotSeatApplicationResponse, error) {
+	rsp, err := c.WithdrawBotSeatApplication(ctx, org, seatRequestID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWithdrawBotSeatApplicationResponse(rsp)
+}
+
+// ApproveBotSeatWithBodyWithResponse Approve an application. Requires `iam:bot.register`.
+//
+// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/approval (the `ApproveBotSeat` operationId).
+func (c *ClientWithResponses) ApproveBotSeatWithBodyWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveBotSeatResponse, error) {
+	rsp, err := c.ApproveBotSeatWithBody(ctx, org, seatRequestID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveBotSeatResponse(rsp)
+}
+
+// ApproveBotSeatWithResponse Approve an application. Requires `iam:bot.register`.
+//
+// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/approval (the `ApproveBotSeat` operationId).
+func (c *ClientWithResponses) ApproveBotSeatWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, body ApproveBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveBotSeatResponse, error) {
+	rsp, err := c.ApproveBotSeat(ctx, org, seatRequestID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveBotSeatResponse(rsp)
+}
+
+// DeclineBotSeatApplicationWithBodyWithResponse Decline an application. Requires `iam:bot.register`.
+//
+// The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms, which were the applicant's words.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/refusal (the `DeclineBotSeatApplication` operationId).
+func (c *ClientWithResponses) DeclineBotSeatApplicationWithBodyWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineBotSeatApplicationResponse, error) {
+	rsp, err := c.DeclineBotSeatApplicationWithBody(ctx, org, seatRequestID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeclineBotSeatApplicationResponse(rsp)
+}
+
+// DeclineBotSeatApplicationWithResponse Decline an application. Requires `iam:bot.register`.
+//
+// The seat is `open` again. One the application made, and that no bot was ever in, is deleted with its terms, which were the applicant's words.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seat-applications/{request}/refusal (the `DeclineBotSeatApplication` operationId).
+func (c *ClientWithResponses) DeclineBotSeatApplicationWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, body DeclineBotSeatApplicationJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineBotSeatApplicationResponse, error) {
+	rsp, err := c.DeclineBotSeatApplication(ctx, org, seatRequestID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeclineBotSeatApplicationResponse(rsp)
+}
+
+// ListMySeatMailWithResponse List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
+//
+// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted. A sender who may no longer see the seat still reads their message here and takes it back, and learns by it that the seat is empty, which is intended.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/seat-mail (the `ListMySeatMail` operationId).
+func (c *ClientWithResponses) ListMySeatMailWithResponse(ctx context.Context, org Org, params *ListMySeatMailParams, reqEditors ...RequestEditorFn) (*ListMySeatMailResponse, error) {
+	rsp, err := c.ListMySeatMail(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMySeatMailResponse(rsp)
+}
+
+// AskForBotSeatWithBodyWithResponse Ask a member for a bot for an open seat. Requires `iam:bot.register`.
+//
+// The seat is `asked`, and the member reads the request, with the instructions whole, by `listMyBotSeats`. Only their acceptance fills the seat (ADR-0394 decision 2).
+//
+// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
+//
+// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seat-requests (the `AskForBotSeat` operationId).
+func (c *ClientWithResponses) AskForBotSeatWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AskForBotSeatResponse, error) {
+	rsp, err := c.AskForBotSeatWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAskForBotSeatResponse(rsp)
+}
+
+// AskForBotSeatWithResponse Ask a member for a bot for an open seat. Requires `iam:bot.register`.
+//
+// The seat is `asked`, and the member reads the request, with the instructions whole, by `listMyBotSeats`. Only their acceptance fills the seat (ADR-0394 decision 2).
+//
+// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
+//
+// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seat-requests (the `AskForBotSeat` operationId).
+func (c *ClientWithResponses) AskForBotSeatWithResponse(ctx context.Context, org Org, body AskForBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*AskForBotSeatResponse, error) {
+	rsp, err := c.AskForBotSeat(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAskForBotSeatResponse(rsp)
+}
+
+// TakeBackBotSeatWithResponse Take back a request to a member. Requires `iam:bot.register`.
+//
+// The seat is `open` again. A request that is over is 409 `bot_seat.changed`, so one that was accepted a moment before is not undone by it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/seat-requests/{request} (the `TakeBackBotSeat` operationId).
+func (c *ClientWithResponses) TakeBackBotSeatWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, params *TakeBackBotSeatParams, reqEditors ...RequestEditorFn) (*TakeBackBotSeatResponse, error) {
+	rsp, err := c.TakeBackBotSeat(ctx, org, seatRequestID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeBackBotSeatResponse(rsp)
+}
+
+// AcceptBotSeatWithBodyWithResponse Accept a request with a bot on one PC. Requires being the member it names.
+//
+// This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
+//
+// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
+//
+// What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/acceptance (the `AcceptBotSeat` operationId).
+func (c *ClientWithResponses) AcceptBotSeatWithBodyWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptBotSeatResponse, error) {
+	rsp, err := c.AcceptBotSeatWithBody(ctx, org, seatRequestID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptBotSeatResponse(rsp)
+}
+
+// AcceptBotSeatWithResponse Accept a request with a bot on one PC. Requires being the member it names.
+//
+// This alone fills a seat. The registration is made `active`, and the bot has a GRN of its own, by which it signs in, asks and is decided on as any registered bot. The answer waits until the policy service holds it.
+//
+// A request is good once. One that is over, or whose terms changed since `version`, is 409 `bot_seat.changed`, and an application that is not approved yet 409 `bot_seat.state`. Sent again by the PC that filled the seat with it, it fills nothing and is answered with the seat as it is now, `removed` where the bot was taken out since. Sent by another PC it is refused.
+//
+// What was confirmed with the request is asked again of the administrator who confirmed it. What they may no longer give is left out, and `leftOut` of the seat says which.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/acceptance (the `AcceptBotSeat` operationId).
+func (c *ClientWithResponses) AcceptBotSeatWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, body AcceptBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptBotSeatResponse, error) {
+	rsp, err := c.AcceptBotSeat(ctx, org, seatRequestID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptBotSeatResponse(rsp)
+}
+
+// DeclineBotSeatWithBodyWithResponse Decline a request. Requires being the member it names.
+//
+// The seat is `open` again, and its keeper reads that the member declined. A seat that was made by the member's own application stays: the organization agreed to it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/refusal (the `DeclineBotSeat` operationId).
+func (c *ClientWithResponses) DeclineBotSeatWithBodyWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineBotSeatResponse, error) {
+	rsp, err := c.DeclineBotSeatWithBody(ctx, org, seatRequestID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeclineBotSeatResponse(rsp)
+}
+
+// DeclineBotSeatWithResponse Decline a request. Requires being the member it names.
+//
+// The seat is `open` again, and its keeper reads that the member declined. A seat that was made by the member's own application stays: the organization agreed to it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seat-requests/{request}/refusal (the `DeclineBotSeat` operationId).
+func (c *ClientWithResponses) DeclineBotSeatWithResponse(ctx context.Context, org Org, seatRequestID SeatRequestID, body DeclineBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineBotSeatResponse, error) {
+	rsp, err := c.DeclineBotSeat(ctx, org, seatRequestID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeclineBotSeatResponse(rsp)
+}
+
+// ListBotSeatsWithResponse List the organization's seats for members' bots. Requires `iam:bot.read`.
+//
+// Every seat by name, at most 100 to a page, with the bot in it and the AI that runs it. The instructions are not listed: `getBotSeat` answers them. A caller who may not hold `iam:bot.register` is not answered who is asked or has applied, unless it is them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/seats (the `ListBotSeats` operationId).
+func (c *ClientWithResponses) ListBotSeatsWithResponse(ctx context.Context, org Org, params *ListBotSeatsParams, reqEditors ...RequestEditorFn) (*ListBotSeatsResponse, error) {
+	rsp, err := c.ListBotSeats(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotSeatsResponse(rsp)
+}
+
+// CreateBotSeatWithBodyWithResponse Make a seat for a member's bot. Requires `iam:bot.register`.
+//
+// The seat is `open`: nobody is asked and no bot is in it. It is among its teams' members and in the organization's contacts from then on, under the address it is answered with, which stays whatever bot comes and goes (ADR-0394). It holds no right, and no policy can name it. The caller is its keeper where the body names none. 429 is an organization with 1,000 seats.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seats (the `CreateBotSeat` operationId).
+func (c *ClientWithResponses) CreateBotSeatWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBotSeatResponse, error) {
+	rsp, err := c.CreateBotSeatWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBotSeatResponse(rsp)
+}
+
+// CreateBotSeatWithResponse Make a seat for a member's bot. Requires `iam:bot.register`.
+//
+// The seat is `open`: nobody is asked and no bot is in it. It is among its teams' members and in the organization's contacts from then on, under the address it is answered with, which stays whatever bot comes and goes (ADR-0394). It holds no right, and no policy can name it. The caller is its keeper where the body names none. 429 is an organization with 1,000 seats.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seats (the `CreateBotSeat` operationId).
+func (c *ClientWithResponses) CreateBotSeatWithResponse(ctx context.Context, org Org, body CreateBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBotSeatResponse, error) {
+	rsp, err := c.CreateBotSeat(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBotSeatResponse(rsp)
+}
+
+// DeleteBotSeatWithResponse Delete a seat. Requires `iam:bot.register`.
+//
+// A bot in it is taken out as `removeBotFromSeat` does. Each open task given to the seat or to that bot goes back to whoever gave it, with the reason, and who wrote a message that waits at the seat is told that it was not delivered. The address is not used again.
+//
+// `version` and `bot` are what the caller read. Where the seat has other terms, another bot, or one the caller did not name, it is 409 `bot_seat.changed` and nothing is deleted.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/seats/{seat} (the `DeleteBotSeat` operationId).
+func (c *ClientWithResponses) DeleteBotSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, params *DeleteBotSeatParams, reqEditors ...RequestEditorFn) (*DeleteBotSeatResponse, error) {
+	rsp, err := c.DeleteBotSeat(ctx, org, seatSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteBotSeatResponse(rsp)
+}
+
+// GetBotSeatWithResponse Read a seat with its instructions. Requires `iam:bot.read`.
+//
+// `instructions` is answered to a holder of `iam:bot.register`, to the member who is asked or whose bot is in it, and, while the seat is open and shows them, to every member. Who applied reads them where the seat shows them or they wrote that version, and otherwise once they are asked. To anybody else they are left out.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/seats/{seat} (the `GetBotSeat` operationId).
+func (c *ClientWithResponses) GetBotSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*GetBotSeatResponse, error) {
+	rsp, err := c.GetBotSeat(ctx, org, seatSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBotSeatResponse(rsp)
+}
+
+// ChangeBotSeatWithBodyWithResponse Change a seat's introduction, teams or keeper, or whether members read its instructions. Requires `iam:bot.register`.
+//
+// It changes nothing of the terms, which `changeBotSeatTerms` does, and what it changes waits for nobody's answer.
+//
+// This alone shows a seat's instructions to members or stops showing them. A change of the terms leaves that as it was.
+//
+// Changing the teams of a seat with a bot in it moves the seat and not the bot: the bot is put in a team, or out of it, by `addGroupMember` and `removeGroupMember`. `teamsApart` names each team the two differ in.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/seats/{seat} (the `ChangeBotSeat` operationId).
+func (c *ClientWithResponses) ChangeBotSeatWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeBotSeatResponse, error) {
+	rsp, err := c.ChangeBotSeatWithBody(ctx, org, seatSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeBotSeatResponse(rsp)
+}
+
+// ChangeBotSeatWithResponse Change a seat's introduction, teams or keeper, or whether members read its instructions. Requires `iam:bot.register`.
+//
+// It changes nothing of the terms, which `changeBotSeatTerms` does, and what it changes waits for nobody's answer.
+//
+// This alone shows a seat's instructions to members or stops showing them. A change of the terms leaves that as it was.
+//
+// Changing the teams of a seat with a bot in it moves the seat and not the bot: the bot is put in a team, or out of it, by `addGroupMember` and `removeGroupMember`. `teamsApart` names each team the two differ in.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/seats/{seat} (the `ChangeBotSeat` operationId).
+func (c *ClientWithResponses) ChangeBotSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body ChangeBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeBotSeatResponse, error) {
+	rsp, err := c.ChangeBotSeat(ctx, org, seatSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeBotSeatResponse(rsp)
+}
+
+// RemoveBotFromSeatWithResponse Take the bot out of its seat. Requires being its owner or holding `iam:bot.register` on it.
+//
+// The bot's registration ends: its rights, teams, tokens and app connections end at once, and the answer waits until the policy service no longer holds it. The seat is `open` again and keeps its address, its terms and its teams. What the bot was given is kept as a list at the seat (`listBotSeatRights`), which gives nothing.
+//
+// `bot` names the one to take out, so that a call sent again takes out no other: with another in the seat it is 409 `bot_seat.changed`, and with that one gone already it is 204. The bot stays on its owner's PC, and garam deletes nothing there.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/bot (the `RemoveBotFromSeat` operationId).
+func (c *ClientWithResponses) RemoveBotFromSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, params *RemoveBotFromSeatParams, reqEditors ...RequestEditorFn) (*RemoveBotFromSeatResponse, error) {
+	rsp, err := c.RemoveBotFromSeat(ctx, org, seatSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveBotFromSeatResponse(rsp)
+}
+
 // SendSeatMailWithBodyWithResponse Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 //
-// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 //
 // A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 //
@@ -86617,7 +93105,7 @@ func (c *ClientWithResponses) SendSeatMailWithBodyWithResponse(ctx context.Conte
 
 // SendSeatMailWithResponse Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
 //
-// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18), and until then `listMySeatMail` answers it to who sent it.
 //
 // A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
 //
@@ -86630,6 +93118,209 @@ func (c *ClientWithResponses) SendSeatMailWithResponse(ctx context.Context, org 
 		return nil, err
 	}
 	return ParseSendSeatMailResponse(rsp)
+}
+
+// TakeBackSeatMailWithResponse Take back a message that waits at an empty seat. Requires having sent it, as a person or a bot.
+//
+// The message is deleted. One the seat's next bot has been given already is 409, and one the caller did not send 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/mail/{mail} (the `TakeBackSeatMail` operationId).
+func (c *ClientWithResponses) TakeBackSeatMailWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, seatMailID SeatMailID, reqEditors ...RequestEditorFn) (*TakeBackSeatMailResponse, error) {
+	rsp, err := c.TakeBackSeatMail(ctx, org, seatSlug, seatMailID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeBackSeatMailResponse(rsp)
+}
+
+// MoveBotSeatWithBodyWithResponse Say which PC the bot in a seat runs on. Requires being its owner.
+//
+// One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+//
+// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/pc (the `MoveBotSeat` operationId).
+func (c *ClientWithResponses) MoveBotSeatWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveBotSeatResponse, error) {
+	rsp, err := c.MoveBotSeatWithBody(ctx, org, seatSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveBotSeatResponse(rsp)
+}
+
+// MoveBotSeatWithResponse Say which PC the bot in a seat runs on. Requires being its owner.
+//
+// One PC runs the bot, and garam records which, so that two PCs of one person do not each make it. The desktop that finds itself with a bot whose seat names no PC says so here, and an owner moves the bot to another PC by it. garam cannot check a PC's word: both are their owner's.
+//
+// `from` is the PC the caller read. Where the seat names another by then, it is 409 `bot_seat.changed`, so of two PCs that say so at once one is refused. One that names `pc` already is answered as it stands.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/pc (the `MoveBotSeat` operationId).
+func (c *ClientWithResponses) MoveBotSeatWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body MoveBotSeatJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveBotSeatResponse, error) {
+	rsp, err := c.MoveBotSeat(ctx, org, seatSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveBotSeatResponse(rsp)
+}
+
+// ListBotSeatRightsWithResponse List what the next bot of a seat may be given. Requires `iam:bot.register`.
+//
+// What the last bot in the seat had, and what an administrator added: teams, projects, roles, page shares and app connections. **The list gives nothing.** An administrator confirms entries of it when they ask a member (`askForBotSeat`) or approve an application (`approveBotSeat`), and the bot has them once its owner accepted, never more than its owner may do. The last bot's secrets, sign-ins, tokens and switches over other bots are not on it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/seats/{seat}/rights (the `ListBotSeatRights` operationId).
+func (c *ClientWithResponses) ListBotSeatRightsWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, reqEditors ...RequestEditorFn) (*ListBotSeatRightsResponse, error) {
+	rsp, err := c.ListBotSeatRights(ctx, org, seatSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotSeatRightsResponse(rsp)
+}
+
+// AddBotSeatRightWithBodyWithResponse Add to what the next bot of a seat may be given. Requires `iam:bot.register`.
+//
+// It gives nothing by itself, as `listBotSeatRights` says. Whether the caller may give it is asked where it is confirmed. One that is on the list already is answered as it stands.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/rights (the `AddBotSeatRight` operationId).
+func (c *ClientWithResponses) AddBotSeatRightWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddBotSeatRightResponse, error) {
+	rsp, err := c.AddBotSeatRightWithBody(ctx, org, seatSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddBotSeatRightResponse(rsp)
+}
+
+// AddBotSeatRightWithResponse Add to what the next bot of a seat may be given. Requires `iam:bot.register`.
+//
+// It gives nothing by itself, as `listBotSeatRights` says. Whether the caller may give it is asked where it is confirmed. One that is on the list already is answered as it stands.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/rights (the `AddBotSeatRight` operationId).
+func (c *ClientWithResponses) AddBotSeatRightWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body AddBotSeatRightJSONRequestBody, reqEditors ...RequestEditorFn) (*AddBotSeatRightResponse, error) {
+	rsp, err := c.AddBotSeatRight(ctx, org, seatSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddBotSeatRightResponse(rsp)
+}
+
+// RemoveBotSeatRightWithResponse Take an entry off what the next bot of a seat may be given. Requires `iam:bot.register`.
+//
+// It takes nothing from a bot that is in the seat. One that is off the list already is 204.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/seats/{seat}/rights/{right} (the `RemoveBotSeatRight` operationId).
+func (c *ClientWithResponses) RemoveBotSeatRightWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, seatRightID SeatRightID, reqEditors ...RequestEditorFn) (*RemoveBotSeatRightResponse, error) {
+	rsp, err := c.RemoveBotSeatRight(ctx, org, seatSlug, seatRightID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveBotSeatRightResponse(rsp)
+}
+
+// ChangeBotSeatTermsWithBodyWithResponse Change a seat's name, job or instructions. Requires `iam:bot.register`.
+//
+// The three are the seat's terms and make one version together. `version` is the one the caller read, and one that is not the seat's last is 409 `bot_seat.changed`.
+//
+// With a bot in the seat its owner is asked for the new version (`acceptBotSeatTerms`), and until they accept it the bot runs with, and is called by, the version they accepted. A live request or application goes on with the new version, so an answer to the one before it is refused.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/terms (the `ChangeBotSeatTerms` operationId).
+func (c *ClientWithResponses) ChangeBotSeatTermsWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeBotSeatTermsResponse, error) {
+	rsp, err := c.ChangeBotSeatTermsWithBody(ctx, org, seatSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeBotSeatTermsResponse(rsp)
+}
+
+// ChangeBotSeatTermsWithResponse Change a seat's name, job or instructions. Requires `iam:bot.register`.
+//
+// The three are the seat's terms and make one version together. `version` is the one the caller read, and one that is not the seat's last is 409 `bot_seat.changed`.
+//
+// With a bot in the seat its owner is asked for the new version (`acceptBotSeatTerms`), and until they accept it the bot runs with, and is called by, the version they accepted. A live request or application goes on with the new version, so an answer to the one before it is refused.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/seats/{seat}/terms (the `ChangeBotSeatTerms` operationId).
+func (c *ClientWithResponses) ChangeBotSeatTermsWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body ChangeBotSeatTermsJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeBotSeatTermsResponse, error) {
+	rsp, err := c.ChangeBotSeatTerms(ctx, org, seatSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeBotSeatTermsResponse(rsp)
+}
+
+// AcceptBotSeatTermsWithBodyWithResponse Accept changed terms for a bot in its seat. Requires being the bot's owner.
+//
+// The bot runs with the version named and is called by its name from then on. One that is not the seat's last is 409 `bot_seat.changed`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/acceptance (the `AcceptBotSeatTerms` operationId).
+func (c *ClientWithResponses) AcceptBotSeatTermsWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptBotSeatTermsResponse, error) {
+	rsp, err := c.AcceptBotSeatTermsWithBody(ctx, org, seatSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptBotSeatTermsResponse(rsp)
+}
+
+// AcceptBotSeatTermsWithResponse Accept changed terms for a bot in its seat. Requires being the bot's owner.
+//
+// The bot runs with the version named and is called by its name from then on. One that is not the seat's last is 409 `bot_seat.changed`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/acceptance (the `AcceptBotSeatTerms` operationId).
+func (c *ClientWithResponses) AcceptBotSeatTermsWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body AcceptBotSeatTermsJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptBotSeatTermsResponse, error) {
+	rsp, err := c.AcceptBotSeatTerms(ctx, org, seatSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptBotSeatTermsResponse(rsp)
+}
+
+// DeclineBotSeatTermsWithBodyWithResponse Decline changed terms for a bot in its seat. Requires being the bot's owner.
+//
+// The bot stays in its seat with the version its owner accepted, and the organization reads that the new one was declined.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/refusal (the `DeclineBotSeatTerms` operationId).
+func (c *ClientWithResponses) DeclineBotSeatTermsWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineBotSeatTermsResponse, error) {
+	rsp, err := c.DeclineBotSeatTermsWithBody(ctx, org, seatSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeclineBotSeatTermsResponse(rsp)
+}
+
+// DeclineBotSeatTermsWithResponse Decline changed terms for a bot in its seat. Requires being the bot's owner.
+//
+// The bot stays in its seat with the version its owner accepted, and the organization reads that the new one was declined.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/terms/refusal (the `DeclineBotSeatTerms` operationId).
+func (c *ClientWithResponses) DeclineBotSeatTermsWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body DeclineBotSeatTermsJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineBotSeatTermsResponse, error) {
+	rsp, err := c.DeclineBotSeatTerms(ctx, org, seatSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeclineBotSeatTermsResponse(rsp)
 }
 
 // ListSendEventsWithResponse List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
@@ -88084,6 +94775,96 @@ func ParseUpdateMeResponse(rsp *http.Response) (*UpdateMeResponse, error) {
 	return response, nil
 }
 
+// ParseListMyBotMemoriesResponse parses an HTTP response from a ListMyBotMemoriesWithResponse call
+func ParseListMyBotMemoriesResponse(rsp *http.Response) (*ListMyBotMemoriesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyBotMemoriesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MyBotMemoryList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMyBotMemoryResponse parses an HTTP response from a DeleteMyBotMemoryWithResponse call
+func ParseDeleteMyBotMemoryResponse(rsp *http.Response) (*DeleteMyBotMemoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMyBotMemoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListMyBotRepliesResponse parses an HTTP response from a ListMyBotRepliesWithResponse call
 func ParseListMyBotRepliesResponse(rsp *http.Response) (*ListMyBotRepliesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -88104,6 +94885,53 @@ func ParseListMyBotRepliesResponse(rsp *http.Response) (*ListMyBotRepliesRespons
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyBotSeatsResponse parses an HTTP response from a ListMyBotSeatsWithResponse call
+func ParseListMyBotSeatsResponse(rsp *http.Response) (*ListMyBotSeatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyBotSeatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MyBotSeatList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error
@@ -91408,6 +98236,13 @@ func ParseListBotRegistrationsResponse(rsp *http.Response) (*ListBotRegistration
 		}
 		response.ApplicationproblemJSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON410 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -93768,6 +100603,67 @@ func ParseRememberCoworkPageResponse(rsp *http.Response) (*RememberCoworkPageRes
 			return nil, err
 		}
 		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseForgetMovedMemoryResponse parses an HTTP response from a ForgetMovedMemoryWithResponse call
+func ParseForgetMovedMemoryResponse(rsp *http.Response) (*ForgetMovedMemoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ForgetMovedMemoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MovedMemoryKept
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -106485,6 +113381,13 @@ func ParseRequestBotRegistrationResponse(rsp *http.Response) (*RequestBotRegistr
 		}
 		response.ApplicationproblemJSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON410 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -106541,6 +113444,13 @@ func ParseEndBotRegistrationResponse(rsp *http.Response) (*EndBotRegistrationRes
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON410 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -106853,6 +113763,13 @@ func ParseApproveBotRegistrationResponse(rsp *http.Response) (*ApproveBotRegistr
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON410 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -108488,6 +115405,13 @@ func ParseReviseBotSoulResponse(rsp *http.Response) (*ReviseBotSoulResponse, err
 		}
 		response.ApplicationproblemJSON409 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON410 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -108541,6 +115465,995 @@ func ParseSearchOrgResponse(rsp *http.Response) (*SearchOrgResponse, error) {
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApplyForBotSeatResponse parses an HTTP response from a ApplyForBotSeatWithResponse call
+func ParseApplyForBotSeatResponse(rsp *http.Response) (*ApplyForBotSeatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApplyForBotSeatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest MyBotSeat
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWithdrawBotSeatApplicationResponse parses an HTTP response from a WithdrawBotSeatApplicationWithResponse call
+func ParseWithdrawBotSeatApplicationResponse(rsp *http.Response) (*WithdrawBotSeatApplicationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WithdrawBotSeatApplicationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApproveBotSeatResponse parses an HTTP response from a ApproveBotSeatWithResponse call
+func ParseApproveBotSeatResponse(rsp *http.Response) (*ApproveBotSeatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApproveBotSeatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotSeat
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeclineBotSeatApplicationResponse parses an HTTP response from a DeclineBotSeatApplicationWithResponse call
+func ParseDeclineBotSeatApplicationResponse(rsp *http.Response) (*DeclineBotSeatApplicationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeclineBotSeatApplicationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMySeatMailResponse parses an HTTP response from a ListMySeatMailWithResponse call
+func ParseListMySeatMailResponse(rsp *http.Response) (*ListMySeatMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMySeatMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SeatMailList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAskForBotSeatResponse parses an HTTP response from a AskForBotSeatWithResponse call
+func ParseAskForBotSeatResponse(rsp *http.Response) (*AskForBotSeatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AskForBotSeatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BotSeat
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTakeBackBotSeatResponse parses an HTTP response from a TakeBackBotSeatWithResponse call
+func ParseTakeBackBotSeatResponse(rsp *http.Response) (*TakeBackBotSeatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeBackBotSeatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptBotSeatResponse parses an HTTP response from a AcceptBotSeatWithResponse call
+func ParseAcceptBotSeatResponse(rsp *http.Response) (*AcceptBotSeatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptBotSeatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MyBotSeat
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeclineBotSeatResponse parses an HTTP response from a DeclineBotSeatWithResponse call
+func ParseDeclineBotSeatResponse(rsp *http.Response) (*DeclineBotSeatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeclineBotSeatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBotSeatsResponse parses an HTTP response from a ListBotSeatsWithResponse call
+func ParseListBotSeatsResponse(rsp *http.Response) (*ListBotSeatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotSeatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotSeatList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateBotSeatResponse parses an HTTP response from a CreateBotSeatWithResponse call
+func ParseCreateBotSeatResponse(rsp *http.Response) (*CreateBotSeatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateBotSeatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BotSeat
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteBotSeatResponse parses an HTTP response from a DeleteBotSeatWithResponse call
+func ParseDeleteBotSeatResponse(rsp *http.Response) (*DeleteBotSeatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteBotSeatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBotSeatResponse parses an HTTP response from a GetBotSeatWithResponse call
+func ParseGetBotSeatResponse(rsp *http.Response) (*GetBotSeatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBotSeatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotSeat
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeBotSeatResponse parses an HTTP response from a ChangeBotSeatWithResponse call
+func ParseChangeBotSeatResponse(rsp *http.Response) (*ChangeBotSeatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeBotSeatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotSeat
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveBotFromSeatResponse parses an HTTP response from a RemoveBotFromSeatWithResponse call
+func ParseRemoveBotFromSeatResponse(rsp *http.Response) (*RemoveBotFromSeatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveBotFromSeatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 
@@ -108609,6 +116522,507 @@ func ParseSendSeatMailResponse(rsp *http.Response) (*SendSeatMailResponse, error
 			return nil, err
 		}
 		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTakeBackSeatMailResponse parses an HTTP response from a TakeBackSeatMailWithResponse call
+func ParseTakeBackSeatMailResponse(rsp *http.Response) (*TakeBackSeatMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeBackSeatMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveBotSeatResponse parses an HTTP response from a MoveBotSeatWithResponse call
+func ParseMoveBotSeatResponse(rsp *http.Response) (*MoveBotSeatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveBotSeatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MyBotSeat
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBotSeatRightsResponse parses an HTTP response from a ListBotSeatRightsWithResponse call
+func ParseListBotSeatRightsResponse(rsp *http.Response) (*ListBotSeatRightsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotSeatRightsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotSeatRightList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddBotSeatRightResponse parses an HTTP response from a AddBotSeatRightWithResponse call
+func ParseAddBotSeatRightResponse(rsp *http.Response) (*AddBotSeatRightResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddBotSeatRightResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BotSeatRight
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveBotSeatRightResponse parses an HTTP response from a RemoveBotSeatRightWithResponse call
+func ParseRemoveBotSeatRightResponse(rsp *http.Response) (*RemoveBotSeatRightResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveBotSeatRightResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeBotSeatTermsResponse parses an HTTP response from a ChangeBotSeatTermsWithResponse call
+func ParseChangeBotSeatTermsResponse(rsp *http.Response) (*ChangeBotSeatTermsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeBotSeatTermsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotSeat
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptBotSeatTermsResponse parses an HTTP response from a AcceptBotSeatTermsWithResponse call
+func ParseAcceptBotSeatTermsResponse(rsp *http.Response) (*AcceptBotSeatTermsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptBotSeatTermsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MyBotSeat
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeclineBotSeatTermsResponse parses an HTTP response from a DeclineBotSeatTermsWithResponse call
+func ParseDeclineBotSeatTermsResponse(rsp *http.Response) (*DeclineBotSeatTermsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeclineBotSeatTermsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MyBotSeat
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

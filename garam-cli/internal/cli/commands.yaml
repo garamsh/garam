@@ -33,6 +33,9 @@ exclude:
   authorize: a browser redirect that signs a registered client in; the CLI signs in by the device grant (ADR-0120, ADR-0340)
   getUserInfo: a registered client reads the person its token signs in; the CLI has garam whoami (ADR-0340)
   postUserInfo: the same read by POST (ADR-0340)
+  acceptBotSeat: a bot starts on one PC by the app's own identifier of it, which only the app knows (ADR-0394)
+  moveBotSeat: a PC's word that the bot of a seat runs on it, which only its app gives (ADR-0394)
+  forgetMovedMemory: a bot's call with its own credential, once its PC has written the pages (ADR-0394)
 
 # Operations a hand-written command already serves.
 hand:
@@ -68,10 +71,21 @@ names:
   switchOffBot: bots switch-off
   switchOnBot: bots switch-on
   getBotSwitch: bots switch
+  acceptBotSeatTerms: seats terms accept
+  declineBotSeatTerms: seats terms decline
+  takeBackBotSeat: seat-requests take-back
+  declineBotSeat: seat-requests decline
+  approveBotSeat: seat-applications approve
+  declineBotSeatApplication: seat-applications decline
+  takeBackSeatMail: seats mail take-back
 
 # The array of an answer that is the table's rows, where it holds more
-# than one. The others are in `-o json`.
+# than one. The others are in `-o json`. An empty one is an answer that
+# is one row, and whose array is a part of it.
 rows:
+  acceptBotSeatTerms: ""
+  applyForBotSeat: ""
+  declineBotSeatTerms: ""
   listBotCoworkNotices: notices
   listBotCoworkTasks: tasks
   listContacts: own

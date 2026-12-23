@@ -349,6 +349,308 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listBotSeats", Method: "GET", Path: "/v1/orgs/{org}/seats",
+		Words: []string{"seats"}, Verb: "list", Short: "List the organization's seats for members' bots. Requires `iam:bot.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		Rows:    "seats",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotSeatsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "createBotSeat", Method: "POST", Path: "/v1/orgs/{org}/seats",
+		Words: []string{"seats"}, Verb: "create", Short: "Make a seat for a member's bot. Requires `iam:bot.register`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "terms", In: "body", Kind: "json", Required: true, Help: "What both sides agree to."},
+			{Name: "about", In: "body", Kind: "string", Required: false, Help: "The seat's introduction, one line."},
+			{Name: "teams", In: "body", Kind: "strings", Required: false, Help: "The GRNs of the teams the seat is in."},
+			{Name: "keeper", In: "body", Kind: "string", Required: false, Help: "The GRN of the administrator who answers for the seat; the caller where absent."},
+			{Name: "instructionsShown", In: "body", Kind: "boolean", Required: false, Help: "Whether every member may read the instructions while the seat is open."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCreateBotSeatRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "getBotSeat", Method: "GET", Path: "/v1/orgs/{org}/seats/{seat}",
+		Words: []string{"seats"}, Verb: "get", Short: "Read a seat with its instructions. Requires `iam:bot.read`.",
+		Args: []string{"seat"}, FromOrg: true,
+		Columns: []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotSeatRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "changeBotSeat", Method: "PATCH", Path: "/v1/orgs/{org}/seats/{seat}",
+		Words: []string{"seats"}, Verb: "change", Short: "Change a seat's introduction, teams or keeper, or whether members read its instructions. Requires `iam:bot.register`.",
+		Args: []string{"seat"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "about", In: "body", Kind: "string", Required: false, Nullable: true, Help: "The seat's introduction, one line; null takes it away."},
+			{Name: "teams", In: "body", Kind: "strings", Required: false, Help: "The GRNs of every team the seat is in."},
+			{Name: "keeper", In: "body", Kind: "string", Required: false, Help: "The GRN of the administrator who answers for the seat."},
+			{Name: "instructionsShown", In: "body", Kind: "boolean", Required: false, Help: "Whether every member may read the instructions while the seat is open."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeBotSeatRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "deleteBotSeat", Method: "DELETE", Path: "/v1/orgs/{org}/seats/{seat}",
+		Words: []string{"seats"}, Verb: "delete", Short: "Delete a seat. Requires `iam:bot.register`.",
+		Args: []string{"seat"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "query", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
+			{Name: "bot", In: "query", Kind: "string", Required: false, Help: "The GRN of the bot in the seat."},
+		},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteBotSeatRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "changeBotSeatTerms", Method: "PUT", Path: "/v1/orgs/{org}/seats/{seat}/terms",
+		Words: []string{"seats", "terms"}, Verb: "change", Short: "Change a seat's name, job or instructions. Requires `iam:bot.register`.",
+		Args: []string{"seat"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version the caller read."},
+			{Name: "terms", In: "body", Kind: "json", Required: true, Help: "What both sides agree to."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeBotSeatTermsRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "acceptBotSeatTerms", Method: "POST", Path: "/v1/orgs/{org}/seats/{seat}/terms/acceptance",
+		Words: []string{"seats", "terms"}, Verb: "accept", Short: "Accept changed terms for a bot in its seat. Requires being the bot's owner.",
+		Args: []string{"seat"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAcceptBotSeatTermsRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "declineBotSeatTerms", Method: "POST", Path: "/v1/orgs/{org}/seats/{seat}/terms/refusal",
+		Words: []string{"seats", "terms"}, Verb: "decline", Short: "Decline changed terms for a bot in its seat. Requires being the bot's owner.",
+		Args: []string{"seat"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeclineBotSeatTermsRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "removeBotFromSeat", Method: "DELETE", Path: "/v1/orgs/{org}/seats/{seat}/bot",
+		Words: []string{"seats", "bot"}, Verb: "remove", Short: "Take the bot out of its seat. Requires being its owner or holding `iam:bot.register` on it.",
+		Args: []string{"seat"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "bot", In: "query", Kind: "string", Required: true, Help: "The GRN of the bot to take out."},
+		},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRemoveBotFromSeatRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "listBotSeatRights", Method: "GET", Path: "/v1/orgs/{org}/seats/{seat}/rights",
+		Words: []string{"seats", "rights"}, Verb: "list", Short: "List what the next bot of a seat may be given. Requires `iam:bot.register`.",
+		Args: []string{"seat"}, FromOrg: true,
+		Columns: []string{"id", "kind", "resource", "name", "role", "givable"},
+		Rows:    "rights",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotSeatRightsRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "addBotSeatRight", Method: "POST", Path: "/v1/orgs/{org}/seats/{seat}/rights",
+		Words: []string{"seats", "rights"}, Verb: "add", Short: "Add to what the next bot of a seat may be given. Requires `iam:bot.register`.",
+		Args: []string{"seat"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "kind", In: "body", Kind: "string", Required: true, Help: "`policy` is a policy the organization wrote that names the last bot."},
+			{Name: "resource", In: "body", Kind: "string", Required: true, Help: "The GRN of the team, the project or what a role is linked on, the identifier of the page, or the name of the app connection."},
+			{Name: "role", In: "body", Kind: "string", Required: false, Help: "Of a `role`, the role's name, and of a `page`, a `CoworkShareRole`."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "kind", "resource", "name", "role", "givable"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAddBotSeatRightRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "removeBotSeatRight", Method: "DELETE", Path: "/v1/orgs/{org}/seats/{seat}/rights/{right}",
+		Words: []string{"seats", "rights"}, Verb: "remove", Short: "Take an entry off what the next bot of a seat may be given. Requires `iam:bot.register`.",
+		Args: []string{"seat", "right"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewRemoveBotSeatRightRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "askForBotSeat", Method: "POST", Path: "/v1/orgs/{org}/seat-requests",
+		Words: []string{"seat-requests"}, Verb: "ask", Short: "Ask a member for a bot for an open seat. Requires `iam:bot.register`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "seat", In: "body", Kind: "string", Required: true, Help: "The seat's address."},
+			{Name: "member", In: "body", Kind: "string", Required: true, Help: "The GRN of the member."},
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
+			{Name: "rights", In: "body", Kind: "strings", Required: true, Help: "The identifiers of the entries of `listBotSeatRights` that are confirmed."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAskForBotSeatRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "takeBackBotSeat", Method: "DELETE", Path: "/v1/orgs/{org}/seat-requests/{request}",
+		Words: []string{"seat-requests"}, Verb: "take-back", Short: "Take back a request to a member. Requires `iam:bot.register`.",
+		Args: []string{"request"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "query", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
+		},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewTakeBackBotSeatRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "declineBotSeat", Method: "POST", Path: "/v1/orgs/{org}/seat-requests/{request}/refusal",
+		Words: []string{"seat-requests"}, Verb: "decline", Short: "Decline a request. Requires being the member it names.",
+		Args: []string{"request"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
+		},
+		BodyType: "application/json",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeclineBotSeatRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "applyForBotSeat", Method: "POST", Path: "/v1/orgs/{org}/seat-applications",
+		Words: []string{"seat-applications"}, Verb: "apply", Short: "Apply for a seat for one's own bot. Requires membership of the organization.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "seat", In: "body", Kind: "string", Required: false, Help: "The address of the open seat."},
+			{Name: "version", In: "body", Kind: "integer", Required: false, Help: "The version of that seat's terms the caller read."},
+			{Name: "terms", In: "body", Kind: "json", Required: false, Help: "What both sides agree to."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewApplyForBotSeatRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "withdrawBotSeatApplication", Method: "DELETE", Path: "/v1/orgs/{org}/seat-applications/{request}",
+		Words: []string{"seat-applications"}, Verb: "withdraw", Short: "Take back an application. Requires being who applied.",
+		Args: []string{"request"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "query", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
+		},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewWithdrawBotSeatApplicationRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "approveBotSeat", Method: "POST", Path: "/v1/orgs/{org}/seat-applications/{request}/approval",
+		Words: []string{"seat-applications"}, Verb: "approve", Short: "Approve an application. Requires `iam:bot.register`.",
+		Args: []string{"request"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
+			{Name: "rights", In: "body", Kind: "strings", Required: true, Help: "The confirmed entries, as `BotSeatAsk.rights` has them."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "state", "version", "name", "job", "instructions", "instructionsShown", "about", "keeper.id", "keeper.name", "bot.grn", "bot.name", "bot.isolation", "bot.acceptedVersion", "bot.declinedVersion", "bot.since", "request.id", "request.by", "request.version", "request.at", "waiting.messages", "waiting.tasks", "waiting.since", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewApproveBotSeatRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "declineBotSeatApplication", Method: "POST", Path: "/v1/orgs/{org}/seat-applications/{request}/refusal",
+		Words: []string{"seat-applications"}, Verb: "decline", Short: "Decline an application. Requires `iam:bot.register`.",
+		Args: []string{"request"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version of the terms the caller read."},
+		},
+		BodyType: "application/json",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeclineBotSeatApplicationRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "listMyBotSeats", Method: "GET", Path: "/v1/me/bot-seats",
+		Words: []string{"me", "bot-seats"}, Verb: "list", Short: "List the seats that wait on the signed-in person or hold their bot, in every organization.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"organization.id", "organization.name", "seat", "state", "terms.version", "terms.name", "terms.job", "terms.instructions", "terms.instructionsHidden", "terms.at", "acceptedTerms.version", "acceptedTerms.name", "acceptedTerms.job", "acceptedTerms.instructions", "acceptedTerms.instructionsHidden", "acceptedTerms.at", "declinedVersion", "keeper.id", "keeper.name", "request.id", "request.by", "request.version", "request.at", "bot", "pc.id", "pc.name", "since", "removedAt"},
+		Rows:    "seats",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyBotSeatsRequest(server, nil)
+		},
+	},
+	{
+		ID: "listMyBotMemories", Method: "GET", Path: "/v1/me/bot-memories",
+		Words: []string{"me", "bot-memories"}, Verb: "list", Short: "Read what garam still holds of the memory of the signed-in person's bots.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "bot", In: "query", Kind: "string", Required: false, Help: "Lists those of this bot alone, by its GRN."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "organization.id", "organization.name", "bot.id", "bot.name", "title", "body", "version", "changedAt"},
+		Rows:    "pages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyBotMemoriesRequest(server, nil)
+		},
+	},
+	{
+		ID: "deleteMyBotMemory", Method: "DELETE", Path: "/v1/me/bot-memories/{page}",
+		Words: []string{"me", "bot-memories"}, Verb: "delete", Short: "Delete a page of the memory of the signed-in person's bot.",
+		Args: []string{"page"}, FromOrg: false,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteMyBotMemoryRequest(server, path[0])
+		},
+	},
+	{
+		ID: "listMySeatMail", Method: "GET", Path: "/v1/orgs/{org}/seat-mail",
+		Words: []string{"seat-mail"}, Verb: "list", Short: "List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "seat", "bot", "waiting", "body", "createdAt"},
+		Rows:    "mail",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMySeatMailRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "takeBackSeatMail", Method: "DELETE", Path: "/v1/orgs/{org}/seats/{seat}/mail/{mail}",
+		Words: []string{"seats", "mail"}, Verb: "take-back", Short: "Take back a message that waits at an empty seat. Requires having sent it, as a person or a bot.",
+		Args: []string{"seat", "mail"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewTakeBackSeatMailRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
 		ID: "sendSeatMail", Method: "POST", Path: "/v1/orgs/{org}/seats/{seat}/mail",
 		Words: []string{"seats", "mail"}, Verb: "send", Short: "Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.",
 		Args: []string{"seat"}, FromOrg: true,
@@ -978,7 +1280,7 @@ var apiOperations = []apiOperation{
 		ID: "listRegisteredBots", Method: "GET", Path: "/v1/orgs/{org}/registered-bots",
 		Words: []string{"registered-bots"}, Verb: "list", Short: "List the personal bots registered with an organization. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns: []string{"grn", "name", "state", "seat", "job", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListRegisteredBotsRequest(server, path[0])
@@ -994,7 +1296,7 @@ var apiOperations = []apiOperation{
 			{Name: "isolation", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns:  []string{"grn", "name", "state", "seat", "job", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRequestBotRegistrationRequestWithBody(server, path[0], contentType, body)
 		},
@@ -1003,7 +1305,7 @@ var apiOperations = []apiOperation{
 		ID: "listBotRegistrations", Method: "GET", Path: "/v1/orgs/{org}/bot-registrations",
 		Words: []string{"bot-registrations"}, Verb: "list", Short: "List an organization's bot registrations in every state. Requires membership of it.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns: []string{"grn", "name", "state", "seat", "job", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotRegistrationsRequest(server, path[0])
@@ -1013,7 +1315,7 @@ var apiOperations = []apiOperation{
 		ID: "getBotRegistration", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}",
 		Words: []string{"registered-bots"}, Verb: "get", Short: "Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.",
 		Args: []string{"bot"}, FromOrg: true,
-		Columns: []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns: []string{"grn", "name", "state", "seat", "job", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetBotRegistrationRequest(server, path[0], path[1])
 		},
@@ -1034,7 +1336,7 @@ var apiOperations = []apiOperation{
 			{Name: "soul", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns:  []string{"grn", "name", "state", "seat", "job", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewReviseBotSoulRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -1047,7 +1349,7 @@ var apiOperations = []apiOperation{
 			{Name: "soulVersion", In: "body", Kind: "integer", Required: true, Help: "The SOUL version the administrator read."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns:  []string{"grn", "name", "state", "seat", "job", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewApproveBotRegistrationRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -1060,7 +1362,7 @@ var apiOperations = []apiOperation{
 			{Name: "isolation", In: "body", Kind: "string", Required: true, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns:  []string{"grn", "name", "state", "seat", "job", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSetBotIsolationRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -1075,7 +1377,7 @@ var apiOperations = []apiOperation{
 			{Name: "model", In: "body", Kind: "string", Required: false, Help: "The model, as the engine names it."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "state", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
+		Columns:  []string{"grn", "name", "state", "seat", "job", "isolation", "ai.engine", "ai.company", "ai.model", "ai.reportedBy", "ai.reportedAt", "notice", "soul", "soulVersion", "owner.grn", "owner.name", "createdAt", "decidedAt", "placeChangedAt", "traceFullAt", "endedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSetBotAIRequestWithBody(server, path[0], path[1], contentType, body)
 		},

@@ -240,6 +240,7 @@ export const botsEn = {
   "bots.state": "Status",
   "bots.ai": "AI",
   "bots.where": "Runs on",
+  "bots.everywhere": "All",
   "bots.failed": "Couldn’t change {name}: {reason}",
   "work.none": "Nothing in hand.",
   "work.inProgress": "In progress",

@@ -90,7 +90,7 @@ test("a row is no button where the app opens no profile from it", () => {
     </BotsProvider>,
   );
   expect(screen.getByRole("cell", { name: "loa" })).toBeTruthy();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByRole("button", { name: "loa" })).toBeNull();
 });
 
 test("a bot no longer listed is no longer picked", () => {
@@ -116,4 +116,57 @@ test("the profile panel names its bot and is closed from its bar", () => {
   ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "botProfile.close" }));
   expect(close).toHaveBeenCalledOnce();
+});
+
+const names = () =>
+  screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((line) => line.querySelector("[title]")?.textContent);
+
+test("a column heading sorts by what it says, and again the other way", () => {
+  render(
+    <BotsProvider env={env}>
+      <BotsTable groups={[{ rows: [row("loa"), row("haru"), row("mina")] }]} />
+    </BotsProvider>,
+  );
+  expect(names()).toEqual(["loa", "haru", "mina"]);
+  const head = screen.getByRole("button", { name: "bots.name" });
+  fireEvent.click(head);
+  expect(names()).toEqual(["haru", "loa", "mina"]);
+  fireEvent.click(head);
+  expect(names()).toEqual(["mina", "loa", "haru"]);
+  expect(
+    screen
+      .getByRole("columnheader", { name: "bots.name" })
+      .getAttribute("aria-sort"),
+  ).toBe("descending");
+});
+
+test("lists the bots of one place, and drops the picked that are not seen", () => {
+  Element.prototype.scrollIntoView = () => {};
+  const pick = vi.fn();
+  render(
+    <BotsProvider env={env}>
+      <BotsTable
+        groups={[
+          {
+            rows: [
+              row("loa", { where: "studio", pickable: true }),
+              row("haru", { where: "home", pickable: true }),
+            ],
+          },
+        ]}
+        selection={{ picked: new Set(["loa", "haru"]), pick, actions: null }}
+      />
+    </BotsProvider>,
+  );
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "bots.where" }), {
+    key: "ArrowDown",
+  });
+  fireEvent.keyDown(screen.getByRole("option", { name: "home" }), {
+    key: "Enter",
+  });
+  expect(names()).toEqual(["haru"]);
+  expect(pick).toHaveBeenCalledWith(new Set(["haru"]));
 });

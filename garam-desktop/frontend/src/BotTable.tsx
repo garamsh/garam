@@ -158,6 +158,8 @@ export function BotTable({
                 place: (row.bot || row.where !== undefined) && (
                   <PlaceTag where={row.where} />
                 ),
+                where:
+                  row.where ?? (row.bot ? t("place.personalPc") : undefined),
                 pickable: !!row.bot,
               })),
             }))}

@@ -1,6 +1,18 @@
+import {
+  ChevronDownIcon,
+  ChevronsUpDownIcon,
+  ChevronUpIcon,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "../ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
 import { useEnv } from "./env";
 
 // One bot as the Bots screen lists it.
@@ -19,6 +31,8 @@ export type Row = {
   // where a row names one.
   ai?: string;
   place?: ReactNode;
+  // The same place in words, which the list is filtered and sorted by.
+  where?: string;
   pickable?: boolean;
 };
 
@@ -76,6 +90,31 @@ function Name({
   );
 }
 
+type Column = "bots.name" | "bots.state" | "bots.ai" | "bots.where";
+
+type Sort = { column: Column; down: boolean };
+
+const SAID = {
+  "bots.name": "name",
+  "bots.state": "word",
+  "bots.ai": "ai",
+  "bots.where": "where",
+} as const;
+
+// The rows of one group in the order asked for; as given until a column
+// is chosen.
+function sorted(rows: Row[], sort?: Sort) {
+  if (!sort) return rows;
+  const said = (row: Row) => row[SAID[sort.column]] ?? "";
+  return [...rows].sort(
+    (a, b) => said(a).localeCompare(said(b)) * (sort.down ? -1 : 1),
+  );
+}
+
+// Which place's bots are listed; no value of a select may be empty, so
+// every place has one of its own that no place is named.
+const EVERYWHERE = "\u0000";
+
 // Every bot at once, how each is and where it runs (ADR-0365). Rows are
 // picked together where the app has something to do with several.
 export function BotsTable({
@@ -100,16 +139,31 @@ export function BotsTable({
   status?: ReactNode;
 }) {
   const { t } = useEnv();
-  const rows = groups.flatMap((group) => group.rows);
+  const listed = groups.flatMap((group) => group.rows);
+  const places = [
+    ...new Set(listed.flatMap((row) => (row.where ? [row.where] : []))),
+  ].sort((a, b) => a.localeCompare(b));
+  const [chosenPlace, setPlace] = useState(EVERYWHERE);
+  // A place with no bot left is no longer one to list by.
+  const place = places.includes(chosenPlace) ? chosenPlace : EVERYWHERE;
+  const [sort, setSort] = useState<Sort>();
+  const within = (row: Row) => place === EVERYWHERE || row.where === place;
+  const shown = groups
+    .map((group) => ({
+      label: group.label,
+      rows: sorted(group.rows.filter(within), sort),
+    }))
+    .filter((group) => group.rows.length > 0);
+  const rows = shown.flatMap((group) => group.rows);
   const pickable = rows.filter((row) => row.pickable);
   const count = pickable.filter((row) => selection?.picked.has(row.id)).length;
   const all = pickable.length > 0 && count === pickable.length;
-  const columns = [
+  const columns: Column[] = [
     "bots.name",
     "bots.state",
-    ...(rows.some((row) => row.ai !== undefined) ? ["bots.ai" as const] : []),
+    ...(listed.some((row) => row.ai !== undefined) ? ["bots.ai" as const] : []),
     "bots.where",
-  ] as const;
+  ];
   const withAI = columns.length === 4;
   // Some picked and not all: the box over the list says so.
   const pickAll = useRef<HTMLInputElement>(null);
@@ -121,6 +175,16 @@ export function BotsTable({
     if (on) next.add(id);
     else next.delete(id);
     selection!.pick(next);
+  };
+  // A bot filtered out of sight is no longer picked, so nothing is done
+  // with a bot that is not seen.
+  const listAt = (next: string) => {
+    setPlace(next);
+    if (!selection || next === EVERYWHERE) return;
+    const kept = listed.filter(
+      (row) => row.where === next && selection.picked.has(row.id),
+    );
+    selection.pick(new Set(kept.map((row) => row.id)));
   };
   return (
     <>
@@ -145,6 +209,28 @@ export function BotsTable({
         </div>
       )}
       {status}
+      {places.length > 0 && (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span aria-hidden>{t("bots.where")}</span>
+          <Select value={place} onValueChange={listAt}>
+            <SelectTrigger
+              size="sm"
+              aria-label={t("bots.where")}
+              className="w-36 text-foreground"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={EVERYWHERE}>{t("bots.everywhere")}</SelectItem>
+              {places.map((name) => (
+                <SelectItem key={name} value={name}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       <table className="w-full max-w-5xl border-collapse text-sm">
         <thead>
           <tr className="h-9 border-b text-left text-[13px] text-muted-foreground">
@@ -173,16 +259,41 @@ export function BotsTable({
             {columns.map((column) => (
               <th
                 key={column}
+                aria-sort={
+                  sort?.column !== column
+                    ? undefined
+                    : sort.down
+                      ? "descending"
+                      : "ascending"
+                }
                 // A narrow screen leaves the AI to the profile, so that
                 // the name is read first.
                 className={`px-2 font-medium sm:px-3 ${column === "bots.name" ? "max-sm:w-full" : ""} ${column === "bots.ai" ? "max-sm:hidden" : ""}`}
               >
-                {t(column)}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSort({
+                      column,
+                      down: sort?.column === column && !sort.down,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-sm whitespace-nowrap hover:text-foreground"
+                >
+                  {t(column)}
+                  {sort?.column !== column ? (
+                    <ChevronsUpDownIcon aria-hidden className="size-3" />
+                  ) : sort.down ? (
+                    <ChevronDownIcon aria-hidden className="size-3" />
+                  ) : (
+                    <ChevronUpIcon aria-hidden className="size-3" />
+                  )}
+                </button>
               </th>
             ))}
           </tr>
         </thead>
-        {groups.map((group) => (
+        {shown.map((group) => (
           <tbody key={group.label ?? ""}>
             {group.label && (
               <tr className="border-b">

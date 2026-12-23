@@ -137,7 +137,9 @@ refused() {
 	test "$status" -ne 0 || fail "$1: accepted"
 	test ! -s "$work/aws.log" || fail "$1: something was sent"
 }
+# Both files answer it, since which is asked first follows the locale.
 run "$work/dist" "$first 525
+https://dl.test/garam/0.1.0/garam-0.1.0-x86_64.pkg.tar.zst 525
 "
 refused "a server error that lasts"
 test "$(grep -c . "$work/curl.log")" -eq 5 || fail "a lasting 525 was not asked five times"
@@ -153,7 +155,7 @@ https://dl.test/garam/0.1.0/garam-0.1.0-x86_64.pkg.tar.zst 404
 https://dl.test/garam/index.json 404
 "
 refused "an unanswerable name"
-test "$(grep -c . "$work/curl.log")" -eq 1 || fail "a 403 was asked again"
+test "$(grep -cxF "$first" "$work/curl.log")" -eq 1 || fail "a 403 was asked again"
 run "$work/dist" "${free}https://dl.test/garam/index.json 503
 "
 refused "an unreadable index"

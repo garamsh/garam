@@ -1,0 +1,367 @@
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+
+import { inboxHeadAction } from "../../components/inbox";
+import { useEnv } from "../env/env";
+import { Composer } from "../window/composer";
+import { useUnsent } from "../window/unsent";
+import { AssignMenu } from "./assign-menu";
+import { ErrandLine } from "./line";
+import type {
+  AssignBot,
+  Errand,
+  ErrandAnswerDraft,
+  ErrandPerson,
+} from "./model";
+import { ErrandQuestionCard } from "./question-card";
+import type { ErrandT } from "./words";
+import { ErrandWrote } from "./wrote";
+
+// A bot of the person's own as the app's server lists it.
+export interface ErrandBot {
+  id: string;
+  name: string;
+  // The name of the PC it runs on.
+  pc?: string;
+  status?: string;
+  off?: boolean;
+}
+
+// What this machine knows of a bot it runs itself.
+export interface OwnBot {
+  id: string;
+  name: string;
+  // Absent where nobody gave it one.
+  role?: string;
+  engine?: string;
+}
+
+// The calls on one task's errand. A refusal is thrown with the server's
+// `code`, and a call that never answers is the app's to give up on.
+export interface ErrandPort {
+  // Kept the same between renders: the list is read again when it changes.
+  bots: () => Promise<ErrandBot[]>;
+  assign: (bot: string) => Promise<unknown>;
+  release: () => Promise<unknown>;
+  answer: (
+    errand: string,
+    question: string,
+    draft: ErrandAnswerDraft,
+  ) => Promise<unknown>;
+  restart: (errand: string, run: number) => Promise<unknown>;
+}
+
+// The move a bot made on an errand that is over: its note is the
+// result, written for the assignee.
+export interface ErrandWriting {
+  by: ErrandPerson;
+  for: ErrandPerson;
+  // When, as the app writes times.
+  at: string;
+  note?: string;
+}
+
+// The engine that does a task given to a bot; the others take none yet.
+const ERRAND_ENGINE = "claude-code";
+const ENGINES: Record<string, string> = {
+  codex: "Codex",
+  opencode: "OpenCode",
+};
+
+// The bots last picked on this machine, the latest first.
+const PICKS = "garam:errand-picks";
+const picked = (): string[] => {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(PICKS) ?? "[]");
+    return Array.isArray(kept) ? (kept as string[]) : [];
+  } catch {
+    return [];
+  }
+};
+const keepPick = (bot: string) =>
+  localStorage.setItem(
+    PICKS,
+    JSON.stringify(
+      [bot, ...picked().filter((one) => one !== bot)].slice(0, 20),
+    ),
+  );
+
+// What the person is told a refusal by; any other is told as a failure.
+const REFUSALS = {
+  "cowork.errand_bot_off": "errand.botOff",
+  "cowork.errand_live": "errand.moved",
+  "cowork.task_moved": "errand.moved",
+  "cowork.answered": "errand.moved",
+  "cowork.errand_off": "assign.blocked",
+  "cowork.errand_forbidden": "assign.blocked",
+} as const;
+
+const refusalKey = (error: unknown) => {
+  const code = (error as { code?: string }).code ?? "";
+  return REFUSALS[code as keyof typeof REFUSALS] ?? "errand.failed";
+};
+
+// An organization's task and the bot of the person's own that does it:
+// the button that gives it or takes it back, drawn in the task's head,
+// and under the task what stands of it, what the bot asks, and whose
+// behalf it wrote on.
+// Nothing is drawn where the server says nothing of errands.
+export function TaskErrand({
+  port,
+  errand,
+  mayGive,
+  written,
+  own,
+  face,
+  t,
+  newBot,
+  changed,
+  buttonAt,
+  answerIn,
+  openChat,
+}: {
+  port: ErrandPort;
+  errand?: Errand;
+  // Whether the caller may give the task, as `mayErrand` of the API
+  // says it; absent where the server says nothing of errands.
+  mayGive?: string;
+  written?: ErrandWriting;
+  // Absent where the app runs no bot itself.
+  own?: (name: string) => OwnBot | undefined;
+  face: (id: string, size: number) => ReactNode;
+  t: ErrandT;
+  newBot: () => void;
+  changed: () => void;
+  // Where the button is drawn.
+  buttonAt: HTMLElement | null;
+  // Where the box for words to the bot stands; under its card when
+  // absent.
+  answerIn?: HTMLElement | null;
+  // Opens a bot's own chat, by its ID on this machine.
+  openChat?: (bot: string) => void;
+}) {
+  // Only the assignee gives a task, so who may is the errand's owner.
+  const may = !!mayGive && mayGive !== "not_assignee";
+  const [held, setHeld] = useState<ErrandBot[]>();
+  const [problem, setProblem] = useState<ReturnType<typeof refusalKey>>();
+  const [unread, setUnread] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { bots: listBots } = port;
+  const read = useCallback(() => {
+    listBots().then(
+      (bots) => {
+        setHeld(bots);
+        setUnread(false);
+      },
+      () => setUnread(true),
+    );
+  }, [listBots]);
+  useEffect(() => {
+    if (may) read();
+  }, [may, read]);
+
+  const act = async (call: () => Promise<unknown>) => {
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      await call();
+    } catch (error) {
+      setProblem(refusalKey(error));
+      return false;
+    } finally {
+      setBusy(false);
+      // Refused or not, the task may stand otherwise now.
+      changed();
+    }
+    return true;
+  };
+  const pick = (bot: string) => {
+    keepPick(bot);
+    void act(() => port.assign(bot));
+  };
+
+  // Another's bot may have the id of one of this machine's, so only the
+  // owner's screen looks theirs up.
+  const here = (name: string) => (may ? own?.(name) : undefined);
+  const botOf = (one: ErrandBot): AssignBot => {
+    const mine = here(one.name);
+    const engine = mine?.engine ?? ERRAND_ENGINE;
+    return {
+      id: one.id,
+      name: mine?.name ?? one.name,
+      face: mine?.id,
+      line: mine?.role || one.pc || "",
+      status:
+        one.status === "working" ||
+        one.status === "online" ||
+        one.status === "offline"
+          ? one.status
+          : undefined,
+      unavailable: one.off
+        ? { why: "off" }
+        : engine !== ERRAND_ENGINE
+          ? { why: "engine", engine: ENGINES[engine] ?? engine }
+          : undefined,
+    };
+  };
+  const last = picked();
+  const rank = (id: string) => {
+    const at = last.indexOf(id);
+    return at < 0 ? last.length : at;
+  };
+  const bots = (held ?? []).map(botOf).sort((a, b) => rank(a.id) - rank(b.id));
+  // The bot that has the task stands even where the list lacks it.
+  let holder = bots.find((bot) => bot.id === errand?.bot.id);
+  if (errand && !holder) {
+    const mine = here(errand.bot.name);
+    holder = {
+      id: errand.bot.id,
+      name: mine?.name ?? errand.bot.name,
+      face: mine?.id,
+    };
+    bots.push(holder);
+  }
+  const blocked = mayGive !== "yes";
+  const wrote = errand ? undefined : written;
+  if (!may && !errand && !wrote) return null;
+  const asked =
+    errand?.state === "asking" && !errand.question?.answer
+      ? errand.question
+      : undefined;
+  // The bot's own chat, where it runs on this machine.
+  const chat = errand && here(errand.bot.name)?.id;
+  const answer = (draft: ErrandAnswerDraft) =>
+    act(() => port.answer(errand!.id, asked!.id, draft));
+  const release = () => void act(() => port.release());
+  return (
+    <>
+      {may &&
+        buttonAt &&
+        createPortal(
+          <AssignMenu
+            // Where no more may be given, the bot that has it can still
+            // be taken back.
+            bots={
+              blocked ? bots.filter((bot) => bot.id === errand?.bot.id) : bots
+            }
+            given={errand?.bot.id}
+            blocked={blocked && !errand}
+            busy={busy}
+            list={unread ? "unread" : held ? undefined : "reading"}
+            retry={read}
+            className={inboxHeadAction}
+            pick={pick}
+            release={release}
+            newBot={newBot}
+            opened={read}
+            face={face}
+            t={t}
+          />,
+          buttonAt,
+        )}
+      {asked && holder && (
+        <div className="mt-4 max-w-140 shrink-0">
+          <ErrandQuestionCard
+            // Under the name this machine knows the bot by.
+            question={{ ...asked, by: { id: asked.by.id, name: holder.name } }}
+            mine={may}
+            status={holder.status}
+            answer={(draft) => void answer(draft)}
+            chat={chat && openChat ? () => openChat(chat) : undefined}
+            busy={busy}
+            face={(_, size) => face(holder.face ?? holder.id, size)}
+            t={t}
+          />
+          {asked.yours && asked.kind !== "readers" && (
+            <Words
+              key={asked.id}
+              question={asked.id}
+              label={t("errand.answerTo", { name: holder.name })}
+              sendLabel={t("errand.send")}
+              place={answerIn}
+              send={(text) => answer({ words: text })}
+            />
+          )}
+        </div>
+      )}
+      {wrote && (
+        <div className="mt-3 flex max-w-140 shrink-0 flex-col gap-3">
+          {wrote.note && (
+            <p className="rounded-card border border-edge px-5 py-4.5 text-sm leading-copy wrap-anywhere whitespace-pre-wrap text-foreground/90">
+              {wrote.note}
+            </p>
+          )}
+          <ErrandWrote
+            bot={{
+              id: wrote.by.id,
+              name: here(wrote.by.name)?.name ?? wrote.by.name,
+            }}
+            owner={wrote.for}
+            at={wrote.at}
+            face={(id, size) => face(here(wrote.by.name)?.id ?? id, size)}
+            t={t}
+          />
+        </div>
+      )}
+      {errand && holder && !asked && (
+        <div className="mt-3 shrink-0">
+          <ErrandLine
+            errand={{
+              id: errand.id,
+              bot: { id: errand.bot.id, name: holder.name },
+              owner: errand.owner,
+              state: errand.state,
+            }}
+            mine={may}
+            status={holder.status}
+            restart={
+              may && errand.run !== undefined
+                ? () => void act(() => port.restart(errand.id, errand.run!))
+                : undefined
+            }
+            busy={busy}
+            // The face is this PC's bot's, where it is one.
+            face={(_, size) => face(holder.face ?? holder.id, size)}
+            t={t}
+          />
+        </div>
+      )}
+      {problem && (
+        <p role="alert" className="mt-3 shrink-0 text-xs text-destructive">
+          {t(problem)}
+        </p>
+      )}
+    </>
+  );
+}
+
+// The box for the owner's own words to the bot.
+function Words({
+  question,
+  label,
+  sendLabel,
+  place,
+  send,
+}: {
+  question: string;
+  label: string;
+  sendLabel: string;
+  place?: HTMLElement | null;
+  send: (text: string) => Promise<boolean>;
+}) {
+  const { text, setText } = useUnsent(
+    `errand/${question}`,
+    useEnv().tasks?.port,
+  );
+  const box = (
+    <Composer
+      text={text}
+      setText={setText}
+      label={label}
+      sendLabel={sendLabel}
+      send={send}
+      tall={!!place}
+    />
+  );
+  return place ? createPortal(box, place) : <div className="mt-3">{box}</div>;
+}

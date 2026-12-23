@@ -193,10 +193,7 @@ test("says why a press was refused", async () => {
 });
 
 test("lists the bots picked last first, and replaces the live errand", async () => {
-  localStorage.setItem(
-    "garam-desktop:errand-picks",
-    JSON.stringify(["grn:kai"]),
-  );
+  localStorage.setItem("garam:errand-picks", JSON.stringify(["grn:kai"]));
   const { calls } = show(task({ errand: errand() }), {
     errandBots: vi.fn(async () => [
       { grn: "grn:loa", name: "loa", off: false },

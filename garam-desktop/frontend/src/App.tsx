@@ -1020,26 +1020,14 @@ function Screens({ core }: { core: Core }) {
                             <PencilIcon aria-hidden />
                           </Button>
                         ) : (
-                          (active === "bots" ||
-                            (active === "teams" && teamsPart === "bots")) && (
+                          active === "teams" &&
+                          teamsPart === "bots" && (
                             <Button
                               variant="ghost"
                               size="icon-xs"
-                              aria-label={t(
-                                active === "teams"
-                                  ? "orgBots.offer"
-                                  : "chat.newBot",
-                              )}
-                              title={t(
-                                active === "teams"
-                                  ? "orgBots.offer"
-                                  : "chat.newBot",
-                              )}
-                              onClick={
-                                active === "teams"
-                                  ? () => setOffering(true)
-                                  : newBot
-                              }
+                              aria-label={t("orgBots.offer")}
+                              title={t("orgBots.offer")}
+                              onClick={() => setOffering(true)}
                             >
                               <PlusIcon aria-hidden />
                             </Button>

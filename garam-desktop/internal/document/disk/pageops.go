@@ -9,6 +9,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -134,6 +135,40 @@ func (s *Store) Pages(_ context.Context, trashed bool) ([]document.CoworkPage, e
 		return cmp.Or(cmp.Compare(a.Order, b.Order), cmp.Compare(a.Title, b.Title), cmp.Compare(a.ID, b.ID))
 	})
 	return out, nil
+}
+
+// SearchPages answers the pages below under whose title or body holds
+// query in any case, the latest change first, without their bodies. The
+// trash is searched only where under is in it.
+func (s *Store) SearchPages(_ context.Context, under, query string) ([]document.CoworkPage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.vault.Locked(); err != nil {
+		return nil, err
+	}
+	query, err := document.Query(query)
+	if err != nil {
+		return nil, err
+	}
+	top, err := s.pageByID(under)
+	if err != nil {
+		return nil, err
+	}
+	trashed, q := s.inTrash(top), strings.ToLower(query)
+	out := []document.CoworkPage{}
+	for _, id := range s.under(top.ID) {
+		p := s.pages[id]
+		if !s.visible(p) || s.inTrash(p) && !trashed {
+			continue
+		}
+		if strings.Contains(strings.ToLower(p.Title), q) || strings.Contains(strings.ToLower(p.Body), q) {
+			out = append(out, s.coworkPage(p, false))
+		}
+	}
+	slices.SortFunc(out, func(a, b document.CoworkPage) int {
+		return cmp.Or(b.ChangedAt.Compare(a.ChangedAt), cmp.Compare(a.ID, b.ID))
+	})
+	return out[:min(len(out), document.SearchResults)], nil
 }
 
 // Page answers the page id with its body.

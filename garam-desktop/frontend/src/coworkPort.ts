@@ -1,3 +1,4 @@
+import type { SortStore } from "@garam/design/cowork/collection/use-shown-sort";
 import { block } from "@garam/design/cowork/editor/blocks";
 import {
   fromMarkdown,
@@ -182,6 +183,8 @@ export interface Port extends CoworkPort {
   stored: (id: string) => StoredPage | undefined;
   // How a page shows the pages inside it on this PC.
   choose: (id: string, choice: ViewChoice) => void;
+  // The order picked for a page's list, kept on this PC (ADR-0388).
+  sorts: SortStore;
   // A page as the screen draws it, of one the core answered.
   page: (stored: StoredPage) => Page;
   findPages: (query: string) => Promise<Named[]>;
@@ -206,6 +209,7 @@ export function coworkPort(
   const bodies = new Map<string, { text: string; blocks: Block[] }>();
   const moments = new Map<string, Map<number, number>>();
   const key = (id: string) => `garam-desktop:cowork-view:${space}:${id}`;
+  const sortAt = (id: string) => `garam-desktop:cowork-sort:${space}:${id}`;
 
   const chosen = (id: string): ViewChoice => {
     try {
@@ -258,7 +262,8 @@ export function coworkPort(
       sheet: propDefs(sheet),
       view: opens ?? (sheet?.properties?.length ? "table" : "list"),
       collection,
-      ...choice,
+      // A list kept on this PC gives way to a sheet that holds one.
+      ...(!sheet?.views?.some((v) => String(v.layout) === "list") && choice),
       order: stored.order,
       drawer:
         stored.kind === "page" &&
@@ -381,6 +386,36 @@ export function coworkPort(
         .map((one) => ({ id: one.id, name: one.name }))
         .sort(startsFirst(query)),
     drawers: () => drawers,
+    searchUnder: async (under, query) =>
+      (await call(cowork.pages.search(under, query))).map((p) => {
+        const parent = p.parent && p.parent !== under ? p.parent : "";
+        return {
+          id: p.id,
+          name: p.title,
+          ...(parent && { where: titleOf(parent) }),
+        };
+      }),
+    sorts: {
+      read: (id) => {
+        try {
+          const kept = JSON.parse(
+            window.localStorage.getItem(sortAt(id)) ?? "null",
+          ) as ViewSort | null;
+          if (!kept || !(kept.by === "order" || kept.by in SORTS))
+            return undefined;
+          return { by: kept.by, desc: kept.desc === true };
+        } catch {
+          return undefined;
+        }
+      },
+      write: (id, sort) => {
+        try {
+          window.localStorage.setItem(sortAt(id), JSON.stringify(sort));
+        } catch {
+          // The order then lasts as long as the screen is open.
+        }
+      },
+    },
     stored: (id) => held.get(id),
     page: keep,
     choose: (id, choice) => {

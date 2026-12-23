@@ -88,6 +88,19 @@ func TestOrgChangePage_TellsAWriteThatChangesNothingApart(t *testing.T) {
 	assert.ErrorIs(t, err, document.ErrNoChange)
 }
 
+func TestOrgSearchPages_AsksUnderThePageAndLeavesTheReservedOut(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	found, err := c.OrgSearchPages(t.Context(), "acme", "a", "q")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a/Q1"}, titled(found))
+	require.Len(t, api.searched, 1)
+	assert.Equal(t, "q", api.searched[0].Get("q"))
+	assert.Equal(t, "a", api.searched[0].Get("under"))
+}
+
 func TestOrgTrashPage_ReadsARefusal(t *testing.T) {
 	api := &coworkAPI{}
 	c := api.client(t)

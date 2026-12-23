@@ -19,6 +19,7 @@ import {
   PlusIcon,
   SettingsIcon,
   Trash2Icon,
+  ArchiveIcon,
   UserIcon,
   ZapIcon,
 } from "lucide-react";
@@ -101,6 +102,7 @@ import {
 } from "./shellMenu";
 import { canvasImagesOf } from "./canvasImages";
 import { SpaceMenu } from "./SpaceMenu";
+import type { PaletteCommand } from "@garam/design/cowork/palette/palette";
 import { type Command, Commands } from "./Commands";
 import { useShortcuts } from "./shortcuts";
 import { SignIn } from "./SignIn";
@@ -640,6 +642,11 @@ function Screens({ core }: { core: Core }) {
     (show) => setShowView(() => show),
     [],
   );
+  const [coworkCommands, setCoworkCommands] = useState<PaletteCommand[]>();
+  const offerCommands = useCallback(
+    (offered?: PaletteCommand[]) => setCoworkCommands(offered),
+    [],
+  );
   const menus = menuOf(!!org);
   useShortcuts({ k: () => setCommandsOpen((now) => !now) });
   // The Cowork the commands act on: the screen's organization's, and on
@@ -727,6 +734,14 @@ function Screens({ core }: { core: Core }) {
       icon: <ZapIcon />,
       keys: VIEW_KEYS[i],
       run: () => showView?.(view),
+    })),
+    ...(inCowork ? (coworkCommands ?? []) : []).map((one): Command => ({
+      key: `cowork:${one.id}`,
+      label: one.label,
+      group: "commands",
+      icon: <ArchiveIcon />,
+      where: wordOf(coworkOf(coworkAt).menu),
+      run: one.run,
     })),
     ...(state.read?.bots ?? []).map((bot): Command => ({
       key: `bot:${bot.name}`,
@@ -1138,6 +1153,7 @@ function Screens({ core }: { core: Core }) {
                       opening={opening}
                       openLink={core.openLink}
                       offerViews={offerViews}
+                      offerCommands={offerCommands}
                       account={person?.id}
                       accountFailure={
                         personFailure && t("shell.readPersonFailed")

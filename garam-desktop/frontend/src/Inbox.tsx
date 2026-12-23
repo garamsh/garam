@@ -1085,7 +1085,7 @@ function InboxOf({
   if (empty)
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="w-80 px-2 min-[1100px]:w-105">{heading}</div>
+        <div className="w-full max-w-80 px-2 min-[1100px]:max-w-105">{heading}</div>
         <InboxEmpty line={t("inbox.empty")} />
         {otherBoxes}
       </div>
@@ -1096,7 +1096,7 @@ function InboxOf({
       <InColumn pane="flex w-80 shrink-0 flex-col overflow-y-auto border-r min-[1100px]:w-105">
         <div className="flex min-h-full flex-col px-2">
           {heading}
-          <div className="flex flex-col gap-2 px-3 empty:hidden">
+          <div className="flex flex-col gap-2 px-3 pb-1 empty:hidden">
             {!mine && (
               <div className="flex items-center gap-2 rounded-lg bg-muted px-2 py-1.5 text-xs">
                 <span className="min-w-0 flex-1 truncate font-semibold">

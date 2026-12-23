@@ -1,9 +1,10 @@
 # ADR 0411: Mail to a team with no contact stays with who received it when it came, and moving such a team asks the right to add its members
 
-> Status: accepted, not built; supersedes in part ADR-0396 (of decision
-> 7, that a change of contact above moves the waiting mail and that
-> `receivedBy` says which reader it is, and of decision 19, that a move
-> can give waiting mail to another reader)
+> Status: accepted, built, but for the screens of a person who
+> receives; supersedes in part ADR-0396 (of decision 7, that a change
+> of contact above moves the waiting mail and that `receivedBy` says
+> which reader it is, and of decision 19, that a move can give waiting
+> mail to another reader)
 > Date: 2026-12-23
 
 Append-only: once merged, the body below is not rewritten. A fact later
@@ -86,3 +87,17 @@ decision is a new ADR that supersedes this one.
 
 - Mail waits with contacts who were replaced and do not answer, and
   organizations ask how to hand it on.
+
+## Note, 2026-12-23: every change of contact asks the right
+
+Decision 3 says that a change of `contact` asks `iam:group.member-add`
+"where another receives its mail after it". As built, every change of it
+asks: naming another than the team has, and taking one away, whether or
+not that one could still receive. Only naming the one it has asks
+nothing more.
+
+Whether another receives after a change hangs on who is suspended and
+which bots are switched off, which the caller may not be able to see. An
+answer that followed it would tell them, and would allow by one minute
+what it refuses by the next. For the same reason the right is asked
+before anything is said of whether the contact named could receive.

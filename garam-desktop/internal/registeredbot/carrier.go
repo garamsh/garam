@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/lib/errorx"
@@ -69,7 +70,7 @@ func (s *service) receive(ctx context.Context, r Registration, from string) erro
 			return err
 		}
 		if !done {
-			m, err := s.hub.Receive(ctx, r.Bot, from, mail.Person+":\n"+mail.Body, mail.Standing)
+			m, err := s.hub.Receive(ctx, r.Bot, from, written(mail), mail.Standing)
 			if err != nil {
 				return err
 			}
@@ -82,6 +83,48 @@ func (s *service) receive(ctx context.Context, r Registration, from string) erro
 		}
 	}
 	return nil
+}
+
+// written is the body the hub keeps of mail: who wrote it on the first
+// line, a team's address before the member who answered for it.
+func written(m Mail) string {
+	switch {
+	case m.Team == "":
+		return m.Person + ":\n" + m.Body
+	case strings.HasSuffix(m.Team, "/"+m.Person):
+		return m.Team + ":\n" + m.Body
+	}
+	return m.Team + " (" + m.Person + "):\n" + m.Body
+}
+
+// WriterOf answers who wrote the mail the hub keeps as body: a person's
+// or a bot's identifier, or a team's address. It is false of a body the
+// carrier did not write.
+func WriterOf(body string) (string, bool) {
+	line, _, ok := strings.Cut(body, ":\n")
+	if strings.HasPrefix(line, "grn:") {
+		line, _, _ = strings.Cut(line, " ")
+	}
+	return line, ok
+}
+
+// Remote implements Service.
+func (s *service) Remote(ctx context.Context, bot, message string) (string, error) {
+	r, ok, err := s.Active(ctx, bot)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", ErrNotRegistered
+	}
+	remote, ok, err := s.repository.Remote(ctx, r.ID, message)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", ErrUnknown
+	}
+	return remote, nil
 }
 
 // reply tells the organization of what the bot answered to its mail. A

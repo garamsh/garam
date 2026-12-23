@@ -251,6 +251,10 @@ func contactsOf(platform registeredbot.Platform, acting account.Acting) bottool.
 // every call says to sign in.
 type signedOutContacts struct{}
 
+func (signedOutContacts) TeamMail(context.Context, string) ([]hubtool.Mail, error) {
+	return nil, errSignedOut
+}
+
 func (signedOutContacts) List(context.Context, string) (hubtool.ContactList, error) {
 	return hubtool.ContactList{}, errSignedOut
 }

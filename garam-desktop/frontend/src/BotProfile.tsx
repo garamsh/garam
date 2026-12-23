@@ -1,11 +1,17 @@
+import {
+  PlaceTag as Tag,
+  ProfilePanel,
+  ProfileTop,
+} from "@garam/design/bots/profile";
 import { Button } from "@garam/design/ui/button";
 import { useHeldScroll } from "@garam/design/hooks/use-held";
-import { CpuIcon, MessageSquareIcon, ServerIcon, XIcon } from "lucide-react";
+import { MessageSquareIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { declaredAI, tellingOf, useAIWords } from "./botAI";
 import { BotScreen } from "./BotScreen";
 import { BotSettings } from "./BotSettings";
+import { BotWords } from "./BotWords";
 import { BotWork } from "./BotWork";
 import { CheckTasks } from "./CheckTasks";
 import { DeleteDialog } from "./DeleteDialog";
@@ -39,19 +45,16 @@ const startable = (bot: Bot) =>
   bot.available?.status !== "True" &&
   STARTED_ON_A_WORD.includes(bot.available?.reason ?? "");
 
-// Where a bot runs, as one small tag: its owner's PC, or a cluster of
-// the organization, which where names.
+// Where a bot runs: its owner's PC, or a cluster of the organization,
+// which where names.
 export function PlaceTag({ where }: { where?: string }) {
   const t = useT();
-  const Icon = where === undefined ? CpuIcon : ServerIcon;
   return (
-    <span
+    <Tag
+      place={where === undefined ? "thisPc" : "cluster"}
       title={where}
-      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-muted px-2 text-xs font-medium whitespace-nowrap text-muted-foreground"
-    >
-      <Icon aria-hidden className="size-3" />
-      {where === undefined ? t("place.personalPc") : t("place.cluster")}
-    </span>
+      label={where === undefined ? t("place.personalPc") : t("place.cluster")}
+    />
   );
 }
 
@@ -67,7 +70,6 @@ function Panel({
   children: ReactNode;
 }) {
   const scrolled = useHeldScroll({ org: "", screen: "botProfile", id: name });
-  const t = useT();
   const panel = useRef<HTMLElement>(null);
   // Focus moves into the panel as it opens, and back to what opened it
   // as it closes, where the panel held it.
@@ -91,49 +93,38 @@ function Panel({
   return (
     // Where the window is too narrow for both, the panel lies over what
     // it was opened from.
-    <aside
-      ref={panel}
-      tabIndex={-1}
-      aria-label={t("botProfile.label", { name })}
-      onKeyDown={(event) => {
-        // An Escape that cancels an input method's composition is the
-        // input method's; one in a field or in a dialog the panel opened
-        // is theirs.
-        if (
-          event.key !== "Escape" ||
-          event.nativeEvent.isComposing ||
-          event.keyCode === 229
-        ) {
-          return;
-        }
-        const target = event.target as HTMLElement;
-        if (
-          !event.currentTarget.contains(target) ||
-          target.closest("input, textarea, select, [contenteditable]")
-        ) {
-          return;
-        }
-        event.preventDefault();
-        close();
-      }}
-      className="flex w-[360px] shrink-0 flex-col border-l bg-background outline-none max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:shadow-lg max-md:fixed max-md:left-0 max-md:w-full max-md:border-l-0"
-    >
-      <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2 pl-5 text-sm font-semibold">
-        {t("botProfile.title")}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("botProfile.close")}
-          title={t("botProfile.close")}
-          onClick={close}
-        >
-          <XIcon aria-hidden />
-        </Button>
-      </div>
-      <div ref={scrolled} className="min-h-0 flex-1 overflow-y-auto">
+    <BotWords>
+      <ProfilePanel
+        ref={panel}
+        name={name}
+        close={close}
+        bodyRef={scrolled}
+        onKeyDown={(event) => {
+          // An Escape that cancels an input method's composition is the
+          // input method's; one in a field or in a dialog the panel opened
+          // is theirs.
+          if (
+            event.key !== "Escape" ||
+            event.nativeEvent.isComposing ||
+            event.keyCode === 229
+          ) {
+            return;
+          }
+          const target = event.target as HTMLElement;
+          if (
+            !event.currentTarget.contains(target) ||
+            target.closest("input, textarea, select, [contenteditable]")
+          ) {
+            return;
+          }
+          event.preventDefault();
+          close();
+        }}
+        className="w-[360px] shrink-0 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:shadow-lg max-md:fixed max-md:left-0 max-md:w-full max-md:border-l-0"
+      >
         {children}
-      </div>
-    </aside>
+      </ProfilePanel>
+    </BotWords>
   );
 }
 
@@ -162,20 +153,21 @@ function Top({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-1.5 border-b px-5 pt-5 pb-4 text-center">
-      <HubAvatar id={avatar} size={72} />
-      <h2 className="mt-1 text-lg font-semibold">{name}</h2>
-      <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
-        {state}
-        <PlaceTag where={where} />
-      </p>
+    <ProfileTop
+      avatar={<HubAvatar id={avatar} size={72} />}
+      name={name}
+      state={state}
+      place={<PlaceTag where={where} />}
+      actions={
+        <>
+          {children}
+          {star && <StarButton kind="bot" id={avatar} name={name} />}
+        </>
+      }
+    >
       {ai && <p className="text-[13px]">{ai}</p>}
       {source && <p className="text-xs text-muted-foreground">{source}</p>}
-      <div className="mt-2 flex flex-wrap justify-center gap-2">
-        {children}
-        {star && <StarButton kind="bot" id={avatar} name={name} />}
-      </div>
-    </div>
+    </ProfileTop>
   );
 }
 

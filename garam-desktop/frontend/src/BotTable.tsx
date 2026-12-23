@@ -1,9 +1,11 @@
+import { BotsTable, usePicked } from "@garam/design/bots/table";
 import { Button } from "@garam/design/ui/button";
 import { type HeldAbout, useHeldScroll } from "@garam/design/hooks/use-held";
 import { PauseIcon, PlayIcon } from "lucide-react";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 
 import { PlaceTag } from "./BotProfile";
+import { BotWords } from "./BotWords";
 import { StarMark, useFavorites } from "./favorites";
 import { HubAvatar } from "./HubAvatar";
 import { useT } from "./i18n";
@@ -62,7 +64,6 @@ export function BotTable({
 }) {
   const scrolled = useHeldScroll(held);
   const t = useT();
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [working, setWorking] = useState(false);
   const [failures, setFailures] = useState<string[]>([]);
   const [favorites, others] = useFavorites("bot", rows);
@@ -75,22 +76,12 @@ export function BotTable({
           : []),
       ]
     : [{ label: undefined, rows, starred: false }];
-  const pickable = rows.filter((row) => row.bot);
-  // A bot no longer listed is no longer picked, so one deleted and
-  // made again under its name comes back unpicked.
-  const listed = pickable.map((row) => row.id).join("\n");
-  useEffect(() => {
-    const ids = new Set(listed.split("\n"));
-    setPicked((now) =>
-      [...now].every((id) => ids.has(id))
-        ? now
-        : new Set([...now].filter((id) => ids.has(id))),
-    );
-  }, [listed]);
-  const bots = pickable
-    .filter((row) => picked.has(row.id))
+  const [picked, setPicked] = usePicked(
+    rows.filter((row) => row.bot).map((row) => row.id),
+  );
+  const bots = rows
+    .filter((row) => row.bot && picked.has(row.id))
     .map((row) => row.bot!);
-  const all = pickable.length > 0 && bots.length === pickable.length;
   const toStart = bots.filter((bot) => bot.stopped || bot.stopping);
   const toPause = bots.filter((bot) => !bot.stopped && !bot.stopping);
   // What the last start or pause could not do is about the bots picked
@@ -99,18 +90,6 @@ export function BotTable({
     setPicked(next);
     setFailures([]);
   };
-  const pick = (id: string, on: boolean) => {
-    const next = new Set(picked);
-    if (on) next.add(id);
-    else next.delete(id);
-    repick(next);
-  };
-  // Some picked and not all: the box over the list says so.
-  const pickAll = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (pickAll.current)
-      pickAll.current.indeterminate = bots.length > 0 && !all;
-  });
   // Runs act on each bot at once and says each that failed.
   const each = async (
     list: Bot[],
@@ -192,134 +171,58 @@ export function BotTable({
           <span className="mt-1.5 text-muted-foreground">{rows.length}</span>
         </div>
         {above}
-        {bots.length > 0 && (
-          <div
-            role="toolbar"
-            aria-label={t("bots.picked", { count: bots.length })}
-            className="flex h-11 max-w-5xl items-center gap-2 rounded-xl border bg-muted pr-2 pl-4"
-          >
-            <span className="mr-1.5 text-sm font-semibold">
-              {t("bots.picked", { count: bots.length })}
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={working || !toStart.length}
-              onClick={start}
-            >
-              <PlayIcon aria-hidden />
-              {t("bots.start")}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={working || !toPause.length}
-              onClick={pause}
-            >
-              <PauseIcon aria-hidden />
-              {t("botScreen.pauseButton")}
-            </Button>
-            <span className="flex-1" />
-            <Button size="sm" variant="ghost" onClick={() => repick(new Set())}>
-              {t("bots.clear")}
-            </Button>
-          </div>
-        )}
-        {failures.map((line) => (
-          <p key={line} role="alert" className="text-xs text-danger">
-            {line}
-          </p>
-        ))}
-        <table className="w-full max-w-5xl border-collapse text-sm">
-          <thead>
-            <tr className="h-9 border-b text-left text-[13px] text-muted-foreground">
-              <th className="w-10 px-3 font-medium">
-                {pickable.length > 0 && (
-                  <input
-                    ref={pickAll}
-                    type="checkbox"
-                    aria-label={t("bots.pickAll")}
-                    checked={all}
-                    onChange={(event) =>
-                      repick(
-                        new Set(
-                          event.target.checked
-                            ? pickable.map((row) => row.id)
-                            : [],
-                        ),
-                      )
-                    }
-                    className="size-4 accent-primary"
-                  />
-                )}
-              </th>
-              <th className="px-3 font-medium">{t("bots.name")}</th>
-              <th className="px-3 font-medium">{t("bots.state")}</th>
-              <th className="px-3 font-medium">{t("bots.ai")}</th>
-              <th className="px-3 font-medium">{t("bots.where")}</th>
-            </tr>
-          </thead>
-          {groups.map((group) => (
-            <tbody key={group.label ?? ""}>
-              {group.label && (
-                <tr className="border-b">
-                  <th
-                    colSpan={5}
-                    scope="colgroup"
-                    className="px-3 pt-4 pb-1 text-left text-caption font-medium text-muted-foreground"
+        <BotWords>
+          <BotsTable
+            groups={groups.map((group) => ({
+              label: group.label,
+              rows: group.rows.map((row) => ({
+                id: row.id,
+                name: row.name,
+                avatar: <HubAvatar id={row.avatar} size={32} />,
+                mark: group.starred && <StarMark />,
+                note: row.note,
+                dot: row.dot,
+                word: row.word,
+                ai: row.ai,
+                place: <PlaceTag where={row.where} />,
+                pickable: !!row.bot,
+              })),
+            }))}
+            chosen={chosen}
+            choose={choose}
+            selection={{
+              picked,
+              pick: repick,
+              actions: (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={working || !toStart.length}
+                    onClick={start}
                   >
-                    {group.label}
-                  </th>
-                </tr>
-              )}
-              {group.rows.map((row) => (
-                <tr
-                  key={row.id}
-                  className={`h-13 border-b ${row.id === chosen ? "bg-muted/50" : ""}`}
-                >
-                  <td className="px-3">
-                    {row.bot && (
-                      <input
-                        type="checkbox"
-                        aria-label={t("bots.pick", { name: row.name })}
-                        checked={picked.has(row.id)}
-                        onChange={(event) => pick(row.id, event.target.checked)}
-                        className="size-4 accent-primary"
-                      />
-                    )}
-                  </td>
-                  <td className="px-3">
-                    <button
-                      type="button"
-                      onClick={() => choose(row.id)}
-                      aria-current={row.id === chosen || undefined}
-                      className="mr-2 inline-flex items-center gap-2.5 rounded-md py-1 pr-2 align-middle font-medium hover:underline"
-                    >
-                      <HubAvatar id={row.avatar} size={32} />
-                      {row.name}
-                      {group.starred && <StarMark />}
-                    </button>
-                    {row.note && (
-                      <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 align-middle text-xs font-medium text-muted-foreground">
-                        {row.note}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-3">
-                    <span className="flex items-center gap-1.5 whitespace-nowrap">
-                      {row.dot}
-                      {row.word}
-                    </span>
-                  </td>
-                  <td className="px-3 text-muted-foreground">{row.ai}</td>
-                  <td className="px-3">
-                    <PlaceTag where={row.where} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          ))}
-        </table>
+                    <PlayIcon aria-hidden />
+                    {t("bots.start")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={working || !toPause.length}
+                    onClick={pause}
+                  >
+                    <PauseIcon aria-hidden />
+                    {t("botScreen.pauseButton")}
+                  </Button>
+                </>
+              ),
+            }}
+            status={failures.map((line) => (
+              <p key={line} role="alert" className="text-xs text-danger">
+                {line}
+              </p>
+            ))}
+          />
+        </BotWords>
       </div>
       {children}
     </div>

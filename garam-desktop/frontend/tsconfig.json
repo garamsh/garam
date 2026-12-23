@@ -14,9 +14,10 @@
     "isolatedModules": true,
     "jsx": "react-jsx",
     "types": ["vite/client"],
-    // The shared Cowork screens are .ts and .tsx under one export pattern,
+    // The shared screens are .ts and .tsx under one export pattern,
     // which names no extension for TypeScript to resolve.
     "paths": {
+      "@garam/design/bots/*": ["../../lib/design/src/bots/*"],
       "@garam/design/cowork/*": ["../../lib/design/src/cowork/*"],
       "@garam/design/inbox/*": ["../../lib/design/src/inbox/*"],
       "@garam/design/teams/*": ["../../lib/design/src/teams/*"],

@@ -13,7 +13,7 @@ import type { Core } from "./place";
 import { stubCore } from "./stubCore";
 import { Teams, type TeamsPart } from "./Teams";
 import { readMembers } from "@garam/design/teams/tree";
-import type { Team } from "./teams";
+import type { Team } from "./teamCore";
 
 afterEach(cleanup);
 

@@ -18,7 +18,7 @@ import {
   State as RegistrationState,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 import { Move } from "../bindings/github.com/garamsh/garam/lib/cowork";
-import type { CoworkCore } from "./cowork";
+import type { CoworkCore } from "./coworkCore";
 import { Inbox } from "./Inbox";
 import { stubCore } from "./stubCore";
 import { fakeCowork } from "./stubCowork";

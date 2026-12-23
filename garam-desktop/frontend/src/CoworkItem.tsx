@@ -10,7 +10,7 @@ import {
   type Schedule,
   type Todo,
   TodoStatus,
-} from "./cowork";
+} from "./coworkCore";
 import { useFormat, useT } from "./i18n";
 import type { Word } from "./messages.en";
 

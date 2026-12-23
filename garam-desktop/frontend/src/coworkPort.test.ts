@@ -2,7 +2,7 @@ import { toMarkdown } from "@garam/design/cowork/editor/markdown";
 import { codeOf, refusalOf } from "@garam/design/cowork/port/port";
 import { expect, test, vi } from "vitest";
 
-import { NodeType } from "./cowork";
+import { NodeType } from "./coworkCore";
 import { COMMENTS_POLL, coworkPort } from "./coworkPort";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { TASK_WAIT } from "./tasks";

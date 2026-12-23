@@ -60,7 +60,7 @@ import { RowsLoading } from "./Loading";
 import { message } from "./message";
 import { type Participant, Kind } from "./hub";
 import { HubAvatar, LooksContext } from "./HubAvatar";
-import { MEMORY, NodeType, TRASH } from "./cowork";
+import { MEMORY, NodeType, TRASH } from "./coworkCore";
 import { administers, type Overview } from "./organization";
 import { FirstBot } from "./FirstBot";
 import { NewBotCard } from "./NewBotCard";

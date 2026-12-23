@@ -13,7 +13,7 @@ import {
   NodeType,
   type Person,
   TRASH,
-} from "./cowork";
+} from "./coworkCore";
 import { useT } from "./i18n";
 import { useRead } from "./useRead";
 

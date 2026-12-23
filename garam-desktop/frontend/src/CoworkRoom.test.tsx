@@ -10,7 +10,7 @@ import {
 import { afterEach, expect, test } from "vitest";
 
 import { Cowork } from "./Cowork";
-import { type CoworkSpace, NodeType } from "./cowork";
+import { type CoworkSpace, NodeType } from "./coworkCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 
 afterEach(() => {

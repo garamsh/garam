@@ -531,7 +531,7 @@ test("changes a model key's models and limits and keeps its value", async () => 
   ).toBe("Claude Sonnet 5.5");
   expect(within(card).getByText("30 requests per minute")).toBeTruthy();
   expect(
-    within(card).getByText(/in normal mode they are not applied/),
+    within(card).getByText("Limits apply to isolated bots only."),
   ).toBeTruthy();
   expect(within(card).queryByRole("button", { name: "Edit sites" })).toBeNull();
   press(card, "Edit models and limits");

@@ -569,9 +569,11 @@ function SecretCard({
       className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3"
     >
       <h2 className="text-sm font-semibold break-words">{secret.name}</h2>
-      <p className="text-xs text-muted-foreground">
-        {t(`secrets.kind.${secret.kind}` as Word)}
-        {model && ` · ${t(`secrets.provider.${secret.provider}` as Word)}`}
+      <p className="flex gap-3 text-xs text-muted-foreground">
+        <span>{t(`secrets.kind.${secret.kind}` as Word)}</span>
+        {model && (
+          <span>{t(`secrets.provider.${secret.provider}` as Word)}</span>
+        )}
       </p>
       {secret.kind === SecretKind.KindOther && (
         <p role="note" className="text-xs text-muted-foreground">

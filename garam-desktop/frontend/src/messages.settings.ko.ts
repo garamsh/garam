@@ -44,8 +44,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.changeOptions": "모델과 한도 변경",
   "secrets.editOptions": "모델·한도 편집",
   "secrets.optionsFailed": "모델과 한도를 바꾸지 못했습니다: {reason}",
-  "secrets.limitsNote":
-    "이 한도는 내 봇에 직접 거는 것이며 요금제와는 관계가 없습니다. 클러스터 위의 봇에는 LLM 게이트웨이가 적용하고, 일반 모드에서는 적용되지 않습니다.",
+  "secrets.limitsNote": "한도는 격리된 봇에만 적용됩니다.",
   "secrets.usage": "{bot}의 모델 사용량",
   "secrets.usageLine":
     "요청 {requests}개, 입력 토큰 {input}개, 출력 토큰 {output}개, 거절 {refused}개 ({since}부터)",
@@ -291,7 +290,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "model.none": "찾는 모델이 없습니다",
   "model.recommended": "추천",
   "model.other": "그 밖",
-  "model.gone": "{model}은 더 쓸 수 없습니다.",
+  "model.gone": "더 쓸 수 없는 모델: {model}",
   "model.label": "모델",
   "model.restarts": "변경하면 봇이 다시 시작됩니다.",
   "model.askTitle": "{name}의 모델을 {model}(으)로 변경할까요?",

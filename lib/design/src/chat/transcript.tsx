@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { Fragment, type ReactNode, type Ref } from "react";
 
 import { cn } from "../lib/utils";
 
@@ -26,10 +26,13 @@ export interface ChatLine {
   body: ReactNode;
   // Whether it is the message asked for, which stands out.
   current?: boolean;
-  // What stands over the message, under it and after the row.
+  // What stands over the message and under it, and below the whole
+  // row, within its item of the list.
   above?: ReactNode;
   under?: ReactNode;
   below?: ReactNode;
+  // A list item of the app's own that follows this message's.
+  after?: ReactNode;
 }
 
 /**
@@ -60,61 +63,66 @@ export function ChatTranscript({
           </time>
         );
         return (
-          <li
-            key={line.id}
-            ref={line.current ? currentRef : undefined}
-            aria-current={line.current || undefined}
-            className="flex flex-col gap-4.5"
-          >
-            {(at === 0 || lines[at - 1].dayKey !== line.dayKey) && (
-              <p className="text-center text-caption text-muted-foreground">
-                {line.day}
-              </p>
-            )}
-            <div className={cn("flex gap-2.5", line.mine && "justify-end")}>
-              {!line.mine && line.face && (
-                <span aria-hidden className="shrink-0">
-                  {line.face}
-                </span>
+          <Fragment key={line.id}>
+            <li
+              key={line.id}
+              ref={line.current ? currentRef : undefined}
+              aria-current={line.current || undefined}
+              className="flex flex-col gap-4.5"
+            >
+              {(at === 0 || lines[at - 1].dayKey !== line.dayKey) && (
+                <p className="text-center text-caption text-muted-foreground">
+                  {line.day}
+                </p>
               )}
-              {/* Focusable, so a tap shows what an app lays over it. */}
-              <div
-                tabIndex={-1}
-                className={cn(
-                  "group/said relative flex min-w-0 flex-col gap-1 outline-none",
-                  line.mine ? "max-w-130 items-end" : "flex-1 items-start",
+              <div className={cn("flex gap-2.5", line.mine && "justify-end")}>
+                {!line.mine && line.face && (
+                  <span aria-hidden className="shrink-0">
+                    {line.face}
+                  </span>
                 )}
-              >
-                {line.said && <span className="sr-only">{line.said}</span>}
-                {!line.mine && (
-                  <p className="-mb-0.5 flex max-w-full items-baseline gap-2 pr-11">
-                    <span
-                      aria-hidden={line.said ? true : undefined}
-                      className="truncate font-name"
-                    >
-                      {line.name}
-                    </span>
-                    {time}
-                  </p>
-                )}
-                {line.above}
+                {/* Focusable, so a tap shows what an app lays over it. */}
                 <div
+                  tabIndex={-1}
                   className={cn(
-                    "min-w-0 text-sm wrap-anywhere",
+                    "group/said relative flex min-w-0 flex-col gap-1 outline-none",
                     line.mine
-                      ? "max-w-full rounded-composer rounded-br-sm bg-muted px-3 py-2"
-                      : "w-full",
-                    line.current && "ring-2 ring-ring",
+                      ? "max-w-4/5 items-end sm:max-w-130"
+                      : "flex-1 items-start",
                   )}
                 >
-                  {line.body}
+                  {line.said && <span className="sr-only">{line.said}</span>}
+                  {!line.mine && (
+                    <p className="-mb-0.5 flex max-w-full items-baseline gap-2 pr-11">
+                      <span
+                        aria-hidden={line.said ? true : undefined}
+                        className="truncate font-name"
+                      >
+                        {line.name}
+                      </span>
+                      {time}
+                    </p>
+                  )}
+                  {line.above}
+                  <div
+                    className={cn(
+                      "min-w-0 text-sm wrap-anywhere",
+                      line.mine
+                        ? "max-w-full rounded-composer rounded-br-sm bg-muted px-3 py-2"
+                        : "w-full",
+                      line.current && "ring-2 ring-ring",
+                    )}
+                  >
+                    {line.body}
+                  </div>
+                  {line.under}
+                  {line.mine && <span className="-mt-0.25">{time}</span>}
                 </div>
-                {line.under}
-                {line.mine && <span className="-mt-0.25">{time}</span>}
               </div>
-            </div>
-            {line.below}
-          </li>
+              {line.below}
+            </li>
+            {line.after}
+          </Fragment>
         );
       })}
     </ol>

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sync"
@@ -478,4 +479,103 @@ func TestEngines_AsksAgainWhereAScriptStartsAnotherVersion(t *testing.T) {
 	require.NoError(t, engines.Takes(t.Context(), hostworkspace.ClaudeHarness))
 	install("2", "")
 	require.ErrorIs(t, engines.Takes(t.Context(), hostworkspace.ClaudeHarness), daemon.ErrLoginUnsupported)
+}
+
+// confinesOf is the daemon's look at the Claude Code program, whose adapter is a stand-in that runs look.
+func confinesOf(t *testing.T, program, look string, readable ...string) *loginrun.Engines {
+	t.Helper()
+	adapter := filepath.Join(t.TempDir(), "adapter")
+	require.NoError(t, os.WriteFile(adapter, []byte("#!/bin/sh\n[ \"$1\" = confinement ] || exit 9\n"+look+"\n"), 0o700))
+	p := hostworkspace.NewProgramPlace(t, program, readable...)
+	hostworkspace.SetAdapter(p, adapter)
+
+	return &loginrun.Engines{Provider: p}
+}
+
+// installs puts a program that says is as its version at file, as an update does.
+func installs(t *testing.T, file, is string) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(file+".new", []byte("#!/bin/sh\necho "+is+"\n"), 0o700))
+	require.NoError(t, os.Rename(file+".new", file))
+}
+
+// The adapter's stand-in answers by the version of the program it is given.
+func TestEngines_LooksAtTheConfinementOfEachInstalledClaudeCodeOnce(t *testing.T) {
+	program := filepath.Join(t.TempDir(), "claude")
+	engines := confinesOf(t, program, `case "$("$CLAUDE_COMMAND")" in
+good) echo '{"found":[]}' ;;
+loose) echo '{"found":["it ran a hook"]}' ;;
+*) echo "no answer" >&2; exit 1 ;;
+esac`)
+	const harness = hostworkspace.ClaudeHarness
+	looks := func() error { return engines.Confines(t.Context(), harness) }
+
+	require.ErrorIs(t, looks(), daemon.ErrNoEngine)
+	err, _ := engines.Confined(harness)
+	require.ErrorIs(t, err, daemon.ErrNoEngine)
+
+	for _, version := range []string{"loose", "good", "silent", "good"} {
+		installs(t, program, version)
+		_, looked := engines.Confined(harness)
+		assert.False(t, looked, "nobody looked at the %s one yet", version)
+		require.Error(t, engines.AdmitConfined(program))
+
+		found := looks()
+
+		said, looked := engines.Confined(harness)
+		assert.True(t, looked)
+		assert.Equal(t, found, said)
+		assert.Equal(t, found, engines.AdmitConfined(program))
+		switch version {
+		case "good":
+			require.NoError(t, found)
+		case "loose":
+			require.ErrorIs(t, found, daemon.ErrNotConfined)
+			require.ErrorContains(t, found, "it ran a hook")
+		default:
+			require.ErrorContains(t, found, "no answer")
+			require.NotErrorIs(t, found, daemon.ErrNotConfined)
+		}
+	}
+	require.ErrorIs(t, engines.Confines(t.Context(), "codex"), daemon.ErrNotConfined)
+}
+
+// What was seen of a program that changed meanwhile is of neither, and the one there now is looked at.
+func TestEngines_LooksAgainAtAClaudeCodeThatChangedWhileItWasLookedAt(t *testing.T) {
+	program := filepath.Join(t.TempDir(), "claude")
+	// The update comes while the look sleeps, whose sandbox still shows the old file.
+	engines := confinesOf(t, program, `if [ "$("$CLAUDE_COMMAND")" = old ]; then sleep 2; echo '{"found":[]}'; else echo '{"found":["it is the new one"]}'; fi`)
+	installs(t, program, "old")
+	update := time.AfterFunc(time.Second, func() { installs(t, program, "new") })
+	defer update.Stop()
+
+	err := engines.Confines(t.Context(), hostworkspace.ClaudeHarness)
+
+	require.ErrorIs(t, err, daemon.ErrNotConfined)
+	assert.ErrorContains(t, err, "it is the new one")
+}
+
+func TestEngines_LooksAgainWhereAScriptStartsAnotherClaudeCode(t *testing.T) {
+	dir := t.TempDir()
+	inner, program := filepath.Join(dir, "inner"), filepath.Join(dir, "claude")
+	require.NoError(t, os.WriteFile(program, []byte("#!/bin/sh\nexec "+inner+"\n"), 0o700))
+	engines := confinesOf(t, program, `[ "$("$CLAUDE_COMMAND")" = 1 ] && echo '{"found":[]}' || echo '{"found":["another"]}'`, dir)
+	installs(t, inner, "1")
+	require.NoError(t, engines.Confines(t.Context(), hostworkspace.ClaudeHarness))
+	installs(t, inner, "2")
+	require.ErrorIs(t, engines.Confines(t.Context(), hostworkspace.ClaudeHarness), daemon.ErrNotConfined)
+}
+
+// The look itself, with the adapter and the engine that ship.
+func TestEngines_TheInstalledClaudeCodeIsSeenToConfine(t *testing.T) {
+	p := hostworkspace.NewEnginePlace(t, hostworkspace.ClaudeHarness)
+	p.SetDown(true)
+	adapter := filepath.Join(t.TempDir(), "claude-adapter")
+	build := exec.CommandContext(t.Context(), "go", "build", "-o", adapter, "../../cmd/claude-adapter")
+	build.Env = append(os.Environ(), "CGO_ENABLED=0")
+	out, err := build.CombinedOutput()
+	require.NoError(t, err, string(out))
+	hostworkspace.SetAdapter(p.Provider, adapter)
+
+	assert.NoError(t, (&loginrun.Engines{Provider: p.Provider}).Confines(t.Context(), hostworkspace.ClaudeHarness))
 }

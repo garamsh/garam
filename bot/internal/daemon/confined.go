@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"context"
 	"slices"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -13,9 +14,9 @@ import (
 var confinedMessages = map[string]string{
 	v1alpha1.ReasonPlanNotPersonal:   "a confined bot runs on a personal plan's login or a model key alone, and the accounts it may use have none",
 	v1alpha1.ReasonEngineManaged:     "this PC holds settings of the engine from its administrator, which a confined bot cannot be kept from",
-	v1alpha1.ReasonEngineNotConfined: "the engine, or the place its workspace runs at, is not known to confine a bot",
+	v1alpha1.ReasonEngineNotConfined: "the engine as it is installed here, or the place its workspace runs at, is not known to keep a bot confined",
 	v1alpha1.ReasonSignInNeeded:      needsSignIn,
-	v1alpha1.ReasonEngineUnanswered:  "the engine has yet to say whose plan the login is of",
+	v1alpha1.ReasonEngineUnanswered:  "it is yet to be seen whose plan the login is of, or whether the engine keeps a bot confined",
 }
 
 // wantedLocked are the accounts the Bot may run on, as accounts.Store takes them: the list it declares,
@@ -54,19 +55,22 @@ func (s *service) planLocked(harness string, a accounts.Account) LoginPlan {
 }
 
 // confinedWaitLocked is why the Bot, were it confined, would do no work, of the accounts given: those it may
-// use, or the one it is about to run on. It is empty where it would. s.mu is held.
+// use, or the one it is about to run on. It is empty where it would. In developer mode no Bot is confined,
+// for a workspace is then no sandbox. s.mu is held.
 func (s *service) confinedWaitLocked(bot *declaration.Bot, of func(accounts.Account) bool) string {
 	harness := bot.Spec.Agent.Harness
 	switch {
-	case harness != hostworkspace.ClaudeHarness, s.worksElsewhere(s.providerLocked(bot)):
+	case harness != hostworkspace.ClaudeHarness, s.guard == nil, s.opts.UnsandboxedProvider != "", s.worksElsewhere(s.providerLocked(bot)):
 		return v1alpha1.ReasonEngineNotConfined
 	case s.engineManaged(harness):
 		return v1alpha1.ReasonEngineManaged
-	case !s.usesLoginLocked(bot):
+	}
+	if why := s.guard.confines(harness); why != "" {
+		return why
+	}
+	if !s.usesLoginLocked(bot) {
 		// The place's gateway puts its key in, and the engine asks for no settings through it.
 		return ""
-	case s.guard == nil:
-		return v1alpha1.ReasonEngineNotConfined
 	}
 	own, err := s.opts.Accounts.Own(harness, bot.Spec.Agent.Accounts)
 	if err != nil {
@@ -121,16 +125,28 @@ func (s *service) confinableLocked(bot *declaration.Bot) string {
 }
 
 // confinedWaits answers why the Bot does no work on the account, empty where it may: it is asked before
-// each piece of work, of the account the work is to run on.
-func (s *service) confinedWaits(name, account string) string {
+// each piece of work, of the account the work is to run on. passes is confinedPasses of the reason.
+func (s *service) confinedWaits(ctx context.Context, name, account string) (why string, passes bool) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	bot, ok := s.botLocked(name)
 	if !ok || !bot.Spec.Agent.Confined {
-		return ""
+		s.mu.Unlock()
+		return "", false
+	}
+	reason, guard := s.confinedWaitLocked(bot, func(a accounts.Account) bool { return a.ID == account }), s.guard
+	s.mu.Unlock()
+	if reason == "" {
+		reason = guard.confinesNow(ctx, bot.Spec.Agent.Harness)
 	}
 
-	return confinedMessages[s.confinedWaitLocked(bot, func(a accounts.Account) bool { return a.ID == account })]
+	return confinedMessages[reason], confinedPasses(reason)
+}
+
+// confinedByNowLocked reports whether the Bot is confined and nothing keeps it from work for that. s.mu is held.
+func (s *service) confinedByNowLocked(name string) bool {
+	bot, ok := s.botLocked(name)
+
+	return ok && bot.Spec.Agent.Confined && s.confinedReasonLocked(bot) == ""
 }
 
 // confinedPasses reports whether a reason of confinedWaitLocked is one that any Bot of a login may wait for,

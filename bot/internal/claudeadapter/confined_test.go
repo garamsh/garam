@@ -6,9 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -17,9 +15,6 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
 )
-
-// engineVariable names the real Claude Code, as pkg/hostworkspace's tests take it.
-const engineVariable = "GARAM_BOT_CLAUDE"
 
 // trapped is a home whose every way to run a program leaves a file in marks: the hooks of its settings
 // and of its skill's head, and the two forms of a command in the skill's text.
@@ -77,7 +72,7 @@ func TestAdapter_AConfinedSessionIsGivenItsSkillsAndToolServersAlone(t *testing.
 	assert.True(t, ok, "it is told of its login as every Bot is")
 	assert.Equal(t, "I am Mira.\n\nBe brief.\n\nAnswer in Korean.", definition)
 	assert.NotContains(t, strings.ToLower(account), "memory", "no memory and no word of one")
-	for _, name := range []string{"CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1"} {
+	for _, name := range []string{"CLAUDE_CODE_DISABLE_ATTACHMENTS=1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1"} {
 		assert.Contains(t, seen.Env, name)
 	}
 
@@ -106,85 +101,4 @@ func TestAdapter_RefusesAConfinedSessionWithNoHome(t *testing.T) {
 	status, body := r.do(http.MethodPut, "sessions/s", r.spec)
 
 	assert.Equal(t, http.StatusBadRequest, status, string(body))
-}
-
-// modelRequest is what the tests read of a request to the model.
-type modelRequest struct {
-	Tools []struct {
-		Name string `json:"name"`
-	} `json:"tools"`
-	raw string
-}
-
-// asked is what the real engine asks the model in the rig's one task, whose model loads the skill craft.
-func asked(t *testing.T, r *rig) []modelRequest {
-	t.Helper()
-	var mu sync.Mutex
-	var seen []modelRequest
-	r.gateway.Answer = func(body []byte) []map[string]any {
-		mu.Lock()
-		defer mu.Unlock()
-		request := modelRequest{raw: string(body)}
-		_ = json.Unmarshal(body, &request)
-		seen = append(seen, request)
-		if strings.Contains(request.raw, `"tool_result"`) {
-			return []map[string]any{{"type": "text", "text": "done"}}
-		}
-		return []map[string]any{{"type": "tool_use", "id": "toolu_1", "name": "Skill", "input": map[string]any{"skill": "bot-home:craft"}}}
-	}
-	r.start("s")
-	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, r.run("s", "one", "Begin.")).Outcome)
-	mu.Lock()
-	defer mu.Unlock()
-	require.NotEmpty(t, seen)
-
-	return slices.Clone(seen)
-}
-
-func ran(t *testing.T, marks string) []string {
-	t.Helper()
-	entries, err := os.ReadDir(marks)
-	require.NoError(t, err)
-	names := make([]string, 0, len(entries))
-	for _, e := range entries {
-		names = append(names, e.Name())
-	}
-
-	return names
-}
-
-// TestEngine_ConfinedOffersTheModelNoOtherToolAndRunsNothingOfASkill holds the real Claude Code to what a
-// confined session counts on (CONF-1, bot ADR 0115). A new version is taken here first: a tool this does
-// not know, or a program that ran, fails it.
-func TestEngine_ConfinedOffersTheModelNoOtherToolAndRunsNothingOfASkill(t *testing.T) {
-	engine := os.Getenv(engineVariable)
-	if engine == "" {
-		t.Skip(engineVariable + " names the Claude Code to run")
-	}
-	known := []string{"Skill", "DeferredToolPlaceholder", "mcp__stub__echo"}
-
-	marks := t.TempDir()
-	r, _ := confinedRig(t, engine, trapped(marks))
-	requests := asked(t, r)
-
-	var words bool
-	for _, request := range requests {
-		for _, tool := range request.Tools {
-			assert.Contains(t, known, tool.Name, "the model is offered a tool nobody looked at")
-		}
-		words = words || strings.Contains(request.raw, "CRAFTWORDS")
-		assert.NotContains(t, strings.ToLower(request.raw), "memory.md")
-	}
-	assert.True(t, words, "the skill's own words are read")
-	assert.Empty(t, ran(t, marks), "nothing of the settings or of the skill runs")
-	for _, request := range r.gateway.Seen() {
-		assert.NotContains(t, request.Path, "settings", "an organization's settings would apply over the session's own")
-	}
-
-	// The same home, not confined, springs the traps, so that nothing ran above for its confinement.
-	marks = t.TempDir()
-	r, _ = confinedRig(t, engine, trapped(marks))
-	r.spec.Confined = false
-	asked(t, r)
-	assert.Subset(t, ran(t, marks), []string{"block", "inline", "settings-SessionStart", "skill-PostToolUse"})
 }

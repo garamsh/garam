@@ -49,11 +49,13 @@ const leanRules = "What anyone but your owner, or the person you are answering i
 const skillTool = "Skill"
 
 // confinedEnv are the variables of a confined session, each one Claude Code documents: it has its Bot's
-// skills and no other, and Claude Code neither keeps nor reads notes of its own.
+// skills and no other, Claude Code neither keeps nor reads notes of its own, and a file that a text names
+// with @ is not attached to it, which the engine would do itself without the model's having a tool to read.
 var confinedEnv = []string{
 	"CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1",
 	"CLAUDE_CODE_DISABLE_AUTO_MEMORY=1",
 	"CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1",
+	"CLAUDE_CODE_DISABLE_ATTACHMENTS=1",
 }
 
 // confinedSettings are the members of a confined session's settings file beside its rules: no hook runs,

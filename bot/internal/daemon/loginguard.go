@@ -68,6 +68,13 @@ type LoginEngine interface {
 	// Takes answers ErrLoginUnsupported or ErrNoEngine where the engine here can run on no login folder,
 	// and another error where it could not tell.
 	Takes(ctx context.Context, harness string) error
+	// Confines looks at whether the engine keeps a confined Bot from what CONF-1 does, and answers nil,
+	// ErrNotConfined, ErrNoEngine, or another error where it could not be seen. It looks once at each
+	// program installed.
+	Confines(ctx context.Context, harness string) error
+	// Confined is what Confines last answered of the program that is installed now. looked is false where
+	// it was not asked of that one. It is quick.
+	Confined(harness string) (err error, looked bool)
 	// SignIn starts the engine's sign-in to the account. The run has ended well once the new login has
 	// the account's place.
 	SignIn(ctx context.Context, harness, account string, hooks LoginSignInHooks) (LoginSignIn, error)
@@ -254,6 +261,8 @@ type LoginGuard struct {
 	// latest of an engine whose answer unfit holds.
 	fitAsked int
 	fitKnown map[string]int
+	// confining are the engines the guard looks at the confinement of until one keeps a Bot confined.
+	confining map[string]bool
 }
 
 // unfitEngine is why an engine can run on no login folder, and the accounts that were asked of
@@ -288,7 +297,7 @@ func NewLoginGuard(opts LoginGuardOptions) (*LoginGuard, error) {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
-	g := &LoginGuard{opts: opts, expire: func(string, string) {}, named: func(_, _, _ string, _ LoginOwner) bool { return false }, told: func(string) {}, back: func(string) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}, unanswered: map[string]missedAnswers{}, looking: map[string]bool{}, doubted: map[string]bool{}, signIns: map[string]int{}, removed: map[string]bool{}, goods: map[string]int{}, unfit: map[string]*unfitEngine{}, fitKnown: map[string]int{}, again: guardAgain, retry: guardRetry, looks: guardLooks, doubts: guardDoubted, held: guardHeld}
+	g := &LoginGuard{opts: opts, expire: func(string, string) {}, named: func(_, _, _ string, _ LoginOwner) bool { return false }, told: func(string) {}, back: func(string) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}, unanswered: map[string]missedAnswers{}, looking: map[string]bool{}, doubted: map[string]bool{}, signIns: map[string]int{}, removed: map[string]bool{}, goods: map[string]int{}, unfit: map[string]*unfitEngine{}, fitKnown: map[string]int{}, confining: map[string]bool{}, again: guardAgain, retry: guardRetry, looks: guardLooks, doubts: guardDoubted, held: guardHeld}
 	raw, err := os.ReadFile(g.path())
 	switch {
 	case errors.Is(err, fs.ErrNotExist):

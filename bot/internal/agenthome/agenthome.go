@@ -228,8 +228,11 @@ func worktree(root, folder, id, branch string) (string, error) {
 	return dir, git(repo, "worktree", "add", "-b", branch, dir, "main")
 }
 
+// git runs git in dir. The repository is the Bot's to write, so none of its hooks run, nor a file system
+// monitor it names: a program there would run as the adapter and not as the Bot's harness, which may be
+// kept from running any.
 func git(dir string, args ...string) error {
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}, args...)...)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Run(); err != nil {

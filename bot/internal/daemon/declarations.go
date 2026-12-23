@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 )
 
 // scanned is what the last scan of each directory read, by file name. A nil map has the next scan
@@ -106,6 +107,12 @@ func (s *service) scanDeclarationsLocked() bool {
 		o, old := desired[key], s.objects[key]
 		if old != nil && old.origin == v1alpha1.OriginFile && bytes.Equal(old.source, o.source) {
 			continue
+		}
+		if old != nil {
+			if err := manifest.CheckChange(old.value, o.value); err != nil {
+				s.log.Warn("a declaration file asks for a change that is not made, and its object stays as it was", "file", from[key], "object", key, "error", err)
+				continue
+			}
 		}
 		if old != nil && old.origin == v1alpha1.OriginAPI {
 			s.log.Warn("a declaration file's object takes the place of the API's", "file", from[key], "object", key)

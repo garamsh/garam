@@ -101,8 +101,8 @@ func (s *service) EngineAccount(name string) (EngineAccount, error) {
 		if moved {
 			s.loginWaiters[name] = true
 		}
-		if moved || guard.goodsOf(harness, account.ID) != goods {
-			// The answer, a sign-in or a switch came after the account was asked about and before the Bot
+		if moved || guard.goodsOf(harness, account.ID) != goods || login && s.confinedByNowLocked(name) {
+			// The answer, a sign-in, a switch or a look at the engine came after the account was asked about and before the Bot
 			// was noted, so nothing else would wake it.
 			s.wakeLocked(harness)
 		}
@@ -704,7 +704,7 @@ func (s *service) wakeLocked(harness string) {
 			continue
 		}
 		choice, err := s.accountChoiceLocked(bot)
-		if err != nil || choice.ID == "" || s.guard.asking(harness, choice.ID) {
+		if err != nil || choice.ID == "" || s.guard.asking(harness, choice.ID) || s.confinedReasonLocked(bot) != "" {
 			continue
 		}
 		delete(s.loginWaiters, name)

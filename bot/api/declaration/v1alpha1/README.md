@@ -163,7 +163,7 @@ A service is reached by the bot's workspace directly, with the service's own cli
 
 `spec.agent.confined` keeps a Bot that reads what others wrote from doing anything but calling its tool servers (bot ADR 0115). Release 0.17.0.
 
-- **CONF-1.** `confined` is false when absent. For a Bot whose `confined` is true a reader MUST have the harness work with the Bot's tool servers and its skills alone: it offers the model no built-in tool that runs a program, reads or writes a file or reaches the web, runs no hook and no command of the Bot's configuration or of a skill, and gives and keeps no memory. The Bot's tasks are the turns of one conversation. A reader that cannot hold the harness to all of it MUST run no session of the Bot. An implementation MUST refuse such a Bot that names no host in `permissions.egress`, since an absent list is not narrowed.
+- **CONF-1.** `confined` is false when absent. For a Bot whose `confined` is true a reader MUST have the harness work with the Bot's tool servers and its skills alone: it offers the model no built-in tool that runs a program, reads or writes a file or reaches the web, runs no hook and no command of the Bot's configuration or of a skill, and gives and keeps no memory. The Bot's tasks are the turns of one conversation. A reader that cannot hold the harness to all of it MUST run no session of the Bot. An implementation MUST refuse such a Bot that names no host in `permissions.egress`, since an absent list is not narrowed, and one that names `screenTargets`. It MUST refuse a change of an object that would change whether its Bot is confined, since what the Bot's workspace holds from before would run in it: a writer makes another Bot. A manifest reader that keeps no object has none to compare with.
 
 ## Images
 

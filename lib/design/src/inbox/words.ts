@@ -1,5 +1,5 @@
-// The words the Inbox's task list draws. Each app keeps its own messages
-// files and must hold every one of these.
+// The words the Inbox's task list draws. Each app keeps its own
+// messages files and must hold every one of these.
 import type { Stage } from "../cowork/port/model";
 
 export type Word =

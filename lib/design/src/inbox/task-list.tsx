@@ -21,14 +21,15 @@ import type { Word } from "./words";
 interface RowGiven {
   t: (word: Word) => string;
   keyOf: (task: Task) => string;
-  // Who the signed-in person is in the task's organization, where known.
+  // Who the signed-in person is in the task's organization, where
+  // known.
   viewer: (task: Task) => string | undefined;
   // The name of the organization or space the task is in.
   spaceName: (task: Task) => string;
   botAvatar: (bot: string) => ReactNode;
   when: (at: number) => ReactNode;
-  // What says more of an open task than why it asks for a look, where the
-  // app knows it.
+  // What says more of an open task than why it asks for a look, where
+  // the app knows it.
   state?: (task: Task) => string | undefined;
   current?: string;
   // byPointer is false where the keyboard activated the row.

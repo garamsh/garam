@@ -36,8 +36,8 @@ describe("whose name a task stands under", () => {
     expect(partyOf(task(over), me.id)).toEqual(party);
   });
 
-  // Where who the person is was not read, a name that could be theirs is
-  // left out.
+  // Where who the person is was not read, a name that could be theirs
+  // is left out.
   test("names nobody who could be the person before they are known", () => {
     expect(partyOf(task({}), undefined)).toBeUndefined();
     expect(partyOf(task({ stage: "yours" }), undefined)).toEqual(ann);

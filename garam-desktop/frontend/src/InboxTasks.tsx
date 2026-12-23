@@ -13,6 +13,7 @@ import { beginningOf, TaskReply } from "@garam/design/cowork/task/task-window";
 import { partyOf } from "@garam/design/inbox/party";
 import { TaskList } from "@garam/design/inbox/task-list";
 import { Button } from "@garam/design/ui/button";
+import { ExternalLinkIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { ownBot } from "./ownBot";
@@ -139,7 +140,9 @@ export function TaskRows({
   current,
   open,
   participants,
+  openCowork,
 }: {
+  openCowork?: (space: string, page: string) => void;
   participants: readonly Participant[];
   // narrowed says the list is one organization's.
   tasks: Tasks & { narrowed?: boolean };
@@ -189,6 +192,19 @@ export function TaskRows({
       state={(task) => errands.get(taskKey(task))}
       current={current}
       select={(task, byPointer) => open(taskKey(task), byPointer)}
+      actions={(task) =>
+        openCowork
+          ? [
+              {
+                key: "cowork",
+                label: t("inbox.openInCowork"),
+                icon: ExternalLinkIcon,
+                quick: true,
+                run: () => openCowork(task.org, task.page),
+              },
+            ]
+          : []
+      }
       tasks={list?.tasks.map(taskModel)}
       failed={!!tasks.open.failure}
       notes={

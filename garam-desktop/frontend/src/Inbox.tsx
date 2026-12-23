@@ -1,13 +1,16 @@
-import {
-  InboxGroupHeading,
-  InboxHeading,
-  InboxRule,
-  inboxSegment,
-  inboxSegments,
-} from "@garam/design/components/inbox";
-import { StageIcon } from "@garam/design/cowork/task/stage";
+import { InboxGroupHeading, InboxRule } from "@garam/design/components/inbox";
+import { InboxTabs } from "@garam/design/inbox/heading";
+import { InboxEmpty, NoticeList } from "@garam/design/inbox/notice-list";
+import type { RowAction } from "@garam/design/inbox/row";
 import { Button } from "@garam/design/ui/button";
-import { ChevronRightIcon, ChevronUpIcon, MailIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  ChevronUpIcon,
+  ExternalLinkIcon,
+  MailIcon,
+  MessageCircleIcon,
+} from "lucide-react";
 import { useHeld } from "@garam/design/hooks/use-held";
 import { NEW_MESSAGE, NEW_RECIPIENT } from "./drafts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -748,18 +751,21 @@ function InboxOf({
     setMarkFailure(undefined);
     setTaskSaid(undefined);
   };
-  const openThread = (thread: Thread, pointer: boolean) => {
-    open(`thread:${thread.with}`, pointer);
-    if (!mine) return;
+  const markThread = (thread: Thread) => {
     const unread = thread.mails.filter(
       (one) => one.sender !== OWNER && !one.read,
     );
     if (unread.length === 0) return;
+    setMarkFailure(undefined);
     Promise.all(unread.map((one) => core.markRead(one.id))).then(
       refresh,
       (error) =>
         setMarkFailure(t("inbox.markFailed", { reason: message(error) })),
     );
+  };
+  const openThread = (thread: Thread, pointer: boolean) => {
+    open(`thread:${thread.with}`, pointer);
+    if (mine) markThread(thread);
   };
   // Opens the page at the conversation a comment's notice names, once
   // the page is read: permission is asked at each read (ADR-0379
@@ -780,9 +786,7 @@ function InboxOf({
       },
     );
   };
-  const openNotice = (one: Notice, pointer: boolean) => {
-    open(noticeKey(one), pointer);
-    openConversation(one);
+  const markNotice = (one: Notice) => {
     if (!("cowork" in one) || one.cowork.read || !calls) return;
     answeredInTime(
       calls.readNotice(!!one.cowork.fromServer, one.cowork.id),
@@ -790,6 +794,54 @@ function InboxOf({
       setMarkFailure(t("inbox.markFailed", { reason: message(error) })),
     );
   };
+  const openNotice = (one: Notice, pointer: boolean) => {
+    open(noticeKey(one), pointer);
+    openConversation(one);
+    markNotice(one);
+  };
+  // Opens a page's notice where it was said.
+  const openPage = (one: Notice) => {
+    if (!("cowork" in one) || !openCowork) return;
+    if (one.cowork.thread) openConversation(one);
+    else openCowork(one.cowork.org ?? "", one.cowork.page ?? "");
+  };
+  const chatAction = (bot: string, message: string): RowAction => ({
+    key: "chat",
+    label: t("inbox.chatWith", { name: names(bot) }),
+    icon: MessageCircleIcon,
+    quick: true,
+    run: () => openChat?.(bot, message),
+  });
+  const readAction = (run: () => void): RowAction => ({
+    key: "read",
+    label: t("inbox.markRead"),
+    icon: CheckIcon,
+    quick: true,
+    run,
+  });
+  const noticeActions = (one: Notice): RowAction[] => {
+    if ("answer" in one)
+      return openChat ? [chatAction(one.answer.with, one.answer.last.id)] : [];
+    if (!("cowork" in one)) return [];
+    return [
+      ...(openCowork && one.cowork.page
+        ? [
+            {
+              key: "cowork",
+              label: t("inbox.openInCowork"),
+              icon: ExternalLinkIcon,
+              quick: true,
+              run: () => openPage(one),
+            },
+          ]
+        : []),
+      ...(!one.cowork.read && calls ? [readAction(() => markNotice(one))] : []),
+    ];
+  };
+  const threadActions = (of: Thread): RowAction[] => [
+    ...(mine && of.unread > 0 ? [readAction(() => markThread(of))] : []),
+    ...(mine && openChat && isBot(of.with) ? [chatAction(of.with, "")] : []),
+  ];
   const chooseBox = (id: string) => {
     setBox(id);
     setTab("notifications");
@@ -827,6 +879,11 @@ function InboxOf({
         orgMails.failure)
       : undefined);
   const shown: Tab = mine ? tab : "notifications";
+  const tabOf = (key: Tab, label: string, count: number) => ({
+    key,
+    label,
+    count: count > 0 ? `${count}${partial ? "+" : ""}` : undefined,
+  });
   const noticesRead = !!(
     asks.data &&
     grants.data &&
@@ -846,50 +903,201 @@ function InboxOf({
         threads.length === 0 &&
         (!mine || (noticesRead && notices.length === 0));
 
+  const noticeRow = (one: Notice) => {
+    const shownAs = noticeFrom(one);
+    const at =
+      "ask" in one
+        ? one.ask.askedAt
+        : "grant" in one
+          ? one.grant.askedAt
+          : "held" in one
+            ? one.held.sentAt
+            : "heldTask" in one
+              ? one.heldTask.heldAt
+              : "heldComment" in one
+                ? one.heldComment.heldAt
+                : "orgMail" in one
+                  ? one.orgMail.sentAt
+                  : "cowork" in one
+                    ? one.cowork.at
+                    : one.answer.last.sentAt;
+    return (
+      <Row
+        current={selected === noticeKey(one) && !composing}
+        open={(pointer) => openNotice(one, pointer)}
+        actions={noticeActions(one)}
+        avatar={shownAs.avatar}
+        title={
+          "ask" in one
+            ? one.ask.offer
+              ? t("ask.apply", {
+                  bot: one.ask.offer.bot,
+                  organization: one.ask.offer.organization,
+                  name: one.ask.offer.name,
+                })
+              : firstLine(one.ask.question)
+            : "grant" in one
+              ? grantAsk(one.grant, names, connectorName, t)
+              : "heldTask" in one
+                ? t(
+                    one.heldTask.move === Move.MoveAsk
+                      ? "heldTask.ask"
+                      : "heldTask.assign",
+                    {
+                      bot: names(one.heldTask.bot),
+                      to:
+                        toName(one.heldTask) ??
+                        noName(one.heldTask.organization, one.heldTask.to),
+                    },
+                  )
+                : "heldComment" in one
+                  ? t(
+                      one.heldComment.thread
+                        ? "heldComment.reply"
+                        : "heldComment.new",
+                      {
+                        bot: names(one.heldComment.bot),
+                        to: mentioned(one.heldComment),
+                      },
+                    )
+                  : "held" in one
+                    ? t("held.wants", {
+                        sender: names(one.held.sender),
+                        recipient: names(one.held.recipient),
+                      })
+                    : "orgMail" in one
+                      ? one.orgMail.subject
+                      : "cowork" in one
+                        ? one.cowork.title || t("inbox.untitled")
+                        : firstLine(one.answer.last.body)
+        }
+        sender={shownAs.sender}
+        organization={shownAs.organization}
+        org={
+          "cowork" in one
+            ? one.cowork.org
+            : "orgMail" in one
+              ? one.orgMail.organization
+              : undefined
+        }
+        note={shownAs.note}
+        reason={t(reasonWord(one))}
+        sentAt={at}
+        when={sentWhen(at, new Date(), format)}
+        dot={
+          needsYou(one)
+            ? t("inbox.needs")
+            : "cowork" in one && !one.cowork.read
+              ? t("inbox.unread")
+              : undefined
+        }
+      />
+    );
+  };
+  // Nothing has come at all: the screen is its name and one line.
+  const empty =
+    mine &&
+    !composing &&
+    !only &&
+    !partial &&
+    !readFailure &&
+    !lock.locked &&
+    !taskSaid &&
+    !markFailure &&
+    noticesRead &&
+    notices.length === 0 &&
+    !!mails &&
+    threads.length === 0 &&
+    failedOrgs.length === 0 &&
+    !nextToken &&
+    (!calls ||
+      (!!tasks.open.data &&
+        openTasks.length === 0 &&
+        !tasks.open.data.counts.done &&
+        !tasks.doneOpen));
+
+  // The other boxes of this PC, which the owner may read.
+  const otherBoxes = mine && bots.length > 0 && (
+    <div className="mt-auto border-t">
+      <button
+        type="button"
+        aria-expanded={others}
+        onClick={() => setOthers(!others)}
+        className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-muted-foreground hover:bg-muted/60"
+      >
+        <span className="flex-1">{t("inbox.otherInboxes")}</span>
+        {others ? (
+          <ChevronUpIcon aria-hidden className="size-4" />
+        ) : (
+          <ChevronRightIcon aria-hidden className="size-4" />
+        )}
+      </button>
+      {others && (
+        <ul aria-label={t("inbox.otherInboxes")} className="flex flex-col pb-2">
+          {bots.map((bot) => (
+            <li key={bot.id}>
+              <button
+                type="button"
+                onClick={() => chooseBox(bot.id)}
+                className="flex h-9 w-full items-center gap-2 px-4 text-left text-sm hover:bg-muted/60"
+              >
+                <HubAvatar id={bot.id} size={24} />
+                <span className="min-w-0 flex-1 truncate">
+                  {t("inbox.botsInbox", { name: bot.name })}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
+  if (empty)
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <InboxTabs
+          title={t("inbox.parts")}
+          label={t("inbox.parts")}
+          tabs={[]}
+          shown={shown}
+          show={setTab}
+        />
+        <InboxEmpty line={t("inbox.empty")} />
+        {otherBoxes}
+      </div>
+    );
+
   return (
     <div className="flex min-h-0 flex-1">
       <InColumn pane="flex w-80 shrink-0 flex-col overflow-y-auto border-r min-[1100px]:w-105">
         <div className="flex min-h-full flex-col px-2">
-          <InboxHeading title={t("inbox.parts")}>
-            {mine && (
-              <div
-                role="tablist"
-                aria-label={t("inbox.parts")}
-                className={inboxSegments}
-              >
-                {(
-                  [
+          <InboxTabs
+            title={t("inbox.parts")}
+            label={t("inbox.parts")}
+            shown={shown}
+            show={setTab}
+            tabs={
+              mine
+                ? [
                     ...(calls
                       ? [
-                          [
+                          tabOf(
                             "tasks",
-                            "inbox.tasks",
+                            t("inbox.tasks"),
                             tasks.open.data?.counts.yours ?? 0,
-                          ] as const,
+                          ),
                         ]
                       : []),
-                    [
+                    tabOf(
                       "notifications",
-                      "inbox.notifications",
+                      t("inbox.notifications"),
                       waiting + unreadThreads + unreadPages,
-                    ] as const,
-                  ] as const
-                ).map(([id, word, count]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    aria-selected={shown === id}
-                    onClick={() => setTab(id)}
-                    className={inboxSegment}
-                  >
-                    {t(word)}
-                    {count > 0 && <span>{partial ? `${count}+` : count}</span>}
-                  </button>
-                ))}
-              </div>
-            )}
-          </InboxHeading>
+                    ),
+                  ]
+                : []
+            }
+          />
           <div className="flex flex-col gap-2 px-3 empty:hidden">
             {!mine && (
               <div className="flex items-center gap-2 rounded-lg bg-muted px-2 py-1.5 text-xs">
@@ -944,152 +1152,52 @@ function InboxOf({
               current={composing ? undefined : selected}
               open={open}
               participants={participants ?? []}
+              openCowork={openCowork}
             />
           ) : (
             <>
               {mine && (
-                <ul
-                  aria-label={t("inbox.notifications")}
-                  className="flex flex-col"
-                >
-                  {!readFailure && !noticesRead && (
-                    <li className="px-2">
-                      <RowsLoading />
-                    </li>
-                  )}
-                  {noticesRead && listed.length === 0 && (
-                    <li className="px-3 py-2 text-sm text-muted-foreground">
-                      {t("inbox.noNotifications")}
-                    </li>
-                  )}
-                  {listed.map((one, index) => {
-                    const first = index === 0 || needsYou(listed[index - 1]);
-                    const head = needsYou(one)
-                      ? index === 0 && t("inbox.needs")
-                      : first && t("inbox.earlier");
-                    const shownAs = noticeFrom(one);
-                    const at =
-                      "ask" in one
-                        ? one.ask.askedAt
-                        : "grant" in one
-                          ? one.grant.askedAt
-                          : "held" in one
-                            ? one.held.sentAt
-                            : "heldTask" in one
-                              ? one.heldTask.heldAt
-                              : "heldComment" in one
-                                ? one.heldComment.heldAt
-                                : "orgMail" in one
-                                  ? one.orgMail.sentAt
-                                  : "cowork" in one
-                                    ? one.cowork.at
-                                    : one.answer.last.sentAt;
-                    return (
-                      <li key={noticeKey(one)}>
-                        {head && (
-                          <>
-                            {index > 0 && <InboxRule />}
-                            <InboxGroupHeading
-                              icon={
-                                needsYou(one) && <StageIcon stage="yours" />
-                              }
-                              label={head}
-                              yours={needsYou(one)}
-                            />
-                          </>
-                        )}
-                        <Row
-                          current={selected === noticeKey(one) && !composing}
-                          open={(pointer) => openNotice(one, pointer)}
-                          avatar={shownAs.avatar}
-                          title={
-                            "ask" in one
-                              ? one.ask.offer
-                                ? t("ask.apply", {
-                                    bot: one.ask.offer.bot,
-                                    organization: one.ask.offer.organization,
-                                    name: one.ask.offer.name,
-                                  })
-                                : firstLine(one.ask.question)
-                              : "grant" in one
-                                ? grantAsk(one.grant, names, connectorName, t)
-                                : "heldTask" in one
-                                  ? t(
-                                      one.heldTask.move === Move.MoveAsk
-                                        ? "heldTask.ask"
-                                        : "heldTask.assign",
-                                      {
-                                        bot: names(one.heldTask.bot),
-                                        to:
-                                          toName(one.heldTask) ??
-                                          noName(
-                                            one.heldTask.organization,
-                                            one.heldTask.to,
-                                          ),
-                                      },
-                                    )
-                                  : "heldComment" in one
-                                    ? t(
-                                        one.heldComment.thread
-                                          ? "heldComment.reply"
-                                          : "heldComment.new",
-                                        {
-                                          bot: names(one.heldComment.bot),
-                                          to: mentioned(one.heldComment),
-                                        },
-                                      )
-                                    : "held" in one
-                                      ? t("held.wants", {
-                                          sender: names(one.held.sender),
-                                          recipient: names(one.held.recipient),
-                                        })
-                                      : "orgMail" in one
-                                        ? one.orgMail.subject
-                                        : "cowork" in one
-                                          ? one.cowork.title ||
-                                            t("inbox.untitled")
-                                          : firstLine(one.answer.last.body)
-                          }
-                          sender={shownAs.sender}
-                          organization={shownAs.organization}
-                          org={
-                            "cowork" in one
-                              ? one.cowork.org
-                              : "orgMail" in one
-                                ? one.orgMail.organization
-                                : undefined
-                          }
-                          note={shownAs.note}
-                          reason={t(reasonWord(one))}
-                          sentAt={at}
-                          when={sentWhen(at, new Date(), format)}
-                          dot={
-                            needsYou(one)
-                              ? t("inbox.needs")
-                              : "cowork" in one && !one.cowork.read
-                                ? t("inbox.unread")
-                                : undefined
-                          }
-                        />
-                      </li>
-                    );
-                  })}
-                  {olderFailure && (
-                    <li
-                      role="alert"
-                      className="px-4 py-2 text-sm text-destructive"
-                    >
-                      {olderFailure}
-                    </li>
-                  )}
-                  {nextToken && (
-                    <li className="px-4 py-2">
-                      <Button variant="outline" size="sm" onClick={showOlder}>
-                        {t("inbox.orgMailOlder")}
-                      </Button>
-                    </li>
-                  )}
-                </ul>
+                <NoticeList
+                  label={t("inbox.notifications")}
+                  loading={!readFailure && <RowsLoading />}
+                  empty={t("inbox.noNotifications")}
+                  headings={{
+                    needsYou: t("inbox.needs"),
+                    earlier: t("inbox.earlier"),
+                  }}
+                  rows={
+                    noticesRead
+                      ? listed.map((one) => ({
+                          key: noticeKey(one),
+                          needsYou: needsYou(one),
+                          row: noticeRow(one),
+                        }))
+                      : undefined
+                  }
+                  more={
+                    <>
+                      {olderFailure && (
+                        <li
+                          role="alert"
+                          className="px-4 py-2 text-sm text-destructive"
+                        >
+                          {olderFailure}
+                        </li>
+                      )}
+                      {nextToken && (
+                        <li className="px-4 py-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={showOlder}
+                          >
+                            {t("inbox.orgMailOlder")}
+                          </Button>
+                        </li>
+                      )}
+                    </>
+                  }
+                />
               )}
               {mine && !only && (
                 <>
@@ -1097,98 +1205,65 @@ function InboxOf({
                   <InboxGroupHeading label={t("inbox.messages")} />
                 </>
               )}
-              <ul
-                aria-label={t("inbox.messages")}
-                hidden={!!only}
-                className={only ? "hidden" : "flex flex-col"}
-              >
-                {!mails && !failure && (
-                  <li className="px-2">
-                    <RowsLoading />
-                  </li>
-                )}
-                {mails && threads.length === 0 && (
-                  <li className="px-4 py-2 text-sm text-muted-foreground">
-                    {t("inbox.noMessages")}
-                  </li>
-                )}
-                {threads.map((one) => {
-                  const last = one.mails[one.mails.length - 1];
-                  const received = [...one.mails]
-                    .reverse()
-                    .find((mail) => mail.sender !== box);
-                  const who = from(one.with, last.id, received?.standing);
-                  return (
-                    <li key={one.with}>
-                      <Row
-                        current={
-                          selected === `thread:${one.with}` && !composing
-                        }
-                        open={(pointer) => openThread(one, pointer)}
-                        avatar={
-                          <Avatar
-                            id={one.with}
-                            bot={isBot(one.with)}
-                            name={who.sender ?? who.organization ?? "?"}
-                          />
-                        }
-                        // One from outside or from a sender the server
-                        // could not tell opens before it is read.
-                        title={
-                          folded(last.standing)
-                            ? t("inbox.showMessage")
-                            : firstLine(last.body)
-                        }
-                        {...who}
-                        standing={received?.standing}
-                        sentAt={last.sentAt}
-                        when={sentWhen(last.sentAt, new Date(), format)}
-                        dot={one.unread > 0 ? t("inbox.unread") : undefined}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
+              {!only && (
+                <NoticeList
+                  label={t("inbox.messages")}
+                  loading={!failure && <RowsLoading />}
+                  empty={t("inbox.noMessages")}
+                  rows={
+                    mails
+                      ? threads.map((one) => {
+                          const last = one.mails[one.mails.length - 1];
+                          const received = [...one.mails]
+                            .reverse()
+                            .find((mail) => mail.sender !== box);
+                          const who = from(
+                            one.with,
+                            last.id,
+                            received?.standing,
+                          );
+                          return {
+                            key: one.with,
+                            row: (
+                              <Row
+                                current={
+                                  selected === `thread:${one.with}` &&
+                                  !composing
+                                }
+                                open={(pointer) => openThread(one, pointer)}
+                                actions={threadActions(one)}
+                                avatar={
+                                  <Avatar
+                                    id={one.with}
+                                    bot={isBot(one.with)}
+                                    name={who.sender ?? who.organization ?? "?"}
+                                  />
+                                }
+                                // One from outside or from a sender the server
+                                // could not tell opens before it is read.
+                                title={
+                                  folded(last.standing)
+                                    ? t("inbox.showMessage")
+                                    : firstLine(last.body)
+                                }
+                                {...who}
+                                standing={received?.standing}
+                                sentAt={last.sentAt}
+                                when={sentWhen(last.sentAt, new Date(), format)}
+                                dot={
+                                  one.unread > 0 ? t("inbox.unread") : undefined
+                                }
+                              />
+                            ),
+                          };
+                        })
+                      : undefined
+                  }
+                />
+              )}
             </>
           )}
-          {mine && bots.length > 0 && (
-            <div className="mt-auto border-t">
-              <button
-                type="button"
-                aria-expanded={others}
-                onClick={() => setOthers(!others)}
-                className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-muted-foreground hover:bg-muted/60"
-              >
-                <span className="flex-1">{t("inbox.otherInboxes")}</span>
-                {others ? (
-                  <ChevronUpIcon aria-hidden className="size-4" />
-                ) : (
-                  <ChevronRightIcon aria-hidden className="size-4" />
-                )}
-              </button>
-              {others && (
-                <ul
-                  aria-label={t("inbox.otherInboxes")}
-                  className="flex flex-col pb-2"
-                >
-                  {bots.map((bot) => (
-                    <li key={bot.id}>
-                      <button
-                        type="button"
-                        onClick={() => chooseBox(bot.id)}
-                        className="flex h-9 w-full items-center gap-2 px-4 text-left text-sm hover:bg-muted/60"
-                      >
-                        <HubAvatar id={bot.id} size={24} />
-                        <span className="min-w-0 flex-1 truncate">
-                          {t("inbox.botsInbox", { name: bot.name })}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
+          {otherBoxes}
         </div>
       </InColumn>
       <section

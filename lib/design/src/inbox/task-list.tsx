@@ -5,8 +5,6 @@ import {
   InboxDoneLabel,
   InboxGroupHeading,
   InboxInitial,
-  inboxRow,
-  InboxRowBody,
   InboxRule,
   OrgBadge,
 } from "../components/inbox";
@@ -16,6 +14,7 @@ import type { AnsweredLook } from "../lib/bot-look";
 import { orgColor } from "../lib/org-color";
 import { Button } from "../ui/button";
 import { partyOf } from "./party";
+import { InboxListRow, type RowAction } from "./row";
 import type { Word } from "./words";
 
 // What the list takes of the app for each row.
@@ -36,6 +35,8 @@ interface RowGiven {
   current?: string;
   // byPointer is false where the keyboard activated the row.
   select: (task: Task, byPointer: boolean) => void;
+  // What a row's menu offers; a row with none has no menu.
+  actions?: (task: Task) => readonly RowAction[];
 }
 
 /**
@@ -193,6 +194,7 @@ function TaskRow({
   when,
   current,
   select,
+  actions,
 }: RowGiven & { task: Task; at?: number; reason?: string }) {
   const person = viewer(task);
   const who = partyOf(task, person);
@@ -206,33 +208,30 @@ function TaskRow({
   const space = spaceName(task);
   return (
     <li>
-      <button
-        type="button"
-        data-task={keyOf(task)}
-        aria-current={current === keyOf(task) ? "true" : undefined}
-        onClick={(event) => select(task, event.detail > 0)}
-        className={inboxRow}
-      >
-        <InboxRowBody
-          avatar={
-            who?.bot ? (
-              botAvatar(who.id, who.look)
-            ) : (
-              <InboxInitial name={name ?? space} />
-            )
-          }
-          title={task.title || t("tasks.untitled")}
-          time={at !== undefined && when(at)}
-          sender={self ? undefined : name}
-          organization={space}
-          affiliation={
-            task.org && space !== name ? (
-              <OrgBadge name={space} tint={orgColor(task.org)} />
-            ) : undefined
-          }
-          reason={reason}
-        />
-      </button>
+      <InboxListRow
+        id={keyOf(task)}
+        current={current === keyOf(task)}
+        open={(byPointer) => select(task, byPointer)}
+        actions={actions?.(task)}
+        more={t("tasks.more.row")}
+        avatar={
+          who?.bot ? (
+            botAvatar(who.id, who.look)
+          ) : (
+            <InboxInitial name={name ?? space} />
+          )
+        }
+        title={task.title || t("tasks.untitled")}
+        time={at !== undefined && when(at)}
+        sender={self ? undefined : name}
+        organization={space}
+        affiliation={
+          task.org && space !== name ? (
+            <OrgBadge name={space} tint={orgColor(task.org)} />
+          ) : undefined
+        }
+        reason={reason}
+      />
     </li>
   );
 }

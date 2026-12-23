@@ -1,14 +1,11 @@
 import type { AnsweredLook } from "@garam/design/lib/bot-look";
-import {
-  InboxInitial,
-  inboxRow,
-  InboxRowBody,
-  OrgBadge,
-} from "@garam/design/components/inbox";
+import { InboxInitial, OrgBadge } from "@garam/design/components/inbox";
+import { InboxListRow, type RowAction } from "@garam/design/inbox/row";
 import { orgColor } from "@garam/design/lib/org-color";
 
 import { HubAvatar } from "./HubAvatar";
 import type { Standing } from "./hub";
+import { useT } from "./i18n";
 import { Affiliation, folded, StandingMark } from "./InboxThread";
 
 // One row of the column: what it says and when; under that who sent it,
@@ -17,6 +14,7 @@ import { Affiliation, folded, StandingMark } from "./InboxThread";
 export function Row({
   current,
   open,
+  actions,
   avatar,
   title,
   sender,
@@ -32,6 +30,7 @@ export function Row({
   current: boolean;
   // byPointer is false where the keyboard activated the row.
   open: (byPointer: boolean) => void;
+  actions?: readonly RowAction[];
   avatar: React.ReactNode;
   title: string;
   sender?: string;
@@ -46,41 +45,30 @@ export function Row({
   when?: string;
   dot?: string;
 }) {
+  const t = useT();
   return (
-    <button
-      type="button"
-      onClick={(event) => open(event.detail > 0)}
-      aria-current={current || undefined}
-      className={inboxRow}
-    >
-      <InboxRowBody
-        avatar={avatar}
-        title={title}
-        unread={!!dot}
-        titleMark={
-          dot && (
-            <span
-              role="img"
-              aria-label={dot}
-              className="size-2 shrink-0 rounded-full bg-primary"
-            />
-          )
-        }
-        time={sentAt && <time dateTime={sentAt}>{when}</time>}
-        sender={sender}
-        organization={organization}
-        affiliation={
-          folded(standing) ? (
-            <StandingMark standing={standing} />
-          ) : !organization && note ? (
-            <Affiliation note={note} />
-          ) : org && organization && organization !== sender ? (
-            <OrgBadge name={organization} tint={orgColor(org)} />
-          ) : undefined
-        }
-        reason={reason}
-      />
-    </button>
+    <InboxListRow
+      current={current}
+      open={open}
+      actions={actions}
+      more={t("inbox.more.row")}
+      avatar={avatar}
+      title={title}
+      mark={dot}
+      time={sentAt && <time dateTime={sentAt}>{when}</time>}
+      sender={sender}
+      organization={organization}
+      affiliation={
+        folded(standing) ? (
+          <StandingMark standing={standing} />
+        ) : !organization && note ? (
+          <Affiliation note={note} />
+        ) : org && organization && organization !== sender ? (
+          <OrgBadge name={organization} tint={orgColor(org)} />
+        ) : undefined
+      }
+      reason={reason}
+    />
   );
 }
 

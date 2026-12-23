@@ -259,6 +259,25 @@ test("keeps done tasks folded, then shows what was answered and reopens one", as
   );
 });
 
+test("stops waiting for the done tasks once they cannot be read", async () => {
+  show({
+    inbox: async () => ({
+      tasks: [],
+      counts: { ...counts, yours: 0, done: 1 },
+      orgsUnread: false,
+    }),
+    done: async () => {
+      throw new Error("locked");
+    },
+  });
+  await screen.findByText("No tasks for you.");
+
+  fireEvent.click(screen.getByRole("button", { name: /^Done/ }));
+
+  await screen.findByRole("alert");
+  expect(screen.queryByText("Reading")).toBeNull();
+});
+
 test("marks a task done where it may be, and reads it again where it has moved since", async () => {
   const open = task({ questions: 0, moves: ["finish"] as never });
   const inbox = vi.fn(async () => ({

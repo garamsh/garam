@@ -257,6 +257,9 @@ func (p *Provider) ownMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error
 	s.binds = append(s.binds, "--bind", l.home, homePath)
 	if login != "" {
 		s.loginHosts = profile.Hosts
+		if spec.Labels[LabelConfined] != "" {
+			s.loginHosts = profile.WorkHosts
+		}
 	}
 	if profile.Login == "" {
 		return nil

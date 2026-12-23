@@ -129,6 +129,9 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 		if c.bot.Harness != "claude-code" {
 			spec.Labels[labelHarness] = c.bot.Harness
 		}
+		if c.bot.Confined {
+			spec.Labels[hostworkspace.LabelConfined] = "true"
+		}
 		account, err := s.loginAccount(c, t)
 		if err != nil {
 			return err

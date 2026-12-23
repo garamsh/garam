@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -368,5 +369,21 @@ func TestAccessServer_ABotOfAContainerWaitsForNoLoginOfThePlace(t *testing.T) {
 			answer = send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
 			assert.Equal(t, http.StatusServiceUnavailable, answer.Code, "%s", answer.Body)
 		})
+	}
+}
+
+func TestAccessServer_NamesTheWorkspaceOfAConfinedBot(t *testing.T) {
+	for _, confined := range []bool{true, false} {
+		s, place, _, svc := socketAccess(t, v1alpha1.PlacePC, "")
+		_, _, err := svc.PutObject(v1alpha1.KindBot, "ada", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"ada"},`+
+			`"spec":{"persona":{"role":"Helper"},"agent":{"harness":"claude-code","confined":`+strconv.FormatBool(confined)+`},`+
+			`"permissions":{"egress":[{"host":"api.anthropic.com"}]},"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`), Precondition{})
+		require.NoError(t, err)
+		acquired(t, s, place, newKey(t))
+		all, err := s.providers["container"].Provider.List(t.Context())
+		require.NoError(t, err)
+		require.Len(t, all, 1)
+		_, named := all[0].Spec.Labels[hostworkspace.LabelConfined]
+		assert.Equal(t, confined, named)
 	}
 }

@@ -41,6 +41,9 @@ type Profile struct {
 	// them, on port 443, whatever the spec's rules say, and tunnels them unopened, so a
 	// subscription's traffic is never read or changed (bot ADR 0099 decision 5).
 	Hosts []string
+	// WorkHosts are those of Hosts the engine needs to answer and to renew its login, which are all a
+	// confined workspace reaches (LabelConfined). Empty, a confined workspace reaches none of Hosts.
+	WorkHosts []string
 	// Account is how the engine shares one login folder among workspaces that each have an engine
 	// folder of their own (bot ADR 0109). Nil, the engine keeps its login among its conversations or
 	// where no sandbox shows it, and has no such folder.
@@ -101,6 +104,8 @@ var Profiles = map[string]Profile{
 		},
 		Cleared: []string{"remote-settings.json", "scheduled_tasks.json"},
 		Hosts:   []string{"api.anthropic.com", "claude.ai", "platform.claude.com"},
+		// It signs in at claude.ai, and works and renews its login at the other two.
+		WorkHosts: []string{"api.anthropic.com", "platform.claude.com"},
 		Account: &AccountLogin{
 			Folder: "login",
 			File:   ".credentials.json",

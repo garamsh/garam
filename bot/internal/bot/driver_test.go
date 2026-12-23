@@ -1300,3 +1300,47 @@ func TestDriver_RejectsAMessageWhoseIdentifierIsNoSafeWorktreeNameWithoutGivingI
 	}
 	assert.FileExists(t, filepath.Join(inbox, ".a..b.rejected"))
 }
+
+func confinedDriver(t *testing.T, p *adapterPlace, messages ...string) *bot.Driver {
+	t.Helper()
+	inbox := t.TempDir()
+	for _, id := range messages {
+		writeFile(t, filepath.Join(inbox, id), "work")
+	}
+	waits := &sleeps{}
+	logger := slog.New(slog.NewTextHandler(&logs{}, nil))
+	b := driverBot(agentfake.Harness)
+	b.Spec.Agent.Confined = true
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: b, Place: p, Sleep: waits.sleep, Logger: logger,
+		Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, driver)
+	return driver
+}
+
+func TestDriver_AConfinedBotsTasksAreTurnsOfOneConversationInAConfinedSession(t *testing.T) {
+	p := startAdapter(t)
+	driver := confinedDriver(t, p, "task-1", "task-2")
+
+	require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 5*time.Second, time.Millisecond)
+	session, _ := p.session()
+	assert.True(t, session.Spec.Confined)
+	given := p.tasksGiven()
+	require.Len(t, given, 2)
+	assert.NotEmpty(t, given[0].Conversation)
+	assert.Equal(t, given[0].Conversation, given[1].Conversation)
+}
+
+func TestDriver_OpensNoSessionOfAConfinedBotAtAnAdapterThatConfinesNone(t *testing.T) {
+	p := startAdapter(t)
+	release := "0.14.0"
+	p.release.Store(&release)
+	driver := confinedDriver(t, p, "task-1")
+
+	require.Eventually(t, func() bool { return driver.Status().Reason == bot.ReasonAdapterUnavailable }, 5*time.Second, time.Millisecond)
+	_, opened := p.session()
+	assert.False(t, opened)
+	assert.Empty(t, p.tasksGiven())
+}

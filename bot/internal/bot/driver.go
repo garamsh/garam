@@ -314,6 +314,12 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 		d.setReason(ReasonAdapterUnavailable)
 		return fmt.Errorf("the adapter of release %q writes no harness configuration, added in 0.9.0", info.SpecRelease)
 	}
+	// An adapter before 0.15.0 refuses the member (WIRE-1), and a confined Bot runs in no session that is
+	// not (CONF-1).
+	if d.cfg.Bot.Spec.Agent.Confined && !releaseAtLeast(info.SpecRelease, 0, 15) {
+		d.setReason(ReasonAdapterUnavailable)
+		return fmt.Errorf("the adapter of release %q confines no harness, added in 0.15.0", info.SpecRelease)
+	}
 	d.release = info.SpecRelease
 	space, ready := d.cfg.Place.Session()
 	if !ready {
@@ -377,6 +383,7 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 		// The Bot's home holds its whole definition, as its declaration states it, and the session
 		// carries no instructions of its own (HOME-1, ADR 0059 decision 4, ADR 0074).
 		spec.Home = home(bot.Spec.Persona)
+		spec.Confined = bot.Spec.Agent.Confined
 		spec.Instructions = ""
 	} else if soul := bot.Spec.Persona.Soul; soul != "" {
 		// An earlier adapter has no home to write the SOUL into, so its instructions begin with it
@@ -702,6 +709,10 @@ func (d *Driver) askAgain(ctx context.Context) (bool, error) {
 	}
 }
 
+// confinedConversation is the one conversation of a confined Bot's tasks. The Bot's workspace is its own,
+// so the name tells nothing apart there and is no secret.
+const confinedConversation = "confined-conversation"
+
 // taskRun is the adapter's identifier of the attempt-th run again of the message id's task, of at most
 // 128 characters like any task's.
 func taskRun(id string, attempt int) string {
@@ -743,10 +754,13 @@ func filesNote(files []hosting.MessageFile) string {
 // rejects the message likewise, rather than run the task on another model.
 func (d *Driver) give(ctx context.Context) error {
 	task := agent.TaskRequest{ID: d.run, Input: d.current.Content.input()}
-	// Only a chat turn is of a conversation. An adapter before 0.13.0 refuses the member (WIRE-1), so its
+	// Only a chat turn, and every task of a confined Bot (CONF-1), is of a conversation. An adapter before 0.13.0 refuses the member (WIRE-1), so its
 	// turns are each a conversation of their own, as they were.
 	if turn, ok := d.current.Content.(Chat); ok && releaseAtLeast(d.release, 0, 13) {
 		task.Conversation = turn.Conversation
+	}
+	if d.cfg.Bot.Spec.Agent.Confined {
+		task.Conversation = confinedConversation
 	}
 	if releaseAtLeast(d.release, 0, 9) {
 		// Under a home the identifier is also the task's worktree and branch (HOME-3), so one that

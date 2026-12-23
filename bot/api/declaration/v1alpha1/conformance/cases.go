@@ -280,6 +280,13 @@ func Cases() []Case {
 		{Requirement: "ACCT-2", Name: "a Bot allowing paid keys is admitted", Admit: true, Manifest: agent("paidKeys: true")},
 		{Requirement: "ACCT-2", Name: "paidKeys that is no boolean is refused", Manifest: agent("paidKeys: \"yes\"")},
 
+		{Requirement: "CONF-1", Name: "a confined Bot that names its hosts is admitted", Admit: true,
+			Manifest: agent("confined: true") + "  permissions: {egress: [{host: api.anthropic.com}]}\n"},
+		{Requirement: "CONF-1", Name: "a confined Bot that names no host is refused", Manifest: agent("confined: true")},
+		{Requirement: "CONF-1", Name: "a confined Bot whose permissions name no host is refused",
+			Manifest: agent("confined: true") + "  permissions: {egress: []}\n"},
+		{Requirement: "CONF-1", Name: "a Bot that is not confined and names no host is admitted", Admit: true, Manifest: agent("confined: false")},
+
 		{Requirement: "START-1", Name: "a Bot naming a workspace start is admitted", Admit: true, Manifest: bot("  workspaceStart: \"2026-12-15T01:02:03Z\"\n")},
 		{Requirement: "START-1", Name: "a workspace start that is no time is refused", Manifest: bot("  workspaceStart: soon\n")},
 

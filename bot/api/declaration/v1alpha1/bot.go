@@ -14,7 +14,7 @@ import (
 // +kubebuilder:printcolumn:name="Placement",type=string,JSONPath=`.spec.placement`
 // +kubebuilder:printcolumn:name="Running",type=string,JSONPath=`.status.conditions[?(@.type=="Running")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.16.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.17.0"
 type Bot struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -27,6 +27,7 @@ type Bot struct {
 // BotSpec is the declared state of a Bot.
 //
 // +kubebuilder:validation:XValidation:rule="!has(self.pool) || !has(self.placement) || self.placement != 'Dedicated'",message="a Dedicated bot names no pool"
+// +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || (has(self.permissions) && has(self.permissions.egress) && self.permissions.egress.size() > 0)",message="a confined bot names the hosts it reaches"
 type BotSpec struct {
 	Persona Persona `json:"persona"`
 	Agent   Agent   `json:"agent"`
@@ -175,6 +176,12 @@ type Agent struct {
 	// release 0.8.0.
 	// +optional
 	PaidKeys bool `json:"paidKeys,omitempty"`
+
+	// Confined has the harness work with its tool servers and its skills alone: no built-in tool that
+	// runs a program, touches a file or reaches the web, no hook or command of a skill, and no memory.
+	// The bot's tasks are the turns of one conversation (CONF-1, bot ADR 0115). Added in release 0.17.0.
+	// +optional
+	Confined bool `json:"confined,omitempty"`
 }
 
 // WorkspaceAttachment attaches one workspace to the bot, either an existing Workspace by reference

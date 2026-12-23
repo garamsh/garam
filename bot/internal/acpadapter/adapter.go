@@ -96,6 +96,9 @@ func (h *harness) Info() v1alpha1.Info {
 // configuration folder and the agent runs through the gateway, as the user's login has the user's own,
 // and each lies under a root of the profile's harness.
 func (h *harness) Check(spec v1alpha1.SessionSpec) error {
+	if spec.Confined {
+		return fmt.Errorf("confined: the harness %s is not known to work with its tool servers alone", h.cfg.Profile.Harness)
+	}
 	if err := spec.Home.CheckConfig(h.cfg.Profile.Harness); err != nil && h.cfg.Profile.ConfigDir != nil && !spec.Model.UserLogin {
 		return err
 	}

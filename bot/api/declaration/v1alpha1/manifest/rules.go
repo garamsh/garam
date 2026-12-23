@@ -58,6 +58,15 @@ var rules = map[string]func(self any) bool{
 
 		return !pool || placement != "Dedicated"
 	},
+	"!has(self.agent.confined) || !self.agent.confined || (has(self.permissions) && has(self.permissions.egress) && self.permissions.egress.size() > 0)": func(self any) bool {
+		object, _ := self.(map[string]any)
+		agent, _ := object["agent"].(map[string]any)
+		confined, _ := agent["confined"].(bool)
+		permissions, _ := object["permissions"].(map[string]any)
+		egress, _ := permissions["egress"].([]any)
+
+		return !confined || len(egress) > 0
+	},
 	"quantity(string(self.cpu)).isGreaterThan(quantity('0')) && quantity(string(self.memory)).isGreaterThan(quantity('0')) && quantity(string(self.disk)).isGreaterThan(quantity('0'))": func(self any) bool {
 		object, _ := self.(map[string]any)
 		for _, name := range []string{"cpu", "memory", "disk"} {

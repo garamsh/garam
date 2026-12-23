@@ -420,8 +420,10 @@ func TestAssign_RunsAPartForEachAssignedBotAndRestartsOnlyAChangedOne(t *testing
 	require.NoError(t, json.Unmarshal(mira.Bot, &reordered))
 	rewritten, err := json.Marshal(reordered)
 	require.NoError(t, err)
-	assign(hosting.AssignedBot{Bot: rewritten, Drain: true})
-	assert.Same(t, first, slotOf("mira"), "ASSIGN-3: a change of drain alone restarts no part")
+	woken := reports.member("mira").wake.next()
+	assign(hosting.AssignedBot{Bot: rewritten, Drain: true, Wake: 1})
+	assert.Same(t, first, slotOf("mira"), "ASSIGN-3: a change of drain and wake alone restarts no part")
+	assert.True(t, closed(woken), "ASSIGN-4")
 	assert.True(t, drainSet(reports.member("mira").drain), "DRAIN-1")
 	assert.Nil(t, slotOf("noor"), "ASSIGN-3: a Bot that left")
 	assign(mira)
@@ -600,5 +602,14 @@ func TestMessageFiles_AsksTheServerToPutTheMessagesFilesAndReadsWhereTheyAre(t *
 		answer(http.StatusOK, body)
 		_, err = source.Files(t.Context(), "task-1")
 		assert.Error(t, err, label)
+	}
+}
+
+func closed(c <-chan struct{}) bool {
+	select {
+	case <-c:
+		return true
+	default:
+		return false
 	}
 }

@@ -191,6 +191,9 @@ type Service interface {
 	// EngineAccount chooses the engine account the Bot's workspace is seeded from, and answers
 	// ErrAuthExhausted where none is usable (bot ADR 0070).
 	EngineAccount(name string) (EngineAccount, error)
+	// WorkspaceAsked records that the Bot's workspace is asked for anew, so what it was last refused for
+	// is no longer why it waits.
+	WorkspaceAsked(name string)
 	// LeaveEngineAccount records that the Bot runs on no engine account but on a model key, so that a
 	// refusal its task meets is no account's.
 	LeaveEngineAccount(name string)
@@ -279,6 +282,10 @@ type service struct {
 	ranOn map[string]taskAccount
 	// held are the Bots that were refused an account when their workspaces were last asked for.
 	held map[string]bool
+	// loginWaiters are the Bots whose workspaces were last refused because of a login, and wakes how
+	// often each Bot's came back (interface 9's ASSIGN-4).
+	loginWaiters map[string]bool
+	wakes        map[string]int64
 	// switchers are the providers whose running workspaces move to the next account.
 	switchers []AccountSwitcher
 	// moves brought the place to its login folders, and modelKeys is the folder of the egress gateway
@@ -354,6 +361,8 @@ func NewService(opts Options) (Service, error) {
 		using:         map[string]string{},
 		ranOn:         map[string]taskAccount{},
 		held:          map[string]bool{},
+		loginWaiters:  map[string]bool{},
+		wakes:         map[string]int64{},
 		workspaces:    map[string]v1alpha1.Workspace{},
 		botUIDs:       map[string]string{},
 		egress:        map[string]egressEntry{},

@@ -29,7 +29,7 @@ import {
   type RoomMember,
   type RoomMessage,
   TRASH,
-} from "./cowork";
+} from "./coworkCore";
 import { useFormat, useT } from "./i18n";
 import { Markdown } from "./Markdown";
 import { message } from "./message";

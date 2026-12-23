@@ -9,7 +9,7 @@ import { Button } from "@garam/design/ui/button";
 import { useState } from "react";
 
 import type { UnreadComments } from "./comments";
-import type { CoworkSpace } from "./cowork";
+import type { CoworkSpace } from "./coworkCore";
 import { useT } from "./i18n";
 import { en, type Word } from "./messages.en";
 import { codeOf, message } from "./message";

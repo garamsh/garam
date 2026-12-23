@@ -22,7 +22,7 @@ import {
   needsSignIn,
   type SigningIn,
   useAccounts,
-} from "./signIns";
+} from "./accounts";
 
 // How often a sign-in the daemon is still working on is read again.
 const FOLLOW_EVERY = 2_000;

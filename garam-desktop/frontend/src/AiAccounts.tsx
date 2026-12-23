@@ -35,7 +35,7 @@ import {
   type ShownAccount,
   type UsageLimit,
   useAccounts,
-} from "./signIns";
+} from "./accounts";
 import { SIGN_IN, SignInButton, SignInStep } from "./SignIns";
 
 // The codes of a daemon this account cannot use at all.

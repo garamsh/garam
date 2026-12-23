@@ -11,7 +11,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Members } from "./Members";
 import type { Member } from "./organization";
-import type { Team, TeamBot } from "./teams";
+import type { Team, TeamBot } from "./teamCore";
 
 afterEach(() => {
   cleanup();

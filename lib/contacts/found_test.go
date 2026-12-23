@@ -28,6 +28,20 @@ type made struct {
 
 func pick(r *rand.Rand, of []string) string { return of[r.Intn(len(of))] }
 
+// in is a team of an entry, named by itself.
+func in(product string) []contacts.Team {
+	return []contacts.Team{{ID: product, Name: product}}
+}
+
+// everyTeam are the teams of an asker from whom none is kept.
+var everyTeam = func() map[string]bool {
+	teams := map[string]bool{}
+	for _, product := range products {
+		teams[product] = true
+	}
+	return teams
+}()
+
 // organization makes size entries from one seed: a bot, a team and a
 // person for each duty and then others that do none of them. bilingual
 // writes the introduction of a duty in both languages, where otherwise
@@ -46,7 +60,7 @@ func organization(bilingual bool) made {
 		}
 		for k, word := range []string{"봇", "팀", "담당"} {
 			add(contacts.Entry{
-				Name: fmt.Sprintf("%s-%02d", word, i), About: about, Teams: []string{pick(r, products)},
+				Name: fmt.Sprintf("%s-%02d", word, i), About: about, Teams: in(pick(r, products)),
 				Team: k == 1, ByOrganization: k < 2,
 			})
 			m.duty[m.entries[len(m.entries)-1].ID] = i
@@ -61,7 +75,7 @@ func organization(bilingual bool) made {
 // other makes an entry that has none of the duties.
 func other(r *rand.Rand, n int) contacts.Entry {
 	product := pick(r, products)
-	e := contacts.Entry{ID: fmt.Sprintf("%05d", n), Teams: []string{product}}
+	e := contacts.Entry{ID: fmt.Sprintf("%05d", n), Teams: in(product)}
 	if r.Intn(5) < 3 {
 		e.About = product + " " + pick(r, fillKo) + pick(r, []string{
 			" 담당", " 업무를 맡습니다. 필요하면 연락하세요.", " 요청을 처리합니다.", " 문의에 답합니다.", " 문제를 확인합니다.",
@@ -139,7 +153,7 @@ func questions(m made) map[string][]question {
 }
 
 func answer(ix *contacts.Index, q question) []contacts.Found {
-	return contacts.Page(ix.Find(contacts.Query{Wordings: q.wordings}), page)
+	return contacts.Page(ix.Find(contacts.Query{Wordings: q.wordings, Teams: everyTeam}), page)
 }
 
 // The shares are those garam-server ADR-0394 records, its errata
@@ -196,7 +210,7 @@ func TestNameTakenFromTheQuestionIsNeverClose(t *testing.T) {
 	ix := contacts.NewIndex(m.entries)
 	for way, qs := range asked {
 		for _, q := range qs {
-			all := ix.Find(contacts.Query{Wordings: q.wordings})
+			all := ix.Find(contacts.Query{Wordings: q.wordings, Teams: everyTeam})
 			for _, f := range all {
 				require.False(t, taken[f.ID] && f.Match == contacts.Close, "%s: %v", way, q.wordings)
 			}
@@ -217,7 +231,7 @@ func BenchmarkFind(b *testing.B) {
 	} {
 		b.Run(name, func(b *testing.B) {
 			for b.Loop() {
-				ix.Find(contacts.Query{Wordings: wordings})
+				ix.Find(contacts.Query{Wordings: wordings, Teams: everyTeam})
 			}
 		})
 	}

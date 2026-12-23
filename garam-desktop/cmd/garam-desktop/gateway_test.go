@@ -32,7 +32,7 @@ func TestGatewayStart_TriesAGatewayThatIsBehindUntilItIsInStep(t *testing.T) {
 	tick, done := make(chan time.Time), make(chan struct{})
 	go func() {
 		defer close(done)
-		(&gatewayStart{secrets: secrets}).retry(ctx, tick)
+		(&gatewayStart{secrets: secrets}).retry(ctx, tick, nil)
 	}()
 	for range 4 {
 		tick <- time.Time{}
@@ -42,17 +42,19 @@ func TestGatewayStart_TriesAGatewayThatIsBehindUntilItIsInStep(t *testing.T) {
 	assert.Equal(t, 2, secrets.synced)
 }
 
-// Before a sign-in no organization's decision can be asked for.
-func TestGatewayStart_BringsTheGatewayInStepAfterASignIn(t *testing.T) {
+// Whose organizations' decisions can be asked for changes with who is
+// signed in, and an organization takes a secret back at any time.
+func TestGatewayStart_BringsTheGatewayInStepAtARecheckAndWhereTheAccountChanged(t *testing.T) {
 	secrets := &lateGateway{synced: 2}
 	ctx, cancel := context.WithCancel(t.Context())
-	signedIn, done := make(chan struct{}), make(chan struct{})
+	account, recheck, done := make(chan struct{}), make(chan time.Time), make(chan struct{})
 	go func() {
 		defer close(done)
-		(&gatewayStart{secrets: secrets, signedIn: signedIn}).retry(ctx, nil)
+		(&gatewayStart{secrets: secrets, account: account}).retry(ctx, nil, recheck)
 	}()
-	signedIn <- struct{}{}
+	account <- struct{}{}
+	recheck <- time.Time{}
 	cancel()
 	<-done
-	assert.Equal(t, 3, secrets.synced)
+	assert.Equal(t, 4, secrets.synced)
 }

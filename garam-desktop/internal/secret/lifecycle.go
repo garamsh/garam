@@ -75,6 +75,7 @@ func (s *service) settle(ctx context.Context, id string, value Value) error {
 // taken back by the second, and one answered after it is no longer
 // open.
 func (s *service) forget(ctx context.Context, id string) error {
+	s.end(id, "")
 	if err := s.requests.DeclineAll(ctx, permission.ActionSecretUse, id); err != nil {
 		return err
 	}

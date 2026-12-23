@@ -1,6 +1,7 @@
 package secret
 
 import (
+	"cmp"
 	"context"
 	"errors"
 
@@ -17,40 +18,81 @@ func (s *service) Give(ctx context.Context, id, bot string) error {
 
 // Granting has the model keys count as listed no more before one is
 // granted, so that no bot is run on the owner's login in place of it.
+// The bot it is granted has no use of it until the permission check has
+// answered, which is asked with the other bots' keys listed.
 func (s *service) Granting(ctx context.Context, id string, grant func(context.Context) error) error {
+	q, granted, err := s.granting(ctx, id, grant)
+	for _, uses := range [][]use{q.near, q.far} {
+		if err != nil || len(uses) == 0 {
+			continue
+		}
+		var left LeftOut
+		if left, err = s.askAndSync(ctx, uses, q.turn); err == nil {
+			err = left[id]
+		}
+	}
+	return joined(granted, err)
+}
+
+// granting is Granting up to the check, and answers what to ask it, why
+// the grant failed and why the rest did.
+func (s *service) granting(ctx context.Context, id string, grant func(context.Context) error) (q questions, granted, err error) {
 	s.step.Lock()
 	defer s.step.Unlock()
 	kept, err := s.repository.Get(ctx, id)
 	if err != nil {
-		return err
+		return q, nil, err
 	}
 	if kept.Kind == KindOther {
-		return ErrNoRoute
+		return q, nil, ErrNoRoute
 	}
 	if kept.Kind == KindModel {
 		s.listed = false
 		if err := s.gateway.UnlistModelKeys(ctx); err != nil {
-			return gatewayFailed(err)
+			return q, nil, gatewayFailed(err)
 		}
 	}
-	granted := grant(ctx)
+	granted = grant(ctx)
 	// A grant that failed may have been stored all the same.
-	synced := s.syncAfter(ctx, id)
-	if granted == nil {
-		return synced
+	left, err := s.sync(ctx)
+	if err != nil {
+		return q, granted, err
 	}
-	return errors.Join(granted, synced)
+	if ready, err := s.gateway.Ready(ctx); err != nil || !ready {
+		return q, granted, nil
+	}
+	if q, err = s.questionsOf(ctx, id); err == nil && len(q.near)+len(q.far) == 0 {
+		err = left[id]
+	}
+	return q, granted, err
 }
 
+// joined is both errors, and the one there is as it is.
+func joined(a, b error) error {
+	if a == nil || b == nil {
+		return cmp.Or(a, b)
+	}
+	return errors.Join(a, b)
+}
+
+// TakeBack waits for no permission check. The bot's copy goes from the
+// gateway at once, and the gateway then refuses a request that needs it.
 func (s *service) TakeBack(ctx context.Context, id, bot string) error {
 	s.step.Lock()
 	defer s.step.Unlock()
 	if err := s.grants.Revoke(ctx, permission.Grant{Principal: bot, Action: permission.ActionSecretUse, Resource: id}); err != nil {
 		return err
 	}
-	// The bot's copy goes from the gateway at once, and the gateway then
-	// refuses a request that needs it.
-	// Another bot's copy left out is no failure of taking this one's back.
+	s.end(id, bot)
+	dropped, dropErr := s.gateway.Drop(ctx, id, bot)
+	if dropped && dropErr == nil {
+		return nil
+	}
+	// Another bot's copy left out is no failure of taking this one's back,
+	// nor is a locked keyring where the gateway was given no copy yet.
 	_, err := s.sync(ctx)
+	if dropErr == nil && errors.Is(err, ErrKeyringLocked) {
+		return nil
+	}
 	return err
 }

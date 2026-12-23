@@ -915,7 +915,9 @@ on a desktop connected to it, with no default cluster offered
   its lock, at start, reading neither: that session has no key, which
   the platform no longer takes. Instances of the app that share the
   keyring take a lock file (`$XDG_RUNTIME_DIR/garam-desktop-session.lock`)
-  around a refresh, so a refresh token is spent once. A rotated token
+  around a refresh, so a refresh token is spent once. A quit starts no
+  refresh and waits for one already sent, 30 seconds at most, since an
+  answer lost would sign the person out. A rotated token
   the keyring refuses to keep stays in memory and is saved again at the
   next call; a keyring that cannot be read leaves the session in memory.
   A locked keyring is read as locked and not as signed out, and the

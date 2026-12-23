@@ -48,6 +48,18 @@ func (g *gateway) HoldNoModelKeys(context.Context) error {
 	return nil
 }
 
+func (g *gateway) Drop(_ context.Context, id, bot string) (bool, error) {
+	if g.held == nil || g.off || g.refuse {
+		return false, nil
+	}
+	name := secret.GatewayName(id, bot)
+	if _, ok := g.held[name]; ok {
+		g.deletes = append(g.deletes, name)
+		delete(g.held, name)
+	}
+	return true, nil
+}
+
 func (g *gateway) UnlistModelKeys(context.Context) error { return nil }
 
 func (g *gateway) Ready(context.Context) (bool, error) { return !g.off, nil }
@@ -84,6 +96,14 @@ func withGateway(t *testing.T, g secret.Gateway, opts ...secret.Option) (secret.
 // keeps its secrets in.
 func withGatewayRepository(t *testing.T, g secret.Gateway, opts ...secret.Option) (secret.Service, *keyring, secret.Repository) {
 	t.Helper()
+	open, k, repository := restartable(t)
+	return open(g, opts...), k, repository
+}
+
+// restartable is a hub over a database of its own, whose secrets each open
+// starts anew, as a start of the app does.
+func restartable(t *testing.T) (open func(secret.Gateway, ...secret.Option) secret.Service, _ *keyring, _ secret.Repository) {
+	t.Helper()
 	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
@@ -96,10 +116,10 @@ func withGatewayRepository(t *testing.T, g secret.Gateway, opts ...secret.Option
 	permissions := permission.NewService(permissionsqlite.New(db), participants, messagesqlite.New(db), time.Now)
 	messages := message.NewService(messagesqlite.New(db), participants, permissions, daemon{}, time.Now)
 	k := &keyring{values: map[string]string{}}
-	opts = append([]secret.Option{secret.WithGateway(g)}, opts...)
 	repository := sqlite.New(db)
-	secrets := secret.NewService(repository, k, permissions, messages, nil, opts...)
-	return secrets, k, repository
+	return func(g secret.Gateway, opts ...secret.Option) secret.Service {
+		return secret.NewService(repository, k, permissions, messages, nil, append([]secret.Option{secret.WithGateway(g)}, opts...)...)
+	}, k, repository
 }
 
 // claude adds a model key of Anthropic's for two models and gives it to
@@ -287,8 +307,8 @@ func TestSyncGateway_PutsEveryCopyAndForgetsEveryOther(t *testing.T) {
 // permission check refuses now, as its organization may, has none.
 func TestBindings_AreEachAllowedBotsCopiesWithTheirStandIns(t *testing.T) {
 	g := &gateway{held: map[string]kept{}}
-	secrets, _ := withGateway(t, g, secret.WithCheck(func(_ context.Context, bot, _ string) (bool, error) {
-		return bot != "bob", nil
+	secrets, _ := withGateway(t, g, secret.WithCheck(func(_ context.Context, bot, _ string) (bool, time.Time, error) {
+		return bot != "bob", time.Time{}, nil
 	}))
 	added := github(t, secrets, "ann", "bob")
 
@@ -319,23 +339,21 @@ func TestBindings_OfAModelKeyNameItsModelAPIAndItsStandIn(t *testing.T) {
 	}}}, bound)
 }
 
-// A copy that a TakeBack could not remove from the gateway, the keyring
-// being locked, goes when the gateway is brought in step after the
-// unlock (ADR-0385).
-func TestTakeBack_WithALockedKeyringLeavesTheCopyUntilTheGatewayIsBroughtInStep(t *testing.T) {
+// Taking a secret back reads no value, so a locked keyring does not leave
+// the bot its use.
+func TestTakeBack_WithALockedKeyringTakesTheCopyOut(t *testing.T) {
 	g := &gateway{held: map[string]kept{}}
 	secrets, k := withGateway(t, g)
 	added := github(t, secrets, "ann", "bob")
 	k.locked = true
 
-	require.ErrorIs(t, secrets.TakeBack(t.Context(), added.ID, "ann"), secret.ErrKeyringLocked)
-	assert.Contains(t, g.held, secret.GatewayName(added.ID, "ann"))
-	assert.True(t, secrets.GatewayWaits())
+	require.NoError(t, secrets.TakeBack(t.Context(), added.ID, "ann"))
+	assert.Equal(t, []string{secret.GatewayName(added.ID, "bob")}, slices.Sorted(maps.Keys(g.held)))
 
+	require.ErrorIs(t, secrets.SyncGateway(t.Context()), secret.ErrKeyringLocked)
+	assert.True(t, secrets.GatewayWaits())
 	k.locked = false
 	require.NoError(t, secrets.SyncGateway(t.Context()))
-
-	assert.Equal(t, []string{secret.GatewayName(added.ID, "bob")}, slices.Sorted(maps.Keys(g.held)))
 	assert.False(t, secrets.GatewayWaits())
 }
 

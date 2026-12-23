@@ -72,7 +72,7 @@ func (s *Session) ExchangeForBot(ctx context.Context, bot string, proofJWK json.
 		return BotToken{}, err
 	}
 	var key *ecdsa.PrivateKey
-	err = s.Store.Update(func(f *File) (bool, error) {
+	err = s.Store.UpdateContext(ctx, func(f *File) (bool, error) {
 		e := f.Endpoints[s.Endpoint]
 		if !e.SignedIn(s.Now()) {
 			return false, s.notSignedIn()

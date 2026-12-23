@@ -27,7 +27,7 @@ import (
 )
 
 // place is a PC's gateway folder with a gateway's control API on its
-// socket. off answers nothing, and dying answers its health alone.
+// socket. off answers nothing though it runs, and dying answers its health alone.
 type place struct {
 	dir        string
 	gateway    *egress.Gateway
@@ -106,10 +106,10 @@ func TestGive_AKeyTheDaemonIsNotToldOfLeavesTheListsIncomplete(t *testing.T) {
 		err    error
 		behind bool
 	}{
-		"the gateway does not run": {
+		"the gateway runs and does not answer": {
 			breaks: func(p *place, _ *keyring) { p.off.Store(true) },
 			mends:  func(p *place, _ *keyring) { p.off.Store(false) },
-			behind: true,
+			err:    secret.ErrGateway, behind: true,
 		},
 		"the keyring is locked": {
 			breaks: func(_ *place, k *keyring) { k.locked = true },
@@ -244,8 +244,8 @@ func TestGive_WaitsForASyncUnderWay(t *testing.T) {
 func TestSyncGateway_TellsOfAKeyTheBotHasNoUseOf(t *testing.T) {
 	p := placeOf(t)
 	refused := ""
-	secrets, k, repository := withGatewayRepository(t, p.gateway, secret.WithCheck(func(_ context.Context, bot, _ string) (bool, error) {
-		return bot != refused, nil
+	secrets, k, repository := withGatewayRepository(t, p.gateway, secret.WithCheck(func(_ context.Context, bot, _ string) (bool, time.Time, error) {
+		return bot != refused, time.Time{}, nil
 	}))
 	key := claude(t, secrets, "ann", "bob")
 	github(t, secrets, "ann")
@@ -326,11 +326,11 @@ func TestSyncGateway_ACheckThatFailsHoldsNoOtherBotBack(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p := placeOf(t)
 			var fails error
-			secrets, _ := withGateway(t, p.gateway, secret.WithCheck(func(_ context.Context, bot, _ string) (bool, error) {
+			secrets, _ := withGateway(t, p.gateway, secret.WithCheck(func(_ context.Context, bot, _ string) (bool, time.Time, error) {
 				if bot == "ann" {
-					return false, fails
+					return false, time.Time{}, fails
 				}
-				return true, nil
+				return true, time.Time{}, nil
 			}))
 			fails = tt.err
 			key := claude(t, secrets)
@@ -352,20 +352,125 @@ func TestSyncGateway_ACheckThatFailsHoldsNoOtherBotBack(t *testing.T) {
 // garam.sh is reached.
 func TestSyncGateway_AKeyACheckDeniedIsTriedAgain(t *testing.T) {
 	p := placeOf(t)
-	allows, asked := false, false
-	secrets, _ := withGateway(t, p.gateway, secret.WithCheck(func(context.Context, string, string) (bool, error) {
-		if asked {
-			assert.True(t, p.listed(t), "no bot waits while the checks are asked")
-		}
-		return allows, nil
+	allows := false
+	secrets, _ := withGateway(t, p.gateway, secret.WithCheck(func(context.Context, string, string) (bool, time.Time, error) {
+		assert.True(t, p.listed(t), "no bot waits while the checks are asked")
+		return allows, time.Time{}, nil
 	}))
 	key := claude(t, secrets, "ann")
 	require.Equal(t, []egresssocket.Model{{Provider: "anthropic", Missing: egresssocket.MissingRefused}}, p.models(t, "ann"))
 	assert.True(t, secrets.GatewayBehind())
 
-	allows, asked = true, true
+	allows = true
 	require.NoError(t, secrets.SyncGateway(t.Context()))
 	require.Len(t, p.models(t, "ann"), 1)
 	assert.Equal(t, secret.GatewayName(key.ID, "ann"), p.models(t, "ann")[0].Secret)
 	assert.False(t, secrets.GatewayBehind())
+}
+
+// asking is a permission check that hands out where to answer each
+// question and waits for it, whatever its ctx.
+type asking chan chan bool
+
+func (a asking) check(context.Context, string, string) (bool, time.Time, error) {
+	answer := make(chan bool)
+	a <- answer
+	return <-answer, time.Time{}, nil
+}
+
+// A garam that does not answer, which the check asks, keeps no secret with
+// a bot it is taken back from, and its late answer gives none back.
+func TestTakeBack_WaitsForNoPermissionCheck(t *testing.T) {
+	p := placeOf(t)
+	a := make(asking)
+	secrets, _ := withGateway(t, p.gateway, secret.WithCheck(a.check))
+	key := claude(t, secrets)
+	given := make(chan error, 1)
+	give := func(answer bool) {
+		go func() { given <- secrets.Give(t.Context(), key.ID, "ann") }()
+		<-a <- answer
+		require.NoError(t, <-given)
+	}
+	give(true)
+	require.Equal(t, secret.GatewayName(key.ID, "ann"), p.models(t, "ann")[0].Secret)
+
+	synced, taken := make(chan error, 1), make(chan error, 1)
+	go func() { synced <- secrets.SyncGateway(t.Context()) }()
+	late := <-a
+	go func() { taken <- secrets.TakeBack(t.Context(), key.ID, "ann") }()
+	select {
+	case err := <-taken:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		require.Fail(t, "taking a secret back waits for the check")
+	}
+	assert.Empty(t, p.models(t, "ann"))
+	assert.True(t, p.listed(t))
+
+	// It is given again meanwhile, and the check denies it now.
+	give(false)
+	late <- true
+	require.NoError(t, <-synced)
+	assert.Equal(t, []egresssocket.Model{{Provider: "anthropic", Missing: egresssocket.MissingRefused}}, p.models(t, "ann"),
+		"what was asked before it was taken back says nothing of it now")
+}
+
+// A check that has no answer in time takes no secret from a bot, and one
+// step waits for it a bounded time in all.
+func TestSyncGateway_ACheckThatIsNotAnsweredInTimeChangesNothing(t *testing.T) {
+	p := placeOf(t)
+	silent := false
+	secrets, _ := withGateway(t, p.gateway, secret.WithCheck(func(ctx context.Context, _, _ string) (bool, time.Time, error) {
+		if silent {
+			<-ctx.Done()
+			return false, time.Time{}, ctx.Err()
+		}
+		return true, time.Time{}, nil
+	}))
+	key := claude(t, secrets, "ann", "bob")
+	secret.SetAskLimit(secrets, 20*time.Millisecond)
+	silent = true
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	require.NoError(t, secrets.SyncGateway(ctx))
+	require.NoError(t, ctx.Err())
+	for _, bot := range []string{"ann", "bob"} {
+		require.Len(t, p.models(t, bot), 1)
+		assert.Equal(t, secret.GatewayName(key.ID, bot), p.models(t, bot)[0].Secret)
+	}
+}
+
+// The mark an earlier run left says nothing of what was given since.
+func TestSyncGateway_TheFirstOfARunTakesTheMarkOfAnEarlierOneBack(t *testing.T) {
+	p := placeOf(t)
+	open, _, _ := restartable(t)
+	claude(t, open(p.gateway), "ann")
+	require.True(t, p.listed(t))
+
+	asked := false
+	next := open(egress.New(p.dir), secret.WithCheck(func(context.Context, string, string) (bool, time.Time, error) {
+		asked = true
+		assert.False(t, p.listed(t))
+		return true, time.Time{}, nil
+	}))
+	require.NoError(t, next.SyncGateway(t.Context()))
+	assert.True(t, asked)
+	assert.True(t, p.listed(t))
+}
+
+// A gateway that runs may hold a key still, though it does not say so.
+func TestTakeBack_TheLastKeyOfAGatewayThatDoesNotAnswerIsTriedAgain(t *testing.T) {
+	p := placeOf(t)
+	secrets, _ := withGateway(t, p.gateway)
+	key := claude(t, secrets, "ann")
+	p.off.Store(true)
+	require.ErrorIs(t, secrets.TakeBack(t.Context(), key.ID, "ann"), secret.ErrGateway)
+	assert.True(t, secrets.GatewayBehind())
+	assert.False(t, p.listed(t))
+
+	p.off.Store(false)
+	require.NoError(t, secrets.SyncGateway(t.Context()))
+	assert.Empty(t, p.models(t, "ann"))
+	assert.True(t, p.listed(t))
 }

@@ -302,12 +302,16 @@ func TestAccessServer_ABotOfAContainerWaitsForNoLoginOfThePlace(t *testing.T) {
 			putAdaRuns(t, svc, harness, "")
 			_, err := svc.GiveMessage("ada", "m", "hello", nil, nil)
 			require.NoError(t, err)
+			svc.mu.Lock()
 			svc.using["ada"] = accounts.DefaultID
+			svc.mu.Unlock()
 
 			key := newKey(t)
 			answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
 			require.Equal(t, http.StatusOK, answer.Code, "%s", answer.Body)
+			svc.mu.Lock()
 			assert.NotContains(t, svc.using, "ada", "she runs on no account of the place's")
+			svc.mu.Unlock()
 			assert.Empty(t, svc.LoginWaits(t.Context(), "ada"), "her tasks run")
 			assert.Empty(t, reasonOf(t, svc, "ada", "m"))
 			assert.Empty(t, svc.waitingBots(harness))

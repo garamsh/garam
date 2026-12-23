@@ -95,7 +95,14 @@ test("signs the bots in with the code the person pastes, and forgets it", async 
   expect(document.body.innerHTML).not.toContain("pasted-code");
 });
 
-test("shows what the daemon answers of a code it refused", async () => {
+test.each([
+  [
+    "codeRefused",
+    "Claude didn’t take that code. Sign in again and paste the new one.",
+  ],
+  ["timedOut", "The sign-in didn’t finish in time. Sign in again."],
+  [undefined, "The sign-in failed. Start again."],
+])("says in its own words why a sign-in failed: %s", async (reason, words) => {
   const core = coreOf({
     login: async () =>
       read({ session: session({ url: URL, takesCode: true }) }),
@@ -103,6 +110,7 @@ test("shows what the daemon answers of a code it refused", async () => {
       read({
         session: session({
           state: "failed",
+          reason,
           message: "the harness refused the code",
         }),
       }),
@@ -114,11 +122,8 @@ test("shows what the daemon answers of a code it refused", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-  expect(
-    await screen.findByText(
-      "The sign-in failed. Start again. the harness refused the code",
-    ),
-  ).toBeTruthy();
+  expect(await screen.findByText(words)).toBeTruthy();
+  expect(document.body.textContent).not.toContain("the harness");
   expect(
     screen.getByRole("button", { name: "Sign in to Claude" }),
   ).toBeTruthy();

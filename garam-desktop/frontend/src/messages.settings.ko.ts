@@ -259,6 +259,10 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.sessionStarting": "로그인을 시작하는 중…",
   "claude.verifying": "Claude에서 코드를 확인하는 중…",
   "claude.failed": "로그인에 실패했습니다. 다시 시작해 주세요.",
+  "claude.codeRefused":
+    "Claude에서 해당 코드를 받지 않았습니다. 다시 로그인해 새 코드를 붙여넣어 주세요.",
+  "claude.timedOut":
+    "로그인이 제시간에 끝나지 않았습니다. 다시 로그인해 주세요.",
   "claude.cancelled": "로그인이 취소되었습니다.",
   "claude.expiredSession":
     "로그인이 만료되었습니다. 10분 안에 코드가 오지 않았습니다.",

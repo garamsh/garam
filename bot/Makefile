@@ -289,12 +289,20 @@ test-acp-engines:
 # is taken here first. Codex's cases skip.
 LOGIN_ENGINE = $(CURDIR)/.cache/login-engine
 LOGIN_ENGINE_VERSION = 2.1.354
-# The package of the program itself, which needs no install script: npm 12 runs none.
-LOGIN_ENGINE_PACKAGE = @anthropic-ai/claude-code-linux-$(shell node -p process.arch 2>/dev/null)
+# The package of the program itself for this machine, and the SHA-512 of its archive, which npm names as
+# its integrity: what is run here is what was looked at, whoever serves the package.
+LOGIN_ENGINE_ARCH = $(if $(filter aarch64 arm64,$(shell uname -m)),arm64,x64)
+LOGIN_ENGINE_SHA512_x64 = f9ed3414ca370ccfc92c40fbc54761b13ec318a8331ae0ae150e13b11c5bd0ea88d982542a3dade93e315259f95809b72c46fd10c5ce182800da18947e1303cd
+LOGIN_ENGINE_SHA512_arm64 = ecdba19ada6c2f2fc0e12020ecc5354ad3cc4a39eedb4031d6d077636d9ad6b8a7651f5b876c65e7c7aaa2d53c865b5b72b41fae1bc791e51ad2d7cf9744cbe0
+LOGIN_ENGINE_PACKAGE = claude-code-linux-$(LOGIN_ENGINE_ARCH)
+LOGIN_ENGINE_ARCHIVE = $(LOGIN_ENGINE)/$(LOGIN_ENGINE_PACKAGE)-$(LOGIN_ENGINE_VERSION).tgz
 
 test-login-engine:
-	npm install --no-save --no-audit --no-fund --prefix $(LOGIN_ENGINE) $(LOGIN_ENGINE_PACKAGE)@$(LOGIN_ENGINE_VERSION)
-	program=$(LOGIN_ENGINE)/node_modules/$(LOGIN_ENGINE_PACKAGE)/claude && \
+	rm -rf $(LOGIN_ENGINE)/package && mkdir -p $(LOGIN_ENGINE)
+	curl -fsSL --retry 3 -o $(LOGIN_ENGINE_ARCHIVE) https://registry.npmjs.org/@anthropic-ai/$(LOGIN_ENGINE_PACKAGE)/-/$(notdir $(LOGIN_ENGINE_ARCHIVE))
+	echo "$(LOGIN_ENGINE_SHA512_$(LOGIN_ENGINE_ARCH))  $(LOGIN_ENGINE_ARCHIVE)" | sha512sum --check --strict
+	tar -xzf $(LOGIN_ENGINE_ARCHIVE) -C $(LOGIN_ENGINE)
+	program=$(LOGIN_ENGINE)/package/claude && \
 	case "$$($$program --version)" in "$(LOGIN_ENGINE_VERSION) "*) ;; *) echo "$$program is not Claude Code $(LOGIN_ENGINE_VERSION)" >&2; exit 1 ;; esac && \
 	GARAM_BOT_CLAUDE=$$program go test -count=1 -timeout 15m -v ./pkg/hostworkspace/ -run TestEngines
 

@@ -155,6 +155,123 @@ func TestLinkHostSandbox_BringsAPlaceOfBeforeToLoginFolders(t *testing.T) {
 	assert.ElementsMatch(t, []string{"-workspace-tasks-k1"}, said["gb-kai"])
 }
 
+// TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine has a workspace of each engine run in the real
+// sandbox on the person's own folder, as every daemon before the login folders ran it, and the same
+// installation opened again: with no login folders each finds what it had, and with them none of it but
+// its own files, but for opencode on the person's login.
+func TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine(t *testing.T) {
+	folders := map[string]struct{ dir, login, conversation string }{
+		hostworkspace.ClaudeHarness: {".claude", ".credentials.json", "projects/-workspace/s.jsonl"},
+		"codex":                     {".codex", "auth.json", "sessions/2026/s.jsonl"},
+		"opencode":                  {".local/share/opencode", "auth.json", "storage/s.json"},
+	}
+	for name, on := range map[string]bool{"without login folders": false, "with login folders": true} {
+		t.Run(name, func(t *testing.T) {
+			adapter := anAdapter(t)
+			require.NoError(t, os.WriteFile(adapter, []byte("#!/bin/sh\nexec sleep 600\n"), 0o700))
+			cfg := sandboxed(v1alpha1.PlacePC, adapter)
+			needsHostSandbox(t, cfg)
+			root, err := os.MkdirTemp("", "gb")
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = os.RemoveAll(root) })
+			home, state := filepath.Join(root, "home"), filepath.Join(root, "state")
+			t.Setenv("HOME", home)
+			for _, variable := range append([]string{"XDG_DATA_HOME"}, engineFolderVariables...) {
+				t.Setenv(variable, "")
+			}
+			for _, f := range folders {
+				writeTree(t, filepath.Join(home, f.dir), map[string]string{f.login: "own"})
+			}
+			cfg.options.StateDir, cfg.userLoginDir = state, filepath.Join(home, ".claude")
+			cfg.sandbox.runtimeDir, cfg.sandbox.readOnly = filepath.Join(root, "run"), []string{filepath.Dir(adapter)}
+			open := func() (daemon.WorkspaceProvider, func() error) {
+				opened := cfg
+				opened.options, err = daemonOptions(cfg)
+				require.NoError(t, err)
+				linked, closeAll, err := linkHostSandbox(opened, "pc")
+				require.NoError(t, err)
+				return linked, closeAll
+			}
+
+			create := func(provider workspace.Provider, id workspace.Name, harness, account string) {
+				labels := map[string]string{hostworkspace.LabelBotName: "ada"}
+				if harness != hostworkspace.ClaudeHarness {
+					labels[hostworkspace.HarnessLabel] = harness
+				}
+				if account != "" {
+					labels[hostworkspace.LabelAccount] = account
+				}
+				_, _, err := provider.Create(t.Context(), id, workspace.Spec{
+					Resources: workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}, Labels: labels,
+				})
+				require.NoError(t, err)
+			}
+			// answers runs the script in the engine's folder of a workspace, with the paths of its login and
+			// of a conversation, and said in each engine's.
+			answers := func(provider workspace.Provider, id workspace.Name, harness, script string) string {
+				require.Eventually(t, func() bool {
+					ws, err := provider.Get(t.Context(), id)
+					return err == nil && ws.Status.Phase == workspace.PhaseRunning
+				}, 30*time.Second, 20*time.Millisecond, id)
+				f := folders[harness]
+				res, err := provider.Exec(t.Context(), id, workspace.ExecRequest{
+					Command: []string{"sh", "-c", `cd "$HOME/$1" && ` + script, "sh", f.dir, f.login, f.conversation}, Timeout: 30 * time.Second,
+				})
+				require.NoError(t, err)
+				return string(res.Stdout) + string(res.Stderr)
+			}
+			said := func(provider workspace.Provider, script string) map[string]string {
+				got := map[string]string{}
+				for harness := range folders {
+					got[harness] = answers(provider, workspace.Name("gb-"+harness), harness, script)
+				}
+				return got
+			}
+			each := func(answer string) map[string]string {
+				return map[string]string{hostworkspace.ClaudeHarness: answer, "codex": answer, "opencode": answer}
+			}
+			const look = `for f in "$2" "$3" /workspace/work; do cat "$f" 2>/dev/null || echo none; done`
+
+			before, closeBefore := open()
+			for harness := range folders {
+				create(before.Provider, workspace.Name("gb-"+harness), harness, "")
+			}
+			assert.Equal(t, each("own"), said(before.Provider, `cat "$2" && echo renewed > "$2" && mkdir -p "$(dirname "$3")" && echo said > "$3" && echo work > /workspace/work`))
+			require.NoError(t, closeBefore())
+			kept := tree(t, home)
+			for _, f := range folders {
+				assert.Equal(t, "renewed\n", kept[filepath.Join(f.dir, f.login)])
+				assert.Equal(t, "said\n", kept[filepath.Join(f.dir, f.conversation)])
+			}
+
+			if on {
+				cfg.loginsDir = filepath.Join(state, "logins")
+			}
+			after, closeAfter := open()
+			if on {
+				for harness := range folders {
+					_, err := after.Provider.Start(t.Context(), workspace.Name("gb-"+harness))
+					require.NoError(t, err)
+				}
+				assert.Equal(t, each("none\nnone\nwork\n"), said(after.Provider, look))
+				create(after.Provider, "gb-own", "opencode", hostworkspace.DefaultAccount)
+				assert.Equal(t, "renewed\nsaid\nnone\n", answers(after.Provider, "gb-own", "opencode", look),
+					"opencode has no login folder: on the person's login it has their folder")
+			} else {
+				assert.Equal(t, each("renewed\nsaid\nwork\n"), said(after.Provider, look))
+				made, err := os.ReadDir(state)
+				require.NoError(t, err)
+				require.Len(t, made, 1, "nothing is made beside what the place kept")
+				assert.Equal(t, hostProvider, made[0].Name())
+				assert.Nil(t, after.Logins)
+				assert.Nil(t, after.Guard)
+			}
+			require.NoError(t, closeAfter())
+			assert.Equal(t, kept, tree(t, home), "the person's folders are as the Bots left them")
+		})
+	}
+}
+
 func TestLoginFolders_AreThePersonsOwnServicesAndOfASharedPlaceThatRanBotsOnALogin(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

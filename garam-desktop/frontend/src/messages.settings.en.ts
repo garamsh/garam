@@ -259,6 +259,9 @@ export const settingsEn = {
   "claude.sessionStarting": "Starting the sign-in…",
   "claude.verifying": "Checking the code with Claude…",
   "claude.failed": "The sign-in failed. Start again.",
+  "claude.codeRefused":
+    "Claude didn’t take that code. Sign in again and paste the new one.",
+  "claude.timedOut": "The sign-in didn’t finish in time. Sign in again.",
   "claude.cancelled": "The sign-in was cancelled.",
   "claude.expiredSession":
     "The sign-in expired: no code came within 10 minutes.",

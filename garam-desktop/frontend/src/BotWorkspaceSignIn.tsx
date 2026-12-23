@@ -12,6 +12,7 @@ import {
   type LoginSession,
   LoginState,
 } from "./place";
+import { failedSignIn } from "./accounts";
 
 // How often a sign-in the daemon is still working on, and a workspace
 // that does not run yet, are read again.
@@ -117,7 +118,7 @@ export function BotWorkspaceSignIn({
 
   const unavailable = answer && UNAVAILABLE[answer.state];
   const signedIn = session?.state === "succeeded";
-  const words = sessionWords(session?.state);
+  const words = sessionWords(session);
   return (
     <section
       aria-label={t("botSignIn.title", { bot: bot.name })}
@@ -176,7 +177,6 @@ export function BotWorkspaceSignIn({
           {words && (
             <p role="status" className="text-sm">
               {t(words)}
-              {session?.message ? ` ${session.message}` : ""}
             </p>
           )}
           {!following && !notReady && (
@@ -229,14 +229,14 @@ function ownSession(
   );
 }
 
-function sessionWords(state?: string): Word | undefined {
-  switch (state) {
+function sessionWords(session?: LoginSession): Word | undefined {
+  switch (session?.state) {
     case "starting":
       return "claude.sessionStarting";
     case "verifying":
       return "claude.verifying";
     case "failed":
-      return "claude.failed";
+      return failedSignIn(session);
     case "cancelled":
       return "claude.cancelled";
     case "expired":

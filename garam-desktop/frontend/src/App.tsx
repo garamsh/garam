@@ -624,7 +624,7 @@ function Screens({ core }: { core: Core }) {
     if (how.opening) setOpening(how.opening);
   };
   const openAccounts = () =>
-    enter(tabOf("settings"), { drill: true, section: "ai" });
+    enter(screenOf("settings"), { drill: true, section: "ai" });
   // Which Cowork a page is in: an organization's, or the person's own
   // documents.
   const coworkOf = (space: string): Target => ({

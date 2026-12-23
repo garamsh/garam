@@ -128,8 +128,9 @@ const (
 	// guardHeld is how long a caller waits for a check, which goes on without it.
 	guardHeld = 5 * time.Second
 	// guardTimeout bounds one check, and guardRetry is how long after one with no answer the engine is
-	// not asked again.
-	guardTimeout = 90 * time.Second
+	// not asked again. It holds guardAsks questions of the engine, each of which has a bound of its own
+	// (loginrun): a question that is cut short may lose the login it renews.
+	guardTimeout = 10 * time.Minute
 	guardRetry   = 10 * time.Second
 	// guardAsks is how often one check asks whose a login is that changes meanwhile.
 	guardAsks = 4

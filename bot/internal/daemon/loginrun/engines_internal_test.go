@@ -1,12 +1,14 @@
 package loginrun
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/internal/daemon"
 )
@@ -45,6 +47,23 @@ func TestClaudeAnswer_KeepsABoundedPartOfWhatTheEngineWrites(t *testing.T) {
 	assert.ErrorIs(t, ask("", flood), daemon.ErrSignedOut, "what it wrote first is read")
 	assert.ErrorIs(t, ask("\n", ""), daemon.ErrSignedOut)
 	assert.ErrorIs(t, ask(strings.Repeat("\n", maxAnswer), ""), errUnnamed, "and nothing past the bound is kept")
+}
+
+func TestClaudeAnswer_KeepsAnOwnerThatWasNamedBeforeTheRunWasCutShort(t *testing.T) {
+	cut := errors.New("cut short")
+	ask := func(answer string) (string, error) {
+		return claudeAnswer(func(stdout, _ io.Writer) error {
+			_, err := io.WriteString(stdout, answer)
+			return errors.Join(cut, err)
+		})
+	}
+	of, err := ask(`{"loggedIn":true,"authMethod":"claude.ai","email":"sam@example.com","orgId":"org"}`)
+	require.NoError(t, err)
+	assert.Equal(t, "sam@example.com\x00org", of)
+	for _, answer := range []string{"", `{"loggedIn":true,"authMethod":"claude.ai"`, `{"loggedIn":true,"authMethod":"claude.ai"}`, `{"loggedIn":false}`} {
+		_, err := ask(answer)
+		assert.ErrorIs(t, err, cut, answer)
+	}
 }
 
 // The lines are those of Claude Code 2.1.354.

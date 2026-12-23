@@ -52,7 +52,6 @@ type provider struct {
 	down    bool          // it answers nothing but that it is not there
 	renews  time.Duration // how long a renewal takes
 	slow    time.Duration // how long it takes to name a token's owner
-	onNamed func()        // run once, when it is first asked whose a token is
 	onRenew func()        // run once a renewal token was taken, before it is answered
 }
 
@@ -197,13 +196,6 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event["type"], raw)
 		}
 	case strings.Contains(path, "profile"):
-		p.mu.Lock()
-		named := p.onNamed
-		p.onNamed = nil
-		p.mu.Unlock()
-		if named != nil {
-			named()
-		}
 		time.Sleep(slow)
 		if !known {
 			answer(http.StatusUnauthorized, map[string]any{"type": "error", "error": map[string]string{"type": "authentication_error", "message": "Invalid authentication credentials"}})

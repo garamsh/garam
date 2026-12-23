@@ -59,7 +59,7 @@ const (
 
 var matchers = map[string]matcher{
 	"claude-code": {
-		limit:        regexp.MustCompile(line + `(?:claude(?: ai)? usage limit reached|you(?:'|’)ve hit your (?:(?:usage|5-hour|session|weekly) )?limit\b|(?:5-hour|weekly|session) limit reached)`),
+		limit:        regexp.MustCompile(line + `(?:claude(?: ai)? usage limit reached|you(?:'|’)ve hit your (?:(?:usage|5-hour|session|weekly|opus|sonnet) )?limit\b|(?:5-hour|weekly|session|opus|sonnet) limit reached)`),
 		unauthorized: regexp.MustCompile(line + `(?:401\b|invalid api key|oauth token has (?:expired|been revoked)|please run /login)|` + jsonError + `authentication_error)"`),
 	},
 	"codex": {

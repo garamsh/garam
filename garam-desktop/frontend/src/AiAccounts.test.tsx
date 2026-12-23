@@ -661,7 +661,13 @@ test("says when a resting account is back beside limits that are not reached", a
 });
 
 test("says the day a limit ends on another day than this", async () => {
-  const later = new Date(Date.now() + 3 * 86_400_000);
+  // The same time of day: a day of a clock change has another length.
+  const days = (n: number) => {
+    const at = new Date();
+    at.setDate(at.getDate() + n);
+    return at;
+  };
+  const later = days(3);
   await show(
     core([
       account({
@@ -670,15 +676,32 @@ test("says the day a limit ends on another day than this", async () => {
             window: "week",
             limited: true,
             resetsAt: later.toISOString(),
-            asOf: new Date().toISOString(),
+            asOf: days(-8).toISOString(),
+          },
+        ],
+      }),
+      account({
+        id: "b",
+        usage: [
+          {
+            window: "week",
+            limited: true,
+            resetsAt: days(7).toISOString(),
+            asOf: days(-6).toISOString(),
           },
         ],
       }),
     ]),
   );
 
-  const day = later.toLocaleDateString("en", { weekday: "short" });
-  expect(screen.getByText(new RegExp(`^Back at ${day} `))).toBeDefined();
+  const day = (at: Date) => at.toLocaleDateString("en", { weekday: "long" });
+  const date = (at: Date) =>
+    at.toLocaleDateString("en", { month: "short", day: "numeric" });
+  const text = (words: string) => new RegExp(`${words},? \\d\\d:\\d\\d$`);
+  expect(screen.getByText(text(`^Back at ${day(later)}`))).toBeDefined();
+  expect(screen.getByText(text(`^Back at ${date(days(7))}`))).toBeDefined();
+  expect(screen.getByTitle(text(`^As of ${date(days(-8))}`))).toBeDefined();
+  expect(screen.getByTitle(text(`^As of ${day(days(-6))}`))).toBeDefined();
 });
 
 test("draws no limit over a window it does not know", async () => {

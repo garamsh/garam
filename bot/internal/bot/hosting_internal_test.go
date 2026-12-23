@@ -313,16 +313,19 @@ func TestReports_SendsTheUsageOfTheTaskInHandInItsOrderAndNoMoreAfterA404(t *tes
 	member.Usage(agent.Usage{Limits: []agent.UsageLimit{{Window: agent.UsageFiveHour, Percent: &five}}})
 	member.Usage(said(2))
 	member.Usage(said(3))
+	member.Usage(agent.Usage{Limits: []agent.UsageLimit{{Window: agent.UsageWeek}}})
 	close(hold)
-	require.Eventually(t, func() bool { return len(s.requests()) == 3 }, 5*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { return len(s.requests()) == 4 }, 5*time.Second, time.Millisecond)
 	task, usage := s.requests()[0], s.requests()[2]
 	assert.JSONEq(t, `{"limits":[{"window":"fiveHour","percent":9}]}`, s.requests()[1].body, "one of another limit is not left out")
 	assert.Equal(t, task.path+hosting.UsageSuffix, usage.path, "USAGE-1: of the task in hand; none before it")
 	assert.JSONEq(t, `{"limits":[{"window":"week","percent":3}]}`, usage.body, "USAGE-2: the latest of those queued")
 
+	assert.JSONEq(t, `{"limits":[{"window":"week"}]}`, s.requests()[3].body, "one with no percent leaves the one before it")
+
 	unknown.Store(true)
 	member.Usage(said(4))
-	require.Eventually(t, func() bool { return len(s.requests()) == 4 }, 5*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { return len(s.requests()) == 5 }, 5*time.Second, time.Millisecond)
 	require.Eventually(t, func() bool {
 		member.mu.Lock()
 		defer member.mu.Unlock()
@@ -331,8 +334,8 @@ func TestReports_SendsTheUsageOfTheTaskInHandInItsOrderAndNoMoreAfterA404(t *tes
 	member.Usage(said(5))
 	member.TaskEnded(TaskDone, nil)
 
-	require.Eventually(t, func() bool { return len(s.requests()) == 5 }, 5*time.Second, time.Millisecond)
-	assert.Equal(t, task.path, s.requests()[4].path, "no usage is sent after a 404, and the task's end is")
+	require.Eventually(t, func() bool { return len(s.requests()) == 6 }, 5*time.Second, time.Millisecond)
+	assert.Equal(t, task.path, s.requests()[5].path, "no usage is sent after a 404, and the task's end is")
 }
 
 func TestReports_SendsABotsAvailabilityOnEachChangeAndAgainWithin30Seconds(t *testing.T) {

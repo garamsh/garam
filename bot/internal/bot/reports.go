@@ -229,10 +229,11 @@ func (m *member) Usage(said agent.Usage) {
 	signal(m.queued)
 }
 
-// names reports whether said names each limit that before does, false where before is none.
+// names reports whether said names each limit that before does, with a percent where before has one, and
+// false where before is none.
 func names(said, before *hosting.Usage) bool {
 	return before != nil && !slices.ContainsFunc(before.Limits, func(b hosting.UsageLimit) bool {
-		return !slices.ContainsFunc(said.Limits, func(l hosting.UsageLimit) bool { return l.Window == b.Window })
+		return !slices.ContainsFunc(said.Limits, func(l hosting.UsageLimit) bool { return l.Window == b.Window && (l.Percent != nil || b.Percent == nil) })
 	})
 }
 

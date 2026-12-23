@@ -179,8 +179,8 @@ func (s *Store) KeepUsage(harness string) error {
 		return nil
 	}
 	raw, err := json.Marshal(b.said)
-	said := maps.Clone(b.said)
-	b.kept = true
+	// Before the write: what is said meanwhile is compared with what the file will say.
+	b.written, b.kept = maps.Clone(b.said), true
 	s.mu.Unlock()
 	if err == nil {
 		err = os.MkdirAll(s.Dir(harness), 0o700)
@@ -192,9 +192,7 @@ func (s *Store) KeepUsage(harness string) error {
 	defer s.mu.Unlock()
 	if err != nil {
 		b.kept = false
-		return err
 	}
-	b.written = said
 
-	return nil
+	return err
 }

@@ -27,15 +27,16 @@ console draw, and how one drawing serves both.
   pinning this one's head, and the pin moves to `dev`'s commit once this
   one is merged.
 
-| Screen | Source in `lib/design/src` | What the app gives                                                                                             |
-| ------ | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Cowork | `cowork/`                  | a port and its words                                                                                           |
-| Teams  | `teams/`                   | `TeamsPort` (`teams/port.ts`) and the words of `teams/words.ts`                                                |
-| Menu   | `menu/`                    | its rows, organizations and foot buttons as props, `MenuEnv` (`menu/env.tsx`) and the words of `menu/words.ts` |
+| Screen                            | Source in `lib/design/src` | What the app gives                                                                                                                                  |
+| --------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cowork                            | `cowork/`                  | a port and its words                                                                                                                                |
+| Teams                             | `teams/`                   | `TeamsPort` (`teams/port.ts`) and the words of `teams/words.ts`                                                                                     |
+| Menu                              | `menu/`                    | its rows, organizations and foot buttons as props, `MenuEnv` (`menu/env.tsx`) and the words of `menu/words.ts`                                      |
+| A chat's messages and message box | `chat/`                    | each message as drawn, with its time and day in the app's words (`chat/transcript.tsx`); the draft, sending and its labels (`chat/message-box.tsx`) |
 
 The menu takes rows and no port, as it reads and changes nothing
-itself. The inbox, chat and the bot screens are decided and not built:
-each app still draws its own.
+itself. The inbox, the rest of chat and the bot screens are decided and not
+built: each app still draws its own.
 
 ## Rationale
 

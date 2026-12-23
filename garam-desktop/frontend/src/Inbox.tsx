@@ -8,6 +8,7 @@ import {
 import { StageIcon } from "@garam/design/cowork/task/stage";
 import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon, ChevronUpIcon, MailIcon } from "lucide-react";
+import { useHeld } from "@garam/design/hooks/use-held";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { sentWhen } from "./sentWhen";
@@ -1422,7 +1423,10 @@ function NewMessage({
   send: (to: string, body: string) => Promise<void>;
 }) {
   const t = useT();
-  const [to, setTo] = useState<string>();
+  const [to, setTo] = useHeld<string | undefined>(
+    { org: "", screen: "inboxNew", id: "to" },
+    undefined,
+  );
   const chosen = to === undefined ? undefined : counterpart(to);
   return (
     <div className="flex max-w-2xl flex-col gap-4 overflow-y-auto px-7 py-7">
@@ -1456,6 +1460,7 @@ function NewMessage({
         })}
       </fieldset>
       <Compose
+        about={{ org: "", screen: "inboxNew" }}
         label={
           chosen
             ? t("inbox.messageTo", { name: chosen.name })

@@ -2,7 +2,11 @@ import { InboxDetailHead, OrgBadge } from "@garam/design/components/inbox";
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
 import { ArrowRightIcon, MessageSquareIcon } from "lucide-react";
-import { useState } from "react";
+import {
+  type HeldAbout,
+  useHeld,
+  useHeldAct,
+} from "@garam/design/hooks/use-held";
 
 import { sentWhen } from "./sentWhen";
 import { type Mail, Standing } from "./hub";
@@ -192,6 +196,11 @@ export function InboxThread({
         <div className="flex flex-col gap-1.5 px-7 pb-5">
           <Compose
             key={other.id}
+            about={{
+              org: "",
+              screen: "inboxReply",
+              id: `${reader}/${other.id}`,
+            }}
             label={t("inbox.replyTo", { name: other.name })}
             send={(body) => reply(body, answered?.id ?? "")}
           />
@@ -211,35 +220,36 @@ export function InboxThread({
 }
 
 // A message being written. Enter sends and Shift+Enter breaks the line;
-// the draft stays until the core has taken it.
+// the draft stays until the core has taken it, through the screen being
+// left and come back to.
 export function Compose({
+  about,
   label,
   send,
   disabled = false,
 }: {
+  // What the message is to, which its draft is held by.
+  about: HeldAbout;
   label: string;
   send: (body: string) => Promise<void>;
   disabled?: boolean;
 }) {
   const t = useT();
-  const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  const [draft, setDraft] = useHeld(about, "");
+  const [{ busy: sending = false, failure }, act] = useHeldAct({
+    ...about,
+    screen: `${about.screen}Send`,
+  });
   const sendable = !disabled && !sending && draft.trim() !== "";
   const submit = () => {
     if (!sendable) return;
-    setSending(true);
-    setFailure(undefined);
-    send(draft).then(
-      () => {
-        // What was typed meanwhile stays.
-        setDraft((now) => (now === draft ? "" : now));
-        setSending(false);
-      },
-      (error) => {
-        setFailure(t("inbox.sendFailed", { reason: message(error) }));
-        setSending(false);
-      },
+    act(
+      () =>
+        send(draft).then(() => {
+          // What was typed meanwhile stays.
+          setDraft((now) => (now === draft ? "" : now));
+        }),
+      (error) => t("inbox.sendFailed", { reason: message(error) }),
     );
   };
   return (

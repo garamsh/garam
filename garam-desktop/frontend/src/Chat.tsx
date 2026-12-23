@@ -1,5 +1,6 @@
 import { Button } from "@garam/design/ui/button";
 import { MessageCircleIcon } from "lucide-react";
+import { useHeld } from "@garam/design/hooks/use-held";
 import {
   type ReactNode,
   useCallback,
@@ -131,7 +132,12 @@ export function Chat({
   // The open chat's bot has its profile beside the chat.
   const [profiled, setProfiled] = useState(false);
   // What was typed in each chat and not sent, by id.
-  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
+  // The message being written to the open bot, held through the chat
+  // being left and come back to.
+  const [draft, setDraft] = useHeld(
+    { org: "", screen: "chat", id: open?.id },
+    "",
+  );
   // The opened last acted on, so a later read of the participants
   // does not open it again.
   const acted = useRef<OpenedChat>(undefined);
@@ -582,14 +588,8 @@ export function Chat({
           }
           files={!placed}
           cluster={placed}
-          draft={drafts[open.id] ?? ""}
-          setDraft={(next) =>
-            setDrafts((now) => ({
-              ...now,
-              [open.id]:
-                typeof next === "function" ? next(now[open.id] ?? "") : next,
-            }))
-          }
+          draft={draft}
+          setDraft={setDraft}
           row={rows.get(open.id)}
           ai={aiOf(open)}
           profile={
@@ -787,10 +787,7 @@ export function Chat({
             { id: open.id, cluster: onCluster.get(open.id) },
             () => setProfiled(false),
             (words) =>
-              setDrafts((now) => ({
-                ...now,
-                [open.id]: `${now[open.id] ? `${now[open.id]}\n` : ""}> ${words}\n\n`,
-              })),
+              setDraft((now) => `${now ? `${now}\n` : ""}> ${words}\n\n`),
           )}
       </div>
     </>

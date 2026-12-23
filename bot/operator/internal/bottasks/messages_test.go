@@ -27,6 +27,8 @@ import (
 const (
 	keeperGRN = "grn:acme/iam/bot/keeper"
 	otherGRN  = "grn:acme/iam/bot/other"
+	// sentM2 is what the mail tools answer for the mail post stores.
+	sentM2 = `{"id":"m2","state":"sent"}`
 )
 
 // post answers garam's mail and chat routes: Kim's mail m1 waits for keeper, and mail for a bot of another
@@ -78,11 +80,11 @@ func TestService_SendsAsTheBotAtTheMailAndChatRoutes(t *testing.T) {
 	const base = "POST /v1/orgs/acme/registered-bots/"
 	cases := map[string]struct{ tool, arguments, sent, told string }{
 		"mail to a bot": {hubtool.SendMail, `{"to":"` + otherGRN + `","text":"hi"}`,
-			base + `other/mail {"body":"hi"}`, `{"id":"m2","state":"sent"}`},
+			base + `other/mail {"body":"hi"}`, sentM2},
 		"mail to a member's bot": {hubtool.SendMail, `{"to":"grn:acme/iam/seat/helper","text":"hi"}`,
-			`POST /v1/orgs/acme/seats/helper/mail {"body":"hi"}`, `{"id":"m2","state":"sent"}`},
+			`POST /v1/orgs/acme/seats/helper/mail {"body":"hi"}`, sentM2},
 		"an answer": {hubtool.SendMail, `{"to":"` + otherGRN + `","text":"yes","replyTo":"m1"}`,
-			base + `keeper/mail/m1/reply {"body":"yes"}`, `{"id":"m2","state":"sent"}`},
+			base + `keeper/mail/m1/reply {"body":"yes"}`, sentM2},
 		"a chat to a person": {hubtool.SendChat, `{"to":"` + kim + `","text":"hi"}`,
 			base + `keeper/chat/messages {"to":"` + kim + `","body":"hi"}`, `{"id":"c1","state":"sent"}`},
 	}

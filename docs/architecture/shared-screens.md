@@ -19,6 +19,11 @@ console draw, and how one drawing serves both.
 - **A pointer behaviour is built once, in the shared screen.** A drag, a
   hover and a right click are the screen's, and a right click opens the
   same menu definition as the row's ⋯.
+- **A screen left holds where the person was.** What they chose, wrote
+  and how far they scrolled is held by `hooks/use-held.ts`, by account,
+  organization, screen and what on it, in memory alone. It is emptied as
+  it is sent or thrown away, and all of it as the person signs out. No
+  screen is kept up for it.
 - **What one app alone has is not merged**: conversations saved on the
   PC, the bots that run on this PC and the administration of an
   organization.

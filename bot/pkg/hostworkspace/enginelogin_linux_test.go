@@ -130,6 +130,24 @@ func TestEngines_AQuestionBesideRunsThatRenewSendsNoToken(t *testing.T) {
 	assert.Zero(t, refused)
 }
 
+// TestEngines_AQuestionEndsOnceTheLoginItRenewsIsKept has the login end once the first of its commands
+// was answered, so that the session beside it renews, for longer than the question asks on. Claude Code
+// (2.1.354) that is ended meanwhile waits two seconds and loses the renewed login.
+func TestEngines_AQuestionEndsOnceTheLoginItRenewsIsKept(t *testing.T) {
+	t.Parallel()
+	p := hostworkspace.NewEnginePlace(t, hostworkspace.ClaudeHarness)
+	p.PutLogin(t, hostworkspace.Tokens{})
+	p.SetRenews(16 * time.Second)
+	ended := make(chan int, 1)
+	p.OnNamed(func() { ended <- p.EndLogin(t) })
+	_, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, true)
+	require.NotErrorIs(t, err, daemon.ErrSignedOut)
+	renewed, refused, kept := p.Renewals(t)
+	assert.Equal(t, <-ended+1, renewed)
+	assert.Zero(t, refused)
+	assert.True(t, kept)
+}
+
 // TestEngines_TheGuardsQuestionLosesNoRenewalOfTheRunsBesideIt has the access token of a login end, and
 // the guard's checks for four Bots start with a task of each and soon after, against a stand-in that takes
 // each renewal token once: one of the runs renews, and the question sends no token of a run's.

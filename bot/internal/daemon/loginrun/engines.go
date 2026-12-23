@@ -216,7 +216,14 @@ if unnamed && mkfifo /tmp/ask; then
 		sleep 0.5
 		status
 	done
-	kill $! 2>/dev/null
+	# Ended while it renews the login, it waits two seconds and loses the renewed one. It holds this lock then.
+	tries=0
+	while [ $tries -lt 200 ] && [ -e "$CLAUDE_SECURESTORAGE_CONFIG_DIR/.oauth_refresh.lock" ]; do
+		tries=$((tries + 1))
+		sleep 0.1
+	done
+	exec 3>&-
+	wait $!
 fi
 printf '%s' "$answer"
 `

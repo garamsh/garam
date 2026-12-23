@@ -50,7 +50,9 @@ type provider struct {
 	// others are the persons other than the owner whose tokens it knows, by renewal or access token.
 	others  map[string]string
 	down    bool          // it answers nothing but that it is not there
+	renews  time.Duration // how long a renewal takes
 	slow    time.Duration // how long it takes to name a token's owner
+	onNamed func()        // run once, when it is first asked whose a token is
 	onRenew func()        // run once a renewal token was taken, before it is answered
 }
 
@@ -75,6 +77,8 @@ func aProvider(t *testing.T) *provider {
 	p := &provider{renewal: "renewal-0", access: map[string]bool{}, others: map[string]string{}}
 	// Claude Code does not wait for it by itself, and one that answers at once hides that.
 	p.slow = 300 * time.Millisecond
+	// Long enough that engines started together all have the old token in hand.
+	p.renews = 300 * time.Millisecond
 	// Codex takes no CA's own certificate for a server's.
 	root, rootKey := aCertificate(t, &x509.Certificate{IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}, nil, nil)
 	leaf, key := aCertificate(t, &x509.Certificate{
@@ -132,7 +136,7 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	p.mu.Lock()
-	person, down, known, slow := p.others[bearer], p.down, p.access[bearer], p.slow
+	person, down, known, slow, renews := p.others[bearer], p.down, p.access[bearer], p.slow, p.renews
 	p.mu.Unlock()
 	if down {
 		answer(http.StatusServiceUnavailable, map[string]string{})
@@ -149,8 +153,7 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 			answer(http.StatusBadRequest, map[string]string{"error": "invalid_grant", "error_description": "Invalid 'code' in request."})
 			return
 		}
-		// Long enough that engines started together all have the old token in hand.
-		time.Sleep(300 * time.Millisecond)
+		time.Sleep(renews)
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		given, _ := asked["refresh_token"].(string)
@@ -194,6 +197,13 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event["type"], raw)
 		}
 	case strings.Contains(path, "profile"):
+		p.mu.Lock()
+		named := p.onNamed
+		p.onNamed = nil
+		p.mu.Unlock()
+		if named != nil {
+			named()
+		}
 		time.Sleep(slow)
 		if !known {
 			answer(http.StatusUnauthorized, map[string]any{"type": "error", "error": map[string]string{"type": "authentication_error", "message": "Invalid authentication credentials"}})

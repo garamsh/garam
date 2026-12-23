@@ -101,6 +101,20 @@ func (p EnginePlace) SetSlow(slow time.Duration) {
 	p.own.slow = slow
 }
 
+// SetRenews has the stand-in take that long to renew a login.
+func (p EnginePlace) SetRenews(renews time.Duration) {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+	p.own.renews = renews
+}
+
+// OnNamed has the stand-in run do before it answers whose a token is, the next time alone.
+func (p EnginePlace) OnNamed(do func()) {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+	p.own.onNamed = do
+}
+
 // ModelCalls is how often a model was called.
 func (p EnginePlace) ModelCalls() int {
 	p.own.mu.Lock()

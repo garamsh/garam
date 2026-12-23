@@ -35,8 +35,8 @@ console draw, and how one drawing serves both.
 | A chat's messages and message box | `chat/`                    | each message as drawn, with its time and day in the app's words (`chat/transcript.tsx`); the draft, sending and its labels (`chat/message-box.tsx`) |
 
 The menu takes rows and no port, as it reads and changes nothing
-itself. The inbox, the rest of chat and the bot screens are decided and not
-built: each app still draws its own.
+itself. The inbox, the rest of chat and the bot screens are decided
+and not built: each app still draws its own.
 
 ## Rationale
 

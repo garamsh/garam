@@ -1,11 +1,21 @@
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "../ui/breadcrumb";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
+import { ScreenAction, ScreenHead } from "../components/screen-head";
 import { useHeld, useHeldScroll } from "../hooks/use-held";
-import { useT } from "./env";
+import { type Kind, KindChoice, ofKind } from "./kinds";
+import { useEnv, useT } from "./env";
 import type { Team, TeamsPort } from "./port";
 import { TeamDashboard } from "./dashboard";
 import { ActionButton } from "./denied";
@@ -16,11 +26,13 @@ import { TeamPage } from "./page";
 import { rollOf } from "./tree";
 import { type Teamwork, useTeams } from "./use-teams";
 
+// The chosen view is filled and has no edge of its own.
+const TAB =
+  "data-active:shadow-none! dark:data-active:border-transparent dark:data-active:bg-foreground/14";
+
 // What the Teams screen shows: the teams as cards, or a list of the
 // teams, the people or the bots.
 export type TeamsPart = "dashboard" | "teams" | "people" | "bots";
-
-const KINDS = ["teams", "people", "bots"] as const;
 
 // The names are found without asking, above this many.
 const FINDS = 10;
@@ -49,7 +61,7 @@ export function TeamsScreen({
   // The list of the people or of the bots, where one is shown.
   children: React.ReactNode;
 }) {
-  const t = useT();
+  const { t, menu } = useEnv();
   const work = useTeams(port, org);
   const [own, setOwn] = useHeld<string | undefined>(
     { org, screen: "teams", id: "open" },
@@ -69,6 +81,8 @@ export function TeamsScreen({
       return next;
     });
   const [change, setChange] = useState<TeamChange>();
+  // The team a message was last sent to, said on its page.
+  const [mailedTo, setMailedTo] = useState<string>();
   // The card pressed on each screen, by the team it showed, "" at the
   // top, and the one the focus goes back to.
   const pressed = useRef(new Map<string, string>());
@@ -93,6 +107,7 @@ export function TeamsScreen({
     const returns = !to || (!!team && work.tree.above(team).includes(to));
     setBack(returns ? pressed.current.get(to?.id ?? "") : undefined);
     if (!returns) pressed.current.set(team?.id ?? "", to.id);
+    setMailedTo(undefined);
     setChosen(to?.id);
   };
   useEffect(() => {
@@ -103,14 +118,23 @@ export function TeamsScreen({
   }, [back]);
   const done = (made: TeamChange) => {
     setChange(undefined);
+    // Nothing the screen reads changes with a message.
+    if (made.kind === "mail") return setMailedTo(made.team.id);
     if (made.kind === "delete" && made.team.id === chosen) setChosen(undefined);
     work.refresh();
   };
   const view = part === "dashboard" ? "dashboard" : "list";
   const views = (
-    <TabsList aria-label={t("team.view")} className="max-sm:w-full">
-      <TabsTrigger value="dashboard">{t("team.view.dashboard")}</TabsTrigger>
-      <TabsTrigger value="list">{t("team.view.list")}</TabsTrigger>
+    <TabsList
+      aria-label={t("team.view")}
+      className="max-md:order-2 max-md:mx-4 max-md:mt-4 max-md:h-10! max-md:basis-full"
+    >
+      <TabsTrigger value="dashboard" className={TAB}>
+        {t("team.view.dashboard")}
+      </TabsTrigger>
+      <TabsTrigger value="list" className={TAB}>
+        {t("team.view.list")}
+      </TabsTrigger>
     </TabsList>
   );
   // Each tab has its panel; only the shown one holds anything.
@@ -124,7 +148,7 @@ export function TeamsScreen({
           view !== one
             ? undefined
             : ofTeams
-              ? "flex shrink-0 grow flex-col gap-6"
+              ? "flex shrink-0 grow flex-col gap-6 max-md:[&>header]:-mb-2"
               : "flex min-h-0 flex-col"
         }
       >
@@ -136,85 +160,71 @@ export function TeamsScreen({
     onValueChange: (to: string) =>
       show(to === "dashboard" ? "dashboard" : "teams"),
   };
-  // With no team the two views are one empty screen, so the people's and
-  // the bots' lists are offered there in their place.
-  const none = !!work.teams && teams.length === 0;
-  const kinds = (part !== "dashboard" || none) && (
-    <div role="group" aria-label={t("team.kind")} className="flex gap-1">
-      {KINDS.map((one) => (
-        <Button
-          key={one}
-          size="sm"
-          variant={part === one ? "secondary" : "ghost"}
-          aria-pressed={part === one}
-          onClick={() => show(one)}
-        >
-          {one === "teams" ? t("menu.teams") : t(`team.kind.${one}`)}
-        </Button>
-      ))}
-    </div>
-  );
-
-  if (!ofTeams) {
+  if (part === "people" || part === "bots") {
     return (
-      <Tabs {...tabs} className="flex min-h-0 flex-1 flex-col gap-0">
-        <div className="flex shrink-0 flex-wrap items-center gap-3 border-b px-6 py-2 max-sm:px-4">
-          {kinds}
-          <span className="ml-auto max-sm:order-first max-sm:w-full">
-            {views}
-          </span>
-        </div>
-        {panels(<div className="flex min-h-0 flex-1 flex-col">{children}</div>)}
-      </Tabs>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <Breadcrumb className="shrink-0 border-b px-6 py-3 max-sm:px-4">
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <button type="button" onClick={() => show("teams")}>
+                  {t("menu.teams")}
+                </button>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>{t(`team.kind.${part}`)}</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      </div>
     );
   }
   return (
     <Tabs
       {...tabs}
       ref={scrolled}
-      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-7 sm:px-10"
+      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-7.5 max-md:gap-4 md:px-10 md:pt-7.5"
     >
       {panels(
         <>
           {!team && (
-            <header className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="screen-title flex flex-1 items-baseline gap-2">
-                  {t("menu.teams")}
-                  {teams.length > 0 && (
-                    <span className="text-base font-normal text-muted-foreground">
-                      {teams.length}
-                    </span>
-                  )}
-                </h1>
-                {teams.length > FINDS && (
-                  <Input
-                    type="search"
-                    className="w-48"
-                    value={find}
-                    onChange={(event) => setFind(event.target.value)}
-                    placeholder={t("team.find")}
-                    aria-label={t("team.find")}
-                  />
-                )}
-                {/* With no team there is no view of the teams to choose. */}
-                {!none && (
-                  <span className="max-sm:order-last max-sm:w-full">
-                    {views}
-                  </span>
-                )}
-                {teams.length > 0 && (
-                  <ActionButton
-                    variant="outline"
-                    allowed={work.may("create")}
+            <ScreenHead
+              title={t("menu.teams")}
+              count={work.teams && work.tree.top.length}
+              lead={menu}
+            >
+              {teams.length > FINDS && (
+                <Input
+                  type="search"
+                  className="w-48 max-md:order-3 max-md:mx-4 max-md:mt-4 max-md:basis-full"
+                  value={find}
+                  onChange={(event) => setFind(event.target.value)}
+                  placeholder={t("team.find")}
+                  aria-label={t("team.find")}
+                />
+              )}
+              {views}
+              {work.teams &&
+                (work.may("create") ? (
+                  <ScreenAction
                     onClick={() => setChange({ kind: "create", parent: "" })}
                   >
                     {t("team.create.new")}
+                  </ScreenAction>
+                ) : (
+                  <ActionButton
+                    variant="outline"
+                    size="lg"
+                    allowed={false}
+                    onClick={() => {}}
+                  >
+                    {t("team.create.new")}
                   </ActionButton>
-                )}
-              </div>
-              {kinds}
-            </header>
+                ))}
+            </ScreenHead>
           )}
           {work.failure && (
             <div className="flex flex-wrap items-center gap-3">
@@ -240,19 +250,7 @@ export function TeamsScreen({
             !work.failure && <Rows label={t("team.reading")} />
           ) : teams.length === 0 ? (
             <>
-              <div className="flex flex-1 flex-col items-center justify-center gap-4">
-                <p className="text-sm text-muted-foreground">
-                  {t("team.none")}
-                </p>
-                <ActionButton
-                  variant="outline"
-                  allowed={work.may("create")}
-                  onClick={() => setChange({ kind: "create", parent: "" })}
-                >
-                  {t("team.create.new")}
-                </ActionButton>
-              </div>
-              {/* The people and bots, and with them their lists. */}
+              {/* The people and bots no team holds. */}
               <Unassigned work={work} show={showMember} />
             </>
           ) : team ? (
@@ -264,6 +262,7 @@ export function TeamsScreen({
               open={open}
               ask={setChange}
               show={showMember}
+              mailed={mailedTo === team.id}
             />
           ) : (
             <>
@@ -318,6 +317,7 @@ function Unassigned({
   show: (id: string, bot: boolean) => void;
 }) {
   const t = useT();
+  const [kind, setKind] = useState<Kind>("all");
   const roll = rollOf(work.teams ?? [], work.members);
   const held = new Set(roll.state === "read" ? roll.members : []);
   const rest =
@@ -327,13 +327,16 @@ function Unassigned({
   if (roll.state === "read" && rest.length === 0) return null;
   return (
     <section aria-label={t("team.unassigned")} className="flex flex-col gap-2">
-      <h2 className="text-sm font-semibold">
-        {t("team.unassigned")}
-        {roll.state === "read" &&
-          !work.botsUnread &&
-          !work.peopleUnread &&
-          ` ${rest.length}`}
-      </h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="flex-1 text-sm font-semibold whitespace-nowrap">
+          {t("team.unassigned")}
+          {roll.state === "read" &&
+            !work.botsUnread &&
+            !work.peopleUnread &&
+            ` ${rest.length}`}
+        </h2>
+        <KindChoice kind={kind} choose={setKind} />
+      </div>
       {roll.state !== "read" && (
         <p
           role={roll.state === "unread" ? "alert" : "status"}
@@ -343,15 +346,20 @@ function Unassigned({
         </p>
       )}
       <ul>
-        {rest.map((person) => (
-          <TeamMember
-            key={person.id}
-            person={person}
-            actions={[
-              { label: t("team.show"), run: () => show(person.id, person.bot) },
-            ]}
-          />
-        ))}
+        {rest
+          .filter((one) => ofKind(one, kind))
+          .map((person) => (
+            <TeamMember
+              key={person.id}
+              person={person}
+              actions={[
+                {
+                  label: t("team.show"),
+                  run: () => show(person.id, person.bot),
+                },
+              ]}
+            />
+          ))}
       </ul>
     </section>
   );

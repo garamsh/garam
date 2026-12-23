@@ -192,7 +192,14 @@ test("says when the people cannot be read", async () => {
   );
 });
 
-const dev: Team = { id: "dev", grn: "team/dev", name: "Dev", parent: "" };
+const dev: Team = {
+  id: "dev",
+  grn: "team/dev",
+  name: "Dev",
+  parent: "",
+  about: "",
+  contact: "",
+};
 const scout: TeamBot = { id: "b-1", name: "Scout" };
 
 const names = () =>

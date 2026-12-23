@@ -2386,6 +2386,43 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seats/{seat}/tasks:
+    get:
+      operationId: listBotSeatTasks
+      tags: [seat]
+      summary: List a seat's open tasks. Requires `iam:bot.read`, and `iam:document.read` on each.
+      description: >-
+        The open tasks given to the seat, to the bot in it or to one that
+        was, as they stand for the caller, the latest move first and at
+        most 100 to a page. These go to the bot that fills the seat next,
+        and back to who gave them where the seat is deleted.
+
+
+        A task whose page the caller may not read is left out, and
+        nothing in the answer tells that there is one: it holds no count,
+        and a page of it is filled from the tasks they may read.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The tasks the caller may read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSeatTaskList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/seats/{seat}/terms:
     put:
       operationId: changeBotSeatTerms
@@ -12002,7 +12039,10 @@ paths:
         caller without that is refused 403 `cowork.task_unshared`. A
         bot is given a page together with its owner, since garam
         decides a bot's call for both. An assignee who is not of the
-        organization is 400 `cowork.task_org`. `origin` is checked
+        organization is 400 `cowork.task_org`. An assignee may be a
+        seat for a member's bot, by its address: the bot in it is
+        given the task, and where none is, the task stays at the seat
+        for the next one and nobody is given the page. `origin` is checked
         against what the caller may read, and one they may not read
         answers 404 `cowork.origin` as one that does not exist does.
         A bot that gives a task to anyone but itself presents a
@@ -19527,8 +19567,11 @@ components:
         tasks:
           type: integer
           description: >-
-            The open tasks given to the seat or to the bot in it, which
-            go back to who gave them where the seat is deleted.
+            How many open tasks were given to the seat, to the bot in it
+            or to one that was. They go to the next bot, and back to who
+            gave them where the seat is deleted, so every one counts,
+            also one whose page the caller may not read.
+            `listBotSeatTasks` lists those they may.
         from:
           type: array
           maxItems: 20
@@ -19548,6 +19591,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BotSeat'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    BotSeatTaskList:
+      type: object
+      required: [tasks]
+      description: >-
+        A seat's open tasks that the caller may read. Those they may not
+        are not told, not even as a number.
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoworkTask'
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.
@@ -23723,18 +23780,25 @@ components:
       type: object
       required: [id, name, bot]
       description: >-
-        A person or a bot. `look` is that of a bot on an errand, as it was
-        when the bot was picked; absent on any other, and where its record
-        held none.
+        A person, a bot, or the seat of a member's bot that a task was
+        given to while no bot was in it. `look` is that of a bot on an
+        errand, as it was when the bot was picked; absent on any other, and
+        where its record held none.
       properties:
         id:
           type: string
-          description: The person's or the registered bot's GRN.
+          description: >-
+            The person's or the registered bot's GRN, or a seat's address,
+            `grn:<org>/iam/seat/<id>`. A task given to a seat with a bot
+            in it names that bot.
         name:
           type: string
-          description: Their nickname or the bot's name, empty where neither is kept.
+          description: >-
+            Their nickname, the bot's name or the seat's, empty where none
+            is kept.
         bot:
           type: boolean
+          description: Whether it is a bot. True for a seat too.
         look:
           $ref: '#/components/schemas/BotLook'
     CoworkTaskMove:
@@ -23800,7 +23864,11 @@ components:
         to:
           type: string
           maxLength: 512
-          description: The GRN an `assign` gives the task to, where it is required, or an `ask` asks; refused on any other move.
+          description: >-
+            The GRN an `assign` gives the task to, where it is required, or
+            an `ask` asks; refused on any other move. A seat's address is
+            its bot's. With no bot in it an `assign` gives the task to the
+            seat, and an `ask` is refused 400 `cowork.task_org`.
         note:
           type: string
           maxLength: 2000
@@ -24290,7 +24358,9 @@ components:
         assignee:
           type: string
           maxLength: 512
-          description: The GRN of the member or the registered bot it is given to; the caller where absent.
+          description: >-
+            The GRN of the member or the registered bot it is given to, or
+            the address of a seat; the caller where absent.
         due:
           type: string
           format: date

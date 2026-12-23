@@ -75,7 +75,14 @@ test("what is not a language is the system's", () => {
 });
 
 test("the words are English until anything says otherwise", () => {
-  render(<AccountMenu signedIn={false} signIn={() => {}} signOut={() => {}} />);
+  render(
+    <AccountMenu
+      signedIn={false}
+      signIn={() => {}}
+      signOut={() => {}}
+      store={() => {}}
+    />,
+  );
 
   expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
 });
@@ -83,7 +90,12 @@ test("the words are English until anything says otherwise", () => {
 test("the account's language is what the words are in", async () => {
   render(
     <LanguageProvider core={account("ko")}>
-      <AccountMenu signedIn={false} signIn={() => {}} signOut={() => {}} />
+      <AccountMenu
+        signedIn={false}
+        signIn={() => {}}
+        signOut={() => {}}
+        store={() => {}}
+      />
     </LanguageProvider>,
   );
 
@@ -100,7 +112,12 @@ test("a language this PC kept is the words until the account answers, and stays 
   core.language.mockRejectedValue(new Error("not signed in"));
   render(
     <LanguageProvider core={core}>
-      <AccountMenu signedIn={false} signIn={() => {}} signOut={() => {}} />
+      <AccountMenu
+        signedIn={false}
+        signIn={() => {}}
+        signOut={() => {}}
+        store={() => {}}
+      />
     </LanguageProvider>,
   );
 
@@ -231,7 +248,12 @@ test("signing out forgets the language so the next account does not inherit it",
   render(
     <LanguageProvider core={account("ko")}>
       <Out />
-      <AccountMenu signedIn={false} signIn={() => {}} signOut={() => {}} />
+      <AccountMenu
+        signedIn={false}
+        signIn={() => {}}
+        signOut={() => {}}
+        store={() => {}}
+      />
     </LanguageProvider>,
   );
   expect(await screen.findByRole("button", { name: "로그인" })).toBeDefined();

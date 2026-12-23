@@ -190,7 +190,6 @@ test("an organization's mail is in Korean", async () => {
   expect(opened.getByText("Sam")).toBeTruthy();
   expect(opened.getByText("Acme")).toBeTruthy();
   expect(screen.getByText("조직 메일")).toBeTruthy();
-  expect(screen.getByText(/답장할 수 없습니다/)).toBeTruthy();
 });
 
 test("an application a bot asks to send is in Korean in the list and opened", async () => {

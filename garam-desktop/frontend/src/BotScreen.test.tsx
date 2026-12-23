@@ -142,10 +142,11 @@ test("hides what is typed where the person says it is a password", async () => {
   expect(field.getAttribute("type")).toBe("password");
 });
 
-test("says a bot with no browser target has no screen", async () => {
+test("draws no part for a bot with no browser target", async () => {
   const { core } = daemon();
   core.screenTargets.mockResolvedValue([]);
   render(<BotScreen core={core} bot="mira" />);
 
-  expect(await screen.findByText(/no screen to watch/)).toBeDefined();
+  await waitFor(() => expect(core.screenTargets).toHaveBeenCalled());
+  expect(screen.queryByRole("region", { name: "Screen" })).toBeNull();
 });

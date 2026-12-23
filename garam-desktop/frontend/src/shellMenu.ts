@@ -20,9 +20,7 @@ export const LOWER: readonly MenuKey[] = ["teams", "cowork", "admin"];
 // one only for whoever administers the organization.
 export const NESTS: ReadonlySet<MenuKey> = new Set([
   "chat",
-  "bots",
   "documents",
-  "teams",
   "cowork",
   "admin",
 ]);

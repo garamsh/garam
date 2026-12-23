@@ -991,6 +991,28 @@ export interface paths {
         patch: operations["changeBotSeat"];
         trace?: never;
     };
+    "/v1/orgs/{org}/seats/{seat}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a seat's open tasks. Requires `iam:bot.read`, and `iam:document.read` on each.
+         * @description The open tasks given to the seat, to the bot in it or to one that was, as they stand for the caller, the latest move first and at most 100 to a page. These go to the bot that fills the seat next, and back to who gave them where the seat is deleted.
+         *
+         *     A task whose page the caller may not read is left out, and nothing in the answer tells that there is one: it holds no count, and a page of it is filled from the tasks they may read.
+         */
+        get: operations["listBotSeatTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/seats/{seat}/terms": {
         parameters: {
             query?: never;
@@ -5290,7 +5312,7 @@ export interface paths {
         put?: never;
         /**
          * Make a task and give it to someone. Requires `iam:document.write`.
-         * @description Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
+         * @description Makes a page that is a task (ADR-0377): its status is `planned`, `requested_by` is the caller and `assignee` whoever they name, themselves where they name nobody. An assignee other than the caller finds it in their Inbox at once; nothing is copied there, and a bot is not woken by it. With `parent` it goes under that page and takes its access; the caller puts the line that links it in a body with an edit. Without one it stands at the top and is reached only by those it lists: whoever made it, a bot's owner for a bot, as manage, and the assignee as edit. `ask` sends a question with it, which the assignee answers: garam keeps it as `listCoworkQuestions` answers it and puts the line `[](question:<id>)` at the end of the body. The caller cannot ask themselves, which is 400 `cowork.task_to`. Until this call garam knows nothing of a task being written. Where the assignee may not write the page, they are given edit on that page alone, which takes `iam:document.manage` on it: a caller without that is refused 403 `cowork.task_unshared`. A bot is given a page together with its owner, since garam decides a bot's call for both. An assignee who is not of the organization is 400 `cowork.task_org`. An assignee may be a seat for a member's bot, by its address: the bot in it is given the task, and where none is, the task stays at the seat for the next one and nobody is given the page. `origin` is checked against what the caller may read, and one they may not read answers 404 `cowork.origin` as one that does not exist does. A bot that gives a task to anyone but itself presents a token for `iam:message.send` beside `iam:document.write`.
          */
         post: operations["createCoworkTask"];
         delete?: never;
@@ -8804,7 +8826,7 @@ export interface components {
         /** @description What waits for the next bot of a seat, answered to a holder of `iam:bot.register`. No text of it is answered to anybody but who sent it. */
         BotSeatWaiting: {
             messages: number;
-            /** @description The open tasks given to the seat or to the bot in it, which go back to who gave them where the seat is deleted. */
+            /** @description How many open tasks were given to the seat, to the bot in it or to one that was. They go to the next bot, and back to who gave them where the seat is deleted, so every one counts, also one whose page the caller may not read. `listBotSeatTasks` lists those they may. */
             tasks: number;
             /** @description Who sent the messages, the one who has waited longest first. */
             from: components["schemas"]["ContactName"][];
@@ -8816,6 +8838,12 @@ export interface components {
         };
         BotSeatList: {
             seats: components["schemas"]["BotSeat"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description A seat's open tasks that the caller may read. Those they may not are not told, not even as a number. */
+        BotSeatTaskList: {
+            tasks: components["schemas"]["CoworkTask"][];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -10946,12 +10974,13 @@ export interface components {
         CoworkPageTasks: {
             tasks: components["schemas"]["CoworkTask"][];
         };
-        /** @description A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none. */
+        /** @description A person, a bot, or the seat of a member's bot that a task was given to while no bot was in it. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none. */
         CoworkTaskPerson: {
-            /** @description The person's or the registered bot's GRN. */
+            /** @description The person's or the registered bot's GRN, or a seat's address, `grn:<org>/iam/seat/<id>`. A task given to a seat with a bot in it names that bot. */
             id: string;
-            /** @description Their nickname or the bot's name, empty where neither is kept. */
+            /** @description Their nickname, the bot's name or the seat's, empty where none is kept. */
             name: string;
+            /** @description Whether it is a bot. True for a seat too. */
             bot: boolean;
             look?: components["schemas"]["BotLook"];
         };
@@ -10982,7 +11011,7 @@ export interface components {
             move: components["schemas"]["CoworkTaskMoveKind"];
             /** @description The ID of the task's `last` move as the caller saw it; empty for an `assign` of a page that is no task yet. */
             over: string;
-            /** @description The GRN an `assign` gives the task to, where it is required, or an `ask` asks; refused on any other move. */
+            /** @description The GRN an `assign` gives the task to, where it is required, or an `ask` asks; refused on any other move. A seat's address is its bot's. With no bot in it an `assign` gives the task to the seat, and an `ask` is refused 400 `cowork.task_org`. */
             to?: string;
             /** @description What the caller says. Required for `progress`, `wait` and `return`. */
             note?: string;
@@ -11235,7 +11264,7 @@ export interface components {
             /** @description The page's markdown body. */
             body?: string;
             ask?: components["schemas"]["CoworkQuestionDraft"];
-            /** @description The GRN of the member or the registered bot it is given to; the caller where absent. */
+            /** @description The GRN of the member or the registered bot it is given to, or the address of a seat; the caller where absent. */
             assignee?: string;
             /** Format: date */
             due?: string;
@@ -13525,6 +13554,41 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotSeatTasks: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks the caller may read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSeatTaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

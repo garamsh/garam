@@ -50,6 +50,13 @@ export function Create(space: string, d: document$0.TaskDraft): $CancellableProm
 }
 
 /**
+ * Defer puts the task at page off for the person until until.
+ */
+export function Defer(space: string, page: string, until: string): $CancellablePromise<void> {
+    return $Call.ByID(1178783377, space, page, until);
+}
+
+/**
  * Done answers the done tasks that name the person, the latest done
  * first.
  */
@@ -137,6 +144,13 @@ export function ReleaseErrand(space: string, page: string): $CancellablePromise<
  */
 export function RestartErrand(errand: string, run: number): $CancellablePromise<document$0.Task> {
     return $Call.ByID(578032106, errand, run);
+}
+
+/**
+ * Resume takes back the person's "later" on the task at page.
+ */
+export function Resume(space: string, page: string): $CancellablePromise<void> {
+    return $Call.ByID(294178476, space, page);
 }
 
 /**

@@ -26,7 +26,7 @@ interface Read {
   people: Person[];
   botsUnread: boolean;
   peopleUnread: boolean;
-  presence: { who: string; status: string }[];
+  presence: { who: string; status: string; doing?: string }[];
   doing: ReadonlyMap<string, string>;
 }
 
@@ -124,14 +124,14 @@ export function useTeams(port: TeamsPort, org: string) {
   const refresh = useCallback(() => setAsked((n) => n + 1), []);
 
   const people = useMemo(() => {
-    const status = new Map(data?.presence.map((p) => [p.who, p.status]));
+    const reported = new Map(data?.presence.map((p) => [p.who, p]));
     return new Map(
       (data?.people ?? []).map((one): [string, Person] => [
         one.id,
         {
           ...one,
-          status: STATUSES.find((s) => s === status.get(one.id)),
-          doing: data?.doing.get(one.id),
+          status: STATUSES.find((s) => s === reported.get(one.id)?.status),
+          doing: data?.doing.get(one.id) || reported.get(one.id)?.doing,
         },
       ]),
     );

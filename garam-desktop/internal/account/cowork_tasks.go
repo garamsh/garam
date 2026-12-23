@@ -153,6 +153,40 @@ func (c *Client) OrgMoveTask(ctx context.Context, org, page string, d document.T
 	return taskAnswer[document.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
 }
 
+// OrgDeferTask puts an organization's task off for the person until
+// until.
+func (c *Client) OrgDeferTask(ctx context.Context, org, page string, until time.Time) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.DeferCoworkTaskWithResponse(ctx, org, page, platformsdk.CoworkTaskLater{Until: until})
+	if err != nil {
+		return errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return refusedTask(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
+// OrgResumeTask takes back the person's "later" on an organization's
+// task.
+func (c *Client) OrgResumeTask(ctx context.Context, org, page string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.ResumeCoworkTaskWithResponse(ctx, org, page)
+	if err != nil {
+		return errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	if status := resp.StatusCode(); status < http.StatusOK || status >= http.StatusMultipleChoices {
+		return refusedTask(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
 // OrgAnswer answers a question of an organization's task. A question
 // that takes no answer any more is answered as it stands, in Settled.
 func (c *Client) OrgAnswer(ctx context.Context, org, page, question string, d document.TaskAnswerDraft) (document.TaskAnswered, error) {

@@ -8,13 +8,12 @@ export const botsEn = {
   "bot.back": "Back",
 
   "state.working": "Working",
-  "state.ready": "Ready",
+  "state.ready": "Online",
   "state.starting": "Starting",
   "state.notReady": "Not ready",
   "state.pausing": "Pausing",
   "state.paused": "Paused",
   "state.notRunning": "Not running",
-  "state.unreported": "Unknown",
   "state.unresponsive": "Not responding",
   "state.failed": "Failed to start",
 
@@ -242,6 +241,7 @@ export const botsEn = {
   "bots.state": "Status",
   "bots.ai": "AI",
   "bots.where": "Runs on",
+  "bots.everywhere": "All",
   "bots.failed": "Couldn’t change {name}: {reason}",
   "work.none": "Nothing in hand.",
   "work.inProgress": "In progress",
@@ -274,8 +274,6 @@ export const botsEn = {
   "botScreen.pauseButton": "Pause",
   "screen.tab": "Screen",
   "screen.settings": "Browser",
-  "screen.none":
-    "This bot has no screen to watch. Turn its browser on in Settings › Browser.",
   "screen.readFailed": "Couldn’t read the screens: {reason}",
   "screen.target": "Screen {target}",
   "screen.frame": "The screen of {target}",

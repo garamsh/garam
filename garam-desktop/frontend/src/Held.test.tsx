@@ -14,7 +14,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { App } from "./App";
 import { dropCowork } from "./Cowork";
 import { NodeType } from "./coworkCore";
-import { spaceMenu, toMenu, toTeamsList } from "./shellTesting";
+import { spaceMenu, toMenu, toPeople, toStore } from "./shellTesting";
 import { stubCore } from "./stubCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { organizationsOf } from "./stubOrganization";
@@ -27,6 +27,14 @@ afterEach(() => {
   forgetHeld();
   localStorage.clear();
 });
+
+const sam = {
+  id: "u1",
+  name: "Sam",
+  since: "2026-12-01T00:00:00Z",
+  role: "owner",
+  you: false,
+};
 
 async function show(over: Parameters<typeof stubCore>[0] = {}) {
   render(
@@ -77,6 +85,8 @@ test("what was typed to find a team is there as Teams is come back to", async ()
         grn: `team/dev${i}`,
         name: `dev${i}`,
         parent: "",
+        about: "",
+        contact: "",
       })),
     teamMembers: async () => [],
   });
@@ -96,9 +106,9 @@ test("what was typed to find a team is there as Teams is come back to", async ()
 });
 
 test("the filter chosen among the people stays as Teams is come back to", async () => {
-  await show();
+  await show({ members: async () => [sam] });
   toMenu("Teams");
-  await toTeamsList("People");
+  await toPeople("Sam");
   const bots = () =>
     within(screen.getByRole("group", { name: "People and bots" })).getByRole(
       "button",
@@ -139,7 +149,7 @@ async function writeOrder(over: Parameters<typeof stubCore>[0] = {}) {
     storeProduct: vi.fn(async () => mug),
     ...over,
   });
-  fireEvent.click(screen.getByRole("button", { name: "Store" }));
+  toStore();
   fireEvent.click(await screen.findByRole("button", { name: /Hand-made mug/ }));
   fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
     target: { value: "Two mugs" },
@@ -151,7 +161,7 @@ async function writeOrder(over: Parameters<typeof stubCore>[0] = {}) {
 
 async function leaveAndReturnToStore() {
   toMenu("My bots");
-  fireEvent.click(screen.getByRole("button", { name: "Store" }));
+  toStore();
   await screen.findByRole("textbox", { name: "Title" });
 }
 

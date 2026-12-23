@@ -16,7 +16,7 @@ import { useFormat, useT } from "./i18n";
 import { RowsLoading } from "./Loading";
 import type { Bot, Core } from "./place";
 import { type Registration, RegistrationState } from "./registeredBots";
-import { clock, stateOf } from "./state";
+import { botStateWord, clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
 import { usePolled } from "./usePolled";
 import { useRead } from "./useRead";
@@ -123,7 +123,7 @@ function Bots({
         id: bot.name,
         name: bot.name,
         avatar: bot.name,
-        word: t(`state.${kind}`),
+        word: botStateWord(kind, t),
         dot: <Dot kind={kind} />,
         ai: words(declaredAI(bot)),
         bot,

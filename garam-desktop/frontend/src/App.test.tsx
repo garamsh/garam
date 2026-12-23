@@ -172,19 +172,19 @@ function show(bots: Bot[]) {
 }
 
 const pick = (name: RegExp) =>
-  within(screen.getByRole("navigation", { name: "My bots" })).getByRole(
-    "button",
-    {
-      name,
-    },
-  );
+  within(screen.getByRole("table")).getByRole("button", {
+    name,
+  });
 
+// Each bot's name and state, as the table says them.
 const rows = () =>
-  [
-    ...within(screen.getByRole("navigation", { name: "My bots" })).getByRole(
-      "list",
-    ).children,
-  ].map((row) => row.textContent);
+  within(screen.getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => {
+      const [, name, state] = within(row).getAllByRole("cell");
+      return `${name.textContent}${state.textContent}`;
+    });
 
 test("lists each bot with one state word", async () => {
   await show([
@@ -193,7 +193,7 @@ test("lists each bot with one state word", async () => {
     bot("scribe", { stopped: true, available: down("Stopped") }),
   ]);
 
-  expect(rows()).toEqual(["reviewerWorking", "helperReady", "scribePaused"]);
+  expect(rows()).toEqual(["reviewerWorking", "helperOnline", "scribePaused"]);
 });
 
 test("words a bot not responding or failed to start in its row", async () => {
@@ -210,7 +210,7 @@ test("words a bot not responding or failed to start in its row", async () => {
   expect(rows()).toEqual([
     "testerNot responding",
     "builderFailed to start",
-    "helperReady",
+    "helperOnline",
   ]);
 });
 
@@ -239,9 +239,10 @@ test("opens a bot's profile on a click, and another on the next", async () => {
 });
 
 test("says how to get a first bot where the place holds none", async () => {
-  const verdict = await show([]);
+  const title = await show([]);
 
-  expect(verdict.textContent).toBe("No bots on this PC yet");
+  expect(title.textContent).toBe("My bots0");
+  expect(screen.getByText("No bots on this PC yet")).toBeDefined();
   expect(
     within(screen.getByRole("main")).getByRole("button", { name: "New bot" }),
   ).toBeDefined();
@@ -268,7 +269,7 @@ test("says who is signed in and where, in the account menu", async () => {
   });
 
   expect((await screen.findByRole("menu")).textContent).toBe(
-    "samAcme, GlobexSign out",
+    "samAcme, GlobexStoreSign out",
   );
 });
 
@@ -295,7 +296,7 @@ test("shows the core's error and reads again on request", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-  await waitFor(() => expect(rows()).toEqual(["helperReady"]));
+  await waitFor(() => expect(rows()).toEqual(["helperOnline"]));
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -314,7 +315,7 @@ test("reads again by itself and keeps the last list where that fails", async () 
   expect(screen.getByRole("alert").textContent).toBe(
     "Couldn’t check just now: the daemon cannot be reached",
   );
-  expect(rows()).toEqual(["helperReady"]);
+  expect(rows()).toEqual(["helperOnline"]);
 });
 
 test("goes back to the chat from its sign-in", async () => {
@@ -388,9 +389,9 @@ test("carries no bot's failure to the next bot opened", async () => {
   );
   await toBots();
   fireEvent.click(
-    await within(
-      await screen.findByRole("navigation", { name: "My bots" }),
-    ).findByRole("button", { name: /^first/ }),
+    await within(await screen.findByRole("table")).findByRole("button", {
+      name: /^first/,
+    }),
   );
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
   expect((await screen.findByRole("alert")).textContent).toBe("no room");

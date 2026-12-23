@@ -2064,7 +2064,7 @@ test("lists an organization's chats with this PC's, the latest first, with their
       ],
       orgs: [{ org: "acme", name: "Acme", state: "read" }],
     }),
-    presence: async () => [{ who: placed.grn, status: "working" }],
+    presence: async () => [{ who: placed.grn, status: "working", doing: "" }],
     conversation: async () => [entry({ id: "m9" })],
     readOrgChat,
   });
@@ -2270,7 +2270,7 @@ test("says a deleted bot that left no name is deleted once in its row", async ()
 test("says in the head of an organization's bot its team and how it stands", async () => {
   acmeChats({
     orgChats: async () => acmeRead,
-    presence: async () => [{ who: placed.grn, status: "working" }],
+    presence: async () => [{ who: placed.grn, status: "working", doing: "" }],
   });
 
   expect(await standing("Cleo", "Working")).toBeDefined();

@@ -67,10 +67,9 @@ describe("SpaceMenu", () => {
     ).toBeNull();
   });
 
-  it("shows neither a Store nor a shortcut the app does not give", () => {
+  it("shows no shortcut the app does not give", () => {
     const { container } = show();
 
-    expect(screen.queryByRole("button", { name: "menu.store" })).toBeNull();
     expect(container.querySelector("kbd")).toBeNull();
   });
 

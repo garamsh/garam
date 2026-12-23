@@ -1,6 +1,11 @@
 import { InboxGroupHeading, InboxRule } from "@garam/design/components/inbox";
 import { InboxTabs } from "@garam/design/inbox/heading";
 import { InboxEmpty, NoticeList } from "@garam/design/inbox/notice-list";
+import {
+  InboxChoose,
+  InboxReading,
+  InboxLetter,
+} from "@garam/design/inbox/reading";
 import type { RowAction } from "@garam/design/inbox/row";
 import { Button } from "@garam/design/ui/button";
 import {
@@ -8,7 +13,6 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
   ExternalLinkIcon,
-  MailIcon,
   MessageCircleIcon,
 } from "lucide-react";
 import { useHeld } from "@garam/design/hooks/use-held";
@@ -47,7 +51,6 @@ import {
   type Sent,
   type Standing,
 } from "./hub";
-import { EmptyPane } from "./EmptyPane";
 import { HubAvatar } from "./HubAvatar";
 import { Avatar, PartyFace, Row } from "./InboxRow";
 import { ORG_REFRESH_MS } from "./orgChats";
@@ -1354,6 +1357,7 @@ function InboxOf({
             core={{ ...cowork, tasks: calls }}
             task={task}
             viewer={tasks.viewers.get(task.org ?? "")}
+            standingOf={standingOf}
             account={account}
             openCowork={openCowork}
             openLink={openLink}
@@ -1400,7 +1404,7 @@ function InboxOf({
               }
               note={noticeFrom(notice).note}
             />
-            <div className="flex max-w-3xl flex-col gap-3 overflow-y-auto px-7 py-7">
+            <InboxReading>
               {"ask" in notice && (
                 <OwnerAsk
                   key={notice.ask.id}
@@ -1518,11 +1522,10 @@ function InboxOf({
                   {t("inbox.pointsThere")}
                 </p>
               )}
-            </div>
+            </InboxReading>
           </div>
         ) : nothing ? null : (
-          <EmptyPane
-            icon={MailIcon}
+          <InboxChoose
             line={t(shown === "tasks" ? "inbox.chooseTask" : "inbox.choose")}
           />
         )}
@@ -1602,24 +1605,25 @@ function NewMessage({
   );
 }
 
-// An organization's mail to every member: who sent it, what it said,
-// and that it takes no reply.
+// When a letter was sent, to the minute, as the web says it.
+const toMinute: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+};
+
+// An organization's mail to every member: what it said.
 function OrgMailRead({ mail }: { mail: OrgMail }) {
-  const t = useT();
   const format = useFormat();
   return (
-    <div className="flex flex-col items-start gap-3">
-      <p className="text-xs text-muted-foreground">
-        {format.dateTime(mail.sentAt)}
-      </p>
-      <h1 className="screen-title wrap-anywhere">{mail.subject}</h1>
-      <div className="w-full rounded-xl border bg-card px-4 py-3 text-[15px] leading-relaxed">
-        <Markdown text={mail.body} />
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {t("inbox.orgMailNoReply")}
-      </p>
-    </div>
+    <InboxLetter
+      subject={mail.subject}
+      when={format.dateTime(mail.sentAt, toMinute)}
+    >
+      <Markdown text={mail.body} />
+    </InboxLetter>
   );
 }
 
@@ -1628,13 +1632,8 @@ function OrgMailRead({ mail }: { mail: OrgMail }) {
 function Answer({ last }: { last: Sent }) {
   const format = useFormat();
   return (
-    <div className="flex flex-col items-start gap-3">
-      <p className="text-xs text-muted-foreground">
-        {format.dateTime(last.sentAt)}
-      </p>
-      <div className="w-full rounded-xl border bg-card px-4 py-3 text-[15px] leading-relaxed">
-        <Markdown text={last.body} />
-      </div>
-    </div>
+    <InboxLetter when={format.dateTime(last.sentAt, toMinute)}>
+      <Markdown text={last.body} />
+    </InboxLetter>
   );
 }

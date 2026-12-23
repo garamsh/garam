@@ -4,21 +4,22 @@ import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { openMore } from "./context-menu";
 import { useT } from "./env";
 import type { TeamChange } from "./dialog";
-import { Faces } from "./faces";
+import { Face, Faces, LEAD_FACE } from "./faces";
 import { TeamMenu } from "./menu";
 import type { Team } from "./port";
 import { rollOf } from "./tree";
 import type { Teamwork } from "./use-teams";
 
-const LIST_FACES = 3;
+const LIST_FACES = 5;
 // A tree this small starts with its top level open; a bigger one, which
 // would run long, starts folded.
 const OPEN_ALL = 20;
 // The indent of each level, as far as the list draws one.
 const INDENT = ["", "pl-6", "pl-12", "pl-18", "pl-24"];
-// On a phone the members give up width first, so a team keeps its name.
+// A narrow list has no column for who receives the team's mail, and in
+// the narrowest the members give up width first: a team keeps its name.
 const COLUMNS =
-  "grid grid-cols-[minmax(0,1fr)_minmax(0,9.5rem)_auto] items-center gap-4 px-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_auto]";
+  "grid grid-cols-[minmax(0,1fr)_minmax(0,9.5rem)_auto] items-center gap-4 px-2 @lg:grid-cols-[minmax(0,1fr)_minmax(0,16.5rem)_auto] @2xl:grid-cols-[minmax(0,1fr)_minmax(0,11rem)_minmax(0,16.5rem)_auto]";
 
 // The teams as a tree. `flat` lists just the ones given, as a search
 // finds them.
@@ -54,23 +55,26 @@ export function TeamList({
   };
   walk(teams, 0);
   return (
-    <div>
+    <div className="@container">
       <div
         aria-hidden
-        className={`${COLUMNS} py-2 text-xs text-muted-foreground`}
+        className={`${COLUMNS} min-h-9 text-xs text-muted-foreground max-md:hidden`}
       >
         <span className="pl-8">{t("team.name")}</span>
+        <span className="@max-2xl:hidden">{t("team.lead")}</span>
         <span>{t("team.members")}</span>
         <span className="size-7" />
       </div>
       <ul aria-label={t("team.list")}>
         {rows.map(({ team, depth, folds }) => {
           const roll = rollOf(work.tree.within(team), work.members);
+          const lead = work.people.get(team.contact ?? "");
           return (
             <li
               key={team.id}
               onContextMenu={openMore}
-              className={`${COLUMNS} min-h-14 border-t`}
+              // A phone lists each team by its name and how many it has.
+              className={`${COLUMNS} border-t max-md:flex max-md:min-h-13 ${team.about ? "min-h-15" : "min-h-11.5"}`}
             >
               <div
                 className={`flex min-w-0 items-center gap-1 ${INDENT[Math.min(depth, INDENT.length - 1)]}`}
@@ -92,7 +96,7 @@ export function TeamList({
                     )}
                   </Button>
                 )}
-                <span className="flex min-w-0 flex-col">
+                <span className="flex min-w-0 flex-col max-md:flex-1">
                   <button
                     type="button"
                     data-team={team.id}
@@ -101,24 +105,42 @@ export function TeamList({
                   >
                     {team.name}
                   </button>
-                  {!!team.tags?.length && (
-                    <span
-                      className="truncate text-xs text-muted-foreground"
-                      title={team.tags.join(", ")}
-                    >
-                      {team.tags.join(", ")}
+                  {team.about && (
+                    <span className="truncate text-xs text-muted-foreground max-md:hidden">
+                      {team.about}
                     </span>
                   )}
                 </span>
               </div>
+              <span className="flex min-w-0 items-center gap-2 text-sm @max-2xl:hidden">
+                {lead && (
+                  <>
+                    <Face person={lead} size={LEAD_FACE} />
+                    <span className="truncate">{lead.name}</span>
+                  </>
+                )}
+              </span>
               {roll.state === "read" ? (
-                <Faces work={work} members={roll.members} most={LIST_FACES} />
+                <>
+                  <span className="min-w-0 max-md:hidden">
+                    <Faces
+                      work={work}
+                      members={roll.members}
+                      most={LIST_FACES}
+                    />
+                  </span>
+                  <span className="text-sm text-muted-foreground tabular-nums max-md:ml-auto md:hidden">
+                    {roll.members.length}
+                  </span>
+                </>
               ) : (
                 <span className="text-xs text-muted-foreground">
                   {t(`team.members.${roll.state}`)}
                 </span>
               )}
-              <TeamMenu team={team} work={work} ask={ask} />
+              <span className="max-md:hidden">
+                <TeamMenu team={team} work={work} ask={ask} />
+              </span>
             </li>
           );
         })}

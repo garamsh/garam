@@ -87,6 +87,7 @@ function teamsPort(core: Core): TeamsPort {
     deleteTeam: (org, team) => core.deleteTeam(org, team),
     addTeamMember: (org, team, id) => core.addTeamMember(org, team, id),
     removeTeamMember: (org, team, id) => core.removeTeamMember(org, team, id),
+    mailTeam: (org, team, body) => core.mailTeam(org, team, body),
   };
 }
 

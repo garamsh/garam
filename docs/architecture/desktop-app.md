@@ -706,14 +706,19 @@ engine over interface 12 (ACCT-1 to ACCT-4, ADR 0070), and
 accounts shows a card for each of `claude-code`, `codex` and `opencode`
 the place keeps accounts of, and a row for each account. A daemon older
 than release 0.10.0, or a place that keeps no accounts of an engine,
-shows nothing for it. The screen does not rename an account.
+shows nothing for it, save that Claude Code's one login on the PC is
+then signed in as before. An engine whose accounts could not be read
+keeps its card, which offers to read again. The screen does not rename
+an account.
 
 The screen draws what the daemon answers and nothing else. The account
 in use, the two usage limits of an account, the switch to another
 account and the setting that moves on at a limit are members of the
 port that the core does not fill yet: `ShownAccount.inUse` and `usage`,
 and `Core.accountSwitching`. Without them the screen shows no badge, no
-bar, no "Switch" and no toggle, and without the toggle on, no ordering.
+bar, no "Switch" and no toggle. The daemon moves on in the accounts'
+order without that setting, so a row's menu then moves it up or down;
+with the setting, the menu and a drag handle do so while it is on.
 
 A card of an engine with no login holds only "Sign in". Elsewhere "+"
 adds a further account of Claude Code (the session's account `new`,
@@ -728,7 +733,9 @@ and shows, under the row, the one-time code of a device sign-in or a
 field for the code the sign-in page shows. A pasted code is sent at
 once, passes through the core in one call and is kept nowhere. After a
 code that is not taken the page starts another session and says so. A
-session the daemon ends by itself is read again every 2 seconds, and
+sign-in is cancelled by its button or Escape. Where the daemon answers
+a start that one already runs, the page cancels it and starts the one
+asked for. A session the daemon ends by itself is read again every 2 seconds, and
 the accounts are read again once it succeeded. A failed read or change
 is one line in the app's words; what the daemon said goes to the
 console alone. A person the daemon does not answer logins to
@@ -736,7 +743,9 @@ console alone. A person the daemon does not answer logins to
 in.
 
 Where the daemon names folders that records of earlier runs stayed in
-(ACCT-8), a line at the bottom opens them with their counts.
+(ACCT-8), a button at the bottom opens them in the system's file
+manager. The page writes no folder's path and names none: the core opens
+the folders the place answers.
 
 A Bot whose Available condition has the reason `AuthExhausted` shows
 the daemon's message as its sentence.
@@ -781,7 +790,7 @@ session started in one shows in the other. Nothing opens by itself, and
 an account the daemon is not sure of (`mayBeNeeded`) is not asked for.
 
 The hub keeps the daemon's reason of a message with its task (MSG-12).
-A message the sign-in holds says nothing under it; one that the login's
+A message says nothing under it while the chat shows that line; one that the login's
 end stopped partway says so and offers no "Send again", which could do
 a thing twice. A place with no login folders answers no waiting bot,
 and the screens are as without any of this.

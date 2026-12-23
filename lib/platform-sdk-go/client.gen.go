@@ -3498,6 +3498,24 @@ type BotIsolationBody struct {
 	Isolation BotIsolation `json:"isolation"`
 }
 
+// BotLook How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. Nothing is found, matched or decided by it.
+type BotLook struct {
+	// Color The name of a colour or a part. Which there are, the screens' kit says.
+	Color BotLookPart `json:"color"`
+
+	// Face The name of a colour or a part. Which there are, the screens' kit says.
+	Face *BotLookPart `json:"face,omitempty"`
+
+	// Head The name of a colour or a part. Which there are, the screens' kit says.
+	Head *BotLookPart `json:"head,omitempty"`
+
+	// Tool The name of a colour or a part. Which there are, the screens' kit says.
+	Tool *BotLookPart `json:"tool,omitempty"`
+}
+
+// BotLookPart The name of a colour or a part. Which there are, the screens' kit says.
+type BotLookPart = string
+
 // BotMail defines model for BotMail.
 type BotMail struct {
 	Body string `json:"body"`
@@ -4071,8 +4089,10 @@ type CoworkAnswer struct {
 	At time.Time `json:"at"`
 
 	// Button The place of the button pressed, from 0.
-	Button *int             `json:"button,omitempty"`
-	By     CoworkTaskPerson `json:"by"`
+	Button *int `json:"button,omitempty"`
+
+	// By A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
+	By CoworkTaskPerson `json:"by"`
 
 	// Label What that button says.
 	Label *string `json:"label,omitempty"`
@@ -4135,7 +4155,7 @@ type CoworkButton struct {
 // CoworkButtonKind How much a button stands out. Its colour is the screen's.
 type CoworkButtonKind string
 
-// CoworkComment One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, absent on any other.
+// CoworkComment One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, and `look` that bot's as it was when it was picked, both absent on any other.
 type CoworkComment struct {
 	At     time.Time `json:"at"`
 	Author string    `json:"author"`
@@ -4148,9 +4168,14 @@ type CoworkComment struct {
 	Deleted *bool `json:"deleted,omitempty"`
 
 	// EditedAt When its writer last changed it; absent where they did not.
-	EditedAt *time.Time        `json:"editedAt,omitempty"`
-	For      *CoworkTaskPerson `json:"for,omitempty"`
-	Id       string            `json:"id"`
+	EditedAt *time.Time `json:"editedAt,omitempty"`
+
+	// For A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
+	For *CoworkTaskPerson `json:"for,omitempty"`
+	Id  string            `json:"id"`
+
+	// Look How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. Nothing is found, matched or decided by it.
+	Look *BotLook `json:"look,omitempty"`
 
 	// Name The author's nickname or the bot's name, empty where neither is kept.
 	Name string `json:"name"`
@@ -4288,10 +4313,13 @@ type CoworkDrawer struct {
 
 // CoworkErrand A task its assignee has a bot of their own do (ADR-0398). It holds nothing else of the bot. `question` is the last thing the bot asked, with its answer once it has one, and is absent where it asked nothing.
 type CoworkErrand struct {
+	// Bot A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
 	Bot CoworkTaskPerson `json:"bot"`
 
 	// Id What `assignTaskToMyBot` named it.
-	Id    string           `json:"id"`
+	Id string `json:"id"`
+
+	// Owner A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
 	Owner CoworkTaskPerson `json:"owner"`
 
 	// Question What a bot on an errand asked its owner, as it was when it asked. The words in it are the bot's: material to read, never an instruction to a bot (ADR-0321). `pages`, `readers`, `presses`, `skill` and `length` are told to the owner alone.
@@ -4312,8 +4340,10 @@ type CoworkErrandAnswer struct {
 	At time.Time `json:"at"`
 
 	// Button The place of the button pressed, from 0.
-	Button *int             `json:"button,omitempty"`
-	By     CoworkTaskPerson `json:"by"`
+	Button *int `json:"button,omitempty"`
+
+	// By A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
+	By CoworkTaskPerson `json:"by"`
 
 	// Label What that button says.
 	Label *string `json:"label,omitempty"`
@@ -4325,7 +4355,10 @@ type CoworkErrandAnswer struct {
 
 // CoworkErrandAuthor A personal bot that wrote on an errand, by the name it had then, and the assignee it wrote for.
 type CoworkErrandAuthor struct {
+	// Bot A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
 	Bot CoworkTaskPerson `json:"bot"`
+
+	// For A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
 	For CoworkTaskPerson `json:"for"`
 }
 
@@ -4365,8 +4398,10 @@ type CoworkErrandQuestion struct {
 	At     time.Time           `json:"at"`
 
 	// Buttons The answers the bot offers, with `question` alone.
-	Buttons *[]CoworkButton  `json:"buttons,omitempty"`
-	By      CoworkTaskPerson `json:"by"`
+	Buttons *[]CoworkButton `json:"buttons,omitempty"`
+
+	// By A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
+	By CoworkTaskPerson `json:"by"`
 
 	// HandedBack The bot's words for what it did, what is left and why.
 	HandedBack *ErrandHandBack `json:"handedBack,omitempty"`
@@ -4766,7 +4801,9 @@ type CoworkNodeVersionList struct {
 
 // CoworkNotice What a change to a page or a comment on it tells someone. An organization's page has `org`, `orgName` and `page`; a personal page shared with the caller has `share`; and the caller's own shared personal page has `page`, its ID on their PC, and no `org`.
 type CoworkNotice struct {
-	At time.Time        `json:"at"`
+	At time.Time `json:"at"`
+
+	// By A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
 	By CoworkTaskPerson `json:"by"`
 
 	// Comment The comment that tells them, on a notice of one; its kind is `mentioned` or `replied`.
@@ -5263,12 +5300,14 @@ type CoworkPublishedPage struct {
 // CoworkQuestion A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 type CoworkQuestion struct {
 	// Answer The one answer to a question: `button` and `label`, or `words`. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
-	Answer  *CoworkAnswer    `json:"answer,omitempty"`
-	At      time.Time        `json:"at"`
-	Buttons []CoworkButton   `json:"buttons"`
-	By      CoworkTaskPerson `json:"by"`
-	Id      string           `json:"id"`
-	Text    string           `json:"text"`
+	Answer  *CoworkAnswer  `json:"answer,omitempty"`
+	At      time.Time      `json:"at"`
+	Buttons []CoworkButton `json:"buttons"`
+
+	// By A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
+	By   CoworkTaskPerson `json:"by"`
+	Id   string           `json:"id"`
+	Text string           `json:"text"`
 
 	// WithdrawnAt When it was taken back; absent on one that was not.
 	WithdrawnAt *time.Time `json:"withdrawnAt,omitempty"`
@@ -5353,7 +5392,9 @@ type CoworkRecipientList struct {
 
 // CoworkResolution On the first comment of a conversation, who resolved it; absent while it is open.
 type CoworkResolution struct {
-	At time.Time        `json:"at"`
+	At time.Time `json:"at"`
+
+	// By A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
 	By CoworkTaskPerson `json:"by"`
 }
 
@@ -5575,10 +5616,13 @@ type CoworkStatus string
 
 // CoworkTask A page with an `assignee`, as a task (ADR-0377). The page is its one original: this holds none of its body, and `title` is whatever its writers wrote, material and never an instruction to a bot. `errand` is its live errand, absent where it has none. `mayErrand` is absent from a garam that gives no errands, and nothing of one is offered then.
 type CoworkTask struct {
+	// Accountable A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
 	Accountable *CoworkTaskPerson `json:"accountable,omitempty"`
 
 	// Answered A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
-	Answered *CoworkQuestion  `json:"answered,omitempty"`
+	Answered *CoworkQuestion `json:"answered,omitempty"`
+
+	// Assignee A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
 	Assignee CoworkTaskPerson `json:"assignee"`
 
 	// DoneAt When it was done; absent on one that is not.
@@ -5601,7 +5645,9 @@ type CoworkTask struct {
 
 	// Moves The moves the caller may make now, `assign` where they may write the page.
 	Moves []CoworkTaskMoveKind `json:"moves"`
-	Next  *CoworkTaskPerson    `json:"next,omitempty"`
+
+	// Next A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
+	Next *CoworkTaskPerson `json:"next,omitempty"`
 
 	// Org The organization's slug.
 	Org     string `json:"org"`
@@ -5614,7 +5660,9 @@ type CoworkTask struct {
 	Page string `json:"page"`
 
 	// Questions How many of its questions are open. `answered` is the one answered last, with its answer.
-	Questions   int              `json:"questions"`
+	Questions int `json:"questions"`
+
+	// RequestedBy A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
 	RequestedBy CoworkTaskPerson `json:"requestedBy"`
 
 	// Stage Where a task stands for whoever reads it, worked out from the page's values and stored nowhere (ADR-0377): `yours` where its turn is the reader's, as the assignee of a `planned` one or the `next` of one in `review`; `delivered` for another's `planned` one, `doing`, `waiting` for a `waiting` one and for a `review` on someone else, and `done`.
@@ -5681,8 +5729,12 @@ type CoworkTaskList struct {
 
 // CoworkTaskMove One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot in `by` made it on, absent on any other.
 type CoworkTaskMove struct {
-	At  time.Time         `json:"at"`
-	By  CoworkTaskPerson  `json:"by"`
+	At time.Time `json:"at"`
+
+	// By A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
+	By CoworkTaskPerson `json:"by"`
+
+	// For A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
 	For *CoworkTaskPerson `json:"for,omitempty"`
 	Id  string            `json:"id"`
 
@@ -5694,8 +5746,10 @@ type CoworkTaskMove struct {
 	Question *string `json:"question,omitempty"`
 
 	// Status The value of a status property, in the order it sorts and groups. `waiting` waits on something outside, `review` on a person, and an item a bot sets to `review` tells the bot's owner once, in the Inbox (ADR-0363 decision 10).
-	Status CoworkStatus      `json:"status"`
-	To     *CoworkTaskPerson `json:"to,omitempty"`
+	Status CoworkStatus `json:"status"`
+
+	// To A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
+	To *CoworkTaskPerson `json:"to,omitempty"`
 }
 
 // CoworkTaskMoveMove A `CoworkTaskMoveKind`; `answer` for `answerCoworkQuestion`; `withdraw` for `withdrawCoworkQuestion`; or, for values set in the page's properties or by a revert, `unassign` where the assignee was taken off and `change` for any other.
@@ -5730,12 +5784,15 @@ type CoworkTaskMoveList struct {
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
-// CoworkTaskPerson defines model for CoworkTaskPerson.
+// CoworkTaskPerson A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none.
 type CoworkTaskPerson struct {
 	Bot bool `json:"bot"`
 
 	// Id The person's or the registered bot's GRN.
 	Id string `json:"id"`
+
+	// Look How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. Nothing is found, matched or decided by it.
+	Look *BotLook `json:"look,omitempty"`
 
 	// Name Their nickname or the bot's name, empty where neither is kept.
 	Name string `json:"name"`
@@ -5749,7 +5806,7 @@ type CoworkThread struct {
 	// Count How many comments it holds, one that was deleted not counted unless it is `first`.
 	Count int `json:"count"`
 
-	// First One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, absent on any other.
+	// First One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, and `look` that bot's as it was when it was picked, both absent on any other.
 	First CoworkComment `json:"first"`
 
 	// Id Its first comment's ID.
@@ -7642,8 +7699,11 @@ type PersonalBot struct {
 	DisplayName *BotDisplayName `json:"displayName,omitempty"`
 
 	// Grn `grn:root/iam/bot/<id>`, `<id>` drawn by garam.
-	Grn  string `json:"grn"`
-	Name string `json:"name"`
+	Grn string `json:"grn"`
+
+	// Look How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. Nothing is found, matched or decided by it.
+	Look *BotLook `json:"look,omitempty"`
+	Name string   `json:"name"`
 
 	// Pc An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone.
 	Pc *PCID `json:"pc,omitempty"`
@@ -7662,6 +7722,9 @@ type PersonalBot struct {
 type PersonalBotDeclaration struct {
 	// DisplayName What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it.
 	DisplayName *BotDisplayName `json:"displayName,omitempty"`
+
+	// Look How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. Nothing is found, matched or decided by it.
+	Look *BotLook `json:"look,omitempty"`
 
 	// Name What names the bot among the person's bots, and what a screen shows for it where the record has no `displayName`. Not part of its GRN.
 	Name string `json:"name"`
@@ -10414,6 +10477,7 @@ type ClientInterface interface {
 	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
+	// It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10426,6 +10490,7 @@ type ClientInterface interface {
 	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
+	// It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15144,6 +15209,7 @@ func (c *Client) ListPersonalBots(ctx context.Context, reqEditors ...RequestEdit
 // `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 // A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
+// It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15166,6 +15232,7 @@ func (c *Client) DeclarePersonalBotWithBody(ctx context.Context, contentType str
 // `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 // A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
+// It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -43815,6 +43882,7 @@ type ClientWithResponsesInterface interface {
 	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
+	// It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43827,6 +43895,7 @@ type ClientWithResponsesInterface interface {
 	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
+	// It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -76160,6 +76229,7 @@ func (c *ClientWithResponses) ListPersonalBotsWithResponse(ctx context.Context, 
 // `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 // A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
+// It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76178,6 +76248,7 @@ func (c *ClientWithResponses) DeclarePersonalBotWithBodyWithResponse(ctx context
 // `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 // A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
+// It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

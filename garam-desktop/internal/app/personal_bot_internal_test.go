@@ -24,7 +24,7 @@ func personalService(i *identity, bots ...place.Bot) *PersonalBotService {
 
 func personalServiceOver(i *identity, local localBots, removed *PersonalRemovals) *PersonalBotService {
 	regs := registrationList{regs: []registeredbot.Registration{{Bot: "ann-local"}}}
-	return &PersonalBotService{personal: personalBots{bots: local, registered: regs, account: i, log: slog.New(slog.DiscardHandler), removed: removed}, removed: removed}
+	return &PersonalBotService{personal: personalBots{bots: local, typed: hubNames{}, registered: regs, account: i, log: slog.New(slog.DiscardHandler), removed: removed}, removed: removed}
 }
 
 // madeLocal is a place whose bots come and go.
@@ -191,7 +191,7 @@ func TestPersonalBotService_KeepsADeletionMadeSignedOutAndDeletesItAtTheNextSign
 	trouble, err := s.Trouble(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, PersonalBotTrouble{Undeclared: []string{}, Undeleted: []string{}}, trouble, "signed out knows nothing of garam; the live name is not told as a gone bot")
-	bound, err := personalBots{bots: local, registered: registrationList{}, account: i, log: slog.New(slog.DiscardHandler), removed: removed}.PersonalBots(t.Context())
+	bound, err := personalBots{bots: local, typed: hubNames{}, registered: registrationList{}, account: i, log: slog.New(slog.DiscardHandler), removed: removed}.PersonalBots(t.Context())
 	assert.Error(t, err)
 	assert.Empty(t, bound)
 

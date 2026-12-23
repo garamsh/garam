@@ -756,6 +756,7 @@ export function PageScreen({
         actions={actions}
         moreExtra={extra}
         restrictable={false}
+        shareable={!node || shareable(node)}
         shareNote={cowork.storage === "pc" ? t("cowork.shareCopy") : undefined}
         sharesUnread={
           p.sharesUnread ? () => quietly(p.readShares()) : undefined

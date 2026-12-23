@@ -77,9 +77,20 @@ test("opens a team’s ⋯ menu on a right click on its card", async () => {
 
   fireEvent.contextMenu(dev);
 
-  expect(
-    await screen.findByRole("menuitem", { name: "Rename" }),
-  ).toBeDefined();
+  expect(await screen.findByRole("menuitem", { name: "Rename" })).toBeDefined();
+});
+
+test("opens a team’s ⋯ menu on a right click on its row in the list", async () => {
+  show(acme([team("dev")], { dev: [] }));
+  await card("dev");
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "List" }));
+  const row = (await screen.findByRole("button", { name: "dev" })).closest(
+    "li",
+  )!;
+
+  fireEvent.contextMenu(row);
+
+  expect(await screen.findByRole("menuitem", { name: "Rename" })).toBeDefined();
 });
 
 test("counts those of the teams under a team on its card, and lists who is in none", async () => {

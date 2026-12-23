@@ -1,0 +1,46 @@
+# Shared screens
+
+The screens that both the desktop app here and garam-server's web
+console draw, and how one drawing serves both.
+
+## Current decisions
+
+- **A screen both apps have is drawn once, in `lib/design`.** Each app
+  mounts it and draws no copy of its own. A screen only one app has is
+  moved into `lib/design` when the other needs it, not drawn a second
+  time.
+- **Data reaches a screen through a port.** The screen names what it
+  reads and changes as an interface, and each app answers it with its
+  own calls. A screen imports no app's client, router or store. Who may
+  change something stays the platform's answer alone.
+- **Words reach a screen from the app.** The screen lists the words it
+  draws, or takes them through its port, and each app holds every one of
+  them in its own messages files, in Korean and English.
+- **A pointer behaviour is built once, in the shared screen.** A drag, a
+  hover and a right click are the screen's, and a right click opens the
+  same menu definition as the row's ⋯.
+- **What one app alone has is not merged**: conversations saved on the
+  PC, the bots that run on this PC and the administration of an
+  organization.
+- **A change to a shared screen lands with its consumer.** The pull
+  request here and garam-server's are opened together, garam-server's
+  pinning this one's head, and the pin moves to `dev`'s commit once this
+  one is merged.
+
+| Screen | Source in `lib/design/src` | What the app gives |
+|---|---|---|
+| Cowork | `cowork/` | a port and its words |
+| Teams | `teams/` | `TeamsPort` (`teams/port.ts`) and the words of `teams/words.ts` |
+
+The inbox, chat, the menu and the bot screens are decided and not built:
+each app still draws its own.
+
+## Rationale
+
+Two drawings of one screen drifted apart in shape and behaviour, and
+every change was made twice
+([ADR-0402](./adr/0402-a-screen-the-desktop-and-the-web-both-have-is-drawn-once-in-lib-design-and-each-app-gives-it-a-port-and-its-words.md)).
+
+## Open questions
+
+None.

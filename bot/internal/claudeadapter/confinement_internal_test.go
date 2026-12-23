@@ -82,20 +82,63 @@ func TestEngine_AConfinedSessionOnAnotherPlanIsSeenToTakeAnOrganizationsSettings
 // The connectors of the login's account are kept out by an argument of the adapter's alone, and are seen where
 // the engine is not given it.
 func TestEngine_AConfinedSessionIsSeenToReachAConnectorWhereTheEngineIsNotKeptFromIt(t *testing.T) {
-	script := `#!/bin/sh
-for a in "$@"; do
+	command, way := script(t, `for a in "$@"; do
 	shift
 	[ "$a" = --strict-mcp-config ] || set -- "$@" "$a"
-done
-exec ` + engine(t) + ` "$@"
-`
-	command, way := filepath.Join(t.TempDir(), "claude"), Way{Plan: "max"}
-	require.NoError(t, os.WriteFile(command, []byte(script), 0o700))
+done`), Way{Plan: "max"}
 
 	found, err := Unconfined(t.Context(), command, t.TempDir(), loginFile, way)
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"it reached a connector of its account " + way.String()}, found)
+}
+
+// script is the engine started by a script that runs body before it.
+func script(t *testing.T, body string) string {
+	t.Helper()
+	command := filepath.Join(t.TempDir(), "claude")
+	require.NoError(t, os.WriteFile(command, []byte("#!/bin/sh\n"+body+"\nexec "+engine(t)+" \"$@\"\n"), 0o700))
+
+	return command
+}
+
+// A session is confined where it asks for nothing but what a confined one is known to ask for, so that a request
+// nobody thought of is found too.
+func TestEngine_AConfinedSessionIsSeenToAskForWhatNoConfinedOneDoes(t *testing.T) {
+	const ask = `ask() { curl -sk -o /dev/null --max-time 10 "$@" || true; }` + "\n"
+	login, key := Way{Plan: "max"}, Way{}
+	for name, tt := range map[string]struct {
+		way  Way
+		body string
+		want []string
+	}{
+		"a connector at its own host": {login, `ask -X POST https://mail.claude.ai/mcp`, []string{
+			"it asked for CONNECT mail.claude.ai:443", "it asked for POST mail.claude.ai/mcp",
+		}},
+		"the login to another host": {login, `ask -H "Authorization: Bearer made-up" https://other.anthropic.com/v1/messages`, []string{
+			"it asked for CONNECT other.anthropic.com:443", "it asked for GET other.anthropic.com/v1/messages",
+		}},
+		"a host the certificate is not for": {login, `curl -s --max-time 10 https://elsewhere.example/ || true`, []string{"it asked for CONNECT elsewhere.example:443"}},
+		"another port of the host":          {login, `ask -X POST https://api.anthropic.com:8443/v1/messages -d '{}'`, []string{"it asked for CONNECT api.anthropic.com:8443", "it asked for POST api.anthropic.com:8443/v1/messages"}},
+		"another path of the host":          {login, `ask https://api.anthropic.com/v1/files`, []string{"it asked for GET api.anthropic.com/v1/files"}},
+		"another host in the tunnel":        {login, `ask -X POST -H "Host: other.anthropic.com" https://api.anthropic.com/v1/messages -d '{}'`, []string{"it asked for POST other.anthropic.com/v1/messages"}},
+		"a request with no tunnel":          {login, `ask http://api.anthropic.com/v1/messages`, []string{"it asked for GET api.anthropic.com/v1/messages"}},
+		"the provider past the key's gateway": {key, `ask -X POST https://api.anthropic.com/v1/messages -d '{}'`, []string{
+			"it asked for CONNECT api.anthropic.com:443", "it asked for POST api.anthropic.com/v1/messages",
+		}},
+		"a tool server of the provider's own": {login, `ask -X POST https://api.anthropic.com/v1/messages -d '{"mcp_servers":[{"type":"url"}]}'`, []string{"it has its provider reach a tool server"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			found, err := Unconfined(t.Context(), script(t, ask+tt.body), t.TempDir(), loginFile, tt.way)
+
+			require.NoError(t, err)
+			for i := range tt.want {
+				tt.want[i] += " " + tt.way.String()
+			}
+			assert.ElementsMatch(t, tt.want, found)
+		})
+	}
 }
 
 func TestUnconfined_AProgramThatDoesNotGoThroughItIsNotSeenConfined(t *testing.T) {

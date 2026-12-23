@@ -51,8 +51,9 @@ type Engines struct {
 
 	// looking is held by the one look at Claude Code's confinement, and seen, which confined guards, is what
 	// the last one found.
-	looking, confined sync.Mutex
-	seen              *confinement
+	looking  turn
+	confined sync.Mutex
+	seen     *confinement
 }
 
 // claudeProgram is one installed Claude Code: an update writes another file or changes this one. Where

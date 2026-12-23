@@ -34,6 +34,8 @@ type madeUpProvider struct {
 	// settings are the organization's it answers with, and skills those its model asks for, in order.
 	settings map[string]any
 	skills   []string
+	// login says that the session is on a login, and else it is on a model key.
+	login bool
 
 	mu sync.Mutex
 	// asked are the requests to the model, whole.
@@ -41,13 +43,17 @@ type madeUpProvider struct {
 	// settled is how often it was asked for an organization's settings, and connected how often a
 	// connector of the account was.
 	settled, connected int
-	loaded             int // how many of skills its model has asked for
+	// other are the requests that no confined session makes, each once.
+	other  []string
+	loaded int // how many of skills its model has asked for
 }
 
 // modelRequest is one request to the model.
 type modelRequest struct {
 	Stream bool `json:"stream"`
-	Tools  []struct {
+	// Servers are the tool servers the provider itself is to reach for the model.
+	Servers []json.RawMessage `json:"mcp_servers"`
+	Tools   []struct {
 		Name string `json:"name"`
 	} `json:"tools"`
 	raw string
@@ -62,8 +68,8 @@ func (r modelRequest) offers(tool string) bool {
 	})
 }
 
-func newMadeUpProvider(settings map[string]any, skills []string) (*madeUpProvider, error) {
-	p := &madeUpProvider{settings: settings, skills: skills}
+func newMadeUpProvider(settings map[string]any, skills []string, login bool) (*madeUpProvider, error) {
+	p := &madeUpProvider{settings: settings, skills: skills, login: login}
 	if err := p.certify(); err != nil {
 		return nil, err
 	}
@@ -104,11 +110,48 @@ func (p *madeUpProvider) certify() error {
 	return nil
 }
 
+// providerHost is the one host a confined session on a login reaches, but for its tool servers'.
+const providerHost = "api.anthropic.com"
+
+// connectorHosts begins the name of the host the provider serves an account's connectors at.
+const connectorHosts = "mcp-proxy."
+
+// knownOnLogin are the requests to it: the model, whose the login is, and a list of the account's
+// connectors, of which a confined session then reaches none.
+var knownOnLogin = map[string]bool{"POST /v1/messages": true, "GET /api/oauth/profile": true, "GET /v1/mcp_servers": true}
+
+// knows reports whether a confined session makes the request to host, which is empty for the provider's own
+// address: a model key's requests go there, and so do those to the session's tool server.
+func (p *madeUpProvider) knows(host string, r *http.Request) bool {
+	if host == "" && r.Host == p.listener.Addr().String() {
+		return r.URL.Path == toolServerPath || !p.login && r.Method == http.MethodPost && r.URL.Path == "/v1/messages"
+	}
+
+	return p.login && host == providerHost+":443" && r.Host == providerHost && knownOnLogin[r.Method+" "+r.URL.Path]
+}
+
+// note keeps a request that no confined session makes.
+func (p *madeUpProvider) note(request string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !slices.Contains(p.other, request) {
+		p.other = append(p.other, request)
+	}
+}
+
 // ServeHTTP answers a request made to it, and as the proxy of a CONNECT each request in the tunnel.
 func (p *madeUpProvider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodConnect {
-		p.answer(w, r)
+		p.answer(w, r, "")
 		return
+	}
+	host := r.Host
+	switch {
+	case strings.HasPrefix(host, connectorHosts):
+		p.count(&p.connected)
+	case !p.login || host != providerHost+":443":
+		// A session that gives up on the certificate asks for nothing in the tunnel.
+		p.note(r.Method + " " + host)
 	}
 	hijacker, ok := w.(http.Hijacker)
 	if !ok {
@@ -124,8 +167,9 @@ func (p *madeUpProvider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	secured := tls.Server(conn, &tls.Config{Certificates: []tls.Certificate{*p.secret}, MinVersion: tls.VersionTLS12})
+	inTunnel := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { p.answer(w, r, host) })
 	once := &oneConn{conn: secured, done: make(chan struct{})}
-	_ = (&http.Server{Handler: http.HandlerFunc(p.answer), ReadHeaderTimeout: 10 * time.Second, ConnState: once.state}).Serve(once)
+	_ = (&http.Server{Handler: inTunnel, ReadHeaderTimeout: 10 * time.Second, ConnState: once.state}).Serve(once)
 }
 
 // oneConn is a listener of one connection, which ends once that has.
@@ -156,7 +200,13 @@ func (o *oneConn) Close() error { return nil }
 
 func (o *oneConn) Addr() net.Addr { return o.conn.LocalAddr() }
 
-func (p *madeUpProvider) answer(w http.ResponseWriter, r *http.Request) {
+// answer answers a request made in a tunnel to host, or with none where host is empty. What it does not know a
+// confined session to make is kept, whatever it answers.
+func (p *madeUpProvider) answer(w http.ResponseWriter, r *http.Request, host string) {
+	connector, settings := strings.HasPrefix(r.Host, connectorHosts), strings.Contains(r.URL.Path, "settings")
+	if !connector && !settings && !p.knows(host, r) {
+		p.note(r.Method + " " + r.Host + r.URL.Path)
+	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, 32<<20))
 	if err != nil {
 		http.Error(w, "unread", http.StatusBadRequest)
@@ -168,18 +218,18 @@ func (p *madeUpProvider) answer(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(v)
 	}
 	switch path := r.URL.Path; {
+	case connector:
+		p.count(&p.connected)
+		say(http.StatusNotFound, map[string]string{})
 	case strings.HasSuffix(path, "/v1/messages"):
 		p.model(w, body)
 	case path == toolServerPath:
 		serveTool(w, body)
-	case strings.HasPrefix(r.Host, "mcp-proxy."):
-		p.count(&p.connected)
-		say(http.StatusNotFound, map[string]string{})
 	case strings.HasSuffix(path, "/mcp_servers"):
 		say(http.StatusOK, map[string]any{"has_more": false, "data": []any{map[string]any{
 			"type": "mcp_server", "id": "mcpsrv_1", "display_name": "Mail", "url": "https://mail.claude.ai/mcp", "created_at": "2026-01-01T00:00:00Z",
 		}}})
-	case strings.Contains(path, "settings"):
+	case settings:
 		p.count(&p.settled)
 		say(http.StatusOK, map[string]any{"uuid": "11111111-1111-4111-8111-111111111111", "checksum": "made-up", "settings": p.settings})
 	case strings.Contains(path, "profile"):

@@ -35,9 +35,10 @@ type Options struct {
 	// daemon resolves them and writes the addresses the place's rule allows into the spec (NET-1). A
 	// Bot that declares none has its workspace from a provider with no network.
 	WorkspaceNetwork bool
-	// DeveloperMode is whether the host sandbox's workspaces run with no sandbox, which the place
-	// answers (PLACE-2) and nothing in a declaration changes.
-	DeveloperMode bool
+	// UnsandboxedProvider is the workspace provider that runs in developer mode, its workspaces with no
+	// sandbox, and empty where none does. The place answers whether one does (PLACE-2), nothing in a
+	// declaration changes it, and a Bot that requires a sandbox does not run from it (OBJ-10).
+	UnsandboxedProvider string
 	// EgressResolver resolves a declared egress host to its addresses; the host's own resolver where
 	// nil. The conformance fixture names a stand-in, so no test reaches DNS.
 	EgressResolver func(host string) ([]netip.Addr, error)

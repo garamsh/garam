@@ -5,9 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"maps"
 	"slices"
-	"strings"
+	"sync"
+	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -22,12 +26,54 @@ import (
 type Gateway interface {
 	// Ready reports whether the gateway runs now. The hub asks nothing
 	// more of one that does not, so a PC without the gateway takes the
-	// same steps as before it was added.
+	// same steps as before it was added. One that runs and does not
+	// answer is an error, as it may hold a secret still.
 	Ready(ctx context.Context) (bool, error)
 	// Set gives the gateway every copy it keeps, in place of all it kept
 	// before: the gateway's table is set whole, so a copy left out is
-	// forgotten.
-	Set(ctx context.Context, copies []Copy) error
+	// forgotten. A copy the gateway does not take is left out, and
+	// answered with why; a model key's is told to the daemon as
+	// MissingRefused. The error is nil where every other copy is set.
+	Set(ctx context.Context, copies []Copy) (LeftOut, error)
+	// Drop takes the copy of the secret id for bot out of those Set was
+	// last given, and leaves the others as they are. It is false where
+	// Set was given none yet.
+	Drop(ctx context.Context, id, bot string) (bool, error)
+	// UnlistModelKeys records that what each bot was given a model key
+	// for is not known, until the next Set or HoldNoModelKeys: the PC's
+	// daemon then runs no bot that may have one on the owner's login.
+	UnlistModelKeys(ctx context.Context) error
+	// HoldNoModelKeys records, for a gateway that is not ready, that no
+	// bot was given a model key, so the PC's daemon, which waits to be
+	// told of every bot's, runs them on the owner's login.
+	HoldNoModelKeys(ctx context.Context) error
+}
+
+// LeftOut is why the gateway holds no copy of a secret for a bot given
+// it, by the secret's identifier. No message holds a value.
+type LeftOut map[string]error
+
+// Add adds err to why the secret id is left out, once for several bots.
+func (l LeftOut) Add(id string, err error) {
+	if was := l[id]; was != nil {
+		if was.Error() == err.Error() {
+			return
+		}
+		err = errors.Join(was, err)
+	}
+	l[id] = err
+}
+
+// err is the whole of l as one error, in identifier order.
+func (l LeftOut) err() error {
+	var all []error
+	for _, id := range slices.Sorted(maps.Keys(l)) {
+		all = append(all, l[id])
+	}
+	if len(all) == 1 {
+		return all[0]
+	}
+	return errors.Join(all...)
 }
 
 // Copy is one secret's value as the gateway keeps it for one bot.
@@ -37,7 +83,23 @@ type Copy struct {
 	Value   Value
 	// LLM is a model key's LLM settings, nil for an HTTP secret.
 	LLM *LLM
+	// Missing says why the bot has no use of a model key it was given,
+	// and is empty for a copy the gateway puts in. Such a copy has no
+	// Value and no LLM: the gateway is given it only to tell the daemon,
+	// which runs the bot on no login in the key's place.
+	Missing Missing
 }
+
+// Missing is why a bot has no use of a model key it was given.
+type Missing string
+
+const (
+	// MissingValue is a key whose value the keyring no longer holds.
+	MissingValue Missing = "value"
+	// MissingRefused is a key that names no model, or that the bot is
+	// not allowed now.
+	MissingRefused Missing = "refused"
+)
 
 // LLM is what the LLM gateway holds a model key's copy to beside its
 // value (mvmd ADR 0111): the model API, which says the header the key
@@ -75,8 +137,11 @@ func WithGateway(gateway Gateway) Option {
 // noGateway is the Gateway of a PC without one.
 type noGateway struct{}
 
-func (noGateway) Ready(context.Context) (bool, error) { return false, nil }
-func (noGateway) Set(context.Context, []Copy) error   { return nil }
+func (noGateway) Ready(context.Context) (bool, error)                { return false, nil }
+func (noGateway) Set(context.Context, []Copy) (LeftOut, error)       { return nil, nil }
+func (noGateway) Drop(context.Context, string, string) (bool, error) { return false, nil }
+func (noGateway) UnlistModelKeys(context.Context) error              { return nil }
+func (noGateway) HoldNoModelKeys(context.Context) error              { return nil }
 
 // gatewayFailed reads a gateway's failure as ErrGateway, with what the
 // gateway said.
@@ -122,60 +187,102 @@ type Binding struct {
 
 // WithCheck has a bot granted a secret use it in the gateway only where
 // allowed says so now, as the permission check that also reads its
-// organization's decision does.
-func WithCheck(allowed func(ctx context.Context, bot, id string) (bool, error)) Option {
+// organization's decision does. An allowance that rests on such a
+// decision stands until the time answered with it, unless it is asked
+// again; the zero time bounds none.
+func WithCheck(allowed func(ctx context.Context, bot, id string) (bool, time.Time, error)) Option {
 	return func(s *service) { s.allowed = allowed }
 }
 
-// copies answers the copy of every HTTP secret and model key the
-// keyring holds a value of, for every bot granted it and allowed it
-// now, in identifier and then bot order, and the identifiers of the
-// model keys given to a bot that the LLM gateway does not take, as they
-// name no model.
-func (s *service) copies(ctx context.Context) ([]Copy, []string, error) {
+// WithOrganizations has the bots an organization decides for, whose
+// check waits for garam, asked about after every other, which waits for
+// none of theirs.
+func WithOrganizations(decides func(ctx context.Context, bot string) (bool, error)) Option {
+	return func(s *service) { s.decides = decides }
+}
+
+// WithClock sets what tells how long an allowance stands, in place of
+// time.Now.
+func WithClock(now func() time.Time) Option {
+	return func(s *service) { s.now = now }
+}
+
+// gathered are the copies of the secrets given to the bots.
+type gathered struct {
+	copies []Copy
+	// left are the secrets some bot given them has no copy of for a
+	// fault of the secret or its grant.
+	left LeftOut
+	// denied says that a check did not allow a bot a secret given it, or
+	// has not answered yet, so that a later one may.
+	denied bool
+}
+
+// copies gathers the copy of every HTTP secret and model key the
+// keyring holds a value of, for every bot granted it now and allowed it
+// by the last check, in identifier and then bot order, with a Missing one for each
+// bot granted a model key it has no use of. A model key that names no
+// model, which the LLM gateway does not take, and a check that failed
+// leave out that copy alone. It asks no check itself. s.step is held.
+func (s *service) copies(ctx context.Context) (gathered, error) {
 	kept, err := s.repository.List(ctx)
 	if err != nil {
-		return nil, nil, err
+		return gathered{}, err
 	}
-	var all []Copy
-	var unfit []string
+	all := gathered{left: LeftOut{}}
 	for _, k := range kept {
 		if k.Kind != KindHTTP && k.Kind != KindModel {
 			continue
 		}
 		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
-		if err != nil || len(bots) == 0 {
-			if err != nil {
-				return nil, nil, err
-			}
+		if err != nil {
+			return gathered{}, err
+		}
+		if len(bots) == 0 {
 			continue
 		}
 		if k.Kind == KindModel && len(k.AllowedModels) == 0 {
-			unfit = append(unfit, k.ID)
+			all.left.Add(k.ID, errorx.Wrap(ErrNoModels, k.ID))
+			all.copies = append(all.copies, missing(k, bots, MissingRefused)...)
 			continue
 		}
 		value, err := s.keyring.Get(ctx, ref(k.ID))
 		if errors.Is(err, ErrValueGone) {
+			all.copies = append(all.copies, missing(k, bots, MissingValue)...)
 			continue
 		}
 		if err != nil {
-			return nil, nil, err
+			return gathered{}, err
 		}
 		slices.Sort(bots)
 		for _, bot := range bots {
-			if s.allowed != nil {
-				ok, err := s.allowed(ctx, bot, k.ID)
-				if err != nil {
-					return nil, nil, err
-				}
-				if !ok {
-					continue
-				}
+			a := s.stands(use{bot: bot, secret: k.ID})
+			if a.err != nil {
+				all.left.Add(k.ID, fmt.Errorf("the secret %s: %w", k.ID, a.err))
 			}
-			all = append(all, copyFor(k, bot, value))
+			if !a.ok {
+				// A bot the hub no longer knows is allowed nothing later either.
+				all.denied = all.denied || !errors.Is(a.err, participant.ErrUnknown)
+				all.copies = append(all.copies, missing(k, []string{bot}, MissingRefused)...)
+				continue
+			}
+			all.copies = append(all.copies, copyFor(k, bot, value))
 		}
 	}
-	return all, unfit, nil
+	return all, nil
+}
+
+// missing are the copies that say why none of bots, each granted k, has
+// a use of it: none for an HTTP secret, in whose place nothing is used.
+func missing(k Secret, bots []string, why Missing) []Copy {
+	if k.Kind != KindModel {
+		return nil
+	}
+	var all []Copy
+	for _, bot := range slices.Sorted(slices.Values(bots)) {
+		all = append(all, Copy{Bot: bot, Missing: why, Binding: Binding{Secret: k.ID, Model: k.Provider}})
+	}
+	return all
 }
 
 // copyFor is the copy of the secret k with value that the gateway keeps
@@ -191,31 +298,328 @@ func copyFor(k Secret, bot string, value Value) Copy {
 	return c
 }
 
-// SyncGateway sets the gateway's copies to those of every bot granted
-// and allowed an HTTP secret or a model key, with the value the keyring
-// holds now: a secret whose value the keyring no longer holds, and one
-// taken back from a bot, is forgotten there. A table the gateway
-// refuses is ErrGateway, and it keeps the copies it had; each model key
-// given to a bot that names no model is ErrNoModels.
-func (s *service) SyncGateway(ctx context.Context) (err error) {
-	defer func() { s.waits.Store(errors.Is(err, ErrKeyringLocked)) }()
-	if ready, err := s.gateway.Ready(ctx); err != nil || !ready {
-		return gatewayFailed(err)
+// askLimit bounds what one step asks the permission check in all. It is
+// above what the check itself waits for garam (orgpolicy), so that its
+// answer without garam is had.
+const askLimit = 30 * time.Second
+
+// askAtOnce is how many uses are asked about at a time, so that one
+// organization that does not answer holds no other bot's turn back.
+const askAtOnce = 16
+
+// use is one bot's use of one secret.
+type use struct{ bot, secret string }
+
+// answer is what the permission check last said of a use. until is when
+// an allowance of an organization stands no longer, zero for any other.
+// turn is when it was asked, by service.turn.
+type answer struct {
+	ok    bool
+	until time.Time
+	err   error
+	turn  int
+}
+
+// stands is what was last answered of u and holds now: nothing where it
+// was an organization's allowance that is too old. s.step is held.
+func (s *service) stands(u use) answer {
+	if s.allowed == nil {
+		return answer{ok: true}
 	}
-	copies, unfit, err := s.copies(ctx)
+	a := s.answers[u]
+	if !a.until.IsZero() && s.now().After(a.until) {
+		return answer{}
+	}
+	return a
+}
+
+// questions are the uses to ask the permission check about: near are
+// those it answers on this PC, and far those of the bots an organization
+// decides for. turn is when they are asked.
+type questions struct {
+	near, far []use
+	turn      int
+}
+
+// questionsOf are the questions about the uses of the secret id, of
+// every secret where id is empty. s.step is held.
+func (s *service) questionsOf(ctx context.Context, id string) (questions, error) {
+	s.turn++
+	q := questions{turn: s.turn}
+	if s.allowed == nil {
+		return q, nil
+	}
+	all, err := s.usesOf(ctx, id)
+	if err != nil {
+		return q, err
+	}
+	for _, u := range all {
+		if s.decides != nil {
+			// One that cannot be told waits with those that may wait long.
+			if far, err := s.decides(ctx, u.bot); far || err != nil {
+				q.far = append(q.far, u)
+				continue
+			}
+		}
+		q.near = append(q.near, u)
+	}
+	return q, nil
+}
+
+// usesOf are the uses the bots were granted of the secret id, of every
+// secret where id is empty, that the gateway puts in.
+func (s *service) usesOf(ctx context.Context, id string) ([]use, error) {
+	kept, err := s.repository.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var all []use
+	for _, k := range kept {
+		if k.Kind != KindHTTP && k.Kind != KindModel || id != "" && k.ID != id {
+			continue
+		}
+		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, bot := range slices.Sorted(slices.Values(bots)) {
+			all = append(all, use{bot: bot, secret: k.ID})
+		}
+	}
+	return all, nil
+}
+
+// ask asks the permission check about uses, askAtOnce at a time and
+// askLimit in all. An answer counts though that time is over, as the
+// check denies what it holds no current decision of. Where the time ends
+// a check with an error, what was last answered stands as long as it
+// may. No lock is held, so that a secret is taken back meanwhile.
+func (s *service) ask(ctx context.Context, uses []use, turn int) map[use]answer {
+	ctx, cancel := context.WithTimeout(ctx, s.askLimit)
+	defer cancel()
+	var (
+		mu      sync.Mutex
+		asking  sync.WaitGroup
+		answers = map[use]answer{}
+		slots   = make(chan struct{}, askAtOnce)
+	)
+	for _, u := range uses {
+		slots <- struct{}{}
+		asking.Go(func() {
+			defer func() { <-slots }()
+			ok, until, err := s.allowed(ctx, u.bot, u.secret)
+			if err != nil && ctx.Err() != nil {
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			answers[u] = answer{ok: ok && err == nil, until: until, err: err, turn: turn}
+		})
+	}
+	asking.Wait()
+	return answers
+}
+
+// note keeps answers, but none of a use that was taken back or answered
+// anew since it was asked, and no organization's allowance asked for
+// before those were forgotten. s.step is held.
+func (s *service) note(answers map[use]answer) {
+	for u, a := range answers {
+		if !a.until.IsZero() && a.turn <= s.forgotten {
+			continue
+		}
+		if a.turn > s.ended[u] && a.turn > s.ended[use{secret: u.secret}] && a.turn >= s.answers[u].turn {
+			s.answers[u] = a
+		}
+	}
+}
+
+// ForgetDecisions implements Service.
+func (s *service) ForgetDecisions() {
+	s.step.Lock()
+	defer s.step.Unlock()
+	s.turn++
+	s.forgotten = s.turn
+	maps.DeleteFunc(s.answers, func(_ use, a answer) bool { return !a.until.IsZero() })
+	s.behind.Store(true)
+}
+
+// end forgets what was answered of the uses of the secret id by bot, by
+// every bot where bot is empty. s.step is held.
+func (s *service) end(id, bot string) {
+	s.turn++
+	s.ended[use{bot: bot, secret: id}] = s.turn
+	maps.DeleteFunc(s.answers, func(u use, _ answer) bool { return u.secret == id && (bot == "" || u.bot == bot) })
+}
+
+// SyncGateway implements Service. One step at a time changes the grants
+// or brings the gateway in step with them, and no step waits for the
+// permission check. The bots an organization decides for keep meanwhile
+// what they were last allowed, as long as it stands.
+func (s *service) SyncGateway(ctx context.Context) error {
+	q := s.toAsk(ctx)
+	left, err := s.askAndSync(ctx, q.near, q.turn)
+	if err == nil && len(q.far) > 0 {
+		left, err = s.askAndSync(ctx, q.far, q.turn)
+	}
 	if err != nil {
 		return err
 	}
-	failed := gatewayFailed(s.gateway.Set(ctx, copies))
-	if len(unfit) > 0 {
-		return errors.Join(failed, errorx.Wrap(ErrNoModels, strings.Join(unfit, ", ")))
+	return left.err()
+}
+
+// askAndSync asks about uses and brings the gateway in step with the
+// answers.
+func (s *service) askAndSync(ctx context.Context, uses []use, turn int) (LeftOut, error) {
+	answers := s.ask(ctx, uses, turn)
+	s.step.Lock()
+	defer s.step.Unlock()
+	s.note(answers)
+	return s.sync(ctx)
+}
+
+// toAsk are the questions before a sync, none where the gateway does not
+// run or they cannot be read, which the sync then answers.
+func (s *service) toAsk(ctx context.Context) questions {
+	s.step.Lock()
+	defer s.step.Unlock()
+	if !s.listed {
+		// A mark of an earlier run says nothing of the grants now. One that
+		// stays is taken back by the sync, or fails it.
+		_ = s.gateway.UnlistModelKeys(ctx)
 	}
-	return failed
+	if ready, err := s.gateway.Ready(ctx); err != nil || !ready {
+		return questions{turn: s.turn}
+	}
+	q, err := s.questionsOf(ctx, "")
+	if err != nil {
+		return questions{turn: q.turn}
+	}
+	return q
+}
+
+// syncAfter is sync after a step of the secret id, and answers nothing
+// of another secret that is left out. s.step is held.
+func (s *service) syncAfter(ctx context.Context, id string) error {
+	left, err := s.sync(ctx)
+	if err != nil {
+		return err
+	}
+	return left[id]
+}
+
+// sync sets the gateway's copies to those of every bot granted
+// and allowed an HTTP secret or a model key, with the value the keyring
+// holds now: a secret whose value the keyring no longer holds, and one
+// taken back from a bot, is forgotten there. A copy that cannot be made
+// or that the gateway does not take is left out and answered with why,
+// and holds none of the others back. A table the gateway refuses is
+// ErrGateway, and it keeps the copies it had. A gateway that is not
+// ready is told only that no bot was given a model key, where none was:
+// one given its key waits for the gateway to hold it. The model keys
+// count as listed where the last sync did not fail, and Granting takes
+// that back before a key is given. It asks no permission check, and has
+// what the last one answered. s.step is held.
+func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
+	// again is a sync that took place and is due again: the gateway does
+	// not answer while a bot was given a key, or a check denied a bot.
+	again, listed := false, false
+	defer func() {
+		if !listed {
+			if unlisted := s.gateway.UnlistModelKeys(ctx); unlisted != nil {
+				err = errors.Join(err, gatewayFailed(unlisted))
+			}
+		}
+		s.listed = listed && err == nil
+		locked := errors.Is(err, ErrKeyringLocked)
+		s.waits.Store(locked)
+		s.behind.Store(again || err != nil && !locked)
+	}()
+	if !s.listed {
+		// A mark of an earlier run says nothing of the grants now.
+		if err := s.gateway.UnlistModelKeys(ctx); err != nil {
+			return nil, gatewayFailed(err)
+		}
+	}
+	ready, err := s.gateway.Ready(ctx)
+	if err != nil {
+		return nil, gatewayFailed(err)
+	}
+	if !ready {
+		if again, err = s.modelKeyGiven(ctx); err != nil || again {
+			return nil, err
+		}
+		err = gatewayFailed(s.gateway.HoldNoModelKeys(ctx))
+		listed = err == nil
+		return nil, err
+	}
+	all, err := s.copies(ctx)
+	if errors.Is(err, ErrKeyringLocked) {
+		return nil, errors.Join(err, s.dropDenied(ctx))
+	}
+	if err != nil {
+		return nil, err
+	}
+	unset, err := s.gateway.Set(ctx, all.copies)
+	if err != nil {
+		return nil, gatewayFailed(err)
+	}
+	s.unset.Store(&unset)
+	for id, why := range unset {
+		all.left.Add(id, gatewayFailed(why))
+	}
+	again, listed = all.denied, true
+	return all.left, nil
+}
+
+// dropDenied takes the copies of the uses that are not allowed now out of
+// the gateway, which needs no value and so no keyring. The lists of model
+// keys then name no such key, so they count as listed no more first.
+// s.step is held.
+func (s *service) dropDenied(ctx context.Context) error {
+	if err := s.gateway.UnlistModelKeys(ctx); err != nil {
+		return gatewayFailed(err)
+	}
+	all, err := s.usesOf(ctx, "")
+	if err != nil {
+		return err
+	}
+	for _, u := range all {
+		if s.stands(u).ok {
+			continue
+		}
+		if _, err := s.gateway.Drop(ctx, u.secret, u.bot); err != nil {
+			return gatewayFailed(err)
+		}
+	}
+	return nil
+}
+
+// modelKeyGiven reports whether a bot was given a model key. It reads
+// no value, so it asks nothing of the keyring.
+func (s *service) modelKeyGiven(ctx context.Context) (bool, error) {
+	kept, err := s.repository.List(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, k := range kept {
+		if k.Kind != KindModel {
+			continue
+		}
+		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
+		if err != nil || len(bots) > 0 {
+			return err == nil, err
+		}
+	}
+	return false, nil
 }
 
 // GatewayWaits reports whether a locked keyring held the last
 // SyncGateway back, leaving the gateway with the copies it had.
 func (s *service) GatewayWaits() bool { return s.waits.Load() }
+
+// GatewayBehind implements Service.
+func (s *service) GatewayBehind() bool { return s.behind.Load() }
 
 // Bindings answers, by bot, the bindings of every copy the gateway
 // keeps, none where the gateway is not ready (bot ADR 0086).
@@ -223,13 +627,21 @@ func (s *service) Bindings(ctx context.Context) (map[string][]Binding, error) {
 	if ready, err := s.gateway.Ready(ctx); err != nil || !ready {
 		return map[string][]Binding{}, gatewayFailed(err)
 	}
-	copies, _, err := s.copies(ctx)
+	s.step.Lock()
+	all, err := s.copies(ctx)
+	s.step.Unlock()
 	if err != nil {
 		return nil, err
 	}
+	var unset LeftOut
+	if u := s.unset.Load(); u != nil {
+		unset = *u
+	}
 	bound := map[string][]Binding{}
-	for _, c := range copies {
-		bound[c.Bot] = append(bound[c.Bot], c.Binding)
+	for _, c := range all.copies {
+		if c.Missing == "" && unset[c.Binding.Secret] == nil {
+			bound[c.Bot] = append(bound[c.Bot], c.Binding)
+		}
 	}
 	return bound, nil
 }

@@ -380,7 +380,8 @@ func (p *Provider) workspaceLocked(name v1alpha1.Name, rec record) v1alpha1.Work
 
 // resume starts every workspace recorded as running, as a provider made anew finds them. A place of
 // engine accounts' login folders starts none by itself: its caller first sees that the login is there
-// and is the account's, and starts each (bot ADR 0109), so each is recorded as stopped.
+// and is the account's, and starts each (bot ADR 0109), so each is recorded as stopped. So does one of
+// workspaces with no sandbox, whose caller first sees that the workspace's Bot requires none.
 func (p *Provider) resume() error {
 	names, err := p.cfg.names()
 	if err != nil {
@@ -388,7 +389,7 @@ func (p *Provider) resume() error {
 	}
 	for _, name := range names {
 		start := func() error { return p.run(name, false) }
-		if p.cfg.Logins != "" {
+		if p.cfg.Logins != "" || p.cfg.Unsandboxed {
 			start = func() error { return p.recordStopped(name) }
 		}
 		if err := start(); err != nil {

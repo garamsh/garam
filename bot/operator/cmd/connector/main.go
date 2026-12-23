@@ -546,11 +546,12 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		}
 	}
 	if buffer != nil {
-		receiver := usageReceiver(o, o.workspaces, usageEnv{
+		receiver, pods := usageReceiver(o, o.workspaces, usageEnv{
 			kube: env.kube, dynamic: dynamicClient, keys: env.keys, release: env.release,
 			declarations: declarations, buffer: buffer, log: env.log,
 		}, senders)
 		tokens.Beside = besideWith(tokens.Beside, usage.Path, receiver)
+		group.Go(func() error { return pods.Run(ctx) })
 		env.log.Info("the egress gateways' usage is taken", "senders", senders)
 	}
 	if len(brokerSenders) > 0 {

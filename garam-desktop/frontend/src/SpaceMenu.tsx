@@ -30,6 +30,7 @@ import { useT } from "./i18n";
 import { SlotTarget } from "./ListColumn";
 import type { Org } from "./OrgBadge";
 import { MENU_WORDS, type MenuKey, NESTS, UPPER } from "./shellMenu";
+import { useAccounts } from "./signIns";
 import { COMMANDS } from "./TabBar";
 
 // The icon set of mockup 14's icon board: Lucide, one stroke. The
@@ -112,6 +113,7 @@ export function SpaceMenu({
   settingsCurrent: boolean;
 }) {
   const t = useT();
+  const signInNeeded = useAccounts().waiting.size > 0;
   const setSlot = useContext(SlotTarget);
   const top = items.filter((item) => UPPER.includes(item));
   const rest = items.filter((item) => !UPPER.includes(item));
@@ -369,11 +371,19 @@ export function SpaceMenu({
           </Corner>
         )}
         <Corner
-          label={t("shell.settings")}
+          label={t(
+            signInNeeded ? "aiAccounts.settingsNeeded" : "shell.settings",
+          )}
           current={settingsCurrent}
           onClick={settings}
         >
           <SettingsIcon aria-hidden className="size-4" />
+          {signInNeeded && (
+            <span
+              aria-hidden
+              className="absolute top-1 right-1 size-1.75 rounded-full bg-brand"
+            />
+          )}
         </Corner>
       </div>
     </div>
@@ -398,7 +408,7 @@ function Corner({
       title={label}
       aria-current={current || undefined}
       onClick={onClick}
-      className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground aria-[current]:bg-sidebar-accent aria-[current]:text-foreground"
+      className="relative flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground aria-[current]:bg-sidebar-accent aria-[current]:text-foreground"
     >
       {children}
     </button>

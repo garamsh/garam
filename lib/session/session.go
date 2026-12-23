@@ -1,6 +1,7 @@
 package session
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -82,6 +84,9 @@ type Session struct {
 	Now      func() time.Time
 	nonces   nonces
 	bots     botTokens
+	renewals renewals
+	// RenewLimit is how long a refresh may take; renewLimit where zero.
+	RenewLimit time.Duration
 	// SlowDown is what a slow_down adds to the polling interval.
 	SlowDown time.Duration
 	// Device is what the session opened at the issuer is named, the
@@ -139,12 +144,56 @@ func (s *Session) notSignedIn() error {
 		fmt.Sprintf("not signed in to %s; %s", s.Endpoint, s.App.SignIn))
 }
 
+// renewLimit bounds a refresh, which holds the lock every other call of
+// the session waits for.
+const renewLimit = 30 * time.Second
+
+// renewals are the refreshes under way.
+type renewals struct {
+	mu     sync.Mutex
+	closed bool
+	under  sync.WaitGroup
+}
+
+// start counts one more refresh, which under.Done ends, unless ctx
+// ended or no more is to start.
+func (r *renewals) start(ctx context.Context) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return errorx.Wrap(err, "refresh", errorx.KindUnavailable)
+	}
+	if r.closed {
+		return errorx.New(errorx.KindUnavailable, "the session starts no refresh any more")
+	}
+	r.under.Add(1)
+	return nil
+}
+
+// Close has the session start no refresh any more, and returns once one
+// under way has ended and its tokens are kept: at once where there is
+// none, and after RenewLimit at most. A process calls it before it
+// exits, since a refresh token spent whose answer is lost signs the
+// person out.
+func (s *Session) Close() {
+	s.renewals.mu.Lock()
+	s.renewals.closed = true
+	s.renewals.mu.Unlock()
+	s.renewals.under.Wait()
+}
+
 // Bearer answers the session's access token, refreshed first where it
 // lapses within refreshAhead, and unauthenticated where there is no
-// live session.
+// live session. It starts no refresh once ctx ended.
 func (s *Session) Bearer(ctx context.Context) (string, error) {
 	var access string
-	err := s.Store.Update(func(f *File) (bool, error) {
+	started := false
+	defer func() {
+		if started {
+			s.renewals.under.Done()
+		}
+	}()
+	err := s.Store.UpdateContext(ctx, func(f *File) (bool, error) {
 		e := f.Endpoints[s.Endpoint]
 		now := s.Now()
 		if !e.SignedIn(now) {
@@ -154,6 +203,10 @@ func (s *Session) Bearer(ctx context.Context) (string, error) {
 			access = e.AccessToken
 			return false, nil
 		}
+		if err := s.renewals.start(ctx); err != nil {
+			return false, err
+		}
+		started = true
 		if err := s.renew(ctx, e, now); err != nil {
 			return false, err
 		}
@@ -166,7 +219,12 @@ func (s *Session) Bearer(ctx context.Context) (string, error) {
 // renew spends e's refresh token for the next pair and keeps it in e:
 // at the issuer for a registered client, at the device grant's token
 // endpoint otherwise.
+//
+// It goes on where ctx ends, renewLimit at most: a refresh token the
+// issuer has taken and whose answer is not kept signs the person out.
 func (s *Session) renew(ctx context.Context, e *Entry, now time.Time) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cmp.Or(s.RenewLimit, renewLimit))
+	defer cancel()
 	if s.App.Client != "" {
 		key, err := s.deviceKeyOf(e)
 		if err != nil {

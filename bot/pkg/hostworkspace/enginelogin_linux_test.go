@@ -2,6 +2,8 @@ package hostworkspace_test
 
 import (
 	"log/slog"
+	"os"
+	"path/filepath"
 	"regexp"
 	"testing"
 	"time"
@@ -20,7 +22,7 @@ import (
 func guardOf(t *testing.T, p hostworkspace.EnginePlace) *daemon.LoginGuard {
 	t.Helper()
 	g, err := daemon.NewLoginGuard(daemon.LoginGuardOptions{
-		StateDir: p.State, Engine: loginrun.Engines{Provider: p.Provider}, Held: func(string, string) string { return "" },
+		StateDir: p.State, Engine: &loginrun.Engines{Provider: p.Provider}, Held: func(string, string) string { return "" },
 		Logger: slog.New(slog.DiscardHandler),
 	})
 	require.NoError(t, err)
@@ -89,7 +91,7 @@ func TestEngines_AProviderThatIsNotReachedChangesNoLogin(t *testing.T) {
 		t.Run(harness, func(t *testing.T) {
 			t.Parallel()
 			p := hostworkspace.NewEnginePlace(t, harness)
-			engines := loginrun.Engines{Provider: p.Provider}
+			engines := &loginrun.Engines{Provider: p.Provider}
 			p.PutLogin(t, hostworkspace.Tokens{})
 			p.SetDown(true)
 			_, err := engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
@@ -108,7 +110,7 @@ func TestEngines_AProviderThatIsNotReachedChangesNoLogin(t *testing.T) {
 // The guard's second question renews nothing, and is answered from the identity token as it is.
 func TestEngines_CodexNamesTheWorkspaceItsRunsReachBeforeItRenews(t *testing.T) {
 	p := hostworkspace.NewEnginePlace(t, "codex")
-	engines := loginrun.Engines{Provider: p.Provider}
+	engines := &loginrun.Engines{Provider: p.Provider}
 	p.PutLogin(t, hostworkspace.Tokens{})
 	owner, err := engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, false)
 	require.NoError(t, err)
@@ -129,7 +131,7 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 		const harness = hostworkspace.ClaudeHarness
 		p := hostworkspace.NewEnginePlace(t, harness)
 		p.PutLogin(t, hostworkspace.Tokens{Access: "two"})
-		engines := loginrun.Engines{Provider: p.Provider}
+		engines := &loginrun.Engines{Provider: p.Provider}
 		before, err := engines.File(t.Context(), harness, hostworkspace.DefaultAccount)
 		require.NoError(t, err)
 		for name, end := range map[string]func(run daemon.LoginSignIn){
@@ -158,7 +160,7 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 	t.Run("codex", func(t *testing.T) {
 		t.Parallel()
 		p := hostworkspace.NewEnginePlace(t, "codex")
-		engines := loginrun.Engines{Provider: p.Provider}
+		engines := &loginrun.Engines{Provider: p.Provider}
 		run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, hooks)
 		require.NoError(t, err)
 		device, ok := run.(daemon.LoginDeviceSignIn)
@@ -169,4 +171,54 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 		_, err = engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, true)
 		assert.NoError(t, err)
 	})
+}
+
+func TestEngines_ClaudeCodeTakesALoginFromALoginFolder(t *testing.T) {
+	p := hostworkspace.NewEnginePlace(t, hostworkspace.ClaudeHarness)
+	p.SetDown(true)
+	require.NoError(t, (&loginrun.Engines{Provider: p.Provider}).Takes(t.Context(), hostworkspace.ClaudeHarness))
+}
+
+// The programs stand in for versions of Claude Code, and answer the status as it does.
+func TestEngines_TellsAClaudeCodeThatTakesNoLoginFolder(t *testing.T) {
+	const honours = `[ -s "$CLAUDE_SECURESTORAGE_CONFIG_DIR/.credentials.json" ] && in=true`
+	program := filepath.Join(t.TempDir(), "claude")
+	write := func(login string) {
+		script := "#!/bin/sh\nin=false\n" + login + "\necho \"{\\\"loggedIn\\\":$in}\"\n$in\n"
+		require.NoError(t, os.WriteFile(program+".new", []byte(script), 0o700))
+		require.NoError(t, os.Rename(program+".new", program))
+	}
+	engines := &loginrun.Engines{Provider: hostworkspace.NewProgramPlace(t, program)}
+	takes := func() error { return engines.Takes(t.Context(), hostworkspace.ClaudeHarness) }
+
+	require.ErrorIs(t, takes(), daemon.ErrNoEngine)
+	write(`[ -s "$HOME/.claude/.credentials.json" ] && in=true`)
+	require.ErrorIs(t, takes(), daemon.ErrLoginUnsupported, "it looks for its login elsewhere")
+	write("in=true")
+	require.ErrorIs(t, takes(), daemon.ErrLoginUnsupported, "it is signed in with no login in the folder")
+	write("echo a word")
+	err := takes()
+	require.Error(t, err)
+	require.NotErrorIs(t, err, daemon.ErrLoginUnsupported, "it did not say")
+	write(honours)
+	require.NoError(t, takes())
+	write("")
+	require.ErrorIs(t, takes(), daemon.ErrLoginUnsupported, "another version is asked again")
+	require.NoError(t, engines.Takes(t.Context(), "codex"))
+}
+
+func TestEngines_AsksAgainWhereAScriptStartsAnotherVersion(t *testing.T) {
+	dir := t.TempDir()
+	inner := filepath.Join(dir, "inner")
+	program := filepath.Join(dir, "claude")
+	require.NoError(t, os.WriteFile(program, []byte("#!/bin/sh\nexec "+inner+" \"$@\"\n"), 0o700))
+	install := func(version, login string) {
+		script := "#!/bin/sh\n[ \"$1\" = --version ] && { echo " + version + "; exit; }\nin=false\n" + login + "\necho \"{\\\"loggedIn\\\":$in}\"\n"
+		require.NoError(t, os.WriteFile(inner, []byte(script), 0o700))
+	}
+	engines := &loginrun.Engines{Provider: hostworkspace.NewProgramPlace(t, program, dir)}
+	install("1", `[ -s "$CLAUDE_SECURESTORAGE_CONFIG_DIR/.credentials.json" ] && in=true`)
+	require.NoError(t, engines.Takes(t.Context(), hostworkspace.ClaudeHarness))
+	install("2", "")
+	require.ErrorIs(t, engines.Takes(t.Context(), hostworkspace.ClaudeHarness), daemon.ErrLoginUnsupported)
 }

@@ -146,7 +146,7 @@ const claudeCommandVariable = "CLAUDE_COMMAND"
 // workspace started after Claude Code updated itself runs the new file, and one that runs keeps the
 // file it was bound. Nothing is bound where the person has no such command.
 func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
-	if p.cfg.ClaudeCommand == "" || p.engine(spec) != nil || p.onCommandPath("claude") {
+	if p.cfg.ClaudeCommand == "" || p.engine(spec) != nil || p.onCommandPath("claude") != "" {
 		return nil
 	}
 	file, err := filepath.EvalSymlinks(p.cfg.ClaudeCommand)
@@ -165,20 +165,46 @@ func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
 	return nil
 }
 
-// onCommandPath reports whether the host's paths a workspace looks its commands up on hold an
-// executable file of that name.
-func (p *Provider) onCommandPath(name string) bool {
+// ClaudeProgram is the file a claude-code workspace runs Claude Code from, its links followed, and
+// ErrNoProgram where it has none.
+func (p *Provider) ClaudeProgram() (string, fs.FileInfo, error) {
+	path := p.onCommandPath("claude")
+	if path == "" {
+		path = p.cfg.ClaudeCommand
+	}
+	if path == "" {
+		return "", nil, ErrNoProgram
+	}
+	file, err := filepath.EvalSymlinks(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil, ErrNoProgram
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	info, err := os.Stat(file)
+
+	return file, info, err
+}
+
+// ErrNoProgram is an engine whose own program this PC does not hold.
+var ErrNoProgram = errors.New("the engine's program is not on this PC")
+
+// onCommandPath is the executable file of that name on the host's paths a workspace looks its commands
+// up on, empty where they hold none.
+func (p *Provider) onCommandPath(name string) string {
 	path := p.commandPath
 	if path == "" {
 		path = workspacePath
 	}
 	for _, dir := range filepath.SplitList(path) {
-		if info, err := os.Stat(filepath.Join(dir, name)); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 {
-			return true
+		file := filepath.Join(dir, name)
+		if info, err := os.Stat(file); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 {
+			return file
 		}
 	}
 
-	return false
+	return ""
 }
 
 // loginMounts binds the engine's login folder read-write at its path below the workspace's HOME,

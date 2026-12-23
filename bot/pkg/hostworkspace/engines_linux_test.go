@@ -46,10 +46,14 @@ type provider struct {
 	access  map[string]bool // the access tokens it answers a model's call to
 	renewed int
 	refused int
+	asked   int // the calls to a model
 	// others are the persons other than the owner whose tokens it knows, by renewal or access token.
 	others  map[string]string
-	down    bool   // it answers nothing but that it is not there
-	onRenew func() // run once a renewal token was taken, before it is answered
+	down    bool          // it answers nothing but that it is not there
+	renews  time.Duration // how long a renewal takes
+	slow    time.Duration // how long it takes to name a token's owner
+	onNamed func()        // run once, when it is first asked whose a token is
+	onRenew func()        // run once a renewal token was taken, before it is answered
 }
 
 // fakeToken is a JWT of nothing, in the shape Codex reads its account and its token's end from.
@@ -71,6 +75,10 @@ func tokenOf(person string, n int, expires time.Time) string {
 func aProvider(t *testing.T) *provider {
 	t.Helper()
 	p := &provider{renewal: "renewal-0", access: map[string]bool{}, others: map[string]string{}}
+	// Claude Code does not wait for it by itself, and one that answers at once hides that.
+	p.slow = 300 * time.Millisecond
+	// Long enough that engines started together all have the old token in hand.
+	p.renews = 300 * time.Millisecond
 	// Codex takes no CA's own certificate for a server's.
 	root, rootKey := aCertificate(t, &x509.Certificate{IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}, nil, nil)
 	leaf, key := aCertificate(t, &x509.Certificate{
@@ -128,7 +136,7 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	p.mu.Lock()
-	person, down, known := p.others[bearer], p.down, p.access[bearer]
+	person, down, known, slow, renews := p.others[bearer], p.down, p.access[bearer], p.slow, p.renews
 	p.mu.Unlock()
 	if down {
 		answer(http.StatusServiceUnavailable, map[string]string{})
@@ -141,8 +149,11 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 			form, _ := url.ParseQuery(string(body))
 			asked = map[string]any{"refresh_token": form.Get("refresh_token"), "grant_type": form.Get("grant_type")}
 		}
-		// Long enough that engines started together all have the old token in hand.
-		time.Sleep(300 * time.Millisecond)
+		if asked["code"] == "refused" {
+			answer(http.StatusBadRequest, map[string]string{"error": "invalid_grant", "error_description": "Invalid 'code' in request."})
+			return
+		}
+		time.Sleep(renews)
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		given, _ := asked["refresh_token"].(string)
@@ -173,6 +184,9 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 	case strings.HasSuffix(path, "/deviceauth/token"):
 		answer(http.StatusOK, map[string]string{"authorization_code": "c", "code_challenge": "c", "code_verifier": "v"})
 	case strings.HasSuffix(path, "/messages"), strings.HasSuffix(path, "/responses"):
+		p.mu.Lock()
+		p.asked++
+		p.mu.Unlock()
 		if !known {
 			answer(http.StatusUnauthorized, map[string]any{"type": "error", "error": map[string]string{"type": "authentication_error", "message": "OAuth token has expired"}})
 			return
@@ -183,6 +197,14 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event["type"], raw)
 		}
 	case strings.Contains(path, "profile"):
+		p.mu.Lock()
+		named := p.onNamed
+		p.onNamed = nil
+		p.mu.Unlock()
+		if named != nil {
+			named()
+		}
+		time.Sleep(slow)
 		if !known {
 			answer(http.StatusUnauthorized, map[string]any{"type": "error", "error": map[string]string{"type": "authentication_error", "message": "Invalid authentication credentials"}})
 			return
@@ -384,7 +406,7 @@ func TestEngines_ClaudeSaysWhoIsSignedInNow(t *testing.T) {
 	e := realEngineOf(t, ClaudeHarness)
 	own := aProvider(t)
 	p := e.aPlaceOf(t, ClaudeHarness, own)
-	own.access["held"] = true
+	own.access["held"], own.slow = true, 0
 	ask := func() string {
 		var out bytes.Buffer
 		_, err := p.RunEngine(t.Context(), EngineCommand{Harness: ClaudeHarness, Account: DefaultAccount, Args: []string{"auth", "status"}, Stdout: &out})

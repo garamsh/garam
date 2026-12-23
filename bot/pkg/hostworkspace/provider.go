@@ -72,6 +72,9 @@ type Config struct {
 	// label names in LoginDir's place; a switch changes
 	// the label the next start reads.
 	ClaudeAccounts string
+	// Hidden are further folders of the host that no workspace is shown, there or not yet: New refuses a
+	// ReadOnly path that is, holds or lies in one.
+	Hidden []string
 	// Logins, where set, is the folder of the engine accounts' login folders, one for each account at
 	// <harness>/<account>, and turns the place to them (bot ADR 0109): a workspace sees its engine
 	// folder and HOME, its own alone, and the login folder of the account its LabelAccount label
@@ -249,7 +252,7 @@ func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) 
 // follows a link at its source.
 func (c Config) otherPrincipalsPath(path string) (string, bool) {
 	paths := []string{path, resolve(path)}
-	for _, dir := range []string{c.StateDir, c.RuntimeDir, c.ClaudeAccounts, c.Logins, c.EgressGateway} {
+	for _, dir := range append([]string{c.StateDir, c.RuntimeDir, c.ClaudeAccounts, c.Logins, c.EgressGateway}, c.Hidden...) {
 		if dir == "" {
 			continue
 		}

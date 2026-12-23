@@ -146,6 +146,12 @@ export interface LoginSession {
      */
     "takesCode"?: boolean;
     "message"?: string;
+
+    /**
+     * Reason is why a failed session failed, where a client acts on it: SessionCodeRefused or
+     * SessionTimedOut, and absent otherwise. Since 0.30.0.
+     */
+    "reason"?: string;
     "createdAt": string;
     "updatedAt": string;
     "expiresAt"?: string | null;

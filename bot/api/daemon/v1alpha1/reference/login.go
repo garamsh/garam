@@ -256,6 +256,7 @@ func (s *Server) answerCode(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Code != l.code {
 		s.endSessionLocked(l, v1alpha1.SessionFailed, "the engine's login refused the code")
+		l.Session.Reason = v1alpha1.SessionCodeRefused
 		answer(w, http.StatusOK, s.withSessionLocked(place, l))
 		return
 	}

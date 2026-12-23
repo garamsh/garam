@@ -242,6 +242,16 @@ describe("the Share dialog", () => {
     expect(screen.getAllByRole("checkbox")[0]).toBeDisabled();
   });
 
+  it("says a page above narrows it without naming one that cannot be seen", () => {
+    dialog({ page: { ...own, restrictedBy: "unseen" } });
+    expect(row("share.restrictedHere")).toHaveTextContent(
+      "share.narrowedAbove",
+    );
+    expect(row("share.restrictedHere")).not.toHaveTextContent(
+      /share\.narrowed(?!Above)/,
+    );
+  });
+
   it("draws who manages the page on one line, and no identifier", async () => {
     dialog({ managers: async () => ({ who: ["minji", "grn:nobody"] }) });
     await waitFor(() => expect(row("Minji")).toHaveTextContent("role.manage"));

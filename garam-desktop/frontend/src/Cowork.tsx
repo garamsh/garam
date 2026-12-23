@@ -480,25 +480,24 @@ function SpaceCowork({
     }
     return "[]";
   };
-  // Whether a move changes who reaches a page. One with grants of its
-  // own keeps them, and where the grants cannot be read nothing is
-  // said.
+  // Whether a move changes who reaches a page. What narrows it from
+  // above is read of the page itself, as who moves it may not read the
+  // page that does. Grants of its own go with it, and where the grants
+  // cannot be read nothing is said.
   const reaches = async (
     id: string,
     from: string | null,
     to: string | null,
   ) => {
     try {
-      // A page's own narrowing goes with it; one from above does not.
-      const narrowed = async (at: string | null) => {
-        if (!at) return false;
+      // The nearest page above that would narrow it where it goes.
+      const narrowing = async (at: string | null) => {
+        if (!at) return undefined;
         const sharing = await cowork.sharing(at);
-        return sharing.listedOnly || !!sharing.listedAbove;
+        return sharing.listedOnly ? at : sharing.listedAbove;
       };
-      if (
-        !(await cowork.sharing(id)).listedOnly &&
-        (await narrowed(from)) !== (await narrowed(to))
-      )
+      const before = (await cowork.sharing(id)).listedAbove;
+      if ((before || undefined) !== ((await narrowing(to)) || undefined))
         return true;
       if ((await port.listShares(id)).length) return false;
       return (await reach(from)) !== (await reach(to));

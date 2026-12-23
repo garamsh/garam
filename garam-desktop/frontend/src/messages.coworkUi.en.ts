@@ -107,6 +107,7 @@ export const coworkWordsEn: Record<Word, string> = {
   "share.restrictedHere": "Only those listed",
   "share.org": "Whole organization",
   "share.narrowed": "Narrowed on this page",
+  "share.narrowedAbove": "Narrowed above",
   "share.orgDefault": "The organization’s default role",
   "share.inherited": "From {page}",
   "share.orgDefaultWhere": "this page and what is inside only",

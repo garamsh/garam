@@ -315,13 +315,15 @@ export function ShareDialog({
                 <span className="block text-xs text-muted-foreground">
                   {above
                     ? t("share.inherited", { page: parentTitle(above) })
-                    : own
-                      ? restricted
-                        ? t("share.narrowed")
-                        : t("share.orgDefault")
-                      : from
-                        ? t("share.inherited", { page: parentTitle(from) })
-                        : t("share.orgDefault")}
+                    : narrowedBy && !ownRestricted
+                      ? t("share.narrowedAbove")
+                      : own
+                        ? restricted
+                          ? t("share.narrowed")
+                          : t("share.orgDefault")
+                        : from
+                          ? t("share.inherited", { page: parentTitle(from) })
+                          : t("share.orgDefault")}
                   {" · "}
                   {t("share.orgDefaultWhere")}
                 </span>

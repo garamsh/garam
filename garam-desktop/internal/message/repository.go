@@ -44,6 +44,19 @@ type Repository interface {
 	Read(ctx context.Context, recipient, id string) (bool, error)
 	// ReadChat marks read what sender chatted to recipient.
 	ReadChat(ctx context.Context, recipient, sender string) error
+	// SetChat keeps what the owner changes of the chat with.
+	SetChat(ctx context.Context, with string, change ChatChange) error
+	// ChatMessages answers the messages of the chat between a and b, in
+	// order, held and refused ones among them.
+	ChatMessages(ctx context.Context, a, b string) ([]ChatMessage, error)
+	// EndChatTasks ends the tasks of the messages ids that were not given.
+	EndChatTasks(ctx context.Context, ids []string) error
+	// DeleteMessages deletes the messages ids with their files, tasks and
+	// tool uses, in one step.
+	DeleteMessages(ctx context.Context, ids []string) error
+	// ForgetChat drops the settings of the chat with, where nothing is
+	// left of it.
+	ForgetChat(ctx context.Context, with string) error
 	// Held answers the held messages, in order.
 	Held(ctx context.Context) ([]Message, error)
 	// Release sends the held message id, which wakes nobody. It reports

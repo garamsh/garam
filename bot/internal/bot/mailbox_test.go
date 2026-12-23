@@ -136,6 +136,8 @@ func startGaram(t *testing.T, now func() time.Time) *garam {
 	mux.HandleFunc("POST /bots/{bot}/mailbox", g.poll)
 	mux.HandleFunc("POST /bots/{bot}/chat", g.chatPoll)
 	mux.HandleFunc("POST /bots/{bot}/chat/turns/{turn}/reply", g.chatReply)
+	mux.HandleFunc("GET /bots/{bot}/chat/forgets", g.chatForgets)
+	mux.HandleFunc("DELETE /bots/{bot}/chat/forgets/{conversation}", g.chatForgotten)
 	mux.HandleFunc("/elsewhere", func(w http.ResponseWriter, r *http.Request) {
 		g.mu.Lock()
 		g.redirected = append(g.redirected, r.Header.Get("Authorization"))
@@ -312,7 +314,7 @@ func (g *garam) authorized(r *http.Request) bool {
 		return false
 	}
 	digest := sha256.Sum256([]byte(botToken))
-	return claims.HTM == http.MethodPost && claims.HTU == garamOrigin+r.URL.EscapedPath() && claims.JTI != "" &&
+	return claims.HTM == r.Method && claims.HTU == garamOrigin+r.URL.EscapedPath() && claims.JTI != "" &&
 		claims.ATH == base64.RawURLEncoding.EncodeToString(digest[:]) && claims.IAT > 0
 }
 

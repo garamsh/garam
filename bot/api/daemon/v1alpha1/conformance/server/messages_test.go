@@ -29,6 +29,47 @@ func since050(test func(t *testing.T)) func(*testing.T) {
 	}
 }
 
+// sinceForget skips a test of release 0.32.0 against a daemon that serves an earlier one.
+func sinceForget(test func(t *testing.T)) func(*testing.T) {
+	return func(t *testing.T) {
+		var versions v1alpha1.Versions
+		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
+		for _, v := range versions.Versions {
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 32) {
+				t.Skipf("the daemon serves %s %s, before 0.32.0", v.Version, v.SpecRelease)
+			}
+		}
+		test(t)
+	}
+}
+
+func messagesForgotten(t *testing.T) {
+	bot, id := unique("msg"), unique("task")
+	putBot(t, bot, "")
+	got := give(t, bot, id, "hello")
+	require.Equal(t, http.StatusCreated, got.status, got.raw)
+
+	for _, ids := range [][]string{{id, unique("task")}, {id}} {
+		forgotten := forget(t, bot, ids...)
+		assert.Equal(t, http.StatusNoContent, forgotten.status, forgotten.raw)
+	}
+	none := forget(t, bot)
+	assert.Equal(t, http.StatusBadRequest, none.status, none.raw)
+	gone := api(t, http.MethodGet, messagePath(bot, id), nil)
+	assert.Equal(t, http.StatusNotFound, gone.status, gone.raw)
+	reused := give(t, bot, id, "again")
+	assert.Equal(t, v1alpha1.ErrMessageHeld, reused.code, reused.raw)
+	unknown := forget(t, unique("msg"), id)
+	assert.Equal(t, http.StatusNotFound, unknown.status, unknown.raw)
+}
+
+func forget(t *testing.T, bot string, ids ...string) answer {
+	t.Helper()
+	body, err := json.Marshal(v1alpha1.ForgetMessages{IDs: ids})
+	require.NoError(t, err)
+	return api(t, http.MethodPost, "/objects/Bot/"+bot+"/forget-messages", body)
+}
+
 func messagePath(bot, id string) string { return "/objects/Bot/" + bot + "/messages/" + id }
 
 func give(t *testing.T, bot, id, content string) answer {

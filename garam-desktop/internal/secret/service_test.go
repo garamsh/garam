@@ -64,6 +64,8 @@ func (daemon) Read(context.Context, string, string) (message.Result, error) {
 
 func (daemon) Take(context.Context, string, string) error { return nil }
 
+func (daemon) Forget(context.Context, string, []string) (string, error) { return "", message.ErrGone }
+
 // keyring is the Secret Service as a map. Absent answers as a computer
 // without one; refuse fails a Set with an error that echoes the value.
 type keyring struct {

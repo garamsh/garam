@@ -1,3 +1,5 @@
+import { type Kept, useTellKept } from "./KeptNotices";
+import { useStars } from "./stars";
 import {
   PlaceTag as Tag,
   ProfilePanel,
@@ -215,11 +217,23 @@ export function BotProfile({
   const t = useT();
   const format = useFormat();
   const words = useAIWords(core);
+  const stars = useStars();
   const dropDrafts = useDropDraftsTo(name);
   const [asking, setAsking] = useState<
     "pause" | "stop-now" | "restart" | "delete"
   >();
   const [failure, setFailure] = useState<string>();
+  const tellKept = useTellKept();
+  // What stayed of the chat deleted with the bot, said once the delete
+  // dialog is gone, whether it closed or the bot took the profile away.
+  const left = useRef<Kept>(undefined);
+  useEffect(() => {
+    if (asking !== "delete") return;
+    return () => {
+      if (left.current) tellKept(name, left.current);
+      left.current = undefined;
+    };
+  }, [asking === "delete"]);
   // A change of the bot waits for its task, as the core holds it.
   const [pending, setPending] = useState(false);
   useEffect(() => {
@@ -401,7 +415,17 @@ export function BotProfile({
         <DeleteDialog
           bot={bot}
           now={now}
-          remove={async () => {
+          remove={async (withChat) => {
+            // The chat goes first, while the bot is there to stop and
+            // to forget what it keeps of it (ADR-0413). One kept is
+            // archived, to be read only.
+            if (withChat) {
+              const kept = await core.deleteChat(name);
+              // Asked again, the deletion answers that nothing stayed.
+              if (kept.keptBy || kept.botRemoved) left.current = kept;
+              if (stars.starred("chat", name))
+                stars.toggle({ kind: "chat", id: name, name });
+            } else await core.setChat(name, { archived: true });
             const answer = await core.deleteBot(name);
             if (answer.deleted) changed();
             // Deleted now, or once its task ends.

@@ -171,6 +171,30 @@ func TestAccounts_NamesABotAtTheAccountItWaitsForAlone_ACCT6(t *testing.T) {
 	assert.Empty(t, accountNow(t, s, accounts.DefaultID).WaitingBots, "she waits for the rest to end")
 }
 
+func TestMessage_SaysThatItWaitsForAUsageLimit_MSG12(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	s, _ := guardedPlace(t, &loginEngine{})
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	_, err := s.GiveMessage("ada", "m", "hello", nil, nil)
+	require.NoError(t, err)
+	assert.Empty(t, reasonOf(t, s, "ada", "m"))
+
+	until := time.Now().Add(time.Hour)
+	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, until))
+	assert.Equal(t, v1alpha1.ReasonUsageLimit, reasonOf(t, s, "ada", "m"))
+	s.mu.Lock()
+	ada, ok := s.botLocked("ada")
+	require.True(t, ok)
+	says := s.availableLocked(ada).Message
+	s.mu.Unlock()
+	assert.Equal(t, "auth exhausted, resumes "+until.UTC().Format(time.RFC3339), says)
+
+	require.NoError(t, s.opts.Accounts.Expire(harness, accounts.DefaultID))
+	assert.Equal(t, v1alpha1.ReasonSignInNeeded, reasonOf(t, s, "ada", "m"), "a sign-in is the person's to do")
+	require.NoError(t, s.opts.Accounts.SignedIn(harness, accounts.DefaultID))
+	assert.Empty(t, reasonOf(t, s, "ada", "m"))
+}
+
 // inDoubt has the engine give no answer from now on, and the guard hold the account's login in doubt as it
 // does after guardDoubts of that. The check that follows a sign-in may be under way with an answer, which
 // is of the login before the suspicion and so counts no more.

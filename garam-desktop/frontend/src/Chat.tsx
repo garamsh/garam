@@ -49,7 +49,7 @@ import {
   SignInKind,
 } from "./place";
 import { PlaceStateContext } from "./PlaceState";
-import { atWork, stateOf } from "./state";
+import { atWork, limitEnds, stateOf } from "./state";
 import { answeredInTime } from "./tasks";
 import { usePolled } from "./usePolled";
 
@@ -585,6 +585,14 @@ export function Chat({
           }
           files={!placed}
           cluster={placed}
+          limitEnds={
+            placed
+              ? undefined
+              : limitEnds(
+                  listing.data?.bots?.find((each) => each.name === open.id)
+                    ?.available,
+                )
+          }
           draft={draft}
           setDraft={setDraft}
           row={rows.get(open.id)}

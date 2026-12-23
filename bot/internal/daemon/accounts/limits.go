@@ -35,6 +35,8 @@ type Verdict struct {
 	// ResumesAt is when a usage limit is lifted, where the text names it, no later than the limit's window
 	// is long; the zero time where it does not.
 	ResumesAt time.Time
+	// Model names the models a usage limit is of, as isOf reads it, empty for one of the account.
+	Model string
 }
 
 // matcher is what one engine says. The wording is the engine's own and changes with it: each is
@@ -78,12 +80,15 @@ var (
 	// fiveHourLimit is a limit that says it is of the five-hour window, which Claude Code calls a session's
 	// too. Any other may be of the week.
 	fiveHourLimit = regexp.MustCompile(`(?i)\b(?:5-hour|session) limit\b`)
+	// modelLimit is a limit of one of the engine's models alone.
+	modelLimit = regexp.MustCompile(`(?i)\b(opus|sonnet) limit\b`)
 	// durationIn is "try again in 4 days 5 hours 3 minutes".
 	durationIn   = regexp.MustCompile(`(?i)(?:try again|resets?) in ((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\s*(?:and\s*)?)+)`)
 	durationPart = regexp.MustCompile(`(?i)(\d+)\s*(days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b`)
-	// clockAt is "resets 3pm", "resets at 3:45 PM", "try again at 3:45 PM", with the zone it is of where the
-	// engine names one: "resets 7:10pm (Asia/Seoul)".
-	clockAt = regexp.MustCompile(`(?i)(?:resets?|try again)(?: at)? (\d{1,2})(?::(\d{2}))?\s*([ap]m)(?: \(([A-Za-z0-9_+/-]{1,64})\))?`)
+	// clockAt is "resets 3pm", "resets at 3:45 PM", "try again at 3:45 PM", with the day where it is not the
+	// next such time, "resets Dec 30, 9am" or "resets Jan 2, 2027, 9am", and the zone it is of where the engine names one: "resets 7:10pm
+	// (Asia/Seoul)".
+	clockAt = regexp.MustCompile(`(?i)(?:resets?|try again)(?: at| on)? (?:([a-z]{3,9}) (\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?,?(?: at)? )?(\d{1,2})(?::(\d{2}))?\s*([ap]m)(?: \(([A-Za-z0-9_+/-]{1,64})\))?`)
 	// dateAt is "try again at Dec 14th, 2026 3:45 PM".
 	dateAt = regexp.MustCompile(`(?i)try again at ([A-Za-z]{3,9}) (\d{1,2})(?:st|nd|rd|th)?,? (\d{4}) (\d{1,2}):(\d{2})\s*([ap]m)`)
 )
@@ -110,7 +115,12 @@ func Classify(harness, text string, now time.Time) Verdict {
 			at = longest
 		}
 
-		return Verdict{Cause: CauseUsageLimit, ResumesAt: at}
+		verdict := Verdict{Cause: CauseUsageLimit, ResumesAt: at}
+		if of := modelLimit.FindStringSubmatch(m.limit.FindString(text)); of != nil {
+			verdict.Model = strings.ToLower(of[1])
+		}
+
+		return verdict
 	case m.unauthorized.MatchString(text):
 		return Verdict{Cause: CauseUnauthorized}
 	}
@@ -156,23 +166,47 @@ func resetOf(text string, now time.Time) time.Time {
 		}
 	}
 	if m := clockAt.FindStringSubmatch(text); m != nil {
-		hour, _ := strconv.Atoi(m[1])
+		hour, _ := strconv.Atoi(m[4])
 		minute := 0
-		if m[2] != "" {
-			minute, _ = strconv.Atoi(m[2])
+		if m[5] != "" {
+			minute, _ = strconv.Atoi(m[5])
 		}
 		if hour >= 1 && hour <= 12 && minute < 60 {
 			hour %= 12
-			if strings.EqualFold(m[3], "pm") {
+			if strings.EqualFold(m[6], "pm") {
 				hour += 12
 			}
-			if zone, err := time.LoadLocation(m[4]); m[4] != "" && err == nil {
+			if zone, err := time.LoadLocation(m[7]); m[7] != "" && err == nil {
 				now = now.In(zone)
+			}
+			if m[1] != "" {
+				return onDay(now, m[1], m[2], m[3], hour, minute)
 			}
 			at := time.Date(now.Year(), now.Month(), now.Day(), hour, minute, 0, 0, now.Location())
 			if !at.After(now) {
 				at = at.AddDate(0, 0, 1)
 			}
+			return at
+		}
+	}
+
+	return time.Time{}
+}
+
+// onDay is the time on the day of the month, the next one where the text names no year, and the zero time
+// where that is no day a limit's window reaches, as a day that is past.
+func onDay(now time.Time, month, day, year string, hour, minute int) time.Time {
+	first, err := time.Parse("Jan 2", strings.ToUpper(month[:1])+strings.ToLower(month[1:3])+" "+day)
+	if err != nil {
+		return time.Time{}
+	}
+	years := []int{now.Year(), now.Year() + 1}
+	if named, err := strconv.Atoi(year); err == nil {
+		years = []int{named}
+	}
+	for _, y := range years {
+		at := time.Date(y, first.Month(), first.Day(), hour, minute, 0, 0, now.Location())
+		if at.After(now) && !at.After(now.Add(LongestWindow+24*time.Hour)) {
 			return at
 		}
 	}

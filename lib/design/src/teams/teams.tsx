@@ -26,6 +26,10 @@ import { TeamPage } from "./page";
 import { rollOf } from "./tree";
 import { type Teamwork, useTeams } from "./use-teams";
 
+// The chosen view is filled and has no edge of its own.
+const TAB =
+  "data-active:shadow-none! dark:data-active:border-transparent dark:data-active:bg-foreground/14";
+
 // What the Teams screen shows: the teams as cards, or a list of the
 // teams, the people or the bots.
 export type TeamsPart = "dashboard" | "teams" | "people" | "bots";
@@ -125,8 +129,12 @@ export function TeamsScreen({
       aria-label={t("team.view")}
       className="max-md:order-2 max-md:mx-4 max-md:mt-4 max-md:h-10! max-md:basis-full"
     >
-      <TabsTrigger value="dashboard">{t("team.view.dashboard")}</TabsTrigger>
-      <TabsTrigger value="list">{t("team.view.list")}</TabsTrigger>
+      <TabsTrigger value="dashboard" className={TAB}>
+        {t("team.view.dashboard")}
+      </TabsTrigger>
+      <TabsTrigger value="list" className={TAB}>
+        {t("team.view.list")}
+      </TabsTrigger>
     </TabsList>
   );
   // Each tab has its panel; only the shown one holds anything.

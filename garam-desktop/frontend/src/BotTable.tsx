@@ -146,7 +146,7 @@ export function BotTable({
               rows: group.rows.map((row) => ({
                 id: row.id,
                 name: row.name,
-                avatar: <HubAvatar id={row.avatar} size={32} />,
+                avatar: <HubAvatar id={row.avatar} size={28} />,
                 mark: group.starred && <StarMark />,
                 note: row.note,
                 dot: row.dot,

@@ -129,7 +129,7 @@ export function TeamList({
                       most={LIST_FACES}
                     />
                   </span>
-                  <span className="text-sm text-muted-foreground tabular-nums md:hidden">
+                  <span className="text-sm text-muted-foreground tabular-nums max-md:ml-auto md:hidden">
                     {roll.members.length}
                   </span>
                 </>

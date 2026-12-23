@@ -42,14 +42,21 @@ decision is a new ADR that supersedes this one.
    every list, taking and answer, so naming such a bot afterwards shows
    it nothing the writer was kept from telling it. A writer is passed
    over as a receiver of their own mail in the same way.
-3. **A change of a team's `parent` or `contact` after which another
-   receives its mail, waiting or to come, asks `iam:group.member-add` on
-   that team too**, beside what ADR-0396 decision 19 asks. It decides
-   who reads what others wrote, which is what adding a member does. It
-   covers naming a contact, oneself included, taking one away, and
-   moving a team with none who can receive. A request that changes both
-   is judged once, by how it leaves the team, so no order of two changes
-   comes out cheaper than one.
+3. **A change of a team's `parent` always asks `iam:group.member-add`
+   on that team too, and a change of its `contact` where another
+   receives its mail after it**, beside what ADR-0396 decision 19 asks.
+   It decides who reads what others wrote, which is what adding a member
+   does.
+   - A move asks it also where the team has a contact who can receive:
+     once that one leaves or is suspended, who stands above by then reads
+     what waits. A move to the top asks it as any other.
+   - Of `contact` it covers naming one, oneself included, and taking one
+     away.
+   - **A team beneath with no contact follows the change without being
+     asked about**: mail it gets from then on goes to who receives above
+     it by then, which is what standing beneath a team means. What waits
+     there stays with who received it (decision 1).
+
 4. **`receivedBy` names a team the reader may read, or nothing.** It is
    left out for the owners and administrators and for a team above that
    the reader may not read alike, so it tells nobody that such a team

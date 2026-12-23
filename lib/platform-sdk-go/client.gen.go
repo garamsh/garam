@@ -3666,7 +3666,10 @@ type BotMail struct {
 	CreatedAt time.Time        `json:"createdAt"`
 	Direction BotMailDirection `json:"direction"`
 
-	// Holder Who took a piece written to a team. Absent where nobody holds it, and on any other mail.
+	// HeldAt When a piece written to a team was taken. Absent where nobody holds it, and on any other mail.
+	HeldAt *time.Time `json:"heldAt,omitempty"`
+
+	// Holder Who took a piece written to a team, as `TeamMail.holder`.
 	Holder    *ContactName `json:"holder,omitempty"`
 	Id        string       `json:"id"`
 	InReplyTo *string      `json:"inReplyTo,omitempty"`
@@ -8853,10 +8856,10 @@ type TeamMail struct {
 	// From Who wrote it, a person or a bot. Its body is their words.
 	From ContactName `json:"from"`
 
-	// HeldAt When they took it. Present with `holder`.
+	// HeldAt When it was taken. Absent where nobody holds it.
 	HeldAt *time.Time `json:"heldAt,omitempty"`
 
-	// Holder Who took it. Absent where nobody holds it.
+	// Holder Who took it. Absent where nobody holds it, and with `heldAt` where the reader may not see who does.
 	Holder *ContactName `json:"holder,omitempty"`
 	Id     string       `json:"id"`
 
@@ -13308,7 +13311,7 @@ type ClientInterface interface {
 
 	// UpdateGroupWithBody Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
@@ -13319,7 +13322,7 @@ type ClientInterface interface {
 
 	// UpdateGroup Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
@@ -14917,7 +14920,7 @@ type ClientInterface interface {
 	//
 	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
 	//
-	// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
+	// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
 	ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -14942,7 +14945,7 @@ type ClientInterface interface {
 
 	// ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14951,7 +14954,7 @@ type ClientInterface interface {
 
 	// ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -20841,7 +20844,7 @@ func (c *Client) GetGroup(ctx context.Context, org Org, groupSlug GroupSlug, req
 
 // UpdateGroupWithBody Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 // `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
@@ -20862,7 +20865,7 @@ func (c *Client) UpdateGroupWithBody(ctx context.Context, org Org, groupSlug Gro
 
 // UpdateGroup Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 // `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
@@ -24368,7 +24371,7 @@ func (c *Client) SetBotIsolation(ctx context.Context, org Org, registeredBotSlug
 //
 // The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
 //
-// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
+// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
 func (c *Client) ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -24423,7 +24426,7 @@ func (c *Client) SendRegisteredBotMail(ctx context.Context, org Org, registeredB
 
 // ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes any type of body and a specified content type.
 //
@@ -24442,7 +24445,7 @@ func (c *Client) ReplyRegisteredBotMailWithBody(ctx context.Context, org Org, re
 
 // ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -48148,7 +48151,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGroupWithBodyWithResponse Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
@@ -48159,7 +48162,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGroupWithResponse Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
@@ -49915,7 +49918,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
 	//
-	// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
+	// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -49942,7 +49945,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49951,7 +49954,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -83051,7 +83054,7 @@ func (c *ClientWithResponses) GetGroupWithResponse(ctx context.Context, org Org,
 
 // UpdateGroupWithBodyWithResponse Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 // `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
@@ -83068,7 +83071,7 @@ func (c *ClientWithResponses) UpdateGroupWithBodyWithResponse(ctx context.Contex
 
 // UpdateGroupWithResponse Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 // `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
@@ -85969,7 +85972,7 @@ func (c *ClientWithResponses) SetBotIsolationWithResponse(ctx context.Context, o
 //
 // The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
 //
-// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
+// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -86014,7 +86017,7 @@ func (c *ClientWithResponses) SendRegisteredBotMailWithResponse(ctx context.Cont
 
 // ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86029,7 +86032,7 @@ func (c *ClientWithResponses) ReplyRegisteredBotMailWithBodyWithResponse(ctx con
 
 // ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

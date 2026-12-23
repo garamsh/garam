@@ -975,7 +975,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a group or move it under another. Requires the `admin` role.
-         * @description Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A `parent` or a `contact` after which another receives the group's mail, waiting or to come, asks `iam:group.member-add` on the group too: naming a contact, the caller included, taking one away, and moving a group that has none who can receive. A request with both is judged once, by how it leaves the group (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+         * @description Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
          *     A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
          *     `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
          */
@@ -1988,7 +1988,7 @@ export interface paths {
          * Read the mail waiting for the registered bot. Presents the bot's credential.
          * @description The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
          *
-         *     With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
+         *     With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
          */
         get: operations["listRegisteredBotMail"];
         put?: never;
@@ -2118,7 +2118,7 @@ export interface paths {
         put?: never;
         /**
          * Answer mail as the registered bot. Presents the bot's credential.
-         * @description Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, refused as `replyTeamMail` refuses it, and who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+         * @description Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
          */
         post: operations["replyRegisteredBotMail"];
         delete?: never;
@@ -7971,8 +7971,13 @@ export interface components {
             direction: "in" | "out";
             /** @description Present where it is mail of a team's. */
             team?: components["schemas"]["BotMailTeam"];
-            /** @description Who took a piece written to a team. Absent where nobody holds it, and on any other mail. */
+            /** @description Who took a piece written to a team, as `TeamMail.holder`. */
             holder?: components["schemas"]["ContactName"];
+            /**
+             * Format: date-time
+             * @description When a piece written to a team was taken. Absent where nobody holds it, and on any other mail.
+             */
+            heldAt?: string;
             body: string;
             inReplyTo?: string;
             /** Format: date-time */
@@ -8018,11 +8023,11 @@ export interface components {
             from: components["schemas"]["ContactName"];
             /** @description The answer of the team's it writes back on. */
             inReplyTo?: string;
-            /** @description Who took it. Absent where nobody holds it. */
+            /** @description Who took it. Absent where nobody holds it, and with `heldAt` where the reader may not see who does. */
             holder?: components["schemas"]["ContactName"];
             /**
              * Format: date-time
-             * @description When they took it. Present with `holder`.
+             * @description When it was taken. Absent where nobody holds it.
              */
             heldAt?: string;
             body: string;

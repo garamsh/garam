@@ -180,6 +180,34 @@ func (c *Client) OrgPageChildren(ctx context.Context, org, parent string) ([]doc
 	return list.Pages, err
 }
 
+// OrgSearchPages asks the server for the pages below under that hold
+// query.
+func (c *Client) OrgSearchPages(ctx context.Context, org, under, query string) ([]document.CoworkPage, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := api.SearchCoworkPagesWithResponse(ctx, org, &platformsdk.SearchCoworkPagesParams{Q: query, Under: &under})
+	if err != nil {
+		return nil, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return nil, refusal(resp.HTTPResponse, resp.Body)
+	}
+	out := []document.CoworkPage{}
+	for _, p := range resp.JSON200.Pages {
+		if p.Reserved != nil {
+			continue
+		}
+		page, err := orgPage(p, len(out)+1)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, page)
+	}
+	return out, nil
+}
+
 // OrgPage reads a page with its body.
 func (c *Client) OrgPage(ctx context.Context, org, id string) (document.CoworkPage, error) {
 	api, err := c.session.SignedIn(ctx)

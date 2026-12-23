@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // callHub answers a call of one of hubtool's tools as c's bot. standing
@@ -18,7 +20,13 @@ import (
 // its messages alone: its inbox then says that the notices were not
 // read.
 func (s *service) callHub(ctx context.Context, c Call, limited bool, standing error) Answer {
-	place := hubtool.Place{Messages: messagesAs{service: s, call: c}}
+	place := hubtool.Place{Messages: messagesAs{service: s, call: c, limited: limited}}
+	switch {
+	case !limited:
+		place.Contacts = personalContacts{service: s, bot: c.Bot}
+	case s.contacts != nil:
+		place.Contacts = contactsAs{contacts: s.contacts, bot: c.Bot}
+	}
 	if w, err := s.coworkOf(limited); err == nil {
 		place.Cowork = coworkAs{cowork: w, tasks: s.coworks.tasks(limited), call: c}
 	}
@@ -53,12 +61,29 @@ func (u unreadComments) Notices(context.Context, bool) ([]hubtool.Notice, bool, 
 type messagesAs struct {
 	service *service
 	call    Call
+	limited bool
 }
 
 var _ hubtool.Messages = messagesAs{}
 
 // Send implements hubtool.Messages, from the task the bot has in hand.
 func (m messagesAs) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, error) {
+	answers := d.Kind == hubtool.KindMail && d.ReplyTo != ""
+	switch {
+	case m.limited && answers && (strings.HasPrefix(d.To, "grn:") || strings.HasPrefix(d.To, organizationPrefix)):
+		// The mail it answers came here from its organization's
+		// participant, which carries the answer back.
+		to, err := m.channel(ctx)
+		if err != nil {
+			return hubtool.Sent{}, err
+		}
+		if err := m.checkAnswer(ctx, to, d); err != nil {
+			return hubtool.Sent{}, err
+		}
+		d.To = to
+	case m.limited && strings.HasPrefix(d.To, "grn:"):
+		return m.write(ctx, d)
+	}
 	kind := message.KindMail
 	if d.Kind == hubtool.KindChat {
 		kind = message.KindChat
@@ -74,6 +99,40 @@ func (m messagesAs) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, 
 		out.Note = "held for the owner's approval: it goes when the owner approves it, and not if they refuse it"
 	}
 	return out, nil
+}
+
+// organizationPrefix begins the identifier of the participant that
+// stands for an organization.
+const organizationPrefix = "org:"
+
+// errOtherChannel is an answer that nothing would carry.
+var errOtherChannel = errorx.New(errorx.KindInvalidArgument,
+	"the mail replyTo names did not come from your organization, so nothing was sent: write without replyTo, to a person by "+hubtool.SendChat)
+
+// checkAnswer answers why d, an answer to mail of the bot's
+// organization, is not sent: it answers mail that channel did not
+// bring, or it names someone else than who wrote it.
+func (m messagesAs) checkAnswer(ctx context.Context, channel string, d hubtool.Message) error {
+	all, err := m.service.messages.Inbox(ctx, m.call.Bot)
+	if err != nil {
+		return err
+	}
+	for _, one := range all {
+		if one.ID != d.ReplyTo {
+			continue
+		}
+		// The registered bots' carrier writes who wrote it on the first
+		// line.
+		writer, _, ok := strings.Cut(one.Body, ":\n")
+		switch {
+		case one.Sender != channel, !ok:
+			return errOtherChannel
+		case d.To == channel:
+			return nil
+		}
+		return hubtool.CheckAnswer(writer, d)
+	}
+	return hubtool.ErrNoWriter
 }
 
 // Inbox implements hubtool.Messages.

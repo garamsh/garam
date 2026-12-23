@@ -8,6 +8,7 @@ import { useName } from "@garam/design/cowork/env/env";
 import { FilePage } from "@garam/design/cowork/files/file-page";
 import { History } from "@garam/design/cowork/history/history";
 import { useVersions } from "@garam/design/cowork/history/use-versions";
+import { fromMarkdown, toMarkdown } from "@garam/design/cowork/editor/markdown";
 import { LeaveDialog } from "@garam/design/cowork/page/leave-dialog";
 import type { MoreItem } from "@garam/design/cowork/page/more";
 import {
@@ -19,6 +20,7 @@ import type {
   Kind,
   Page,
   PropDef,
+  Role,
   Value,
   Version,
   ViewType,
@@ -103,6 +105,8 @@ export interface PageScreenProps {
   // Offers the palette the way to show this page's pages another way,
   // while the person may change the page.
   offerViews?: OfferViews;
+  // Opens the palette narrowed to the pages below one.
+  find: (id: string) => void;
   // Says that the page is there no more, or is not the person's to read.
   gone?: () => void;
 }
@@ -150,6 +154,7 @@ export function PageScreen({
   titleFocused,
   offerViews,
   gone,
+  find,
 }: PageScreenProps) {
   const t = useT();
   const name = useName();
@@ -159,6 +164,8 @@ export function PageScreen({
   const [preview, setPreview] = useState<Version | null>(null);
   const [dialog, setDialog] = useState<"export" | "publish" | "ask">();
   const [asked, setAsked] = useState<string>();
+  // The page last saved as a template, which is said on it.
+  const [templated, setTemplated] = useState<string>();
   // The rows the server last answered, and of which page.
   const [items, setItems] = useState<{ of: string; rows: Page[] }>();
   const titleRef = useRef<HTMLDivElement>(null);
@@ -256,7 +263,7 @@ export function PageScreen({
     };
   }, [cowork, id, version, sharing, p.shares.length, unshown, recovered]);
   const view = shown.view ?? "list";
-  const { sort, sortBy } = useShownSort(id);
+  const { sort, sortBy } = useShownSort(id, port.sorts);
   // The rows drawn of a long list; more as the person asks.
   const [shownRows, setShownRows] = useState(ROWS);
   const inside = childrenOf(all, id);
@@ -435,16 +442,28 @@ export function PageScreen({
   const sheetAbove = above
     ? [...(above.collection ? builtins : []), ...above.sheet]
     : [];
+  // A page's template is kept by the page above it, for the pages there.
+  const template = parent ? port.stored(parent)?.sheet?.template : undefined;
+  const saveTemplate = (under: string) => {
+    setTemplated(undefined);
+    const text = toMarkdown(page.blocks, (of) => all[of]?.title);
+    quietly(
+      changeSheet(under, (sheet) => ({ ...sheet, template: text })).then(() =>
+        setTemplated(id),
+      ),
+    );
+  };
   const choose = (choice: Parameters<Port["choose"]>[1]) => {
     port.choose(id, choice);
     const now = port.stored(id);
     if (now) p.adopt(port.page(now));
   };
   // Makes a view the one the page opens with: the sheet's first, for
-  // everyone, and a list, which a sheet cannot say, for this PC.
+  // everyone. A server that knows no drawers holds no list view, so
+  // there a list is kept on this PC.
   const opensWith = (next: ViewType) => {
     shown.showView(next);
-    if (next === "list") return choose({ view: next });
+    if (next === "list" && !port.drawers()) return choose({ view: next });
     port.choose(id, { view: undefined });
     quietly(
       changeSheet(id, (sheet) => {
@@ -621,10 +640,19 @@ export function PageScreen({
           }),
         ),
     }),
-    applyTemplate: () => {},
+    applyTemplate: () => {
+      if (template) p.setBlocks(fromMarkdown(template, port.viewer()));
+    },
     // A canvas has no lines.
     ...((stored?.kind ?? "page") === "page" && {
       starts: { write: p.write, gather },
+      // Kept by the page above, so offered to whoever may change that
+      // one, and not from the trash.
+      ...(parent &&
+        !page.trashed &&
+        canEdit((port.stored(parent)?.role ?? null) as Role | null) && {
+          saveTemplate: () => saveTemplate(parent),
+        }),
     }),
     setShare: (grants, restricted) =>
       quietly(
@@ -685,6 +713,7 @@ export function PageScreen({
       return role === "edit" || role === "manage";
     },
     sortBy,
+    find: () => find(id),
     ...(cut &&
       rows.length > shownRows && {
         showMore: () => setShownRows((n) => n + ROWS),
@@ -818,6 +847,18 @@ export function PageScreen({
       )}
       <PageView
         key={recovered}
+        templates={
+          parent && template && (stored?.kind ?? "page") === "page"
+            ? [
+                {
+                  id: parent,
+                  name: t("cowork.templateOf", {
+                    name: all[parent]?.title ?? "",
+                  }),
+                },
+              ]
+            : []
+        }
         page={page}
         pages={all}
         sheet={sheetAbove}
@@ -960,6 +1001,11 @@ export function PageScreen({
             {asked && (
               <p role="status" className="text-xs text-muted-foreground">
                 {asked}
+              </p>
+            )}
+            {templated === id && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t("cowork.templateSaved")}
               </p>
             )}
             {cowork.storage === "pc" && sharing?.shared && (

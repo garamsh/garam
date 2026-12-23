@@ -1,7 +1,11 @@
 import { CoworkProvider, type CoworkEnv } from "@garam/design/cowork/env/env";
 import type { Word as CoworkWord } from "@garam/design/cowork/env/words";
 import type { FilePort } from "@garam/design/cowork/files/port";
-import { Palette } from "@garam/design/cowork/palette/palette";
+import { drawerCommands } from "@garam/design/cowork/palette/drawer-commands";
+import {
+  Palette,
+  type PaletteCommand,
+} from "@garam/design/cowork/palette/palette";
 import {
   discard,
   dropAll,
@@ -11,9 +15,14 @@ import {
   stranded,
 } from "@garam/design/cowork/page/use-page";
 import type { Page, Role } from "@garam/design/cowork/port/model";
+import type { Named } from "@garam/design/cowork/port/port";
 import { PageTree } from "@garam/design/cowork/tree/page-tree";
 import { movedNotice } from "@garam/design/cowork/tree/moved";
-import { childrenOf, countUnder } from "@garam/design/cowork/tree/tree";
+import {
+  canEdit,
+  childrenOf,
+  countUnder,
+} from "@garam/design/cowork/tree/tree";
 import { sendToDrawer } from "@garam/design/cowork/files/drawer-uploads";
 import { useUploads } from "@garam/design/cowork/files/upload";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
@@ -92,6 +101,7 @@ const keptFor = (core: CoworkCore, space: string, account: string): Kept => {
       space,
       () => made.viewer,
       (id) => made.pages[id]?.title ?? "",
+      space === "" ? "" : account,
     ),
     files: core.files?.(space),
     place: { at: "home" },
@@ -311,8 +321,11 @@ function SpaceCowork({
   opening,
   openLink,
   offerViews,
+  offerCommands,
 }: {
   offerViews?: OfferViews;
+  // Offers the palette what Cowork does beside its own commands.
+  offerCommands?: (commands?: PaletteCommand[]) => void;
   // The account an organization's Cowork is, empty for the person's.
   owner?: string;
   core: CoworkCore;
@@ -365,6 +378,7 @@ function SpaceCowork({
     pick: (picked: string | { title: string }) => void;
     allow?: (page: Page) => boolean;
     top?: () => void;
+    under?: (query: string) => Promise<Named[]>;
   }>();
   // What a move changed, and how to take it back where it can be.
   const [moved, setMoved] = useState<{
@@ -477,7 +491,7 @@ function SpaceCowork({
     );
   const openPalette = (
     pick: (picked: string | { title: string }) => void,
-    narrow?: { allow?: (page: Page) => boolean; top?: () => void },
+    narrow?: Omit<NonNullable<typeof palette>, "pick">,
   ) => setPalette({ pick, ...narrow });
 
   // The grants a place goes by: its own, or the nearest above it that
@@ -572,6 +586,40 @@ function SpaceCowork({
 
   const nodes = tree.data ?? [];
   const current = place.at === "page" ? place.id : null;
+  // What the core marks: a page of that kind, not a file, a room or a
+  // canvas, and no to-do or schedule (ADR-0410).
+  const mayBeDrawer = (p: Page) =>
+    port.stored(p.id)?.kind === "page" &&
+    !["assignee", "status", "accountable", "when"].some((id) => id in p.values);
+  // The palette runs what the tree's button and a row's menu do
+  // (ADR-0388 decision 3): the open page's mark where this person may
+  // change it and it is not in the trash.
+  const shown = current ? pages[current] : undefined;
+  const marked =
+    shown &&
+    !shown.trashed &&
+    (shown.drawer || mayBeDrawer(shown)) &&
+    canEdit((port.stored(shown.id)?.role as Role) ?? null)
+      ? shown
+      : null;
+  const drawn = useRef({ newDrawer, pages });
+  drawn.current = { newDrawer, pages };
+  useEffect(() => {
+    if (!drawers) return;
+    offerCommands?.(
+      drawerCommands(
+        (word, vars) => t(`cowork.ui.${word}` as Word, vars),
+        marked,
+        {
+          newDrawer: () => void drawn.current.newDrawer(),
+          setDrawer: (id, on) =>
+            port.setDrawer &&
+            void write(port.setDrawer(id, on).catch(drawerRefused)),
+        },
+      ),
+    );
+    return () => offerCommands?.();
+  }, [drawers, marked?.id, marked?.drawer, marked?.parent, offerCommands, t]);
   const currentNode = nodes.find((n) => n.id === current);
   const pinned = (pins.data ?? []).flatMap((id) =>
     pages[id] ? [pages[id]] : [],
@@ -731,9 +779,7 @@ function SpaceCowork({
                     void write(port.setDrawer(id, on).catch(drawerRefused))
                 : undefined
             }
-            // What the core marks: a page of that kind, not a file, a
-            // room or a canvas.
-            mayBeDrawer={(p) => port.stored(p.id)?.kind === "page"}
+            mayBeDrawer={mayBeDrawer}
             onFiles={(id, files, folder) => {
               if (folder) setFailure(env.t("drawer.noFolders"));
               sendToDrawer(env, id, files);
@@ -790,6 +836,11 @@ function SpaceCowork({
             changed={changed}
             trashed={sayTrashed}
             pickPage={openPalette}
+            find={(under) =>
+              openPalette(() => undefined, {
+                under: (query) => port.searchUnder!(under, query),
+              })
+            }
             move={(id, parent) => moveAndSay(id, parent, null)}
             offerViews={offerViews}
             gone={() =>
@@ -848,6 +899,7 @@ function SpaceCowork({
         go={go}
         pick={(picked) => palette?.pick(picked)}
         commands={[]}
+        under={palette?.under}
         allow={palette?.allow}
         top={palette?.top}
       />

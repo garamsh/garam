@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.30.0"
+const SpecRelease = "0.31.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -176,6 +176,15 @@ const (
 	MaxItems     = 200
 	MaxItemSteps = 50
 	MaxStep      = 128
+)
+
+// The windows of an account's usage limits (ACCT-9), an open enumeration (VER-5), and the most limits an
+// account's usage names. Since 0.31.0.
+const (
+	UsageFiveHour = "fiveHour"
+	UsageWeek     = "week"
+
+	MaxUsageLimits = 16
 )
 
 // ItemRunning is the state of an item that has not ended (ACT-9); an ended item's state is its

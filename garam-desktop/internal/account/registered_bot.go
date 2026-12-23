@@ -183,7 +183,7 @@ func (p RegisteredBots) Mail(ctx context.Context, org, slug string) ([]registere
 	if err != nil {
 		return nil, err
 	}
-	resp, err := api.ListRegisteredBotMailWithResponse(ctx, org, slug)
+	resp, err := api.ListRegisteredBotMailWithResponse(ctx, org, slug, &platformsdk.ListRegisteredBotMailParams{})
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the bot's mail", errorx.KindUnavailable)
 	}

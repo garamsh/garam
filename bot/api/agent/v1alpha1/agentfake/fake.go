@@ -41,6 +41,13 @@ const SubagentText = "conformance: run a subagent"
 // SubagentSaid is what the subagent of SubagentText says, which is no part of the task's answer.
 const SubagentSaid = "the subagent's own words"
 
+// UsageText is the input of a task whose harness says how much of its account's five-hour limit is used
+// (USE-1): UsagePercent.
+const UsageText = "conformance: say the usage"
+
+// UsagePercent is what UsageText's harness says is used, in percent.
+const UsagePercent = 42.0
+
 // Harness is the name Info answers.
 const Harness = "agentfake"
 
@@ -331,6 +338,9 @@ func (a *Adapter) postTask(w http.ResponseWriter, r *http.Request, id string) {
 	if text == SubagentText {
 		a.subagent(s, task.ID)
 	}
+	if text == UsageText {
+		a.usage(s, task.ID)
+	}
 	a.add(s, v1alpha1.Event{Task: task.ID, Type: v1alpha1.EventMessage, Text: text})
 	if text == HoldText {
 		s.running = task.ID
@@ -365,6 +375,9 @@ func (a *Adapter) work(s *session, task, text string) {
 	if text == SubagentText {
 		a.subagent(s, task)
 	}
+	if text == UsageText {
+		a.usage(s, task)
+	}
 	if err != nil {
 		a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventTaskDone, Outcome: v1alpha1.OutcomeFailed, Reason: err.Error()})
 		return
@@ -380,6 +393,14 @@ func (a *Adapter) subagent(s *session, task string) {
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "call-grep"}, Parent: "call-sub"})
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventMessage, Text: SubagentSaid, Parent: "call-sub"})
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "call-sub"}})
+}
+
+// usage adds the usage event of UsageText to task (USE-1). a.mu is held.
+func (a *Adapter) usage(s *session, task string) {
+	used := UsagePercent
+	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventUsage, Usage: &v1alpha1.Usage{
+		Limits: []v1alpha1.UsageLimit{{Window: v1alpha1.UsageFiveHour, Percent: &used}},
+	}})
 }
 
 // forget drops a conversation, so its next task starts it anew (CONV-3).

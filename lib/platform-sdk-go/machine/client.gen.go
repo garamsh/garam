@@ -695,6 +695,14 @@ type BotChatDelivery struct {
 	Turn BotChatTurn `json:"turn"`
 }
 
+// BotChatForgetList defines model for BotChatForgetList.
+type BotChatForgetList struct {
+	Conversations []string `json:"conversations"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
 // BotChatReply The chat message a bot's answer to a turn is.
 type BotChatReply struct {
 	// Id The chat message's identifier.
@@ -1375,6 +1383,12 @@ type PollBotChatParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListBotChatForgetsParams defines parameters for ListBotChatForgets.
+type ListBotChatForgetsParams struct {
+	// PageToken Reads the page after the one that answered it.
+	PageToken *string `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
 // RecoverBotCredentialParams defines parameters for RecoverBotCredential.
 type RecoverBotCredentialParams struct {
 	// ExecutionContractVersion `execution-fence.v2` (ADR-0100, ADR-0118); any other value is refused with 400 naming it.
@@ -1678,11 +1692,25 @@ type ClientInterface interface {
 	// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
 	// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
 	// A bot answers a turn into its conversation with `replyBotChat`.
-	// A cursor whose turn was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+	// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
 	// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
 	//
 	// Corresponds with POST /bots/{bot}/chat (the `PollBotChat` operationId).
 	PollBotChat(ctx context.Context, botGrn BotGrn, params *PollBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotChatForgets List the conversations a bot's process has yet to forget.
+	//
+	// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, 100 to a page, so one that cannot be forgotten holds none behind it. The process has each forgotten and, once its workspace answered so, calls `ackBotChatForget`; one it could not is named again. It asks at its start and between tasks, while idle too, each time it polls. It runs no turn of a name it was told to forget, one it already holds included. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Corresponds with GET /bots/{bot}/chat/forgets (the `ListBotChatForgets` operationId).
+	ListBotChatForgets(ctx context.Context, botGrn BotGrn, params *ListBotChatForgetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AckBotChatForget Say that a deleted chat's conversation is forgotten.
+	//
+	// Called once the workspace holds nothing of the conversation. It acknowledges only a name of the bot its token names. One already acknowledged, or never listed, is answered 204 too.
+	//
+	// Corresponds with DELETE /bots/{bot}/chat/forgets/{conversation} (the `AckBotChatForget` operationId).
+	AckBotChatForget(ctx context.Context, botGrn BotGrn, conversation string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReplyBotChatWithBody Answer a chat turn in the conversation it came from.
 	//
@@ -2313,12 +2341,46 @@ func (c *Client) GetBotAvailability(ctx context.Context, botGrn BotGrn, params *
 // A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
 // The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
 // A bot answers a turn into its conversation with `replyBotChat`.
-// A cursor whose turn was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
 // The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
 //
 // Corresponds with POST /bots/{bot}/chat (the `PollBotChat` operationId).
 func (c *Client) PollBotChat(ctx context.Context, botGrn BotGrn, params *PollBotChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPollBotChatRequest(c.Server, botGrn, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotChatForgets List the conversations a bot's process has yet to forget.
+//
+// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, 100 to a page, so one that cannot be forgotten holds none behind it. The process has each forgotten and, once its workspace answered so, calls `ackBotChatForget`; one it could not is named again. It asks at its start and between tasks, while idle too, each time it polls. It runs no turn of a name it was told to forget, one it already holds included. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Corresponds with GET /bots/{bot}/chat/forgets (the `ListBotChatForgets` operationId).
+func (c *Client) ListBotChatForgets(ctx context.Context, botGrn BotGrn, params *ListBotChatForgetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotChatForgetsRequest(c.Server, botGrn, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AckBotChatForget Say that a deleted chat's conversation is forgotten.
+//
+// Called once the workspace holds nothing of the conversation. It acknowledges only a name of the bot its token names. One already acknowledged, or never listed, is answered 204 too.
+//
+// Corresponds with DELETE /bots/{bot}/chat/forgets/{conversation} (the `AckBotChatForget` operationId).
+func (c *Client) AckBotChatForget(ctx context.Context, botGrn BotGrn, conversation string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAckBotChatForgetRequest(c.Server, botGrn, conversation)
 	if err != nil {
 		return nil, err
 	}
@@ -3506,6 +3568,108 @@ func NewPollBotChatRequest(server string, botGrn BotGrn, params *PollBotChatPara
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBotChatForgetsRequest constructs an http.Request for the ListBotChatForgets method
+func NewListBotChatForgetsRequest(server string, botGrn BotGrn, params *ListBotChatForgetsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bots/" + pathParam0 + "/chat/forgets"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAckBotChatForgetRequest constructs an http.Request for the AckBotChatForget method
+func NewAckBotChatForgetRequest(server string, botGrn BotGrn, conversation string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "conversation", conversation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bots/" + pathParam0 + "/chat/forgets/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -4813,13 +4977,31 @@ type ClientWithResponsesInterface interface {
 	// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
 	// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
 	// A bot answers a turn into its conversation with `replyBotChat`.
-	// A cursor whose turn was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+	// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
 	// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /bots/{bot}/chat (the `PollBotChat` operationId).
 	PollBotChatWithResponse(ctx context.Context, botGrn BotGrn, params *PollBotChatParams, reqEditors ...RequestEditorFn) (*PollBotChatResponse, error)
+
+	// ListBotChatForgetsWithResponse List the conversations a bot's process has yet to forget.
+	//
+	// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, 100 to a page, so one that cannot be forgotten holds none behind it. The process has each forgotten and, once its workspace answered so, calls `ackBotChatForget`; one it could not is named again. It asks at its start and between tasks, while idle too, each time it polls. It runs no turn of a name it was told to forget, one it already holds included. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /bots/{bot}/chat/forgets (the `ListBotChatForgets` operationId).
+	ListBotChatForgetsWithResponse(ctx context.Context, botGrn BotGrn, params *ListBotChatForgetsParams, reqEditors ...RequestEditorFn) (*ListBotChatForgetsResponse, error)
+
+	// AckBotChatForgetWithResponse Say that a deleted chat's conversation is forgotten.
+	//
+	// Called once the workspace holds nothing of the conversation. It acknowledges only a name of the bot its token names. One already acknowledged, or never listed, is answered 204 too.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /bots/{bot}/chat/forgets/{conversation} (the `AckBotChatForget` operationId).
+	AckBotChatForgetWithResponse(ctx context.Context, botGrn BotGrn, conversation string, reqEditors ...RequestEditorFn) (*AckBotChatForgetResponse, error)
 
 	// ReplyBotChatWithBodyWithResponse Answer a chat turn in the conversation it came from.
 	//
@@ -5975,6 +6157,172 @@ func (r PollBotChatResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PollBotChatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListBotChatForgetsResponse401Headers the declared response headers of an HTTP 401 response for ListBotChatForgets
+type ListBotChatForgetsResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// ListBotChatForgetsResponse429Headers the declared response headers of an HTTP 429 response for ListBotChatForgets
+type ListBotChatForgetsResponse429Headers struct {
+	RetryAfter *int
+}
+
+type ListBotChatForgetsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotChatForgetList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *BotTokenRefused
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ListBotChatForgetsResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListBotChatForgetsResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotChatForgetsResponse) GetJSON200() *BotChatForgetList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListBotChatForgetsResponse) GetJSON401() *BotTokenRefused {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListBotChatForgetsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListBotChatForgetsResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListBotChatForgetsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotChatForgetsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotChatForgetsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotChatForgetsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotChatForgetsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// AckBotChatForgetResponse401Headers the declared response headers of an HTTP 401 response for AckBotChatForget
+type AckBotChatForgetResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// AckBotChatForgetResponse429Headers the declared response headers of an HTTP 429 response for AckBotChatForget
+type AckBotChatForgetResponse429Headers struct {
+	RetryAfter *int
+}
+
+type AckBotChatForgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *BotTokenRefused
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *AckBotChatForgetResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *AckBotChatForgetResponse429Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AckBotChatForgetResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AckBotChatForgetResponse) GetJSON401() *BotTokenRefused {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AckBotChatForgetResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r AckBotChatForgetResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AckBotChatForgetResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AckBotChatForgetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AckBotChatForgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AckBotChatForgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AckBotChatForgetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -8235,7 +8583,7 @@ func (c *ClientWithResponses) GetBotAvailabilityWithResponse(ctx context.Context
 // A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
 // The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
 // A bot answers a turn into its conversation with `replyBotChat`.
-// A cursor whose turn was handed out again since is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
+// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
 // The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -8247,6 +8595,36 @@ func (c *ClientWithResponses) PollBotChatWithResponse(ctx context.Context, botGr
 		return nil, err
 	}
 	return ParsePollBotChatResponse(rsp)
+}
+
+// ListBotChatForgetsWithResponse List the conversations a bot's process has yet to forget.
+//
+// A person who deletes their chat with a bot leaves the bot's workspace holding that conversation's records (ADR-0413). This names the conversations of the bot its token names that were deleted and not yet acknowledged, the oldest first, 100 to a page, so one that cannot be forgotten holds none behind it. The process has each forgotten and, once its workspace answered so, calls `ackBotChatForget`; one it could not is named again. It asks at its start and between tasks, while idle too, each time it polls. It runs no turn of a name it was told to forget, one it already holds included. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /bots/{bot}/chat/forgets (the `ListBotChatForgets` operationId).
+func (c *ClientWithResponses) ListBotChatForgetsWithResponse(ctx context.Context, botGrn BotGrn, params *ListBotChatForgetsParams, reqEditors ...RequestEditorFn) (*ListBotChatForgetsResponse, error) {
+	rsp, err := c.ListBotChatForgets(ctx, botGrn, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotChatForgetsResponse(rsp)
+}
+
+// AckBotChatForgetWithResponse Say that a deleted chat's conversation is forgotten.
+//
+// Called once the workspace holds nothing of the conversation. It acknowledges only a name of the bot its token names. One already acknowledged, or never listed, is answered 204 too.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /bots/{bot}/chat/forgets/{conversation} (the `AckBotChatForget` operationId).
+func (c *ClientWithResponses) AckBotChatForgetWithResponse(ctx context.Context, botGrn BotGrn, conversation string, reqEditors ...RequestEditorFn) (*AckBotChatForgetResponse, error) {
+	rsp, err := c.AckBotChatForget(ctx, botGrn, conversation, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAckBotChatForgetResponse(rsp)
 }
 
 // ReplyBotChatWithBodyWithResponse Answer a chat turn in the conversation it came from.
@@ -9656,6 +10034,163 @@ func ParsePollBotChatResponse(rsp *http.Response) (*PollBotChatResponse, error) 
 		response.Headers401 = &headers
 	case rsp.StatusCode == 429:
 		var headers PollBotChatResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListBotChatForgetsResponse parses an HTTP response from a ListBotChatForgetsWithResponse call
+func ParseListBotChatForgetsResponse(rsp *http.Response) (*ListBotChatForgetsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotChatForgetsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotChatForgetList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest BotTokenRefused
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ListBotChatForgetsResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers ListBotChatForgetsResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseAckBotChatForgetResponse parses an HTTP response from a AckBotChatForgetWithResponse call
+func ParseAckBotChatForgetResponse(rsp *http.Response) (*AckBotChatForgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AckBotChatForgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest BotTokenRefused
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers AckBotChatForgetResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers AckBotChatForgetResponse429Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {

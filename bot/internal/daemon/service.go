@@ -99,6 +99,9 @@ type Service interface {
 	ReportTask(instance, bot, id string, task hosting.Task) error
 	// ReportItem takes the host instance's report of an item of one Bot's task (interface 9's ITEM-1).
 	ReportItem(instance, bot, task, id string, item hosting.Item) error
+	// ReportUsage takes the host instance's report of what the harness of one Bot's task said of its
+	// account's usage limits (interface 9's USAGE-1).
+	ReportUsage(instance, bot, task string, said hosting.Usage) error
 
 	// Workspaces lists the place's workspaces (WS-1).
 	Workspaces() []v1alpha1.Workspace

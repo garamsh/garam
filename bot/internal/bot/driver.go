@@ -104,6 +104,10 @@ type FileSource interface {
 	Files(ctx context.Context, message string) ([]hosting.MessageFile, error)
 }
 
+// ErrMessageDone is a message whose task the place ended, which is given to no adapter again
+// (interface 9's ENV-4).
+var ErrMessageDone = errors.New("the message's task ended at the place")
+
 // ErrNoHome is a message's files that the place cannot put in a workspace, for the Bot has none
 // (interface 9's FILES-1).
 var ErrNoHome = errors.New("the place has no workspace of the Bot to put the message's files in")
@@ -772,6 +776,11 @@ func (d *Driver) give(ctx context.Context) error {
 	}
 	if d.cfg.Environments != nil && ValidTaskID(d.current.ID) {
 		env, err := d.cfg.Environments.Environment(ctx, d.current.ID)
+		if errors.Is(err, ErrMessageDone) {
+			// The place ended it, or was asked to forget it, while it waited here.
+			d.cfg.Logger.Info("message ended at the place; dropped", "task", d.current.ID)
+			return d.finish(ctx, agent.OutcomeStopped)
+		}
 		if err != nil {
 			d.setReason(ReasonSourceUnavailable)
 			return &messageUnavailable{what: "environment", err: err}

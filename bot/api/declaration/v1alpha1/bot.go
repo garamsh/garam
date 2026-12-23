@@ -28,6 +28,8 @@ type Bot struct {
 //
 // +kubebuilder:validation:XValidation:rule="!has(self.pool) || !has(self.placement) || self.placement != 'Dedicated'",message="a Dedicated bot names no pool"
 // +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || (has(self.permissions) && has(self.permissions.egress) && self.permissions.egress.size() > 0)",message="a confined bot names the hosts it reaches"
+// +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || !has(self.screenTargets) || self.screenTargets.size() == 0",message="a confined bot works at no screen"
+// +kubebuilder:validation:XValidation:rule="(has(self.agent.confined) && self.agent.confined) == (has(oldSelf.agent.confined) && oldSelf.agent.confined)",message="whether a bot is confined does not change: make another bot"
 type BotSpec struct {
 	Persona Persona `json:"persona"`
 	Agent   Agent   `json:"agent"`

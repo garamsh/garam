@@ -66,6 +66,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/activity/keeps-200` | ACT-5 |
 | `server/activity/is-dropped-by-a-restart-which-completes-a-pending-stop` | ACT-6, STOP-10 |
 | `server/messages/gives-reads-and-takes-a-message` | MSG-1's 201 and 409, MSG-3, MSG-7, its 409 after a take included |
+| `server/messages/forgets-a-message` | MSG-13: a waiting message is forgotten and read no more, its identifier is not given again, forgetting it again or one never given answers the same, no identifier is 400, and an unknown Bot is 404 |
 | `server/messages/refuses-a-message-it-cannot-take` | MSG-1's 404 and its identifier and content rules |
 | `server/messages/keeps-across-a-restart-and-drops-with-the-bot` | MSG-6, MSG-8 |
 | `server/memory/is-the-place-owners-alone` | MEM-4 |
@@ -152,7 +153,7 @@ What the suite does not hold, and why:
 - ACCT-6's Bots that wait and MSG-12's reasons need a place of login folders and an engine whose login ends, and are held by the daemon's own tests (`internal/daemon/loginvalues_internal_test.go`, `internal/bot/driver_records_test.go`).
 - MSG-13's account needs an engine whose account reached its limit, and is held by the daemon's own tests (`internal/daemon/accountinuse_internal_test.go`).
 - LOGIN-3's `timedOut` is not waited out, and is held by the daemon's own tests (`internal/daemon/botsignin_internal_test.go`).
-- OBJ-11 needs an engine that names its plan, and is held by the daemon's own tests (`internal/daemon/confined_internal_test.go`) and, with the Claude Code that ships, by `pkg/hostworkspace/engines_linux_test.go`.
+- OBJ-11 needs an engine that names its plan, and is held by the daemon's own tests (`internal/daemon/confined_internal_test.go`) and, for the look at an installed engine, by `pkg/hostworkspace/enginelogin_linux_test.go`, with the Claude Code that ships too.
 - OBJ-10 needs a place in developer mode and LOGIN-2's `unsupported` an engine of another version, and are held by the daemon's own tests (`internal/daemon/accessworkspace_internal_test.go`, `internal/daemon/folderlogin_internal_test.go`, `pkg/hostworkspace/enginelogin_linux_test.go`).
 - ACCT-5's session that signs an account in needs an engine's own device sign-in, and is held by the daemon's own tests (`internal/daemon/loginrun`, `internal/daemon/accountlogin_internal_test.go`).
 - ACCT-4's removal of an account that is held changes the accounts the tests after it read, so it is held by the daemon's own tests (`internal/daemon/accountsvc_internal_test.go`). The daemon's choice of account, its rest at a usage limit and its expiry at a refusal need an engine that fails, and are held there too.

@@ -1,6 +1,7 @@
 // Command claude-adapter serves the agent interface, v1alpha1 (api/agent/v1alpha1), in a workspace
 // by running the Claude Code CLI. It listens on the interface's port and reads the bearer token
-// from the interface's token file at each request.
+// from the interface's token file at each request. As `claude-adapter confinement FILE` it looks at whether that
+// CLI keeps a confined session confined, and ends.
 package main
 
 import (
@@ -34,6 +35,13 @@ func run(ctx context.Context, log *slog.Logger) error {
 	command := os.Getenv("CLAUDE_COMMAND")
 	if command == "" {
 		command = "claude"
+	}
+	if len(os.Args) > 1 {
+		if len(os.Args) != 3 || os.Args[1] != claudeadapter.ConfinementCommand {
+			return fmt.Errorf("the adapter takes no arguments but %s and the name of the engine's login file", claudeadapter.ConfinementCommand)
+		}
+
+		return claudeadapter.WriteConfinement(ctx, command, os.Args[2], os.Stdout)
 	}
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", v1alpha1.Port),

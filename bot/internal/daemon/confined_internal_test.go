@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
@@ -39,10 +40,28 @@ func confinedPlace(t *testing.T, agent string) (s *service, g *LoginGuard, e *lo
 
 func confine(t *testing.T, s *service, name, agent string) {
 	t.Helper()
-	_, _, err := s.PutObject(v1alpha1.KindBot, name, []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"`+name+`"},`+
-		`"spec":{"persona":{"role":"Helper"},"agent":{"harness":"claude-code","confined":true`+agent+`},"permissions":{"egress":[{"host":"api.anthropic.com"}]},`+
-		`"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`), Precondition{})
+	// Whether a Bot is confined does not change, so it is made anew.
+	if err := s.DeleteObject(v1alpha1.KindBot, name, "", Precondition{}); err != nil {
+		require.ErrorIs(t, err, ErrNotFound)
+	}
+	_, _, err := s.PutObject(v1alpha1.KindBot, name, []byte(confinedBot(name, agent)), Precondition{})
 	require.NoError(t, err)
+}
+
+// bornConfined has the Bot be one that was confined, or was not, since it was made, as its host and its keys
+// already know it.
+func bornConfined(s *service, name string, confined bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	o := s.objects[v1alpha1.KindBot+"/"+name]
+	o.value.(*declaration.Bot).Spec.Agent.Confined = confined
+	s.refreshLocked(o)
+}
+
+func confinedBot(name, agent string) string {
+	return `{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"` + name + `"},` +
+		`"spec":{"persona":{"role":"Helper"},"agent":{"harness":"claude-code","confined":true` + agent + `},"permissions":{"egress":[{"host":"api.anthropic.com"}]},` +
+		`"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`
 }
 
 // waitsOf is why a message given to the Bot waits, and why its next piece of work would not be given.
@@ -173,14 +192,9 @@ func TestConfined_RunsAtNoPCWhoseAdministratorSetTheEngineUp_OBJ11(t *testing.T)
 }
 
 func TestConfined_RunsOnAKeyTheGatewayPutsIn_OBJ11(t *testing.T) {
-	dir := t.TempDir()
-	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
-	require.NoError(t, egresssocket.MarkModelsListed(dir))
-	require.NoError(t, os.WriteFile(egresssocket.ModelsFile(dir, "ada"), []byte(`[{"provider":"anthropic","secret":"s","placeholder":"p"}]`), 0o600))
-	s, _ := guardedPlaceOf(t, &loginEngine{}, WorkspaceProvider{Name: "host-sandbox", EgressGateway: dir})
+	s, _ := keyedPlace(t, &loginEngine{})
 	managed := false
 	s.opts.EngineManaged = func(string) bool { return managed }
-	confine(t, s, "ada", "")
 
 	reason, why := waitsOf(t, s, "ada")
 	assert.Empty(t, reason)
@@ -208,4 +222,150 @@ func TestObject_SaysWhetherAConfinedBotLikeItWouldWork_OBJ11(t *testing.T) {
 		`"spec":{"persona":{"role":"Helper"},"agent":{"harness":"codex"}}}`), Precondition{})
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.ReasonEngineNotConfined, confinedReason(t, s, "cody"))
+}
+
+// What a workspace holds from when its Bot was not confined would run in it once it is.
+func TestPutObject_RefusesAChangeOfConfined_CONF1(t *testing.T) {
+	s, _, _, _ := twoAccounts(t)
+	_, _, err := s.PutObject(v1alpha1.KindBot, "ada", []byte(confinedBot("ada", "")), Precondition{})
+	require.ErrorIs(t, err, ErrInvalidObject)
+	entry, err := s.Object(v1alpha1.KindBot, "ada")
+	require.NoError(t, err)
+	assert.NotContains(t, string(entry.Object), "confined")
+
+	require.NoError(t, s.DeleteObject(v1alpha1.KindBot, "ada", "", Precondition{}))
+	_, _, err = s.PutObject(v1alpha1.KindBot, "ada", []byte(confinedBot("ada", "")), Precondition{})
+	require.NoError(t, err, "one made again is another Bot, with a workspace of its own")
+	_, _, err = s.PutObject(v1alpha1.KindBot, "ada", []byte(strings.Replace(confinedBot("ada", ""), `"confined":true`, `"confined":false`, 1)), Precondition{})
+	require.ErrorIs(t, err, ErrInvalidObject)
+}
+
+// keyedPlace is a place whose gateway holds a model key for ada, who is confined, and whose engine is e.
+func keyedPlace(t *testing.T, e *loginEngine) (*service, *LoginGuard) {
+	t.Helper()
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+	require.NoError(t, egresssocket.MarkModelsListed(dir))
+	require.NoError(t, os.WriteFile(egresssocket.ModelsFile(dir, "ada"), []byte(`[{"provider":"anthropic","secret":"s","placeholder":"p"}]`), 0o600))
+	s, g := guardedPlaceOf(t, e, WorkspaceProvider{Name: "host-sandbox", EgressGateway: dir})
+	s.opts.EngineManaged = func(string) bool { return false }
+	looksEach(g, 5*time.Millisecond)
+	confine(t, s, "ada", "")
+
+	return s, g
+}
+
+// eachWay runs do for a confined ada on a login and on a model key, with the engine as before has it.
+func eachWay(t *testing.T, before func(*loginEngine), do func(t *testing.T, s *service, g *LoginGuard, e *loginEngine)) {
+	t.Helper()
+	t.Run("on a login", func(t *testing.T) {
+		s, g, e, second := twoAccounts(t)
+		s.opts.EngineManaged = func(string) bool { return false }
+		planned(g, map[string]LoginPlan{accounts.DefaultID: LoginPersonal, second: LoginPersonal})
+		g.work.Wait()
+		e.set(func() { e.saw = -1; before(e) })
+		looksEach(g, 5*time.Millisecond)
+		confine(t, s, "ada", "")
+		_, err := s.EngineAccount("ada")
+		if err != nil {
+			require.ErrorIs(t, err, ErrAuthExhausted)
+		}
+		do(t, s, g, e)
+	})
+	t.Run("on a model key", func(t *testing.T) {
+		e := &loginEngine{saw: -1}
+		before(e)
+		s, g := keyedPlace(t, e)
+		do(t, s, g, e)
+	})
+}
+
+func runs(t *testing.T, s *service) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		_, _ = s.EngineAccount("ada")
+		return s.LoginWaits(t.Context(), "ada") == "" && confinedReason(t, s, "ada") == ""
+	}, 5*time.Second, time.Millisecond)
+}
+
+func TestConfined_WaitsUntilTheEngineWasSeenToConfine_OBJ11(t *testing.T) {
+	look := make(chan struct{})
+	eachWay(t, func(e *loginEngine) { e.onLook = func() { <-look } }, func(t *testing.T, s *service, _ *LoginGuard, _ *loginEngine) {
+		reason, why := waitsOf(t, s, "ada")
+		assert.Equal(t, v1alpha1.ReasonEngineUnanswered, reason)
+		assert.Equal(t, v1alpha1.ReasonEngineUnanswered, confinedReason(t, s, "ada"))
+		assert.Equal(t, confinedMessages[v1alpha1.ReasonEngineUnanswered], why)
+
+		look <- struct{}{}
+
+		runs(t, s)
+	})
+}
+
+// An engine that did not confine, and one that could not be looked at, hold the Bot until an update does.
+func TestConfined_WaitsForAnEngineThatConfines_OBJ11(t *testing.T) {
+	for name, err := range map[string]error{"it does not": ErrNotConfined, "it could not be seen": os.ErrDeadlineExceeded} {
+		t.Run(name, func(t *testing.T) {
+			eachWay(t, func(e *loginEngine) { e.loose = map[int]error{0: err} }, func(t *testing.T, s *service, _ *LoginGuard, e *loginEngine) {
+				require.Eventually(t, func() bool { return confinedReason(t, s, "ada") == v1alpha1.ReasonEngineNotConfined }, 5*time.Second, time.Millisecond)
+				reason, why := waitsOf(t, s, "ada")
+				assert.Equal(t, v1alpha1.ReasonEngineNotConfined, reason)
+				assert.Equal(t, confinedMessages[v1alpha1.ReasonEngineNotConfined], why)
+
+				e.set(func() { e.program++ })
+
+				runs(t, s)
+			})
+		})
+	}
+}
+
+// Each piece of work is asked about on the program installed then.
+func TestConfined_IsHeldByAnUpdateThatDoesNotConfine_OBJ11(t *testing.T) {
+	eachWay(t, func(e *loginEngine) { e.loose = map[int]error{1: ErrNotConfined} }, func(t *testing.T, s *service, _ *LoginGuard, e *loginEngine) {
+		runs(t, s)
+		var looks int
+		e.set(func() { looks = e.looks })
+		for range 3 {
+			require.Empty(t, s.LoginWaits(t.Context(), "ada"))
+		}
+		e.set(func() { assert.Equal(t, looks, e.looks, "a program is looked at once"); e.program++ })
+
+		assert.NotEmpty(t, s.LoginWaits(t.Context(), "ada"))
+		require.Eventually(t, func() bool {
+			return s.LoginWaits(t.Context(), "ada") == confinedMessages[v1alpha1.ReasonEngineNotConfined]
+		}, 5*time.Second, time.Millisecond)
+	})
+}
+
+// The person's message goes on by itself once the engine was looked at.
+func TestConfined_IsAskedForAgainOnceTheEngineWasLookedAt_OBJ11(t *testing.T) {
+	look := make(chan struct{})
+	s, g, e, second := twoAccounts(t)
+	s.opts.EngineManaged = func(string) bool { return false }
+	planned(g, map[string]LoginPlan{accounts.DefaultID: LoginPersonal, second: LoginPersonal})
+	e.set(func() { e.saw, e.onLook = -1, func() { <-look } })
+	confine(t, s, "ada", "")
+	_, err := s.EngineAccount("ada")
+	require.ErrorIs(t, err, ErrAuthExhausted)
+	before := wakeOf(t, s, "ada")
+
+	close(look)
+
+	require.Eventually(t, func() bool { return wakeOf(t, s, "ada") > before }, 5*time.Second, time.Millisecond)
+}
+
+func TestConfined_RunsNowhereInDeveloperMode_OBJ11(t *testing.T) {
+	eachWay(t, func(*loginEngine) {}, func(t *testing.T, s *service, _ *LoginGuard, _ *loginEngine) {
+		runs(t, s)
+
+		s.mu.Lock()
+		s.opts.UnsandboxedProvider = "host-sandbox"
+		s.mu.Unlock()
+
+		assert.Equal(t, v1alpha1.ReasonEngineNotConfined, confinedReason(t, s, "ada"))
+		reason, why := waitsOf(t, s, "ada")
+		assert.Equal(t, v1alpha1.ReasonEngineNotConfined, reason)
+		assert.Equal(t, confinedMessages[v1alpha1.ReasonEngineNotConfined], why)
+	})
 }

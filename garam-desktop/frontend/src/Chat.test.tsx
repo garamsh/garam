@@ -121,14 +121,28 @@ const entry = (over: Partial<Entry>): Entry => ({
   ...over,
 });
 
-const hubOf = (over: Partial<Core>) =>
-  stubCore({
+// The place lists every bot among the participants, as it does each one
+// that is not deleted, unless a test says what it lists.
+const hubOf = (over: Partial<Core>) => {
+  const participants = over.participants ?? (async () => [ada, owner]);
+  return stubCore({
     ...stubHub,
     ...stubOrganization,
     ...stubRegisteredBots,
-    participants: async () => [ada, owner],
+    listBots: async () => ({
+      state: ListingState.ListingRead,
+      bots: (await participants())
+        .filter((one) => one.kind === Kind.KindBot)
+        // Of which nothing is reported, so no row says how it stands.
+        .map((one) => ({ ...placeBot(one.id, false), available: undefined })),
+      detail: "",
+      user: "",
+      daemonOlder: false,
+    }),
     ...over,
+    participants,
   });
+};
 
 // What the owner has said with each of the bots, the latest first.
 const said = (...ids: string[]) =>
@@ -137,6 +151,8 @@ const said = (...ids: string[]) =>
       ? ids.map((id) => ({
           with: id,
           unread: 0,
+          name: "",
+          archived: false,
           last: entry({
             id: `last-${id}`,
             sender: id,
@@ -712,6 +728,8 @@ test("lists only the bots the owner runs, and no person", async () => {
           {
             with: "org:acme",
             unread: 0,
+            name: "",
+            archived: false,
             last: {
               id: "x1",
               kind: MessageKind.KindChat,
@@ -748,7 +766,10 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
         ...two,
         listBots: async () => ({
           state: ListingState.ListingRead,
-          bots: [placeBot("bo", true)],
+          bots: [
+            { ...placeBot("ada", false), available: undefined },
+            placeBot("bo", true),
+          ],
           detail: "",
           user: "",
           daemonOlder: false,
@@ -763,12 +784,12 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
   fireEvent.change(await screen.findByLabelText("Message to Ada"), {
     target: { value: "For Ada" },
   });
-  // The place lists no Ada, so nothing is said of how it stands.
+  // The place reports nothing of Ada, so nothing is said of how it stands.
   expect(within(await head("Ada")).queryByRole("img")).toBeNull();
 
   fireEvent.click(
     within(screen.getByRole("list", { name: "Chats" })).getByRole("button", {
-      name: /Bo/,
+      name: /^(?!Manage).*Bo/,
     }),
   );
 
@@ -786,7 +807,13 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
   // Left for another screen and come back to.
   view.rerender(signedIn(false));
   view.rerender(signedIn(true));
-  fireEvent.click(await screen.findByRole("button", { name: /^Ada/ }));
+  // The head of an open chat names Ada too, so the row is found in the list.
+  fireEvent.click(
+    within(await screen.findByRole("list", { name: "Chats" })).getByRole(
+      "button",
+      { name: /^Ada/ },
+    ),
+  );
   expect(
     (await screen.findByLabelText<HTMLTextAreaElement>("Message to Ada")).value,
   ).toBe("For Ada");
@@ -2130,7 +2157,7 @@ test("opens this PC's chat after a moment, without marking it read", async () =>
   expect(markChatRead).not.toHaveBeenCalled();
 
   const list = screen.getByRole("list", { name: "Chats" });
-  fireEvent.click(within(list).getByRole("button", { name: /Ada/ }));
+  fireEvent.click(within(list).getByRole("button", { name: /^Ada/ }));
   await waitFor(() => expect(markChatRead).toHaveBeenCalled());
 });
 
@@ -2225,6 +2252,20 @@ const onlyAcme = async () => {
     await screen.findByRole("menuitemradio", { name: /Acme/, checked: false }),
   );
 };
+
+test("says a deleted bot that left no name is deleted once in its row", async () => {
+  acmeChats({
+    chatBots: async () => [],
+    orgChats: async () => ({
+      chats: [{ ...clusterChat, with: "grn:acme/iam/bot/decl-1", gone: true }],
+    }),
+  });
+
+  const list = await screen.findByRole("list", { name: "Chats" });
+  await waitFor(() => expect(list.textContent).toContain("Deleted bot"));
+  expect(within(list).getAllByText("Deleted bot")).toHaveLength(1);
+  expect(list.textContent).not.toContain("decl-1");
+});
 
 test("says in the head of an organization's bot its team and how it stands", async () => {
   acmeChats({

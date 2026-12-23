@@ -263,7 +263,8 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 	bot, ok := s.botLocked(name)
 	if !ok || guard == nil || account == "" {
 		s.mu.Unlock()
-		return s.confinedWaits(name, "")
+		why, _ := s.confinedWaits(ctx, name, "")
+		return why
 	}
 	harness := bot.Spec.Agent.Harness
 	signIns := guard.signInsTo(harness, account)
@@ -309,7 +310,7 @@ func (s *service) runsOnLocked(decl *declaration.Bot, account string) {
 
 // loginWaits answers why the Bot does not run on the account: its provider refused the login, or the
 // guard does not let it run. login is set where it waits for the login itself, for a sign-in or for the
-// engine to say that it is good, and not for another reason.
+// engine to say that it is good or that it keeps the Bot confined, and not for another reason.
 func (s *service) loginWaits(ctx context.Context, name, account string) (why string, login bool) {
 	s.mu.Lock()
 	guard := s.guard
@@ -335,7 +336,7 @@ func (s *service) loginWaits(ctx context.Context, name, account string) (why str
 		return why, false
 	}
 
-	return s.confinedWaits(name, account), false
+	return s.confinedWaits(ctx, name, account)
 }
 
 // otherWaits answers why the Bot does not run on the account though the login is good: it is to run on

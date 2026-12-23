@@ -275,6 +275,37 @@ describe("the palette narrowed or picking", () => {
     expect(go).toHaveBeenCalledWith("a");
   });
 
+  it("draws a file that was found as a file, below a page and among all", async () => {
+    const icon = (name: string) =>
+      screen
+        .getByRole("option", { name: new RegExp(name) })
+        .querySelector("svg")!
+        .getAttribute("class");
+    const under = async () => [
+      { id: "a", name: "Notes" },
+      { id: "b", name: "Scan", file: true },
+    ];
+    const { unmount } = palette({ under });
+    await userEvent.type(screen.getByRole("combobox"), "n");
+    await screen.findByText("Scan");
+    expect(icon("Scan")).toMatch(/lucide-file(\s|$)/);
+    expect(icon("Notes")).toContain("lucide-file-text");
+    unmount();
+
+    palette({
+      pages: byId(
+        makePage("n", { title: "Notes", blocks: text("") }),
+        makePage("s", {
+          title: "Scan",
+          blocks: text(""),
+          file: { type: "application/pdf", size: 3 },
+        }),
+      ),
+    });
+    expect(icon("Scan")).toMatch(/lucide-file(\s|$)/);
+    expect(icon("Notes")).toContain("lucide-file-text");
+  });
+
   // A search below a drawer picks no link and has missed nothing before
   // it was asked.
   it("asks to search, and says nothing was found only after looking", async () => {

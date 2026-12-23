@@ -14,31 +14,39 @@
 
 ## Decision
 
-1. **A declaration says it.** `spec.agent.confined` of interface 1 has the harness work with its tool servers and its skills alone (CONF-1). It is one word and not a list of switches, so that no writer leaves one out. A reader that does not know the field refuses the object (SCH-3).
-2. **The adapter holds the harness to it** (interface 2's CONF-1). Claude Code is given the one built-in tool `Skill`, the tool servers of the session, and a settings file garam writes, in which no hook runs and no command in a skill is run. Of the home's configuration it is given the skills and `CLAUDE.md`: the home's own settings, agents and commands stay out. It keeps and reads no notes.
+1. **A declaration says it.** `spec.agent.confined` of interface 1 has the harness work with its tool servers and its skills alone (CONF-1). It is one word and not a list of switches, so that no writer leaves one out. A reader that does not know the field refuses the object (SCH-3), and so does the operator's connector where the cluster's definition does not know it.
+   It says so for the Bot's whole life: a change of it is refused, since what a workspace holds from before would run in it. A declaration that names a screen too is refused.
+2. **The adapter holds the harness to it** (interface 2's CONF-1). Claude Code is given the one built-in tool `Skill`, the tool servers of the session, and a settings file garam writes, in which no hook runs and no command in a skill is run. Of the home's configuration it is given the skills and `CLAUDE.md`: the home's own settings, agents and commands stay out. It keeps and reads no notes, and attaches no file that a text names. The adapter runs git itself with no hook and no monitor of the Bot's repository.
 3. **No memory.** The prompt holds the Bot's definition and says nothing of memory files, since no tool could read or write one.
 4. **Every task is a turn of one conversation.** A confined Bot is made for one piece of work, so what it is told next goes on from what it did. A writer that wants a new conversation makes a new Bot.
 5. **It names the hosts it reaches,** and a declaration that names none is refused, since an absent list means the whole internet where a place's network is on. Of its engine's own hosts it reaches those the engine answers and renews its login at, and not the page a person signs in at.
-6. **It runs in a sandbox always,** as one that carries `bot.garam.sh/sandbox-required` does, so in developer mode it waits.
+6. **It runs in a sandbox always,** as one that carries `bot.garam.sh/sandbox-required` does, so in developer mode it waits, and `confinedReason` says that it would.
 7. **It runs only where nobody but the person sets the engine up.** The place lets a confined Bot work on:
    - a login whose plan the engine itself names as `max` or `pro`;
    - a model key that the place's egress gateway puts in.
 
-   Every other login waits: another plan, one the engine does not name or that is not known yet, and a key the person gave the engine. So does every confined Bot of a PC whose administrator set the engine up. What is not known is refused, never let run.
+   Both on an installed engine that was seen to confine a session (decision 10). Every other login waits: another plan, one the engine does not name or that is not known yet, and a key the person gave the engine. So does every confined Bot of a PC whose administrator set the engine up. What is not known is refused, never let run.
 8. **The plan is asked for with whose the login is,** and kept in the same record, so a login whose record could not be written runs nothing. It is looked at before each piece of work, for the account that work is to run on. Of the accounts the Bot may use it runs on those that qualify alone, the one in use first, and goes on at a usage limit with such a one alone (ADR 0114). It never leaves its own list for one.
 9. **The daemon says so before a Bot is made.** An object's `confinedReason` is why a confined Bot with the same engine, accounts and keys would not work (interface 12's OBJ-11), and a message that waits for it has the same reason. The rule and the answer are one function.
-10. **An engine is let in by a test and not by its documentation.** `make test-login-engine` runs the Claude Code that ships: it fails where the model is offered a tool nobody looked at, where anything of a skill or a home runs, and where a plan of decision 7 takes settings from an organization. The harnesses behind the ACP bridge refuse a confined session.
+10. **Each installed engine is looked at before it is let in.** The daemon has the adapter run a confined session on the very file that is installed, in a sandbox that reaches no address, against a provider the adapter makes up. It does so on a model key and on each plan of decision 7. The file passes where the model was offered nothing but its tool servers and the skill tool, no hook and no command ran, no file and no login reached the model, and no organization's settings and no connector were asked for. It has to have loaded its skills and offered its tools, or nothing was seen.
+    - The answer belongs to that file: its path, inode, size and time, and the version it names where it is a script. An update is looked at anew, and a file that changed meanwhile is looked at again.
+    - A Bot waits while the engine was not looked at, did not pass, or could not be looked at. The daemon looks again by itself.
+    - The provider asks at each start of a confined workspace, with the file it binds, and starts none where nobody answers. The daemon asks before each piece of work.
+    - `make test-login-engine` runs the same look on the Claude Code that ships, beside sessions that are not kept from it, so that each thing it looks for is seen to happen in one. The harnesses behind the ACP bridge refuse a confined session.
 
 ## Consequences
 
 - A person whose only account is a company's cannot have a Bot do such a task until programs are kept from running by the operating system itself, which would let decision 7 go. That is work of its own.
 - A confined Bot cannot run a program, so a task that needs one goes back to the person with what is left.
-- A new Claude Code that adds a built-in tool, or a plan with another name, fails the test or waits, and is let in by hand.
+- A new Claude Code that adds a built-in tool, or a plan with another name, is found by the look, and confined Bots wait at that PC until garam knows it or another version is installed.
+- The look takes about a second for each installed file.
+- The look sees what it looks for. A way to run something that nobody thought of is not among it, which is why the sandbox of ADR 0099 holds beside it.
 - A login's plan may change while a task runs on it. The next piece of work sees it.
 
 ## Rejected
 
 - **A list of allowed tools in the declaration.** Hooks and a skill's commands are not tools, so the list would look complete and not be.
+- **A list of versions that were looked at.** The engine updates itself every few days, and each Bot would wait for a release of garam's.
 - **The rules of permission of the engine.** They decide what is asked for, and a hook asks nobody.
 - **Hiding an administrator's settings from the engine in the sandbox.** They are the rules of whose PC it is, and garam does not go around them.
 - **Reading the plan from the login file.** The daemon reads no login (ADR 0109).

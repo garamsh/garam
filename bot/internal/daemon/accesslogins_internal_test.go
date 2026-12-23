@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -375,10 +374,7 @@ func TestAccessServer_ABotOfAContainerWaitsForNoLoginOfThePlace(t *testing.T) {
 func TestAccessServer_NamesTheWorkspaceOfAConfinedBot(t *testing.T) {
 	for _, confined := range []bool{true, false} {
 		s, place, _, svc := socketAccess(t, v1alpha1.PlacePC, "")
-		_, _, err := svc.PutObject(v1alpha1.KindBot, "ada", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"ada"},`+
-			`"spec":{"persona":{"role":"Helper"},"agent":{"harness":"claude-code","confined":`+strconv.FormatBool(confined)+`},`+
-			`"permissions":{"egress":[{"host":"api.anthropic.com"}]},"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`), Precondition{})
-		require.NoError(t, err)
+		bornConfined(svc.(*service), "ada", confined)
 		acquired(t, s, place, newKey(t))
 		all, err := s.providers["container"].Provider.List(t.Context())
 		require.NoError(t, err)

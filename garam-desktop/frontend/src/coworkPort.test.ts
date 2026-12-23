@@ -89,6 +89,21 @@ test("# offers pages by title, telling two of one name apart, and @ offers peopl
   });
 });
 
+test("what is found below a drawer says which is a file", async () => {
+  const space = fakeCowork([
+    coworkNode("Work", NodeType.NodeDrawer),
+    coworkNode("Work/Scan", NodeType.NodeFile),
+    coworkNode("Work/Scan notes", NodeType.NodePage),
+  ]);
+  const p = port(space);
+  await p.all();
+
+  expect(await p.searchUnder!("n-Work", "scan")).toEqual([
+    { id: "n-Work/Scan", name: "Scan", file: true },
+    { id: "n-Work/Scan_notes", name: "Scan notes" },
+  ]);
+});
+
 test("a property of a kind this build has no screen for is kept as unknown", async () => {
   const space = fakeCowork([coworkNode("Work", NodeType.NodeDrawer)]);
   await space.pages.setSheet(

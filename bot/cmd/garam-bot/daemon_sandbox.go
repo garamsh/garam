@@ -320,16 +320,19 @@ func loginMoves(cfg daemonConfig, provider, isolated *hostworkspace.Provider) (*
 	if err != nil {
 		return nil, nil, fmt.Errorf("bring the place to its login folders: %w", err)
 	}
+	engines := &loginrun.Engines{Provider: provider, Isolated: isolated}
 	guard, err := daemon.NewLoginGuard(daemon.LoginGuardOptions{
-		StateDir: cfg.options.StateDir, Engine: &loginrun.Engines{Provider: provider, Isolated: isolated},
+		StateDir: cfg.options.StateDir, Engine: engines,
 		Held: moves.Held, Logger: cfg.options.Logger,
 	})
 	if err != nil {
 		return nil, nil, errors.Join(err, moves.Close())
 	}
 	provider.AdmitLogins(guard.Admit)
+	provider.AdmitConfined(engines.AdmitConfined)
 	if isolated != nil {
 		isolated.AdmitLogins(guard.Admit)
+		isolated.AdmitConfined(engines.AdmitConfined)
 	}
 
 	return moves, guard, nil

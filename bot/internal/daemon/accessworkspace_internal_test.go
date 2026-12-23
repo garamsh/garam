@@ -23,13 +23,14 @@ func TestAccessServer_ABotThatRequiresASandboxRunsInNoWorkspaceWithout_OBJ10(t *
 			switch value {
 			case "":
 			case confined:
-				agent = `{"harness":"claude-code","confined":true},"permissions":{"egress":[{"host":"api.anthropic.com"}]}`
+				agent = `{"harness":"claude-code"},"permissions":{"egress":[{"host":"api.anthropic.com"}]}`
 			default:
 				annotations = `,"annotations":{"` + v1alpha1.SandboxAnnotation + `":` + value + `}`
 			}
 			_, _, err := svc.PutObject(v1alpha1.KindBot, "ada", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"ada"`+annotations+`},`+
 				`"spec":{"persona":{"role":"Helper"},"agent":`+agent+`,"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`), Precondition{})
 			require.NoError(t, err)
+			bornConfined(kept, "ada", value == confined)
 			key := newKey(t)
 			reason, message := conditionOf(t, kept, "ada")
 			answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")

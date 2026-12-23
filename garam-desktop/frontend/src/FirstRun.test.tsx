@@ -583,7 +583,7 @@ test("draws a bot's saved look in the chats and saves a new one", async () => {
   // The chat list draws again once the chats are read.
   const row = await waitFor(() =>
     within(screen.getByRole("list", { name: "Chats" })).getByRole("button", {
-      name: /Loa/,
+      name: /^(?!Manage).*Loa/,
     }),
   );
   expect(layers(row)).toEqual(["body-teal", "head-cap"]);

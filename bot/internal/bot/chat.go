@@ -48,6 +48,11 @@ type Answerer interface {
 // the Answerer that posts each turn's answer into its conversation (replyBotChat). A poll names the
 // cursor of the last turn done, which acknowledges it; a turn handed out and not acknowledged is
 // handed out again, so its task identifier is derived from the turn's identifier.
+//
+// Before each poll, and before it gives a turn, it asks garam which of the bot's conversations were
+// deleted (listBotChatForgets), has each forgotten and acknowledges those that were, and gives no
+// turn of a conversation so named (ADR 0110). It runs while the bot waits for a message, so between
+// tasks.
 type ChatSource struct {
 	cfg    MailboxConfig
 	client func() (*http.Client, error)
@@ -56,6 +61,10 @@ type ChatSource struct {
 	cursor string
 	// held is the turn answered and not yet done, by its task identifier.
 	held map[string]heldTurn
+	// forget has the workspace forget a conversation, nil where there is none; forgotten is every
+	// conversation garam named as deleted.
+	forget    func(ctx context.Context, conversation string) error
+	forgotten map[string]bool
 	// polling is the answer of the poll under way, nil where none is. It is
 	// only touched by Next, which is never called twice at once.
 	polling chan polled
@@ -75,7 +84,95 @@ type heldTurn struct {
 
 // NewChatSource returns the ChatSource polling beside mailbox, on its configuration and its client.
 func NewChatSource(mailbox *Mailbox) *ChatSource {
-	return &ChatSource{cfg: mailbox.cfg, client: mailbox.httpClient, held: map[string]heldTurn{}}
+	return &ChatSource{cfg: mailbox.cfg, client: mailbox.httpClient, held: map[string]heldTurn{}, forgotten: map[string]bool{}}
+}
+
+// Forgets sets what has the Bot's workspace forget a conversation, as Driver.ForgetConversation does.
+// It is set before the first Next.
+func (c *ChatSource) Forgets(forget func(ctx context.Context, conversation string) error) {
+	c.forget = forget
+}
+
+// chatForgets is one page of listBotChatForgets, BotChatForgetList.
+type chatForgets struct {
+	Conversations []string `json:"conversations"`
+	NextPageToken string   `json:"nextPageToken"`
+}
+
+// sweep has every conversation garam names as deleted forgotten, and acknowledges each that was. One
+// that was not, the workspace being busy or out of reach, is named again at the next sweep and holds
+// none behind it back. A garam without the route answers nothing to do.
+func (c *ChatSource) sweep(ctx context.Context) {
+	if c.forget == nil {
+		return
+	}
+	query := ""
+	for {
+		status, body, err := c.call(ctx, http.MethodGet, "/chat/forgets", query, nil)
+		if err == nil && status != http.StatusOK && status != http.StatusNotFound {
+			err = chatRefusal(status, body, "chat forgets")
+		}
+		var page chatForgets
+		if err == nil && status == http.StatusOK {
+			err = json.Unmarshal(body, &page)
+		}
+		if err != nil {
+			c.warn("deleted conversations not read; asking again", err)
+			return
+		}
+		for _, name := range page.Conversations {
+			c.forgetOne(ctx, name)
+		}
+		if page.NextPageToken == "" {
+			return
+		}
+		query = "?pageToken=" + url.QueryEscape(page.NextPageToken)
+	}
+}
+
+// forgetOne has the conversation name forgotten and acknowledges it.
+func (c *ChatSource) forgetOne(ctx context.Context, name string) {
+	// A name the workspace would refuse was never given to it.
+	if agent.CheckConversation(name) != nil {
+		return
+	}
+	c.mu.Lock()
+	c.forgotten[name] = true
+	c.mu.Unlock()
+	if err := c.forget(ctx, name); err != nil {
+		c.warn("deleted conversation not forgotten; trying again", err)
+		return
+	}
+	status, body, err := c.call(ctx, http.MethodDelete, "/chat/forgets/"+url.PathEscape(name), "", nil)
+	if err == nil && status != http.StatusNoContent {
+		err = chatRefusal(status, body, "chat forget")
+	}
+	if err != nil {
+		c.warn("forgotten conversation not acknowledged; saying so again", err)
+	}
+}
+
+func (c *ChatSource) warn(what string, err error) {
+	if c.cfg.Logger != nil {
+		c.cfg.Logger.Warn(what, "error", err)
+	}
+}
+
+// fresh reports whether m is still to be run: it asks what was deleted since m was handed out, and a
+// turn of a deleted conversation is dropped, so that it writes no record again.
+func (c *ChatSource) fresh(ctx context.Context, m Message) bool {
+	turn, ok := m.Content.(Chat)
+	if !ok || turn.Conversation == "" {
+		return true
+	}
+	c.sweep(context.WithoutCancel(ctx))
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.forgotten[turn.Conversation] {
+		return true
+	}
+	delete(c.held, m.ID)
+	return false
 }
 
 // chatDelivery is one hand-out of pollBotChat, BotChatDelivery.
@@ -103,6 +200,7 @@ func (c *ChatSource) Next(ctx context.Context) (Message, error) {
 			answer := make(chan polled, 1)
 			c.polling = answer
 			go func() {
+				c.sweep(context.WithoutCancel(ctx))
 				m, ok, err := c.poll(context.WithoutCancel(ctx))
 				answer <- polled{m: m, ok: ok, err: err}
 			}()
@@ -112,7 +210,7 @@ func (c *ChatSource) Next(ctx context.Context) (Message, error) {
 			return Message{}, ctx.Err()
 		case got := <-c.polling:
 			c.polling = nil
-			if got.err != nil || got.ok {
+			if got.err != nil || got.ok && c.fresh(ctx, got.m) {
 				return got.m, got.err
 			}
 		}
@@ -128,7 +226,7 @@ func (c *ChatSource) poll(ctx context.Context) (Message, bool, error) {
 	if cursor != "" {
 		query = "?cursor=" + url.QueryEscape(cursor)
 	}
-	status, body, err := c.call(ctx, "/chat", query, nil)
+	status, body, err := c.call(ctx, http.MethodPost, "/chat", query, nil)
 	if err != nil {
 		return Message{}, false, err
 	}
@@ -193,7 +291,7 @@ func (c *ChatSource) Answer(ctx context.Context, m Message, outcome agent.Outcom
 			case <-time.After(time.Duration(attempt) * time.Second):
 			}
 		}
-		status, body, err := c.call(ctx, "/chat/turns/"+url.PathEscape(held.turn)+"/reply", "", payload)
+		status, body, err := c.call(ctx, http.MethodPost, "/chat/turns/"+url.PathEscape(held.turn)+"/reply", "", payload)
 		switch {
 		case err != nil:
 			last = err
@@ -240,8 +338,8 @@ func (c *ChatSource) Done(_ context.Context, m Message, _ agent.Outcome) error {
 
 // call makes one request of the bot's chat at route under its address, with the bot's token, and answers
 // garam's status and body.
-func (c *ChatSource) call(ctx context.Context, route, query string, payload []byte) (int, []byte, error) {
-	got, err := c.cfg.request(ctx, c.client, http.MethodPost, route, query, payload)
+func (c *ChatSource) call(ctx context.Context, method, route, query string, payload []byte) (int, []byte, error) {
+	got, err := c.cfg.request(ctx, c.client, method, route, query, payload)
 	if err != nil {
 		return 0, nil, fmt.Errorf("reach the chat: %w", err)
 	}

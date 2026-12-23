@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"os"
@@ -751,4 +752,25 @@ func TestOpen_CarriesTheApplicationsOverAndLeavesNoOwnerAsks(t *testing.T) {
 	var own int
 	require.NoError(t, db.QueryRow("SELECT own FROM messages WHERE id = 'm1'").Scan(&own))
 	assert.Zero(t, own, "a message of before is not marked as the owner's own")
+}
+
+func TestOpen_EmptiesTheLogAnAppLeftWithoutClosing(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "hub.db")
+	left, err := store.Open(ctx, path)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, left.Close()) })
+	_, err = left.ExecContext(ctx, "CREATE TABLE written (x)")
+	require.NoError(t, err)
+	log, err := os.Stat(path + "-wal")
+	require.NoError(t, err)
+	require.NotZero(t, log.Size())
+
+	db, err := store.Open(ctx, path)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, db.Close()) })
+
+	log, err = os.Stat(path + "-wal")
+	require.NoError(t, err)
+	assert.Zero(t, log.Size())
 }

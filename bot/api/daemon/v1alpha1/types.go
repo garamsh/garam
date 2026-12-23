@@ -415,6 +415,21 @@ type Message struct {
 	MovedTo string `json:"movedTo,omitempty"`
 }
 
+// MaxForgotten is the most messages one request forgets (MSG-13). Since 0.32.0.
+const MaxForgotten = 1000
+
+// ForgetMessages names the messages of a Bot to forget (MSG-13). Since 0.32.0.
+type ForgetMessages struct {
+	IDs []string `json:"ids"`
+}
+
+// MessageForgotten answers messages' forgetting where an engine keeps a record the daemon cannot
+// remove (MSG-13). Since 0.32.0.
+type MessageForgotten struct {
+	// KeptBy is that engine's harness.
+	KeptBy string `json:"keptBy"`
+}
+
 // Tool is one MCP tool a Bot's controller-mode entry offers (TOOLS-1).
 type Tool struct {
 	Name        string          `json:"name"`

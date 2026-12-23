@@ -5,6 +5,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"k8s.io/kube-openapi/pkg/validation/spec"
+
+	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
 // TestRules_EveryRuleOfTheDefinitionsHasAnImplementation holds the file form to the API server: a
@@ -18,7 +20,12 @@ func TestRules_EveryRuleOfTheDefinitionsHasAnImplementation(t *testing.T) {
 	assert.True(t, found["has(self.ref) != has(self.template)"])
 	assert.True(t, found["duration(self.sleepAfter) > duration('0s')"])
 	for rule := range found {
-		assert.Contains(t, rules, rule)
+		if !transitions[rule] {
+			assert.Contains(t, rules, rule)
+		}
+	}
+	for rule := range transitions {
+		assert.True(t, found[rule], "transitions holds %q, which no definition carries", rule)
 	}
 	for rule := range rules {
 		assert.True(t, found[rule], "rules holds %q, which no definition carries", rule)
@@ -38,4 +45,17 @@ func collectRules(schema *spec.Schema, found map[string]bool) {
 	if schema.Items != nil && schema.Items.Schema != nil {
 		collectRules(schema.Items.Schema, found)
 	}
+}
+
+func TestCheckChange_KeepsWhetherABotIsConfined_CONF1(t *testing.T) {
+	bot := func(confined bool, soul string) *v1alpha1.Bot {
+		b := &v1alpha1.Bot{}
+		b.Spec.Agent.Confined, b.Spec.Persona.Soul = confined, soul
+		return b
+	}
+
+	assert.Error(t, CheckChange(bot(false, ""), bot(true, "")))
+	assert.Error(t, CheckChange(bot(true, ""), bot(false, "")))
+	assert.NoError(t, CheckChange(bot(true, "one"), bot(true, "two")))
+	assert.NoError(t, CheckChange(&v1alpha1.WorkspaceClass{}, &v1alpha1.WorkspaceClass{}))
 }

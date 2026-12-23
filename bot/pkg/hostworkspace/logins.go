@@ -75,6 +75,8 @@ type EngineCommand struct {
 	Harness, Account string
 	// Args follow the engine's program: the person's claude or the system's, or Engine.Command.
 	Args []string
+	// Adapter has the engine's adapter, as a workspace starts it, run in the program's place with Args.
+	Adapter bool
 	// Script, where not empty, is run by the sandbox's sh in the program's place, which it finds as $0 and
 	// Args as its own. What it leaves running ends with it.
 	Script string
@@ -100,6 +102,36 @@ func (p *Provider) AdmitLogins(admit func(harness, account, bot string) error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.admitLogin = admit
+}
+
+// AdmitConfined has admit asked before each start of a workspace whose Bot is confined (LabelConfined), with
+// the file its Claude Code runs from: its error is why the workspace does not start. None starts where it
+// was not called. admit is quick and calls nothing of the provider.
+func (p *Provider) AdmitConfined(admit func(file string) error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.admitConfined = admit
+}
+
+// confinable answers why the workspace of spec, whose sandbox is s, may not start for its Bot is confined.
+// p.mu is held.
+func (p *Provider) confinable(spec v1alpha1.Spec, s sandboxSpec) error {
+	if spec.Labels[LabelConfined] == "" {
+		return nil
+	}
+	if p.admitConfined == nil || p.cfg.Unsandboxed || harnessOf(spec) != ClaudeHarness || p.engine(spec) != nil {
+		return errors.New("this place cannot keep a bot confined")
+	}
+	file := s.environment()[claudeCommandVariable]
+	if file == "" {
+		file = p.onCommandPath("claude")
+	}
+	file, err := filepath.EvalSymlinks(file)
+	if err != nil {
+		return err
+	}
+
+	return p.admitConfined(file)
 }
 
 // Bounded keeps the first Left bytes written to it and drops the rest. It holds its buffer in a field, since

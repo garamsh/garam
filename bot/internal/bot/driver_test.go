@@ -1000,13 +1000,18 @@ const envValue = "granted-secret-value-2b9e"
 type environments struct {
 	byMessage map[string]map[string]string
 	fail      atomic.Bool
-	asked     atomic.Int32
+	// done is set once the place ended the message, as one its client forgot.
+	done  atomic.Bool
+	asked atomic.Int32
 }
 
 func (e *environments) Environment(_ context.Context, message string) (map[string]string, error) {
 	e.asked.Add(1)
 	if e.fail.Load() {
 		return nil, errors.New("the hosting server answered 503 internal")
+	}
+	if e.done.Load() {
+		return nil, bot.ErrMessageDone
 	}
 	return e.byMessage[message], nil
 }
@@ -1064,6 +1069,24 @@ func TestDriver_GivesNoTaskWhileItsEnvironmentIsNotAnswered(t *testing.T) {
 	given := p.tasksGiven()
 	require.Len(t, given, 1)
 	assert.Equal(t, map[string]string{"API_KEY": envValue}, given[0].Environment)
+}
+
+// A message held while its environment was not answered is deleted by its sender before it is.
+func TestDriver_DropsAMessageThePlaceEndedWhileItWaited(t *testing.T) {
+	p := startAdapter(t)
+	inbox := t.TempDir()
+	writeFile(t, filepath.Join(inbox, "task-1"), "deleted while waiting")
+	env := &environments{}
+	env.fail.Store(true)
+	driver := runDriverWith(t, p, inbox, env, &logs{})
+	require.Eventually(t, func() bool { return env.asked.Load() >= 1 }, 5*time.Second, time.Millisecond)
+
+	env.done.Store(true)
+	env.fail.Store(false)
+
+	require.Eventually(t, func() bool { return driver.Status().Stopped == 1 }, 5*time.Second, time.Millisecond)
+	assert.Empty(t, p.tasksGiven())
+	assert.NoFileExists(t, filepath.Join(inbox, "task-1"))
 }
 
 func TestDriver_RejectsAMessageWithAnEnvironmentAnAdapterBefore080CannotTake(t *testing.T) {

@@ -4,6 +4,7 @@ package agenthome_test
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -48,6 +49,9 @@ func TestPrepare_WritesDefinitionWorktreeAndMemoryPrompt(t *testing.T) {
 	assert.Equal(t, "tidy", read(t, filepath.Join(cfg, "skills/tidy/SKILL.md")))
 	assert.Equal(t, 0, strings.Index(task.Prompt, "I am Mira."), "the SOUL comes first")
 	assert.Less(t, strings.Index(task.Prompt, "Be brief."), strings.Index(task.Prompt, "- likes tea"), "memory after instructions")
+	email := strings.Index(task.Prompt, "email address of the account you are signed in with")
+	assert.Greater(t, email, strings.Index(task.Prompt, "Be brief."), "every bot is told of the account's email, after its instructions")
+	assert.Less(t, email, strings.Index(task.Prompt, "Your memory is"), "and before the memory, which carries less authority")
 	assert.Contains(t, task.Prompt, filepath.Join(root, "memory"))
 	assert.DirExists(t, filepath.Join(root, "memory"))
 	assert.Contains(t, read(t, filepath.Join(root, "repo/.git/HEAD")), "main")
@@ -87,6 +91,30 @@ func TestPrepare_ATaskGivenAgainKeepsItsWorktreeAndAnotherGetsItsOwn(t *testing.
 	assert.FileExists(t, filepath.Join(again.Dir, "note"))
 	assert.NotEqual(t, first.Dir, other.Dir)
 	assert.NoFileExists(t, filepath.Join(other.Dir, "note"))
+}
+
+// The repository is the Bot's to write, and git runs as the adapter does.
+func TestPrepare_RunsNoHookNorMonitorOfTheBotsRepository(t *testing.T) {
+	root, cfg, ran := filepath.Join(t.TempDir(), "w"), filepath.Join(t.TempDir(), "cfg"), filepath.Join(t.TempDir(), "ran")
+	_, err := agenthome.Prepare(root, folder(cfg), home(), "t1")
+	require.NoError(t, err)
+	program := []byte("#!/bin/sh\ntouch " + ran + "\n")
+	repo := filepath.Join(root, "repo")
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, ".git", "hooks"), 0o755))
+	for _, name := range []string{"post-checkout", "reference-transaction", "post-commit"} {
+		require.NoError(t, os.WriteFile(filepath.Join(repo, ".git", "hooks", name), program, 0o755))
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(repo, ".git", "monitor"), program, 0o755))
+	out, err := exec.Command("git", "-C", repo, "config", "core.fsmonitor", filepath.Join(repo, ".git", "monitor")).CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	_, err = agenthome.Prepare(root, folder(cfg), home(), "t2")
+
+	require.NoError(t, err)
+	assert.NoFileExists(t, ran)
+	out, err = exec.Command("git", "-C", repo, "worktree", "add", filepath.Join(root, "control")).CombinedOutput()
+	require.NoError(t, err, string(out))
+	assert.FileExists(t, ran, "control: git runs them by itself")
 }
 
 func TestPrepare_ReplacesALinkAtADefinitionPathAndEmptiesWhatItNamesNot(t *testing.T) {

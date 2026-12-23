@@ -587,6 +587,12 @@ spec:
               rule: '!has(self.agent.confined) || !self.agent.confined || (has(self.permissions)
                 && has(self.permissions.egress) && self.permissions.egress.size()
                 > 0)'
+            - message: a confined bot works at no screen
+              rule: '!has(self.agent.confined) || !self.agent.confined || !has(self.screenTargets)
+                || self.screenTargets.size() == 0'
+            - message: 'whether a bot is confined does not change: make another bot'
+              rule: (has(self.agent.confined) && self.agent.confined) == (has(oldSelf.agent.confined)
+                && oldSelf.agent.confined)
           status:
             description: BotStatus is the observed state of a Bot, written by what
               runs it.

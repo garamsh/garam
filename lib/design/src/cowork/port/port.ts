@@ -24,6 +24,8 @@ export interface Named {
   id: string;
   name: string;
   where?: string;
+  // A file kept as a page (ADR-0388), drawn as a file and not as a page.
+  file?: boolean;
 }
 
 // The first and the last day of a span, each as `YYYY-MM-DD`.

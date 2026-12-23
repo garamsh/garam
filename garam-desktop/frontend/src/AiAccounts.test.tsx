@@ -248,6 +248,31 @@ test("a device sign-in shows its code and ends by itself", async () => {
   expect(screen.queryByText("ABCD")).toBeNull();
 });
 
+test("says when the wait for a code ended, and reads nothing before", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const accountLogin = vi.fn(async () => session("expired"));
+  await show(
+    core([account({ state: "expired" })], {
+      startAccountLogin: async () =>
+        session("waitingForCode", {
+          url: "u",
+          takesCode: true,
+          expiresAt: new Date(Date.now() + 5_000).toISOString(),
+        }),
+      accountLogin,
+    }),
+  );
+
+  await click("Sign in");
+  await act(() => vi.advanceTimersByTimeAsync(3_000));
+  expect(accountLogin).not.toHaveBeenCalled();
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+  expect(screen.getByRole("alert").textContent).toContain("in time");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDefined();
+});
+
 test("disconnects after a confirmation, and never the engine's own login", async () => {
   const removeAccount = vi.fn(async () => read([account()]));
   await show(core([account(), second], { removeAccount }));

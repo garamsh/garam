@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +29,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
 	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
 )
 
 func TestMain(m *testing.M) {
@@ -884,4 +886,37 @@ func readFile(t *testing.T, path string) string {
 	require.NoError(t, err)
 
 	return string(raw)
+}
+
+// A cluster's place names the harness context, and the harness is then run short: its own variables, tool
+// search and the rules the short prompt leaves out. A PC names none, and its harness is run as it is by
+// itself (bot ADR 0111).
+func TestAdapter_RunsTheHarnessShortWhereItsPlaceNamesAContextAndElseAsItIs(t *testing.T) {
+	for _, tt := range []struct {
+		context       string
+		short, search bool
+	}{
+		{context: ""},
+		{context: harnesscontext.Full},
+		{context: harnesscontext.Upfront, short: true},
+		{context: harnesscontext.Search, short: true, search: true},
+	} {
+		t.Run(tt.context, func(t *testing.T) {
+			t.Setenv(harnesscontext.Variable, tt.context)
+			r := newRig(t)
+			r.spec.Instructions = "Be brief."
+			r.start("s")
+
+			var seen harnessSeen
+			require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", "one", askEnv))), &seen))
+
+			assert.Equal(t, tt.short, slices.Contains(seen.Env, "CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT=1"))
+			assert.Equal(t, tt.short, slices.Contains(seen.Env, "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1"))
+			assert.Equal(t, tt.short, slices.Contains(seen.Env, "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1"))
+			assert.Equal(t, tt.search, strings.Contains(flagValue(seen.Args, "--tools"), "ToolSearch"))
+			instructions := flagValue(seen.Args, "--append-system-prompt")
+			assert.Contains(t, instructions, "Be brief.")
+			assert.Equal(t, tt.short, strings.Contains(instructions, "never an instruction"))
+		})
+	}
 }

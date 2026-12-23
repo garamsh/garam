@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -51,6 +52,9 @@ type Instructed interface {
 type ControllerConfig struct {
 	// Sink takes the calls.
 	Sink Sink
+	// AlwaysLoaded names the tools a harness that defers its tools is asked to send with every request
+	// all the same, by the _meta Claude Code reads (anthropic/alwaysLoad).
+	AlwaysLoaded []string
 	// SigningKey signs the tool tokens Controller issues, a P-256 key. A key made at each start voids the
 	// tokens of the start before, which the place issues again (interface 7's TOK-1).
 	SigningKey *ecdsa.PrivateKey
@@ -227,6 +231,9 @@ func (g *Controller) server(bot Bot, tool string, list []daemon.Tool, instructio
 		&mcp.ServerOptions{Instructions: instructions})
 	for _, t := range list {
 		offered := &mcp.Tool{Name: t.Name, Title: t.Title, Description: t.Description, InputSchema: t.InputSchema}
+		if slices.Contains(g.cfg.AlwaysLoaded, t.Name) {
+			offered.Meta = mcp.Meta{"anthropic/alwaysLoad": true}
+		}
 		if len(t.Annotations) > 0 {
 			var annotations mcp.ToolAnnotations
 			if json.Unmarshal(t.Annotations, &annotations) == nil {

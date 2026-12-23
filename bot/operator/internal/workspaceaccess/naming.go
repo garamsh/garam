@@ -7,6 +7,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
 )
 
 // The labels each workspace carries where its provider keeps labels (ADR 0099 decision 5), which the
@@ -69,12 +70,17 @@ func specOf(image string, class Class, place Place, caps workspace.Capabilities)
 		Ports:     []uint16{agent.Port},
 		Egress:    slices.Clone(place.Egress),
 	}
+	env := map[string]string{}
+	if place.HarnessContext != "" {
+		env[harnesscontext.Variable] = place.HarnessContext
+	}
 	if caps.GatewayHosts && place.GatewayProxyURL != "" {
 		spec.GatewayHosts = slices.Clone(place.GatewayHosts)
-		spec.Env = map[string]string{
-			"HTTPS_PROXY": place.GatewayProxyURL, "https_proxy": place.GatewayProxyURL,
-			"NO_PROXY": loopbackNames, "no_proxy": loopbackNames,
-		}
+		env["HTTPS_PROXY"], env["https_proxy"] = place.GatewayProxyURL, place.GatewayProxyURL
+		env["NO_PROXY"], env["no_proxy"] = loopbackNames, loopbackNames
+	}
+	if len(env) > 0 {
+		spec.Env = env
 	}
 
 	return spec

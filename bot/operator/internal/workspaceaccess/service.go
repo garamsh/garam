@@ -37,6 +37,9 @@ type Place struct {
 	ToolProxyURL string
 	// Egress are the rules every workspace of the provider is given.
 	Egress []workspace.EgressRule
+	// HarnessContext is what its workspaces' harness adapters are told of how much to send their model
+	// (bot ADR 0111): harnesscontext.Search or Upfront. Empty, they are told nothing.
+	HarnessContext string
 	// GatewayProxyURL is the egress gateway's forward proxy, which a workspace of a provider that serves
 	// gateway hosts is given as its HTTPS_PROXY, and GatewayHosts the host:port destinations it may
 	// CONNECT to through it (GATE-1): the tool proxy's, where the place's tool proxy is a Service of the

@@ -184,16 +184,16 @@ type container struct {
 
 // startContainer runs the image as a workspace's Pod would: as the image's own non-root user, with
 // its token directory and its data volume writable by that user and nothing else.
-func startContainer(t *testing.T, image string) *container {
+func startContainer(t *testing.T, image string, options ...string) *container {
 	t.Helper()
 	c := &container{name: fmt.Sprintf("claude-adapter-test-%d", time.Now().UnixNano())}
 	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", c.name).Run() })
-	out, err := exec.Command("docker", "run", "-d", "--name", c.name,
+	args := append([]string{"run", "-d", "--name", c.name,
 		"--network", "host",
 		"--tmpfs", "/run/garam-bot:uid=65532,gid=65532,mode=0700",
 		"--tmpfs", "/workspace:uid=65532,gid=65532,mode=0755",
-		"--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-		image).CombinedOutput()
+		"--cap-drop", "ALL", "--security-opt", "no-new-privileges"}, options...)
+	out, err := exec.Command("docker", append(args, image)...).CombinedOutput()
 	require.NoError(t, err, string(out))
 	c.url = fmt.Sprintf("http://127.0.0.1:%d", v1alpha1.Port)
 

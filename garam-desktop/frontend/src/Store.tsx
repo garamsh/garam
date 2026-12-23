@@ -2,7 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { useHeld, useHeldAct } from "@garam/design/hooks/use-held";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useT } from "./i18n";
 import { InColumn } from "./ListColumn";
@@ -54,6 +54,12 @@ type View =
 // the person's orders are the column's list, as the mockup has them.
 // Where the Store opens, and no files chosen, before anything is.
 const WINDOW: View = { at: "window" };
+// What the send of a product's order is held by.
+const sendOf = (product: string) => ({
+  org: "",
+  screen: "storeOrder",
+  id: `${product}/send`,
+});
 const NO_FILES: File[] = [];
 
 export function Store({ core }: { core: StoreCore }) {
@@ -63,6 +69,12 @@ export function Store({ core }: { core: StoreCore }) {
     WINDOW,
   );
   const browsing = view.at !== "order";
+  // An order that was not placed in time may have been all the same, so
+  // the list is read again as a send fails.
+  const [{ failure: unsent }] = useHeldAct(
+    sendOf(view.at === "product" ? view.id : ""),
+  );
+  const reload = useMemo(() => ({ view, unsent }), [view, unsent]);
   return (
     <div className="flex min-h-0 flex-1 gap-8">
       <InColumn pane="w-52 shrink-0">
@@ -84,7 +96,7 @@ export function Store({ core }: { core: StoreCore }) {
           <StoreOrders
             core={core}
             selected={view.at === "order" ? view.id : undefined}
-            reload={view}
+            reload={reload}
             open={(id) => setView({ at: "order", id })}
           />
         </nav>
@@ -102,7 +114,14 @@ export function Store({ core }: { core: StoreCore }) {
             core={core}
             id={view.id}
             back={() => setView({ at: "window" })}
-            ordered={(id) => setView({ at: "order", id })}
+            // Only one still on the screen that sent it is taken to it.
+            ordered={(order) =>
+              setView((was) =>
+                was.at === "product" && was.id === view.id
+                  ? { at: "order", id: order }
+                  : was,
+              )
+            }
           />
         )}
         {view.at === "order" && (
@@ -421,10 +440,7 @@ function OrderForm({
     dropRequest();
     dropAs();
   };
-  const [{ busy: sending, failure }, act] = useHeldAct({
-    ...about,
-    id: `${product}/send`,
-  });
+  const [{ busy: sending, failure }, act] = useHeldAct(sendOf(product));
   const send = () => {
     const split = chosenAs.indexOf(":");
     const chosen = chosenAs === "me" ? "me" : chosenAs.slice(0, split);

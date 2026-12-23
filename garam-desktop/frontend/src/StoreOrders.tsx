@@ -138,7 +138,8 @@ export function StoreOrder({
     undefined,
   );
   const [body, setBody, dropBody] = useHeld({ ...about, id: `${id}/body` }, "");
-  const [asking, setAsking] = useHeld({ ...about, id: `${id}/asking` }, false);
+  // A question to confirm is not held: come back to, nothing asks.
+  const [asking, setAsking] = useState(false);
   const [{ busy = false, failure: actFailure }, run] = useHeldAct({
     ...about,
     id: `${id}/act`,

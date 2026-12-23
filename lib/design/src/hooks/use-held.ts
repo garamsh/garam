@@ -173,6 +173,9 @@ const WAIT = 3000;
 // What the person does to a box that says they are moving it themselves.
 const TAKEN = ["wheel", "pointerdown", "touchstart", "keydown"] as const;
 
+// What each scrolling box shows, apart from whose it is.
+const shows = new WeakMap<HTMLElement, string>();
+
 // A ref for a box that scrolls: it is put back where it was left, once
 // what it holds has grown that far, unless the person moves it first.
 export function useHeldScroll(about: HeldAbout) {
@@ -180,7 +183,13 @@ export function useHeldScroll(about: HeldAbout) {
   return useCallback(
     (box: HTMLElement | null) => {
       if (!box || name === undefined) return;
-      let wanted = scrolls.get(name) ?? 0;
+      // A box that goes on showing the same thing, as when the account
+      // is read, stays where it is.
+      const shown = name.slice(name.indexOf("\n") + 1);
+      const stays = shows.get(box) === shown && box.scrollTop > 0;
+      shows.set(box, shown);
+      if (stays) scrolls.set(name, box.scrollTop);
+      let wanted = stays ? 0 : (scrolls.get(name) ?? 0);
       const grown = new MutationObserver(() => put());
       let late: ReturnType<typeof setTimeout> | undefined;
       const taken = () => {
@@ -199,7 +208,7 @@ export function useHeldScroll(about: HeldAbout) {
         if (!wanted) scrolls.set(name, box.scrollTop);
       };
       // A box another screen used keeps none of that screen's scroll.
-      if (!wanted && box.scrollTop) box.scrollTop = 0;
+      if (!stays && !wanted && box.scrollTop) box.scrollTop = 0;
       box.addEventListener("scroll", left);
       for (const event of TAKEN)
         box.addEventListener(event, taken, { passive: true });

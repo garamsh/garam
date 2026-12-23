@@ -160,6 +160,19 @@ test("stops waiting for rows that are a while in coming", async () => {
   vi.useRealTimers();
 });
 
+test("keeps the box where it is as the account is read", () => {
+  scrollable();
+  const boxOf = (account: string | undefined) => (
+    <HeldFor account={account}>
+      <List rows={20} />
+    </HeldFor>
+  );
+  const view = render(boxOf(undefined));
+  scrollTo(150);
+  view.rerender(boxOf("sam"));
+  expect(ul().scrollTop).toBe(150);
+});
+
 test("is followed by every screen showing the same thing", () => {
   render(
     <HeldFor account="sam">

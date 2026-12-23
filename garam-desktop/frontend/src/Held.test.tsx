@@ -188,17 +188,21 @@ test("an order on its way is not sent twice, and keeps its words if it fails", a
         fail = reject;
       }),
   );
-  await writeOrder({ placeStoreOrder: place });
+  const orders = vi.fn(stubShop.myOrders);
+  await writeOrder({ placeStoreOrder: place, myOrders: orders });
   fireEvent.click(button("Send order"));
 
   await leaveAndReturnToStore();
   expect(button("Sending…").disabled).toBe(true);
+  orders.mockClear();
 
   await act(async () => fail(new Error("no room")));
   expect(screen.getByRole("alert").textContent).toContain("no room");
   expect(orderTitle()).toBe("Two mugs");
   expect(button("Send order").disabled).toBe(false);
   expect(place).toHaveBeenCalledTimes(1);
+  // It may have been placed all the same, so the list is read again.
+  expect(orders).toHaveBeenCalled();
 });
 
 test("an order placed while the Store was left is no longer being written", async () => {
@@ -222,6 +226,27 @@ test("an order placed while the Store was left is no longer being written", asyn
   fireEvent.click(await screen.findByRole("button", { name: /Hand-made mug/ }));
   await screen.findByRole("textbox", { name: "Title" });
   expect(orderTitle()).toBe("");
+});
+
+test("an order that lands late takes nobody from what they went on to", async () => {
+  let placed: () => void = () => {};
+  const place = vi.fn(
+    (...order: Parameters<typeof stubShop.placeStoreOrder>) =>
+      new Promise<Awaited<ReturnType<typeof stubShop.placeStoreOrder>>>(
+        (resolve) => {
+          placed = () => resolve(stubShop.placeStoreOrder(...order));
+        },
+      ),
+  );
+  await writeOrder({ placeStoreOrder: place });
+  fireEvent.click(button("Send order"));
+  await vi.waitFor(() => expect(place).toHaveBeenCalled());
+  fireEvent.click(button("Browse"));
+
+  await act(async () => placed());
+
+  expect(button("Browse").getAttribute("aria-current")).toBe("true");
+  expect(screen.getByRole("button", { name: /Hand-made mug/ })).toBeDefined();
 });
 
 test("a Cowork page that is gone on coming back gives way to Cowork's home", async () => {

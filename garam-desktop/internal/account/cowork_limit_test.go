@@ -63,6 +63,17 @@ func TestACallOthersWaitForGivesUpOnAServerThatDoesNotAnswer(t *testing.T) {
 			return err
 		},
 		"uncomment": func(ctx context.Context) error { return c.DeleteComment(ctx, on, "c1") },
+		"order": func(ctx context.Context) error {
+			_, err := c.PlaceOrder(ctx, "p-1", account.OrderDraft{Title: "t", For: "me"})
+			return err
+		},
+		"say to maker":   func(ctx context.Context) error { return c.SayToMaker(ctx, "o-1", body) },
+		"ask changes":    func(ctx context.Context) error { return c.AskChanges(ctx, "o-1", body) },
+		"say to orderer": func(ctx context.Context) error { return c.SayToOrderer(ctx, "acme", "o-1", body) },
+		"result": func(ctx context.Context) error {
+			_, err := c.AddOrderResult(ctx, "acme", "o-1", account.FileUpload{Name: "n", Data: []byte{1}})
+			return err
+		},
 	}
 	for name, call := range calls {
 		t.Run(name, func(t *testing.T) {

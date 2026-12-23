@@ -163,6 +163,8 @@ func (c *Client) ReceivedOrder(ctx context.Context, org, id string) (OrderDetail
 // SayToOrderer writes to the orderer of an order the organization
 // received.
 func (c *Client) SayToOrderer(ctx context.Context, org, id, body string) error {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return err
@@ -250,6 +252,8 @@ func (c *Client) ReceivedOrderFile(ctx context.Context, org, order, file string)
 // AddOrderResult hands a file over with the result of an order the
 // organization received.
 func (c *Client) AddOrderResult(ctx context.Context, org, order string, f FileUpload) (OrderFile, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return OrderFile{}, err

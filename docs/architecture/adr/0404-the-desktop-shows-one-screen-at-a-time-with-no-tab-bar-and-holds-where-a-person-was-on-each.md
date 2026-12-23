@@ -28,7 +28,10 @@
    written is dropped as it is sent or thrown away, and all of it as the
    person signs out. Chosen files are not held, since the box that
    chose them comes back empty. An act on its way is held, so a screen
-   come back to does not send it twice.
+   come back to does not send it twice. A question to confirm is not
+   held. A form that changes something already kept holds only the
+   fields the person changed, so it saves nothing over what changed
+   meanwhile.
 4. **No screen is kept up for it.** A screen is taken down with the menu
    that showed it, so what the app holds does not grow with the screens
    visited.

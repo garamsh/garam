@@ -277,6 +277,8 @@ func (c *Client) StoreCover(ctx context.Context, id string) (string, error) {
 // PlaceOrder places an order for the product in the name the draft
 // gives; the platform refuses a name the person may not order in.
 func (c *Client) PlaceOrder(ctx context.Context, product string, draft OrderDraft) (Order, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return Order{}, err
@@ -381,6 +383,8 @@ func (c *Client) MyOrder(ctx context.Context, id string) (OrderDetail, error) {
 
 // SayToMaker writes to the maker of one of the person's orders.
 func (c *Client) SayToMaker(ctx context.Context, id, body string) error {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return err
@@ -398,6 +402,8 @@ func (c *Client) SayToMaker(ctx context.Context, id, body string) error {
 // AskChanges asks the maker of a delivered order to change what was
 // delivered.
 func (c *Client) AskChanges(ctx context.Context, id, body string) error {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return err

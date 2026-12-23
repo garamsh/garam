@@ -630,14 +630,23 @@ function About({
     { org, screen: "productAbout", id: product.id },
     NO_EDITS,
   );
-  const {
-    title = product.promotion.title,
-    summary = product.promotion.summary,
-    introduction = product.promotion.introduction,
-    kind = product.promotion.kind,
-    hours = String(product.promotion.durationHours),
-  } = edits;
-  const change = (next: Edits) => setEdits((was) => ({ ...was, ...next }));
+  const kept = {
+    title: product.promotion.title,
+    summary: product.promotion.summary,
+    introduction: product.promotion.introduction,
+    kind: product.promotion.kind,
+    hours: String(product.promotion.durationHours),
+  };
+  const { title, summary, introduction, kind, hours } = { ...kept, ...edits };
+  // A field put back as the product has it is no longer changed.
+  const change = (next: Edits) =>
+    setEdits((was) =>
+      Object.fromEntries(
+        Object.entries({ ...was, ...next }).filter(
+          ([field, value]) => value !== kept[field as keyof Edits],
+        ),
+      ),
+    );
   const [saved, setSaved] = useState(false);
   const run = (send: () => Promise<MakerProduct>, words: boolean) => {
     setSaved(false);

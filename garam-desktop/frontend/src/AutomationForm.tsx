@@ -37,10 +37,18 @@ const KINDS: [Schedule["every"], Word][] = [
   [Every.EveryWeek, "automations.everyWeek"],
 ];
 
+const NONE: Partial<Fields> = {};
+
+// Whether two values of a field say the same, ticks in any order.
+const same = (a: Fields[keyof Fields], b: Fields[keyof Fields]) =>
+  Array.isArray(a) && Array.isArray(b)
+    ? JSON.stringify([...a].sort()) === JSON.stringify([...b].sort())
+    : a === b;
+
 const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
 
-// What the form holds while it is away and until it is saved or given
-// up.
+// The form's fields. Those the person changed are held while the form
+// is away and until it is saved or given up.
 interface Fields {
   bot: string;
   every: Schedule["every"];
@@ -86,7 +94,9 @@ export function AutomationForm({
     tools: (spec?.allow.tools ?? []).join(", "),
     everyTool: spec?.allow.all ?? false,
   };
-  const [fields, setFields, drop] = useHeld<Fields>(about, first);
+  const [edits, setEdits, drop] = useHeld<Partial<Fields>>(about, NONE);
+  // A field left alone says what was just read.
+  const fields = { ...first, ...edits };
   const { every, interval, at, days, text, outputs, tools, everyTool } = fields;
   // A bot no longer there is not kept chosen.
   const bot =
@@ -97,13 +107,17 @@ export function AutomationForm({
     field: K,
     next: Fields[K] | ((was: Fields[K]) => Fields[K]),
   ) =>
-    setFields((was) => ({
-      ...was,
-      [field]:
+    setEdits((was) => {
+      const { [field]: held, ...rest } = was;
+      const value =
         typeof next === "function"
-          ? (next as (was: Fields[K]) => Fields[K])(was[field])
-          : next,
-    }));
+          ? (next as (was: Fields[K]) => Fields[K])(
+              (held ?? first[field]) as Fields[K],
+            )
+          : next;
+      // One put back as it is read is no longer changed.
+      return same(value, first[field]) ? rest : { ...rest, [field]: value };
+    });
   const [{ busy = false, failure }, act] = useHeldAct({
     ...about,
     id: `${about.id}/save`,

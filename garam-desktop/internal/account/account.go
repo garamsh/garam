@@ -78,7 +78,8 @@ type Client struct {
 }
 
 // callLimit bounds a call that other work waits for: about a page's
-// sharing or comments, and about what a bot may use.
+// sharing or comments, about what a bot may use, and sending what a
+// person wrote about an order.
 const callLimit = 30 * time.Second
 
 // bounded is ctx for one such call. A server that does not answer in

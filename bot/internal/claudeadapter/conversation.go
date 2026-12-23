@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,6 +32,11 @@ func (s *session) runConversation(ctx context.Context, task v1alpha1.TaskRequest
 	}
 	if id := kept.Session(); id != "" {
 		end := s.runClaude(ctx, task, id, true, emit)
+		if end.Silent && !end.Answered && ctx.Err() == nil {
+			// It may be the machine's doing and not the conversation's, so the same one is tried again.
+			s.cfg.Log.Warn("the harness ended with no word on a conversation; it is continued once more", "task", task.ID, "killed", end.Killed)
+			end = s.runClaude(ctx, task, id, true, emit)
+		}
 		if !end.unresumable() || ctx.Err() != nil {
 			return ended(end)
 		}
@@ -60,32 +66,31 @@ func (s *session) runConversation(ctx context.Context, task v1alpha1.TaskRequest
 	return ended(end)
 }
 
-// What Claude Code says where it cannot continue a conversation, read from release 2.1.329: one it
-// holds no transcript of, one its own compaction could not bring within the model's context, and one
-// the model's API refuses as malformed.
-const (
-	saysNotFound  = "No conversation found with session ID"
-	saysTooLong   = "Prompt is too long"
-	saysMalformed = "API Error: 400"
-)
+// unusable is how what Claude Code says begins where it cannot continue a conversation, read from
+// release 2.1.329: one it holds no transcript of, one its own compaction could not bring within the
+// model's context, and the three faults of a conversation's form that it tells apart among the model
+// API's refusals. Any other refusal, such as an account's limit, which the API also answers 400, says
+// nothing of the conversation.
+var unusable = []string{
+	"No conversation found with session ID",
+	"Prompt is too long",
+	"API Error: 400 due to tool use concurrency issues",
+	"API Error: 400 orphaned tool_result in conversation history",
+	"API Error: 400 duplicate tool_use ID in conversation history",
+}
 
 // unresumable is whether a run that continued a conversation failed for the conversation, and not for
-// the account, the model's service or the caller. A harness that ended with no word at all counts, as
-// one that dies reading its transcript does.
+// the account, the model's service, the machine or the caller. A harness that ended with no word counts,
+// as one that dies reading its transcript does, unless a signal ended it.
 func (o outcome) unresumable() bool {
 	if o.Outcome != v1alpha1.OutcomeFailed {
 		return false
 	}
-	if !o.Seen {
-		return !o.Answered
-	}
-	for _, says := range []string{saysNotFound, saysTooLong, saysMalformed} {
-		if strings.HasPrefix(o.Reason, says) {
-			return true
-		}
+	if o.Silent {
+		return !o.Killed && !o.Answered
 	}
 
-	return false
+	return slices.ContainsFunc(unusable, func(says string) bool { return strings.HasPrefix(o.Reason, says) })
 }
 
 // forgetTimeout bounds the harness's own removal of a conversation.

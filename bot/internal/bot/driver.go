@@ -793,6 +793,15 @@ func (d *Driver) give(ctx context.Context) error {
 	}
 	_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
 	var refused *adapterRefusal
+	if errors.As(err, &refused) && refused.Code == agent.CodeConflict && task.Conversation != "" {
+		// The adapter may hold the turn as an earlier process gave it, before garam or that process named
+		// conversations: it is the same turn, whose end is waited for as any other's.
+		task.Conversation = ""
+		if body, err = json.Marshal(task); err != nil {
+			return err
+		}
+		_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
+	}
 	if errors.As(err, &refused) && (refused.Code == agent.CodeInvalid || refused.Code == agent.CodeConflict) {
 		d.refused++
 		if d.refused >= maxAttempts {

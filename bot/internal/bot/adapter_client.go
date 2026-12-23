@@ -9,7 +9,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -142,7 +144,7 @@ func (c *adapterClient) call(ctx context.Context, method, path string, body []by
 		return status, err
 	}
 	if status < 200 || status >= 300 {
-		refused := &adapterRefusal{call: method + " " + path, Status: status}
+		refused := &adapterRefusal{call: method + " " + shown(path), Status: status}
 		var parsed agent.ErrorBody
 		if json.Unmarshal(read, &parsed) == nil {
 			refused.Code = parsed.Error
@@ -151,10 +153,21 @@ func (c *adapterClient) call(ctx context.Context, method, path string, body []by
 	}
 	if answer != nil {
 		if err := json.Unmarshal(read, answer); err != nil {
-			return 0, fmt.Errorf("decode the adapter's answer to %s %s: %w", method, path, err)
+			return 0, fmt.Errorf("decode the adapter's answer to %s %s: %w", method, shown(path), err)
 		}
 	}
 	return status, nil
+}
+
+// shown is path as an error names it: a conversation's name, which no log line carries, is left out.
+func shown(path string) string {
+	before, rest, ok := strings.Cut(path, "/conversations/")
+	if !ok {
+		return path
+	}
+	_, after, _ := strings.Cut(rest, "/")
+
+	return before + "/conversations/{conversation}/" + after
 }
 
 func (c *adapterClient) do(ctx context.Context, method, path string, body []byte, token string) (int, []byte, error) {
@@ -175,6 +188,11 @@ func (c *adapterClient) do(ctx context.Context, method, path string, body []byte
 		// The next dial waits, whatever broke the call: an answer that is no HTTP is not dialled for
 		// again at once either.
 		c.dial.broke()
+		// The client's own error names the URL, which may hold a conversation's name.
+		var failed *url.Error
+		if errors.As(err, &failed) {
+			err = failed.Err
+		}
 		return 0, nil, fmt.Errorf("%w: %w", errUnreached, err)
 	}
 	defer func() { _ = response.Body.Close() }()

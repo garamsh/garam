@@ -10,8 +10,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
@@ -41,6 +43,15 @@ const (
 	askCredit    = "ask: credit"
 	askTooLong   = "ask: too long" // fails where the conversation is resumed
 	askOutgrow   = "ask: outgrow"  // calls a tool, then fails as askTooLong does
+	askChild     = "ask: child"    // starts a command in a session of its own that writes on, and holds
+	// Those that fail where the conversation is resumed, as what follows says.
+	askLimit         = "ask: limit"
+	askMalformed     = "ask: malformed "
+	askTooLongCredit = "ask: too long, then credit"
+	askMute          = "ask: mute"
+	askMuteOnce      = "ask: mute once"
+	askKilled        = "ask: killed"
+	askKilledOnce    = "ask: killed once"
 )
 
 // harnessSeen is what the fake harness reports of its run for askEnv.
@@ -76,6 +87,12 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 	// folder it runs in.
 	resumed := flagValue(args, "--resume")
 	transcript := filepath.Join(transcripts(cwd()), cmp.Or(resumed, flagValue(args, "--session-id"))+".jsonl")
+	if resumed != "" {
+		// Claude Code finds a conversation begun in another worktree of the repository too.
+		if found, _ := filepath.Glob(filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "projects", "*", resumed+".jsonl")); len(found) > 0 {
+			transcript = found[0]
+		}
+	}
 	before, err := os.ReadFile(transcript)
 	if resumed != "" && err != nil && strings.Contains(cwd(), "conversations") {
 		emit(out, map[string]any{"type": "result", "subtype": "error_during_execution", "is_error": true, "errors": []string{"No conversation found with session ID: " + resumed}})
@@ -84,7 +101,24 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 	switch {
 	case prompt == askCredit:
 		return notice("Credit balance is too low")
-	case prompt == askTooLong && resumed != "":
+	case prompt == askLimit && resumed != "":
+		return notice("API Error: 400 You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.")
+	case strings.HasPrefix(prompt, askMalformed) && resumed != "":
+		return notice("API Error: 400 " + strings.TrimPrefix(prompt, askMalformed))
+	case prompt == askTooLongCredit && resumed == "":
+		return notice("Credit balance is too low")
+	case prompt == askMute && resumed != "", prompt == askMuteOnce && firstRun():
+		return 3
+	case prompt == askKilled && resumed != "", prompt == askKilledOnce && firstRun():
+		_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
+		time.Sleep(time.Hour)
+	case prompt == askChild:
+		child := exec.Command("sh", "-c", "while :; do echo late >> late; sleep 0.02; done")
+		child.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		_ = child.Start()
+		say("started")
+		time.Sleep(time.Hour)
+	case (prompt == askTooLong || prompt == askTooLongCredit) && resumed != "":
 		return notice("Prompt is too long")
 	case prompt == askOutgrow && resumed != "":
 		emit(out, map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": map[string]any{}}}}})
@@ -155,6 +189,17 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 	emit(out, map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": "ok"})
 
 	return 0
+}
+
+// firstRun is whether this is the first run in the worktree that asks.
+func firstRun() bool {
+	f, err := os.OpenFile("ran-once", os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return false
+	}
+	_ = f.Close()
+
+	return true
 }
 
 // transcripts is the folder Claude Code keeps the transcripts of dir in.

@@ -59,8 +59,11 @@ type outcome struct {
 	// Notices are the harness's own notices of the run, which readStream keeps here where it is asked
 	// to, not emitted.
 	Notices []v1alpha1.Event
-	// Answered is whether the model said or did anything, and Acted whether it called a tool.
-	Answered, Acted bool
+	// Answered is whether the model said or did anything.
+	Answered bool
+	// Silent is whether the harness started and ended without reporting an end, and Killed whether a
+	// signal ended it then.
+	Silent, Killed bool
 }
 
 // readStream turns the harness's output into events, calling emit for each in order, until the
@@ -87,7 +90,7 @@ func readStream(r io.Reader, log *slog.Logger, hold bool, emit func(v1alpha1.Eve
 			}
 
 			end := s.end
-			end.Notices, end.Answered, end.Acted = s.notices, s.answered, s.acted
+			end.Notices, end.Answered = s.notices, s.answered
 
 			return end
 		}
@@ -102,9 +105,9 @@ type stream struct {
 	said    string
 	skipped bool
 
-	hold            bool
-	notices         []v1alpha1.Event
-	answered, acted bool
+	hold     bool
+	notices  []v1alpha1.Event
+	answered bool
 }
 
 // read reads one line and emits its events.
@@ -151,7 +154,6 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 				continue
 			}
 			s.answered = s.answered || !notice
-			s.acted = s.acted || e.Type == v1alpha1.EventToolCall
 			emit(e)
 		}
 	}

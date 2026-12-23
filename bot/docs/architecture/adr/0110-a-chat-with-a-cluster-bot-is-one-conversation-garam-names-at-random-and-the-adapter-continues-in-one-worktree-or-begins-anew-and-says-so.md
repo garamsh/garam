@@ -15,9 +15,13 @@ Decided for garamsh/garam#3400. It changes ADR 0059 decision 5 for a task that n
 
 1. **garam names the conversation.** `pollBotChat` answers a turn's `contextId`, a random identifier garam-server keeps for one person and one bot, and `continued`, whether the bot answered a turn of it before. The Bot's process passes the name on as it is, and reads neither the sender nor the text for it. A mailbox message, an inbox message and any other task name none, and stay a conversation each. Only one-to-one chats reach a bot now; a group's chat, once it does, is one conversation of the group's, named the same way.
 2. **Interface 2, release 0.13.0,** adds a task's `conversation` (CONV-1), the event `conversationStarted` (CONV-2) and the operation `forget` (CONV-3). The name is sent only to an adapter of 0.13.0 or later, and a garam that names none leaves each turn a conversation of its own. So the server, the connector and the workspace image are released in any order.
+   - A turn already given with no name, and handed out again with one after an upgrade, is taken as the same turn: the caller gives it again without the name where the adapter answers 409.
+   - The other way is not covered. Where the server or the connector is taken back to a release that names none while a named turn runs, that one turn is refused and answered as failed; the next ones run.
 3. **The home keeps a conversation in `/workspace/conversations`.** Each has a worktree on a branch of its own, and beside it a record of the harness's own session identifier. Both are named by a hash of garam's name, and the record carries an HMAC under that name, so the harness is not shown the name, and a record changed or copied from another conversation is no record.
 4. **Turns run one at a time,** in the order garam hands them out, as all of a Bot's tasks do (TASK-1).
-5. **A conversation that cannot be continued begins anew, and the person is told in one line.** That is where the home has no record, or the harness has no transcript, cannot fit it in the model's context, is refused it by the model's API as malformed, or ends with no word.
+5. **A conversation that cannot be continued begins anew, and the person is told in one line.** That is where the home has no record, or the harness has no transcript, cannot fit it in the model's context, or names one of the three faults of its form it tells apart: a tool call without its result, a result without its call, and a repeated call.
+   - Any other refusal keeps the conversation and fails the turn. The model's API answers 400 for an account's limit or credit too, so the status says nothing of the conversation.
+   - A harness that ends with no word is given the same conversation once more. If it ends so again by itself, the conversation begins anew; if a signal ended it, as for want of memory, the conversation is kept and the turn fails.
    - The turn is run again in the new conversation only where the model had answered nothing. Where it had, a second run could repeat what it did, so the turn fails and the next one begins anew.
    - The new conversation takes the old one's place only once the model answers in it. An account out of credit, a limit or an outage loses nothing.
    - The line is posted only where garam says the bot answered an earlier turn, so a first message is not answered with it.
@@ -29,6 +33,8 @@ Decided for garamsh/garam#3400. It changes ADR 0059 decision 5 for a task that n
    - A failure of such a harness while it answers a loaded conversation, its compaction's among them, is reported as the task's and replaces nothing, as no release's words for it were verified.
    - No image of an ACP harness is built for clusters, so no cluster chat reaches one today.
 
+9. **A stopped run leaves nothing running.** Claude Code starts each shell command in a session of its own, so a signal to its process group does not reach them. A stopped run is asked to end by SIGTERM, on which Claude Code 2.1.329 ends them; after five seconds, or where it ended with no result, what is left is found by a variable each of the run's processes carries, and killed. It is found through `/proc`, so on Linux alone.
+
 ## Rejected alternatives
 
 - **A name made from the person's GRN**, as the turn's `conversation` is. The bot is told who writes, so could compute it, and a deleted chat would take the same name again.
@@ -39,10 +45,12 @@ Decided for garamsh/garam#3400. It changes ADR 0059 decision 5 for a task that n
 ## Consequences
 
 - The conversations are apart in what the model is given, not in what the Bot can read. All of a Bot's tasks run as one user on one volume, so a Bot that is told to can read another conversation's transcript there, as it could each task's before, and its `MEMORY.md` is shared by design (ADR 0059 decision 6). People who must not learn from one another through a bot need a bot each.
+- What the Bot can read there it can also write. A Bot that one person's words turn can change another's transcript, and that person's next turn continues what it says. The record's HMAC covers the harness's session identifier, not what the transcript holds.
+- Nothing is removed now: `forget` has no caller, so every chat's transcript and worktree stays and the volume fills with them.
 - A conversation lives as long as the volume and as the harness keeps its transcripts.
 - A turn costs more model input as its conversation grows.
 
 ## Signs the decision was wrong
 
 - People are told of a new conversation when nothing was lost, or often enough that they stop expecting to be remembered.
-- A harness's release changes the words decision 5 reads, so an unusable conversation fails every turn.
+- A harness's release changes the words decision 5 reads, or a fault of form it does not name turns up, so an unusable conversation fails every turn.

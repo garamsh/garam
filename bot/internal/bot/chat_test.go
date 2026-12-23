@@ -352,6 +352,39 @@ func TestChatSource_NamesNoConversationToAnAdapterBeforeRelease0_13_0(t *testing
 	require.ErrorIs(t, driver.ForgetConversation(t.Context(), oneChat), bot.ErrKeepsNoConversation)
 }
 
+func TestChatSource_TakesATurnTheAdapterHoldsUnderNoConversationAsTheSameTurn(t *testing.T) {
+	g := startGaram(t, time.Now)
+	out := &logs{}
+	p := startAdapter(t)
+	// An earlier process opened the session and gave the turn before conversations were named.
+	first := runDriverOn(t, p, driverBot(agentfake.Harness), &oneMessage{m: bot.Message{ID: "turn-1", Content: bot.Chat{Sender: person, Body: "ping"}}}, &sleeps{}, &logs{})
+	require.Eventually(t, func() bool { return first.Status().Completed == 1 }, 10*time.Second, time.Millisecond)
+
+	runDriverOn(t, p, driverBot(agentfake.Harness), chatBot(t, g, out), &sleeps{}, out)
+	g.chatPost(turn{id: "turn-1", sender: person, body: "ping", context: oneChat, continued: true})
+
+	require.Eventually(t, func() bool { _, replies := g.chatRecord(); return replies["turn-1"] != "" }, 10*time.Second, time.Millisecond)
+	_, replies := g.chatRecord()
+	assert.Equal(t, "ping", replies["turn-1"])
+}
+
+func TestDriver_NamesNoConversationWhereTheAdapterRefusesToForgetIt(t *testing.T) {
+	g := startGaram(t, time.Now)
+	p := startAdapter(t)
+	driver := runDriverOn(t, p, driverBot(agentfake.Harness), chatBot(t, g, &logs{}), &sleeps{}, &logs{})
+	g.chatPost(turn{id: "turn-1", sender: person, body: agentfake.HoldText, context: oneChat})
+	require.Eventually(t, func() bool { s, ok := p.session(); return ok && s.Task == "turn-1" }, 10*time.Second, time.Millisecond)
+
+	err := driver.ForgetConversation(t.Context(), oneChat)
+	require.ErrorContains(t, err, string(agent.CodeBusy))
+	assert.NotContains(t, err.Error(), oneChat)
+
+	p.cutForget.Store(true)
+	err = driver.ForgetConversation(t.Context(), oneChat)
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), oneChat)
+}
+
 func TestDriver_GivesAMailboxMessageNoConversation(t *testing.T) {
 	g := startGaram(t, time.Now)
 	out := &logs{}

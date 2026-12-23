@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/agenthome"
@@ -266,15 +265,22 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 	if err != nil {
 		return failed("the harness cannot start: " + err.Error())
 	}
-	cmd.WaitDelay = 5 * time.Second
+	run := group(cmd)
 	if err := cmd.Start(); err != nil {
 		return failed("the harness cannot start: " + err.Error())
 	}
 	end := readStream(out, s.cfg.Log.With("task", task.ID), task.Conversation != "", emit)
 	werr := cmd.Wait()
+	close(run.ended)
+	if ctx.Err() != nil || !end.Seen {
+		// A harness that did not end by itself may have left a command running, which would write in the
+		// worktree beside the conversation's next turn.
+		run.kill()
+	}
 	if end.Seen {
 		return end
 	}
+	end.Silent, end.Killed = true, bySignal(werr)
 	end.Outcome = v1alpha1.OutcomeFailed
 	reason := "the harness ended without a result"
 	if werr != nil {

@@ -117,7 +117,9 @@ func (c Conversation) Forget() error {
 			return err
 		}
 		if git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+c.branch()) == nil {
-			if err := git(repo, "branch", "-D", c.branch()); err != nil {
+			// Not `git branch -D`, which refuses a branch another worktree has checked out, as one the Bot
+			// made may.
+			if err := git(repo, "update-ref", "-d", "refs/heads/"+c.branch()); err != nil {
 				return err
 			}
 		}

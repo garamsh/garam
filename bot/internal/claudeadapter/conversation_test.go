@@ -5,8 +5,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -142,6 +144,90 @@ func TestAdapter_AConversationIsKeptThroughAFailureThatIsNotItsOwn(t *testing.T)
 	assert.False(t, started(second))
 	assert.Equal(t, "Credit balance is too low", said(t, second), "the person is told what the harness said")
 	assert.Equal(t, "before: the word is plum|", said(t, r.turn(oneChat, "three", askSaid)))
+}
+
+func TestAdapter_AConversationIsKeptThroughARefusalThatSaysNothingOfIt(t *testing.T) {
+	for name, ask := range map[string]string{
+		"an account's limit answered 400": askLimit,
+		"a refusal of no known words":     askMalformed + "max_tokens: 64000 > 32000",
+		"killed twice":                    askKilled,
+		"no credit in the new one either": askTooLongCredit,
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := chatRig(t, t.TempDir())
+			r.turn(oneChat, "one", "the word is plum")
+
+			second := r.turn(oneChat, "two", ask)
+
+			assert.Equal(t, v1alpha1.OutcomeFailed, done(t, second).Outcome)
+			assert.False(t, started(second))
+			assert.Equal(t, "before: the word is plum|", said(t, r.turn(oneChat, "three", askSaid)))
+		})
+	}
+}
+
+func TestAdapter_AConversationMalformedInItsHistoryStartsAnew(t *testing.T) {
+	for _, says := range []string{
+		"due to tool use concurrency issues.", "orphaned tool_result in conversation history.", "duplicate tool_use ID in conversation history.",
+	} {
+		t.Run(says, func(t *testing.T) {
+			r := chatRig(t, t.TempDir())
+			r.turn(oneChat, "one", "the word is plum")
+
+			second := r.turn(oneChat, "two", askMalformed+says)
+
+			assert.True(t, started(second))
+			assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, second).Outcome)
+		})
+	}
+}
+
+func TestAdapter_AConversationTheHarnessDiedOnWithNoWordIsContinuedOnceMore(t *testing.T) {
+	for _, ask := range []string{askMuteOnce, askKilledOnce} {
+		t.Run(ask, func(t *testing.T) {
+			r := chatRig(t, t.TempDir())
+			r.turn(oneChat, "one", "the word is plum")
+
+			second := r.turn(oneChat, "two", ask)
+
+			assert.False(t, started(second))
+			assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, second).Outcome)
+			assert.Equal(t, "before: the word is plum|"+ask+"|", said(t, r.turn(oneChat, "three", askSaid)))
+		})
+	}
+}
+
+func TestAdapter_AConversationTheHarnessTwiceDiesOnByItselfStartsAnew(t *testing.T) {
+	r := chatRig(t, t.TempDir())
+	r.turn(oneChat, "one", "the word is plum")
+
+	second := r.turn(oneChat, "two", askMute)
+
+	assert.True(t, started(second))
+	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, second).Outcome)
+}
+
+func TestAdapter_AStoppedTurnsCommandDoesNotWriteBesideTheNextTurn(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("a command in a session of its own is found through /proc")
+	}
+	root := t.TempDir()
+	r := chatRig(t, root)
+	status, body := r.do(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{ID: "one", Conversation: oneChat, Input: []v1alpha1.Input{{Text: askChild}}})
+	require.Equal(t, http.StatusAccepted, status, string(body))
+	late := func() []string {
+		found, _ := filepath.Glob(filepath.Join(root, "conversations", "*", "late"))
+		return found
+	}
+	require.Eventually(t, func() bool { return len(late()) == 1 }, 10*time.Second, 10*time.Millisecond)
+	path := late()[0]
+
+	status, _ = r.do(http.MethodPost, "sessions/s/tasks/one/stop", nil)
+	require.Equal(t, http.StatusAccepted, status)
+	r.turn(oneChat, "two", "hello")
+
+	require.NoError(t, os.Remove(path))
+	assert.Never(t, func() bool { return len(late()) > 0 }, 300*time.Millisecond, 20*time.Millisecond)
 }
 
 func TestAdapter_AConversationsRecordCopiedFromAnotherIsNoRecord(t *testing.T) {

@@ -9,6 +9,11 @@ import type { Party, Task } from "../cowork/port/model";
  * person only for a task that is theirs alone. Where it is not yet known
  * who the person is, nobody is named who could be them.
  */
+export function partyOf(task: Task, person: string): Party;
+export function partyOf(
+  task: Task,
+  person: string | undefined,
+): Party | undefined;
 export function partyOf(
   task: Task,
   person: string | undefined,

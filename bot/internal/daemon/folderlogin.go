@@ -294,7 +294,7 @@ func (s *service) runsOnLocked(decl *declaration.Bot, account string) {
 	if err == nil {
 		var records *bot.MessageRecords
 		if records, err = s.recordsLocked(decl.Name); err == nil {
-			err = records.RunsOn(id, account, home)
+			err = records.RunsOn(id, account, home, s.opts.Accounts.Auto())
 		}
 	}
 	if err != nil {

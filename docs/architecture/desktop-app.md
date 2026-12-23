@@ -744,7 +744,9 @@ list names removed accounts alone, also where one account is left.
 The first message a bot handles on another account after a limit, and
 the first one back, say so in one line under them (interface 12's
 MSG-13, release 0.35.0). The hub keeps the account's name with the
-message's task. A switch the person made is not said.
+message's task, on this PC alone, and keeps it as a record of the run
+where the account is removed later. A switch the person made is not
+said.
 
 A card of an engine with no login holds only "Sign in". Elsewhere "+"
 adds a further account of Claude Code (the session's account `new`,

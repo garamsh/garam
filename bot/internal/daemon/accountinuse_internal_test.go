@@ -225,6 +225,12 @@ func TestMessage_NamesTheAccountTheBotWentOnToByItselfOnce_MSG13(t *testing.T) {
 	assert.Equal(t, home, gives("m4"), "and once on the way back")
 	assert.Empty(t, gives("m5"))
 
+	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, now().Add(time.Hour)))
+	assert.Equal(t, "team", gives("m5b"))
+	require.NoError(t, s.SetAccountAuto(false))
+	clock.Add(int64(2 * time.Hour))
+	assert.Empty(t, gives("m5c"), "the person who turned it off brought the Bot back")
+
 	require.NoError(t, s.UseAccount(harness, second))
 	assert.Empty(t, gives("m6"), "a move the person made is not said")
 	assert.Equal(t, "team", movedTo("m2"))

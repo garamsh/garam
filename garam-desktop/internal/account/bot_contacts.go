@@ -2,12 +2,15 @@ package account
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
+	"github.com/garamsh/garam/lib/session"
 )
 
 // BotContacts is the bottool.Contacts of an organization over the
@@ -54,6 +57,16 @@ func unanswered(resp *http.Response, body []byte) error {
 	return garamRefused(resp, body)
 }
 
+// as is BotTasks.as for a read of contacts. A garam of before them
+// refuses their scope first.
+func (b BotContacts) as(ctx context.Context, bot string) (*platformsdk.ClientWithResponses, registeredbot.Acting, error) {
+	api, a, err := BotTasks(b).as(ctx, bot, contactScope...)
+	if refusal, ok := errors.AsType[*session.ExchangeRefusal](err); ok && refusal.Code == "invalid_scope" {
+		return nil, a, hubtool.ErrNotAnswered
+	}
+	return api, a, err
+}
+
 // Self implements bottool.Contacts.
 func (b BotContacts) Self(ctx context.Context, bot string) (string, error) {
 	return BotCowork(b).Self(ctx, bot)
@@ -62,7 +75,7 @@ func (b BotContacts) Self(ctx context.Context, bot string) (string, error) {
 // List implements bottool.Contacts.
 func (b BotContacts) List(ctx context.Context, bot string) (hubtool.ContactList, error) {
 	var out hubtool.ContactList
-	api, a, err := BotTasks(b).as(ctx, bot, contactScope...)
+	api, a, err := b.as(ctx, bot)
 	if err != nil {
 		return out, err
 	}
@@ -80,7 +93,7 @@ func (b BotContacts) List(ctx context.Context, bot string) (hubtool.ContactList,
 // Find implements bottool.Contacts.
 func (b BotContacts) Find(ctx context.Context, bot string, s hubtool.ContactSearch) (hubtool.ContactsFound, error) {
 	var out hubtool.ContactsFound
-	api, a, err := BotTasks(b).as(ctx, bot, contactScope...)
+	api, a, err := b.as(ctx, bot)
 	if err != nil {
 		return out, err
 	}

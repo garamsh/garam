@@ -2,6 +2,7 @@ package hubtool
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -46,3 +47,20 @@ func AddresseeOf(self string, m Message) (Addressee, error) {
 	}
 	return to, nil
 }
+
+// CheckAnswer answers why m, an answer to mail writer wrote, is not sent: it names someone else, and an answer
+// goes to the writer whomever it names. writer is a GRN, or the identifier one ends in.
+func CheckAnswer(writer string, m Message) error {
+	to := m.To
+	if org, seat, ok := strings.Cut(to, "/iam/seat/"); ok {
+		to = org + "/iam/bot/reg-" + seat
+	}
+	if to == writer || !strings.HasPrefix(writer, "grn:") && strings.HasSuffix(to, "/"+writer) {
+		return nil
+	}
+	return fmt.Errorf("%s did not write mail %q, %s did, so nothing was sent: answer the one who wrote it, or leave replyTo out", m.To, m.ReplyTo, writer)
+}
+
+// ErrNoWriter is an answer to mail whose writer is not known here.
+var ErrNoWriter = errors.New("it is not known here who wrote the mail replyTo names, so nothing was sent: " +
+	"take the id from " + ListInbox + ", or write without replyTo")

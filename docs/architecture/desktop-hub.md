@@ -724,7 +724,8 @@ once the registered bot's record carries the value (#2779;
   bot's mail to its organization, but in the owner's own chat, where the
   owner asked for it. It is not held for the owner's approval, as mail
   between personal bots is. An answer to mail that came to this PC goes
-  back the way the mail came.
+  back the way the mail came, to who wrote it; one that names someone
+  else goes to nobody.
 - **Decided, not built: a personal bot does a task its owner is the
   assignee of** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
   The owner's pick starts a chat of garam's fixed words and the task's

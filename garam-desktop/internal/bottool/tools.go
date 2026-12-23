@@ -98,10 +98,30 @@ func (s *service) unallowed(ctx context.Context, c Call) (Answer, bool) {
 		slog.WarnContext(ctx, "the automation's allow list was not read", "bot", c.Bot, "task", c.Task, "error", err)
 		return failed("This task's automation could not be read, so " + c.Name + " is not allowed."), true
 	}
+	if !allowed && c.Name == hubtool.ListContacts {
+		allowed = s.allowedOfBefore(ctx, c)
+	}
 	if !allowed {
 		return failed(c.Name + " is not on the allow list of the automation that gave this task."), true
 	}
 	return Answer{}, false
+}
+
+// listParticipants is what ListContacts was named before ADR-0396, as
+// an automation's allow list may still name it.
+const listParticipants = "list_participants"
+
+// allowedOfBefore says whether the automation that gave c's task allows
+// ListContacts by its old name. A registered bot was never served that
+// one, which read nothing of its organization, so its automation does
+// not.
+func (s *service) allowedOfBefore(ctx context.Context, c Call) bool {
+	limited, err := s.isRestricted(ctx, c.Bot)
+	if err != nil || limited {
+		return false
+	}
+	allowed, err := s.automations.Permits(ctx, c.Task, listParticipants)
+	return err == nil && allowed
 }
 
 // boardTools is the tools over the organization's products, the

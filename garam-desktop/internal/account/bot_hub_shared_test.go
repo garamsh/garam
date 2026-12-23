@@ -37,6 +37,7 @@ func TestBotHub_WorksInTheCoworkAsTheClustersDo(t *testing.T) {
 	hubtooltest.Run(t, func(t *testing.T, garam http.Handler) hubtooltest.Subject {
 		do, taken := toolsOver(t, garam)
 		return hubtooltest.Subject{
+			RefuseScopes: func() { taken.issuer.RefusesScope = func([]string) bool { return true } },
 			Call: func(tool, arguments string) (string, error) {
 				a := do(tool, arguments)
 				if a.Failed {

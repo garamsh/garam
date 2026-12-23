@@ -132,6 +132,10 @@ func (p personalContacts) all(ctx context.Context) ([]hubtool.Contact, error) {
 		switch {
 		case one.ID == p.bot:
 			continue
+		// Another person stands for an organization, whose mail its
+		// registered bots alone answer.
+		case one.Kind != participant.KindBot && one.ID != participant.OwnerID:
+			continue
 		case one.Kind == participant.KindBot:
 			registered, err := p.service.isRestricted(ctx, one.ID)
 			if err != nil {

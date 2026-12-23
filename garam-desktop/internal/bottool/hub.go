@@ -77,6 +77,9 @@ func (m messagesAs) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, 
 		if err != nil {
 			return hubtool.Sent{}, err
 		}
+		if err := m.checkAnswer(ctx, to, d); err != nil {
+			return hubtool.Sent{}, err
+		}
 		d.To = to
 	}
 	kind := message.KindMail
@@ -94,6 +97,29 @@ func (m messagesAs) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, 
 		out.Note = "held for the owner's approval: it goes when the owner approves it, and not if they refuse it"
 	}
 	return out, nil
+}
+
+// checkAnswer answers why d, an answer to mail of the bot's
+// organization, is not sent: it names someone else than who wrote it,
+// or it answers mail that channel did not bring.
+func (m messagesAs) checkAnswer(ctx context.Context, channel string, d hubtool.Message) error {
+	all, err := m.service.messages.Inbox(ctx, m.call.Bot)
+	if err != nil {
+		return err
+	}
+	for _, one := range all {
+		if one.ID != d.ReplyTo {
+			continue
+		}
+		// The registered bots' carrier writes who wrote it on the first
+		// line.
+		writer, _, ok := strings.Cut(one.Body, ":\n")
+		if one.Sender != channel || !ok {
+			writer = one.Sender
+		}
+		return hubtool.CheckAnswer(writer, d)
+	}
+	return hubtool.ErrNoWriter
 }
 
 // Inbox implements hubtool.Messages.

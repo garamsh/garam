@@ -18,6 +18,12 @@ const (
 	maxWordingRunes = 200
 )
 
+// The bounds of what others wrote, in characters: a name, and an introduction.
+const (
+	nameRunes  = 100
+	aboutRunes = 200
+)
+
 // Nobody is what a bot is told of a search that found none.
 const Nobody = "Nobody you can see matches. Try other words, or " + ListContacts + "."
 
@@ -139,29 +145,31 @@ type (
 	}
 )
 
-// quotedLine is text others wrote as one quoted line, without the characters that are not seen and those that
-// turn the direction of what follows. Empty stays empty.
-func quotedLine(text string) string {
+// quotedLine is the first most characters of text others wrote as one quoted line, without those nobody sees and
+// those that change how the text around them is drawn: what garam refuses in a name (garam-server's naming
+// package), and the variation selectors. Empty stays empty.
+func quotedLine(text string, most int) string {
 	seen := strings.Map(func(r rune) rune {
 		switch {
-		case unicode.IsControl(r), r == '\u2028', r == '\u2029':
+		case unicode.IsControl(r), unicode.In(r, unicode.Zl, unicode.Zp):
 			return ' '
-		// A zero-width joiner holds an emoji together.
-		case unicode.Is(unicode.Cf, r) && r != '\u200d':
+		case unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector),
+			unicode.Is(unicode.Cf, r) && !unicode.Is(unicode.Prepended_Concatenation_Mark, r):
 			return -1
 		}
 		return r
 	}, text)
-	if seen = strings.Join(strings.Fields(seen), " "); seen == "" {
+	line := []rune(strings.Join(strings.Fields(seen), " "))
+	if len(line) == 0 {
 		return ""
 	}
-	return tasktool.Quote(seen)
+	return tasktool.Quote(strings.TrimSpace(string(line[:min(len(line), most)])))
 }
 
 func quotedLines(all []string) []string {
 	out := make([]string, 0, len(all))
 	for _, one := range all {
-		out = append(out, quotedLine(one))
+		out = append(out, quotedLine(one, nameRunes))
 	}
 	return out
 }
@@ -170,12 +178,12 @@ func nameOf(n *ContactName) *nameFact {
 	if n == nil {
 		return nil
 	}
-	return &nameFact{ID: n.ID, Name: quotedLine(n.Name)}
+	return &nameFact{ID: n.ID, Name: quotedLine(n.Name, nameRunes)}
 }
 
 func contactOf(c Contact) contactFact {
 	out := contactFact{
-		ID: c.ID, Name: quotedLine(c.Name), Kind: c.Kind, About: quotedLine(c.About), Path: quotedLines(c.Path),
+		ID: c.ID, Name: quotedLine(c.Name, nameRunes), Kind: c.Kind, About: quotedLine(c.About, aboutRunes), Path: quotedLines(c.Path),
 		AnswersFor: nameOf(c.AnswersFor), FilledBy: nameOf(c.FilledBy), Vacant: c.Vacant, SendBy: []string{},
 		Presence: c.Presence, Match: c.Match, Alike: c.Alike,
 	}
@@ -183,7 +191,7 @@ func contactOf(c Contact) contactFact {
 		out.AboutBy = c.AboutBy
 	}
 	for _, t := range c.Teams {
-		out.Teams = append(out.Teams, teamFact{ID: t.ID, Name: quotedLine(t.Name), Path: quotedLines(t.Path)})
+		out.Teams = append(out.Teams, teamFact{ID: t.ID, Name: quotedLine(t.Name, nameRunes), Path: quotedLines(t.Path)})
 	}
 	if slices.Contains(c.Accepts, KindMail) {
 		out.SendBy = append(out.SendBy, SendMail)

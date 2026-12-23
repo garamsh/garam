@@ -88,7 +88,7 @@ func IsComment(name string) bool { return in(commentTools, name) }
 var sendSchema = json.RawMessage(`{"type":"object","properties":{` +
 	`"to":{"type":"string","description":"The id of whom it goes to: one a message, a page or a task gave you, or one of ` + ListContacts + ` or ` + FindContacts + `"},` +
 	`"text":{"type":"string","description":"What to say"},` +
-	`"replyTo":{"type":"string","description":"The id of the message this answers, if it answers one"}},` +
+	`"replyTo":{"type":"string","description":"The id of the message this answers, if it answers one. It goes to who wrote that one, so to names them"}},` +
 	`"required":["to","text"],"additionalProperties":false}`)
 
 var messageTools = []Tool{

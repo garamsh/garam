@@ -72,14 +72,53 @@ type Config struct {
 	Log    *slog.Logger
 }
 
-// Service is the toolproxy.Sink of the tools. The limit it holds a bot to is kept in memory, so a
-// restart of the connector starts each bot's hour again.
+// Service is the toolproxy.Sink of the tools. The limit it holds a bot to and who wrote the mail it was
+// shown are kept in memory, so a restart of the connector starts each bot's hour again, and a bot then answers
+// only mail it has not taken.
 type Service struct {
 	cfg Config
 	key *signingKey
 
 	mu    sync.Mutex
 	given map[string][]time.Time
+	shown map[string]writers
+}
+
+// maxWriters is how many mails' writers are kept for a bot, the last shown.
+const maxWriters = 1000
+
+// writers is who wrote each mail a bot was shown, by its id, and the ids in the order they were first shown.
+type writers struct {
+	of  map[string]string
+	ids []string
+}
+
+// wrote keeps who wrote each mail of listed, which bot was shown.
+func (s *Service) wrote(bot string, listed []mail) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kept := s.shown[bot]
+	if kept.of == nil {
+		kept.of = map[string]string{}
+	}
+	for _, one := range listed {
+		if _, ok := kept.of[one.ID]; !ok {
+			kept.ids = append(kept.ids, one.ID)
+		}
+		kept.of[one.ID] = one.Person
+	}
+	for len(kept.ids) > maxWriters {
+		delete(kept.of, kept.ids[0])
+		kept.ids = kept.ids[1:]
+	}
+	s.shown[bot] = kept
+}
+
+// writer is who wrote the mail id that bot was shown, empty where that is not kept.
+func (s *Service) writer(bot, id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.shown[bot].of[id]
 }
 
 // NewService returns the Service under cfg, with a key made now.
@@ -104,7 +143,7 @@ func NewService(cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{cfg: cfg, key: key, given: map[string][]time.Time{}}, nil
+	return &Service{cfg: cfg, key: key, given: map[string][]time.Time{}, shown: map[string]writers{}}, nil
 }
 
 // errTooMany is a bot that reached its hour's limit.

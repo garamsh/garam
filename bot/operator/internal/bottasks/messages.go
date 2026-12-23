@@ -3,7 +3,6 @@ package bottasks
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -79,6 +78,15 @@ func (m messages) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, er
 	if err != nil {
 		return hubtool.Sent{}, err
 	}
+	if d.Kind == hubtool.KindMail && d.ReplyTo != "" {
+		writer, err := m.writer(ctx, d.ReplyTo)
+		if err != nil {
+			return hubtool.Sent{}, err
+		}
+		if err := hubtool.CheckAnswer(writer, d); err != nil {
+			return hubtool.Sent{}, err
+		}
+	}
 	if err := m.as.service.reach(m.as.grn); err != nil {
 		return hubtool.Sent{}, err
 	}
@@ -86,18 +94,22 @@ func (m messages) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, er
 	if err := m.as.send(ctx, c, &made); err != nil {
 		return hubtool.Sent{}, err
 	}
-	out := hubtool.Sent{ID: made.ID, State: hubtool.StateSent}
-	// An answer goes to whoever wrote the mail, whom the call may have named wrongly.
-	if d.Kind == hubtool.KindMail && d.ReplyTo != "" {
-		to := made.Bot
-		if to == m.as.grn {
-			to = made.Person
-		}
-		if to != d.To {
-			out.Note = fmt.Sprintf("it went to %s, who wrote the mail it answers", to)
-		}
+	return hubtool.Sent{ID: made.ID, State: hubtool.StateSent}, nil
+}
+
+// writer is who wrote the mail id. garam lists mail until it is taken and tells of it no more, so whose the
+// bot was shown is kept.
+func (m messages) writer(ctx context.Context, id string) (string, error) {
+	if who := m.as.service.writer(m.as.grn, id); who != "" {
+		return who, nil
 	}
-	return out, nil
+	if _, err := m.Inbox(ctx); err != nil {
+		return "", err
+	}
+	if who := m.as.service.writer(m.as.grn, id); who != "" {
+		return who, nil
+	}
+	return "", hubtool.ErrNoWriter
 }
 
 // Inbox implements hubtool.Messages: the mail the bot has not read, which is what garam lists.
@@ -113,6 +125,7 @@ func (m messages) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 		return nil, err
 	}
 	out := make([]hubtool.Mail, 0, len(listed.Mail))
+	m.as.service.wrote(m.as.grn, listed.Mail)
 	for _, one := range listed.Mail {
 		out = append(out, hubtool.Mail{
 			ID: one.ID, From: one.Person, ReplyTo: one.InReplyTo, Standing: one.Standing, SentAt: one.CreatedAt, Body: one.Body,

@@ -39,6 +39,9 @@ const pageSize = "pageSize"
 const maxAnswerBytes = 8 << 20
 
 var (
+	errTokenRefused = errors.New("garam refused this bot a token for that, so nothing was done")
+	// errScope is errTokenRefused where garam knows no such action to give a bot a token for.
+	errScope      = fmt.Errorf("%w", errTokenRefused)
 	errNotReached = errors.New("garam could not be reached, so nothing was done: try again shortly")
 	// errUnsure is a task's write garam was sent and answered nothing that settles it, and hubtool.ErrUnsure any
 	// other's. It is never sent again here.
@@ -66,7 +69,8 @@ type call struct {
 	// organization's Cowork and hubtool.ErrUnsure.
 	by     string
 	unsure error
-	// absent is what a garam that serves no such route is told as, nil where every garam does.
+	// absent is what a garam that serves no such route is told as, nil where every garam does. One of before the
+	// route refuses its scope first.
 	absent error
 }
 
@@ -87,7 +91,11 @@ func (s *Service) send(ctx context.Context, bot string, held tokens, c call, out
 	token, ok := held[of]
 	if !ok {
 		var err error
-		if token, err = s.token(ctx, bot, c.scope); err != nil {
+		token, err = s.token(ctx, bot, c.scope)
+		switch {
+		case errors.Is(err, errScope) && c.absent != nil:
+			return c.absent
+		case err != nil:
 			return err
 		}
 		held[of] = token
@@ -172,8 +180,10 @@ func (s *Service) token(ctx context.Context, bot string, scope []string) (string
 	delegated, err := s.cfg.Delegation.Exchange(ctx, bot, s.key.public, s.key.thumbprint, s.cfg.Garam, scope)
 	var failed *machinetoken.DelegationError
 	switch {
+	case errors.As(err, &failed) && failed.Code == "invalid_scope":
+		return "", errScope
 	case errors.As(err, &failed) && failed.Refused():
-		return "", errors.New("garam refused this bot a token for that, so nothing was done")
+		return "", errTokenRefused
 	case err != nil:
 		s.cfg.Log.Warn("a bot's token could not be had for a tool call", "bot", bot, "error", err)
 		return "", errNotReached

@@ -13,13 +13,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/bot/api/hubtool/hubtooltest"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
 // crew is the owner, three bots of theirs and one registered with an
-// organization, guest.
+// organization, guest, with who stands for that organization.
 type crew struct{}
 
 func (crew) List(context.Context) ([]participant.Participant, error) {
@@ -32,6 +33,7 @@ func (crew) List(context.Context) ([]participant.Participant, error) {
 		bot("n00r", "N0or", "Translates documents"),
 		bot("guest", "Guest", "Refunds card payments"),
 		{ID: participant.OwnerID, Kind: participant.KindPerson, Name: "Ada"},
+		{ID: "org:acme", Kind: participant.KindPerson, Name: "acme"},
 	}, nil
 }
 
@@ -67,7 +69,7 @@ func TestContacts_OfAPersonalBotAreTheOwnerAndTheirOtherBots(t *testing.T) {
 	s := bottool.NewService(kept, crew{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil, onlyGuest)
 
 	list := ask(t, s, "mira", bottool.ListContacts, `{}`)
-	require.Len(t, list.Own, 3, "neither itself nor a registered bot")
+	require.Len(t, list.Own, 3, "neither itself, nor a registered bot, nor who stands for its organization")
 	noor, owner, look := list.Own[0], list.Own[1], list.Own[2]
 	assert.Equal(t, participant.OwnerID, owner.ID)
 	assert.Equal(t, []string{bottool.SendMail, bottool.SendChat}, owner.SendBy)
@@ -149,7 +151,10 @@ type desk struct {
 	held, owners bool
 	reached      []string
 	drafts       []message.Draft
+	inbox        []message.Mail
 }
+
+func (d *desk) Inbox(context.Context, string) ([]message.Mail, error) { return d.inbox, nil }
 
 func (d *desk) OwnersChat(context.Context, string, string) (bool, error) { return d.owners, nil }
 
@@ -163,20 +168,54 @@ func (d *desk) Send(_ context.Context, m message.Draft) (message.Message, error)
 	return message.Message{ID: "l1", State: message.StateSent}, nil
 }
 
-func TestContacts_ARegisteredBotWritesToOneByGaram(t *testing.T) {
-	over := func(d *desk) (*organization, func(name, arguments string) bottool.Answer) {
-		d.messages = &messages{}
-		o := &organization{}
-		s := bottool.NewService(d, crew{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil, onlyGuest,
-			bottool.WithContacts(o), bottool.WithChannels(func(context.Context, string) (string, error) { return "org:acme", nil }))
-		return o, func(name, arguments string) bottool.Answer {
-			return s.Call(t.Context(), bottool.Call{Bot: "guest", Task: "t1", Name: name, Arguments: json.RawMessage(arguments)})
-		}
+// overDesk is guest's calls over d and the organization they reach.
+func overDesk(t *testing.T, d *desk) (*organization, func(name, arguments string) bottool.Answer) {
+	d.messages = &messages{}
+	o := &organization{}
+	s := bottool.NewService(d, crew{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil, onlyGuest,
+		bottool.WithContacts(o), bottool.WithChannels(func(context.Context, string) (string, error) { return "org:acme", nil }))
+	return o, func(name, arguments string) bottool.Answer {
+		return s.Call(t.Context(), bottool.Call{Bot: "guest", Task: "t1", Name: name, Arguments: json.RawMessage(arguments)})
 	}
+}
+
+// brought is mail id as the carrier keeps it, from the writer named by
+// the identifier garam's GRN ends in.
+func brought(id, writer string) message.Mail {
+	return message.Mail{Message: message.Message{
+		ID: id, Sender: "org:acme", Recipient: "guest", Body: writer[strings.LastIndex(writer, "/")+1:] + ":\nNow?",
+	}}
+}
+
+func TestContacts_AnAnswerGoesToWhoWroteTheMail(t *testing.T) {
+	hubtooltest.RunAnswers(t, func(t *testing.T, id, writer string) hubtooltest.Mailed {
+		d := &desk{inbox: []message.Mail{brought(id, writer)}}
+		_, do := overDesk(t, d)
+		return hubtooltest.Mailed{
+			Call: func(tool, arguments string) (string, error) {
+				a := do(tool, arguments)
+				if a.Failed {
+					return "", errors.New(a.Text)
+				}
+				return a.Text, nil
+			},
+			Answers: func() int { return len(d.drafts) },
+		}
+	})
+
+	// The owner's words are no mail of the organization's, whoever they
+	// name on their first line.
+	d := &desk{inbox: []message.Mail{{Message: message.Message{ID: "m1", Sender: participant.OwnerID, Body: "kim:\nhi"}}}}
+	_, do := overDesk(t, d)
+	assert.True(t, do(bottool.SendMail, `{"to":"grn:root/iam/user/kim","text":"yes","replyTo":"m1"}`).Failed)
+	assert.Empty(t, d.drafts)
+}
+
+func TestContacts_ARegisteredBotWritesToOneByGaram(t *testing.T) {
 	const seat = `{"to":"grn:acme/iam/seat/2e","text":"hi"}`
 
-	allowed := &desk{}
-	o, do := over(allowed)
+	allowed := &desk{inbox: []message.Mail{brought("m1", "grn:root/iam/user/kim")}}
+	o, do := overDesk(t, allowed)
 	list := do(bottool.ListContacts, `{}`)
 	assert.Contains(t, list.Text, "grn:acme/iam/bot/refund")
 	assert.NotContains(t, list.Text, "Noor", "none of the owner's bots")
@@ -198,7 +237,7 @@ func TestContacts_ARegisteredBotWritesToOneByGaram(t *testing.T) {
 	assert.Equal(t, "m1", allowed.drafts[0].RepliedTo)
 
 	held := &desk{held: true}
-	o, do = over(held)
+	o, do = overDesk(t, held)
 	refused := do(bottool.SendMail, seat)
 	assert.True(t, refused.Failed)
 	assert.Contains(t, refused.Text, "your owner has not allowed you")

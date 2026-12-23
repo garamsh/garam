@@ -118,7 +118,7 @@ export function InboxListRow({
       )}
       {actions.length > 0 && (
         // Over the row's time, and out of the way until the row is
-        // pointed at or holds the focus. A finger has no hover: it
+        // pointed at or reached by keyboard. A finger has no hover: it
         // holds the row instead.
         <div className="pointer-events-none absolute top-1 right-1.5 flex items-center gap-0.5 rounded-md bg-popover p-0.5 opacity-0 shadow-sm group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-has-focus-visible/row:pointer-events-auto group-has-focus-visible/row:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100 touch:group-hover/row:pointer-events-none touch:group-hover/row:opacity-0">
           {actions

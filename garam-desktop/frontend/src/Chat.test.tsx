@@ -9,6 +9,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { forgetHeld, HeldFor } from "@garam/design/hooks/use-held";
 import { afterEach, expect, test, vi } from "vitest";
 
 import {
@@ -44,6 +45,7 @@ import { stubRegisteredBots } from "./stubRegisteredBots";
 
 afterEach(() => {
   cleanup();
+  forgetHeld();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(Element.prototype, "scrollIntoView");
@@ -732,7 +734,7 @@ test("lists only the bots the owner runs, and no person", async () => {
 });
 
 test("keeps a draft per conversation and follows the bot chosen", async () => {
-  render(
+  const chat = (
     <Chat
       finding={false}
       setFinding={() => {}}
@@ -749,8 +751,12 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
           daemonOlder: false,
         }),
       })}
-    />,
+    />
   );
+  const signedIn = (shown: boolean) => (
+    <HeldFor account="sam">{shown && chat}</HeldFor>
+  );
+  const view = render(signedIn(true));
   fireEvent.change(await screen.findByLabelText("Message to Ada"), {
     target: { value: "For Ada" },
   });
@@ -770,6 +776,14 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: /^Ada/ }));
 
+  expect(
+    (await screen.findByLabelText<HTMLTextAreaElement>("Message to Ada")).value,
+  ).toBe("For Ada");
+
+  // Left for another screen and come back to.
+  view.rerender(signedIn(false));
+  view.rerender(signedIn(true));
+  fireEvent.click(await screen.findByRole("button", { name: /^Ada/ }));
   expect(
     (await screen.findByLabelText<HTMLTextAreaElement>("Message to Ada")).value,
   ).toBe("For Ada");

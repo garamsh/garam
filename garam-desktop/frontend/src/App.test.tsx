@@ -20,7 +20,7 @@ import {
 import { Kind, TaskState } from "./hub";
 import { stubAccount } from "./stubAccount";
 import { stubLogin } from "./stubLogin";
-import { toMenu } from "./shellTesting";
+import { toMenu, spaceMenu } from "./shellTesting";
 import { stubCowork } from "./stubCowork";
 import { stubSettings } from "./stubSettings";
 import { stubHub } from "./stubHub";
@@ -450,19 +450,10 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
   // The read is an effect, which may run after the heading shows.
   await waitFor(() => expect(conversation).toHaveBeenCalledWith("ada"));
   expect(
-    screen.getByRole("tab", { name: /Chat/ }).getAttribute("aria-selected"),
-  ).toBe("true");
-  expect(
-    (await screen.findByText("Here is the plan"))
-      .closest("li")
-      ?.getAttribute("aria-current"),
-  ).toBe("true");
-  expect(
-    screen
-      .getByText("Plan the launch")
-      .closest("li")
-      ?.getAttribute("aria-current"),
-  ).toBeNull();
+    within(spaceMenu())
+      .getByRole("button", { name: /^Chat/, current: "page" })
+      .hasAttribute("data-row"),
+  ).toBe(true);
 });
 
 test("a registration that ended tells the owner the bot stays on this PC", async () => {

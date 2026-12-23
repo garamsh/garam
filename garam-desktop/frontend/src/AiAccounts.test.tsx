@@ -20,6 +20,7 @@ import {
 import type { ShownAccount } from "./signIns";
 import { AccountsProvider, SignInNeeded } from "./SignIns";
 import { stubCore } from "./stubCore";
+import { Transcript } from "./Transcript";
 
 beforeEach(() => {
   localStorage.clear();
@@ -283,20 +284,34 @@ test("says the owner alone signs in where the daemon refuses this person", async
   expect(screen.getByText(/Only this PC's owner/)).toBeDefined();
 });
 
-test("shows the records that were not moved only where there are some", async () => {
+test("opens the folders of the records that were not moved", async () => {
+  const openLeftRecords = vi.fn(async () => {});
   await show(
     core([account()], {
       leftRecords: async (harness: string) =>
         harness === "claude-code"
           ? [{ folder: "/home/sam/.claude", unknown: 2 }]
           : [],
+      openLeftRecords,
     }),
   );
 
-  await click("Some records could not be moved");
+  await click("Open the records that could not be moved");
 
-  expect(screen.getByText("/home/sam/.claude")).toBeDefined();
-  expect(screen.getByText("Records of no one bot: 2")).toBeDefined();
+  expect(openLeftRecords).toHaveBeenCalledWith("claude-code");
+  expect(openLeftRecords).toHaveBeenCalledTimes(1);
+  // The screen writes no folder's path.
+  expect(screen.queryByText(/\/home\/sam/)).toBeNull();
+});
+
+test("offers no records where none stayed behind", async () => {
+  await show(core([account()]));
+
+  expect(
+    screen.queryByRole("button", {
+      name: "Open the records that could not be moved",
+    }),
+  ).toBeNull();
 });
 
 test("a chat asks for the sign-in its bot waits for, and no other", async () => {
@@ -320,4 +335,292 @@ test("a chat asks for the sign-in its bot waits for, and no other", async () => 
   cleanup();
   await show(core([{ ...waiting, signIn: "mayBeNeeded" }]), "jin");
   expect(screen.queryByText("Claude needs a sign-in")).toBeNull();
+});
+
+const busy: LoginAnswer = { state: LoginState.LoginBusy, detail: "" };
+
+test("cancelling a running sign-in tells the daemon and closes the step, by button or Escape", async () => {
+  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
+  await show(
+    core([account()], {
+      startAccountLogin: async () => pasting,
+      cancelAccountLogin,
+    }),
+  );
+
+  await click("Add an account");
+  await click("Cancel");
+  expect(cancelAccountLogin).toHaveBeenCalledTimes(1);
+  expect(screen.queryByLabelText("Paste the code")).toBeNull();
+
+  await click("Add an account");
+  fireEvent.keyDown(screen.getByLabelText("Paste the code"), { key: "Escape" });
+  await act(async () => {});
+  expect(cancelAccountLogin).toHaveBeenCalledTimes(2);
+  expect(screen.queryByLabelText("Paste the code")).toBeNull();
+});
+
+test("a sign-in cancelled before it started is cancelled once it has", async () => {
+  let started: (answer: LoginAnswer) => void = () => {};
+  const openLink = vi.fn();
+  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
+  await show(
+    core([account()], {
+      openLink,
+      cancelAccountLogin,
+      startAccountLogin: () =>
+        new Promise<LoginAnswer>((resolve) => (started = resolve)),
+    }),
+  );
+
+  await click("Add an account");
+  await click("Cancel");
+  await act(async () => started(pasting));
+
+  expect(cancelAccountLogin).toHaveBeenCalledTimes(1);
+  expect(openLink).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText("Paste the code")).toBeNull();
+});
+
+test("a sign-in this page does not hold is ended for the one asked for", async () => {
+  const startAccountLogin = vi
+    .fn(async () => pasting)
+    .mockResolvedValueOnce(busy);
+  const cancelAccountLogin = vi.fn(async () => session("cancelled"));
+  await show(core([account()], { startAccountLogin, cancelAccountLogin }));
+
+  await click("Add an account");
+
+  expect(cancelAccountLogin).toHaveBeenCalledTimes(1);
+  expect(startAccountLogin).toHaveBeenCalledTimes(2);
+  expect(screen.getByLabelText("Paste the code")).toBeDefined();
+});
+
+test("a code that did not get through is said, and kept", async () => {
+  await show(
+    core([account()], {
+      startAccountLogin: async () => pasting,
+      answerAccountLogin: async () => {
+        throw new Error("reset");
+      },
+    }),
+  );
+
+  await click("Add an account");
+  fireEvent.paste(screen.getByLabelText("Paste the code"), {
+    clipboardData: { getData: () => "abc" },
+  });
+  await act(async () => {});
+
+  expect(screen.getByRole("alert").textContent).toBe(
+    "The code did not get through. Send it again.",
+  );
+  const field = screen.getByLabelText("Paste the code") as HTMLInputElement;
+  expect(field.value).toBe("abc");
+});
+
+test("after a wrong code the browser's button stands out, once the new address is there", async () => {
+  let renewed: (answer: LoginAnswer) => void = () => {};
+  const startAccountLogin = vi
+    .fn(() => new Promise<LoginAnswer>((resolve) => (renewed = resolve)))
+    .mockResolvedValueOnce(pasting);
+  await show(
+    core([account()], {
+      startAccountLogin,
+      answerAccountLogin: async () => session("failed"),
+    }),
+  );
+
+  await click("Add an account");
+  fireEvent.paste(screen.getByLabelText("Paste the code"), {
+    clipboardData: { getData: () => "abc" },
+  });
+  await act(async () => {});
+  const open = () =>
+    screen.getByRole("button", {
+      name: "Open the browser again",
+    }) as HTMLButtonElement;
+  expect(open().disabled).toBe(true);
+  expect(open().dataset.variant).toBe("default");
+
+  await act(async () => renewed(pasting));
+  expect(open().disabled).toBe(false);
+});
+
+test("the code field keeps its own menu, and only the handle drags", async () => {
+  await show(
+    core([account(), second], {
+      startAccountLogin: async () => pasting,
+      accountSwitching: { auto: async () => true, setAuto: vi.fn() },
+    }),
+  );
+  await openMenu("team@example.com");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Sign in again" }));
+  await act(async () => {});
+
+  const field = screen.getByLabelText("Paste the code");
+  // Not prevented, so the field's own menu opens.
+  expect(fireEvent.contextMenu(field)).toBe(true);
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(field.closest("[draggable=true]")).toBeNull();
+  const handle = screen.getByRole("button", { name: "Move team@example.com" });
+  expect(handle.getAttribute("draggable")).toBe("true");
+});
+
+test("a message keeps its state unless the sign-in line is shown", () => {
+  const entries = [
+    {
+      id: "1",
+      sender: "me",
+      recipient: "jin",
+      body: "hi",
+      task: "pending",
+      reason: "signInNeeded",
+    } as never,
+  ];
+  const marks = new Map([["1", "queued" as const]]);
+  const draw = (signInWaiting: boolean) =>
+    render(
+      <Transcript
+        entries={entries}
+        left="jin"
+        names={(id) => id}
+        marks={marks}
+        signInWaiting={signInWaiting}
+      />,
+    );
+
+  draw(false);
+  expect(screen.getByText("No answer yet.")).toBeDefined();
+  cleanup();
+  draw(true);
+  expect(screen.queryByText("No answer yet.")).toBeNull();
+});
+
+test("an engine that could not be read keeps its card, and can be tried again", async () => {
+  let broken = true;
+  await show(
+    core([], {
+      listAccounts: async (harness: string) => {
+        if (harness === "claude-code") return read([account()]);
+        if (harness === "codex" && broken) throw new Error("500");
+        return harness === "codex" ? read([second]) : none;
+      },
+    }),
+  );
+
+  const card = screen.getByRole("region", { name: "Codex" });
+  expect(within(card).getByRole("alert").textContent).toContain(
+    "Could not load the accounts",
+  );
+  expect(screen.queryByText("Could not change it. Try again.")).toBeNull();
+
+  broken = false;
+  await click("Try again");
+  expect(screen.getByText("team@example.com")).toBeDefined();
+});
+
+test("a change that failed stays said over the next read", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const listAccounts = vi.fn(async (harness: string) =>
+    harness === "claude-code" ? read([account(), second]) : none,
+  );
+  await show(
+    core([], {
+      listAccounts,
+      removeAccount: async () => {
+        throw new Error("500");
+      },
+    }),
+  );
+
+  await openMenu("team@example.com");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Disconnect" }));
+  await act(async () => {});
+  await click("Disconnect");
+  const before = listAccounts.mock.calls.length;
+  await act(() => vi.advanceTimersByTimeAsync(10_100));
+
+  expect(listAccounts.mock.calls.length).toBeGreaterThan(before);
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Could not change it. Try again.",
+  );
+});
+
+test("an older daemon keeps the PC's Claude login", async () => {
+  await show(
+    core([], {
+      listAccounts: async () => ({
+        state: AccountsState.AccountsDaemonOlder,
+        accounts: [],
+        detail: "",
+      }),
+      login: async () => ({
+        state: LoginState.LoginRead,
+        login: { harness: "claude-code", state: "missing" },
+        detail: "",
+      }),
+    }),
+  );
+
+  expect(
+    screen.getByRole("button", { name: "Sign in to Claude" }),
+  ).toBeDefined();
+});
+
+test("offers up and down where no switch exists, one order at a time", async () => {
+  const orderAccounts = vi.fn(() => new Promise<AccountsAnswer>(() => {}));
+  await show(core([account(), second], { orderAccounts }));
+
+  expect(screen.queryByRole("button", { name: /^Move / })).toBeNull();
+  await openMenu("sam@example.com");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
+  await act(async () => {});
+  expect(orderAccounts).toHaveBeenCalledWith("claude-code", ["b", "default"]);
+
+  await openMenu("sam@example.com");
+  expect(
+    screen
+      .getByRole("menuitem", { name: "Move down" })
+      .getAttribute("aria-disabled"),
+  ).toBe("true");
+});
+
+test("offers no order while the switch is off", async () => {
+  await show(
+    core([account(), second], {
+      accountSwitching: { auto: async () => false, setAuto: vi.fn() },
+    }),
+  );
+
+  await openMenu("sam@example.com");
+  expect(screen.queryByRole("menuitem", { name: "Move down" })).toBeNull();
+});
+
+test("names each meter by its account", async () => {
+  const usage = [
+    { window: "week" as const, percent: 1, asOf: new Date().toISOString() },
+  ];
+  await show(core([account({ usage })]));
+
+  expect(
+    screen.getByRole("meter", { name: "sam@example.com Week" }),
+  ).toBeDefined();
+});
+
+test("shows no Claude account or sign-in on a PC without Claude Code", async () => {
+  await show(
+    core([account({ state: "missing" })], {
+      login: async () => ({
+        state: LoginState.LoginRead,
+        login: { harness: "claude-code", state: "notInstalled" },
+        detail: "",
+      }),
+    }),
+  );
+
+  expect(screen.queryByText("sam@example.com")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add an account" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Check again" })).toBeDefined();
 });

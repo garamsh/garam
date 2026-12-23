@@ -55,6 +55,8 @@ export function ClaudeLogin({
   core,
   waiting,
   choose,
+  always,
+  checked,
 }: {
   core: Core;
   // A bot reports it waits for its model (WaitingForGateway).
@@ -62,6 +64,12 @@ export function ClaudeLogin({
   // Given where a bot is being made: told whether the daemon holds no
   // usable login, which the new bot would wait for.
   choose?: (needsSignIn: boolean) => void;
+  // Shown as an account of the person's AI accounts, whatever state it
+  // is in.
+  always?: boolean;
+  // Told once the person had the PC's login read again after an
+  // install, so what else depends on it is read again too.
+  checked?: () => void;
 }) {
   const t = useT();
   const place = useContext(PlaceStateContext);
@@ -164,9 +172,9 @@ export function ClaudeLogin({
   };
   const cancel = () => void act(core.cancelLogin);
 
-  const Frame = choose ? Choice : Step;
+  const Frame = always ? Account : choose ? Choice : Step;
   if (answer === undefined || answer.state !== "read") {
-    if (!waiting && !choose) return null;
+    if (!waiting && !choose && !always) return null;
     const why = answer && UNAVAILABLE[answer.state];
     if (!why && !failure) return null;
     return (
@@ -178,7 +186,8 @@ export function ClaudeLogin({
     );
   }
   const signedIn = login?.state === "loggedIn";
-  if (!choose && signedIn && !running(session) && !ran && !waiting) return null;
+  if (!choose && !always && signedIn && !running(session) && !ran && !waiting)
+    return null;
 
   const signIn = (
     <Button
@@ -187,7 +196,11 @@ export function ClaudeLogin({
       onClick={start}
       disabled={busy}
     >
-      {busy ? t("claude.starting") : t("claude.signIn")}
+      {busy
+        ? t("claude.starting")
+        : always && signedIn
+          ? t("claude.signInAgain")
+          : t("claude.signIn")}
     </Button>
   );
   if (login?.state === "notInstalled") {
@@ -196,7 +209,7 @@ export function ClaudeLogin({
         <ClaudeInstall
           openLink={core.openLink}
           about={t("claude.notInstalled")}
-          onCheck={() => void read()}
+          onCheck={() => void read().then(checked)}
         />
       </Frame>
     );
@@ -288,7 +301,7 @@ export function ClaudeLogin({
           {t("claude.cancel")}
         </Button>
       ) : (
-        !signedIn && signIn
+        (!signedIn || always) && signIn
       )}
       {refusal && (
         <p role="alert" className="text-sm text-danger">
@@ -317,6 +330,19 @@ function Choice({ children }: { children: ReactNode }) {
 }
 
 // The step as an account in Settings: its name and where it stands.
+function Account({ children }: { children: ReactNode }) {
+  const t = useT();
+  return (
+    <section
+      aria-label={t("claude.name")}
+      className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
+    >
+      <h2 className="text-sm font-semibold">{t("claude.name")}</h2>
+      {children}
+    </section>
+  );
+}
+
 function Step({ children }: { children: ReactNode }) {
   const t = useT();
   return (

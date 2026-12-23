@@ -120,7 +120,7 @@ function Page({
       return (
         <section
           aria-label={t("settings.ai")}
-          className="flex flex-col gap-4 pt-2"
+          className="mx-auto flex w-full max-w-190 flex-col gap-4 pt-2"
         >
           <h1 className="screen-title">{t("settings.ai")}</h1>
           <AiAccounts core={core} />

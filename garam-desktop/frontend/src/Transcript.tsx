@@ -14,7 +14,7 @@ import type { Unanswered } from "./unanswered";
 // chat asks for the sign-in itself.
 function awaitsSignIn(entry: Entry, signInWaiting?: boolean) {
   if (entry.task !== "pending" && entry.task !== "given") return false;
-  return entry.reason === "signInNeeded" || !!signInWaiting;
+  return !!signInWaiting;
 }
 
 // The messages of a chat in order: left's on the left under its face

@@ -332,6 +332,9 @@ export const core = {
   // none where the place says none.
   leftRecords: async (harness: string) =>
     await EngineAccountService.LeftRecords(harness),
+  // Opens those folders in the system's file manager.
+  openLeftRecords: async (harness: string) =>
+    await EngineAccountService.OpenLeftRecords(harness),
   // Opens a link in the system's browser, never in the app's window.
   openLink: (url: string) => void Browser.OpenURL(url),
 };

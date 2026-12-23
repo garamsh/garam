@@ -61,8 +61,10 @@ export const needsSignIn = (account: EngineAccount) =>
 export interface EngineAccounts {
   // Absent until the first answer.
   answer?: AccountsAnswer;
-  // Why the latest read or change failed.
+  // Why the latest read failed.
   failure?: unknown;
+  // The latest change did not take. A read does not clear it.
+  changeFailed?: boolean;
 }
 
 // A sign-in under way for one of an engine's accounts.
@@ -75,6 +77,10 @@ export interface SigningIn {
   wrong: boolean;
   // The sign-in did not happen, for a reason that is not a code.
   failed: boolean;
+  // The code did not reach the session.
+  unsent?: boolean;
+  // A wrong code's session is being replaced, so its address is stale.
+  renewing?: boolean;
 }
 
 export interface Accounts {
@@ -83,7 +89,10 @@ export interface Accounts {
   waiting: ReadonlyMap<string, { harness: string; account: string }>;
   signing: Record<string, SigningIn>;
   signIn: (harness: string, account: string) => void;
-  answerCode: (harness: string, code: string) => void;
+  // Answers whether the code reached the session.
+  answerCode: (harness: string, code: string) => Promise<boolean>;
+  // Gives the sign-in up.
+  cancel: (harness: string) => void;
   openAgain: (harness: string) => void;
   // Runs a change that answers the accounts and keeps the answer.
   change: (
@@ -98,7 +107,8 @@ export const AccountsContext = createContext<Accounts>({
   waiting: new Map(),
   signing: {},
   signIn: () => {},
-  answerCode: () => {},
+  answerCode: async () => true,
+  cancel: () => {},
   openAgain: () => {},
   change: async () => {},
   refresh: () => {},

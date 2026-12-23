@@ -36,6 +36,14 @@ export function List(harness: string): $CancellablePromise<$models.AccountsAnswe
 }
 
 /**
+ * OpenLeftRecords opens each folder that records of harness's earlier
+ * runs stayed in. The page names no folder, so it can open these alone.
+ */
+export function OpenLeftRecords(harness: string): $CancellablePromise<void> {
+    return $Call.ByID(1941575653, harness);
+}
+
+/**
  * Order sets the order of harness's accounts.
  */
 export function Order(harness: string, order: string[] | null): $CancellablePromise<$models.AccountsAnswer> {

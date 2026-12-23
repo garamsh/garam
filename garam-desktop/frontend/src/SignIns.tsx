@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import { useT } from "./i18n";
-import type { Core, LoginAnswer } from "./place";
+import type { AccountsAnswer, Core, LoginAnswer } from "./place";
 import { PlaceStateContext } from "./PlaceState";
 import {
   type Accounts,
@@ -60,48 +60,98 @@ export function AccountsProvider({
     setSigning(all);
   }, []);
 
-  const change = useCallback<Accounts["change"]>(
-    (harness, call) =>
+  // Keeps what a read or a change answered, or why it did not. The
+  // screen words a failure; what the daemon said goes to the log.
+  const keep = useCallback(
+    (
+      harness: string,
+      call: () => Promise<AccountsAnswer>,
+      done: (old?: EngineAccounts) => EngineAccounts,
+      broke: (old: EngineAccounts, failure: unknown) => EngineAccounts,
+    ) =>
       call().then(
-        (answer) => setEngines((old) => ({ ...old, [harness]: { answer } })),
+        (answer) =>
+          setEngines((old) => ({
+            ...old,
+            [harness]: { ...done(old[harness]), answer },
+          })),
         (failure: unknown) => {
-          // The screen words it; what the daemon said goes to the log.
           console.error(failure);
           setEngines((old) => ({
             ...old,
-            [harness]: { ...old[harness], failure },
+            [harness]: broke(old[harness] ?? {}, failure),
           }));
         },
       ),
     [],
   );
+  const change = useCallback<Accounts["change"]>(
+    (harness, call) =>
+      keep(
+        harness,
+        call,
+        () => ({}),
+        (old) => ({ ...old, changeFailed: true }),
+      ),
+    [keep],
+  );
   const { listAccounts } = core;
   const refresh = useCallback(() => {
     for (const { harness } of ENGINES) {
-      void change(harness, () => listAccounts(harness));
+      void keep(
+        harness,
+        () => listAccounts(harness),
+        (old) => ({ changeFailed: old?.changeFailed }),
+        (old, failure) => ({ ...old, failure }),
+      );
     }
-  }, [change, listAccounts]);
+  }, [keep, listAccounts]);
   useEffect(() => {
     refresh();
     const every = setInterval(refresh, ACCOUNTS_EVERY);
     return () => clearInterval(every);
   }, [refresh, place]);
 
+  // The latest attempt of each engine, so that the answer of one given
+  // up is not taken back.
+  const attempts = useRef<Record<string, number>>({});
   const start = useCallback(
     (harness: string, account: string, wrong: boolean) => {
+      const attempt = (attempts.current[harness] ?? 0) + 1;
+      attempts.current[harness] = attempt;
+      const given = () => attempts.current[harness] !== attempt;
       const fresh = { account, sent: false, wrong, failed: false };
       const running = latest.current[harness];
-      put(harness, { ...fresh, session: wrong ? running?.session : undefined });
+      put(harness, {
+        ...fresh,
+        session: wrong ? running?.session : undefined,
+        renewing: wrong,
+      });
+      const cancelRunning = () => core.cancelAccountLogin(harness);
+      const begin = () => core.startAccountLogin(harness, account);
       // The daemon runs one sign-in of an engine (LOGIN-4).
-      const freed =
+      const freed: Promise<unknown> =
         !wrong && RUNNING.includes(running?.session?.state ?? "")
-          ? core.cancelAccountLogin(harness).then(() => {})
+          ? cancelRunning()
           : Promise.resolve();
       void freed
-        .then(() => core.startAccountLogin(harness, account))
+        .then(begin)
+        // One this page does not hold, as after it was opened again,
+        // is ended for the one asked for now.
+        .then((answer) =>
+          answer.state === "busy" ? cancelRunning().then(begin) : answer,
+        )
         .then(
           (answer) => {
             const session = answer.login?.session ?? undefined;
+            if (given()) {
+              // Cancelled before it had started. A newer attempt ends
+              // it by itself.
+              if (!latest.current[harness] && session) {
+                void cancelRunning().catch(console.error);
+              }
+              return;
+            }
             put(harness, {
               ...fresh,
               session,
@@ -113,9 +163,20 @@ export function AccountsProvider({
           },
           (error: unknown) => {
             console.error(error);
-            put(harness, { ...fresh, failed: true });
+            if (!given()) put(harness, { ...fresh, failed: true });
           },
         );
+    },
+    [core, put],
+  );
+  const cancel = useCallback(
+    (harness: string) => {
+      const session = latest.current[harness]?.session;
+      attempts.current[harness] = (attempts.current[harness] ?? 0) + 1;
+      put(harness);
+      if (session && RUNNING.includes(session.state)) {
+        void core.cancelAccountLogin(harness).catch(console.error);
+      }
     },
     [core, put],
   );
@@ -176,11 +237,20 @@ export function AccountsProvider({
   const answerCode = useCallback(
     (harness: string, code: string) => {
       const current = latest.current[harness];
-      if (!current?.session || !code) return;
-      put(harness, { ...current, sent: true, wrong: false });
-      void core
-        .answerAccountLogin(harness, current.session.id, code)
-        .then((answer) => take(harness, answer), console.error);
+      if (!current?.session || !code) return Promise.resolve(true);
+      put(harness, { ...current, sent: true, wrong: false, unsent: false });
+      return core.answerAccountLogin(harness, current.session.id, code).then(
+        (answer) => {
+          take(harness, answer);
+          return true;
+        },
+        (error: unknown) => {
+          console.error(error);
+          const now = latest.current[harness];
+          if (now) put(harness, { ...now, sent: false, unsent: true });
+          return false;
+        },
+      );
     },
     [core, put, take],
   );
@@ -211,6 +281,7 @@ export function AccountsProvider({
         signing,
         signIn,
         answerCode,
+        cancel,
         openAgain,
         change,
         refresh,
@@ -225,9 +296,11 @@ export function AccountsProvider({
 export function SignInButton({
   harness,
   account,
+  className,
 }: {
   harness: string;
   account: string;
+  className?: string;
 }) {
   const t = useT();
   const { signing, signIn } = useAccounts();
@@ -235,6 +308,7 @@ export function SignInButton({
   return (
     <Button
       size="sm"
+      className={className}
       disabled={one?.account === account && !one.session && !one.failed}
       onClick={() => signIn(harness, account)}
     >
@@ -255,15 +329,27 @@ export function SignInStep({
   className?: string;
 }) {
   const t = useT();
-  const { signing, answerCode, openAgain } = useAccounts();
+  const { signing, answerCode, openAgain, cancel } = useAccounts();
   const [code, setCode] = useState("");
   const one = signing[harness];
+  const shown = one?.account === account;
+  useEffect(() => {
+    if (!shown) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) cancel(harness);
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [shown, harness, cancel]);
   if (one?.account !== account) return null;
-  const { session, wrong, failed } = one;
+  const { session, wrong, failed, unsent, renewing } = one;
   const send = (value: string) => {
-    // The field forgets the code as it is sent.
+    // The field forgets the code as it is sent, and has it back where
+    // it did not arrive.
     setCode("");
-    answerCode(harness, value.trim());
+    void answerCode(harness, value.trim()).then((arrived) => {
+      if (!arrived) setCode(value.trim());
+    });
   };
   return (
     <div className={className}>
@@ -299,8 +385,9 @@ export function SignInStep({
           )}
           {session.url && (
             <Button
-              variant="ghost"
+              variant={wrong ? "default" : "ghost"}
               size="sm"
+              disabled={renewing}
               onClick={() => openAgain(harness)}
             >
               {t("aiAccounts.openAgain")}
@@ -308,11 +395,27 @@ export function SignInStep({
           )}
         </div>
       )}
-      {(wrong || failed) && (
-        <p role="alert" className="mt-1 text-sm text-destructive">
-          {t(failed ? "aiAccounts.signInFailed" : "aiAccounts.wrongCode")}
-        </p>
-      )}
+      <div className="flex items-center gap-2">
+        {(wrong || failed || unsent) && (
+          <p role="alert" className="text-sm text-destructive">
+            {t(
+              failed
+                ? "aiAccounts.signInFailed"
+                : unsent
+                  ? "aiAccounts.codeNotSent"
+                  : "aiAccounts.wrongCode",
+            )}
+          </p>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ml-auto"
+          onClick={() => cancel(harness)}
+        >
+          {t("aiAccounts.cancel")}
+        </Button>
+      </div>
     </div>
   );
 }

@@ -26,7 +26,7 @@ const korean = (screen: React.ReactNode) => {
   );
 };
 
-test("AI accounts shows an engine the place keeps no accounts of nowhere", async () => {
+test("AI accounts keeps the PC's Claude login where the place keeps no Claude accounts", async () => {
   const core = stubCore({
     listAccounts: async (harness) =>
       harness === "codex"
@@ -48,7 +48,10 @@ test("AI accounts shows an engine the place keeps no accounts of nowhere", async
   await screen.findByText("집");
   expect(screen.getByText("API 키")).toBeTruthy();
   expect(screen.getByRole("region", { name: "Codex" })).toBeTruthy();
-  expect(screen.queryByRole("region", { name: "Claude" })).toBeNull();
+  const claude = await screen.findByRole("region", { name: "Claude" });
+  expect(claude.textContent).toContain("로그인");
+  // No account row and no way to add one.
+  expect(screen.queryByRole("button", { name: "계정 추가" })).toBeNull();
 });
 
 test("Notifications is in Korean", async () => {

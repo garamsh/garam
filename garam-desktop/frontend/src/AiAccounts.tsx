@@ -20,11 +20,12 @@ import { EllipsisIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
 import { useCallback, useContext, useEffect, useState } from "react";
 
 import { ClaudeInstall } from "./ClaudeInstall";
+import { ClaudeLogin } from "./ClaudeLogin";
 import { EngineLogo } from "./EngineLogo";
 import { useFormat, useT } from "./i18n";
 import { codeOf, message } from "./message";
 import type { Word } from "./messages.en";
-import type { Core, LeftRecords } from "./place";
+import type { Core } from "./place";
 import { PlaceStateContext } from "./PlaceState";
 import {
   ACCOUNTS_EVERY,
@@ -44,6 +45,9 @@ const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
 // can sign in; the others take the engine's own command.
 const ADDS = "claude-code";
 const SIGNS_IN = ["claude-code", "codex"];
+
+// The sign-in button of a card or a row, as large as the switch beside it.
+const SIGN_IN = "h-8.5 rounded-row px-4 text-sm font-semibold";
 
 const WINDOWS: Record<UsageLimit["window"], Word> = {
   fiveHour: "aiAccounts.fiveHour",
@@ -100,6 +104,15 @@ export function AiAccounts({ core }: { core: Core }) {
       ? [{ ...engine, accounts: (answer.accounts ?? []) as ShownAccount[] }]
       : [];
   });
+  const state = (harness: string) => engines[harness]?.answer?.state;
+  // An engine whose first read failed keeps its card.
+  const unread = ENGINES.filter(
+    ({ harness }) =>
+      !engines[harness]?.answer && engines[harness]?.failure !== undefined,
+  );
+  // Where the daemon keeps no Claude accounts, the PC's one Claude
+  // login is signed in as before.
+  const alone = state(ADDS) === "daemonOlder" || state(ADDS) === "none";
   // Where no engine was read at all, one line says it for all of them.
   const failure = ENGINES.map((e) => engines[e.harness]?.failure).find(Boolean);
   if (read.length === 0 && failure) {
@@ -127,18 +140,59 @@ export function AiAccounts({ core }: { core: Core }) {
             )}
           />
         )}
-      {read.map((engine) => (
-        <Engine
-          key={engine.harness}
-          core={core}
-          {...engine}
-          command={commands[engine.harness] ?? ""}
-          notInstalled={engine.harness === ADDS && !!login?.notInstalled}
-          onCheck={readLogin}
-        />
-      ))}
+      {alone && (
+        <ClaudeLogin core={core} waiting={false} always checked={readLogin} />
+      )}
+      {ENGINES.map((engine) => {
+        const shown = read.find((one) => one.harness === engine.harness);
+        if (shown) {
+          return (
+            <Engine
+              key={engine.harness}
+              core={core}
+              {...shown}
+              command={commands[engine.harness] ?? ""}
+              notInstalled={engine.harness === ADDS && !!login?.notInstalled}
+              onCheck={readLogin}
+            />
+          );
+        }
+        return unread.includes(engine) ? (
+          <Unread key={engine.harness} {...engine} retry={refresh} />
+        ) : null;
+      })}
       <Records core={core} />
     </div>
+  );
+}
+
+// The card of an engine whose accounts could not be read.
+function Unread({
+  harness,
+  name,
+  retry,
+}: {
+  harness: string;
+  name: string;
+  retry: () => void;
+}) {
+  const t = useT();
+  return (
+    <section
+      aria-label={name}
+      className="flex flex-col rounded-2xl border bg-card"
+    >
+      <div className="flex min-h-15 items-center gap-3 px-5">
+        <EngineLogo harness={harness} />
+        <h2 className="flex-1 text-base font-title">{name}</h2>
+      </div>
+      <div role="alert" className="flex items-center gap-3 px-5 pb-4">
+        <p className="text-sm text-destructive">{t("aiAccounts.loadFailed")}</p>
+        <Button variant="outline" size="sm" onClick={retry}>
+          {t("aiAccounts.retry")}
+        </Button>
+      </div>
+    </section>
   );
 }
 
@@ -175,21 +229,21 @@ function AutoSwitch({
     setAuto(true);
   };
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-sm font-medium">{t("aiAccounts.auto")}</span>
+    <div className="flex min-h-15 items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-2">
+      <span className="text-name font-semibold">{t("aiAccounts.auto")}</span>
       <button
         type="button"
         role="switch"
         aria-checked={auto}
         aria-label={t("aiAccounts.auto")}
-        className="inline-flex h-6 w-10 shrink-0 items-center rounded-full bg-muted-foreground/30 p-0.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-checked:bg-primary aria-checked:justify-end"
+        className="inline-flex h-5.5 w-9.5 shrink-0 items-center rounded-full bg-muted-foreground/30 p-0.75 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-checked:bg-primary aria-checked:justify-end"
         onClick={() => {
           if (auto) setAuto(false);
           else if (asked()) setAuto(true);
           else setAsking(true);
         }}
       >
-        <span className="size-5 rounded-full bg-background shadow-sm" />
+        <span className="size-4 rounded-full bg-background shadow-sm" />
       </button>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
@@ -247,7 +301,9 @@ function Engine({
   const { auto } = useAuto(core);
   const [dragged, setDragged] = useState<number>();
   const [removing, setRemoving] = useState<ShownAccount>();
-  const failure = engines[harness]?.failure;
+  const changeFailed = engines[harness]?.changeFailed;
+  // An order on its way to the daemon, which the next one waits for.
+  const [moving, setMoving] = useState(false);
   const signsIn = SIGNS_IN.includes(harness);
   const adds = harness === ADDS;
   // An engine with no login at all shows the button that makes one.
@@ -257,52 +313,63 @@ function Engine({
     if (to < 0 || to >= accounts.length || from === to) return;
     const ids = accounts.map((a) => a.id);
     ids.splice(to, 0, ...ids.splice(from, 1));
-    void change(harness, () => core.orderAccounts(harness, ids));
+    setMoving(true);
+    void change(harness, () => core.orderAccounts(harness, ids)).finally(() =>
+      setMoving(false),
+    );
   };
   const switching = core.accountSwitching;
   return (
     <section
       aria-label={name}
-      className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
+      className="flex flex-col rounded-2xl border bg-card"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex min-h-15 items-center gap-3 px-5">
         <EngineLogo harness={harness} />
-        <h2 className="flex-1 text-base font-semibold">{name}</h2>
+        <h2 className="flex-1 text-base font-title">{name}</h2>
         {notInstalled ? null : none ? (
           signsIn && (
             <SignInButton
               harness={harness}
               account={accounts[0]?.id ?? NEW_ACCOUNT}
+              className={SIGN_IN}
             />
           )
         ) : adds ? (
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
+            className="-mr-1 text-muted-foreground"
             aria-label={t("aiAccounts.add")}
             title={t("aiAccounts.add")}
             onClick={() => signIn(harness, NEW_ACCOUNT)}
           >
-            <PlusIcon />
+            <PlusIcon className="size-4.75" />
           </Button>
         ) : null}
       </div>
       {notInstalled ? (
-        <ClaudeInstall
-          openLink={core.openLink}
-          about={t("claude.notInstalled")}
-          onCheck={onCheck}
-        />
+        <div className="px-5 pb-4">
+          <ClaudeInstall
+            openLink={core.openLink}
+            about={t("claude.notInstalled")}
+            onCheck={onCheck}
+          />
+        </div>
       ) : none ? (
         signsIn ? (
-          <SignInStep harness={harness} account={accounts[0]?.id ?? ""} />
+          <SignInStep
+            harness={harness}
+            account={accounts[0]?.id ?? ""}
+            className="px-5 pb-4"
+          />
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="px-5 pb-4 text-sm text-muted-foreground">
             {t("aiAccounts.command", { command })}
           </p>
         )
       ) : (
-        <ul className="flex flex-col divide-y">
+        <ul className="flex flex-col">
           {accounts.map((account, i) => (
             <Row
               key={account.id}
@@ -311,20 +378,26 @@ function Engine({
               signsIn={signsIn}
               command={command}
               // Order matters only where the accounts follow one
-              // another.
+              // another, which they do by themselves where the place
+              // has no switch for it. The handle is the switch's.
               order={
-                auto && accounts.length > 1
+                (!switching || auto) && accounts.length > 1
                   ? {
+                      busy: moving,
                       up: i > 0 ? () => move(i, i - 1) : undefined,
                       down:
                         i < accounts.length - 1
                           ? () => move(i, i + 1)
                           : undefined,
-                      drag: () => setDragged(i),
-                      drop: () => {
-                        if (dragged !== undefined) move(dragged, i);
-                        setDragged(undefined);
-                      },
+                      handle: auto
+                        ? {
+                            drag: () => setDragged(i),
+                            drop: () => {
+                              if (dragged !== undefined) move(dragged, i);
+                              setDragged(undefined);
+                            },
+                          }
+                        : undefined,
                     }
                   : undefined
               }
@@ -347,15 +420,15 @@ function Engine({
         </ul>
       )}
       {signing[harness]?.account === NEW_ACCOUNT && (
-        <div className="flex flex-col gap-1">
+        <div className="mx-5 flex flex-col gap-1 border-t py-3">
           <p className="text-xs text-muted-foreground">
             {t("aiAccounts.risk")}
           </p>
           <SignInStep harness={harness} account={NEW_ACCOUNT} />
         </div>
       )}
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
+      {changeFailed && (
+        <p role="alert" className="px-5 pb-4 text-sm text-destructive">
           {t("aiAccounts.changeFailed")}
         </p>
       )}
@@ -392,10 +465,10 @@ function Engine({
 }
 
 interface Order {
+  busy: boolean;
   up?: () => void;
   down?: () => void;
-  drag: () => void;
-  drop: () => void;
+  handle?: { drag: () => void; drop: () => void };
 }
 
 function Row({
@@ -426,23 +499,25 @@ function Row({
   const hasMenu = !!(again || remove || order);
   return (
     <li
-      className="flex flex-col gap-2 py-2"
-      draggable={!!order}
-      onDragStart={order?.drag}
-      onDragOver={order && ((event) => event.preventDefault())}
-      onDrop={order?.drop}
+      className="mr-5 ml-3.5 flex min-h-19 flex-col justify-center border-t"
+      onDragOver={order?.handle && ((event) => event.preventDefault())}
+      onDrop={order?.handle?.drop}
       onContextMenu={(event) => {
-        if (!hasMenu) return;
+        // A field keeps its own menu, which pastes.
+        const field = (event.target as Element).closest("input, textarea");
+        if (!hasMenu || field) return;
         event.preventDefault();
         setMenu(true);
       }}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        {order && (
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 py-2">
+        {order?.handle && (
           <button
             type="button"
+            draggable
+            onDragStart={order.handle.drag}
             aria-label={t("aiAccounts.move", { account: account.label })}
-            className="cursor-grab rounded-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="cursor-grab rounded-sm text-muted-foreground opacity-55 outline-none focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50"
             onKeyDown={(event) => {
               const step =
                 event.key === "ArrowUp"
@@ -458,44 +533,70 @@ function Row({
             <GripVerticalIcon className="size-4" />
           </button>
         )}
-        <span className="min-w-0 truncate text-sm font-medium">
-          {account.label}
-        </span>
-        {account.kind === "apiKey" && (
-          <span className="text-xs text-muted-foreground">
-            {t("aiAccounts.apiKey")}
+        <div className="flex min-w-40 flex-1 flex-wrap items-center gap-2.5">
+          <span className="min-w-0 truncate text-sm font-choice">
+            {account.label}
           </span>
-        )}
-        {account.inUse && <Badge>{t("aiAccounts.inUse")}</Badge>}
-        {/* Where the usage is known it says when the account is back. */}
-        {!account.usage && account.state === "resting" && account.restUntil && (
-          <span className="text-xs text-destructive">
-            {t("aiAccounts.resets", { time: clock(account.restUntil) })}
-          </span>
-        )}
-        <div className="ml-auto flex flex-col gap-1">
-          {account.usage?.map((limit) => (
-            <Usage key={limit.window} limit={limit} clock={clock} />
-          ))}
+          {account.kind === "apiKey" && (
+            <span className="text-xs text-muted-foreground">
+              {t("aiAccounts.apiKey")}
+            </span>
+          )}
+          {account.inUse && (
+            <Badge className="h-5.5 rounded-lg text-caption font-semibold">
+              {t("aiAccounts.inUse")}
+            </Badge>
+          )}
+          {/* Where the usage is known it says when the account is back. */}
+          {!account.usage &&
+            account.state === "resting" &&
+            account.restUntil && (
+              <span className="text-xs text-destructive">
+                {t("aiAccounts.resets", { time: clock(account.restUntil) })}
+              </span>
+            )}
         </div>
-        <span className="flex min-w-24 items-center justify-end gap-1">
+        {account.usage && (
+          <div className="flex w-59 flex-col gap-1.75">
+            {account.usage.map((limit) => (
+              <Usage
+                key={limit.window}
+                account={account.label}
+                limit={limit}
+                clock={clock}
+              />
+            ))}
+          </div>
+        )}
+        <span className="flex min-w-18 justify-end">
           {needed && signsIn && (
-            <SignInButton harness={harness} account={account.id} />
+            <SignInButton
+              harness={harness}
+              account={account.id}
+              className={SIGN_IN}
+            />
           )}
           {use && !needed && (
-            <Button variant="outline" size="sm" onClick={use}>
+            <Button
+              variant="outline"
+              className="h-8.5 w-18 rounded-row border-edge text-table font-semibold dark:border-edge"
+              onClick={use}
+            >
               {t("aiAccounts.use")}
             </Button>
           )}
+        </span>
+        <span className="flex w-6 justify-end">
           {hasMenu && (
             <DropdownMenu open={menu} onOpenChange={setMenu}>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon-xs"
+                  className="text-muted-foreground"
                   aria-label={t("aiAccounts.more", { account: account.label })}
                 >
-                  <EllipsisIcon />
+                  <EllipsisIcon className="size-4.5" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-auto">
@@ -505,12 +606,12 @@ function Row({
                   </DropdownMenuItem>
                 )}
                 {order?.up && (
-                  <DropdownMenuItem onSelect={order.up}>
+                  <DropdownMenuItem disabled={order.busy} onSelect={order.up}>
                     {t("aiAccounts.up")}
                   </DropdownMenuItem>
                 )}
                 {order?.down && (
-                  <DropdownMenuItem onSelect={order.down}>
+                  <DropdownMenuItem disabled={order.busy} onSelect={order.down}>
                     {t("aiAccounts.down")}
                   </DropdownMenuItem>
                 )}
@@ -525,20 +626,22 @@ function Row({
         </span>
       </div>
       {needed && !signsIn && (
-        <p className="text-sm text-muted-foreground">
+        <p className="pb-3 text-sm text-muted-foreground">
           {t("aiAccounts.command", { command })}
         </p>
       )}
-      <SignInStep harness={harness} account={account.id} />
+      <SignInStep harness={harness} account={account.id} className="pb-3" />
     </li>
   );
 }
 
 // One limit's bar. What the engine did not say is left empty.
 function Usage({
+  account,
   limit,
   clock,
 }: {
+  account: string;
   limit: UsageLimit;
   clock: (at: string) => string;
 }) {
@@ -555,17 +658,17 @@ function Usage({
   const name = t(WINDOWS[limit.window]);
   return (
     <div
-      className="flex items-center gap-2 text-xs text-muted-foreground"
+      className="flex items-center gap-3 text-xs leading-normal text-muted-foreground"
       title={t("aiAccounts.asOf", { time: clock(limit.asOf) })}
     >
-      <span className="w-10 shrink-0">{name}</span>
+      <span className="w-10.5 shrink-0">{name}</span>
       <div
         role="meter"
-        aria-label={name}
+        aria-label={`${account} ${name}`}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="h-1.5 w-36 shrink-0 overflow-hidden rounded-full bg-muted"
+        className="h-1.25 flex-1 overflow-hidden rounded-full bg-muted"
       >
         <div
           className={limit.limited ? "h-full bg-destructive" : "h-full bg-ok"}
@@ -573,7 +676,7 @@ function Usage({
         />
       </div>
       <span
-        className={`w-20 shrink-0 text-right tabular-nums ${limit.limited ? "text-destructive" : ""}`}
+        className={`w-18.5 shrink-0 text-right whitespace-nowrap tabular-nums ${limit.limited ? "text-destructive" : "text-foreground"}`}
       >
         {limit.limited && limit.resetsAt
           ? t("aiAccounts.resets", { time: clock(limit.resetsAt) })
@@ -585,57 +688,31 @@ function Usage({
   );
 }
 
-// The records of earlier runs the daemon could not move (ACCT-8), shown
-// only where there are some.
+// The records of earlier runs the daemon could not move (ACCT-8): a
+// button that opens their folders, shown only where there are some.
 function Records({ core }: { core: Core }) {
   const t = useT();
-  const [records, setRecords] = useState<LeftRecords[]>([]);
-  const [open, setOpen] = useState(false);
+  const [left, setLeft] = useState<string[]>([]);
   useEffect(() => {
-    void Promise.all(ENGINES.map((e) => core.leftRecords(e.harness))).then(
-      (all) => setRecords(all.flatMap((one) => one ?? [])),
-      console.error,
-    );
+    void Promise.all(
+      ENGINES.map(async ({ harness }) =>
+        (await core.leftRecords(harness))?.length ? [harness] : [],
+      ),
+    ).then((all) => setLeft(all.flat()), console.error);
   }, [core]);
-  if (records.length === 0) return null;
+  if (left.length === 0) return null;
   return (
-    <div className="flex flex-col items-start gap-2 text-sm">
-      <Button
-        variant="link"
-        size="sm"
-        className="px-0 text-muted-foreground"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {t("aiAccounts.records")}
-      </Button>
-      {open && (
-        <ul className="flex flex-col gap-2 text-xs text-muted-foreground">
-          {records.map((left) => (
-            <li key={left.folder} className="flex flex-col gap-0.5">
-              <code className="select-all break-all font-mono">
-                {left.folder}
-              </code>
-              <span>
-                {[
-                  left.unknown &&
-                    t("aiAccounts.recordsUnknown", { count: left.unknown }),
-                  left.unread &&
-                    t("aiAccounts.recordsUnread", { count: left.unread }),
-                  left.notCopied?.length &&
-                    t("aiAccounts.recordsNotCopied", {
-                      count: left.notCopied.length,
-                    }),
-                  left.leftBehind && t("aiAccounts.recordsLeftBehind"),
-                  left.engineNotes && t("aiAccounts.recordsEngineNotes"),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <Button
+      variant="link"
+      size="sm"
+      className="self-start px-0 text-muted-foreground"
+      onClick={() => {
+        for (const harness of left) {
+          void core.openLeftRecords(harness).catch(console.error);
+        }
+      }}
+    >
+      {t("aiAccounts.openRecords")}
+    </Button>
   );
 }

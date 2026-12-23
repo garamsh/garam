@@ -25,13 +25,18 @@ export function AccountSetting({ core, bot }: { core: Core; bot: Bot }) {
   }, [core, name]);
 
   const harness = declared?.settings.definition.harness ?? "";
-  const accounts = engines[harness]?.answer?.accounts ?? [];
+  const answer = engines[harness]?.answer;
+  const accounts = answer?.accounts ?? [];
   const account = accounts.find((each) => each.bots?.includes(name));
   const inUse = accounts.find((each) => each.inUse);
-  if (!declared || !account || !inUse || accounts.length < 2) return null;
+  const own = declared?.accounts ?? [];
+  const held = accounts.filter((each) => own.includes(each.id));
+  // Every account the bot was kept to is removed, so it runs on none.
+  const gone = answer?.state === "read" && own.length > 0 && held.length === 0;
+  if (!declared) return null;
+  if (!gone && (!account || !inUse || accounts.length < 2)) return null;
 
-  const own = declared.accounts ?? [];
-  const kept = own.length > 0 && !own.includes(inUse.id);
+  const kept = gone || (held.length > 0 && !held.some((each) => each.inUse));
   const follow = core.accountSwitching?.follow;
   const writable =
     declared.owner === OWN && declared.origin !== Origin.OriginFile;
@@ -55,10 +60,16 @@ export function AccountSetting({ core, bot }: { core: Core; bot: Bot }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <dl className="flex min-w-0 flex-col">
           <dt className="font-semibold">{t("aiAccounts.ofBot")}</dt>
-          <dd className="truncate">{accountName(account, t)}</dd>
+          {account && <dd className="truncate">{accountName(account, t)}</dd>}
           {kept && (
             <dd className="text-xs text-muted-foreground">
-              {t("aiAccounts.kept")}
+              {t(
+                gone
+                  ? "aiAccounts.keptGone"
+                  : held.length > 1
+                    ? "aiAccounts.keptSeveral"
+                    : "aiAccounts.kept",
+              )}
             </dd>
           )}
         </dl>

@@ -78,6 +78,8 @@ export const ko: Record<Word, string> = {
   "aiAccounts.use": "전환",
   "aiAccounts.ofBot": "AI 계정",
   "aiAccounts.kept": "이 봇은 이 계정만 써요",
+  "aiAccounts.keptSeveral": "이 봇은 정해 둔 계정만 써요",
+  "aiAccounts.keptGone": "이 봇에 정해 둔 계정이 지워졌어요",
   "aiAccounts.follow": "사용 중인 계정 따르기",
   "aiAccounts.following": "바꾸는 중",
   "aiAccounts.more": "{account} 더 보기",

@@ -166,7 +166,7 @@ func TestStore_KeepsTheAccountsOfLoginFoldersByWhatItKnowsOfThem(t *testing.T) {
 	choice, err = s.Choose(claude, nil, false, "")
 	require.NoError(t, err)
 	assert.Empty(t, choice.ID, "a refused login moves no Bot")
-	require.NoError(t, s.Use(claude, a.ID, nil))
+	require.NoError(t, s.Use(claude, a.ID))
 	choice, err = s.Choose(claude, nil, false, "")
 	require.NoError(t, err)
 	assert.Equal(t, a.ID, choice.ID)

@@ -179,20 +179,18 @@ func (s *service) settleInUse(harness string, guard *LoginGuard) {
 }
 
 // heldBackLocked answers the account whose refused login the Bot waits for a sign-in to rather than run
-// on another, and none where it waits for none: it ran there and may have been what changed the login,
-// though it is to run on another account since, or the account is the first in its order that does not
-// rest. It waits for none the person had the Bots leave (accounts.Store.Use). s.mu is held.
+// on another, and none where it waits for none: it is the account the Bot runs on but for a usage limit, or
+// the Bot ran there and may have been what changed the login, though it is to run on another account since.
+// It waits for none the person had the Bots leave (accounts.Store.Use), and passes over one it never ran on.
+// s.mu is held.
 func (s *service) heldBackLocked(bot *declaration.Bot, order []accounts.Account) string {
 	if s.guard == nil {
 		return ""
 	}
 	refused := s.guard.Refused(bot.Spec.Agent.Harness)
-	for _, a := range order {
-		if _, ok := refused[a.ID]; ok {
-			return a.ID
-		}
-		if a.State == accounts.StateReady {
-			break
+	if len(order) > 0 {
+		if _, ok := refused[order[0].ID]; ok {
+			return order[0].ID
 		}
 	}
 	reach, err := s.opts.Accounts.Reach(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts)
@@ -275,6 +273,9 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 		return "the bot's account changed meanwhile"
 	}
 	if ran, ok := s.ranOn[name]; ok {
+		if err := s.opts.Accounts.Back(harness, account, bot.Spec.Agent.Accounts); err != nil {
+			s.log.Warn("that a Bot runs on an account again was not kept", "bot", name, "account", account, "error", err)
+		}
 		s.ranOn[name] = taskAccount{task: ran.task, account: account, model: taskModel(bot), signIns: signIns, letRun: true}
 	}
 

@@ -115,3 +115,27 @@ test("one account alone needs no row", async () => {
 
   expect(screen.queryByText("AI account")).toBeNull();
 });
+
+test("a bot kept to accounts that were removed says so and can follow the one in use", async () => {
+  // One account is left, and the bot runs on none.
+  const follow = await show([second], ["gone"]);
+
+  expect(
+    screen.getByText("The account set for this bot was removed"),
+  ).toBeDefined();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Follow the account in use" }),
+  );
+  await act(async () => {});
+  expect(follow).toHaveBeenCalledWith("mira");
+});
+
+test("a bot kept to several accounts is not said to stay on one", async () => {
+  const third = { ...first, id: "c", label: "spare@example.com" };
+  await show([{ ...first, bots: ["mira"] }, second, third], ["default", "c"]);
+
+  expect(
+    screen.getByText("This bot stays on the accounts set for it"),
+  ).toBeDefined();
+  expect(screen.queryByText("This bot stays on this account")).toBeNull();
+});

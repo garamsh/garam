@@ -264,7 +264,7 @@ test("moves the open page to the trash from its row, saying what went with it", 
   );
 
   expect(
-    await screen.findByText("Moved “Readme” and 1 pages inside it to trash."),
+    await screen.findByText("Moved “Readme” and 1 page inside it to trash."),
   ).toBeTruthy();
   await waitFor(() => expect(screen.queryByText("There.")).toBeNull());
 });

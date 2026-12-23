@@ -562,7 +562,9 @@ function SpaceCowork({
     setGone({
       name: id,
       says: count
-        ? t("cowork.movedToTrashWith", { name, count: String(count) })
+        ? count === 1
+          ? t("cowork.movedToTrashWithOne", { name })
+          : t("cowork.movedToTrashWith", { name, count: String(count) })
         : t("cowork.movedToTrash", { name }),
     });
   };

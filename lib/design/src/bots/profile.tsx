@@ -28,10 +28,13 @@ export function PlaceTag({
     <span
       title={title}
       data-place={place}
-      className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-full bg-muted px-2 text-xs font-medium whitespace-nowrap text-muted-foreground"
+      className="inline-flex min-h-5 max-w-full min-w-0 items-center gap-1 rounded-[0.625rem] bg-muted px-2 text-xs font-medium text-muted-foreground"
     >
       <Icon aria-hidden className="size-3 shrink-0" />
-      <span className="truncate">{label}</span>
+      {/* A narrow screen gives a long name a second line. */}
+      <span className="line-clamp-2 wrap-anywhere sm:line-clamp-1">
+        {label}
+      </span>
     </span>
   );
 }

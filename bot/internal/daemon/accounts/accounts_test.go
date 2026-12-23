@@ -228,6 +228,33 @@ func TestEmail_NamesNoAccountTheStoreDoesNotHoldAndTakesOneLineAlone(t *testing.
 	}
 }
 
+func TestEmail_OfALoginBeforeIsNotShownWhereItCouldNotBeDropped(t *testing.T) {
+	const email = "me@example.invalid"
+	s := Open(nil).WithLogins(t.TempDir(), t.TempDir())
+	label := func() string {
+		t.Helper()
+		list, err := s.List("codex")
+		require.NoError(t, err)
+		return list[0].Label
+	}
+	own := label()
+	_, err := s.Email("codex", DefaultID, email)
+	require.NoError(t, err)
+	require.Equal(t, email, label())
+
+	// A folder where the file is written first.
+	require.NoError(t, os.Mkdir(s.metaPath("codex", DefaultID)+".tmp", 0o700))
+	_, err = s.Email("codex", DefaultID, "")
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), email)
+	assert.Equal(t, own, label())
+
+	news, err := s.Email("codex", DefaultID, email)
+	require.NoError(t, err)
+	assert.True(t, news)
+	assert.Equal(t, email, label(), "the same person signed in again")
+}
+
 func TestCreate_TakesALabelOf128Characters_ACCT3(t *testing.T) {
 	s := Open(nil).WithLogins(t.TempDir(), t.TempDir())
 	long := strings.Repeat("가", 128)

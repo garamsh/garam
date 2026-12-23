@@ -400,7 +400,7 @@ func TestLoginGuard_AnAnswerOfTheLoginBeforeASignInLetsNoBotRunOnTheNew(t *testi
 	key := harness + "/" + accounts.DefaultID
 	was := g.kept.Logins[key]
 	assert.Equal(t, []string{"ada", "kai"}, was.Bots)
-	stale := &loginCheck{done: make(chan struct{})}
+	stale := &loginCheck{end: func() {}, done: make(chan struct{})}
 	g.mu.Lock()
 	g.checks[key] = stale
 	g.mu.Unlock()
@@ -434,7 +434,7 @@ func TestLoginGuard_ASuspectedLoginIsAskedOfThoughTheFileLooksAsItWasAndUntilThe
 	e.set(func() { e.err = errors.New("the provider is not reached") })
 	// A check that took the file for the same just before says nothing of it either.
 	key := harness + "/" + accounts.DefaultID
-	stale := &loginCheck{done: make(chan struct{})}
+	stale := &loginCheck{end: func() {}, done: make(chan struct{})}
 	g.mu.Lock()
 	was := g.kept.Logins[key]
 	g.checks[key] = stale

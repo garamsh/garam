@@ -216,7 +216,7 @@ func TestMessage_SaysThatItsBotsEngineGivesNoAnswerForLong_MSG12(t *testing.T) {
 	askedFor := func(d time.Duration) {
 		g.mu.Lock()
 		defer g.mu.Unlock()
-		g.checks[hostworkspace.ClaudeHarness+"/"+accounts.DefaultID] = &loginCheck{began: g.opts.Now().Add(-d), done: make(chan struct{})}
+		g.checks[hostworkspace.ClaudeHarness+"/"+accounts.DefaultID] = &loginCheck{began: g.opts.Now().Add(-d), end: func() {}, done: make(chan struct{})}
 	}
 	askedFor(guardSlow - 10*time.Second)
 	assert.Empty(t, reasonOf(t, s, "ada", "m"), "the first question has not been answered yet")

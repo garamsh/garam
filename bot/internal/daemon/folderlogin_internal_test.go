@@ -178,7 +178,8 @@ func TestFolderLogin_AnAccountIsNamedByItsOwnersEmailUnlessThePersonNamedIt(t *t
 	named(accounts.DefaultID, "you@example.invalid")
 	assert.Equal(t, "Work", labels()[further])
 
-	// The login another put there is not whose the account is.
+	// The login another put there is not whose the account is. The question after the sign-in has ended.
+	g.work.Wait()
 	e.set(func() { e.email = "another@example.invalid" })
 	e.put("another")
 	require.Equal(t, needsSignIn, g.Check(t.Context(), hostworkspace.ClaudeHarness, accounts.DefaultID, "ada"))
@@ -189,6 +190,46 @@ func TestFolderLogin_AnAccountIsNamedByItsOwnersEmailUnlessThePersonNamedIt(t *t
 	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
 	named(accounts.DefaultID, own)
 	assert.NotContains(t, log.String(), "example.invalid")
+}
+
+// A renewal under way when the daemon ends loses the login the person just made.
+func TestFolderLogin_TheQuestionAfterASignInRenewsNothingAndOneOfBeforeAsksNoMore(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{email: "me@example.invalid"}
+	e.put("owner")
+	s, g := guardedPlace(t, e)
+	require.Empty(t, g.Check(t.Context(), harness, accounts.DefaultID, "ada"))
+	g.work.Wait()
+	// The login changes while the engine is asked, so the check would ask again, and by then the person
+	// signed in.
+	asked, signed := make(chan struct{}), make(chan struct{})
+	e.put("owner")
+	e.set(func() {
+		e.asked, e.renewed = 0, 0
+		e.onAsk = func() {
+			e.onAsk = nil
+			e.file.Inode++
+			e.mu.Unlock()
+			close(asked)
+			<-signed
+			e.mu.Lock()
+		}
+	})
+	g.look(harness, accounts.DefaultID)
+	<-asked
+	e.set(func() {
+		assert.Equal(t, 1, e.renewed, "control: a question of a login that changed renews it")
+		e.asked, e.renewed = 0, 0
+	})
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	close(signed)
+
+	g.work.Wait()
+	require.Empty(t, g.Check(t.Context(), harness, accounts.DefaultID, "ada"))
+	e.set(func() {
+		assert.Zero(t, e.renewed)
+		assert.Equal(t, 1, e.asked, "the check of before does not ask of the new login")
+	})
 }
 
 func TestFolderLogin_AnAccountAlreadySignedInToIsFoundAtTheStart(t *testing.T) {

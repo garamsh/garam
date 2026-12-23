@@ -111,6 +111,9 @@ type Store struct {
 	records, logins string
 	now             func() time.Time
 	mu              sync.Mutex
+	// unnamed are the accounts, by harness/id, whose kept email is of a login before and could not be
+	// dropped.
+	unnamed map[string]bool
 }
 
 // Open returns an empty store. now is the clock; nil, time.Now.
@@ -119,7 +122,7 @@ func Open(now func() time.Time) *Store {
 		now = time.Now
 	}
 
-	return &Store{now: now}
+	return &Store{now: now, unnamed: map[string]bool{}}
 }
 
 // WithLogins makes the store keep the accounts of the login folders at logins, one at
@@ -253,6 +256,9 @@ func (s *Store) furtherIDs(harness string) ([]string, error) {
 // by the label.
 func (s *Store) build(harness, id, label string, kind Kind) Account {
 	m := s.readMeta(harness, id)
+	if s.unnamed[harness+"/"+id] {
+		m.Email = ""
+	}
 	label = cmp.Or(m.Label, m.Email, label)
 	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil}
 	if a.State == StateResting && m.RestUntil != nil && !m.RestUntil.After(s.now()) {
@@ -486,8 +492,8 @@ func (s *Store) Rename(harness, id, label string) error {
 }
 
 // Email keeps the email the owner of the account's login is known by, none where it is empty, and answers
-// whether it is another than before. One that is no line of a label's length is taken for none, and no
-// error carries it.
+// whether it is another than before. The one before is shown no more, also where the new one could not be
+// written. One that is no line of a label's length is taken for none, and no error carries it.
 func (s *Store) Email(harness, id, email string) (news bool, err error) {
 	if utf8.RuneCountInString(email) > maxLabel || strings.ContainsFunc(email, func(r rune) bool { return !unicode.IsPrint(r) }) {
 		email = ""
@@ -498,16 +504,24 @@ func (s *Store) Email(harness, id, email string) (news bool, err error) {
 		return false, err
 	}
 	m := s.readMeta(harness, id)
+	key := harness + "/" + id
 	if m.Email == email || m.Removed {
-		return false, nil
+		news = s.unnamed[key]
+		delete(s.unnamed, key)
+		return news, nil
 	}
 	if _, err := os.Stat(s.metaPath(harness, id)); id != DefaultID && err != nil {
 		// The person removed the account meanwhile.
 		return false, nil //nolint:nilerr // there is no account to name
 	}
 	m.Email = email
+	if err := s.writeMeta(harness, id, m); err != nil {
+		s.unnamed[key] = true
+		return true, err
+	}
+	delete(s.unnamed, key)
 
-	return true, s.writeMeta(harness, id, m)
+	return true, nil
 }
 
 // mark records the state of an account.

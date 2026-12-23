@@ -30,6 +30,7 @@ export function TeamsScreen({
   part,
   show,
   showMember,
+  at,
   children,
 }: {
   port: TeamsPort;
@@ -38,12 +39,17 @@ export function TeamsScreen({
   show: (part: TeamsPart) => void;
   // Opens someone in the list of people or of bots.
   showMember: (id: string, bot: boolean) => void;
+  // The team that is open and how another is opened, where an app keeps
+  // that itself, as one with an address for a team does.
+  at?: { team: string | undefined; go: (team?: string) => void };
   // The list of the people or of the bots, where one is shown.
   children: React.ReactNode;
 }) {
   const t = useT();
   const work = useTeams(port, org);
-  const [chosen, setChosen] = useState<string>();
+  const [own, setOwn] = useState<string>();
+  const chosen = at ? at.team : own;
+  const setChosen = at ? at.go : setOwn;
   const [find, setFind] = useState("");
   const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
   const turn = (id: string) =>

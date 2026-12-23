@@ -2,12 +2,13 @@ import { Button } from "../ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { EllipsisIcon } from "lucide-react";
 
-import { useT } from "./env";
+import { MenuEntries } from "../cowork/page/menu-entries";
+import type { MenuEntry } from "../cowork/page/more";
+import { useEnv } from "./env";
 import type { TeamChange } from "./dialog";
 import type { Team } from "./port";
 
@@ -19,7 +20,38 @@ export function TeamMenu({
   team: Team;
   ask: (change: TeamChange) => void;
 }) {
-  const t = useT();
+  const { t, access } = useEnv();
+  const entries: MenuEntry[] = [
+    {
+      id: "add",
+      label: t("team.add.action"),
+      run: () => ask({ kind: "add", team }),
+    },
+    {
+      id: "under",
+      label: t("team.create.under"),
+      run: () => ask({ kind: "create", parent: team.grn }),
+    },
+    {
+      id: "rename",
+      label: t("team.rename.action"),
+      run: () => ask({ kind: "rename", team }),
+    },
+    {
+      id: "move",
+      label: t("team.move.action"),
+      run: () => ask({ kind: "move", team }),
+    },
+    ...(access
+      ? [{ id: "access", label: t("team.access"), run: () => access(team) }]
+      : []),
+    {
+      id: "delete",
+      label: t("team.delete.action"),
+      destructive: true,
+      run: () => ask({ kind: "delete", team }),
+    },
+  ];
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -32,27 +64,8 @@ export function TeamMenu({
           <EllipsisIcon aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => ask({ kind: "add", team })}>
-          {t("team.add.action")}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={() => ask({ kind: "create", parent: team.grn })}
-        >
-          {t("team.create.under")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => ask({ kind: "rename", team })}>
-          {t("team.rename.action")}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => ask({ kind: "move", team })}>
-          {t("team.move.action")}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          variant="destructive"
-          onSelect={() => ask({ kind: "delete", team })}
-        >
-          {t("team.delete.action")}
-        </DropdownMenuItem>
+      <DropdownMenuContent align="end" className="w-auto min-w-44">
+        <MenuEntries entries={entries} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

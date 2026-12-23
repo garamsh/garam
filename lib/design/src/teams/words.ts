@@ -7,6 +7,7 @@ export type Word =
   | "menu.teams"
   | "orgPeople.bot"
   | "orgPeople.you"
+  | "team.access"
   | "team.actions"
   | "team.add.action"
   | "team.add.choose"

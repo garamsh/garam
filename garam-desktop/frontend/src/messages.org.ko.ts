@@ -155,6 +155,7 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "team.unassigned.unread":
     "읽지 못한 팀이 있어 어느 팀에도 없는 사람을 알 수 없습니다.",
   "team.botsUnread": "봇을 읽지 못했습니다",
+  "team.access": "권한",
   "team.actions": "{name} 작업",
   "team.show": "목록에서 보기",
   "team.remove": "{name}에서 빼기",

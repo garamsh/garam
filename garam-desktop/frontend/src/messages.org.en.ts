@@ -155,6 +155,7 @@ export const orgEn = {
   "team.unassigned.unread":
     "Couldn’t read every team, so who is in none isn’t known.",
   "team.botsUnread": "Couldn’t read the bots",
+  "team.access": "Permissions",
   "team.actions": "Actions for {name}",
   "team.show": "Show in list",
   "team.remove": "Remove from {name}",

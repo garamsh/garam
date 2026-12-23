@@ -9,12 +9,13 @@ import type { Person, Teamwork } from "./use-teams";
 // A member or a bot with the mark of what they last reported; none
 // where they reported nothing.
 export function Face({ person, size }: { person: Person; size: 24 | 32 | 40 }) {
-  const { t, looks } = useEnv();
+  const { t, looks, seed } = useEnv();
+  const drawn = person.bot && seed ? seed(person) : person.id;
   const face = person.bot ? (
     <span className="overflow-hidden rounded-full bg-muted">
       <BotAvatar
-        botId={person.id}
-        look={parseBotLook(looks.get(person.id) ?? "", person.id)}
+        botId={drawn}
+        look={parseBotLook(looks.get(person.id) ?? "", drawn)}
         size={size}
       />
     </span>

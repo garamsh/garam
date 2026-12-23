@@ -292,6 +292,15 @@ function fakePages(space: {
       return write(id, { name: v.title, body: v.body ?? "" });
     },
     takeBack: async (id) => stored(find(id)),
+    search: async (under, query) => {
+      const holds = (text: string | null | undefined) =>
+        !!text?.toLowerCase().includes(query.toLowerCase());
+      const below = (of: string): StoredPage[] =>
+        space.nodes
+          .filter((n) => !hidden(n) && stored(n).parent === of)
+          .flatMap((n) => [stored(n), ...below(n.id)]);
+      return below(under).filter((p) => holds(p.title) || holds(p.body));
+    },
     queryView: async (id, _, sort) => {
       const inside = space.nodes
         .filter((n) => !hidden(n) && stored(n).parent === id)

@@ -80,6 +80,7 @@ func (s *Service) CallControllerTool(
 	if err != nil {
 		return daemon.ToolAnswer{}, err
 	}
+	s.called(ctx, bot, held.GRN)
 	tasks, err := s.as(held.GRN)
 	if err != nil {
 		return daemon.ToolAnswer{}, err

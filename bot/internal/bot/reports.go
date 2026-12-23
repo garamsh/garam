@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 )
 
@@ -56,24 +57,31 @@ type member struct {
 	// noItems is set once the place answered an item 404, as a server of an earlier release does, so
 	// no more item reports are sent (interface 9's ITEM-3).
 	noItems bool
+	// noUsage is noItems of the usage reports (USAGE-2).
+	noUsage bool
 
 	availability chan struct{}
 	queued       chan struct{}
 }
 
-// taskReport is one report of a task, or, where item is set, of an item of it.
+// taskReport is one report of a task, or, where item or usage is set, of an item of it or of what its
+// harness said of its account's usage limits.
 type taskReport struct {
 	id   string
 	task hosting.Task
 	// itemID and item are an item's report of the task id (ITEM-1).
 	itemID string
 	item   *hosting.Item
+	usage  *hosting.Usage
 }
 
 // path is where the report is put.
 func (t taskReport) path(bot string) string {
 	if t.item != nil {
 		return taskPath(bot, t.id) + hosting.ItemsSegment + t.itemID
+	}
+	if t.usage != nil {
+		return taskPath(bot, t.id) + hosting.UsageSuffix
 	}
 	return taskPath(bot, t.id)
 }
@@ -82,6 +90,9 @@ func (t taskReport) path(bot string) string {
 func (t taskReport) body() any {
 	if t.item != nil {
 		return t.item
+	}
+	if t.usage != nil {
+		return t.usage
 	}
 	return t.task
 }
@@ -197,6 +208,35 @@ func (m *member) Item(id, summary string, outcome TaskOutcome, steps []string) {
 	signal(m.queued)
 }
 
+// Usage queues what the harness of the task in hand said of its account's usage limits. One still queued
+// last behind the one being sent is replaced by a newer one that names its limits too (USAGE-2).
+func (m *member) Usage(said agent.Usage) {
+	m.mu.Lock()
+	if m.noUsage || m.task == "" {
+		m.mu.Unlock()
+		return
+	}
+	next := taskReport{id: m.task, usage: &hosting.Usage{Limits: make([]hosting.UsageLimit, 0, len(said.Limits)), Refused: said.Refused, ResumesAt: said.ResumesAt}}
+	for _, l := range said.Limits {
+		next.usage.Limits = append(next.usage.Limits, hosting.UsageLimit(l))
+	}
+	if last := len(m.tasks) - 1; last >= 1 && m.tasks[last].id == m.task && names(next.usage, m.tasks[last].usage) {
+		m.tasks[last] = next
+	} else {
+		m.tasks = append(m.tasks, next)
+	}
+	m.mu.Unlock()
+	signal(m.queued)
+}
+
+// names reports whether said names each limit that before does, with a percent where before has one, and
+// false where before is none.
+func names(said, before *hosting.Usage) bool {
+	return before != nil && !slices.ContainsFunc(before.Limits, func(b hosting.UsageLimit) bool {
+		return !slices.ContainsFunc(said.Limits, func(l hosting.UsageLimit) bool { return l.Window == b.Window && (l.Percent != nil || b.Percent == nil) })
+	})
+}
+
 // sendAvailability sends the bot's availability on each change and again every reportAgain while it
 // is assigned (REP-2). A failed attempt is made again after a back-off.
 func (r *reports) sendAvailability(m *member) {
@@ -290,17 +330,21 @@ func (r *reports) sendTasks(m *member) {
 			continue
 		}
 		var refused *hostingRefusal
-		unknown := next.item != nil && errors.As(err, &refused) && refused.status == http.StatusNotFound
+		unknown := (next.item != nil || next.usage != nil) && errors.As(err, &refused) && refused.status == http.StatusNotFound
 		if err != nil && !unknown {
 			r.options.Logger.Warn("task report refused; dropped", "bot", m.name, "task", next.id, "error", err)
 		}
 		retry.reset()
 		m.mu.Lock()
 		m.tasks = m.tasks[1:]
-		if unknown {
+		switch {
+		case unknown && next.item != nil:
 			// A place of an earlier release takes no item: the rest queued are dropped too (ITEM-3).
 			m.noItems = true
 			m.tasks = slices.DeleteFunc(m.tasks, func(t taskReport) bool { return t.item != nil })
+		case unknown:
+			m.noUsage = true
+			m.tasks = slices.DeleteFunc(m.tasks, func(t taskReport) bool { return t.usage != nil })
 		}
 		m.mu.Unlock()
 	}

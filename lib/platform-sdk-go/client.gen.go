@@ -401,6 +401,24 @@ func (e BotMailStanding) Valid() bool {
 	}
 }
 
+// Defines values for BotMailTeamSide.
+const (
+	BotMailFromTeam BotMailTeamSide = "from"
+	BotMailToTeam   BotMailTeamSide = "to"
+)
+
+// Valid indicates whether the value is a known member of the BotMailTeamSide enum.
+func (e BotMailTeamSide) Valid() bool {
+	switch e {
+	case BotMailFromTeam:
+		return true
+	case BotMailToTeam:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotPermissionAction.
 const (
 	SecretUse BotPermissionAction = "secret-use"
@@ -656,24 +674,6 @@ func (e ContactKind) Valid() bool {
 	case ContactPerson:
 		return true
 	case ContactTeam:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ContactReceiverKind.
-const (
-	ContactReceiverOrganization ContactReceiverKind = "organization"
-	ContactReceiverTeam         ContactReceiverKind = "team"
-)
-
-// Valid indicates whether the value is a known member of the ContactReceiverKind enum.
-func (e ContactReceiverKind) Valid() bool {
-	switch e {
-	case ContactReceiverOrganization:
-		return true
-	case ContactReceiverTeam:
 		return true
 	default:
 		return false
@@ -3665,14 +3665,23 @@ type BotMail struct {
 	Bot       string           `json:"bot"`
 	CreatedAt time.Time        `json:"createdAt"`
 	Direction BotMailDirection `json:"direction"`
-	Id        string           `json:"id"`
-	InReplyTo *string          `json:"inReplyTo,omitempty"`
 
-	// Person The member or the other bot who wrote it, or who it answers.
+	// HeldAt When a piece written to a team was taken. Absent where nobody holds it, and on any other mail.
+	HeldAt *time.Time `json:"heldAt,omitempty"`
+
+	// Holder Who took a piece written to a team, as `TeamMail.holder`.
+	Holder    *ContactName `json:"holder,omitempty"`
+	Id        string       `json:"id"`
+	InReplyTo *string      `json:"inReplyTo,omitempty"`
+
+	// Person The member or the other bot who wrote it, or who it answers. The team's address where the bot may not see who wrote a team's answer, and where garam did.
 	Person string `json:"person"`
 
 	// Standing Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
 	Standing BotMailStanding `json:"standing"`
+
+	// Team Present where it is mail of a team's.
+	Team *BotMailTeam `json:"team,omitempty"`
 }
 
 // BotMailDirection defines model for BotMail.Direction.
@@ -3693,6 +3702,24 @@ type BotMailList struct {
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
+
+// BotMailTeam defines model for BotMailTeam.
+type BotMailTeam struct {
+	// ByGaram True where garam wrote the answer, for a team that was deleted.
+	ByGaram *bool `json:"byGaram,omitempty"`
+
+	// Id The team's address.
+	Id string `json:"id"`
+
+	// Name Absent where the bot may not read the team.
+	Name *string `json:"name,omitempty"`
+
+	// Side `to` is mail written to the team, which this bot receives for it: it stays listed until it is answered, and taking it holds it. `from` is the team's answer to what this bot wrote, which is this bot's own mail.
+	Side BotMailTeamSide `json:"side"`
+}
+
+// BotMailTeamSide `to` is mail written to the team, which this bot receives for it: it stays listed until it is answered, and taking it holds it. `from` is the team's answer to what this bot wrote, which is this bot's own mail.
+type BotMailTeamSide string
 
 // BotModelUsage A bot's month of calls to one model through one model route, as its cluster's egress gateway counted them (garam#3103).
 type BotModelUsage struct {
@@ -4018,6 +4045,14 @@ type ChatMessageList struct {
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 }
 
+// ChatSettings defines model for ChatSettings.
+type ChatSettings struct {
+	Archived *bool `json:"archived,omitempty"`
+
+	// Name Empty takes the name away.
+	Name *string `json:"name,omitempty"`
+}
+
 // ClientRefreshTokenRequest RFC 6749's refresh request of a native client (ADR-0340).
 type ClientRefreshTokenRequest struct {
 	// ClientId The native client the session was opened for.
@@ -4183,7 +4218,7 @@ type Contact struct {
 	// Accepts What this caller may send it now, which the send decides again. Empty where nothing: it is switched off or suspended, or it is a team and garam does not take mail for teams yet.
 	Accepts []ContactAccepts `json:"accepts"`
 
-	// Alike True where another entry the caller may see has a name that looks the same, in other letters or another case.
+	// Alike True where another entry the caller may see has a name that looks the same, in other letters or another case. Absent, none was found, which does not say that there is none.
 	Alike *bool `json:"alike,omitempty"`
 
 	// AnswersFor The person who answers for a bot; for a seat with no bot in it, its keeper.
@@ -4215,8 +4250,8 @@ type Contact struct {
 	// Presence What a participant is told to be. `working` is a bot's alone: it has a task in hand and waits for nobody. A bot that waits for a person is `online`.
 	Presence *PresenceState `json:"presence,omitempty"`
 
-	// ReceivedBy Who reads what is sent to it, on a team that takes mail.
-	ReceivedBy *ContactReceiver `json:"receivedBy,omitempty"`
+	// ReceivedBy Of a team, the team whose contact reads what this caller sends it now, itself or one above. It may change while mail waits. Absent where that is the organization's owners and administrators, and where it is a team the caller may not read or one above such a team: nothing tells these apart.
+	ReceivedBy *ContactName `json:"receivedBy,omitempty"`
 
 	// Teams The teams it is in; empty for a team.
 	Teams []ContactGroup `json:"teams"`
@@ -4253,6 +4288,15 @@ type ContactGroup struct {
 	Path ContactPath `json:"path"`
 }
 
+// ContactIntro defines model for ContactIntro.
+type ContactIntro struct {
+	// About One line; null where there is none, or to take it away.
+	About *string `json:"about"`
+
+	// Id The address of who it is of, as `Contact.id` has it, a member's bot by its seat's.
+	Id string `json:"id"`
+}
+
 // ContactKind What an entry is. A member's bot is `bot`, though its address is its seat's.
 type ContactKind string
 
@@ -4287,21 +4331,6 @@ type ContactName struct {
 // ContactPath The names of the teams a team stands under, the top one first; empty at the top. It leaves out a team the caller may not read and those above it. It is to read: it is no address, no operation takes it, and it changes when a team is moved or renamed.
 type ContactPath = []string
 
-// ContactReceiver Who reads what is sent to a team now, which may change while it waits.
-type ContactReceiver struct {
-	// Id The team's address, with `team` alone.
-	Id *string `json:"id,omitempty"`
-
-	// Kind `team` is the team `id` names, itself or one above it as the caller reads the teams, which is one its `path` names. `organization` is the organization's owners and administrators, and also any other team above: one the caller may not read, and one it may read that stands above such a team. Nothing tells these apart.
-	Kind ContactReceiverKind `json:"kind"`
-
-	// Name The team's name, with `team` alone.
-	Name *string `json:"name,omitempty"`
-}
-
-// ContactReceiverKind `team` is the team `id` names, itself or one above it as the caller reads the teams, which is one its `path` names. `organization` is the organization's owners and administrators, and also any other team above: one the caller may not read, and one it may read that stands above such a team. Nothing tells these apart.
-type ContactReceiverKind string
-
 // ContactSearch defines model for ContactSearch.
 type ContactSearch struct {
 	Found []Contact `json:"found"`
@@ -4318,12 +4347,23 @@ type ControlEndpointWrite struct {
 
 // Conversation defines model for Conversation.
 type Conversation struct {
-	Group  bool         `json:"group"`
-	Last   *ChatMessage `json:"last,omitempty"`
-	Unread int          `json:"unread"`
+	// Archived Whether the caller archived the chat; absent means not.
+	Archived *bool `json:"archived,omitempty"`
+
+	// Gone The other one is a bot the organization no longer has; absent means not. Nothing can be said to it.
+	Gone  *bool        `json:"gone,omitempty"`
+	Group bool         `json:"group"`
+	Last  *ChatMessage `json:"last,omitempty"`
+
+	// Name The caller's own name for the chat, absent where they gave none.
+	Name   *string `json:"name,omitempty"`
+	Unread int     `json:"unread"`
 
 	// With The GRN of the other member or bot, or of the group.
 	With string `json:"with"`
+
+	// WithName Of a `gone` bot, the name it had, absent where none was kept.
+	WithName *string `json:"withName,omitempty"`
 }
 
 // CoworkActionItem defines model for CoworkActionItem.
@@ -6685,6 +6725,12 @@ type GrnDescription struct {
 
 // Group defines model for Group.
 type Group struct {
+	// About What the group does and when to write to it, in one line. Absent where nobody wrote one.
+	About *string `json:"about,omitempty"`
+
+	// Contact Who the group named to receive its mail. Answered to a caller who may change the group, and absent where it names nobody.
+	Contact *GroupContact `json:"contact,omitempty"`
+
 	// Grants The roles the team gives its members on the organization and its projects, ordered by resource GRN.
 	Grants []GroupGrant `json:"grants"`
 
@@ -6701,8 +6747,23 @@ type Group struct {
 	// Path The names of the groups this one stands under, the top one first; empty at the top. It begins beneath the nearest one the caller may not read, so it is empty wherever `parent` is null. It is to read: it is no address, no operation takes it, and it changes when a group above is moved or renamed.
 	Path []string `json:"path"`
 
+	// ReceivedBy The group whose contact receives what this caller sends the group now, itself or one above, as `Contact.receivedBy` has it.
+	ReceivedBy *ContactName `json:"receivedBy,omitempty"`
+
 	// Roles Roles a group or project grants its own members, scoped to that group or project alone. Omitting the field on a patch leaves the roles unchanged; an empty array clears them.
 	Roles ScopedRoles `json:"roles"`
+}
+
+// GroupContact One member of a group who receives its mail. A person receives while they are in the group and not suspended; a bot the organization declares while it is in the group and switched on; a member's bot, named by its seat, while the seat holds a bot that is switched on and both the bot and its owner are in the group and neither is suspended.
+type GroupContact struct {
+	// Id Its address, as `Contact.id` has it.
+	Id string `json:"id"`
+
+	// Name Absent where it has none to show.
+	Name *string `json:"name,omitempty"`
+
+	// Receives False where it cannot receive now, so that the mail goes on to the group above.
+	Receives bool `json:"receives"`
 }
 
 // GroupCreate defines model for GroupCreate.
@@ -6751,7 +6812,12 @@ type GroupPage struct {
 
 // GroupPatch defines model for GroupPatch.
 type GroupPatch struct {
-	Name *string `json:"name,omitempty"`
+	// About The group's introduction, one line; null takes it away. Absent, it stays.
+	About json.RawMessage `json:"about,omitempty"`
+
+	// Contact The address of the member who receives the group's mail, a member's bot by its seat's; null names nobody. Absent, it stays.
+	Contact json.RawMessage `json:"contact,omitempty"`
+	Name    *string         `json:"name,omitempty"`
 
 	// Parent The GRN of the group to move this one under, or null to move it to the top. Absent, it stays where it is.
 	Parent json.RawMessage `json:"parent,omitempty"`
@@ -7243,11 +7309,19 @@ type ModelRouteList struct {
 
 // MyChat A conversation of the caller's, with the organization it is in.
 type MyChat struct {
+	// Archived Whether the caller archived the chat; absent means not.
+	Archived *bool `json:"archived,omitempty"`
+
+	// Gone The other one is a bot the organization no longer has; absent means not. Nothing can be said to it.
+	Gone  *bool        `json:"gone,omitempty"`
 	Group bool         `json:"group"`
 	Last  *ChatMessage `json:"last,omitempty"`
 
 	// MoreTeams How many more there are of those on which the caller holds `iam:group.read`.
 	MoreTeams int `json:"moreTeams"`
+
+	// Name The caller's own name for the chat, absent where they gave none.
+	Name *string `json:"name,omitempty"`
 
 	// Org The organization's identifier.
 	Org     string `json:"org"`
@@ -7260,7 +7334,7 @@ type MyChat struct {
 	// With The GRN of the other member or bot, or of the group.
 	With string `json:"with"`
 
-	// WithName Their name in that organization; absent where they have none to show.
+	// WithName Their name in that organization, or of a `gone` bot the name it had; absent where there is none to show.
 	WithName *string `json:"withName,omitempty"`
 }
 
@@ -8801,6 +8875,93 @@ type StoreProductList struct {
 	Products []StoreProduct `json:"products"`
 }
 
+// TeamMail A piece of a team's mail, as who receives it reads it.
+type TeamMail struct {
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// From Who wrote it, a person or a bot. Its body is their words.
+	From ContactName `json:"from"`
+
+	// HeldAt When it was taken. Absent where nobody holds it.
+	HeldAt *time.Time `json:"heldAt,omitempty"`
+
+	// Holder Who took it. Absent where nobody holds it, and with `heldAt` where the reader may not see who does.
+	Holder *ContactName `json:"holder,omitempty"`
+	Id     string       `json:"id"`
+
+	// InReplyTo The answer of the team's it writes back on.
+	InReplyTo *string `json:"inReplyTo,omitempty"`
+
+	// Org The organization's identifier.
+	Org string `json:"org"`
+
+	// Team The team it was written to, which may stand beneath the reader's.
+	Team ContactName `json:"team"`
+}
+
+// TeamMailBody defines model for TeamMailBody.
+type TeamMailBody struct {
+	Body string `json:"body"`
+
+	// InReplyTo The identifier of the team's answer this writes back on. One that was not to the caller, or not this team's, is 400.
+	InReplyTo *string `json:"inReplyTo,omitempty"`
+}
+
+// TeamMailList defines model for TeamMailList.
+type TeamMailList struct {
+	Mail []TeamMail `json:"mail"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// Orgs One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
+	Orgs *OrgReads `json:"orgs,omitempty"`
+}
+
+// TeamMailSent defines model for TeamMailSent.
+type TeamMailSent struct {
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+	InReplyTo *string   `json:"inReplyTo,omitempty"`
+
+	// ReceivedBy The team whose contact received it, absent as `Contact.receivedBy` is.
+	ReceivedBy *ContactName `json:"receivedBy,omitempty"`
+
+	// Team The team's address.
+	Team string `json:"team"`
+}
+
+// TeamReply A team's answer.
+type TeamReply struct {
+	Body string `json:"body"`
+
+	// By Who wrote it for the team. Absent where the reader may not see them, and with `byGaram`.
+	By *ContactName `json:"by,omitempty"`
+
+	// ByGaram True where garam wrote it, for a team that was deleted.
+	ByGaram   *bool     `json:"byGaram,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+
+	// InReplyTo The piece it answers.
+	InReplyTo string `json:"inReplyTo"`
+
+	// Org The organization's identifier.
+	Org string `json:"org"`
+
+	// Team The team that answers.
+	Team ContactName `json:"team"`
+}
+
+// TeamReplyList defines model for TeamReplyList.
+type TeamReplyList struct {
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string     `json:"nextPageToken,omitempty"`
+	Replies       []TeamReply `json:"replies"`
+}
+
 // TokenExchangeRequest RFC 8693's token exchange request (ADR-0141).
 type TokenExchangeRequest struct {
 	// ActorToken A bot assertion signed with the session's key, which makes the exchange a desktop's for a bot (ADR-0372). Absent, the exchange is the CLI session's.
@@ -9116,6 +9277,9 @@ type RegistryHost = string
 // SeatSlug defines model for seat.
 type SeatSlug = string
 
+// TeamMailId defines model for teamMailId.
+type TeamMailId = string
+
 // WithoutFiles defines model for withoutFiles.
 type WithoutFiles = bool
 
@@ -9312,6 +9476,27 @@ type ListMyOrgMailParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// ListMyTeamMailParams defines parameters for ListMyTeamMail.
+type ListMyTeamMailParams struct {
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
+	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListMyTeamRepliesParams defines parameters for ListMyTeamReplies.
+type ListMyTeamRepliesParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
 // ListOrgsParams defines parameters for ListOrgs.
 type ListOrgsParams struct {
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -9366,6 +9551,12 @@ type ListChangeEventsParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// DeleteChatParams defines parameters for DeleteChat.
+type DeleteChatParams struct {
+	// With The GRN of the other member or bot, or of the group.
+	With ChatWith `form:"with" json:"with"`
+}
+
 // ListChatsParams defines parameters for ListChats.
 type ListChatsParams struct {
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -9394,6 +9585,12 @@ type ReadChatParams struct {
 
 	// UpTo The identifier of the last message of the conversation the caller was shown.
 	UpTo ChatUpTo `form:"upTo" json:"upTo"`
+}
+
+// SetChatSettingsParams defines parameters for SetChatSettings.
+type SetChatSettingsParams struct {
+	// With The GRN of the other member or bot, or of the group.
+	With ChatWith `form:"with" json:"with"`
 }
 
 // ListContactsParams defines parameters for ListContacts.
@@ -9833,6 +10030,18 @@ type ListBotCoworkTasksParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// ListRegisteredBotMailParams defines parameters for ListRegisteredBotMail.
+type ListRegisteredBotMailParams struct {
+	// TeamMail Lists the mail of teams this bot receives for too.
+	TeamMail *bool `form:"teamMail,omitempty" json:"teamMail,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
 // SearchOrgParams defines parameters for SearchOrg.
 type SearchOrgParams struct {
 	// Q What to find, 1 to 100 characters once trimmed.
@@ -9989,11 +10198,17 @@ type PutBotPluginsJSONRequestBody = BotPluginsWrite
 // PostChatMessageJSONRequestBody defines body for PostChatMessage for application/json ContentType.
 type PostChatMessageJSONRequestBody = ChatDraft
 
+// SetChatSettingsJSONRequestBody defines body for SetChatSettings for application/json ContentType.
+type SetChatSettingsJSONRequestBody = ChatSettings
+
 // StartConnectionJSONRequestBody defines body for StartConnection for application/json ContentType.
 type StartConnectionJSONRequestBody = ConnectionStart
 
 // PutConnectionAllowListJSONRequestBody defines body for PutConnectionAllowList for application/json ContentType.
 type PutConnectionAllowListJSONRequestBody = ConnectionAllowList
+
+// PutContactIntroJSONRequestBody defines body for PutContactIntro for application/json ContentType.
+type PutContactIntroJSONRequestBody = ContactIntro
 
 // RememberCoworkPageJSONRequestBody defines body for RememberCoworkPage for application/json ContentType.
 type RememberCoworkPageJSONRequestBody = CoworkPageDraft
@@ -10127,6 +10342,9 @@ type UpdateGroupJSONRequestBody = GroupPatch
 
 // PutGroupGrantJSONRequestBody defines body for PutGroupGrant for application/json ContentType.
 type PutGroupGrantJSONRequestBody = GroupGrantPut
+
+// SendTeamMailJSONRequestBody defines body for SendTeamMail for application/json ContentType.
+type SendTeamMailJSONRequestBody = TeamMailBody
 
 // AddGroupMemberJSONRequestBody defines body for AddGroupMember for application/json ContentType.
 type AddGroupMemberJSONRequestBody = MemberRef
@@ -10303,6 +10521,9 @@ type ReviseBotSoulJSONRequestBody = BotSoul
 
 // SendSeatMailJSONRequestBody defines body for SendSeatMail for application/json ContentType.
 type SendSeatMailJSONRequestBody = BotMailBody
+
+// ReplyTeamMailJSONRequestBody defines body for ReplyTeamMail for application/json ContentType.
+type ReplyTeamMailJSONRequestBody = BotMailBody
 
 // TransferOrgOwnershipJSONRequestBody defines body for TransferOrgOwnership for application/json ContentType.
 type TransferOrgOwnershipJSONRequestBody = OwnershipTransfer
@@ -11382,6 +11603,22 @@ type ClientInterface interface {
 	// Corresponds with DELETE /v1/me/sessions/{session} (the `RevokeMySession` operationId).
 	RevokeMySession(ctx context.Context, session string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMyTeamMail List the mail of teams that the signed-in person receives and nobody has answered.
+	//
+	// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
+	//
+	// A garam of before answers 404 with no problem to read.
+	//
+	// Corresponds with GET /v1/me/team-mail (the `ListMyTeamMail` operationId).
+	ListMyTeamMail(ctx context.Context, params *ListMyTeamMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyTeamReplies List what teams answered the signed-in person.
+	//
+	// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+	//
+	// Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
+	ListMyTeamReplies(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListOrgs List organizations the caller belongs to.
 	//
 	// Corresponds with GET /v1/orgs (the `ListOrgs` operationId).
@@ -11733,9 +11970,16 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/change-events (the `ListChangeEvents` operationId).
 	ListChangeEvents(ctx context.Context, org Org, params *ListChangeEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteChat Delete the caller's chat with a bot. Requires `iam:chat.read`.
+	//
+	// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that is not the GRN of a bot, judged by its form alone, is refused 400; a bot that does not exist, and one the caller has no chat with, because there is none or it is another's, are answered 404.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/chat (the `DeleteChat` operationId).
+	DeleteChat(ctx context.Context, org Org, params *DeleteChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListChats List the caller's conversations. Requires `iam:chat.read`.
 	//
-	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation the caller has not archived, not only the page. An archived conversation is listed all the same, with `archived` (ADR-0413). The conversations of other members are not listed, whatever their role (ADR-0274).
 	//
 	// Corresponds with GET /v1/orgs/{org}/chat (the `ListChats` operationId).
 	ListChats(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11778,6 +12022,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/chat/read (the `ReadChat` operationId).
 	ReadChat(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetChatSettingsWithBody Name or archive one of the caller's chats. Requires `iam:chat.read`.
+	//
+	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+	SetChatSettingsWithBody(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetChatSettings Name or archive one of the caller's chats. Requires `iam:chat.read`.
+	//
+	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+	SetChatSettings(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListConnectionProviders List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
 	//
@@ -11850,6 +12112,32 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/contacts (the `ListContacts` operationId).
 	ListContacts(ctx context.Context, org Org, params *ListContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutContactIntroWithBody Write the introduction of a person, a bot or a seat, or take it away.
+	//
+	// What it does and when to write to it, which `Contact.about` answers in place of a declared bot's role or a seat's job. A team's is written by `updateGroup`, and its address is refused here with 400 `contact.intro_team`.
+	//
+	// A person writes their own in this organization and nobody else's. A declared bot's asks for `iam:bot.configure` on it, and a seat's for `iam:bot.register` on the organization. One the caller may write no introduction for is 403, and one the caller may not see 404, as one that is not there. A bot's token writes none, its own included (ADR-0396 decision 6).
+	//
+	// `about` is one line. A line break, a character nobody sees and one that turns the direction of the text are refused with 400 `contact.intro_unseen`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/contacts/intro (the `PutContactIntro` operationId).
+	PutContactIntroWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutContactIntro Write the introduction of a person, a bot or a seat, or take it away.
+	//
+	// What it does and when to write to it, which `Contact.about` answers in place of a declared bot's role or a seat's job. A team's is written by `updateGroup`, and its address is refused here with 400 `contact.intro_team`.
+	//
+	// A person writes their own in this organization and nobody else's. A declared bot's asks for `iam:bot.configure` on it, and a seat's for `iam:bot.register` on the organization. One the caller may write no introduction for is 403, and one the caller may not see 404, as one that is not there. A bot's token writes none, its own included (ADR-0396 decision 6).
+	//
+	// `about` is one line. A line break, a character nobody sees and one that turns the direction of the text are refused with 400 `contact.intro_unseen`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/contacts/intro (the `PutContactIntro` operationId).
+	PutContactIntro(ctx context.Context, org Org, body PutContactIntroJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LookupContacts Read the contacts at addresses the caller holds. Requires the `member` role, or is a bot of the organization's.
 	//
@@ -13090,8 +13378,9 @@ type ClientInterface interface {
 
 	// UpdateGroupWithBody Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
+	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -13100,8 +13389,9 @@ type ClientInterface interface {
 
 	// UpdateGroup Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
+	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -13132,6 +13422,40 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/groups/{group}/grants/{resource} (the `DeleteGroupGrant` operationId).
 	DeleteGroupGrant(ctx context.Context, org Org, groupSlug GroupSlug, grantResourceGrn GrantResourceGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendTeamMailWithBody Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
+	//
+	// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+	//
+	// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
+	//
+	// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
+	//
+	// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+	//
+	// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/groups/{group}/mail (the `SendTeamMail` operationId).
+	SendTeamMailWithBody(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendTeamMail Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
+	//
+	// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+	//
+	// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
+	//
+	// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
+	//
+	// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+	//
+	// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/groups/{group}/mail (the `SendTeamMail` operationId).
+	SendTeamMail(ctx context.Context, org Org, groupSlug GroupSlug, body SendTeamMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListGroupMembers List a group's members. Requires the `member` role.
 	//
@@ -14661,10 +14985,12 @@ type ClientInterface interface {
 
 	// ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential.
 	//
-	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	//
+	// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
-	ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
@@ -14686,7 +15012,7 @@ type ClientInterface interface {
 
 	// ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14695,7 +15021,7 @@ type ClientInterface interface {
 
 	// ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14704,7 +15030,7 @@ type ClientInterface interface {
 
 	// TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's credential.
 	//
-	// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found.
+	// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 	TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -14786,6 +15112,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/send-events (the `ListSendEvents` operationId).
 	ListSendEvents(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplyTeamMailWithBody Answer a piece of a team's mail in the team's name. Requires receiving it.
+	//
+	// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/reply (the `ReplyTeamMail` operationId).
+	ReplyTeamMailWithBody(ctx context.Context, org Org, teamMailId TeamMailId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplyTeamMail Answer a piece of a team's mail in the team's name. Requires receiving it.
+	//
+	// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/reply (the `ReplyTeamMail` operationId).
+	ReplyTeamMail(ctx context.Context, org Org, teamMailId TeamMailId, body ReplyTeamMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeTeamMail Take a piece of a team's mail, so that nobody else answers it. Requires receiving it.
+	//
+	// The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. One that was answered is 409 `mail.answered`, whoever held it. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
+	//
+	// Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/taking (the `TakeTeamMail` operationId).
+	TakeTeamMail(ctx context.Context, org Org, teamMailId TeamMailId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TransferOrgOwnershipWithBody Hand the caller's ownership to another member. Requires `iam:org.delete`.
 	//
@@ -16781,6 +17132,42 @@ func (c *Client) RevokeMySession(ctx context.Context, session string, reqEditors
 	return c.Client.Do(req)
 }
 
+// ListMyTeamMail List the mail of teams that the signed-in person receives and nobody has answered.
+//
+// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
+//
+// A garam of before answers 404 with no problem to read.
+//
+// Corresponds with GET /v1/me/team-mail (the `ListMyTeamMail` operationId).
+func (c *Client) ListMyTeamMail(ctx context.Context, params *ListMyTeamMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyTeamMailRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyTeamReplies List what teams answered the signed-in person.
+//
+// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+//
+// Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
+func (c *Client) ListMyTeamReplies(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyTeamRepliesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListOrgs List organizations the caller belongs to.
 //
 // Corresponds with GET /v1/orgs (the `ListOrgs` operationId).
@@ -17592,9 +17979,26 @@ func (c *Client) ListChangeEvents(ctx context.Context, org Org, params *ListChan
 	return c.Client.Do(req)
 }
 
+// DeleteChat Delete the caller's chat with a bot. Requires `iam:chat.read`.
+//
+// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that is not the GRN of a bot, judged by its form alone, is refused 400; a bot that does not exist, and one the caller has no chat with, because there is none or it is another's, are answered 404.
+//
+// Corresponds with DELETE /v1/orgs/{org}/chat (the `DeleteChat` operationId).
+func (c *Client) DeleteChat(ctx context.Context, org Org, params *DeleteChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteChatRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListChats List the caller's conversations. Requires `iam:chat.read`.
 //
-// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation the caller has not archived, not only the page. An archived conversation is listed all the same, with `archived` (ADR-0413). The conversations of other members are not listed, whatever their role (ADR-0274).
 //
 // Corresponds with GET /v1/orgs/{org}/chat (the `ListChats` operationId).
 func (c *Client) ListChats(ctx context.Context, org Org, params *ListChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17688,6 +18092,44 @@ func (c *Client) PostChatMessage(ctx context.Context, org Org, body PostChatMess
 // Corresponds with POST /v1/orgs/{org}/chat/read (the `ReadChat` operationId).
 func (c *Client) ReadChat(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReadChatRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetChatSettingsWithBody Name or archive one of the caller's chats. Requires `iam:chat.read`.
+//
+// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+func (c *Client) SetChatSettingsWithBody(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetChatSettingsRequestWithBody(c.Server, org, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetChatSettings Name or archive one of the caller's chats. Requires `iam:chat.read`.
+//
+// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+func (c *Client) SetChatSettings(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetChatSettingsRequest(c.Server, org, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17840,6 +18282,52 @@ func (c *Client) PutConnectionAllowList(ctx context.Context, org Org, connection
 // Corresponds with GET /v1/orgs/{org}/contacts (the `ListContacts` operationId).
 func (c *Client) ListContacts(ctx context.Context, org Org, params *ListContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListContactsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutContactIntroWithBody Write the introduction of a person, a bot or a seat, or take it away.
+//
+// What it does and when to write to it, which `Contact.about` answers in place of a declared bot's role or a seat's job. A team's is written by `updateGroup`, and its address is refused here with 400 `contact.intro_team`.
+//
+// A person writes their own in this organization and nobody else's. A declared bot's asks for `iam:bot.configure` on it, and a seat's for `iam:bot.register` on the organization. One the caller may write no introduction for is 403, and one the caller may not see 404, as one that is not there. A bot's token writes none, its own included (ADR-0396 decision 6).
+//
+// `about` is one line. A line break, a character nobody sees and one that turns the direction of the text are refused with 400 `contact.intro_unseen`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/contacts/intro (the `PutContactIntro` operationId).
+func (c *Client) PutContactIntroWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutContactIntroRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutContactIntro Write the introduction of a person, a bot or a seat, or take it away.
+//
+// What it does and when to write to it, which `Contact.about` answers in place of a declared bot's role or a seat's job. A team's is written by `updateGroup`, and its address is refused here with 400 `contact.intro_team`.
+//
+// A person writes their own in this organization and nobody else's. A declared bot's asks for `iam:bot.configure` on it, and a seat's for `iam:bot.register` on the organization. One the caller may write no introduction for is 403, and one the caller may not see 404, as one that is not there. A bot's token writes none, its own included (ADR-0396 decision 6).
+//
+// `about` is one line. A line break, a character nobody sees and one that turns the direction of the text are refused with 400 `contact.intro_unseen`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/contacts/intro (the `PutContactIntro` operationId).
+func (c *Client) PutContactIntro(ctx context.Context, org Org, body PutContactIntroJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutContactIntroRequest(c.Server, org, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20478,8 +20966,9 @@ func (c *Client) GetGroup(ctx context.Context, org Org, groupSlug GroupSlug, req
 
 // UpdateGroupWithBody Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
+// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -20498,8 +20987,9 @@ func (c *Client) UpdateGroupWithBody(ctx context.Context, org Org, groupSlug Gro
 
 // UpdateGroup Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
+// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -20561,6 +21051,60 @@ func (c *Client) PutGroupGrant(ctx context.Context, org Org, groupSlug GroupSlug
 // Corresponds with DELETE /v1/orgs/{org}/groups/{group}/grants/{resource} (the `DeleteGroupGrant` operationId).
 func (c *Client) DeleteGroupGrant(ctx context.Context, org Org, groupSlug GroupSlug, grantResourceGrn GrantResourceGrn, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteGroupGrantRequest(c.Server, org, groupSlug, grantResourceGrn)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendTeamMailWithBody Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
+//
+// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+//
+// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
+//
+// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
+//
+// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+//
+// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/groups/{group}/mail (the `SendTeamMail` operationId).
+func (c *Client) SendTeamMailWithBody(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendTeamMailRequestWithBody(c.Server, org, groupSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendTeamMail Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
+//
+// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+//
+// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
+//
+// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
+//
+// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+//
+// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/groups/{group}/mail (the `SendTeamMail` operationId).
+func (c *Client) SendTeamMail(ctx context.Context, org Org, groupSlug GroupSlug, body SendTeamMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendTeamMailRequest(c.Server, org, groupSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -23947,11 +24491,13 @@ func (c *Client) SetBotIsolation(ctx context.Context, org Org, registeredBotSlug
 
 // ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential.
 //
-// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+//
+// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
-func (c *Client) ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListRegisteredBotMailRequest(c.Server, org, registeredBotSlug)
+func (c *Client) ListRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRegisteredBotMailRequest(c.Server, org, registeredBotSlug, params)
 	if err != nil {
 		return nil, err
 	}
@@ -24002,7 +24548,7 @@ func (c *Client) SendRegisteredBotMail(ctx context.Context, org Org, registeredB
 
 // ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes any type of body and a specified content type.
 //
@@ -24021,7 +24567,7 @@ func (c *Client) ReplyRegisteredBotMailWithBody(ctx context.Context, org Org, re
 
 // ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24040,7 +24586,7 @@ func (c *Client) ReplyRegisteredBotMail(ctx context.Context, org Org, registered
 
 // TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's credential.
 //
-// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found.
+// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 func (c *Client) TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -24203,6 +24749,61 @@ func (c *Client) SendSeatMail(ctx context.Context, org Org, seatSlug SeatSlug, b
 // Corresponds with GET /v1/orgs/{org}/send-events (the `ListSendEvents` operationId).
 func (c *Client) ListSendEvents(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListSendEventsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplyTeamMailWithBody Answer a piece of a team's mail in the team's name. Requires receiving it.
+//
+// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/reply (the `ReplyTeamMail` operationId).
+func (c *Client) ReplyTeamMailWithBody(ctx context.Context, org Org, teamMailId TeamMailId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplyTeamMailRequestWithBody(c.Server, org, teamMailId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplyTeamMail Answer a piece of a team's mail in the team's name. Requires receiving it.
+//
+// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/reply (the `ReplyTeamMail` operationId).
+func (c *Client) ReplyTeamMail(ctx context.Context, org Org, teamMailId TeamMailId, body ReplyTeamMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplyTeamMailRequest(c.Server, org, teamMailId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeTeamMail Take a piece of a team's mail, so that nobody else answers it. Requires receiving it.
+//
+// The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. One that was answered is 409 `mail.answered`, whoever held it. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
+//
+// Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/taking (the `TakeTeamMail` operationId).
+func (c *Client) TakeTeamMail(ctx context.Context, org Org, teamMailId TeamMailId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeTeamMailRequest(c.Server, org, teamMailId)
 	if err != nil {
 		return nil, err
 	}
@@ -27891,6 +28492,150 @@ func NewRevokeMySessionRequest(server string, session string) (*http.Request, er
 	return req, nil
 }
 
+// NewListMyTeamMailRequest constructs an http.Request for the ListMyTeamMail method
+func NewListMyTeamMailRequest(server string, params *ListMyTeamMailParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/team-mail"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.OnlyOrg != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "org", *params.OnlyOrg, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMyTeamRepliesRequest constructs an http.Request for the ListMyTeamReplies method
+func NewListMyTeamRepliesRequest(server string, params *ListMyTeamRepliesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/team-replies"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListOrgsRequest constructs an http.Request for the ListOrgs method
 func NewListOrgsRequest(server string, params *ListOrgsParams) (*http.Request, error) {
 	var err error
@@ -29710,6 +30455,63 @@ func NewListChangeEventsRequest(server string, org Org, params *ListChangeEvents
 	return req, nil
 }
 
+// NewDeleteChatRequest constructs an http.Request for the DeleteChat method
+func NewDeleteChatRequest(server string, org Org, params *DeleteChatParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/chat"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "with", params.With, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListChatsRequest constructs an http.Request for the ListChats method
 func NewListChatsRequest(server string, org Org, params *ListChatsParams) (*http.Request, error) {
 	var err error
@@ -30010,6 +30812,76 @@ func NewReadChatRequest(server string, org Org, params *ReadChatParams) (*http.R
 	return req, nil
 }
 
+// NewSetChatSettingsRequest calls the generic SetChatSettings builder with application/json body
+func NewSetChatSettingsRequest(server string, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetChatSettingsRequestWithBody(server, org, params, "application/json", bodyReader)
+}
+
+// NewSetChatSettingsRequestWithBody constructs an http.Request for the SetChatSettings method, with any body, and a specified content type
+func NewSetChatSettingsRequestWithBody(server string, org Org, params *SetChatSettingsParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/chat/settings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "with", params.With, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListConnectionProvidersRequest constructs an http.Request for the ListConnectionProviders method
 func NewListConnectionProvidersRequest(server string, org Org) (*http.Request, error) {
 	var err error
@@ -30277,6 +31149,53 @@ func NewListContactsRequest(server string, org Org, params *ListContactsParams) 
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewPutContactIntroRequest calls the generic PutContactIntro builder with application/json body
+func NewPutContactIntroRequest(server string, org Org, body PutContactIntroJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutContactIntroRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewPutContactIntroRequestWithBody constructs an http.Request for the PutContactIntro method, with any body, and a specified content type
+func NewPutContactIntroRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/contacts/intro"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -36113,6 +37032,60 @@ func NewDeleteGroupGrantRequest(server string, org Org, groupSlug GroupSlug, gra
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewSendTeamMailRequest calls the generic SendTeamMail builder with application/json body
+func NewSendTeamMailRequest(server string, org Org, groupSlug GroupSlug, body SendTeamMailJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendTeamMailRequestWithBody(server, org, groupSlug, "application/json", bodyReader)
+}
+
+// NewSendTeamMailRequestWithBody constructs an http.Request for the SendTeamMail method, with any body, and a specified content type
+func NewSendTeamMailRequestWithBody(server string, org Org, groupSlug GroupSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "group", groupSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/groups/" + pathParam1 + "/mail"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -42967,7 +43940,7 @@ func NewSetBotIsolationRequestWithBody(server string, org Org, registeredBotSlug
 }
 
 // NewListRegisteredBotMailRequest constructs an http.Request for the ListRegisteredBotMail method
-func NewListRegisteredBotMailRequest(server string, org Org, registeredBotSlug RegisteredBotSlug) (*http.Request, error) {
+func NewListRegisteredBotMailRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -42997,6 +43970,57 @@ func NewListRegisteredBotMailRequest(server string, org Org, registeredBotSlug R
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.TeamMail != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "teamMail", *params.TeamMail, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -43467,6 +44491,101 @@ func NewListSendEventsRequest(server string, org Org, params *ListSendEventsPara
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplyTeamMailRequest calls the generic ReplyTeamMail builder with application/json body
+func NewReplyTeamMailRequest(server string, org Org, teamMailId TeamMailId, body ReplyTeamMailJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplyTeamMailRequestWithBody(server, org, teamMailId, "application/json", bodyReader)
+}
+
+// NewReplyTeamMailRequestWithBody constructs an http.Request for the ReplyTeamMail method, with any body, and a specified content type
+func NewReplyTeamMailRequestWithBody(server string, org Org, teamMailId TeamMailId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "mail", teamMailId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/team-mail/" + pathParam1 + "/reply"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTakeTeamMailRequest constructs an http.Request for the TakeTeamMail method
+func NewTakeTeamMailRequest(server string, org Org, teamMailId TeamMailId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "mail", teamMailId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/team-mail/" + pathParam1 + "/taking"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -45325,6 +46444,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v1/me/sessions/{session} (the `RevokeMySession` operationId).
 	RevokeMySessionWithResponse(ctx context.Context, session string, reqEditors ...RequestEditorFn) (*RevokeMySessionResponse, error)
 
+	// ListMyTeamMailWithResponse List the mail of teams that the signed-in person receives and nobody has answered.
+	//
+	// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
+	//
+	// A garam of before answers 404 with no problem to read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/team-mail (the `ListMyTeamMail` operationId).
+	ListMyTeamMailWithResponse(ctx context.Context, params *ListMyTeamMailParams, reqEditors ...RequestEditorFn) (*ListMyTeamMailResponse, error)
+
+	// ListMyTeamRepliesWithResponse List what teams answered the signed-in person.
+	//
+	// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
+	ListMyTeamRepliesWithResponse(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*ListMyTeamRepliesResponse, error)
+
 	// ListOrgsWithResponse List organizations the caller belongs to.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -45732,9 +46871,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/change-events (the `ListChangeEvents` operationId).
 	ListChangeEventsWithResponse(ctx context.Context, org Org, params *ListChangeEventsParams, reqEditors ...RequestEditorFn) (*ListChangeEventsResponse, error)
 
+	// DeleteChatWithResponse Delete the caller's chat with a bot. Requires `iam:chat.read`.
+	//
+	// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that is not the GRN of a bot, judged by its form alone, is refused 400; a bot that does not exist, and one the caller has no chat with, because there is none or it is another's, are answered 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/chat (the `DeleteChat` operationId).
+	DeleteChatWithResponse(ctx context.Context, org Org, params *DeleteChatParams, reqEditors ...RequestEditorFn) (*DeleteChatResponse, error)
+
 	// ListChatsWithResponse List the caller's conversations. Requires `iam:chat.read`.
 	//
-	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+	// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation the caller has not archived, not only the page. An archived conversation is listed all the same, with `archived` (ADR-0413). The conversations of other members are not listed, whatever their role (ADR-0274).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45785,6 +46933,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/chat/read (the `ReadChat` operationId).
 	ReadChatWithResponse(ctx context.Context, org Org, params *ReadChatParams, reqEditors ...RequestEditorFn) (*ReadChatResponse, error)
+
+	// SetChatSettingsWithBodyWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
+	//
+	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+	SetChatSettingsWithBodyWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error)
+
+	// SetChatSettingsWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
+	//
+	// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+	SetChatSettingsWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error)
 
 	// ListConnectionProvidersWithResponse List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
 	//
@@ -45865,6 +47031,32 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/contacts (the `ListContacts` operationId).
 	ListContactsWithResponse(ctx context.Context, org Org, params *ListContactsParams, reqEditors ...RequestEditorFn) (*ListContactsResponse, error)
+
+	// PutContactIntroWithBodyWithResponse Write the introduction of a person, a bot or a seat, or take it away.
+	//
+	// What it does and when to write to it, which `Contact.about` answers in place of a declared bot's role or a seat's job. A team's is written by `updateGroup`, and its address is refused here with 400 `contact.intro_team`.
+	//
+	// A person writes their own in this organization and nobody else's. A declared bot's asks for `iam:bot.configure` on it, and a seat's for `iam:bot.register` on the organization. One the caller may write no introduction for is 403, and one the caller may not see 404, as one that is not there. A bot's token writes none, its own included (ADR-0396 decision 6).
+	//
+	// `about` is one line. A line break, a character nobody sees and one that turns the direction of the text are refused with 400 `contact.intro_unseen`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/contacts/intro (the `PutContactIntro` operationId).
+	PutContactIntroWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutContactIntroResponse, error)
+
+	// PutContactIntroWithResponse Write the introduction of a person, a bot or a seat, or take it away.
+	//
+	// What it does and when to write to it, which `Contact.about` answers in place of a declared bot's role or a seat's job. A team's is written by `updateGroup`, and its address is refused here with 400 `contact.intro_team`.
+	//
+	// A person writes their own in this organization and nobody else's. A declared bot's asks for `iam:bot.configure` on it, and a seat's for `iam:bot.register` on the organization. One the caller may write no introduction for is 403, and one the caller may not see 404, as one that is not there. A bot's token writes none, its own included (ADR-0396 decision 6).
+	//
+	// `about` is one line. A line break, a character nobody sees and one that turns the direction of the text are refused with 400 `contact.intro_unseen`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/contacts/intro (the `PutContactIntro` operationId).
+	PutContactIntroWithResponse(ctx context.Context, org Org, body PutContactIntroJSONRequestBody, reqEditors ...RequestEditorFn) (*PutContactIntroResponse, error)
 
 	// LookupContactsWithResponse Read the contacts at addresses the caller holds. Requires the `member` role, or is a bot of the organization's.
 	//
@@ -47235,8 +48427,9 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGroupWithBodyWithResponse Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
+	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -47245,8 +48438,9 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGroupWithResponse Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
+	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -47279,6 +48473,40 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/groups/{group}/grants/{resource} (the `DeleteGroupGrant` operationId).
 	DeleteGroupGrantWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, grantResourceGrn GrantResourceGrn, reqEditors ...RequestEditorFn) (*DeleteGroupGrantResponse, error)
+
+	// SendTeamMailWithBodyWithResponse Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
+	//
+	// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+	//
+	// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
+	//
+	// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
+	//
+	// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+	//
+	// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/groups/{group}/mail (the `SendTeamMail` operationId).
+	SendTeamMailWithBodyWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendTeamMailResponse, error)
+
+	// SendTeamMailWithResponse Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
+	//
+	// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+	//
+	// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
+	//
+	// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
+	//
+	// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+	//
+	// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/groups/{group}/mail (the `SendTeamMail` operationId).
+	SendTeamMailWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, body SendTeamMailJSONRequestBody, reqEditors ...RequestEditorFn) (*SendTeamMailResponse, error)
 
 	// ListGroupMembersWithResponse List a group's members. Requires the `member` role.
 	//
@@ -48964,12 +50192,14 @@ type ClientWithResponsesInterface interface {
 
 	// ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
 	//
-	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+	//
+	// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
-	ListRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*ListRegisteredBotMailResponse, error)
+	ListRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams, reqEditors ...RequestEditorFn) (*ListRegisteredBotMailResponse, error)
 
 	// SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
@@ -48991,7 +50221,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49000,7 +50230,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49009,7 +50239,7 @@ type ClientWithResponsesInterface interface {
 
 	// TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's credential.
 	//
-	// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found.
+	// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -49097,6 +50327,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/send-events (the `ListSendEvents` operationId).
 	ListSendEventsWithResponse(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*ListSendEventsResponse, error)
+
+	// ReplyTeamMailWithBodyWithResponse Answer a piece of a team's mail in the team's name. Requires receiving it.
+	//
+	// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/reply (the `ReplyTeamMail` operationId).
+	ReplyTeamMailWithBodyWithResponse(ctx context.Context, org Org, teamMailId TeamMailId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyTeamMailResponse, error)
+
+	// ReplyTeamMailWithResponse Answer a piece of a team's mail in the team's name. Requires receiving it.
+	//
+	// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/reply (the `ReplyTeamMail` operationId).
+	ReplyTeamMailWithResponse(ctx context.Context, org Org, teamMailId TeamMailId, body ReplyTeamMailJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyTeamMailResponse, error)
+
+	// TakeTeamMailWithResponse Take a piece of a team's mail, so that nobody else answers it. Requires receiving it.
+	//
+	// The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. One that was answered is 409 `mail.answered`, whoever held it. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/taking (the `TakeTeamMail` operationId).
+	TakeTeamMailWithResponse(ctx context.Context, org Org, teamMailId TeamMailId, reqEditors ...RequestEditorFn) (*TakeTeamMailResponse, error)
 
 	// TransferOrgOwnershipWithBodyWithResponse Hand the caller's ownership to another member. Requires `iam:org.delete`.
 	//
@@ -53569,6 +54826,137 @@ func (r RevokeMySessionResponse) ContentType() string {
 	return ""
 }
 
+type ListMyTeamMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TeamMailList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyTeamMailResponse) GetJSON200() *TeamMailList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyTeamMailResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyTeamMailResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMyTeamMailResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyTeamMailResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyTeamMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyTeamMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyTeamMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyTeamMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyTeamRepliesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TeamReplyList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyTeamRepliesResponse) GetJSON200() *TeamReplyList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyTeamRepliesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyTeamRepliesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyTeamRepliesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyTeamRepliesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyTeamRepliesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyTeamRepliesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyTeamRepliesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListOrgsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -56150,6 +57538,75 @@ func (r ListChangeEventsResponse) ContentType() string {
 	return ""
 }
 
+type DeleteChatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteChatResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteChatResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteChatResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteChatResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteChatResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteChatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteChatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteChatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteChatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListChatsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -56503,6 +57960,75 @@ func (r ReadChatResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReadChatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetChatSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetChatSettingsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SetChatSettingsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SetChatSettingsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SetChatSettingsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetChatSettingsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetChatSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetChatSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetChatSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetChatSettingsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -56917,6 +58443,82 @@ func (r ListContactsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListContactsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutContactIntroResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ContactIntro
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutContactIntroResponse) GetJSON200() *ContactIntro {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutContactIntroResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutContactIntroResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutContactIntroResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutContactIntroResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutContactIntroResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutContactIntroResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutContactIntroResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutContactIntroResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutContactIntroResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -65156,6 +66758,89 @@ func (r DeleteGroupGrantResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteGroupGrantResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SendTeamMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *TeamMailSent
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SendTeamMailResponse) GetJSON201() *TeamMailSent {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SendTeamMailResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SendTeamMailResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SendTeamMailResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SendTeamMailResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r SendTeamMailResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SendTeamMailResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SendTeamMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendTeamMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendTeamMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendTeamMailResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -74912,6 +76597,8 @@ type ListRegisteredBotMailResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *BotMailList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
@@ -74923,6 +76610,11 @@ type ListRegisteredBotMailResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r ListRegisteredBotMailResponse) GetJSON200() *BotMailList {
 	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListRegisteredBotMailResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
@@ -75142,6 +76834,8 @@ type TakeRegisteredBotMailResponse struct {
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -75154,6 +76848,11 @@ func (r TakeRegisteredBotMailResponse) GetApplicationproblemJSON401() *Error {
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r TakeRegisteredBotMailResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r TakeRegisteredBotMailResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -75550,6 +77249,165 @@ func (r ListSendEventsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListSendEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplyTeamMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *TeamReply
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ReplyTeamMailResponse) GetJSON201() *TeamReply {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReplyTeamMailResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReplyTeamMailResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ReplyTeamMailResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ReplyTeamMailResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ReplyTeamMailResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ReplyTeamMailResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplyTeamMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplyTeamMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplyTeamMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplyTeamMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeTeamMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TeamMail
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TakeTeamMailResponse) GetJSON200() *TeamMail {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TakeTeamMailResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TakeTeamMailResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r TakeTeamMailResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r TakeTeamMailResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r TakeTeamMailResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeTeamMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeTeamMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeTeamMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeTeamMailResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -78426,6 +80284,38 @@ func (c *ClientWithResponses) RevokeMySessionWithResponse(ctx context.Context, s
 	return ParseRevokeMySessionResponse(rsp)
 }
 
+// ListMyTeamMailWithResponse List the mail of teams that the signed-in person receives and nobody has answered.
+//
+// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
+//
+// A garam of before answers 404 with no problem to read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/team-mail (the `ListMyTeamMail` operationId).
+func (c *ClientWithResponses) ListMyTeamMailWithResponse(ctx context.Context, params *ListMyTeamMailParams, reqEditors ...RequestEditorFn) (*ListMyTeamMailResponse, error) {
+	rsp, err := c.ListMyTeamMail(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyTeamMailResponse(rsp)
+}
+
+// ListMyTeamRepliesWithResponse List what teams answered the signed-in person.
+//
+// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
+func (c *ClientWithResponses) ListMyTeamRepliesWithResponse(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*ListMyTeamRepliesResponse, error) {
+	rsp, err := c.ListMyTeamReplies(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyTeamRepliesResponse(rsp)
+}
+
 // ListOrgsWithResponse List organizations the caller belongs to.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -79109,9 +80999,24 @@ func (c *ClientWithResponses) ListChangeEventsWithResponse(ctx context.Context, 
 	return ParseListChangeEventsResponse(rsp)
 }
 
+// DeleteChatWithResponse Delete the caller's chat with a bot. Requires `iam:chat.read`.
+//
+// Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that is not the GRN of a bot, judged by its form alone, is refused 400; a bot that does not exist, and one the caller has no chat with, because there is none or it is another's, are answered 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/chat (the `DeleteChat` operationId).
+func (c *ClientWithResponses) DeleteChatWithResponse(ctx context.Context, org Org, params *DeleteChatParams, reqEditors ...RequestEditorFn) (*DeleteChatResponse, error) {
+	rsp, err := c.DeleteChat(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteChatResponse(rsp)
+}
+
 // ListChatsWithResponse List the caller's conversations. Requires `iam:chat.read`.
 //
-// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+// Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation the caller has not archived, not only the page. An archived conversation is listed all the same, with `archived` (ADR-0413). The conversations of other members are not listed, whatever their role (ADR-0274).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -79197,6 +81102,36 @@ func (c *ClientWithResponses) ReadChatWithResponse(ctx context.Context, org Org,
 		return nil, err
 	}
 	return ParseReadChatResponse(rsp)
+}
+
+// SetChatSettingsWithBodyWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
+//
+// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+func (c *ClientWithResponses) SetChatSettingsWithBodyWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error) {
+	rsp, err := c.SetChatSettingsWithBody(ctx, org, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetChatSettingsResponse(rsp)
+}
+
+// SetChatSettingsWithResponse Name or archive one of the caller's chats. Requires `iam:chat.read`.
+//
+// The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/chat/settings (the `SetChatSettings` operationId).
+func (c *ClientWithResponses) SetChatSettingsWithResponse(ctx context.Context, org Org, params *SetChatSettingsParams, body SetChatSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetChatSettingsResponse, error) {
+	rsp, err := c.SetChatSettings(ctx, org, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetChatSettingsResponse(rsp)
 }
 
 // ListConnectionProvidersWithResponse List the apps the organization can connect, as this deployment offers them. Requires the `member` role.
@@ -79325,6 +81260,44 @@ func (c *ClientWithResponses) ListContactsWithResponse(ctx context.Context, org 
 		return nil, err
 	}
 	return ParseListContactsResponse(rsp)
+}
+
+// PutContactIntroWithBodyWithResponse Write the introduction of a person, a bot or a seat, or take it away.
+//
+// What it does and when to write to it, which `Contact.about` answers in place of a declared bot's role or a seat's job. A team's is written by `updateGroup`, and its address is refused here with 400 `contact.intro_team`.
+//
+// A person writes their own in this organization and nobody else's. A declared bot's asks for `iam:bot.configure` on it, and a seat's for `iam:bot.register` on the organization. One the caller may write no introduction for is 403, and one the caller may not see 404, as one that is not there. A bot's token writes none, its own included (ADR-0396 decision 6).
+//
+// `about` is one line. A line break, a character nobody sees and one that turns the direction of the text are refused with 400 `contact.intro_unseen`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/contacts/intro (the `PutContactIntro` operationId).
+func (c *ClientWithResponses) PutContactIntroWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutContactIntroResponse, error) {
+	rsp, err := c.PutContactIntroWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutContactIntroResponse(rsp)
+}
+
+// PutContactIntroWithResponse Write the introduction of a person, a bot or a seat, or take it away.
+//
+// What it does and when to write to it, which `Contact.about` answers in place of a declared bot's role or a seat's job. A team's is written by `updateGroup`, and its address is refused here with 400 `contact.intro_team`.
+//
+// A person writes their own in this organization and nobody else's. A declared bot's asks for `iam:bot.configure` on it, and a seat's for `iam:bot.register` on the organization. One the caller may write no introduction for is 403, and one the caller may not see 404, as one that is not there. A bot's token writes none, its own included (ADR-0396 decision 6).
+//
+// `about` is one line. A line break, a character nobody sees and one that turns the direction of the text are refused with 400 `contact.intro_unseen`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/contacts/intro (the `PutContactIntro` operationId).
+func (c *ClientWithResponses) PutContactIntroWithResponse(ctx context.Context, org Org, body PutContactIntroJSONRequestBody, reqEditors ...RequestEditorFn) (*PutContactIntroResponse, error) {
+	rsp, err := c.PutContactIntro(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutContactIntroResponse(rsp)
 }
 
 // LookupContactsWithResponse Read the contacts at addresses the caller holds. Requires the `member` role, or is a bot of the organization's.
@@ -81540,8 +83513,9 @@ func (c *ClientWithResponses) GetGroupWithResponse(ctx context.Context, org Org,
 
 // UpdateGroupWithBodyWithResponse Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
+// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -81556,8 +83530,9 @@ func (c *ClientWithResponses) UpdateGroupWithBodyWithResponse(ctx context.Contex
 
 // UpdateGroupWithResponse Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A bot's token moves none.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
+// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -81613,6 +83588,52 @@ func (c *ClientWithResponses) DeleteGroupGrantWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseDeleteGroupGrantResponse(rsp)
+}
+
+// SendTeamMailWithBodyWithResponse Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
+//
+// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+//
+// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
+//
+// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
+//
+// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+//
+// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/groups/{group}/mail (the `SendTeamMail` operationId).
+func (c *ClientWithResponses) SendTeamMailWithBodyWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendTeamMailResponse, error) {
+	rsp, err := c.SendTeamMailWithBody(ctx, org, groupSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendTeamMailResponse(rsp)
+}
+
+// SendTeamMailWithResponse Mail a team at its address. Requires the `member` role, or is a bot of the organization's.
+//
+// The team's contact receives it, a person or a bot, and answers in the team's name. With no contact who can receive, the contact of the nearest team above does, and past the top the organization's owners and administrators. `receivedBy` of the answer names the team whose contact it is, as `Contact.receivedBy` does before a send. The mail starts nothing at a bot that receives it (ADR-0396 decision 7).
+//
+// Mail that came while the team had no such contact stays with who received it then: a team that is moved, or another contact above, shows it to nobody new. Where that one can receive for the team above no longer, or that team is deleted, the owners and administrators receive it. A contact the team itself is given later reads everything not answered yet that its writer may send it (ADR-0411).
+//
+// A person is authorized by `iam:group.read` on the team, and a bot by `iam:message.send` on it, a member's bot together with that member. A caller refused is answered 404, as at a team that is not there, and 403 says nothing of the team: the caller is not of the organization, or its token does not carry the action.
+//
+// A bot the writer may not write to is passed over as if the team had not named it, and nothing in the answer says so. That is asked again of the writer at every list, taking and answer, so such a bot never reads the piece, the team's contact before it came or after. Whoever writes is passed over too: the contact of a team writes to the next who receives, and where nobody else does, it is 400 `message.self`.
+//
+// 429 is `mail.team_full` where 1,000 pieces to the team wait, and `mail.sender_full` where 100 of the caller's do. A garam of before answers 404 with no problem to read.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/groups/{group}/mail (the `SendTeamMail` operationId).
+func (c *ClientWithResponses) SendTeamMailWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, body SendTeamMailJSONRequestBody, reqEditors ...RequestEditorFn) (*SendTeamMailResponse, error) {
+	rsp, err := c.SendTeamMail(ctx, org, groupSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendTeamMailResponse(rsp)
 }
 
 // ListGroupMembersWithResponse List a group's members. Requires the `member` role.
@@ -84408,13 +86429,15 @@ func (c *ClientWithResponses) SetBotIsolationWithResponse(ctx context.Context, o
 
 // ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential.
 //
-// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+//
+// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/registered-bots/{bot}/mail (the `ListRegisteredBotMail` operationId).
-func (c *ClientWithResponses) ListRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*ListRegisteredBotMailResponse, error) {
-	rsp, err := c.ListRegisteredBotMail(ctx, org, registeredBotSlug, reqEditors...)
+func (c *ClientWithResponses) ListRegisteredBotMailWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, params *ListRegisteredBotMailParams, reqEditors ...RequestEditorFn) (*ListRegisteredBotMailResponse, error) {
+	rsp, err := c.ListRegisteredBotMail(ctx, org, registeredBotSlug, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -84453,7 +86476,7 @@ func (c *ClientWithResponses) SendRegisteredBotMailWithResponse(ctx context.Cont
 
 // ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -84468,7 +86491,7 @@ func (c *ClientWithResponses) ReplyRegisteredBotMailWithBodyWithResponse(ctx con
 
 // ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389).
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -84483,7 +86506,7 @@ func (c *ClientWithResponses) ReplyRegisteredBotMailWithResponse(ctx context.Con
 
 // TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's credential.
 //
-// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found.
+// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -84624,6 +86647,51 @@ func (c *ClientWithResponses) ListSendEventsWithResponse(ctx context.Context, or
 		return nil, err
 	}
 	return ParseListSendEventsResponse(rsp)
+}
+
+// ReplyTeamMailWithBodyWithResponse Answer a piece of a team's mail in the team's name. Requires receiving it.
+//
+// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/reply (the `ReplyTeamMail` operationId).
+func (c *ClientWithResponses) ReplyTeamMailWithBodyWithResponse(ctx context.Context, org Org, teamMailId TeamMailId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplyTeamMailResponse, error) {
+	rsp, err := c.ReplyTeamMailWithBody(ctx, org, teamMailId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyTeamMailResponse(rsp)
+}
+
+// ReplyTeamMailWithResponse Answer a piece of a team's mail in the team's name. Requires receiving it.
+//
+// Takes the piece as `takeTeamMail` does and answers it, once: a second answer is 409 `mail.answered`, and one to a piece another holds 409 `mail.held`. The answer says who wrote it. It goes to who wrote the piece and to nobody else: a person reads it by `listMyTeamReplies`, and a bot in its own mail. To answer a bot asks for `iam:bot.read` on it, and is 403 `mail.writer_refused` without. An answer that is refused takes nothing: a piece the caller held already stays held, and one nobody held stays free. A bot answers by `replyRegisteredBotMail`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/reply (the `ReplyTeamMail` operationId).
+func (c *ClientWithResponses) ReplyTeamMailWithResponse(ctx context.Context, org Org, teamMailId TeamMailId, body ReplyTeamMailJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplyTeamMailResponse, error) {
+	rsp, err := c.ReplyTeamMail(ctx, org, teamMailId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplyTeamMailResponse(rsp)
+}
+
+// TakeTeamMailWithResponse Take a piece of a team's mail, so that nobody else answers it. Requires receiving it.
+//
+// The first to take a piece holds it, and to take what one holds already changes nothing. One another holds is 409 `mail.held`; `holder` in `listMyTeamMail` names them. A holder who can no longer receive the piece counts as none. One that was answered is 409 `mail.answered`, whoever held it. Who receives is decided again here, and a piece the caller does not receive is 404, as one that is not there. A bot takes by `takeRegisteredBotMail`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/team-mail/{mail}/taking (the `TakeTeamMail` operationId).
+func (c *ClientWithResponses) TakeTeamMailWithResponse(ctx context.Context, org Org, teamMailId TeamMailId, reqEditors ...RequestEditorFn) (*TakeTeamMailResponse, error) {
+	rsp, err := c.TakeTeamMail(ctx, org, teamMailId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeTeamMailResponse(rsp)
 }
 
 // TransferOrgOwnershipWithBodyWithResponse Hand the caller's ownership to another member. Requires `iam:org.delete`.
@@ -88406,6 +90474,107 @@ func ParseRevokeMySessionResponse(rsp *http.Response) (*RevokeMySessionResponse,
 	return response, nil
 }
 
+// ParseListMyTeamMailResponse parses an HTTP response from a ListMyTeamMailWithResponse call
+func ParseListMyTeamMailResponse(rsp *http.Response) (*ListMyTeamMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyTeamMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TeamMailList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyTeamRepliesResponse parses an HTTP response from a ListMyTeamRepliesWithResponse call
+func ParseListMyTeamRepliesResponse(rsp *http.Response) (*ListMyTeamRepliesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyTeamRepliesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TeamReplyList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListOrgsResponse parses an HTTP response from a ListOrgsWithResponse call
 func ParseListOrgsResponse(rsp *http.Response) (*ListOrgsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -90450,6 +92619,63 @@ func ParseListChangeEventsResponse(rsp *http.Response) (*ListChangeEventsRespons
 	return response, nil
 }
 
+// ParseDeleteChatResponse parses an HTTP response from a DeleteChatWithResponse call
+func ParseDeleteChatResponse(rsp *http.Response) (*DeleteChatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteChatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListChatsResponse parses an HTTP response from a ListChatsWithResponse call
 func ParseListChatsResponse(rsp *http.Response) (*ListChatsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -90689,6 +92915,63 @@ func ParseReadChatResponse(rsp *http.Response) (*ReadChatResponse, error) {
 	}
 
 	response := &ReadChatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetChatSettingsResponse parses an HTTP response from a SetChatSettingsWithResponse call
+func ParseSetChatSettingsResponse(rsp *http.Response) (*SetChatSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetChatSettingsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -91019,6 +93302,67 @@ func ParseListContactsResponse(rsp *http.Response) (*ListContactsResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ContactList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutContactIntroResponse parses an HTTP response from a PutContactIntroWithResponse call
+func ParsePutContactIntroResponse(rsp *http.Response) (*PutContactIntroResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutContactIntroResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ContactIntro
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -97733,6 +100077,74 @@ func ParseDeleteGroupGrantResponse(rsp *http.Response) (*DeleteGroupGrantRespons
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendTeamMailResponse parses an HTTP response from a SendTeamMailWithResponse call
+func ParseSendTeamMailResponse(rsp *http.Response) (*SendTeamMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendTeamMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest TeamMailSent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -105751,6 +108163,13 @@ func ParseListRegisteredBotMailResponse(rsp *http.Response) (*ListRegisteredBotM
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -105943,6 +108362,13 @@ func ParseTakeRegisteredBotMailResponse(rsp *http.Response) (*TakeRegisteredBotM
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
@@ -106237,6 +108663,135 @@ func ParseListSendEventsResponse(rsp *http.Response) (*ListSendEventsResponse, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplyTeamMailResponse parses an HTTP response from a ReplyTeamMailWithResponse call
+func ParseReplyTeamMailResponse(rsp *http.Response) (*ReplyTeamMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplyTeamMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest TeamReply
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTakeTeamMailResponse parses an HTTP response from a TakeTeamMailWithResponse call
+func ParseTakeTeamMailResponse(rsp *http.Response) (*TakeTeamMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeTeamMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TeamMail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

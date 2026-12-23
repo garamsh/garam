@@ -32,8 +32,8 @@ const maxScanned = 8 << 10
 // Verdict is the classification of a failed turn's text.
 type Verdict struct {
 	Cause Cause
-	// ResumesAt is when a usage limit is lifted, where the text names it; the zero time where it
-	// does not.
+	// ResumesAt is when a usage limit is lifted, where the text names it, no later than the limit's window
+	// is long; the zero time where it does not.
 	ResumesAt time.Time
 }
 
@@ -59,7 +59,7 @@ const (
 
 var matchers = map[string]matcher{
 	"claude-code": {
-		limit:        regexp.MustCompile(line + `(?:claude(?: ai)? usage limit reached|you(?:'|’)ve hit your (?:usage )?limit|(?:5-hour|weekly|session|opus|sonnet) limit reached|credit balance is too low)`),
+		limit:        regexp.MustCompile(line + `(?:claude(?: ai)? usage limit reached|you(?:'|’)ve hit your (?:(?:usage|5-hour|session|weekly|opus|sonnet) )?limit\b|(?:5-hour|weekly|session|opus|sonnet) limit reached)`),
 		unauthorized: regexp.MustCompile(line + `(?:401\b|invalid api key|oauth token has (?:expired|been revoked)|please run /login)|` + jsonError + `authentication_error)"`),
 	},
 	"codex": {
@@ -75,11 +75,15 @@ var matchers = map[string]matcher{
 var (
 	// epochAfterBar is Claude Code's older form: "Claude AI usage limit reached|1760000000".
 	epochAfterBar = regexp.MustCompile(`usage limit reached\|(\d{9,11})`)
+	// fiveHourLimit is a limit that says it is of the five-hour window, which Claude Code calls a session's
+	// too. Any other may be of the week.
+	fiveHourLimit = regexp.MustCompile(`(?i)\b(?:5-hour|session) limit\b`)
 	// durationIn is "try again in 4 days 5 hours 3 minutes".
 	durationIn   = regexp.MustCompile(`(?i)(?:try again|resets?) in ((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\s*(?:and\s*)?)+)`)
 	durationPart = regexp.MustCompile(`(?i)(\d+)\s*(days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b`)
-	// clockAt is "resets 3pm", "resets at 3:45 PM", "try again at 3:45 PM".
-	clockAt = regexp.MustCompile(`(?i)(?:resets?|try again)(?: at)? (\d{1,2})(?::(\d{2}))?\s*([ap]m)`)
+	// clockAt is "resets 3pm", "resets at 3:45 PM", "try again at 3:45 PM", with the zone it is of where the
+	// engine names one: "resets 7:10pm (Asia/Seoul)".
+	clockAt = regexp.MustCompile(`(?i)(?:resets?|try again)(?: at)? (\d{1,2})(?::(\d{2}))?\s*([ap]m)(?: \(([A-Za-z0-9_+/-]{1,64})\))?`)
 	// dateAt is "try again at Dec 14th, 2026 3:45 PM".
 	dateAt = regexp.MustCompile(`(?i)try again at ([A-Za-z]{3,9}) (\d{1,2})(?:st|nd|rd|th)?,? (\d{4}) (\d{1,2}):(\d{2})\s*([ap]m)`)
 )
@@ -97,7 +101,16 @@ func Classify(harness, text string, now time.Time) Verdict {
 	}
 	switch {
 	case m.limit.MatchString(text):
-		return Verdict{Cause: CauseUsageLimit, ResumesAt: resetOf(text, now)}
+		longest := now.Add(LongestWindow)
+		if fiveHourLimit.MatchString(m.limit.FindString(text)) {
+			longest = now.Add(WindowLength(WindowFiveHour))
+		}
+		at := resetOf(text, now)
+		if at.After(longest) {
+			at = longest
+		}
+
+		return Verdict{Cause: CauseUsageLimit, ResumesAt: at}
 	case m.unauthorized.MatchString(text):
 		return Verdict{Cause: CauseUnauthorized}
 	}
@@ -152,6 +165,9 @@ func resetOf(text string, now time.Time) time.Time {
 			hour %= 12
 			if strings.EqualFold(m[3], "pm") {
 				hour += 12
+			}
+			if zone, err := time.LoadLocation(m[4]); m[4] != "" && err == nil {
+				now = now.In(zone)
 			}
 			at := time.Date(now.Year(), now.Month(), now.Day(), hour, minute, 0, 0, now.Location())
 			if !at.After(now) {

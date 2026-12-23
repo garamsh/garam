@@ -18,7 +18,8 @@ const (
 	SendMail         = hubtool.SendMail
 	ListInbox        = hubtool.ListInbox
 	ReadMail         = hubtool.ReadMail
-	ListParticipants = "list_participants"
+	ListContacts     = hubtool.ListContacts
+	FindContacts     = hubtool.FindContacts
 	ListConnectors   = "list_connectors"
 	AskForConnector  = "ask_for_connector"
 	AskOwner         = "ask_owner"
@@ -51,12 +52,7 @@ const (
 	ReadOrder        = "read_order"
 )
 
-var tools = slices.Concat(served(hubtool.MessageTools()), []Tool{
-	{
-		Name:        ListParticipants,
-		Description: "List the participants you can address: the owner and the other bots, with their roles.",
-		Schema:      json.RawMessage(`{"type":"object","additionalProperties":false}`),
-	},
+var tools = slices.Concat(served(hubtool.MessageTools()), served(hubtool.ContactTools()), []Tool{
 	{
 		Name: ListConnectors,
 		Description: "List the owner's connectors, the services the hub calls for you, and whether you are given each. " +
@@ -102,10 +98,30 @@ func (s *service) unallowed(ctx context.Context, c Call) (Answer, bool) {
 		slog.WarnContext(ctx, "the automation's allow list was not read", "bot", c.Bot, "task", c.Task, "error", err)
 		return failed("This task's automation could not be read, so " + c.Name + " is not allowed."), true
 	}
+	if !allowed && c.Name == hubtool.ListContacts {
+		allowed = s.allowedOfBefore(ctx, c)
+	}
 	if !allowed {
 		return failed(c.Name + " is not on the allow list of the automation that gave this task."), true
 	}
 	return Answer{}, false
+}
+
+// listParticipants is what ListContacts was named before ADR-0396, as
+// an automation's allow list may still name it.
+const listParticipants = "list_participants"
+
+// allowedOfBefore says whether the automation that gave c's task allows
+// ListContacts by its old name. A registered bot was never served that
+// one, which read nothing of its organization, so its automation does
+// not.
+func (s *service) allowedOfBefore(ctx context.Context, c Call) bool {
+	limited, err := s.isRestricted(ctx, c.Bot)
+	if err != nil || limited {
+		return false
+	}
+	allowed, err := s.automations.Permits(ctx, c.Task, listParticipants)
+	return err == nil && allowed
 }
 
 // boardTools is the tools over the organization's products, the
@@ -121,9 +137,8 @@ func isBoardTool(name string) bool {
 }
 
 // restrictedTools answers the tools a restricted bot is served: the
-// messaging tools, the board's, the Cowork's and the task tools, which
-// reach its organization's Cowork. It is not served ListParticipants:
-// the names and roles are the owner's.
+// messaging tools, its organization's contacts, the board's, the
+// Cowork's and the task tools, which reach its organization's Cowork.
 func restrictedTools() []Tool {
 	list := slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool {
 		return !hubtool.Is(t.Name) && !tasktool.Is(t.Name)
@@ -154,8 +169,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	}
 	switch {
 	case hubtool.Is(c.Name):
-		// Either bot is served the Cowork's tools, each in its own
-		// Cowork.
+		// Either bot is served the contacts and the Cowork's tools, each
+		// its own.
 		return s.callHub(ctx, c, limited, nil)
 	case tasktool.Is(c.Name):
 		return coworkAnswer(s.callTask(ctx, c, limited))
@@ -166,8 +181,6 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	}
 	var value any
 	switch c.Name {
-	case ListParticipants:
-		value, err = s.list(ctx, c)
 	case ListConnectors:
 		value, err = s.listConnectors(ctx, c)
 	case AskOwner:
@@ -248,32 +261,6 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		return Answer{Text: answered(value).Text}
 	}
 	return answered(value)
-}
-
-// addressee is one participant as a bot sees it.
-type addressee struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Kind string `json:"kind"`
-	Role string `json:"role,omitempty"`
-}
-
-func (s *service) list(ctx context.Context, c Call) (any, error) {
-	if err := arguments(c, &struct{}{}); err != nil {
-		return nil, err
-	}
-	all, err := s.participants.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	listed := []addressee{}
-	for _, p := range all {
-		if p.ID == c.Bot {
-			continue
-		}
-		listed = append(listed, addressee{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Role: p.Role})
-	}
-	return map[string][]addressee{"participants": listed}, nil
 }
 
 // errArguments is a call whose arguments its tool's schema does not

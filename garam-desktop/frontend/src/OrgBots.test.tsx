@@ -136,12 +136,10 @@ test("lists this PC's bots, the requests and the cluster's bots of this organiza
 
   await screen.findByRole("row", { name: /Cleo/ });
   expect(row(/painter/).textContent).toBe(
-    "painterReadyAnthropic · Claude Code’s ownPersonal PC",
+    "painterReadyClaude Code’s ownThis PC",
   );
-  expect(row(/Scribe/).textContent).toBe("ScribeWaitingNot knownPersonal PC");
-  expect(row(/Cleo/).textContent).toBe(
-    "CleoWorkingOpenAI · gpt-9Organization cluster",
-  );
+  expect(row(/Scribe/).textContent).toBe("ScribeWaitingNot known");
+  expect(row(/Cleo/).textContent).toBe("CleoWorkinggpt-9Organization cluster");
   expect(screen.queryByText("Other")).toBeNull();
   // No chat is held here.
   expect(screen.queryByRole("textbox")).toBeNull();
@@ -520,7 +518,7 @@ test("says each state of a bot on a cluster in the word the console shows it wit
   }
 });
 
-test("a registered bot that is not on this PC says the AI garam answered, and when it was told", async () => {
+test("a registered bot that is not on this PC says the model garam answered, and no place", async () => {
   const core = stubCore({
     registrations: async () => [
       registrationOf({
@@ -536,12 +534,10 @@ test("a registered bot that is not on this PC says the AI garam answered, and wh
   show(core, { bots: [] });
 
   await screen.findByRole("row", { name: /Scribe/ });
-  expect(row(/Scribe/).textContent).toContain("OpenAI · gpt-9");
+  expect(row(/Scribe/).textContent).toBe("ScribeActivegpt-9");
   const profile = await open("Scribe");
-  expect(await within(profile).findByText("OpenAI · gpt-9")).toBeDefined();
-  expect(
-    within(profile).getByText(/^As the PC reports · told .*2026/),
-  ).toBeDefined();
+  expect(await within(profile).findByText("gpt-9")).toBeDefined();
+  expect(within(profile).queryByText(/OpenAI|As the PC|This PC/)).toBeNull();
   expect(within(profile).queryByText("On this PC")).toBeNull();
   // Control: the profile of one this PC holds says where it runs.
   cleanup();

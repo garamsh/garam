@@ -19,6 +19,9 @@ type TaskReporter interface {
 	// ITEM-2): its identifier, a DNS label; its summary, which names the subagent and never its
 	// prompt; its outcome, empty while it runs; and the tools it called so far, oldest first.
 	Item(id, summary string, outcome TaskOutcome, steps []string)
+	// Usage is told what the harness of the task in hand said of its account's usage limits (interface 9's
+	// USAGE-2).
+	Usage(said agent.Usage)
 }
 
 // TaskOutcome is how a task ended, as interface 12's ACT-4 names it.
@@ -45,6 +48,7 @@ type noReports struct{}
 func (noReports) TaskStarted(string, string)                 {}
 func (noReports) TaskEnded(TaskOutcome, []TaskLink)          {}
 func (noReports) Item(string, string, TaskOutcome, []string) {}
+func (noReports) Usage(agent.Usage)                          {}
 
 func taskOutcome(outcome agent.Outcome) TaskOutcome {
 	switch outcome {

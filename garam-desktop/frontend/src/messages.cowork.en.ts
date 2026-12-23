@@ -168,6 +168,8 @@ export const coworkEn = {
   "cowork.onlyYou": "Only you",
   "cowork.youAnd": "You and {n} more",
   "cowork.earlierComments": "Earlier comments are not shared.",
+  "cowork.templateSaved": "Saved as a template",
+  "cowork.templateOf": "Template of {name}",
   "cowork.copyUnread": "The shared copy’s comments could not be read.",
   "cowork.ownUnread": "The comments on this PC could not be read.",
   "cowork.forgetShare": "Forget the sharing",

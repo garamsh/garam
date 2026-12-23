@@ -34,6 +34,7 @@ import {
   NEW_ACCOUNT,
   type ShownAccount,
   SIGNS_IN,
+  shownAccount,
   type UsageLimit,
   useAccounts,
 } from "./accounts";
@@ -41,6 +42,8 @@ import { SIGN_IN, SignInButton, SignInStep } from "./SignIns";
 
 // The codes of a daemon this account cannot use at all.
 const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
+
+const DAY = 86_400_000;
 
 // The engine the app adds further accounts of (ACCT-5).
 const ADDS = "claude-code";
@@ -99,7 +102,7 @@ export function AiAccounts({ core }: { core: Core }) {
   const read = ENGINES.flatMap((engine) => {
     const answer = engines[engine.harness]?.answer;
     return answer?.state === "read"
-      ? [{ ...engine, accounts: (answer.accounts ?? []) as ShownAccount[] }]
+      ? [{ ...engine, accounts: (answer.accounts ?? []).map(shownAccount) }]
       : [];
   });
   const state = (harness: string) => engines[harness]?.answer?.state;
@@ -498,8 +501,25 @@ function Row({
   const { signIn } = useAccounts();
   const [menu, setMenu] = useState(false);
   const needed = needsSignIn(account);
-  const clock = (at: string) =>
-    format.time(at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  // A time of another day carries its weekday, or its date where the
+  // weekday could be another week's.
+  const clock = (at: string) => {
+    const time = {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    } as const;
+    const days = Math.abs(
+      Math.round(
+        (new Date(at).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) /
+          DAY,
+      ),
+    );
+    if (days === 0) return format.time(at, time);
+    if (days > 6)
+      return format.dateTime(at, { month: "short", day: "numeric", ...time });
+    return `${format.dateTime(at, { weekday: "long" })} ${format.time(at, time)}`;
+  };
   const again = signsIn ? () => signIn(harness, account.id) : undefined;
   const hasMenu = !!(again || remove || order);
   return (
@@ -553,8 +573,8 @@ function Row({
               {t("aiAccounts.inUse")}
             </Badge>
           )}
-          {/* Where the usage is known it says when the account is back. */}
-          {!account.usage &&
+          {/* A reached limit's own line says when the account is back. */}
+          {!account.usage?.some((limit) => limit.limited && limit.resetsAt) &&
             account.state === "resting" &&
             account.restUntil && (
               <span className="text-xs text-destructive">
@@ -563,7 +583,7 @@ function Row({
             )}
         </div>
         {account.usage && (
-          <div className="flex w-59 flex-col gap-1.75">
+          <div className="grid w-59 grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1.75">
             {account.usage.map((limit) => (
               <Usage
                 key={limit.window}
@@ -673,17 +693,17 @@ function Usage({
   const name = t(WINDOWS[limit.window]);
   return (
     <div
-      className="flex items-center gap-3 text-xs leading-normal text-muted-foreground"
+      className="col-span-3 grid grid-cols-subgrid items-center text-xs leading-normal text-muted-foreground"
       title={t("aiAccounts.asOf", { time: clock(limit.asOf) })}
     >
-      <span className="w-10.5 shrink-0">{name}</span>
+      <span className="min-w-10.5 whitespace-nowrap">{name}</span>
       <div
         role="meter"
         aria-label={`${account} ${name}`}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="h-1.25 flex-1 overflow-hidden rounded-full bg-muted"
+        className="h-1.25 overflow-hidden rounded-full bg-muted"
       >
         <div
           className={limit.limited ? "h-full bg-destructive" : "h-full bg-ok"}
@@ -691,7 +711,7 @@ function Usage({
         />
       </div>
       <span
-        className={`w-18.5 shrink-0 text-right whitespace-nowrap tabular-nums ${limit.limited ? "text-destructive" : "text-foreground"}`}
+        className={`min-w-18.5 text-right whitespace-nowrap tabular-nums ${limit.limited ? "text-destructive" : "text-foreground"}`}
       >
         {limit.limited && limit.resetsAt
           ? t("aiAccounts.resets", { time: clock(limit.resetsAt) })

@@ -444,19 +444,21 @@ describe("the built-in templates", () => {
     expect(putBack).not.toHaveBeenCalled();
   });
 
-  it("puts the app's own after the four, behind one line", async () => {
+  it("puts the app's own before the four, the rest behind one line", async () => {
     const apply = vi.fn();
     mount(<Screen port={server().port} templates={own} apply={apply} />);
     await waitFor(() => expect(offered()).not.toBeNull());
-    expect(screen.queryByRole("button", { name: "My template" })).toBeNull();
+    expect(within(list()).getAllByRole("button")[0]?.textContent).toBe(
+      "My template",
+    );
     // The ⋯ of the header goes by the same word, so the line is found
     // among the templates.
     await userEvent.click(within(list()).getByRole("button", { name: "more" }));
     const rows = within(list()).getAllByRole("button");
     expect([...rows].map((b) => b.textContent)).toEqual([
-      ...FOUR,
       "My template",
       "Another",
+      ...FOUR,
     ]);
     await press("My template");
     expect(apply).toHaveBeenCalledWith("mine");

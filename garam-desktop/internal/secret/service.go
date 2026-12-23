@@ -97,6 +97,12 @@ type service struct {
 	// forgotten is the turn the organizations' decisions were last
 	// forgotten at. step guards it.
 	forgotten int
+	// governed are the bots an organization decided for when their uses
+	// were last asked about. step guards it.
+	governed map[string]bool
+	// given are the uses whose copy the gateway may hold: those of the
+	// last table it was given, less those it dropped since. step guards it.
+	given map[use]bool
 	// askLimit is askLimit.
 	askLimit time.Duration
 	// listed says that the last sync listed every bot's model keys, and
@@ -131,7 +137,8 @@ func NewService(
 ) Service {
 	s := &service{
 		repository: repository, keyring: keyring, grants: grants, requests: requests,
-		gateway: noGateway{}, answers: map[use]answer{}, ended: map[use]int{}, askLimit: askLimit, now: time.Now,
+		gateway: noGateway{}, answers: map[use]answer{}, ended: map[use]int{},
+		governed: map[string]bool{}, given: map[use]bool{}, askLimit: askLimit, now: time.Now,
 		client: &http.Client{
 			Transport: transport,
 			Timeout:   sendTimeout,

@@ -1601,11 +1601,20 @@ function NewMessage({
   );
 }
 
+// When a letter was sent, to the minute, as the web says it.
+const toMinute: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+};
+
 // An organization's mail to every member: what it said.
 function OrgMailRead({ mail }: { mail: OrgMail }) {
   const format = useFormat();
   return (
-    <InboxLetter subject={mail.subject} when={format.dateTime(mail.sentAt)}>
+    <InboxLetter subject={mail.subject} when={format.dateTime(mail.sentAt, toMinute)}>
       <Markdown text={mail.body} />
     </InboxLetter>
   );
@@ -1616,7 +1625,7 @@ function OrgMailRead({ mail }: { mail: OrgMail }) {
 function Answer({ last }: { last: Sent }) {
   const format = useFormat();
   return (
-    <InboxLetter when={format.dateTime(last.sentAt)}>
+    <InboxLetter when={format.dateTime(last.sentAt, toMinute)}>
       <Markdown text={last.body} />
     </InboxLetter>
   );

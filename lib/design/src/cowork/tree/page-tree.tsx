@@ -63,7 +63,6 @@ export function PageTree({
   onOpen,
   onNewPage,
   onMove,
-  onNewDrawer,
   onDrawer,
   mayBeDrawer = () => true,
   onTrash,
@@ -81,9 +80,8 @@ export function PageTree({
   onOpen: (id: string) => void;
   onNewPage: (parent: string) => void;
   onMove: (move: TreeMove) => void;
-  // Where the app makes drawers, the tree has a heading with their
-  // button, and a top row's menu makes a page a drawer or back.
-  onNewDrawer?: () => void;
+  // Where the app makes drawers, a top row's menu makes a page a drawer
+  // or back. Making a new one is the app's menu and palette.
   onDrawer?: (id: string, on: boolean) => void;
   // Whether a top page may be marked: a page's kind is the app's to
   // know, and a file, a canvas or a room is no drawer.
@@ -357,9 +355,9 @@ export function PageTree({
             </span>
           )}
           {controls && (
-            // Their place is kept, so a name does not move as the row is
-            // pointed at.
-            <span className="-ml-1 flex shrink-0 justify-end">
+            // They take no room until the row is pointed at or holds
+            // the focus, so a name is cut no sooner than it must be.
+            <span className="-ml-1 hidden shrink-0 justify-end group-focus-within/item:flex group-hover/item:flex has-data-[state=open]:flex touch:flex">
               {editable && (
                 <button
                   type="button"
@@ -455,37 +453,13 @@ export function PageTree({
     );
   };
 
-  const rows = (
+  return (
     <ul
       role="tree"
       aria-label={t("pages")}
-      className="animate-in pb-1 duration-200 fade-in-0"
+      className="animate-in duration-200 fade-in-0"
     >
       {tops.map((p) => row(p, 1))}
     </ul>
-  );
-  // The tree keeps its place as the head line comes, which an app
-  // learns of after it drew the rows.
-  return (
-    <>
-      {onNewDrawer && (
-        <div className="group/head flex items-center justify-between pr-1 pl-2">
-          <h2 className="text-xs text-muted-foreground">{t("pages")}</h2>
-          <button
-            type="button"
-            aria-label={t("newDrawer")}
-            title={t("newDrawer")}
-            onClick={onNewDrawer}
-            className={cn(
-              "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:size-11",
-              reveal(design, "head"),
-            )}
-          >
-            <ArchiveIcon aria-hidden className="size-3.5" />
-          </button>
-        </div>
-      )}
-      {rows}
-    </>
   );
 }

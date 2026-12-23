@@ -99,7 +99,7 @@ test("Tab stops once on each row's name, Space picks and Enter opens", async () 
   // The list folded under the menu opens the same profiles, and is no
   // second stop.
   const order: string[] = [];
-  for (let at = 0; at < 5; at++) {
+  for (let at = 0; at < 10; at++) {
     await user.tab();
     order.push(
       document.activeElement?.getAttribute("aria-label") ??
@@ -107,7 +107,19 @@ test("Tab stops once on each row's name, Space picks and Enter opens", async () 
         "",
     );
   }
-  expect(order).toEqual(["Choose all", "Choose a", "a", "Choose b", "b"]);
+  // The place filter and each column's sort come before the rows.
+  expect(order).toEqual([
+    "Runs on",
+    "Choose all",
+    "Name",
+    "Status",
+    "AI",
+    "Runs on",
+    "Choose a",
+    "a",
+    "Choose b",
+    "b",
+  ]);
 
   await user.tab({ shift: true });
   expect(document.activeElement).toBe(box("Choose b"));
@@ -122,17 +134,11 @@ test("Tab stops once on each row's name, Space picks and Enter opens", async () 
   expect(choose).toHaveBeenCalledWith("b");
 });
 
-test("the row whose profile is open is marked in the table as in the list", () => {
+test("the row whose profile is open is marked in the table", () => {
   render(table([row("a"), row("b")], vi.fn(), "b"));
 
   const marked = within(screen.getByRole("table"))
     .getAllByRole("button")
     .filter((one) => one.getAttribute("aria-current"));
   expect(marked.map((one) => one.textContent)).toEqual(["b"]);
-  expect(
-    within(screen.getByRole("navigation", { name: "Bots" }))
-      .getAllByRole("button")
-      .filter((one) => one.getAttribute("aria-current"))
-      .map((one) => one.textContent),
-  ).toEqual(["bReady"]);
 });

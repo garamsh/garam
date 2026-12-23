@@ -57,6 +57,12 @@ export function clock(
   return write(time, { hour: "2-digit", minute: "2-digit" });
 }
 
+// The word every screen says a state with; none for a bot nothing has
+// reported on, which gets no mark either.
+export function botStateWord(kind: Kind, t: Say): string {
+  return kind === "unreported" ? "" : t(`state.${kind}`);
+}
+
 // stateOf picks a Bot's one state. A pause the person set outranks what
 // the daemon reports, and a fault outranks the task it interrupted.
 export function stateOf(

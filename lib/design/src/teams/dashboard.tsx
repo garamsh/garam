@@ -45,27 +45,34 @@ export function TeamDashboard({
           <li
             key={team.id}
             onContextMenu={openMore}
-            className="relative flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-5 [--status-surface:var(--card)]"
+            className="relative flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-5 max-md:p-4 [--status-surface:var(--card)]"
           >
-            <div className="flex items-center gap-2">
-              <h2 className="min-w-0 flex-1 truncate text-base font-semibold">
-                <button
-                  type="button"
-                  data-team={team.id}
-                  className="max-w-full truncate after:absolute after:inset-0 after:rounded-xl rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                  onClick={() => open(team)}
-                >
-                  {team.name}
-                </button>
-              </h2>
-              <span className="relative">
-                <TeamMenu team={team} work={work} ask={ask} />
-              </span>
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <h2 className="min-w-0 flex-1 truncate text-base font-semibold">
+                  <button
+                    type="button"
+                    data-team={team.id}
+                    className="max-w-full truncate after:absolute after:inset-0 after:rounded-xl rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    onClick={() => open(team)}
+                  >
+                    {team.name}
+                  </button>
+                </h2>
+                <span className="relative">
+                  <TeamMenu team={team} work={work} ask={ask} />
+                </span>
+              </div>
+              {team.about && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {team.about}
+                </p>
+              )}
             </div>
             {roll.state === "read" ? (
               <Faces work={work} members={roll.members} most={CARD_FACES} />
             ) : (
-              <p className="flex h-8 items-center text-xs text-muted-foreground">
+              <p className="flex h-7.5 items-center text-xs text-muted-foreground">
                 {t(`team.members.${roll.state}`)}
               </p>
             )}
@@ -73,11 +80,23 @@ export function TeamDashboard({
               <ul className="flex flex-col gap-3 border-t pt-4 text-sm">
                 {doing.map((one) => (
                   <li key={one.id} className="flex items-center gap-2">
-                    <StatusMark
-                      kind="bot"
-                      status="working"
-                      label={t("team.status.working")}
-                    />
+                    {/* Only a bot is ever at work. */}
+                    {one.bot ? (
+                      <StatusMark
+                        kind="bot"
+                        status="working"
+                        label={t("team.status.working")}
+                      />
+                    ) : (
+                      one.status &&
+                      one.status !== "working" && (
+                        <StatusMark
+                          kind="person"
+                          status={one.status}
+                          label={t(`team.status.${one.status}`)}
+                        />
+                      )
+                    )}
                     <span className="min-w-0 flex-1 truncate">{one.doing}</span>
                     <span className="max-w-24 truncate text-xs text-muted-foreground">
                       {one.name}

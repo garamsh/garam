@@ -14,7 +14,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { App } from "./App";
 import { LanguageProvider } from "./i18n";
 import { Kind, type Participant } from "./hub";
-import { spaceMenu, toMenu, toTeamsList, toOrg } from "./shellTesting";
+import { spaceMenu, toMenu, toPeople, toOrg, toStore } from "./shellTesting";
 import { orgColor, orgInitial } from "@garam/design/lib/org-color";
 import { stubCore } from "./stubCore";
 import { TASK_WAIT, taskCalls } from "./tasks";
@@ -135,7 +135,7 @@ test("keeps the upper menu and the screen shown where another organization is ch
   // The screen is Acme's still, so Globex's Cowork row is not marked.
   const main = within(screen.getByRole("main"));
   expect(main.getByRole("navigation", { name: "Acme" })).toBeDefined();
-  expect(main.getByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
+  expect(main.getByRole("heading", { level: 1, name: "Cowork" })).toBeDefined();
   expect(row("Cowork").getAttribute("aria-current")).toBeNull();
 });
 
@@ -150,10 +150,22 @@ test("opens a screen of the person's own without changing the chosen organizatio
 });
 
 test("lists the organization's bots and its people under Teams", async () => {
-  await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
+  const sam = {
+    id: "u1",
+    name: "Sam",
+    since: "2026-12-01T00:00:00Z",
+    role: "owner",
+    you: false,
+  };
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1", "member"),
+      members: async () => [sam],
+    }),
+  );
 
   toMenu("Teams");
-  await toTeamsList("People");
+  await toPeople("Sam");
   expect(
     await screen.findByRole("heading", { level: 1, name: "Your membership" }),
   ).toBeDefined();
@@ -291,24 +303,24 @@ test("folds a menu's list out under its row and back, the place marked either wa
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
   // A screen opened has its list folded out under its row.
-  toMenu("My bots");
-  const bots = row("My bots");
-  expect(bots.getAttribute("aria-current")).toBe("page");
-  expect(bots.getAttribute("aria-expanded")).toBe("true");
+  toMenu("My documents");
+  const docs = row("My documents");
+  expect(docs.getAttribute("aria-current")).toBe("page");
+  expect(docs.getAttribute("aria-expanded")).toBe("true");
   // Open, the row is marked as well as folded (UI review round 2, D1).
-  expect(bots.className).toContain("bg-sidebar-accent/60");
+  expect(docs.className).toContain("bg-sidebar-accent/60");
   // Nothing turns the column into another view to go back from.
   expect(screen.queryByRole("button", { name: /^Back to/ })).toBeNull();
 
-  fireEvent.click(bots);
-  expect(bots.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(docs);
+  expect(docs.getAttribute("aria-expanded")).toBe("false");
   // Folded, the row still says it is where the person is.
-  expect(bots.getAttribute("aria-current")).toBe("page");
-  expect(bots.className).toContain("bg-sidebar-accent/60");
+  expect(docs.getAttribute("aria-current")).toBe("page");
+  expect(docs.className).toContain("bg-sidebar-accent/60");
 
   toMenu("Cowork");
   expect(row("Cowork").getAttribute("aria-expanded")).toBe("true");
-  expect(row("My bots").getAttribute("aria-current")).toBeNull();
+  expect(row("My documents").getAttribute("aria-current")).toBeNull();
   // Cowork's tree is the fold under its row, in the menu.
   expect(
     await within(spaceMenu()).findByRole("navigation", { name: "Acme" }),
@@ -332,24 +344,22 @@ test("gives a menu with no list no fold, and keeps its list on its screen", asyn
 
 test("walks the menu by the keys: Up and Down, Right to fold out, Left to fold", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
-  toMenu("My bots");
+  toMenu("My documents");
 
-  const bots = row("My bots");
-  bots.focus();
-  fireEvent.keyDown(bots, { key: "ArrowLeft" });
-  expect(bots.getAttribute("aria-expanded")).toBe("false");
-  fireEvent.keyDown(bots, { key: "ArrowRight" });
-  expect(bots.getAttribute("aria-expanded")).toBe("true");
+  const docs = row("My documents");
+  docs.focus();
+  fireEvent.keyDown(docs, { key: "ArrowLeft" });
+  expect(docs.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.keyDown(docs, { key: "ArrowRight" });
+  expect(docs.getAttribute("aria-expanded")).toBe("true");
 
   // Down goes on into the organization's group, past the rule.
-  fireEvent.keyDown(bots, { key: "ArrowDown" });
-  expect(document.activeElement).toBe(row("My documents"));
-  fireEvent.keyDown(row("My documents"), { key: "ArrowDown" });
+  fireEvent.keyDown(docs, { key: "ArrowDown" });
   expect(document.activeElement).toBe(row("Teams"));
   fireEvent.keyDown(row("Teams"), { key: "ArrowUp" });
-  expect(document.activeElement).toBe(row("My documents"));
-  fireEvent.keyDown(row("Teams"), { key: "ArrowRight" });
-  expect(current()).toEqual(["Teams"]);
+  expect(document.activeElement).toBe(docs);
+  // Teams keeps no list under its row, so there is nothing to fold out.
+  expect(row("Teams").hasAttribute("aria-expanded")).toBe(false);
 });
 
 test("opens an organization's home from its name, which gives way to Chat with nothing for today", async () => {
@@ -394,21 +404,14 @@ test("opens Manage on its sections for an administrator, Products among them", a
   ).toBeDefined();
 });
 
-test("opens the Store from the column's foot in an organization's space", async () => {
+test("opens the Store from Ctrl+K in an organization's space", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "") }));
 
-  click("Store");
+  toStore();
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Store" }),
   ).toBeDefined();
-  await vi.waitFor(() =>
-    expect(
-      screen
-        .getByRole("button", { name: "Store" })
-        .getAttribute("aria-current"),
-    ).toBe("true"),
-  );
 });
 test("shows beside Inbox how much waits for the person", async () => {
   const counts = { yours: 3, delivered: 0, doing: 0, waiting: 0, done: 0 };
@@ -426,10 +429,10 @@ test("shows beside Inbox how much waits for the person", async () => {
   ).toBe("4");
 });
 
-test("keeps the Store at the foot with no organization", async () => {
+test("opens the Store with no organization", async () => {
   await show();
 
-  click("Store");
+  toStore();
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Store" }),
@@ -523,6 +526,8 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
     ["Teams", "false"],
     ["Cowork", "false"],
     ["Manage", "false"],
+    ["Organization bots", "false"],
+    ["Store", "false"],
     ["HomeCowork", "false"],
     ["New pageCowork", "false"],
     ["New chat roomCowork", "false"],
@@ -643,7 +648,6 @@ test("words the column and the menu in Korean", async () => {
   expect(screen.getByRole("button", { name: "Acme 홈" })).toBeDefined();
   expect(screen.getByRole("button", { name: "조직 바꾸기" })).toBeDefined();
   expect(screen.getByRole("button", { name: /^찾기/ })).toBeDefined();
-  expect(screen.getByRole("button", { name: "스토어" })).toBeDefined();
   expect(screen.getByRole("button", { name: "설정" })).toBeDefined();
   expect(
     within(screen.getByRole("navigation", { name: "메뉴" }))
@@ -973,7 +977,14 @@ test("keeps whether Teams shows the dashboard or the list", async () => {
   const core = stubCore({
     ...organizationsOf(orgs, "o1"),
     teams: async () => [
-      { id: "t1", grn: "grn:o1/iam/group/t1", name: "Core", parent: "" },
+      {
+        id: "t1",
+        grn: "grn:o1/iam/group/t1",
+        name: "Core",
+        parent: "",
+        about: "",
+        contact: "",
+      },
     ],
   });
   await show(core);

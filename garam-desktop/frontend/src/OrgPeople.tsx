@@ -101,7 +101,7 @@ export function OrgPeople({
   const shown = chosen ?? chosenBot ?? chosenPlaced;
   return (
     <div className="flex min-h-0 flex-1">
-      <InColumn>
+      <InColumn pane="flex w-60 shrink-0 flex-col overflow-y-auto border-r p-2">
         <nav
           aria-label={t("orgPeople.list", { name: org.name })}
           className="flex shrink-0 flex-col gap-0.5"

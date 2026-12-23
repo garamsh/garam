@@ -136,7 +136,7 @@ test("lists this PC's bots, the requests and the cluster's bots of this organiza
 
   await screen.findByRole("row", { name: /Cleo/ });
   expect(row(/painter/).textContent).toBe(
-    "painterReadyClaude Code’s ownThis PC",
+    "painterOnlineClaude Code’s ownThis PC",
   );
   expect(row(/Scribe/).textContent).toBe("ScribeWaitingNot known");
   expect(row(/Cleo/).textContent).toBe("CleoWorkinggpt-9Organization cluster");

@@ -1321,13 +1321,13 @@ const withDrawer = async (...nodes: ReturnType<typeof coworkNode>[]) => {
   return { space, drawer: drawer.id };
 };
 
-test("the tree's drawer button makes a drawer at the top, ready to name", async () => {
+test("the menu's new drawer makes one at the top, ready to name", async () => {
   const space = sample();
   const createDrawer = vi.spyOn(space.pages, "createDrawer");
-  show(space);
+  const ask = show(space);
   await row("Readme");
 
-  button("New drawer");
+  act(() => ask({ ask: "drawer" }));
 
   await waitFor(() => expect(createDrawer).toHaveBeenCalledOnce());
   const title = await screen.findByRole("textbox", { name: "Title" });

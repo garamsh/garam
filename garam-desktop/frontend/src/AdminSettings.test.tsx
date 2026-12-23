@@ -29,6 +29,7 @@ function show(
       role={role}
       section={SECTIONS[section]}
       show={() => {}}
+      orgBots={() => {}}
       changed={() => {}}
     />,
   );
@@ -181,6 +182,7 @@ test("Admin opens the sections an administrator manages", async () => {
       role="admin"
       section="overview"
       show={() => {}}
+      orgBots={() => {}}
       changed={() => {}}
     />,
   );

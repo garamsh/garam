@@ -47,7 +47,6 @@ async function show(over: {
         unread={0}
         search={nothing}
         account={null}
-        storeCurrent={false}
         settings={nothing}
         settingsCurrent={false}
       />

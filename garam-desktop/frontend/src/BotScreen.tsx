@@ -24,26 +24,28 @@ export function BotScreen({ core, bot }: { core: ScreenCore; bot: string }) {
   const t = useT();
   const read = useCallback(() => core.screenTargets(bot), [core, bot]);
   const { data, failure, refresh } = usePolled(read);
+  // A bot with no screen has no part for one.
+  if (!failure && !data?.length) return null;
   return (
-    <div className="flex flex-col gap-3 px-4 pt-2 pb-2">
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          {t("screen.readFailed", { reason: failure })}
-        </p>
-      )}
-      {data?.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t("screen.none")}</p>
-      )}
-      {data?.map((target) => (
-        <Target
-          key={target.target}
-          core={core}
-          bot={bot}
-          target={target}
-          changed={refresh}
-        />
-      ))}
-    </div>
+    <section aria-label={t("screen.tab")} className="border-b pb-2">
+      <h3 className="px-4 pt-3 text-sm font-semibold">{t("screen.tab")}</h3>
+      <div className="flex flex-col gap-3 px-4 pt-2 pb-2">
+        {failure && (
+          <p role="alert" className="text-xs text-danger">
+            {t("screen.readFailed", { reason: failure })}
+          </p>
+        )}
+        {data?.map((target) => (
+          <Target
+            key={target.target}
+            core={core}
+            bot={bot}
+            target={target}
+            changed={refresh}
+          />
+        ))}
+      </div>
+    </section>
   );
 }
 

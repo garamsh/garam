@@ -69,6 +69,8 @@ type Config struct {
 	// Workspace answers the Bot the workspace <namespace>/<name> of this release runs, and false for a
 	// workspace it does not hold or that is not this release's.
 	Workspace func(ctx context.Context, namespace, name string) (Workspace, bool, error)
+	// Pods answers the Bot of a workspace named by its Pod's UID, as the gateway names one.
+	Pods *Pods
 	// Bot answers the declaration identifier and UID of the garam-owned Bot this record applied at
 	// namespace/name from a declaration it holds, and false for any other.
 	Bot func(namespace, name string) (declarationID, uid string, ok bool)
@@ -111,7 +113,7 @@ func NewReceiver(cfg Config) *Receiver {
 // ServeHTTP takes one post of events: 401 for a sender it does not admit, 415 for a body in no JSON
 // format of CloudEvents, 400 for one that does not read, and 202 once the events it could name a Bot for
 // are held. An event of a type it does not know, or of a workspace it cannot name a Bot for, is dropped
-// and counted in the log; the sender is not asked to send it again.
+// and counted in the log by why; the sender is not asked to send it again.
 func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if req.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
@@ -136,9 +138,10 @@ func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	}
 	held, skipped := r.name(req.Context(), events)
 	r.cfg.Buffer.Hold(held)
-	if skipped > 0 {
-		r.cfg.Log.Info("usage events dropped: no Bot of this record runs their workspace, or their type is unknown",
-			"sender", sender, "dropped", skipped)
+	if skipped != (dropCounts{}) {
+		r.cfg.Log.Info("usage events dropped", "sender", sender,
+			"unknownType", skipped.unknownType, "unreadable", skipped.unreadable,
+			"unknownWorkspace", skipped.unknownWorkspace, "undeclaredBot", skipped.undeclaredBot)
 	}
 	w.WriteHeader(http.StatusAccepted)
 }
@@ -204,36 +207,58 @@ func readEvents(req *http.Request) ([]cloudEvent, error) {
 	return events, nil
 }
 
-// name answers the events of a known type whose workspace runs a garam-owned Bot of this record, as a
-// report carries them, and how many it left out.
-func (r *Receiver) name(ctx context.Context, events []cloudEvent) ([]connection.UsageEvent, int) {
-	out := make([]connection.UsageEvent, 0, len(events))
-	skipped := 0
-	for _, e := range events {
-		item, ok := r.item(ctx, e)
-		if !ok {
-			skipped++
-			continue
-		}
-		out = append(out, item)
-	}
-	return out, skipped
+// dropCounts are the events of one post left out, by why.
+type dropCounts struct {
+	// unknownType are of a type the receiver does not know.
+	unknownType int
+	// unreadable lack a member of their record, or hold one garam would refuse.
+	unreadable int
+	// unknownWorkspace name no workspace of this release the connector can read or remembers.
+	unknownWorkspace int
+	// undeclaredBot run a Bot this record did not apply from a garam declaration it holds.
+	undeclaredBot int
 }
 
-func (r *Receiver) item(ctx context.Context, e cloudEvent) (connection.UsageEvent, bool) {
+// name answers the events of a known type whose workspace runs a garam-owned Bot of this record, as a
+// report carries them, and how many it left out.
+func (r *Receiver) name(ctx context.Context, events []cloudEvent) ([]connection.UsageEvent, dropCounts) {
+	out := make([]connection.UsageEvent, 0, len(events))
+	var dropped dropCounts
+	var mark uint64
+	if r.cfg.Pods != nil {
+		mark = r.cfg.Pods.mark()
+	}
+	for _, e := range events {
+		if item, ok := r.item(ctx, e, mark, &dropped); ok {
+			out = append(out, item)
+		}
+	}
+	return out, dropped
+}
+
+// item is e as a report carries it, and false where it is left out, counted in dropped.
+func (r *Receiver) item(ctx context.Context, e cloudEvent, mark uint64, dropped *dropCounts) (connection.UsageEvent, bool) {
 	if e.Type != typeUsage && e.Type != typeLimit {
+		dropped.unknownType++
 		return connection.UsageEvent{}, false
 	}
 	var d gatewayData
 	if json.Unmarshal(e.Data, &d) != nil || d.Model == "" || d.Secret.Name == "" || e.Time.IsZero() {
+		dropped.unreadable++
 		return connection.UsageEvent{}, false
 	}
 	workspace := d.Workspace
 	if workspace == "" {
 		workspace = e.Subject
 	}
-	declarationID, ok := r.botOf(ctx, workspace)
+	w, ok := r.workspaceOf(ctx, workspace, mark)
 	if !ok {
+		dropped.unknownWorkspace++
+		return connection.UsageEvent{}, false
+	}
+	declarationID, uid, ok := r.cfg.Bot(w.BotNamespace, w.BotName)
+	if !ok || uid != w.BotUID {
+		dropped.undeclaredBot++
 		return connection.UsageEvent{}, false
 	}
 	data := connection.UsageData{DeclarationID: declarationID, Route: d.Secret.Name, Model: d.Model}
@@ -245,31 +270,32 @@ func (r *Receiver) item(ctx context.Context, e cloudEvent) (connection.UsageEven
 	item := connection.UsageEvent{ID: e.ID, Source: e.Source, Type: e.Type, Time: e.Time.UTC(), Data: data}
 	// What garam would refuse is not held: a report carrying it would be refused whole (REP-14).
 	if _, err := connection.CheckUsage([]connection.UsageEvent{item}); err != nil {
+		dropped.unreadable++
 		return connection.UsageEvent{}, false
 	}
 	return item, true
 }
 
-// botOf answers the declaration identifier of the Bot the workspace <namespace>/<name> runs, where the
-// workspace is this release's and its labels name a Bot this record applied, by namespace, name and UID.
-func (r *Receiver) botOf(ctx context.Context, workspace string) (string, bool) {
-	namespace, name, found := strings.Cut(workspace, "/")
-	if !found || namespace == "" || name == "" || strings.Contains(name, "/") {
-		return "", false
+// workspaceOf answers the Bot the workspace runs, which the gateway names by its Pod's UID and may name
+// <namespace>/<name>, where the workspace is this release's.
+func (r *Receiver) workspaceOf(ctx context.Context, workspace string, mark uint64) (Workspace, bool) {
+	var (
+		w   Workspace
+		ok  bool
+		err error
+	)
+	namespace, name, named := strings.Cut(workspace, "/")
+	switch {
+	case !named && workspace != "" && r.cfg.Pods != nil:
+		w, ok, err = r.cfg.Pods.lookup(ctx, workspace, mark)
+	case named && namespace != "" && name != "" && !strings.Contains(name, "/"):
+		w, ok, err = r.cfg.Workspace(ctx, namespace, name)
 	}
-	w, ok, err := r.cfg.Workspace(ctx, namespace, name)
 	if err != nil {
 		r.cfg.Log.Warn("a usage event's workspace was not read", "workspace", workspace, "error", err)
-		return "", false
+		return Workspace{}, false
 	}
-	if !ok {
-		return "", false
-	}
-	declarationID, uid, ok := r.cfg.Bot(w.BotNamespace, w.BotName)
-	if !ok || uid != w.BotUID {
-		return "", false
-	}
-	return declarationID, true
+	return w, ok
 }
 
 // serviceAccountPrefix begins the sub of every ServiceAccount token.

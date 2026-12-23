@@ -107,8 +107,9 @@ metadata:
 ---
 # The agent-sandbox provider's rights, in its namespace alone (bot ADR 0095 decision 5): its Sandboxes,
 # exec and port-forward into their Pods, which the runtime's shim carries into the sandbox, and the EgressPolicy of
-# each that names the model routes its Bot uses (operator ADR 0120). No right on a Secret and nothing
-# cluster-wide.
+# each that names the model routes its Bot uses (operator ADR 0120). Where connector.usage.senders is
+# set, it lists their Pods too, whose UIDs the gateway's events name workspaces by (operator ADR 0132). No
+# right on a Secret and nothing cluster-wide.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -126,6 +127,11 @@ rules:
   - apiGroups: [sandbox.garam.sh]
     resources: [egresspolicies]
     verbs: [get, create, update, delete]
+  {{- if and (include "garam-connector.garamOn" $) $.Values.connector.usage.senders }}
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

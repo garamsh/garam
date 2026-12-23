@@ -12,6 +12,7 @@ const (
 
 	kindRole = "Role"
 
+	resourcePods    = "pods"
 	resourceSecrets = "secrets"
 
 	podSecurityRestricted = "restricted"

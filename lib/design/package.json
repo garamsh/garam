@@ -8,6 +8,7 @@
     "./cowork/*": "./src/cowork/*",
     "./teams/*": "./src/teams/*",
     "./inbox/*": "./src/inbox/*",
+    "./menu/*": "./src/menu/*",
     "./pdfjs-assets": "./src/pdfjs-assets.mjs",
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/hooks/*.ts",

@@ -19,7 +19,8 @@
     "paths": {
       "@garam/design/cowork/*": ["../../lib/design/src/cowork/*"],
       "@garam/design/inbox/*": ["../../lib/design/src/inbox/*"],
-      "@garam/design/teams/*": ["../../lib/design/src/teams/*"]
+      "@garam/design/teams/*": ["../../lib/design/src/teams/*"],
+      "@garam/design/menu/*": ["../../lib/design/src/menu/*"]
     }
   },
   "include": ["src", "vite.config.ts"]

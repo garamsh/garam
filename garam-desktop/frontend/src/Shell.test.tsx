@@ -15,7 +15,7 @@ import { App } from "./App";
 import { LanguageProvider } from "./i18n";
 import { Kind, type Participant } from "./hub";
 import { spaceMenu, toMenu, toTeamsList, toOrg } from "./shellTesting";
-import { orgColor } from "@garam/design/lib/org-color";
+import { orgColor, orgInitial } from "@garam/design/lib/org-color";
 import { stubCore } from "./stubCore";
 import { TASK_WAIT, taskCalls } from "./tasks";
 import { coworkNode, fakeCowork } from "./stubCowork";
@@ -99,7 +99,7 @@ test.each([
   // Organizations alone: the person's own space is no entry of it.
   expect(
     (await screen.findAllByRole("menuitem")).map((one) => one.textContent),
-  ).toEqual(joined.map((one) => `${one.name[0]}${one.name}`));
+  ).toEqual(joined.map((one) => `${orgInitial(one.name)}${one.name}`));
 });
 
 test("tints an organization's mark the same at the top and on its tabs", async () => {

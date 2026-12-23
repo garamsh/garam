@@ -62,13 +62,14 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 // matchGuard marks the harness's accounts as the guard knows them, where a daemon ended after the guard
 // kept a refusal or a sign-in and before the account was marked.
 func (s *service) matchGuard(harness string, guard *LoginGuard) {
-	for account := range guard.Refused(harness) {
-		s.signInNeeded(harness, account)
-	}
 	for _, account := range guard.unlisted(harness) {
 		if err := s.signedIn(harness, account, guard); err != nil {
 			s.log.Warn("an account that was signed in to was not marked", "harness", harness, "account", account, "error", err)
 		}
+	}
+	// Last, since a login refused after its sign-in needs another one.
+	for account := range guard.Refused(harness) {
+		s.signInNeeded(harness, account)
 	}
 }
 

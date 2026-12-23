@@ -833,7 +833,14 @@ func (g *LoginGuard) keep(harness, account, owner string, file hostworkspace.Log
 	if was.Owner != "" && file != was.File {
 		g.changedLocked(harness, account, LoginRenewed, was.guardedLogin, running)
 	}
-	g.kept.Logins[key] = &guardedLogin{Owner: owner, File: file, Seen: g.opts.Now(), Bots: running, Unlisted: was.Unlisted}
+	// The account may have been listed, and a Bot admitted, since the check read them.
+	bots := slices.Clone(running)
+	for _, name := range was.kept.Bots {
+		if !slices.Contains(was.Bots, name) && !slices.Contains(bots, name) {
+			bots = append(bots, name)
+		}
+	}
+	g.kept.Logins[key] = &guardedLogin{Owner: owner, File: file, Seen: g.opts.Now(), Bots: bots, Unlisted: was.kept.Unlisted}
 	if err := g.saveLocked(); err != nil {
 		g.kept.Logins[key], g.kept.Changes = was.kept, before
 		return nil, "the place cannot keep whose login it is: " + err.Error()

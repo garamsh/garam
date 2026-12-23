@@ -141,11 +141,40 @@ func TestAccountFailed_ARefusalTheEngineReportedRestsTheAccountNoLongerThanItsWi
 
 			list, err := store.List("claude-code")
 			require.NoError(t, err)
-			assert.Equal(t, c.state, list[0].State)
+			// mira names no model, so a limit of one model is of the engine's own.
+			account := list[0].For("")
+			assert.Equal(t, c.state, account.State)
 			if c.rests > 0 {
-				require.NotNil(t, list[0].RestUntil)
-				assert.Equal(t, now.Add(c.rests), *list[0].RestUntil)
+				require.NotNil(t, account.RestUntil)
+				assert.Equal(t, now.Add(c.rests), *account.RestUntil)
 			}
+		})
+	}
+}
+
+func TestAccountFailed_ARefusalOfNoNamedTimeShortensNoRest(t *testing.T) {
+	for label, c := range map[string]struct{ before, rests time.Duration }{
+		"rested already": {5 * 24 * time.Hour, 5 * 24 * time.Hour},
+		"not rested":     {0, accounts.DefaultRest},
+	} {
+		t.Run(label, func(t *testing.T) {
+			s, store, _, now, _ := accountPlace(t)
+			_, err := s.EngineAccount("mira")
+			require.NoError(t, err)
+			startTask(t, s, "mira", "m1")
+			// Another Bot's task met the limit meanwhile and named its end.
+			if c.before > 0 {
+				require.NoError(t, store.Rest("claude-code", accounts.DefaultID, now.Add(c.before)))
+			}
+			said := used(accounts.WindowWeek, 100, now.Add(time.Hour))
+			said.Limits[0].Limited, said.Limits[0].ResetsAt, said.Refused = true, nil, true
+			require.NoError(t, s.ReportUsage("instance-1", "mira", "t-m1", said))
+			endTask(t, s, "mira", "m1", "Something went wrong")
+
+			list, err := store.List("claude-code")
+			require.NoError(t, err)
+			require.NotNil(t, list[0].RestUntil)
+			assert.Equal(t, now.Add(c.rests), *list[0].RestUntil)
 		})
 	}
 }

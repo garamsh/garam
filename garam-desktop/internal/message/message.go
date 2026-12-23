@@ -263,6 +263,9 @@ const (
 	// ReasonEngineUnanswered is a task that waits as the bot's engine
 	// has not said for long whose the login is. The daemon asks again.
 	ReasonEngineUnanswered = "engineUnanswered"
+	// ReasonUsageLimit is a task that waits as every account the bot
+	// may use reached a usage limit.
+	ReasonUsageLimit = "usageLimit"
 )
 
 // EventKind says what happened in a conversation besides a message.

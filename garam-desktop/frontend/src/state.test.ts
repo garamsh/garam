@@ -25,14 +25,26 @@ const available = (reason: string, message?: string) =>
     },
   }) as unknown as Bot;
 
-test("a Bot whose accounts are exhausted shows the daemon's message", () => {
-  expect(
+test("a Bot whose accounts all wait says why in the app's words", () => {
+  const says = (message: string) =>
     stateOf(
-      available("AuthExhausted", "auth exhausted, resumes 15:04"),
+      available("AuthExhausted", message),
       english,
       inEnglish,
-    ).sentence,
-  ).toBe("auth exhausted, resumes 15:04");
+      (at) => `the day of ${at}`,
+    ).sentence;
+  expect(says("auth exhausted, resumes 2030-01-02T06:04:00Z")).toBe(
+    "Usage limit reached. Goes on: the day of 2030-01-02T06:04:00Z",
+  );
+  expect(says("auth expired, the account needs a new sign-in")).toBe(
+    "Sign in again under AI accounts in Settings",
+  );
+  expect(says("auth not confirmed, the engine has not said")).toBe(
+    "The AI is not answering. Checking again",
+  );
+  expect(says("auth exhausted, resumes soon")).toBe(
+    "auth exhausted, resumes soon",
+  );
 });
 
 test("a Bot whose engine is missing or too old says so in the app's words", () => {

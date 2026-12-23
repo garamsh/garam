@@ -11,6 +11,7 @@ import { EventKind, type HubCore } from "./hub";
 import { useFormat, useT } from "./i18n";
 import { RowsLoading } from "./Loading";
 import type { Bot, FinishedTask, WorkItem } from "./place";
+import { dayClock } from "./dayClock";
 import { clock, stateOf } from "./state";
 import { TaskSummary } from "./TaskSummary";
 import { usePolled } from "./usePolled";
@@ -72,7 +73,12 @@ export function BotWork({
         links: undefined,
       })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const state = stateOf(bot, t, (at) => clock(at, format.time));
+  const state = stateOf(
+    bot,
+    t,
+    (at) => clock(at, format.time),
+    (at) => dayClock(at, format),
+  );
   // The steps of the task in hand: what happened since it started.
   const steps = (events ?? [])
     .filter(

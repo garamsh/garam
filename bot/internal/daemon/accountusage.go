@@ -45,7 +45,7 @@ func (s *service) usageReported(instance, name, task string, said hosting.Usage)
 		return "", nil
 	}
 	now := s.clock()
-	ran.refusedUntil = refusedUntil(said, now)
+	ran.refused, ran.refusedUntil = refusedUntil(said, now)
 	s.ranOn[name] = ran
 	used := make([]accounts.Usage, 0, len(said.Limits))
 	for _, l := range said.Limits {
@@ -63,10 +63,10 @@ func (s *service) usageReported(instance, name, task string, said hosting.Usage)
 	return harness, nil
 }
 
-// refusedUntil is when an account that is refused over one of its limits is to be tried again: when the
-// engine said, no later than the window of the limit reached is long, and no time where the account is
-// not refused over a limit of its own.
-func refusedUntil(said hosting.Usage, now time.Time) time.Time {
+// refusedUntil reports whether the account is refused over a limit of its own, and when it is to be tried
+// again: when the engine said, no later than the window of the limit reached is long, and the zero time
+// where it said none.
+func refusedUntil(said hosting.Usage, now time.Time) (bool, time.Time) {
 	var longest time.Duration
 	resumes := said.ResumesAt
 	for _, l := range said.Limits {
@@ -78,15 +78,14 @@ func refusedUntil(said hosting.Usage, now time.Time) time.Time {
 		}
 	}
 	if !said.Refused || longest == 0 {
-		return time.Time{}
+		return false, time.Time{}
 	}
-	until := now.Add(accounts.DefaultRest)
-	if resumes != nil {
-		until = *resumes
+	if resumes == nil {
+		return true, time.Time{}
 	}
-	if end := now.Add(longest); until.After(end) {
-		return end
+	if end := now.Add(longest); resumes.After(end) {
+		return true, end
 	}
 
-	return until
+	return true, *resumes
 }

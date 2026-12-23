@@ -553,6 +553,41 @@ test("a message keeps its state unless the sign-in line is shown", () => {
   expect(screen.queryByText("No answer yet.")).toBeNull();
 });
 
+test("a message that waits for a usage limit says when it goes on, with the day where it is not today", () => {
+  const draw = (limitEnds: Date) =>
+    render(
+      <Transcript
+        entries={
+          [
+            {
+              id: "1",
+              sender: "me",
+              recipient: "jin",
+              body: "hi",
+              task: "pending",
+              reason: "usageLimit",
+            },
+          ] as never
+        }
+        left="jin"
+        names={(id) => id}
+        limitEnds={limitEnds.toISOString()}
+      />,
+    );
+  const at = new Date();
+  at.setHours(23, 5, 0, 0);
+
+  draw(at);
+  expect(screen.getByText("Usage limit reached. Goes on: 23:05")).toBeDefined();
+  cleanup();
+  at.setDate(at.getDate() + 2);
+  draw(at);
+  const day = at.toLocaleDateString("en", { weekday: "long" });
+  expect(
+    screen.getByText(`Usage limit reached. Goes on: ${day} 23:05`),
+  ).toBeDefined();
+});
+
 test("a message that waits for a model key or its engine says so in one line", () => {
   for (const [reason, line] of Object.entries({
     modelKeysUnlisted: "Waiting: the keys can’t be read yet",
@@ -560,6 +595,7 @@ test("a message that waits for a model key or its engine says so in one line", (
     modelKeyRefused: "Waiting: this bot can’t use its key now",
     noModelKey: "Waiting: this bot has no key yet",
     engineUnanswered: "The AI is not answering. Checking again",
+    usageLimit: "Usage limit reached. Waiting for it to end",
   })) {
     const draw = (task: string) =>
       render(

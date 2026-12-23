@@ -409,6 +409,7 @@ export function coworkPort(
           id: p.id,
           name: p.title,
           ...(parent && { where: titleOf(parent) }),
+          ...(p.kind === "file" && { file: true }),
         };
       }),
     sorts: {

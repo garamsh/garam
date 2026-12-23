@@ -47,7 +47,8 @@ export function ChatTranscript({
 }: {
   lines: readonly ChatLine[];
   // What the list is called.
-  label: string;
+  /** The list's name, where nothing around it already has one. */
+  label?: string;
   currentRef?: Ref<HTMLLIElement>;
 }) {
   return (
@@ -116,7 +117,9 @@ export function ChatTranscript({
                     {line.body}
                   </div>
                   {line.under}
-                  {line.mine && <span className="-mt-0.25">{time}</span>}
+                  {line.mine && (
+                    <span className="-mt-0.25 text-caption">{time}</span>
+                  )}
                 </div>
               </div>
               {line.below}

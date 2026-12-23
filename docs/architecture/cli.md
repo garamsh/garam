@@ -67,7 +67,8 @@ garam-cli gen` runs and `make -C garam-cli check-gen` holds current.
   - query parameters and body properties are kebab-case flags, an object
     one as JSON or `@file`, and `--body` sends the whole body, except
     where a body property is itself named `body`: the flag is that
-    property's.
+    property's. The word `null` in the flag of a property that may be
+    null sends null;
   - `commands.yaml` renames the few whose derived name reads badly.
 - **Sessions.** An operation the specification lets a caller reach
   with none (`security: []`, as `getInvitation` is) sends no session,
@@ -93,7 +94,7 @@ garam-cli gen` runs and `make -C garam-cli check-gen` holds current.
   removed if garam refuses or cannot be reached. The command prints the
   answer without the secret and names the file on stderr; without
   `--out`, or with a file already there, it sends nothing.
-- **Coverage.** Each of the platform's 381 operations
+- **Coverage.** Each of the platform's 385 operations
   is derived, served by a hand-written command, excluded with its
   reason, or pending, and in exactly one of those. `cligen` refuses
   anything else, and so does

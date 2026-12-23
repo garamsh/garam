@@ -67,6 +67,8 @@ type apiField struct {
 	In       string
 	Kind     string // string, integer, boolean, strings or json
 	Required bool
+	// Nullable is whether the word `null` sends JSON null.
+	Nullable bool
 	Help     string
 }
 
@@ -355,6 +357,9 @@ func (f apiField) value(v any) (any, error) {
 	case *[]string:
 		return *p, nil
 	case *string:
+		if f.Nullable && *p == "null" {
+			return nil, nil
+		}
 		if f.Kind != "json" {
 			return *p, nil
 		}

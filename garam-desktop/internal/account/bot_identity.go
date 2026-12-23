@@ -60,6 +60,22 @@ type PersonalBot struct {
 	// DisplayName is what people read as the bot's name, empty for a
 	// record that has none and at a garam that keeps none.
 	DisplayName string
+	// Look is how the bot is drawn, the zero Look for a record that has
+	// none and at a garam that keeps none.
+	Look Look
+}
+
+// Look is the names of a bot's body colour and of what it wears on its
+// head, on its face and holds, each empty where it has none (ADR-0403).
+type Look struct {
+	Color, Head, Face, Tool string
+}
+
+// Shown is what people see of a personal bot: the name its person typed
+// for it and the look it is drawn with.
+type Shown struct {
+	Typed string
+	Look  Look
 }
 
 // PersonalBots answers this PC's personal bots at garam, oldest first
@@ -131,7 +147,30 @@ func personalBot(b platformsdk.PersonalBot) PersonalBot {
 	if b.DisplayName != nil {
 		bot.DisplayName = *b.DisplayName
 	}
+	if b.Look != nil {
+		bot.Look = lookOf(b.Look)
+	}
 	return bot
+}
+
+func lookOf(l *platformsdk.BotLook) Look {
+	return Look{Color: l.Color, Head: part(l.Head), Face: part(l.Face), Tool: part(l.Tool)}
+}
+
+// part is a part of a look garam answered, empty where it has none.
+func part(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+// worn is a part of a look as garam takes it, absent where it is empty.
+func worn(p string) *string {
+	if p == "" {
+		return nil
+	}
+	return &p
 }
 
 // personalSlug is the id a personal bot's GRN, grn:root/iam/bot/<id>,
@@ -171,12 +210,13 @@ func DisplayName(typed string) string {
 }
 
 // DeclarePersonalBot has garam hold a personal bot of the name for the
-// person on this PC and answers its GRN. people read typed, the name the
-// person gave the bot, where it is not empty; a declaration without it
-// removes the one the record had. Where this PC has declared it
-// before, or a record of the name names no PC, garam answers that one.
+// person on this PC and answers its GRN. People read shown.Typed, the
+// name the person gave the bot, and see shown.Look, each where it is
+// not empty; a declaration without one removes the one the record had.
+// Where this PC has declared it before, or a record of the name names
+// no PC, garam answers that one.
 // A garam that reads no PC is asked for no second record of a name.
-func (p RegisteredBots) DeclarePersonalBot(ctx context.Context, name, typed string) (string, error) {
+func (p RegisteredBots) DeclarePersonalBot(ctx context.Context, name string, shown Shown) (string, error) {
 	if p.ReadsNoPC() {
 		held, found, err := p.heldAs(ctx, name)
 		if err != nil || found {
@@ -188,8 +228,11 @@ func (p RegisteredBots) DeclarePersonalBot(ctx context.Context, name, typed stri
 		return "", err
 	}
 	declaration := platformsdk.PersonalBotDeclaration{Name: name, Pc: &p.PC}
-	if shown := DisplayName(typed); shown != "" {
-		declaration.DisplayName = &shown
+	if read := DisplayName(shown.Typed); read != "" {
+		declaration.DisplayName = &read
+	}
+	if l := shown.Look; l != (Look{}) {
+		declaration.Look = &platformsdk.BotLook{Color: l.Color, Head: worn(l.Head), Face: worn(l.Face), Tool: worn(l.Tool)}
 	}
 	declared, err := api.DeclarePersonalBotWithResponse(ctx, declaration)
 	if err != nil {

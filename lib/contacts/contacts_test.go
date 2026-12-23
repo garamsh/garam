@@ -43,13 +43,15 @@ func TestMatch(t *testing.T) {
 		"two neighbours swapped":      {refunds, "mnia", contacts.Name},
 		"two letters changed":         {refunds, "nima", ""},
 		"a name that says the work":   {contacts.Entry{ID: "x", Name: "환불 심사"}, "환불 심사", contacts.Name},
-		"a team that says the work":   {contacts.Entry{ID: "x", Name: "Mina", Teams: []string{"환불 심사"}}, "환불 심사", contacts.Close},
+		"a team that says the work":   {contacts.Entry{ID: "x", Name: "Mina", Teams: []contacts.Team{{ID: "t", Name: "환불 심사"}}}, "환불 심사", contacts.Close},
 		"an English ending":           {contacts.Entry{ID: "x", About: "Reviews refunds"}, "refund review", contacts.Close},
 		"no name and nothing it does": {contacts.Entry{ID: "x"}, "mina", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			found := contacts.NewIndex([]contacts.Entry{tt.entry}).Find(contacts.Query{Wordings: []string{tt.query}})
+			found := contacts.NewIndex([]contacts.Entry{tt.entry}).Find(contacts.Query{
+				Wordings: []string{tt.query}, Teams: map[string]bool{"t": true},
+			})
 			if tt.want == "" {
 				assert.Empty(t, found)
 				return
@@ -123,6 +125,48 @@ func TestOrder(t *testing.T) {
 			assert.Equal(t, tt.want, ids(contacts.NewIndex(tt.entries).Find(tt.query)))
 		})
 	}
+}
+
+// What is found, how it fits and in what order is what it would be were
+// nobody in a team the asker may not see the members of.
+func TestATeamTheAskerMayNotSeeFindsNobody(t *testing.T) {
+	t.Parallel()
+	refunds, payments := contacts.Team{ID: "refunds", Name: "환불 심사"}, contacts.Team{ID: "payments", Name: "Payments"}
+	entries := func(teams ...contacts.Team) []contacts.Entry {
+		return []contacts.Entry{
+			{ID: "in it", Name: "Mina", Teams: teams},
+			{ID: "in it and does some", Name: "Noah", About: "환불", Teams: teams},
+			{ID: "does it", Name: "Olga", About: "환불 심사 문의"},
+		}
+	}
+	ix := contacts.NewIndex(entries(refunds, payments))
+	wordings := []string{"환불 심사", "주차"}
+	require.Equal(t, []string{"refunds"}, ix.TeamsNamed(wordings...))
+	assert.Equal(t, []string{"payments", "refunds"}, ix.TeamsNamed("payment", "환불"))
+
+	inNone := contacts.NewIndex(entries()).Find(contacts.Query{Wordings: wordings})
+	assert.Equal(t, []string{"does it", "in it and does some"}, ids(inNone))
+	for name, teams := range map[string]map[string]bool{"none": nil, "another": {"payments": true}} {
+		assert.Equal(t, inNone, ix.Find(contacts.Query{Wordings: wordings, Teams: teams}), name)
+	}
+
+	seen := ix.Find(contacts.Query{Wordings: wordings, Teams: map[string]bool{"refunds": true}})
+	require.Len(t, seen, 3)
+	for _, f := range seen {
+		assert.Equal(t, contacts.Close, f.Match, f.ID)
+	}
+}
+
+// A word that stands in an entry's introduction and in the names of two
+// of its teams is no more of the query than it is in one of them.
+func TestAPieceCountsOnceForAnEntry(t *testing.T) {
+	t.Parallel()
+	ix := contacts.NewIndex([]contacts.Entry{{
+		ID: "a", About: "환불", Teams: []contacts.Team{{ID: "1", Name: "환불"}, {ID: "2", Name: "환불"}},
+	}})
+	found := ix.Find(contacts.Query{Wordings: []string{"환불 주차 번역"}, Teams: map[string]bool{"1": true, "2": true}})
+	require.Len(t, found, 1)
+	assert.Equal(t, contacts.Loose, found[0].Match)
 }
 
 func TestPageKeepsTheBestNamed(t *testing.T) {

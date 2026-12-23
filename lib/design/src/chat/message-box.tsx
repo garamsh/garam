@@ -56,7 +56,12 @@ export function MessageBox({
         <Button
           type="submit"
           size="icon"
-          className={cn("max-md:size-11", !note && "ml-auto")}
+          // The blue of the chosen design in both apps: an app may override
+          // what the primary colour is.
+          className={cn(
+            "bg-brand text-brand-foreground hover:bg-brand/90 max-md:size-11",
+            !note && "ml-auto",
+          )}
           aria-label={send.label}
           title={send.title}
           disabled={send.disabled}

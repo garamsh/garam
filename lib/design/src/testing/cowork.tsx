@@ -78,3 +78,7 @@ export function expectTouchSized(root: HTMLElement) {
 }
 
 export type { RenderResult };
+
+// The parts of the bots drawn under `root`, the body of each first.
+export const layersIn = (root: HTMLElement) =>
+  Array.from(root.querySelectorAll("img"), (one) => one.dataset.layer);

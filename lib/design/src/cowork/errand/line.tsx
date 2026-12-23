@@ -51,6 +51,7 @@ export function ErrandLine({
     <div className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
       <ErrandFace
         id={errand.bot.id}
+        look={errand.bot.look}
         size={24}
         status={status}
         face={face}

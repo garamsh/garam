@@ -36,7 +36,7 @@ func TestAPIOperations_PlaceEveryOperationOfTheSpecification(t *testing.T) {
 	}{
 		// The counts docs/architecture/cli.md §Coverage states; an
 		// operation added or removed changes both.
-		{"../../../api/openapi.yaml", "commands.yaml", apiOperations, 381},
+		{"../../../api/openapi.yaml", "commands.yaml", apiOperations, 385},
 	} {
 		t.Run(tc.config, func(t *testing.T) {
 			raw, err := os.ReadFile(tc.spec)
@@ -360,6 +360,30 @@ func TestAPICommand_TakesAnArgumentBeginningWithADashAfterTheSeparator(t *testin
 	_, stderr, _, err := runRoot(t, "operators", "keys", "revoke", "--endpoint", srv.URL, "--", "hosted", "-plRY5S")
 	require.NoError(t, err, stderr)
 	assert.Equal(t, "/api/v1/orgs/acme/operators/hosted/keys/-plRY5S", revoked)
+}
+
+// TestAPICommand_SendsNullForTheWordWhereThePropertyMayBeNull: a group
+// moves to the top by a null parent, and a name that may not be null is
+// the word itself.
+func TestAPICommand_SendsNullForTheWordWhereThePropertyMayBeNull(t *testing.T) {
+	var sent string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		sent = string(b)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"grn":"grn:acme/iam/group/shop","name":"null","orgGrn":"grn:root/iam/org/acme","parent":null}`))
+	}))
+	t.Cleanup(srv.Close)
+	signedInTo(t, srv.URL)
+
+	for _, c := range []struct{ parent, want string }{
+		{"null", `{"name":"null","parent":null}`},
+		{"grn:acme/iam/group/sales", `{"name":"null","parent":"grn:acme/iam/group/sales"}`},
+	} {
+		_, stderr, _, err := runRoot(t, "groups", "update", "shop", "--name", "null", "--parent", c.parent, "--endpoint", srv.URL)
+		require.NoError(t, err, stderr)
+		assert.JSONEq(t, c.want, sent)
+	}
 }
 
 // TestAPICommand_UnderAHandWrittenNounReadsItsFlags: orgs is a

@@ -12,6 +12,7 @@ import {
 } from "../components/inbox";
 import type { Task } from "../cowork/port/model";
 import { StageIcon } from "../cowork/task/stage";
+import type { AnsweredLook } from "../lib/bot-look";
 import { orgColor } from "../lib/org-color";
 import { Button } from "../ui/button";
 import { partyOf } from "./party";
@@ -26,7 +27,8 @@ interface RowGiven {
   viewer: (task: Task) => string | undefined;
   // The name of the organization or space the task is in.
   spaceName: (task: Task) => string;
-  botAvatar: (bot: string) => ReactNode;
+  // `look` is the one garam answered with the bot.
+  botAvatar: (bot: string, look?: AnsweredLook | null) => ReactNode;
   when: (at: number) => ReactNode;
   // What says more of an open task than why it asks for a look, where
   // the app knows it.
@@ -213,7 +215,11 @@ function TaskRow({
       >
         <InboxRowBody
           avatar={
-            who?.bot ? botAvatar(who.id) : <InboxInitial name={name ?? space} />
+            who?.bot ? (
+              botAvatar(who.id, who.look)
+            ) : (
+              <InboxInitial name={name ?? space} />
+            )
           }
           title={task.title || t("tasks.untitled")}
           time={at !== undefined && when(at)}

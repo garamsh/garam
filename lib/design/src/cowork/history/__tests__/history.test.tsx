@@ -8,7 +8,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { makePage, mount } from "../../../testing/cowork";
+import { layersIn, makePage, mount } from "../../../testing/cowork";
 import type { Version } from "../../port/model";
 import type { CoworkPort } from "../../port/port";
 import { usePage } from "../../page/use-page";
@@ -137,6 +137,27 @@ describe("the history", () => {
     expect(
       screen.getAllByText(/^errand\.wrote bot=Haru .*owner=Sam /),
     ).toHaveLength(1);
+  });
+
+  it("names and draws an errand's bot, whom the app does not know, as the version has it", () => {
+    const id = "grn:root/iam/bot/pb-1";
+    const look = { color: "rose", tool: "pencil" };
+    open([
+      version({
+        at: at(2),
+        by: id,
+        authors: [id],
+        errands: [
+          {
+            bot: { id, name: "Haru", bot: true, look },
+            for: { id: "sam", name: "Sam", bot: false },
+          },
+        ],
+      }),
+    ]);
+    const [line] = screen.getAllByRole("listitem");
+    expect(within(line).getByText("Haru")).toBeVisible();
+    expect(layersIn(line)).toEqual(["body-rose", "tool-pencil"]);
   });
 
   it("says there are no versions yet", () => {

@@ -101,6 +101,11 @@ export function History({
     preview(open && shown && !latest ? shown : null);
     return () => preview(null);
   }, [open, shown, latest, preview]);
+  // An errand's bot is not among the app's people, and is named and
+  // drawn as the version has it.
+  const wrote = (id: string, of: Version[]) =>
+    of.flatMap((v) => v.errands ?? []).find((e) => e.bot.id === id)?.bot;
+  const author = (id: string, of: Version[]) => wrote(id, of)?.name || name(id);
   // A line for each bot that wrote these on an errand, once however
   // many of them it wrote.
   const onErrands = (of: Version[]) => [
@@ -141,12 +146,19 @@ export function History({
     >
       <span className="flex -space-x-1">
         {v.authors.slice(0, 3).map((a) => (
-          <Face key={a} id={a} size={18} />
+          <Face
+            key={a}
+            id={a}
+            called={author(a, [v])}
+            bot={wrote(a, [v])?.bot}
+            look={wrote(a, [v])?.look}
+            size={18}
+          />
         ))}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate">
-          {v.tag ?? v.authors.map(name).join(", ")}
+          {v.tag ?? v.authors.map((a) => author(a, [v])).join(", ")}
         </span>
         {v.cause && !v.tag && !nested && (
           <span className="block truncate text-xs text-muted-foreground">
@@ -232,11 +244,17 @@ export function History({
                       onClick={() => setChosen({ v: end, from: row.start })}
                       className="flex min-w-0 flex-1 items-center gap-2 self-stretch py-1 pr-2 text-left text-sm"
                     >
-                      <Face id={row.who} size={18} />
+                      <Face
+                        id={row.who}
+                        called={author(row.who, row.items)}
+                        bot={wrote(row.who, row.items)?.bot}
+                        look={wrote(row.who, row.items)?.look}
+                        size={18}
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="flex min-w-0 gap-2">
                           <span className="min-w-0 truncate">
-                            {name(row.who)}
+                            {author(row.who, row.items)}
                           </span>
                           <span className="min-w-0 truncate text-muted-foreground">
                             {row.cause}
@@ -354,12 +372,14 @@ export function History({
                               if (await actions.takeBack(who, shown.at))
                                 done(
                                   t("history.revertedToast", {
-                                    who: name(who),
+                                    who: author(who, versions),
                                   }),
                                 );
                             }}
                           >
-                            {t("history.revertAuthor", { who: name(who) })}
+                            {t("history.revertAuthor", {
+                              who: author(who, versions),
+                            })}
                           </DropdownMenuItem>
                         ))}
                       </DropdownMenuContent>

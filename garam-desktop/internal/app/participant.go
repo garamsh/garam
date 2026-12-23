@@ -60,9 +60,16 @@ func (s *ParticipantService) SetModel(ctx context.Context, bot, model string) (p
 	return s.participants.SetModel(ctx, bot, model)
 }
 
-// SetLook changes how the bot id is drawn.
+// SetLook changes how the bot id is drawn, here and for whoever reads
+// what it wrote.
 func (s *ParticipantService) SetLook(ctx context.Context, id, look string) error {
-	return s.participants.SetLook(ctx, id, look)
+	if err := s.participants.SetLook(ctx, id, look); err != nil {
+		return err
+	}
+	if s.personal != nil {
+		s.personal.redrawn(context.WithoutCancel(ctx), id)
+	}
+	return nil
 }
 
 // WorkspaceKinds says, for each kind of workspace, whether this PC can

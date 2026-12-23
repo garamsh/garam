@@ -38,12 +38,17 @@ type loginEngine struct {
 	placing  chan struct{} // fakeSignIn's
 	left     []string      // the accounts of the sign-ins that were killed
 	unfit    error         // why it takes no login folder
+	onTakes  func()        // run once it is read whether it takes one, with no lock held
 }
 
 func (e *loginEngine) Takes(context.Context, string) error {
 	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.unfit
+	unfit, then := e.unfit, e.onTakes
+	e.mu.Unlock()
+	if then != nil {
+		then()
+	}
+	return unfit
 }
 
 func (e *loginEngine) set(change func()) {

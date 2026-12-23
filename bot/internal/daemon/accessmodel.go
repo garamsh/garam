@@ -61,49 +61,54 @@ func gatewayModel(c caller, t target) (egresssocket.Model, bool, error) {
 		return egresssocket.Model{}, false, nil
 	}
 
-	m, ok, err := modelKeyOf(t.provider.EgressGateway, c.name, c.bot.Harness, c.bot.Model)
-	if err != nil || ok || t.provider.Logins == nil {
-		return m, ok, err
+	if t.provider.Logins == nil {
+		return listedModelKey(t.provider.EgressGateway, c.name, c.bot.Harness, c.bot.Model)
 	}
 
-	return egresssocket.Model{}, false, noModelKey(t.provider.EgressGateway, c.name, c.bot.Harness, c.bot.Model)
+	return modelKeyOf(t.provider.EgressGateway, c.name, c.bot.Harness, c.bot.Model)
 }
 
-// noModelKey fails where it is not known that the Bot name, for whom modelKeyOf found no key in dir, was
-// given none: it does not run on the owner's login in place of a key they gave it. It is a keyWait where
-// the desktop lists the Bot's key as one it has no use of, or has not listed every Bot's yet.
-func noModelKey(dir, name, harness, model string) error {
+// modelKeyOf is listedModelKey, which answers that there is none only where it is known that the Bot
+// name was given none: it does not run on the owner's login in place of a key they gave it. It is a
+// keyWait where the desktop lists the Bot's key as one it has no use of, or has not listed every
+// Bot's yet.
+func modelKeyOf(dir, name, harness, model string) (egresssocket.Model, bool, error) {
 	provider, ok := gatewayProvider(harness, model)
 	if !ok {
-		return nil
+		return egresssocket.Model{}, false, nil
+	}
+	// The mark is read before the list: a key given between the two takes the mark back, lists the key
+	// and marks again, and a list read first would then be the old one under the new mark.
+	listed, err := egresssocket.ModelsListed(dir)
+	if err != nil {
+		return egresssocket.Model{}, false, fmt.Errorf("the egress gateway's model keys: %w", err)
 	}
 	models, err := egresssocket.ReadModels(dir, name)
 	if err != nil {
-		return fmt.Errorf("the egress gateway's model keys: %w", err)
+		return egresssocket.Model{}, false, fmt.Errorf("the egress gateway's model keys: %w", err)
+	}
+	if m, ok := usableModel(models, provider); ok {
+		return m, true, nil
 	}
 	for _, m := range models {
 		switch {
 		case m.Provider != provider || m.Missing == "":
 		case m.Missing == egresssocket.MissingValue:
-			return keyWait(v1alpha1.ReasonModelKeyMissing)
+			return egresssocket.Model{}, false, keyWait(v1alpha1.ReasonModelKeyMissing)
 		default:
-			return keyWait(v1alpha1.ReasonModelKeyRefused)
+			return egresssocket.Model{}, false, keyWait(v1alpha1.ReasonModelKeyRefused)
 		}
 	}
-	listed, err := egresssocket.ModelsListed(dir)
-	if err != nil {
-		return fmt.Errorf("the egress gateway's model keys: %w", err)
-	}
 	if !listed {
-		return keyWait(v1alpha1.ReasonModelKeysUnlisted)
+		return egresssocket.Model{}, false, keyWait(v1alpha1.ReasonModelKeysUnlisted)
 	}
 
-	return nil
+	return egresssocket.Model{}, false, nil
 }
 
-// modelKeyOf answers the first model key of the harness's model API that the gateway of dir puts in for
+// listedModelKey answers the first model key of the harness's model API that the gateway of dir puts in for
 // the Bot name, and false where there is none.
-func modelKeyOf(dir, name, harness, model string) (egresssocket.Model, bool, error) {
+func listedModelKey(dir, name, harness, model string) (egresssocket.Model, bool, error) {
 	provider, ok := gatewayProvider(harness, model)
 	if !ok {
 		return egresssocket.Model{}, false, nil
@@ -112,14 +117,21 @@ func modelKeyOf(dir, name, harness, model string) (egresssocket.Model, bool, err
 	if err != nil {
 		return egresssocket.Model{}, false, fmt.Errorf("the egress gateway's model keys: %w", err)
 	}
+	m, ok := usableModel(models, provider)
+
+	return m, ok, nil
+}
+
+// usableModel is the first of models that the gateway puts in for the provider's model API.
+func usableModel(models []egresssocket.Model, provider string) (egresssocket.Model, bool) {
 	i := slices.IndexFunc(models, func(m egresssocket.Model) bool {
 		return m.Provider == provider && m.Missing == "" && m.Secret != "" && m.Placeholder != ""
 	})
 	if i < 0 {
-		return egresssocket.Model{}, false, nil
+		return egresssocket.Model{}, false
 	}
 
-	return models[i], true, nil
+	return models[i], true
 }
 
 // modelOf is the model WS-1 names for the Bot of c: the gateway's LLM listener for its model key, and

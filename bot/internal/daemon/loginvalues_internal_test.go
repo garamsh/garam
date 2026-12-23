@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 
@@ -125,6 +126,30 @@ func TestMessage_SaysWhyItsBotWaitsForItsModelKey_MSG12(t *testing.T) {
 			assert.Empty(t, reasonOf(t, s, "zoe", "m"), "a stopped Bot waits for its start")
 		})
 	}
+}
+
+// A list read before a key was given, and a mark read after, would say that the Bot has none. The list
+// is a pipe here, so that its reader waits until it is written.
+func TestModelKeyOf_AKeyGivenWhileItReadsIsNoReasonToRunOnTheLogin(t *testing.T) {
+	keys := t.TempDir()
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(keys), 0o700))
+	list := egresssocket.ModelsFile(keys, "ada")
+	require.NoError(t, syscall.Mkfifo(list, 0o600))
+	read := make(chan error, 1)
+	go func() {
+		_, _, err := modelKeyOf(keys, "ada", hostworkspace.ClaudeHarness, "")
+		read <- err
+	}()
+	// It opens once the list is being read.
+	old, err := os.OpenFile(list, os.O_WRONLY, 0)
+	require.NoError(t, err)
+	require.NoError(t, egresssocket.MarkModelsListed(keys))
+	_, err = old.WriteString("[]")
+	require.NoError(t, err)
+	require.NoError(t, old.Close())
+	var wait keyWait
+	require.ErrorAs(t, <-read, &wait)
+	assert.Equal(t, keyWait(v1alpha1.ReasonModelKeysUnlisted), wait)
 }
 
 func TestAccounts_NamesABotAtTheAccountItWaitsForAlone_ACCT6(t *testing.T) {

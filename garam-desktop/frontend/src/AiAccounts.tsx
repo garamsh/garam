@@ -27,6 +27,7 @@ import type { Word } from "./messages.en";
 import type { Core, LeftRecords } from "./place";
 import { PlaceStateContext } from "./PlaceState";
 import {
+  ACCOUNTS_EVERY,
   ENGINES,
   needsSignIn,
   NEW_ACCOUNT,
@@ -542,8 +543,14 @@ function Usage({
   clock: (at: string) => string;
 }) {
   const t = useT();
+  // Read from state, as a render must not read the clock itself.
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const every = setInterval(() => setNow(Date.now()), ACCOUNTS_EVERY);
+    return () => clearInterval(every);
+  }, []);
   // A limit past its reset says nothing of now.
-  if (limit.resetsAt && Date.parse(limit.resetsAt) <= Date.now()) return null;
+  if (limit.resetsAt && Date.parse(limit.resetsAt) <= now) return null;
   const percent = limit.limited ? 100 : limit.percent;
   const name = t(WINDOWS[limit.window]);
   return (

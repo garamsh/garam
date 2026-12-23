@@ -72,14 +72,89 @@ type Config struct {
 	Log    *slog.Logger
 }
 
-// Service is the toolproxy.Sink of the tools. The limit it holds a bot to is kept in memory, so a
-// restart of the connector starts each bot's hour again.
+// Service is the toolproxy.Sink of the tools. The limit it holds a bot to and who wrote the mail it was
+// shown are kept in memory, so a restart of the connector starts each bot's hour again, and a bot then answers
+// only mail it has not taken.
 type Service struct {
 	cfg Config
 	key *signingKey
 
 	mu    sync.Mutex
 	given map[string][]time.Time
+	shown map[string]writers
+	// swept is when what is kept of bots that are gone was last dropped.
+	swept time.Time
+}
+
+// sweepEvery is how often what is kept of bots that are gone is looked for.
+const sweepEvery = time.Hour
+
+// maxWriters is how many mails' writers are kept for a bot, the last shown.
+const maxWriters = 1000
+
+// writers is who wrote each mail a bot was shown, by its id, and the ids in the order they were first shown.
+type writers struct {
+	bot toolproxy.Bot
+	of  map[string]string
+	ids []string
+}
+
+// called keeps that bot, whom garam names grn, is the one calling: a Bot made again under the name of one before
+// is told nothing that one was shown. Now and then it drops what is kept of the bots that are gone.
+func (s *Service) called(ctx context.Context, bot toolproxy.Bot, grn string) {
+	now := s.cfg.Now()
+	s.mu.Lock()
+	if s.shown[grn].bot != bot {
+		s.shown[grn] = writers{bot: bot}
+	}
+	var look map[string]toolproxy.Bot
+	if now.Sub(s.swept) >= sweepEvery {
+		s.swept = now
+		look = make(map[string]toolproxy.Bot, len(s.shown))
+		for of, kept := range s.shown {
+			look[of] = kept.bot
+		}
+	}
+	s.mu.Unlock()
+	for of, kept := range look {
+		if _, ok, err := s.cfg.Bots.Bot(ctx, kept); ok || err != nil {
+			continue
+		}
+		s.mu.Lock()
+		if s.shown[of].bot == kept {
+			delete(s.shown, of)
+			delete(s.given, of)
+		}
+		s.mu.Unlock()
+	}
+}
+
+// wrote keeps who wrote each mail of listed, which bot was shown.
+func (s *Service) wrote(bot string, listed []mail) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kept := s.shown[bot]
+	if kept.of == nil {
+		kept.of = map[string]string{}
+	}
+	for _, one := range listed {
+		if _, ok := kept.of[one.ID]; !ok {
+			kept.ids = append(kept.ids, one.ID)
+		}
+		kept.of[one.ID] = one.Person
+	}
+	for len(kept.ids) > maxWriters {
+		delete(kept.of, kept.ids[0])
+		kept.ids = kept.ids[1:]
+	}
+	s.shown[bot] = kept
+}
+
+// writer is who wrote the mail id that bot was shown, empty where that is not kept.
+func (s *Service) writer(bot, id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.shown[bot].of[id]
 }
 
 // NewService returns the Service under cfg, with a key made now.
@@ -104,7 +179,7 @@ func NewService(cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{cfg: cfg, key: key, given: map[string][]time.Time{}}, nil
+	return &Service{cfg: cfg, key: key, given: map[string][]time.Time{}, shown: map[string]writers{}}, nil
 }
 
 // errTooMany is a bot that reached its hour's limit.

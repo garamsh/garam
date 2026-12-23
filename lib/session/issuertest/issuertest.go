@@ -67,6 +67,9 @@ type Issuer struct {
 	// Refuses, where set, names the bots whose exchange is refused, as
 	// garam refuses a bot that is switched off or revoked.
 	Refuses func(bot string) bool
+	// RefusesScope, where set, says which scopes are refused, as garam
+	// refuses an action it does not know.
+	RefusesScope func(scope []string) bool
 	// Exchanges are the bot assertions the token endpoint accepted, in
 	// order.
 	Exchanges []Exchange
@@ -292,6 +295,10 @@ func (i *Issuer) exchange(w http.ResponseWriter, r *http.Request, base string, p
 	}
 	if i.Refuses != nil && i.Refuses(claims.Subject) {
 		refuse()
+		return
+	}
+	if i.RefusesScope != nil && i.RefusesScope(strings.Fields(r.Form.Get("scope"))) {
+		send(w, http.StatusBadRequest, map[string]string{"error": "invalid_scope"})
 		return
 	}
 	i.spent["assertion:"+claims.ID] = true

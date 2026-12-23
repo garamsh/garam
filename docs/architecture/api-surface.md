@@ -176,11 +176,13 @@ refused from the next request on a connection already open
 ([machine-identity.md](./machine-identity.md) §Tokens). One route is
 outside that: a bot's process presents its token as `Authorization:
 DPoP` with a proof of its key at `pollBotMailbox`,
-`ackBotMailbox`, `pollBotChat` and `replyBotChat` alone, which read
-the token themselves
+`ackBotMailbox`, `pollBotChat`, `replyBotChat`, `listBotChatForgets`,
+`ackBotChatForget` and `reportBotPresence` alone, which read the token
+themselves
 ([ADR-0194](./adr/0194-a-bots-process-long-polls-the-messages-addressed-to-its-grn-with-its-own-token-and-acknowledges-each-by-its-next-polls-cursor.md),
 [ADR-0205](./adr/0205-a-bot-acknowledges-its-last-message-by-a-call-of-its-own-that-claims-nothing.md),
 garam-server ADR-0360,
+[ADR-0413](./adr/0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md),
 [machine-identity.md](./machine-identity.md) §A declared bot's token),
 and no other route accepts it. The read is
 bounded by a ten-second deadline, past which the request is answered
@@ -205,11 +207,12 @@ that value.
 completes for every caller, and what authenticates a request is the
 token it presents. A request presenting none carries no identity, and a
 token that proves nothing leaves its request with none and the reason
-beside it; every operation but seven refuses a request that carries none.
+beside it; every operation but ten refuses a request that carries none.
 Which operations opt out is read from `api/machine.yaml` rather than
-remembered. `pollBotMailbox`, `ackBotMailbox`, `pollBotChat` and
-`replyBotChat` take a bot's token
-bound to its process's key, under `botDPoP`
+remembered. `pollBotMailbox`, `ackBotMailbox`, `pollBotChat`,
+`replyBotChat`, `listBotChatForgets`, `ackBotChatForget` and
+`reportBotPresence` take a bot's token bound to its process's key,
+under `botDPoP`
 ([ADR-0191](./adr/0191-every-token-garam-issues-to-a-bots-process-is-bound-to-that-processs-key-by-dpop.md)).
 `getMessageSigningKeys` carries `security: []` and is authenticated by
 nothing, because what it answers is
@@ -446,6 +449,20 @@ and not in the same place on every surface.
   stores and filters nothing
   (garam-server's `audit.md` §The policy service's record). The CLI
   derives `garam audit-records list` from it.
+- **A team takes mail at its address**, in the contract and not served
+  yet: `sendTeamMail` (`POST /v1/orgs/{org}/groups/{group}/mail`). The
+  contact the team names receives it, else the nearest team's above, else
+  the owners and administrators, and `receivedBy` names the team where
+  the writer may read it. A person who receives has `listMyTeamMail`, `takeTeamMail` and
+  `replyTeamMail`, and reads what teams answered them by
+  `listMyTeamReplies`; a bot has the registered bots' mail routes, where
+  such mail carries `team` and is listed where `teamMail` asks for it.
+  The first to take a piece holds it. Mail to a team with no contact
+  stays with who received it when it came
+  ([ADR-0411](./adr/0411-mail-to-a-team-with-no-contact-stays-with-who-received-it-when-it-came-and-moving-such-a-team-asks-the-right-to-add-its-members.md)).
+  `updateGroup` writes a team's `about` and `contact`, and
+  `putContactIntro` the introduction of a person, a declared bot or a
+  seat.
 - **An organization's events, its mail to every member and its bots'
   access log are the platform's own.** `listOrgEvents`
   (`GET /v1/orgs/{org}/events`, `iam:event.read`) answers what happened beyond
@@ -885,6 +902,11 @@ The browser listener's contract is versioned by its paths
   ([ADR-0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)):
   `ownProperties`, which a write that leaves it out keeps. Not built in
   garam-server until it pins the revision that carries the field.
+- **A sheet's views do not change what its page is, and a to-do or a
+  schedule is not marked a drawer**
+  ([ADR-0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)). Not
+  built in garam-server until it pins the revision that carries the
+  rule.
 - **Tasks and the Inbox over Cowork pages are specified and not
   built**
   ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).

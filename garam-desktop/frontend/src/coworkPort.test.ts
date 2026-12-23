@@ -328,3 +328,46 @@ test("a list in an order of its own is asked of the core", async () => {
     direction: "descending",
   });
 });
+
+test("a list view on the sheet takes the place of the one kept here and of no other choice", async () => {
+  const space = fakeCowork([coworkNode("Papers", NodeType.NodePage)]);
+  const p = port(space);
+  await p.getPage("n-Papers");
+  p.choose("n-Papers", { view: "list", group: "assignee", columns: ["a"] });
+
+  await space.pages.setSheet(
+    "n-Papers",
+    {
+      drawer: true,
+      properties: [],
+      views: [{ id: "list", name: "list", layout: "list" }],
+    } as never,
+    1,
+  );
+  const page = await p.getPage("n-Papers");
+
+  expect(page.view).toBe("list");
+  expect(page.group).toBe("assignee");
+  expect(page.columns).toEqual(["a"]);
+});
+
+test("what one account picked for a list is not another's on this PC", async () => {
+  const space = fakeCowork([coworkNode("Papers", NodeType.NodePage)]);
+  const of = (account: string) =>
+    coworkPort(
+      space,
+      "acme",
+      () => account,
+      (id) => id,
+      account,
+    );
+  const sam = of("grn:user:sam");
+  await sam.getPage("n-Papers");
+  sam.sorts.write("n-Papers", { by: "title", desc: true });
+  sam.choose("n-Papers", { group: "assignee" });
+  const kim = of("grn:user:kim");
+
+  expect(kim.sorts.read("n-Papers")).toBeUndefined();
+  expect((await kim.getPage("n-Papers")).group).toBeUndefined();
+  expect((await of("grn:user:sam").getPage("n-Papers")).group).toBe("assignee");
+});

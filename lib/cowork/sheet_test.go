@@ -196,13 +196,26 @@ func TestIsDrawer_OnlyAMarkedPageAtTheTop(t *testing.T) {
 
 func TestCheckDrawer_RefusesMarkingWhatMayNotBeOne(t *testing.T) {
 	drawer, plain := cowork.NewDrawer(), cowork.NewSheet()
-	require.NoError(t, cowork.CheckDrawer(cowork.PageKindPage, "", "", drawer, &plain))
-	require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindPage, "p", "", drawer, &plain), cowork.ErrDrawer)
-	require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindFile, "", "", drawer, nil), cowork.ErrDrawer)
-	require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindPage, "", ".memory", drawer, nil), cowork.ErrDrawer)
-	require.NoError(t, cowork.CheckDrawer(cowork.PageKindPage, "p", "", drawer, &drawer),
+	require.NoError(t, cowork.CheckDrawer(cowork.PageKindPage, "", "", false, drawer, &plain))
+	require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindPage, "p", "", false, drawer, &plain), cowork.ErrDrawer)
+	require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindFile, "", "", false, drawer, nil), cowork.ErrDrawer)
+	require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindPage, "", ".memory", false, drawer, nil), cowork.ErrDrawer)
+	require.NoError(t, cowork.CheckDrawer(cowork.PageKindPage, "p", "", false, drawer, &drawer),
 		"a drawer moved under a page keeps its mark")
-	require.NoError(t, cowork.CheckDrawer(cowork.PageKindFile, "p", "", plain, nil))
+	require.NoError(t, cowork.CheckDrawer(cowork.PageKindFile, "p", "", false, plain, nil))
+}
+
+func TestCheckDrawer_RefusesMarkingAToDoOrASchedule(t *testing.T) {
+	drawer, plain := cowork.NewDrawer(), cowork.NewSheet()
+	for _, id := range []cowork.PropertyID{
+		cowork.PropertyAssignee, cowork.PropertyStatus, cowork.PropertyAccountable, cowork.PropertyWhen,
+	} {
+		tasked := cowork.Tasked(cowork.Values{id: cowork.Text("x")})
+		require.True(t, tasked, id)
+		require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindPage, "", "", tasked, drawer, &plain), cowork.ErrDrawer, id)
+		require.NoError(t, cowork.CheckDrawer(cowork.PageKindPage, "", "", tasked, drawer, &drawer), id)
+	}
+	require.False(t, cowork.Tasked(cowork.Values{cowork.PropertyNext: cowork.Text("x")}))
 }
 
 func TestSheetAddList_AStandingPageMadeADrawerGetsAListFirst(t *testing.T) {
@@ -329,7 +342,15 @@ func TestMadeForOwn(t *testing.T) {
 	assert.True(t, cowork.MadeForOwn(false, nil, sentBack))
 	assert.True(t, cowork.MadeForOwn(true, &own, empty), "with the property gone again")
 	assert.False(t, cowork.MadeForOwn(false, &empty, own), "a sheet the page already had")
-	assert.False(t, cowork.MadeForOwn(false, nil, empty), "a drawer with no property")
+	viewed := empty
+	viewed.Views = []cowork.View{{ID: "list", Name: "list", Layout: cowork.LayoutList}}
+	assert.True(t, cowork.MadeForOwn(false, nil, viewed), "a first sheet of views alone")
+	off := false
+	was, unmarked := cowork.NewDrawer(), cowork.NewDrawer()
+	unmarked.Drawer = &off
+	assert.True(t, cowork.MadeForOwn(false, &was, unmarked), "a drawer turned back to a page")
+	unmarked.Properties = gives.Properties
+	assert.False(t, cowork.MadeForOwn(false, &was, unmarked), "one turned back that gives a field")
 	assert.False(t, cowork.MadeForOwn(true, &own, gives), "one that now gives a field")
 	assert.False(t, cowork.MadeForOwn(true, &own, drawer), "one now marked")
 }

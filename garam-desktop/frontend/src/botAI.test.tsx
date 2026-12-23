@@ -1,13 +1,7 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
 
-import { type BotAI, tellingOf, useAIWords } from "./botAI";
+import { type BotAI, useAIWords } from "./botAI";
 import { BotList } from "./BotList";
 import { ClusterProfile } from "./BotProfile";
 import { LanguageProvider } from "./i18n";
@@ -34,39 +28,24 @@ const said = async (words: string) =>
 
 test.each<[string, BotAI | undefined, string]>([
   [
-    "a model of the catalog by its name",
-    { engine: "claude-code", model: "claude-opus-5-5", declared: true },
-    "Anthropic · Claude Opus 5.5",
+    "a model of the catalog by its name, without its company",
+    { engine: "claude-code", company: "Anthropic", model: "claude-opus-5-5" },
+    "Claude Opus 5.5",
   ],
   [
-    "the engine's own where none is set",
-    { engine: "codex", model: "", declared: true },
-    "OpenAI · Codex’s own",
+    "the engine's own where no model is set",
+    { engine: "codex", model: "" },
+    "Codex’s own",
   ],
   [
     "a model the catalog lacks as it is",
-    { engine: "claude-code", model: "claude-next", declared: true },
-    "Anthropic · claude-next",
+    { engine: "claude-code", model: "claude-next" },
+    "claude-next",
   ],
   [
-    "the company garam answered before the catalog's",
-    { engine: "claude-code", company: "Example", model: "x" },
-    "Example · x",
-  ],
-  [
-    "no company for an engine that runs any company's models",
-    { engine: "opencode", model: "someone/model", declared: true },
-    "opencode (company not known) · someone/model",
-  ],
-  [
-    "no company for an engine the catalog lacks",
-    { engine: "gravity", declared: true },
-    "gravity (company not known) · gravity’s own",
-  ],
-  [
-    "no company where garam answered none, though the catalog has one",
-    { engine: "claude-code", model: "claude-opus-5-5" },
-    "Claude Code (company not known) · Claude Opus 5.5",
+    "the engine's own by its ID for an engine the catalog lacks",
+    { engine: "gravity" },
+    "gravity’s own",
   ],
   ["not known where nothing says it", undefined, "Not known"],
   ["not known where the engine is empty", { engine: "" }, "Not known"],
@@ -82,10 +61,10 @@ test("says the engine by its ID where the catalog could not be read", async () =
     },
   };
   render(<Words ai={{ engine: "claude-code" }} core={core} />);
-  await said("claude-code (company not known) · claude-code’s own");
+  await said("claude-code’s own");
 });
 
-test("says no company as not known before the catalog answered", () => {
+test("says no engine by its ID before the catalog answered", () => {
   render(
     <Words
       ai={{ engine: "claude-code" }}
@@ -113,17 +92,6 @@ const told = (over: Partial<Registration> = {}) =>
     ...over,
   });
 
-test("the time told is that of the AI the bot runs on now, of a registration that stands", () => {
-  expect(tellingOf(scout, [told()])).toEqual({ at: "2026-12-23T09:00:00Z" });
-  expect(tellingOf({ ...scout, model: "" }, [told()])).toEqual({});
-  expect(tellingOf({ ...scout, harness: "codex" }, [told()])).toEqual({});
-  expect(
-    tellingOf(scout, [told({ state: RegistrationState.StateEnded })]),
-  ).toBeUndefined();
-  expect(tellingOf(scout, [told({ bot: "other" })])).toBeUndefined();
-  expect(tellingOf({ ...scout, harness: "" }, [told()])).toBeUndefined();
-});
-
 const korean = (held: Registration[], registrations = async () => held) =>
   render(
     <LanguageProvider
@@ -149,35 +117,15 @@ const korean = (held: Registration[], registrations = async () => held) =>
     </LanguageProvider>,
   );
 
-test("a bot's profile says its AI, that this PC says so, and when the organization was told", async () => {
+test("a bot's list and profile say its model alone, and not that this PC reports it", async () => {
   korean([told()]);
 
   // Once in the list and once in the profile.
-  expect(
-    await screen.findAllByText("Anthropic · Claude Opus 5.5"),
-  ).toHaveLength(2);
-  const source = await screen.findByText(/^PC가 알려 준 값 · .*에 알림$/);
-  expect(source.textContent).toContain("2026");
+  expect(await screen.findAllByText("Claude Opus 5.5")).toHaveLength(2);
+  expect(screen.queryByText(/Anthropic|PC가 알려/)).toBeNull();
 });
 
-test("a bot whose organization was not told of its AI yet says only that the PC reports it", async () => {
-  korean([told({ ai: { engine: "", company: "", model: "" } })]);
-
-  expect(await screen.findByText("PC가 알려 준 값")).toBeDefined();
-});
-
-test("a bot of no organization does not say that the PC reports its AI", async () => {
-  const registrations = vi.fn(async (): Promise<Registration[]> => []);
-  korean([], registrations);
-
-  expect(
-    await screen.findAllByText("Anthropic · Claude Opus 5.5"),
-  ).toHaveLength(2);
-  await waitFor(() => expect(registrations).toHaveBeenCalled());
-  expect(screen.queryByText(/PC가 알려 준 값/)).toBeNull();
-});
-
-test("the profile of a cluster's bot says the AI garam answered, and not that this PC says so", async () => {
+test("the profile of a cluster's bot says the model garam answered, without its company", async () => {
   render(
     <ClusterProfile
       core={stubCore()}
@@ -194,8 +142,7 @@ test("the profile of a cluster's bot says the AI garam answered, and not that th
     />,
   );
 
-  await said("OpenAI · Codex’s own");
-  expect(screen.queryByText(/As the PC reports/)).toBeNull();
+  await said("Codex’s own");
 });
 
 test("an organization's People says which AI runs each bot, as garam answers it", async () => {
@@ -232,7 +179,7 @@ test("an organization's People says which AI runs each bot, as garam answers it"
   );
 
   fireEvent.click(await screen.findByRole("button", { name: /Painter/ }));
-  await said("Anthropic · Claude Opus 5.5");
+  await said("Claude Opus 5.5");
   fireEvent.click(await screen.findByRole("button", { name: /Cleo/ }));
-  await said("Claude Code (company not known) · Claude Code’s own");
+  await said("Claude Code’s own");
 });

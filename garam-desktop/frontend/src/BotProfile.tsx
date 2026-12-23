@@ -1,11 +1,18 @@
+import {
+  PlaceTag as Tag,
+  ProfilePanel,
+  ProfileTop,
+} from "@garam/design/bots/profile";
 import { Button } from "@garam/design/ui/button";
 import { useHeldScroll } from "@garam/design/hooks/use-held";
-import { CpuIcon, MessageSquareIcon, ServerIcon, XIcon } from "lucide-react";
+import { MessageSquareIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useDropDraftsTo } from "./drafts";
 
-import { declaredAI, tellingOf, useAIWords } from "./botAI";
+import { declaredAI, useAIWords } from "./botAI";
 import { BotScreen } from "./BotScreen";
 import { BotSettings } from "./BotSettings";
+import { BotWords } from "./BotWords";
 import { BotWork } from "./BotWork";
 import { CheckTasks } from "./CheckTasks";
 import { DeleteDialog } from "./DeleteDialog";
@@ -22,7 +29,6 @@ import { RestartDialog } from "./RestartDialog";
 import { StarButton } from "./StarButton";
 import { clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
-import { usePolled } from "./usePolled";
 
 // The reasons a stopped workspace is started again on the word of one
 // who administers the bot's organization (bot ADR 0093): its place's
@@ -39,19 +45,16 @@ const startable = (bot: Bot) =>
   bot.available?.status !== "True" &&
   STARTED_ON_A_WORD.includes(bot.available?.reason ?? "");
 
-// Where a bot runs, as one small tag: its owner's PC, or a cluster of
-// the organization, which where names.
+// Where a bot runs: this PC, or a cluster of the organization, which
+// where names.
 export function PlaceTag({ where }: { where?: string }) {
   const t = useT();
-  const Icon = where === undefined ? CpuIcon : ServerIcon;
   return (
-    <span
+    <Tag
+      place={where === undefined ? "pc" : "cluster"}
       title={where}
-      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-muted px-2 text-xs font-medium whitespace-nowrap text-muted-foreground"
-    >
-      <Icon aria-hidden className="size-3" />
-      {where === undefined ? t("place.personalPc") : t("place.cluster")}
-    </span>
+      label={where === undefined ? t("place.personalPc") : t("place.cluster")}
+    />
   );
 }
 
@@ -67,7 +70,6 @@ function Panel({
   children: ReactNode;
 }) {
   const scrolled = useHeldScroll({ org: "", screen: "botProfile", id: name });
-  const t = useT();
   const panel = useRef<HTMLElement>(null);
   // Focus moves into the panel as it opens, and back to what opened it
   // as it closes, where the panel held it.
@@ -91,49 +93,38 @@ function Panel({
   return (
     // Where the window is too narrow for both, the panel lies over what
     // it was opened from.
-    <aside
-      ref={panel}
-      tabIndex={-1}
-      aria-label={t("botProfile.label", { name })}
-      onKeyDown={(event) => {
-        // An Escape that cancels an input method's composition is the
-        // input method's; one in a field or in a dialog the panel opened
-        // is theirs.
-        if (
-          event.key !== "Escape" ||
-          event.nativeEvent.isComposing ||
-          event.keyCode === 229
-        ) {
-          return;
-        }
-        const target = event.target as HTMLElement;
-        if (
-          !event.currentTarget.contains(target) ||
-          target.closest("input, textarea, select, [contenteditable]")
-        ) {
-          return;
-        }
-        event.preventDefault();
-        close();
-      }}
-      className="flex w-[360px] shrink-0 flex-col border-l bg-background outline-none max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:shadow-lg max-md:fixed max-md:left-0 max-md:w-full max-md:border-l-0"
-    >
-      <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2 pl-5 text-sm font-semibold">
-        {t("botProfile.title")}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("botProfile.close")}
-          title={t("botProfile.close")}
-          onClick={close}
-        >
-          <XIcon aria-hidden />
-        </Button>
-      </div>
-      <div ref={scrolled} className="min-h-0 flex-1 overflow-y-auto">
+    <BotWords>
+      <ProfilePanel
+        ref={panel}
+        name={name}
+        close={close}
+        bodyRef={scrolled}
+        onKeyDown={(event) => {
+          // An Escape that cancels an input method's composition is the
+          // input method's; one in a field or in a dialog the panel opened
+          // is theirs.
+          if (
+            event.key !== "Escape" ||
+            event.nativeEvent.isComposing ||
+            event.keyCode === 229
+          ) {
+            return;
+          }
+          const target = event.target as HTMLElement;
+          if (
+            !event.currentTarget.contains(target) ||
+            target.closest("input, textarea, select, [contenteditable]")
+          ) {
+            return;
+          }
+          event.preventDefault();
+          close();
+        }}
+        className="w-[360px] shrink-0 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:shadow-lg max-md:fixed max-md:left-0 max-md:w-full max-md:border-l-0"
+      >
         {children}
-      </div>
-    </aside>
+      </ProfilePanel>
+    </BotWords>
   );
 }
 
@@ -144,8 +135,8 @@ function Top({
   name,
   state,
   where,
+  away,
   ai,
-  source,
   star,
   children,
 }: {
@@ -156,26 +147,27 @@ function Top({
   state: ReactNode;
   // The cluster it runs on; absent for this PC.
   where?: string;
-  // The company and model it runs on, in words, and who says so.
+  // Where it runs is not known: no bot of this PC and none of a cluster.
+  away?: boolean;
+  // The model it runs on, in words.
   ai?: string;
-  source?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-1.5 border-b px-5 pt-5 pb-4 text-center">
-      <HubAvatar id={avatar} size={72} />
-      <h2 className="mt-1 text-lg font-semibold">{name}</h2>
-      <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
-        {state}
-        <PlaceTag where={where} />
-      </p>
+    <ProfileTop
+      avatar={<HubAvatar id={avatar} size={72} />}
+      name={name}
+      state={state}
+      place={away ? undefined : <PlaceTag where={where} />}
+      actions={
+        <>
+          {children}
+          {star && <StarButton kind="bot" id={avatar} name={name} />}
+        </>
+      }
+    >
       {ai && <p className="text-[13px]">{ai}</p>}
-      {source && <p className="text-xs text-muted-foreground">{source}</p>}
-      <div className="mt-2 flex flex-wrap justify-center gap-2">
-        {children}
-        {star && <StarButton kind="bot" id={avatar} name={name} />}
-      </div>
-    </div>
+    </ProfileTop>
   );
 }
 
@@ -222,8 +214,7 @@ export function BotProfile({
   const t = useT();
   const format = useFormat();
   const words = useAIWords(core);
-  const byPc = useByPc();
-  const registrations = usePolled(core.registrations);
+  const dropDrafts = useDropDraftsTo(name);
   const [asking, setAsking] = useState<
     "pause" | "stop-now" | "restart" | "delete"
   >();
@@ -299,7 +290,6 @@ export function BotProfile({
           </span>
         }
         ai={words(declaredAI(bot))}
-        source={byPc(tellingOf(bot, registrations.data ?? []))}
       >
         {chat && <ChatButton chat={chat} />}
         <CheckTasks core={core} to={name} />
@@ -408,6 +398,8 @@ export function BotProfile({
           remove={async () => {
             const answer = await core.deleteBot(name);
             if (answer.deleted) changed();
+            // Deleted now, or once its task ends.
+            if (!answer.afterCurrentUnsupported) dropDrafts();
             return !answer.afterCurrentUnsupported;
           }}
           close={closeDialog}
@@ -415,23 +407,6 @@ export function BotProfile({
       )}
     </Panel>
   );
-}
-
-// Says that a PC reports the AI and when its organization was told, and
-// nothing where there is no organization to report to.
-function useByPc() {
-  const t = useT();
-  const format = useFormat();
-  return (telling?: { at?: string }) =>
-    telling &&
-    (telling.at
-      ? t("ai.byPcAt", {
-          at: format.dateTime(telling.at, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          }),
-        })
-      : t("ai.byPc"));
 }
 
 // The profile of a bot an organization placed on one of its clusters:
@@ -475,30 +450,20 @@ export function RegistrationProfile({
   avatar,
   state,
   ai,
-  toldAt,
   close,
   children,
 }: {
   name: string;
   avatar: string;
   state: string;
-  // The AI in words, and when garam was told it by the PC that runs the
-  // bot; absent where it was not told.
+  // The model in words.
   ai: string;
-  toldAt?: string;
   close: () => void;
   children: ReactNode;
 }) {
-  const byPc = useByPc();
   return (
     <Panel name={name} close={close}>
-      <Top
-        avatar={avatar}
-        name={name}
-        state={state}
-        ai={ai}
-        source={byPc(toldAt ? { at: toldAt } : undefined)}
-      >
+      <Top avatar={avatar} name={name} state={state} ai={ai} away>
         {null}
       </Top>
       <div className="flex flex-col gap-2 px-5 py-4">{children}</div>

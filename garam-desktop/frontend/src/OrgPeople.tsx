@@ -1,6 +1,6 @@
 import { Button } from "@garam/design/ui/button";
 import { useHeld, useHeldScroll } from "@garam/design/hooks/use-held";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 
 import { declaredAI, useAIWords } from "./botAI";
 import { ChatButton, PlaceTag } from "./BotProfile";

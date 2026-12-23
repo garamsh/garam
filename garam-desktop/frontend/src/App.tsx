@@ -859,11 +859,11 @@ function Screens({ core }: { core: Core }) {
                       shown === "cowork" ||
                       shown === "documents") &&
                       !signingIn) ||
-                    // My bots fills the room once it has a bot to show.
+                    // My bots fills the room once its bots are read.
                     (shown === "bots" &&
                       !signingIn &&
                       !state.blocked &&
-                      !!state.read?.bots.length)
+                      !!state.read)
                   }
                   wide={
                     (shown === "home" ||

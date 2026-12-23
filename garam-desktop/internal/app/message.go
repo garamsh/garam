@@ -34,6 +34,10 @@ type MessageService struct {
 // organizations placed on a cluster, kept by the platform (ADR-0303).
 // *account.Client is one.
 type ClusterChat interface {
+	// SetChat names or archives the person's chat with the bot with.
+	SetChat(ctx context.Context, org, with string, name *string, archived *bool) error
+	// DeleteChat deletes that chat.
+	DeleteChat(ctx context.Context, org, with string) error
 	// ChatBots lists the bots org placed on its clusters that the
 	// person may chat with.
 	ChatBots(ctx context.Context, org string) ([]account.ChatBot, error)
@@ -122,6 +126,36 @@ func (s *MessageService) ReadOrgChat(ctx context.Context, bot, upTo string) erro
 		return organization.ErrSignedOut
 	}
 	return s.cluster.ReadChat(ctx, org, bot, upTo)
+}
+
+// SetChat names or archives the owner's chat with a bot.
+func (s *MessageService) SetChat(ctx context.Context, bot string, change message.ChatChange) error {
+	if org, ok := clusterBot(bot); ok {
+		if s.cluster == nil {
+			return organization.ErrSignedOut
+		}
+		return s.cluster.SetChat(ctx, org, bot, change.Name, change.Archived)
+	}
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return err
+	}
+	return s.messages.SetChat(ctx, bot, change)
+}
+
+// DeleteChat deletes the owner's chat with a bot: the words, their files
+// and the engine's records of it. The bot and its memory stay. It answers
+// only when everything is gone, but for what it says is kept.
+func (s *MessageService) DeleteChat(ctx context.Context, bot string) (message.Deletion, error) {
+	if org, ok := clusterBot(bot); ok {
+		if s.cluster == nil {
+			return message.Deletion{}, organization.ErrSignedOut
+		}
+		return message.Deletion{}, s.cluster.DeleteChat(ctx, org, bot)
+	}
+	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+		return message.Deletion{}, err
+	}
+	return s.messages.DeleteChat(ctx, bot)
 }
 
 // sendCluster says body to the bot placed on a cluster of org, as the

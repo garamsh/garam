@@ -1,6 +1,7 @@
 package message_test
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -45,6 +46,11 @@ type hub struct {
 	movedTo string
 	// inputs is what each task was given, by its identifier.
 	inputs sync.Map
+	// unforgetting fails every forget, and keptBy is the engine that keeps a record.
+	unforgetting error
+	keptBy       string
+	// forgetting runs while the daemon is asked to forget.
+	forgetting func()
 	// old makes the daemon one that takes no files.
 	old bool
 	// carried is the files each task was given, by its identifier.
@@ -485,4 +491,17 @@ func TestDeliver_TellsATaskWhoSentItTheOwnerOrABot(t *testing.T) {
 	fromBot, ok := h.inputs.Load(asked.ID)
 	require.True(t, ok)
 	assert.Equal(t, "From: mira (a bot)\n\nwhat is it", fromBot)
+}
+
+// Forget forgets through the daemon, and fails or names a keeping engine
+// where a test says so.
+func (h *hub) Forget(ctx context.Context, bot string, ids []string) (string, error) {
+	if h.forgetting != nil {
+		h.forgetting()
+	}
+	if h.unforgetting != nil {
+		return "", h.unforgetting
+	}
+	kept, err := daemon.New(place.New(nil)).Forget(ctx, bot, ids)
+	return cmp.Or(kept, h.keptBy), err
 }

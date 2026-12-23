@@ -222,6 +222,8 @@ func (a answer) failure(method, path string) error {
 		cause = ErrNotFound
 	case v1alpha1.ErrMessageHeld:
 		cause = ErrMessageHeld
+	case v1alpha1.ErrMessageNotDone:
+		cause = ErrMessageNotDone
 	case v1alpha1.ErrNoHome:
 		cause = ErrNoHome
 	case v1alpha1.ErrWorkspaceStopped:
@@ -473,4 +475,9 @@ func (c *Client) Delete(ctx context.Context, owner, kind, name string) error {
 		return a.failure(http.MethodDelete, path)
 	}
 	return nil
+}
+
+// Wait waits d, or until ctx ends, as the client waits between two asks.
+func (c *Client) Wait(ctx context.Context, d time.Duration) error {
+	return c.sleep(ctx, d)
 }

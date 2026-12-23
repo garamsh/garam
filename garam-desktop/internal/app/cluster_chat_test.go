@@ -26,6 +26,22 @@ type platformChat struct {
 	// for every one, and read is what was marked read.
 	asked []string
 	read  []string
+	// changed is what was named, archived or deleted.
+	changed []string
+}
+
+func (p *platformChat) SetChat(_ context.Context, org, with string, name *string, _ *bool) error {
+	change := org + " " + with
+	if name != nil {
+		change += " " + *name
+	}
+	p.changed = append(p.changed, change)
+	return nil
+}
+
+func (p *platformChat) DeleteChat(_ context.Context, org, with string) error {
+	p.changed = append(p.changed, "delete "+org+" "+with)
+	return nil
 }
 
 func (p *platformChat) MyOrgChats(_ context.Context, only string, _ []string) (account.OrgChats, error) {
@@ -155,4 +171,16 @@ func TestReadOrgChat_MarksAClusterBotsChatInItsOrganization(t *testing.T) {
 	assert.Error(t, s.ReadOrgChat(t.Context(), "helper", "m1"))
 
 	assert.Equal(t, []string{"acme " + clusterHelper + " m1"}, chat.read)
+}
+
+func TestMessageService_AClusterBotsChatIsNamedAndDeletedOnThePlatform(t *testing.T) {
+	chat := &platformChat{}
+	messages := app.WithClusterChat(app.NewMessageService(nil), chat)
+	name := "Plans"
+
+	require.NoError(t, messages.SetChat(t.Context(), clusterHelper, message.ChatChange{Name: &name}))
+	_, err := messages.DeleteChat(t.Context(), clusterHelper)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"acme " + clusterHelper + " Plans", "delete acme " + clusterHelper}, chat.changed)
 }

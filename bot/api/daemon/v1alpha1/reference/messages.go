@@ -124,3 +124,27 @@ func (s *Server) deleteMessage(w http.ResponseWriter, r *http.Request) {
 	delete(s.files[r.PathValue("name")], m.ID)
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// forgetMessages ends and drops messages (MSG-13). The reference runs no engine, so no record of a
+// task is anywhere else, and no task of one runs.
+func (s *Server) forgetMessages(w http.ResponseWriter, r *http.Request) {
+	var request v1alpha1.ForgetMessages
+	if err := decode(r, &request); err != nil || len(request.IDs) == 0 || len(request.IDs) > v1alpha1.MaxForgotten {
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "ids takes 1 to 1000 message identifiers")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bot := r.PathValue("name")
+	if _, ok := s.objects[v1alpha1.KindBot+"/"+bot]; !ok {
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "no such Bot")
+		return
+	}
+	for _, id := range request.IDs {
+		if _, held := s.messages[bot][id]; held {
+			s.messages[bot][id] = nil
+			delete(s.files[bot], id)
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

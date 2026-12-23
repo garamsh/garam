@@ -180,7 +180,20 @@ them all; one that could not be read is named above the chat with a way
 to read it alone. An organization's chat with a person or a group is not
 listed, as the desktop opens none. A chat is named, archived and
 deleted where it is kept
-([ADR-0413](./adr/0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)).
+([ADR-0413](./adr/0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)):
+this PC's store holds the name and archiving of a chat with its own
+bot, and an organization's chat is named, archived and deleted through
+the platform. A row's menu, opened by its button, a right click or a
+long press, names, archives and deletes the chat, and several chosen
+rows are archived or deleted at once. An archived chat is not listed,
+counted as unread or opened by itself, and the list's filter shows the
+archived ones. Deleting a chat with a bot of this PC ends the chat's
+tasks and has the daemon forget each message the bot was given
+(MSG-13) before the words and files are removed, so deleting again
+finishes a deletion that failed; where an engine keeps a record the
+daemon cannot remove, the dialog says so. The chat of a deleted bot is
+read and takes nothing, and deleting a bot offers, chosen at first, to
+delete its chat before it, or else archives it.
 A cluster bot's chat is marked read
 on the platform, up to its latest message. The mark is what a cluster
 bot last reported to its organization, and for this PC's bots what the

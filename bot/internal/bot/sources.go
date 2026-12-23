@@ -51,16 +51,22 @@ type sourceAnswer struct {
 
 func (b *beside) Next(ctx context.Context) (Message, error) {
 	sources := [2]MessageSource{b.primary, b.second}
-	b.mu.Lock()
-	for i, kept := range b.kept {
-		if kept != nil {
-			b.kept[i] = nil
-			b.from[kept.ID] = sources[i]
-			b.mu.Unlock()
-			return *kept, nil
+	for i, source := range sources {
+		b.mu.Lock()
+		kept := b.kept[i]
+		b.kept[i] = nil
+		b.mu.Unlock()
+		// One kept since before its conversation was deleted is dropped.
+		if checked, ok := source.(interface {
+			fresh(context.Context, Message) bool
+		}); kept == nil || ok && !checked.fresh(ctx, *kept) {
+			continue
 		}
+		b.mu.Lock()
+		b.from[kept.ID] = source
+		b.mu.Unlock()
+		return *kept, nil
 	}
-	b.mu.Unlock()
 	call, cancel := context.WithCancel(ctx)
 	defer cancel()
 	answers := make(chan sourceAnswer, len(sources))
@@ -122,6 +128,18 @@ func (b *beside) retrying(ctx context.Context, source MessageSource) (Message, e
 			return Message{}, err
 		}
 	}
+}
+
+// Forgets passes forget to the second source, where it has conversations to forget.
+func (b *beside) Forgets(forget func(ctx context.Context, conversation string) error) {
+	if source, ok := b.second.(forgets); ok {
+		source.Forgets(forget)
+	}
+}
+
+// forgets is a source that has the Bot's workspace forget what was deleted.
+type forgets interface {
+	Forgets(forget func(ctx context.Context, conversation string) error)
 }
 
 // owner answers the source m came from.

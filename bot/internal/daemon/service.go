@@ -54,8 +54,8 @@ type Service interface {
 	// (interface 9's FILES-1). A message whose task is done has none, and its files are dropped.
 	MessageFiles(name, id string) ([]v1alpha1.MessageFile, error)
 	// MessageEnvironment answers the variables held for the message id of the Bot name, none where it
-	// holds none (interface 9's ENV-1). A message whose task is done has none, and is forgotten.
-	MessageEnvironment(name, id string) map[string]string
+	// holds none, and ErrMessageDone for one whose task ended, which is given to no adapter again.
+	MessageEnvironment(name, id string) (map[string]string, error)
 	// LoginWaits answers why the Bot does no work on its engine account's login now, and nothing where
 	// it may or runs on no login folder.
 	LoginWaits(ctx context.Context, name string) string
@@ -63,6 +63,11 @@ type Service interface {
 	Message(name, id string) (v1alpha1.Message, error)
 	// TakeMessage drops a message whose task has ended (MSG-7).
 	TakeMessage(name, id string) error
+	// HoldTasks lets no message of the Bot name begin a task until release is called.
+	HoldTasks(name string) (release func())
+	// EndForgottenMessages ends the messages whose records are to be removed and answers the
+	// identifiers their tasks may have run under and whether the adapter may run one still (MSG-13).
+	EndForgottenMessages(name string, ids []string) (runs []string, mayRun bool, err error)
 
 	// PutToolList gives the list of the MCP tools a Bot's controller-mode entry offers (TOOLS-1, TOOLS-2).
 	PutToolList(name, tool string, list v1alpha1.ToolList) (v1alpha1.ToolList, error)
@@ -275,6 +280,8 @@ type service struct {
 	// environments holds each Bot's messages' variables, in memory alone and never in the state
 	// directory, a log or an answer of interface 12 (MSG-9).
 	environments map[string]map[string]map[string]string
+	// holding counts, by Bot, the removals of records during which none of its messages begins a task.
+	holding map[string]int
 	// using is the engine account each Bot's workspace was last given (bot ADR 0070).
 	using map[string]string
 	// ranOn is the account of the Bot's task in hand, by Bot: the one the Bot used when the task
@@ -358,6 +365,7 @@ func NewService(opts Options) (Service, error) {
 		reports:       map[string]report{},
 		activity:      map[string]*activity{},
 		environments:  map[string]map[string]map[string]string{},
+		holding:       map[string]int{},
 		using:         map[string]string{},
 		ranOn:         map[string]taskAccount{},
 		held:          map[string]bool{},

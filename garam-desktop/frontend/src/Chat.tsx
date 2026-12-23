@@ -1,3 +1,4 @@
+import { type ChatState, useChatManage } from "./chatManage";
 import { Button } from "@garam/design/ui/button";
 import { MessageCircleIcon } from "lucide-react";
 import { useHeld } from "@garam/design/hooks/use-held";
@@ -406,6 +407,43 @@ export function Chat({
         part.orgs?.some((o) => o.org === one.org && !unreadOrg(o)),
       ),
   );
+  // What the person set on each chat, and its latest message.
+  const chatStates = useMemo(
+    () =>
+      new Map<string, ChatState>([
+        ...(chatsRead.data ?? []).map(
+          (one) =>
+            [
+              one.with,
+              { name: one.name, archived: one.archived, lastId: one.last.id },
+            ] as const,
+        ),
+        ...placedChats.map((one) => [one.with, one] as const),
+      ]),
+    [chatsRead.data, placedChats],
+  );
+  // Nothing of a chat just archived or deleted stays on screen, and the
+  // chat that then shows was chosen by nobody.
+  const dropped = useRef(false);
+  const {
+    shown: states,
+    deleted,
+    manage,
+  } = useChatManage({
+    core,
+    chats: chatStates,
+    changed: () => {
+      chatsRead.refresh();
+      orgChats.refresh();
+      alone.refresh();
+    },
+    closed: (ids) => {
+      if (!open || !ids.includes(open.id)) return;
+      dropped.current = true;
+      setOpen(undefined);
+      setProfiled(false);
+    },
+  });
   // When each chat was last said, the latest first: this PC's and the
   // organizations' in one order.
   const recent = useMemo(() => {
@@ -416,23 +454,69 @@ export function Chat({
       if (one.lastId) at.push([one.with, one.lastAt as string]);
     return new Map(at.sort((a, b) => Date.parse(b[1]) - Date.parse(a[1])));
   }, [last, placedChats]);
+  // An archived chat counts for nothing until a message brings it back.
   const allUnread = useMemo(
     () =>
-      new Map([
-        ...unread,
-        ...placedChats.map((one) => [one.with, one.unread] as const),
-      ]),
-    [unread, placedChats],
+      new Map(
+        [
+          ...unread,
+          ...placedChats.map((one) => [one.with, one.unread] as const),
+        ].filter(([id]) => !states.get(id)?.archived),
+      ),
+    [unread, placedChats, states],
   );
   const presence = useOrgPresence(core, asked, ORG_REFRESH_MS);
-  const chats = useMemo(() => {
+  // The bots deleted whose chats stay: this PC's the place no longer
+  // lists, and a cluster's as garam says it. A bot with no chat is left
+  // alone, as one just made is listed only at the next read.
+  const goneBots = useMemo(() => {
+    const here = new Set(listing.data?.bots?.map((bot) => bot.name));
+    const listed =
+      !listing.failure && listing.data?.state === ListingState.ListingRead;
+    return new Set([
+      ...(listed
+        ? (all ?? [])
+            .filter(
+              (one) =>
+                one.kind === "bot" && !here.has(one.id) && recent.has(one.id),
+            )
+            .map((one) => one.id)
+        : []),
+      ...placedChats.filter((one) => one.gone).map((one) => one.with),
+    ]);
+  }, [all, listing.data, listing.failure, placedChats, recent]);
+  // A chat is shown under the name the person gave it, or its bot's.
+  const asShown = useCallback(
+    (one: Participant): Participant => {
+      const name = states.get(one.id)?.name;
+      return name ? { ...one, name } : one;
+    },
+    [states],
+  );
+  const [chats, archived] = useMemo(() => {
     const had = [...recent.keys()]
-      .map((id) => bots?.find((one) => one.id === id))
+      .filter((id) => !deleted.has(id))
+      .map((id): Participant | undefined => {
+        const one = bots?.find((each) => each.id === id);
+        const state = states.get(id);
+        // No organization lists a deleted bot, whose chat stays.
+        if (one || !state?.gone) return one;
+        return {
+          id,
+          kind: Kind.KindBot,
+          name: state.withName || t("chat.gone"),
+          role: "",
+          look: "",
+        };
+      })
       .filter((one) => one !== undefined);
-    return open && !had.some((one) => one.id === open.id)
-      ? [open, ...had]
-      : had;
-  }, [recent, bots, open]);
+    const every =
+      open && !had.some((one) => one.id === open.id) ? [open, ...had] : had;
+    return [
+      every.filter((one) => !states.get(one.id)?.archived).map(asShown),
+      every.filter((one) => states.get(one.id)?.archived).map(asShown),
+    ];
+  }, [recent, bots, open, states, deleted, asShown, t]);
   const working = useMemo(
     () => new Set(listing.data?.bots?.filter(atWork).map((bot) => bot.name)),
     [listing.data],
@@ -453,51 +537,63 @@ export function Chat({
     const shownToo =
       open && !every.some((one) => one.id === open.id) ? [open] : [];
     return new Map(
-      [...every, ...shownToo].map((one): [string, ChatRow] => {
-        const at = recent.get(one.id);
-        const placed = onCluster.get(one.id);
-        if (placed) {
-          const chat = chatOf.get(one.id);
-          // A bot an organization that was read says nothing of is off.
-          const standing = presence.get(placed.organization);
-          const was = whose.current.get(one.id);
-          const known: Whose = {
-            org:
-              organizations.find((o) => o.id === placed.organization) ??
-              was?.org,
-            teams: chat ? (chat.teams ?? []) : (was?.teams ?? []),
-            moreTeams: chat ? chat.moreTeams : was?.moreTeams,
+      [...every, ...shownToo, ...chats, ...archived].map(
+        (one): [string, ChatRow] => {
+          const about = {
+            own:
+              every.find((each) => each.id === one.id)?.name ??
+              states.get(one.id)?.withName,
+            named: states.get(one.id)?.name,
+            gone: goneBots.has(one.id),
           };
-          whose.current.set(one.id, known);
+          const at = recent.get(one.id);
+          const placed = onCluster.get(one.id);
+          if (placed) {
+            const chat = chatOf.get(one.id);
+            // A bot an organization that was read says nothing of is off.
+            const standing = presence.get(placed.organization);
+            const was = whose.current.get(one.id);
+            const known: Whose = {
+              org:
+                organizations.find((o) => o.id === placed.organization) ??
+                was?.org,
+              teams: chat ? (chat.teams ?? []) : (was?.teams ?? []),
+              moreTeams: chat ? chat.moreTeams : was?.moreTeams,
+            };
+            whose.current.set(one.id, known);
+            return [
+              one.id,
+              {
+                ...about,
+                ...known,
+                at,
+                status:
+                  standing &&
+                  (STATUSES.find((s) => s === standing.get(one.id)) ??
+                    "offline"),
+              },
+            ];
+          }
+          const bot = here.get(one.id);
+          const kind = bot && placeRead ? stateOf(bot, t, String).kind : "";
           return [
             one.id,
             {
-              ...known,
+              ...about,
               at,
               status:
-                standing &&
-                (STATUSES.find((s) => s === standing.get(one.id)) ?? "offline"),
+                !kind || kind === "unreported"
+                  ? undefined
+                  : // A bot that pauses after its task still works on it.
+                    kind === "working" || kind === "pausing"
+                    ? "working"
+                    : kind === "ready"
+                      ? "online"
+                      : "offline",
             },
           ];
-        }
-        const bot = here.get(one.id);
-        const kind = bot && placeRead ? stateOf(bot, t, String).kind : "";
-        return [
-          one.id,
-          {
-            at,
-            status:
-              !kind || kind === "unreported"
-                ? undefined
-                : // A bot that pauses after its task still works on it.
-                  kind === "working" || kind === "pausing"
-                  ? "working"
-                  : kind === "ready"
-                    ? "online"
-                    : "offline",
-          },
-        ];
-      }),
+        },
+      ),
     );
   }, [
     bots,
@@ -510,6 +606,10 @@ export function Chat({
     placeRead,
     t,
     open,
+    chats,
+    archived,
+    states,
+    goneBots,
   ]);
   // Long enough for the organizations to answer where they are going
   // to at once; a chat of this PC is not kept waiting for longer.
@@ -532,10 +632,14 @@ export function Chat({
     // The latest chat may be with a bot still to be answered for.
     const latest = recent.keys().next().value;
     if (latest && pending && !bots.some((one) => one.id === latest)) return;
-    const first = chats[0] ?? bots[0];
+    const first =
+      chats[0] ??
+      (dropped.current
+        ? undefined
+        : bots.find((one) => !states.get(one.id)?.archived));
     if (first) {
       setOpen(first);
-      setUnchosen(early ? first.id : undefined);
+      setUnchosen(early || dropped.current ? first.id : undefined);
     }
   }, [
     open,
@@ -550,6 +654,7 @@ export function Chat({
     orgChats.failure,
     waited,
     last,
+    states,
   ]);
   useEffect(() => {
     if (!opened || !bots || acted.current === opened) return;
@@ -604,7 +709,8 @@ export function Chat({
         <Conversation
           key={open.id}
           core={core}
-          other={open}
+          other={asShown(open)}
+          gone={goneBots.has(open.id)}
           shown={shown}
           // Unknown where the place did not answer.
           working={
@@ -627,7 +733,9 @@ export function Chat({
           row={rows.get(open.id)}
           ai={aiOf(open)}
           profile={
-            open.kind === "bot" ? () => setProfiled(!profiled) : undefined
+            open.kind === "bot" && !goneBots.has(open.id)
+              ? () => setProfiled(!profiled)
+              : undefined
           }
           profiled={profiled}
           unchosen={open.id === unchosen}
@@ -712,7 +820,14 @@ export function Chat({
     <>
       <ChatList
         chats={chats}
-        everyone={bots ?? []}
+        archived={archived}
+        everyone={[...(bots ?? []), ...chats, ...archived]
+          .filter(
+            (one, at, all) =>
+              all.findIndex((other) => other.id === one.id) === at,
+          )
+          .map(asShown)}
+        manage={manage}
         unread={allUnread}
         rows={rows}
         open={open?.id}
@@ -725,7 +840,9 @@ export function Chat({
       />
       {finding && (
         <NewChat
-          everyone={bots ?? []}
+          everyone={(bots ?? [])
+            .filter((one) => !goneBots.has(one.id))
+            .map(asShown)}
           where={where}
           close={() => setFinding(false)}
           choose={choose}

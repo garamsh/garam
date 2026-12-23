@@ -1,0 +1,319 @@
+// Package errand runs the tasks an organization's member gave to a bot
+// of their own on this PC (ADR-0398 decisions 8 to 17): each task and
+// bot in a Bot of its own that works with garam's tools and the bot's
+// skills alone, and knows nothing the owner's bot remembers.
+package errand
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/bot/api/tasktool"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// State is where an errand stands.
+type State string
+
+// The states of an errand.
+const (
+	StateWaiting State = "waiting"
+	StateWorking State = "working"
+	StateAsking  State = "asking"
+	StateStopped State = "stopped"
+	StateOver    State = "over"
+)
+
+// Why is why a run ended without a word of its bot's.
+type Why string
+
+// Why a run ended.
+const (
+	// WhyFailed is a run that ended with nothing finished, asked, put
+	// off or given back.
+	WhyFailed Why = "failed"
+	// WhyCutOff is a run whose key no process holds.
+	WhyCutOff Why = "cut_off"
+)
+
+// Errand is one task a person gave to a bot of theirs. Bot is the bot's
+// GRN, and Run the number of its last run.
+type Errand struct {
+	ID    string
+	Org   string
+	Page  string
+	Bot   string
+	Run   int
+	State State
+}
+
+// Taken is a run this PC took. Conversation names what the bot is to
+// know of the runs before: another number is another conversation, and
+// Fresh one that begins with this run.
+type Taken struct {
+	Run          int
+	Conversation int
+	Fresh        bool
+	Cowork       Cowork
+}
+
+// OwnBot is a personal bot of this PC as garam holds it.
+type OwnBot struct {
+	// Name is the bot's name on this PC, and GRN what garam knows it by.
+	Name string
+	GRN  string
+	// Off says the bot is switched off at garam.
+	Off bool
+}
+
+var (
+	// ErrOver is garam's answer to a run that is at work no longer.
+	ErrOver = errorx.New(errorx.KindFailedPrecondition, "the errand's run is over")
+	// ErrAsked is a write garam did not do and asked the owner about in
+	// the bot's place, which ends the run.
+	ErrAsked = errorx.New(errorx.KindFailedPrecondition, "nothing was written: your owner is asked first")
+	// ErrGone is an errand Bot or a message the PC does not hold.
+	ErrGone = errorx.New(errorx.KindNotFound, "the PC holds no such errand's bot")
+	// ErrUnknown is an errand garam does not hold for the person.
+	ErrUnknown = errorx.New(errorx.KindNotFound, "garam holds no such errand")
+	// ErrUnserved is a garam that has no errands.
+	ErrUnserved = errorx.New(errorx.KindUnimplemented, "garam has no errands")
+)
+
+// Garam is garam as the signed-in person.
+type Garam interface {
+	// List answers the errands of the person's bots that wait for this
+	// PC or are at work, the longest waiting first.
+	List(ctx context.Context) ([]Errand, error)
+	// ClosedAt answers since when the errand's task is over for its
+	// owner, the zero time where it is not, and ErrUnknown where garam
+	// holds no such errand.
+	ClosedAt(ctx context.Context, id string) (time.Time, error)
+	// Take begins the errand's next run at this PC.
+	Take(ctx context.Context, e Errand) (Taken, error)
+	// End says that the run ended with no word of its bot's. A run that
+	// is not the errand's last, or not at work, is left as it is.
+	End(ctx context.Context, id string, run int, why Why) error
+	// Bots answers the person's personal bots of this PC.
+	Bots(ctx context.Context) ([]OwnBot, error)
+}
+
+// Cowork is garam as the bot within one run: every call presents the
+// run's own token, which opens what the errand may and nothing else.
+type Cowork interface {
+	// Keep says that the run goes on.
+	Keep(ctx context.Context) error
+	// Ask asks the owner, who answers at garam. It ends the run.
+	Ask(ctx context.Context, q Question) error
+	// HandBack gives the task back to the owner with what is left. It
+	// ends the run.
+	HandBack(ctx context.Context, h HandBack) error
+	// Task reads the errand's task, with what its bot last asked the
+	// owner on it, nil where it asked nothing.
+	Task(ctx context.Context) (tasktool.Page, *Asked, error)
+	Move(ctx context.Context, d tasktool.MoveDraft) (tasktool.Task, error)
+	Page(ctx context.Context, id string) (Page, error)
+	Create(ctx context.Context, d PageDraft) (id string, err error)
+	Edit(ctx context.Context, id string, e PageEdit) (Edited, error)
+	Comments(ctx context.Context, page string, q hubtool.CommentQuery) (hubtool.CommentList, error)
+}
+
+// Kind is what a bot asks its owner on an errand.
+type Kind string
+
+// The kinds of a question. KindReaders is garam's own, and
+// KindHandedBack is what HandBack says.
+const (
+	KindQuestion   Kind = "question"
+	KindRead       Kind = "read"
+	KindCopy       Kind = "copy"
+	KindReaders    Kind = "readers"
+	KindHandedBack Kind = "handed_back"
+)
+
+// Question is what a bot asks its owner. Page goes with KindRead, and
+// Length and Skill with KindCopy: the copied words stay on this PC.
+type Question struct {
+	Kind    Kind
+	Text    string
+	Buttons []tasktool.Button
+	Page    string
+	Length  int
+	Skill   string
+}
+
+// HandBack is a task given back to the owner.
+type HandBack struct {
+	Done string `json:"done"`
+	Left string `json:"left"`
+	Why  string `json:"why"`
+}
+
+// Asked is a question as garam keeps it.
+type Asked struct {
+	Kind Kind
+	// Question is it as a task's question, with its answer.
+	Question tasktool.Question
+	Length   int
+	Skill    string
+	// Let says the owner pressed that it may be done.
+	Let bool
+}
+
+// Page is a page as its lines.
+type Page struct {
+	ID       string
+	Title    string
+	Version  int
+	Lines    []hubtool.Block
+	Children []Child
+	// More says there are children that were not read.
+	More bool
+}
+
+// Child is a page under another.
+type Child struct{ ID, Title string }
+
+// PageDraft is a page to be made.
+type PageDraft struct{ Parent, Title, Body string }
+
+// PageEdit is a change to a page's lines as they were at Version.
+type PageEdit struct {
+	Version int
+	Changes []LineChange
+}
+
+// LineChange changes the line Line, takes it out where Text is nil, or
+// puts a new one after After, first where After is empty too.
+type LineChange struct {
+	Line  string  `json:"line,omitempty"`
+	After string  `json:"after,omitempty"`
+	Was   *string `json:"was,omitempty"`
+	Text  *string `json:"text,omitempty"`
+}
+
+// Edited is how an edit went. Where Again is set nothing was written:
+// Lines moved or another bot is at them.
+type Edited struct {
+	Version int
+	Again   bool
+	Writing bool
+	Lines   []string
+}
+
+// Skill is one of a bot's skills: its text files by their paths in it.
+type Skill struct {
+	Name  string
+	Files map[string]string
+}
+
+// Persona is what an owner wrote of a bot, which its errands may not
+// copy into what others read.
+type Persona struct {
+	Soul         string
+	Instructions string
+	Skills       []Skill
+}
+
+// Reason is why a bot of this PC can do no errand.
+type Reason string
+
+// The reasons of this PC. Those of the bot's engine and its accounts are
+// the daemon's own, passed on as it names them.
+const (
+	// ReasonDeveloperMode is a PC whose daemon runs bots unsandboxed.
+	ReasonDeveloperMode Reason = "developerMode"
+	// ReasonDaemonOlder is a daemon that says nothing of errands.
+	ReasonDaemonOlder Reason = "daemonOlder"
+)
+
+// Progress is how the message a run gave its Bot stands.
+type Progress struct {
+	Started bool
+	Ended   bool
+	// Waits says that the Bot cannot begin, for want of an account or
+	// the like.
+	Waits bool
+}
+
+// Place is the PC's own place as errands use it.
+type Place interface {
+	// Unable answers why the bot can do no errand now, empty where it
+	// can. A reason it does not know is one.
+	Unable(ctx context.Context, bot string) (Reason, error)
+	// Persona reads what the owner wrote of the bot.
+	Persona(ctx context.Context, bot string) (Persona, error)
+	// Declare writes the errand Bot name after the owner's bot as it is
+	// now, and leaves it stopped, serving tools.
+	Declare(ctx context.Context, name, bot string, tools []tasktool.Tool) error
+	// Give starts the errand Bot name on the message id.
+	Give(ctx context.Context, name, id, text string) error
+	Read(ctx context.Context, name, id string) (Progress, error)
+	// Settle stops the errand Bot name at once and takes the message id,
+	// which may be empty. What the Bot knows of the conversation stays.
+	Settle(ctx context.Context, name, id string) error
+	// Remove deletes the errand Bot name with all it holds. One that is
+	// gone is no error.
+	Remove(ctx context.Context, name string) error
+	// Names answers the errand Bots the place holds.
+	Names(ctx context.Context) ([]string, error)
+}
+
+// Keys gives an errand's Bot what its owner's bot uses to reach its
+// model.
+type Keys interface {
+	// Follow gives every errand Bot kept now its owner's bot's model
+	// key, and has the place know of them.
+	Follow(ctx context.Context) error
+}
+
+// Workspace is the Bot one task and bot works in, kept while its
+// conversation is.
+type Workspace struct {
+	// Name is the errand Bot's name.
+	Name string
+	Org  string
+	Page string
+	// Bot is the owner's bot's GRN, and BotName its name on this PC.
+	Bot          string
+	BotName      string
+	Conversation int
+	// Errand and Run are the last run, and Message what it gave the Bot,
+	// empty once taken.
+	Errand  string
+	Run     int
+	Message string
+	LastRun time.Time
+}
+
+// Passage is a part of the owner's own words that a bot was to write
+// where others read. Text is as the bot wrote it.
+type Passage struct {
+	ID    int64  `json:"-"`
+	Skill string `json:"skill"`
+	Text  string `json:"text"`
+	// Let says the owner let it be written.
+	Let bool `json:"-"`
+}
+
+// Repository keeps the workspaces and what their bots were not let
+// write.
+type Repository interface {
+	Workspaces(ctx context.Context) ([]Workspace, error)
+	// Workspace answers the one whose Bot is name, and false for none.
+	Workspace(ctx context.Context, name string) (Workspace, bool, error)
+	// Keep keeps w in place of the one of its name.
+	Keep(ctx context.Context, w Workspace) error
+	// Forget forgets the workspace name with its passages.
+	Forget(ctx context.Context, name string) error
+	// Passages answers the workspace's, the latest last.
+	Passages(ctx context.Context, name string) ([]Passage, error)
+	AddPassage(ctx context.Context, name string, p Passage) error
+	// LetPassage marks the passage id as one the owner let be written.
+	LetPassage(ctx context.Context, id int64) error
+}
+
+// decode reads a call's arguments.
+func decode(arguments json.RawMessage, into any) error { return tasktool.Decode(arguments, into) }

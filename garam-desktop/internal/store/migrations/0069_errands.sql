@@ -1,0 +1,27 @@
+-- The bots of this PC's errands (ADR-0398 decision 10): one for each
+-- task and personal bot, kept while its conversation is. message is
+-- what the run at work gave it, and empty while none is.
+CREATE TABLE errand_workspaces (
+  name TEXT PRIMARY KEY,
+  org TEXT NOT NULL,
+  page TEXT NOT NULL,
+  bot TEXT NOT NULL,
+  bot_name TEXT NOT NULL,
+  conversation INTEGER NOT NULL,
+  errand TEXT NOT NULL,
+  run INTEGER NOT NULL,
+  message TEXT NOT NULL,
+  last_run_at INTEGER NOT NULL,
+  UNIQUE (org, page, bot, conversation)
+);
+
+-- What a bot was to write that copies the owner's words of it, and
+-- whether the owner let it. The words stay on this PC.
+CREATE TABLE errand_passages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  workspace TEXT NOT NULL REFERENCES errand_workspaces (name) ON DELETE CASCADE,
+  skill TEXT NOT NULL,
+  text TEXT NOT NULL,
+  let INTEGER NOT NULL DEFAULT 0 CHECK (let IN (0, 1))
+);
+CREATE INDEX errand_passages_workspace ON errand_passages (workspace);

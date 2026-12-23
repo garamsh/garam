@@ -10,7 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Cowork } from "./Cowork";
 import { coworkNode, fakeCowork } from "./stubCowork";
-import type { Sheet } from "./cowork";
+import type { Sheet } from "./coworkCore";
 
 afterEach(cleanup);
 

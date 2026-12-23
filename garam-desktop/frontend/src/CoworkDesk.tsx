@@ -12,7 +12,7 @@ import { CanvasEditor } from "./CanvasEditor";
 import { CanvasRead } from "./CanvasUnreadable";
 import { canvasOf, emptyCanvas, encodeCanvas } from "./canvasDocument";
 import type { CanvasImages } from "./canvasImages";
-import type { CoworkSpace } from "./cowork";
+import type { CoworkSpace } from "./coworkCore";
 import type { Port } from "./coworkPort";
 import { useT } from "./i18n";
 import type { LiveEditor } from "./liveEditor";

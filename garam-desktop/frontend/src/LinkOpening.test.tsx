@@ -15,7 +15,7 @@ import {
   State,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { Chat } from "./Chat";
-import { NodeType } from "./cowork";
+import { NodeType } from "./coworkCore";
 import { Cowork } from "./Cowork";
 import { Kind, TaskState } from "./hub";
 import { Inbox } from "./Inbox";

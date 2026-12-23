@@ -2,7 +2,7 @@ import type { TaskEnv } from "@garam/design/cowork/env/env";
 import type { CoworkPort } from "@garam/design/cowork/port/port";
 import { type RefObject, useMemo } from "react";
 
-import type { CoworkCore } from "./cowork";
+import type { CoworkCore } from "./coworkCore";
 import { useT } from "./i18n";
 import type { Word } from "./messages.en";
 import { answeredInTime, taskPort } from "./tasks";

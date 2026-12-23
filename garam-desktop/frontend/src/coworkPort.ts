@@ -24,7 +24,7 @@ import {
   type Sheet,
   type StoredPage,
   type PageSharing,
-} from "./cowork";
+} from "./coworkCore";
 import { answeredInTime } from "./tasks";
 
 // The shared screens' one door to a space's pages (ADR-0370), over the

@@ -18,7 +18,7 @@ import {
 import { Input } from "@garam/design/ui/input";
 import { useState } from "react";
 
-import { MAX_DEPTH, NodeType } from "./cowork";
+import { MAX_DEPTH, NodeType } from "./coworkCore";
 import { useT } from "./i18n";
 import type { Word } from "./messages.en";
 

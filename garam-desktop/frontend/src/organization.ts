@@ -1,7 +1,7 @@
 import { OrganizationService } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { administrationCore } from "./administration";
 import { shopCore } from "./shop";
-import { teamCore } from "./teams";
+import { teamCore } from "./teamCore";
 import type * as organization from "../bindings/github.com/garamsh/garam/garam-desktop/internal/organization";
 
 // The types of what the organizations take and answer are generated

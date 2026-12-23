@@ -115,18 +115,23 @@ export function TaskList({
           );
         })}
       </ul>
-      {stages.length > 0 && <InboxRule />}
-      <button
-        type="button"
-        aria-expanded={done.open}
-        onClick={done.toggle}
-        className={inboxDone}
-      >
-        <InboxDoneLabel
-          label={doneWord}
-          action={done.open ? t("tasks.hideDone") : done.show}
-        />
-      </button>
+      {/* Nothing done, nothing to show of it. */}
+      {(done.show || done.open) && (
+        <>
+          {stages.length > 0 && <InboxRule />}
+          <button
+            type="button"
+            aria-expanded={done.open}
+            onClick={done.toggle}
+            className={inboxDone}
+          >
+            <InboxDoneLabel
+              label={doneWord}
+              action={done.open ? t("tasks.hideDone") : done.show}
+            />
+          </button>
+        </>
+      )}
       {done.open && (
         <>
           {done.failed}

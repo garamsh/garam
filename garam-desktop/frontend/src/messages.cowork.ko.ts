@@ -59,7 +59,6 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.noFile": "아직 파일이 없어요",
   "cowork.readFailed": "Cowork를 읽지 못했어요: {reason}",
   "cowork.noDrawers": "이 조직의 서버는 아직 서랍을 몰라요",
-  "cowork.noOwnProperties": "이 조직의 서버는 아직 페이지의 자기 속성을 몰라요",
   "cowork.writeFailed": "Cowork를 바꾸지 못했어요: {reason}",
   "cowork.type.drawer": "서랍",
   "cowork.type.page": "페이지",

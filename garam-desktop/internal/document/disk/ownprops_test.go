@@ -3,6 +3,7 @@ package disk_test
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -69,4 +70,51 @@ func TestOwnProperties_ASheetThatSaysNothingOfThemKeepsThem(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, next.Sheet.Own, 1)
 	assert.JSONEq(t, `"Hall"`, string(next.Properties[string(id)]))
+}
+
+func TestOwnProperties_ATaskOrAnEventGivenOneStaysWhatItIs(t *testing.T) {
+	for name, draft := range map[string]document.NodeDraft{
+		"a to-do": {Name: "Receipts", Type: document.NodeTodo, Todo: &document.Todo{Assignee: "loa"}},
+		"a schedule": {Name: "Review", Type: document.NodeSchedule, Schedule: &document.Schedule{
+			Start: time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC), Attendees: []string{},
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := open(t)
+			n := create(t, s, draft)
+			p, err := s.Page(t.Context(), n.ID)
+			require.NoError(t, err)
+			sheet := p.Sheet
+			sheet.Own = []cowork.Definition{{Name: "Venue", Kind: cowork.KindText}}
+			given, err := s.SetPageSheet(t.Context(), "owner", p.ID, sheet, p.Version)
+			require.NoError(t, err)
+			after, err := s.Node(t.Context(), n.ID)
+			require.NoError(t, err)
+			assert.Equal(t, draft.Type, after.Type)
+
+			sheet = given.Sheet
+			sheet.Own = []cowork.Definition{}
+			_, err = s.SetPageSheet(t.Context(), "owner", p.ID, sheet, given.Version)
+			require.NoError(t, err)
+			after, err = s.Node(t.Context(), n.ID)
+			require.NoError(t, err)
+			assert.Equal(t, draft.Type, after.Type, "with the property gone again")
+		})
+	}
+}
+
+func TestOwnProperties_ADrawerThatHoldsNothingStaysADrawer(t *testing.T) {
+	s, _ := open(t)
+	n := create(t, s, document.NodeDraft{Name: "Box", Type: document.NodeDrawer})
+	p, err := s.Page(t.Context(), n.ID)
+	require.NoError(t, err)
+
+	_, err = s.SetPageSheet(t.Context(), "owner", p.ID, p.Sheet, p.Version)
+	if err != nil {
+		require.ErrorIs(t, err, document.ErrNoChange)
+	}
+
+	after, err := s.Node(t.Context(), n.ID)
+	require.NoError(t, err)
+	assert.Equal(t, document.NodeDrawer, after.Type)
 }

@@ -1,6 +1,12 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createRef } from "react";
+import { createRef, useState, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -63,9 +69,21 @@ function view(
   const a = over.a ?? actions();
   const openHistory = vi.fn();
   const shown = { ...page, ...over.at };
-  const utils = mount(
+  // Gives the page definitions of its own, as the port does once it has
+  // taken them.
+  let give: (own: PropDef[]) => void = () => {};
+  function Holding({
+    children,
+  }: {
+    children: (own: Page["own"]) => ReactNode;
+  }) {
+    const [own, setOwn] = useState(shown.own);
+    give = setOwn;
+    return children(own);
+  }
+  const draw = (own: Page["own"]) => (
     <PageView
-      page={shown}
+      page={{ ...shown, own }}
       pages={byId(top, shown, ...(over.inside ?? []))}
       sheet={over.sheet ?? []}
       role={over.role === undefined ? "manage" : over.role}
@@ -84,9 +102,15 @@ function view(
       actions={a}
       body={(blocks) => <p>{blocks.map((b) => b.text).join(" ")}</p>}
       inside={() => <p>inside</p>}
-    />,
+    />
   );
-  return { ...utils, a, openHistory };
+  const utils = mount(<Holding>{draw}</Holding>);
+  return {
+    ...utils,
+    a,
+    openHistory,
+    give: (own: PropDef[]) => act(() => give(own)),
+  };
 }
 
 const openMore = async () => {
@@ -383,6 +407,7 @@ describe("the page's properties", () => {
   ];
   const names = () =>
     screen.queryAllByRole("term").map((term) => term.textContent);
+  const focused = () => document.activeElement as HTMLElement;
 
   it("lists the ones with a value and no other", () => {
     view({ sheet, at: { values: { due: { start: "2026-12-24" }, who: [] } } });
@@ -426,6 +451,45 @@ describe("the page's properties", () => {
     expect(field).toHaveFocus();
     await user.keyboard("Budget{Enter}");
     expect(a.addProp).toHaveBeenCalledWith("Budget", expect.anything());
+  });
+
+  const budget: PropDef = { id: "budget", name: "Budget", kind: "text" };
+  const define = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole("button", { name: /addProperty/ }));
+    await user.click(screen.getByRole("menuitem", { name: "newProperty" }));
+    await screen.findByRole("textbox", { name: "propertyName" });
+    await user.keyboard("Budget{Enter}");
+  };
+  const row = () => document.querySelector('[data-prop="budget"]');
+
+  it("shows the one just added and takes the focus to it", async () => {
+    const { give } = view({ sheet });
+    await define(userEvent.setup());
+    give([budget]);
+    expect(names()).toEqual(["Budget"]);
+    await waitFor(() => expect(row()).toContainElement(focused()));
+  });
+
+  it("leaves the focus where a person went before it arrived", async () => {
+    const { give } = view({ sheet });
+    const user = userEvent.setup();
+    await define(user);
+    const title = screen.getByRole("textbox", { name: "title" });
+    await user.click(title);
+    give([budget]);
+    expect(names()).toEqual([]);
+    expect(title).toHaveFocus();
+  });
+
+  it("waits no longer for one whose adding failed", async () => {
+    const a = actions();
+    vi.mocked(a.addProp!).mockResolvedValue(false);
+    const { give } = view({ sheet, a });
+    await define(userEvent.setup());
+    await act(async () => {});
+    give([budget]);
+    expect(names()).toEqual([]);
+    expect(row()).toBeNull();
   });
 
   it("lists the page's own after the parent's, and the parent's where both have an ID", () => {

@@ -2,6 +2,7 @@ package cowork
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"strconv"
 	"unicode/utf8"
@@ -213,6 +214,34 @@ func PageDefinitions(parent, own *Sheet) Defined {
 				out[d.ID] = d
 			}
 		}
+	}
+	return out
+}
+
+// WithoutRemoved is the values of a page whose sheet was old and is
+// next, under a page whose sheet is parent, without those of the
+// properties of its own that next no longer defines or no longer holds.
+// values is not changed.
+func WithoutRemoved(values map[PropertyID]json.RawMessage, parent, old, next *Sheet) map[PropertyID]json.RawMessage {
+	if old == nil || len(old.Own) == 0 {
+		return values
+	}
+	given, has := Definitions(parent), PageDefinitions(parent, next)
+	out := maps.Clone(values)
+	for _, d := range old.Own {
+		if _, ok := given[d.ID]; ok {
+			continue
+		}
+		v, ok := out[d.ID]
+		if !ok {
+			continue
+		}
+		if def, kept := has[d.ID]; kept {
+			if _, ok := def.Parse(v); ok {
+				continue
+			}
+		}
+		delete(out, d.ID)
 	}
 	return out
 }

@@ -9397,7 +9397,7 @@ export interface components {
         /** @description What a page says of its children (ADR-0356 decision 2), and the properties it has of its own (ADR-0409). */
         CoworkSheet: {
             properties: components["schemas"]["CoworkPropertyDefinition"][];
-            /** @description The properties this page alone has, which its children do not. A sheet written without the field keeps them; an empty list takes them away (ADR-0409). */
+            /** @description The properties this page alone has, which its children do not. A sheet written without the field keeps them; an empty list takes them away. A page's sheet is always answered with the list, empty where it has none, and a screen offers a page at the top a property only where the answer carries it (ADR-0409). */
             ownProperties?: components["schemas"]["CoworkPropertyDefinition"][];
             views: components["schemas"]["CoworkPageView"][];
             /** @description The body a new child starts with. */

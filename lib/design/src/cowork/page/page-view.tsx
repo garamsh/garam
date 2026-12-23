@@ -70,8 +70,9 @@ export interface PageActions {
   handTo: (bot: string) => void;
   addOption: (prop: string, name: string) => string | Promise<string>;
   // Defines one on the parent, or on the page itself where it has none.
-  // Absent where the app defines none from a page.
-  addProp?: (name: string, kind: Kind) => void;
+  // Absent where the app defines none from a page. One that could not be
+  // defined is answered false.
+  addProp?: (name: string, kind: Kind) => void | Promise<boolean>;
   renameProp: (prop: string, name: string) => void;
   removeProp: (prop: string) => void;
   // Takes the page to the trash and says so, with the way back.
@@ -248,6 +249,16 @@ export function PageView({
     known: string[];
     name: string;
   }>();
+  // What a person does next is theirs: the row asked for no longer takes
+  // the focus from it.
+  useEffect(() => {
+    if (!wanted) return;
+    const drop = () => setWanted(undefined);
+    const on = ["pointerdown", "keydown"] as const;
+    on.forEach((type) => document.addEventListener(type, drop, true));
+    return () =>
+      on.forEach((type) => document.removeEventListener(type, drop, true));
+  }, [wanted]);
   // A window that closes gives the focus back to where it was opened
   // from: the ⋯ for its menu, the Share button for sharing.
   const shareButton = useRef<HTMLButtonElement>(null);
@@ -290,7 +301,9 @@ export function PageView({
     actions.addProp &&
     ((name: string, kind: Kind) => {
       setWanted({ page: page.id, known: defined.map((d) => d.id), name });
-      actions.addProp?.(name, kind);
+      void Promise.resolve(actions.addProp?.(name, kind)).then(
+        (done) => done === false && setWanted(undefined),
+      );
     });
   const arrived =
     wanted?.page === page.id

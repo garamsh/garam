@@ -259,7 +259,9 @@ export function coworkPort(
       values: valuesOf(stored),
       valueBy: {},
       sheet: propDefs(sheet),
-      own: propDefs(sheet, "ownProperties"),
+      ...(sheet?.ownProperties && {
+        own: propDefs(sheet, "ownProperties"),
+      }),
       view: opens ?? (sheet?.properties?.length ? "table" : "list"),
       collection,
       ...choice,

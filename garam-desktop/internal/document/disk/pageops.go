@@ -79,6 +79,10 @@ func (s *Store) coworkPage(p page.Page, body bool) document.CoworkPage {
 	if p.Sheet != nil {
 		sheet = *p.Sheet
 	}
+	// A page always answers its own properties, though it has none.
+	if sheet.Own == nil {
+		sheet.Own = []cowork.Definition{}
+	}
 	out := document.CoworkPage{
 		ID: p.ID, Title: p.Title, Kind: p.Kind, Properties: properties, Sheet: sheet,
 		Order: p.Position, Editor: p.Editor, ChangedAt: p.ChangedAt, Version: p.Version,
@@ -335,12 +339,18 @@ func (s *Store) SetPageSheet(_ context.Context, editor, id string, sheet cowork.
 		return document.CoworkPage{}, err
 	}
 	sheet = sheet.AddList(p.Sheet)
+	// Every page is answered an empty list, which a writer sends back: it
+	// is not kept on a sheet that never held one, or a drawer that holds
+	// nothing would stop being one (see typeOf).
+	if len(sheet.Own) == 0 && p.Sheet != nil && p.Sheet.Own == nil {
+		sheet.Own = nil
+	}
 	sheet.Properties = identified(sheet.Properties)
 	sheet.Own = identified(sheet.Own)
 	if err := sheet.Check(p.Sheet); err != nil {
 		return document.CoworkPage{}, err
 	}
-	p.Properties = withoutRemoved(p.Properties, s.sheetOf(p.Parent), p.Sheet, &sheet)
+	p.Properties = cowork.WithoutRemoved(p.Properties, s.sheetOf(p.Parent), p.Sheet, &sheet)
 	p.Sheet = &sheet
 	return s.keepPage(editor, causeSheet, p)
 }
@@ -359,33 +369,6 @@ func identified(defs []cowork.Definition) []cowork.Definition {
 				out[i].Options[j].ID = cowork.NewID()
 			}
 		}
-	}
-	return out
-}
-
-// withoutRemoved is the values of a page whose sheet was old and is next,
-// without those of the properties of its own that next no longer defines
-// or no longer holds.
-func withoutRemoved(values map[cowork.PropertyID]json.RawMessage, parent, old, next *cowork.Sheet) map[cowork.PropertyID]json.RawMessage {
-	if old == nil || len(old.Own) == 0 {
-		return values
-	}
-	given, has := cowork.Definitions(parent), cowork.PageDefinitions(parent, next)
-	out := maps.Clone(values)
-	for _, d := range old.Own {
-		if _, ok := given[d.ID]; ok {
-			continue
-		}
-		v, ok := out[d.ID]
-		if !ok {
-			continue
-		}
-		if def, kept := has[d.ID]; kept {
-			if _, ok := def.Parse(v); ok {
-				continue
-			}
-		}
-		delete(out, d.ID)
 	}
 	return out
 }

@@ -334,11 +334,7 @@ export function PageScreen({
       ...sheet,
       [list]: [...(sheet[list] ?? []), { id: "", name: title, kind } as never],
     }));
-    const added = propDefs(sheet, list).at(-1)!;
-    // A server that knows no properties of a page's own answers a sheet
-    // without them.
-    if (added?.name !== title) setFailure(t("cowork.noOwnProperties"));
-    return added;
+    return propDefs(sheet, list).at(-1)!;
   };
   const properties = (
     of: string,
@@ -545,13 +541,20 @@ export function PageScreen({
       const [of, list] = holds(prop);
       return addOption(of, prop, title, list);
     },
-    // A page with nothing above it takes the property for itself alone.
-    addProp: (title: string, kind: Kind) =>
-      quietly(
-        parent
-          ? addProp(parent, title, kind)
-          : addProp(id, title, kind, "ownProperties"),
-      ),
+    // A page with nothing above it takes the property for itself alone,
+    // where whoever keeps the page answers a list of its own.
+    addProp:
+      parent || page.own
+        ? (title: string, kind: Kind) =>
+            (parent
+              ? addProp(parent, title, kind)
+              : addProp(id, title, kind, "ownProperties")
+            ).then(
+              () => true,
+              // The turn said why.
+              () => false,
+            )
+        : undefined,
     renameProp: (prop, title) => {
       if (!own(prop)) return;
       const [of, list] = holds(prop);

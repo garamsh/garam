@@ -20344,7 +20344,10 @@ components:
           description: >-
             The properties this page alone has, which its children do not.
             A sheet written without the field keeps them; an empty list
-            takes them away (ADR-0409).
+            takes them away. A page's sheet is always answered with the
+            list, empty where it has none, and a screen offers a page at
+            the top a property only where the answer carries it
+            (ADR-0409).
           items:
             $ref: '#/components/schemas/CoworkPropertyDefinition'
         views:

@@ -5599,7 +5599,7 @@ type CoworkSheet struct {
 	// Drawer Marks the page a drawer, which a page at the top is drawn as (ADR-0388). A sheet written without the field leaves the mark as it is; `false` clears it.
 	Drawer *bool `json:"drawer,omitempty"`
 
-	// OwnProperties The properties this page alone has, which its children do not. A sheet written without the field keeps them; an empty list takes them away (ADR-0409).
+	// OwnProperties The properties this page alone has, which its children do not. A sheet written without the field keeps them; an empty list takes them away. A page's sheet is always answered with the list, empty where it has none, and a screen offers a page at the top a property only where the answer carries it (ADR-0409).
 	OwnProperties *[]CoworkPropertyDefinition `json:"ownProperties,omitempty"`
 	Properties    []CoworkPropertyDefinition  `json:"properties"`
 

@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Cowork } from "./Cowork";
 import { coworkNode, fakeCowork } from "./stubCowork";
+import type { Sheet } from "./cowork";
 
 afterEach(cleanup);
 
@@ -40,6 +41,15 @@ async function open(
   fireEvent.click(await tree.findByText(names[names.length - 1]));
   await screen.findByRole("textbox", { name: /title/i });
   return space;
+}
+
+// Picks an entry of the menu on a property's name.
+async function choose(property: string, entry: string) {
+  fireEvent.pointerDown(await screen.findByRole("button", { name: property }), {
+    button: 0,
+    ctrlKey: false,
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: entry }));
 }
 
 async function add(name: string) {
@@ -73,28 +83,78 @@ test("a page under another adds the property to what its parent defines", async 
   const [of, sheet] = write.mock.calls[0];
   expect(of).toBe("n-Plans");
   expect(sheet.properties).toMatchObject([{ name: "Budget" }]);
-  expect(sheet.ownProperties).toBeUndefined();
+  expect(sheet.ownProperties).toEqual([]);
 });
 
-test("a server that keeps no properties of a page's own is said so", async () => {
+test("a page at the top is offered none where no list of its own is answered", async () => {
   await open(["Plans"], (space) => {
-    const setSheet = space.pages.setSheet;
-    space.pages.setSheet = (id, { ownProperties: _, ...sheet }, version) =>
-      setSheet(id, sheet as never, version);
+    const { get, list } = space.pages;
+    const without = <T extends { sheet: object }>(page: T) => {
+      const { ownProperties: _, ...sheet } = page.sheet as Sheet;
+      return { ...page, sheet };
+    };
+    space.pages.get = async (id) => without(await get(id));
+    space.pages.list = async (inTrash) => {
+      const read = await list(inTrash);
+      return { ...read, pages: read.pages.map(without) };
+    };
   });
 
-  await add("Budget");
+  await screen.findByRole("textbox", { name: "Title" });
+  expect(screen.queryByRole("button", { name: /Add property/ })).toBeNull();
+});
 
-  expect(
-    await screen.findByText(/does not keep a page’s own properties yet/),
-  ).toBeTruthy();
+test("a property of the page's own is renamed and removed on the page", async () => {
+  const space = await open(["Plans"]);
+  await add("Budget");
+  await screen.findByRole("button", { name: "Budget" });
+  const write = vi.spyOn(space.pages, "setSheet");
+
+  await choose("Budget", "Rename");
+  const box = await screen.findByRole("textbox", { name: "Rename" });
+  fireEvent.change(box, { target: { value: "Cost" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+
+  await waitFor(() => expect(write).toHaveBeenCalled());
+  expect(write.mock.calls[0][1].ownProperties).toMatchObject([
+    { name: "Cost" },
+  ]);
+  expect(write.mock.calls[0][1].properties).toEqual([]);
+
+  await choose("Cost", "Remove property");
+
+  await waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+  expect(write.mock.calls[1][1].ownProperties).toEqual([]);
+});
+
+test("an option typed on a property of the page's own is kept on the page", async () => {
+  const space = await open(["Plans"]);
+  await add("Tag");
+  await screen.findByRole("button", { name: "Tag" });
+  const write = vi.spyOn(space.pages, "setSheet");
+
+  const row = document.querySelector<HTMLElement>('[data-prop="own-1"]')!;
+  fireEvent.pointerDown(within(row).getByRole("button"), {
+    button: 0,
+    ctrlKey: false,
+  });
+  const box = await screen.findByPlaceholderText("Tag");
+  fireEvent.change(box, { target: { value: "Blocked" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+
+  await waitFor(() => expect(write).toHaveBeenCalled());
+  const [of, sheet] = write.mock.calls[0];
+  expect(of).toBe("n-Plans");
+  expect(JSON.stringify(sheet.ownProperties)).toContain("Blocked");
 });
 
 test("a copy of a page has its own properties", async () => {
   const space = await open(["Plans"]);
   await add("Budget");
   await screen.findByText("Budget");
+  await space.pages.setValues("n-Plans", { "own-1": "ten" });
   const write = vi.spyOn(space.pages, "setSheet");
+  const values = vi.spyOn(space.pages, "setValues");
 
   fireEvent.pointerDown(await screen.findByRole("button", { name: /^More/ }), {
     button: 0,
@@ -106,6 +166,9 @@ test("a copy of a page has its own properties", async () => {
   const [of, sheet] = write.mock.calls[0];
   expect(of).not.toBe("n-Plans");
   expect(sheet.ownProperties).toMatchObject([{ name: "Budget" }]);
+  await waitFor(() =>
+    expect(values).toHaveBeenCalledWith(of, { "own-1": "ten" }),
+  );
 });
 
 test("a person who only views a page is offered no property to add", async () => {

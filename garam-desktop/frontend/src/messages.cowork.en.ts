@@ -57,8 +57,6 @@ export const coworkEn = {
   "cowork.noFile": "No file yet",
   "cowork.readFailed": "Couldn’t read the Cowork: {reason}",
   "cowork.noDrawers": "This organization’s server does not know drawers yet",
-  "cowork.noOwnProperties":
-    "This organization’s server does not keep a page’s own properties yet",
   "cowork.writeFailed": "Couldn’t change the Cowork: {reason}",
   "cowork.type.drawer": "Drawer",
   "cowork.type.page": "Page",

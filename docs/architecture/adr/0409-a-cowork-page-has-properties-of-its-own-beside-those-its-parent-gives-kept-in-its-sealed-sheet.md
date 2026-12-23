@@ -32,7 +32,12 @@ to its children and not to itself.
    under a page, they are kept and shown after the parent's. A version
    put back and a copy of the page carry both.
 6. **A screen adds a property to the page's own only where the page has
-   no parent**; under a parent it adds to the parent's, as before.
+   no parent**; under a parent it adds to the parent's, as before. A
+   page's sheet is always answered with `ownProperties`, empty where it
+   has none, and a screen offers a page at the top none where the answer
+   leaves it out.
+7. **A sheet that holds nothing but properties of the page's own does not
+   make it a drawer** where a page's node type is read off its sheet.
 
 ## Rationale
 
@@ -45,4 +50,5 @@ the sheet holds sealed.
 
 - garam-server checks a page's values against both lists wherever it
   checks or fits them, once it pins the revision that carries the field.
-  Until then it keeps no `ownProperties`.
+  Until then it keeps no `ownProperties`,
+  and no property is offered to a page at the top there.

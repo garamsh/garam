@@ -123,6 +123,11 @@ type Service interface {
 	// ChoiceRegister, with the SOUL in view (ADR-0335).
 	AskToRegister(ctx context.Context, bot string, o Offer) (Ask, error)
 
+	// SetChat names or archives the owner's chat with a participant.
+	SetChat(ctx context.Context, with string, change ChatChange) error
+	// DeleteChat deletes the owner's chat with a participant: the words,
+	// their files and the engine's records. The bot and its memory stay.
+	DeleteChat(ctx context.Context, with string) (Deletion, error)
 	// Deliver moves every bot's task one step on and answers the replies
 	// it kept. A daemon that cannot be asked is no error: the tasks wait.
 	// Only one call may run at a time.
@@ -141,6 +146,10 @@ type service struct {
 	deciding sync.Mutex
 	// answering holds the answer to an ask, which may send a message.
 	answering sync.Mutex
+	// delivering holds, for each bot, from a task's read to what was
+	// done with it, so that a chat is not deleted while a task of it is
+	// being given: a bot's id to its *sync.Mutex.
+	delivering sync.Map
 
 	repository   Repository
 	participants Participants

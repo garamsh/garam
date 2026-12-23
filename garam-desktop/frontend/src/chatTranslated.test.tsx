@@ -36,6 +36,12 @@ test("the chat list is in Korean", () => {
   korean(
     <ChatList
       chats={[{ id: "b", name: "Ada" } as never]}
+      archived={[]}
+      manage={{
+        rename: async () => {},
+        archive: async () => undefined,
+        remove: async () => ({ left: [] }),
+      }}
       everyone={[]}
       unread={new Map([["b", 3]])}
       choose={vi.fn()}

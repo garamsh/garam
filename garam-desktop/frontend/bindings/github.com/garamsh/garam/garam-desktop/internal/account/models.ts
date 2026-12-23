@@ -379,6 +379,15 @@ export interface OrgChat {
      */
     "teams"?: string[] | null;
     "moreTeams"?: number;
+
+    /**
+     * Name is the name the person gave the chat, and WithName the one the
+     * other one has, or had where it is Gone.
+     */
+    "name"?: string;
+    "withName"?: string;
+    "archived"?: boolean;
+    "gone"?: boolean;
 }
 
 /**

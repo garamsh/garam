@@ -225,6 +225,7 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: s.getMessage, http.MethodPut: s.putMessage, http.MethodDelete: s.deleteMessage,
 	})
+	route(p+"/objects/Bot/{name}/forget-messages", map[string]http.HandlerFunc{http.MethodPost: s.forgetMessages})
 	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: ownerMemory(owners, s.getMemory)})
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: ownerMemory(owners, s.changeMemory(true))})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: ownerMemory(owners, s.changeMemory(false))})

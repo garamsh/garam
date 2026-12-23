@@ -21,7 +21,8 @@ const one = (id: string) => ({ id, name: id }) as Participant;
 const names = (list: HTMLElement) =>
   within(list)
     .getAllByRole("button")
-    // Without the line under the name, which says these are the owner's.
+    // Without each row's ⋯, and the line under the name, which says these are the owner's.
+    .filter((button) => !button.hasAttribute("aria-haspopup"))
     .map((button) => button.textContent?.replace(/YMy bot$/, ""));
 
 test("lists the starred chats first, one with no chat yet among them, and each once", () => {
@@ -35,6 +36,12 @@ test("lists the starred chats first, one with no chat yet among them, and each o
       ],
       <ChatList
         chats={[one("Ada"), one("Bo")]}
+        archived={[]}
+        manage={{
+          rename: async () => {},
+          archive: async () => undefined,
+          remove: async () => ({ left: [] }),
+        }}
         everyone={[one("Ada"), one("Bo"), one("Cleo")]}
         unread={new Map()}
         choose={vi.fn()}

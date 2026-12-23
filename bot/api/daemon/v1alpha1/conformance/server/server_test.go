@@ -103,6 +103,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/screen/clears-the-profile-of-a-bot-with-no-task", since0250(screenClearsAProfileOfABotWithNoTask))
 	t.Run("server/screen/confirms-a-task-of-a-bot-with-a-target", since0250(screenConfirmsATaskOfABotWithATarget))
 	t.Run("server/screen/refuses-a-forbidden-target", since0250(screenRefusesAForbiddenTarget))
+	t.Run("server/messages/forgets-a-message", sinceForget(messagesForgotten))
 	t.Run("server/messages/takes-an-environment-and-answers-none-of-it", sinceEnvironment(messagesEnvironment))
 	t.Run("server/messages/takes-files-past-the-body-limit-and-answers-none-of-them", sinceFiles(messagesTakeFiles))
 	t.Run("server/messages/refuses-files-it-cannot-take", sinceFiles(messagesRefuseFiles))

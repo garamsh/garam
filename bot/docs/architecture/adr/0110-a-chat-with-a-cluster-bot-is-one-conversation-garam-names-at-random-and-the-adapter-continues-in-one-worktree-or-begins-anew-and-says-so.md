@@ -27,7 +27,7 @@ Decided for garamsh/garam#3400. It changes ADR 0059 decision 5 for a task that n
    - The new conversation takes the old one's place only once the model answers in it. An account out of credit, a limit or an outage loses nothing.
    - The line is posted only where garam says the bot answered an earlier turn, so a first message is not answered with it.
 6. **Length is the harness's to manage,** by its own compaction. Where that fails, decision 5 holds.
-7. **Deleting a chat forgets its conversation.** garam-server deletes its name with the chat, so the next message begins another whatever the workspace still holds. The Bot's process has the workspace remove the rest with `Driver.ForgetConversation`: the harness's records by the harness's own command, the worktree, the branch and the record. Nothing calls it yet: garam-server's deletion of a chat does not exist. The change that adds it has the Bot's process read the deleted names from `listBotChatForgets`, call this between tasks, while idle too, acknowledge each with `ackBotChatForget` only once it answered, and drop a turn of a forgotten name it already holds (garam ADR-0413).
+7. **Deleting a chat forgets its conversation.** garam-server deletes its name with the chat, so the next message begins another whatever the workspace still holds. The Bot's process has the workspace remove the rest with `Driver.ForgetConversation`: the harness's records by the harness's own command, the worktree, the branch and the record. The Bot's process reads the deleted names from `listBotChatForgets`, calls this between tasks, while idle too, acknowledges each with `ackBotChatForget` only once it answered, and drops a turn of a forgotten name it already holds (garam ADR-0413). The adapter removes the todo lists of the conversation's sessions itself, which the harness's purge leaves.
 8. **An ACP harness follows the same rules** with `session/load` and `session/delete`, where it offers them.
    - opencode 2.6.6 answers both in `initialize`. That it continues a conversation with a model was not verified.
    - Codex's sessions are put on the volume, as its configuration folder is the adapter session's. That codex-acp offers and honours `session/load` or `session/delete` was not verified. Without the first, each turn begins anew and says so; without the second, `forget` fails and says why.
@@ -47,7 +47,7 @@ Decided for garamsh/garam#3400. It changes ADR 0059 decision 5 for a task that n
 
 - The conversations are apart in what the model is given, not in what the Bot can read. All of a Bot's tasks run as one user on one volume, so a Bot that is told to can read another conversation's transcript there, as it could each task's before, and its `MEMORY.md` is shared by design (ADR 0059 decision 6). People who must not learn from one another through a bot need a bot each.
 - What the Bot can read there it can also write. A Bot that one person's words turn can change another's transcript, and that person's next turn continues what it says. The record's HMAC covers the harness's session identifier, not what the transcript holds.
-- Nothing is removed now: `forget` has no caller, so every chat's transcript and worktree stays and the volume fills with them.
+- A chat no one deletes keeps its transcript and worktree, so the volume fills with them.
 - A conversation lives as long as the volume and as the harness keeps its transcripts.
 - A turn costs more model input as its conversation grows.
 

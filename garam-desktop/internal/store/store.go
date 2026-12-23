@@ -49,14 +49,21 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	if err := private(path); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite",
-		path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_txlock=immediate")
+	// secure_delete overwrites what is deleted, so that a deleted chat's
+	// words do not stay in the file's free pages.
+	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"+
+		"&_pragma=foreign_keys(1)&_pragma=secure_delete(1)&_txlock=immediate")
 	if err != nil {
 		return nil, fmt.Errorf("open %q: %w", path, err)
 	}
 	db.SetMaxOpenConns(1)
 	if err := migrate(ctx, db); err != nil {
 		return nil, errors.Join(fmt.Errorf("migrate %q: %w", path, err), db.Close())
+	}
+	// An app that ended without closing leaves what it wrote, the words
+	// it deleted since among it, in the write-ahead log.
+	if _, err := db.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
+		return nil, errors.Join(fmt.Errorf("empty the log of %q: %w", path, err), db.Close())
 	}
 	return db, nil
 }

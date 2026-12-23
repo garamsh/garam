@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -236,7 +237,7 @@ func firstRun() bool {
 
 // transcripts is the folder Claude Code keeps the transcripts of dir in.
 func transcripts(dir string) string {
-	return filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "projects", strings.ReplaceAll(dir, "/", "-"))
+	return filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "projects", regexp.MustCompile(`[^A-Za-z0-9]`).ReplaceAllString(dir, "-"))
 }
 
 func emit(w io.Writer, v any) { _ = json.NewEncoder(w).Encode(v) }

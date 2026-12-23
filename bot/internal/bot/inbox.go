@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -134,6 +135,19 @@ func (b *Inbox) setAside(name string) {
 		b.finished[name] = true
 		b.logger.Error("message not set aside; it is skipped while the process runs", "message", name, "error", err)
 	}
+}
+
+// DropMessage removes what the inbox of dir holds of the message id: its file, and the one a rejection
+// set it aside as.
+func DropMessage(dir, id string) error {
+	var failed []error
+	for _, name := range []string{id, "." + id + rejectedSuffix} {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			failed = append(failed, err)
+		}
+	}
+
+	return errors.Join(failed...)
 }
 
 // ValidTaskID reports whether id is a task identifier PutMessage takes.

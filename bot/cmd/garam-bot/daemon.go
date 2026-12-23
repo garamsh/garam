@@ -418,7 +418,8 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	admission.Refresh()
 	go admission.Run(ctx)
 	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
-		daemon.WithMemory(daemon.NewMemory(svc, workspaces)), daemon.WithScreens(screens)))
+		daemon.WithMemory(daemon.NewMemory(svc, workspaces)),
+		daemon.WithRunRecords(daemon.NewRunRecords(svc, workspaces)), daemon.WithScreens(screens)))
 }
 
 // stopRenewals is how long a stop waits for a login that is being renewed, longer than any engine takes to

@@ -125,7 +125,7 @@ export function useUnreadChats(
       ...placed.flat(),
     ]);
     return [...here, ...botChats(there)]
-      .filter((one) => opens.has(one.with))
+      .filter((one) => opens.has(one.with) && !one.archived)
       .reduce((sum, one) => sum + one.unread, 0);
   }, [core, orgs]);
   return useMenuCount(read, shown, CHAT_READ);

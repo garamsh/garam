@@ -31,6 +31,12 @@ type OrgChat struct {
 	// three of those the person may read, and MoreTeams how many more.
 	Teams     []string `json:"teams,omitempty"`
 	MoreTeams int      `json:"moreTeams,omitempty"`
+	// Name is the name the person gave the chat, and WithName the one the
+	// other one has, or had where it is Gone.
+	Name     string `json:"name,omitempty"`
+	WithName string `json:"withName,omitempty"`
+	Archived bool   `json:"archived,omitempty"`
+	Gone     bool   `json:"gone,omitempty"`
 }
 
 // OrgChats is the person's conversations in every organization, and how
@@ -46,6 +52,12 @@ func orgChat(org, with string, group bool, unread int, last *platformsdk.ChatMes
 		out.LastID, out.LastBody, out.LastSender, out.LastAt = last.Id, last.Body, last.Sender, last.SentAt
 	}
 	return out
+}
+
+// named keeps what the server says of the chat beside its words.
+func (c *OrgChat) named(name, withName *string, archived, gone *bool) {
+	c.Name, c.WithName = text(name), text(withName)
+	c.Archived, c.Gone = archived != nil && *archived, gone != nil && *gone
 }
 
 // orgChatsAtOnce is how many organizations are read at the same time,
@@ -87,6 +99,7 @@ func (c *Client) MyOrgChats(ctx context.Context, only string, orgs []string) (Or
 				chat.Teams = append(chat.Teams, team.Name)
 			}
 			chat.MoreTeams = one.MoreTeams
+			chat.named(one.Name, one.WithName, one.Archived, one.Gone)
 			out.Chats = append(out.Chats, chat)
 		}
 		out.Orgs = worstReads(out.Orgs, orgReads(resp.JSON200.Orgs))
@@ -161,7 +174,9 @@ func orgChatsOf(
 				refusal(resp.HTTPResponse, resp.Body)
 		}
 		for _, one := range resp.JSON200.Conversations {
-			out = append(out, orgChat(org, one.With, one.Group, one.Unread, one.Last))
+			chat := orgChat(org, one.With, one.Group, one.Unread, one.Last)
+			chat.named(one.Name, one.WithName, one.Archived, one.Gone)
+			out = append(out, chat)
 		}
 		if resp.JSON200.NextPageToken == nil {
 			return out, false, nil

@@ -281,6 +281,30 @@ test("shows the bot's engine", async () => {
   ).toBe("claude-code");
 });
 
+test("shows one engine row however often the profile is drawn", async () => {
+  const core = fake(busy);
+  const drawn = () => (
+    <BotProfile
+      name="reviewer"
+      bot={{ ...busy }}
+      now={0}
+      core={core}
+      changed={() => {}}
+      paused={() => {}}
+      close={() => {}}
+    />
+  );
+  const { rerender } = render(drawn());
+  await settings("Model");
+  await screen.findByRole("combobox", { name: "Engine" });
+
+  // Each drawing is let finish: a row reads its engine before it shows.
+  await act(async () => rerender(drawn()));
+  await act(async () => rerender(drawn()));
+
+  expect(screen.getAllByRole("combobox", { name: "Engine" })).toHaveLength(1);
+});
+
 test("asks the bot to check its tasks from its profile", async () => {
   const core = fake(busy);
   const check = vi.spyOn(core, "checkTasks");

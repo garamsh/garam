@@ -1,12 +1,10 @@
 import { Button } from "@garam/design/ui/button";
-import { BotIcon } from "lucide-react";
 
 import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile } from "./BotProfile";
 import { PersonalBotNotice } from "./PersonalBotNotice";
 import { type BotRow, BotTable } from "./BotTable";
 import { Dot } from "./Dot";
-import { EmptyPane } from "./EmptyPane";
 import { useFormat, useT } from "./i18n";
 import { useNames } from "./names";
 import type { Bot, Core } from "./place";
@@ -57,16 +55,20 @@ export function BotList({
     return (
       <>
         {notice}
-        <EmptyPane
-          icon={BotIcon}
-          heading
-          line={t("botList.none")}
-          action={
+        {/* The title and its count stay; one line and the button
+            sit in the middle (ADR-0398). */}
+        <div className="flex min-h-0 flex-1 flex-col gap-6 px-4 py-7 sm:px-10">
+          <div className="flex items-center gap-3">
+            <h1 className="screen-title">{t("menu.mybots")}</h1>
+            <span className="mt-1.5 text-muted-foreground">0</span>
+          </div>
+          <div className="flex flex-1 flex-col items-center justify-center gap-4">
+            <p className="text-sm text-muted-foreground">{t("botList.none")}</p>
             <Button variant="outline" onClick={newBot}>
               {t("chat.newBot")}
             </Button>
-          }
-        />
+          </div>
+        </div>
       </>
     );
   }

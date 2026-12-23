@@ -239,9 +239,10 @@ test("opens a bot's profile on a click, and another on the next", async () => {
 });
 
 test("says how to get a first bot where the place holds none", async () => {
-  const verdict = await show([]);
+  const title = await show([]);
 
-  expect(verdict.textContent).toBe("No bots on this PC yet");
+  expect(title.textContent).toBe("My bots");
+  expect(screen.getByText("No bots on this PC yet")).toBeDefined();
   expect(
     within(screen.getByRole("main")).getByRole("button", { name: "New bot" }),
   ).toBeDefined();

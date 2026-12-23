@@ -538,7 +538,7 @@ test("makes a later bot with the same card, from Bots", async () => {
   expect(screen.getByRole("button", { name: "Create bot" })).toBeDefined();
 
   click("Cancel");
-  await heading("No bots on this PC yet");
+  await screen.findByText("No bots on this PC yet");
 });
 
 test("draws a bot's saved look in the chats and saves a new one", async () => {

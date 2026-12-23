@@ -42,6 +42,11 @@ func TestMain(m *testing.M) {
 	daemonFixtureIfRequested()
 	hostingFixtureIfRequested()
 	accessFixtureIfRequested()
+	// A daemon a test runs reads the settings in the folders these name, which are those of whoever runs
+	// the tests.
+	for _, name := range engineFolderVariables {
+		_ = os.Unsetenv(name)
+	}
 	os.Exit(m.Run())
 }
 

@@ -610,8 +610,10 @@ with the account (`preferences.language`, garam-server's `users.md`) and
 this PC keeps a copy in `localStorage`, which the first screen uses
 before the account has answered and which stands where it cannot be
 reached; signing out forgets the copy, so the next account does not
-start in this one's language. `system` is Korean where the computer's language is Korean and
-English otherwise. Every screen is worded through `useT()`. The canvas editor's
+start in this one's language. A language chosen with no account signed
+in is this PC's own, kept apart from the copy, and applies again
+whenever no account is signed in. `system` is Korean where the
+computer's language is Korean and English otherwise. Every screen is worded through `useT()`. The canvas editor's
 validation texts do not carry words: `canvasProblem` returns a
 `CanvasProblem` (a word and the values that fill it) and an image the
 page refuses throws `ImageRefused`, which `CanvasEditor` words with `t`;

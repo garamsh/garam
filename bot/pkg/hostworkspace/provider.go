@@ -69,6 +69,9 @@ type Config struct {
 	// workspace: New refuses a Logins that holds or lies in one of them, and a workspace is refused a
 	// path of ClaudeAccounts.
 	LoginDir, ClaudeAccounts string
+	// PersonHome is the home of the person whose own choice about an engine's statistics and error reports
+	// each start follows (bot ADR 0109 decision 23). Empty, none is read.
+	PersonHome string
 	// Hidden are further folders of the person's engines, there or not yet, that no workspace is shown.
 	Hidden []string
 	// Logins, where set, is the folder of the engine accounts' login folders, one for each account at

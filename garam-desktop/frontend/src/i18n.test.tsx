@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { AccountMenu } from "./AccountMenu";
@@ -170,8 +171,52 @@ test("a signed-out person's language is kept on this PC and applied", async () =
     ).toBeDefined(),
   );
   expect(core.setLanguage).not.toHaveBeenCalled();
-  expect(localStorage.getItem("garam-desktop:language")).toBe("ko");
+  expect(localStorage.getItem("garam-desktop:language-here")).toBe("ko");
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+function SignedOut() {
+  const { forget } = useLanguage();
+  useEffect(forget, [forget]);
+  return <Look signedIn={false} />;
+}
+
+test("a language chosen with no account signed in is there when the app opens again", async () => {
+  const core = account("system");
+  core.language.mockRejectedValue(new Error("not signed in"));
+  const open = () =>
+    render(
+      <LanguageProvider core={core}>
+        <SignedOut />
+      </LanguageProvider>,
+    );
+  open();
+  fireEvent.click(await screen.findByRole("radio", { name: "한국어" }));
+  await screen.findByRole("heading", { level: 1, name: "화면과 언어" });
+  cleanup();
+
+  open();
+
+  expect(
+    screen.getByRole("heading", { level: 1, name: "화면과 언어" }),
+  ).toBeDefined();
+});
+
+test("signing out leaves this PC's own language and none of the account's", async () => {
+  localStorage.setItem("garam-desktop:language-here", "ko");
+  localStorage.setItem("garam-desktop:language", "en");
+  const core = account("en");
+  core.language.mockRejectedValue(new Error("not signed in"));
+  render(
+    <LanguageProvider core={core}>
+      <SignedOut />
+    </LanguageProvider>,
+  );
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "화면과 언어" }),
+  ).toBeDefined();
+  expect(localStorage.getItem("garam-desktop:language")).toBeNull();
 });
 
 test("signing out forgets the language so the next account does not inherit it", async () => {

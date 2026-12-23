@@ -175,7 +175,6 @@ export function FirstBot({
           </h1>
           <ClaudeLogin
             core={core}
-            waiting={false}
             choose={(needs) => {
               if (needs) needed.current = true;
               else if (needed.current) created(made);

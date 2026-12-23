@@ -12,12 +12,10 @@ import { BotMemoryPages } from "./BotMemoryPages";
 import { BotSwitch } from "./BotSwitch";
 import { BotScreenSetting } from "./BotScreenSetting";
 import { BotPermissions } from "./BotPermissions";
-import { ClaudeLogin } from "./ClaudeLogin";
 import { EngineSetting } from "./EngineSetting";
 import { useT } from "./i18n";
 import { ModelSetting } from "./ModelSetting";
 import type { Bot, Core } from "./place";
-import { waitsForModel } from "./state";
 import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
 
 // A bot's settings, one line each that unfolds: its instructions,
@@ -56,7 +54,6 @@ export function BotSettings({
         </div>
       </Section>
       <Section title={t("settings.model")}>
-        {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}
         <EngineSetting
           key={`engine-${name}`}
           core={core}

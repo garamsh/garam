@@ -1,5 +1,6 @@
 import {
   ArrowUpToLineIcon,
+  FileIcon,
   FileTextIcon,
   PlusIcon,
   RotateCcwIcon,
@@ -187,7 +188,7 @@ export function Palette({
                   value={`page-${p.id}`}
                   onSelect={() => done(() => go(p.id))}
                 >
-                  <FileTextIcon />
+                  {p.file ? <FileIcon /> : <FileTextIcon />}
                   <span className="truncate">{p.name || t("untitled")}</span>
                   {p.where && (
                     <CommandShortcut className="max-w-[45%] truncate pl-3">
@@ -214,7 +215,7 @@ export function Palette({
                   value={`page-${p.id}`}
                   onSelect={() => done(() => (picking ? pick(p.id) : go(p.id)))}
                 >
-                  <FileTextIcon />
+                  {p.file ? <FileIcon /> : <FileTextIcon />}
                   <span className="truncate">{p.title || t("untitled")}</span>
                   <CommandShortcut className="max-w-[45%] truncate pl-3">
                     {pathOf(held, p, t("untitled"))}
@@ -266,7 +267,13 @@ export function Palette({
                   disabled={!restore}
                   onSelect={() => done(() => restore?.(p.id))}
                 >
-                  {restore ? <RotateCcwIcon /> : <FileTextIcon />}
+                  {restore ? (
+                    <RotateCcwIcon />
+                  ) : p.file ? (
+                    <FileIcon />
+                  ) : (
+                    <FileTextIcon />
+                  )}
                   {restore && `${t("restore")}: `}
                   {p.title || t("untitled")}
                 </CommandItem>

@@ -101,4 +101,17 @@ describe("a page that holds a file", () => {
     );
     expect(screen.queryByRole("button", { name: "file.replace" })).toBeNull();
   });
+
+  it.each([
+    ["is not there", { status: 404 }],
+    ["may not be read", { status: 403, code: "cowork.no_access" }],
+  ])("does not say there is no file where it %s", async (_, more) => {
+    const { port } = memoryFiles();
+    port.about = async () => {
+      throw refusal("x", more);
+    };
+    show(port);
+    expect(await screen.findByRole("alert")).toHaveTextContent("file.notRead");
+    expect(screen.queryByText("file.none")).toBeNull();
+  });
 });

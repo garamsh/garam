@@ -16,6 +16,9 @@ export function useFiles(
   // Those whose asking failed, and how often all of them were asked again.
   const [failed, setFailed] = useState(() => new Set<string>());
   const [tries, setTries] = useState(0);
+  // Those the person may not read, or that are not there: null in `files`
+  // as a page that holds no file is.
+  const [refused, setRefused] = useState(() => new Set<string>());
   const asked = useRef(new Set<string>());
   const stamped = useRef(stamp);
   const wanted = refs.join(" ");
@@ -32,6 +35,10 @@ export function useFiles(
   }, []);
   const again = useCallback(() => {
     setFailed(new Set());
+    setRefused((was) => {
+      for (const ref of was) asked.current.delete(ref);
+      return new Set();
+    });
     setTries((n) => n + 1);
   }, []);
 
@@ -57,7 +64,10 @@ export function useFiles(
           if (stamped.current !== stamp) return;
           const none =
             error instanceof Error && "status" in error && error.status === 404;
-          if (none || refusalOf(error) === "denied") put(ref, null);
+          if (none || refusalOf(error) === "denied") {
+            setRefused((was) => new Set(was).add(ref));
+            put(ref, null);
+          }
           // Not read is not refused: it is asked again another time.
           else {
             asked.current.delete(ref);
@@ -75,5 +85,5 @@ export function useFiles(
       removeEventListener("focus", back);
     };
   }, [port, wanted, stamp, put, tries]);
-  return { files, put, failed, again };
+  return { files, put, failed, refused, again };
 }

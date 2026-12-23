@@ -38,3 +38,8 @@ export const Text = (props: FileViewProps) => (
 export const Code = (props: FileViewProps) => (
   <Lines {...props} className="font-mono" />
 );
+
+// The source of a document that would be drawn, its long lines wrapped.
+export const Source = (props: FileViewProps) => (
+  <Lines {...props} className="font-mono break-all whitespace-pre-wrap" />
+);

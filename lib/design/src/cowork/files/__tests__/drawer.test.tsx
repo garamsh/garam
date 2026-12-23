@@ -366,6 +366,24 @@ describe("a drawer's page", () => {
     ]);
   });
 
+  it("takes none where no file can be kept", async () => {
+    const { port } = memoryFiles();
+    vi.spyOn(port, "room").mockResolvedValue({
+      usable: false,
+      fileLimit: 0,
+      left: 0,
+      returning: 0,
+    });
+    view(port);
+    await act(async () => {});
+    let event!: Event;
+    await act(async () => {
+      event = drop(chosen("a.txt"));
+    });
+    expect(event.defaultPrevented).toBe(true);
+    expect(uploadsOf(port).list()).toEqual([]);
+  });
+
   it("takes none from a reader, and keeps the browser from opening it", async () => {
     const { port } = memoryFiles();
     view(port, "view");

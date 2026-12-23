@@ -44,12 +44,15 @@ export function SendingLine({ s, uploads }: { s: Sending; uploads: Uploads }) {
           className="size-4 shrink-0 text-muted-foreground"
         />
         <span className="truncate">{s.name}</span>
-        <span className="shrink-0 text-xs text-muted-foreground">
-          {t("file.progress", {
-            sent: sizeOf(s.sent),
-            size: sizeOf(s.size),
-          })}
-        </span>
+        {/* A failed line gives the room to the name. */}
+        {!failed && (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {t("file.progress", {
+              sent: sizeOf(s.sent),
+              size: sizeOf(s.size),
+            })}
+          </span>
+        )}
         <span className="ml-auto flex shrink-0 gap-1">
           {s.state === "failed" && (
             <Button

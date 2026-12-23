@@ -22,7 +22,11 @@ export function FilePage({
   readOnly: boolean;
 }) {
   const { t, files: port, signedIn } = useEnv();
-  const { files, put, failed, again } = useFiles(port, [page], version);
+  const { files, put, failed, refused, again } = useFiles(
+    port,
+    [page],
+    version,
+  );
   const keeps = useKeeps(port);
   const sendings = useUploads(port).filter(
     (s) => "page" in s.target && s.target.page === page,
@@ -38,10 +42,10 @@ export function FilePage({
 
   const file = files.get(page);
   if (!port) return null;
-  if (file === null)
+  if (file === null && !refused.has(page))
     return <p className="text-sm text-muted-foreground">{t("file.none")}</p>;
   if (!file) {
-    if (!failed.has(page)) return null;
+    if (!failed.has(page) && !refused.has(page)) return null;
     return (
       <div className="flex items-center gap-2">
         <p role="alert" className="text-sm text-destructive">

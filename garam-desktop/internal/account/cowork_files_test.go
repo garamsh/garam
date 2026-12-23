@@ -78,6 +78,12 @@ func (a *filesAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		data, _ := io.ReadAll(r.Body)
 		a.parts = map[string][]byte{"0": data}
 		w.WriteHeader(http.StatusNoContent)
+	case path == "/v1/orgs/acme/cowork/uploads/u1/parts/1":
+		w.Header().Set("Retry-After", "2")
+		problem(http.StatusTooManyRequests, map[string]any{"detail": "too many", "reason": "cowork.pieces_held"})
+	case path == "/v1/orgs/acme/cowork/uploads/u1/parts/2":
+		w.Header().Set("Retry-After", "3")
+		problem(http.StatusServiceUnavailable, map[string]any{"detail": "full"})
 	case path == "/v1/orgs/acme/cowork/uploads/u1/finish":
 		_ = json.NewEncoder(w).Encode(page)
 	case path == "/v1/orgs/acme/cowork/uploads/u1" && r.Method == http.MethodDelete:
@@ -165,4 +171,16 @@ func TestOrgFiles_ARefusalKeepsItsCodeAndNumbers(t *testing.T) {
 	require.True(t, ok, "%v", err)
 	assert.Equal(t, "cowork.files_full", code)
 	assert.Equal(t, map[string]string{"left": "5", "returning": "9"}, params)
+}
+
+func TestOrgFiles_APartAskedForLaterSaysWhen(t *testing.T) {
+	files := (&filesAPI{}).files(t)
+	for part, wait := range map[int]string{1: "2000", 2: "3000"} {
+		err := files.PutPart(t.Context(), "u1", part, strings.NewReader("x"))
+
+		code, params, ok := errorx.CodeOf(err)
+		require.True(t, ok, "%v", err)
+		assert.Equal(t, "cowork.pieces_held", code)
+		assert.Equal(t, wait, params["retryAfter"])
+	}
 }

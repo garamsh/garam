@@ -4,7 +4,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { mount } from "../../../testing/cowork";
-import { fileOf, memoryFiles } from "../../../testing/files";
+import { fileOf, memoryFiles, refusal } from "../../../testing/files";
 import { FilePage } from "../file-page";
 
 // The page as its screen holds it: "move" is a change of it from outside.
@@ -57,5 +57,61 @@ describe("a page that holds a file", () => {
 
     expect(await screen.findByText("old.pdf")).toBeVisible();
     expect(screen.queryByText("new.pdf")).toBeNull();
+  });
+
+  const show = (files: ReturnType<typeof memoryFiles>["port"]) =>
+    mount(<FilePage page="f1" version={1} readOnly={false} />, {
+      files,
+      renderers: [],
+    });
+
+  it("says that there is no file", async () => {
+    show(memoryFiles().port);
+    expect(await screen.findByText("file.none")).toBeVisible();
+  });
+
+  it("says that the file was not read, and reads it when asked again", async () => {
+    const { port, pages } = memoryFiles();
+    pages.set("f1", fileOf());
+    const about = vi
+      .spyOn(port, "about")
+      .mockRejectedValueOnce(refusal("internal", { status: 500 }));
+    show(port);
+    expect(await screen.findByRole("alert")).toHaveTextContent("file.notRead");
+
+    await userEvent.click(screen.getByRole("button", { name: "file.retry" }));
+    expect(await screen.findByText("plan.pdf")).toBeVisible();
+    expect(about).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks for no new file where none can be kept", async () => {
+    const { port, pages } = memoryFiles();
+    pages.set("f1", fileOf());
+    const room = vi.spyOn(port, "room").mockResolvedValue({
+      usable: false,
+      fileLimit: 0,
+      left: 0,
+      returning: 0,
+    });
+    const view = show(port);
+    await screen.findByText("plan.pdf");
+    await waitFor(() => expect(room).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(view.container.querySelector("input[type=file]")).toBeNull(),
+    );
+    expect(screen.queryByRole("button", { name: "file.replace" })).toBeNull();
+  });
+
+  it.each([
+    ["is not there", { status: 404 }],
+    ["may not be read", { status: 403, code: "cowork.no_access" }],
+  ])("does not say there is no file where it %s", async (_, more) => {
+    const { port } = memoryFiles();
+    port.about = async () => {
+      throw refusal("x", more);
+    };
+    show(port);
+    expect(await screen.findByRole("alert")).toHaveTextContent("file.notRead");
+    expect(screen.queryByText("file.none")).toBeNull();
   });
 });

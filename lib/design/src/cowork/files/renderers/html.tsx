@@ -5,7 +5,7 @@ import { Button } from "../../../ui/button";
 import { cn } from "../../../lib/utils";
 import { useT } from "../../env/env";
 import type { FileViewProps } from "../registry";
-import { Code } from "./text";
+import { Source } from "./text";
 
 // A document that may run script, so it is shown from an address of
 // another origin and never written into the app's page (ADR-0387
@@ -59,5 +59,5 @@ function Framed({ file, port, large, fail }: FileViewProps) {
 
 // An app with no address apart from its own shows the source instead.
 export function Html(props: FileViewProps) {
-  return props.port.viewAddress ? <Framed {...props} /> : <Code {...props} />;
+  return props.port.viewAddress ? <Framed {...props} /> : <Source {...props} />;
 }

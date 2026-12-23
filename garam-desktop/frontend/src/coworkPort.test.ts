@@ -3,7 +3,11 @@ import { codeOf, refusalOf } from "@garam/design/cowork/port/port";
 import { expect, test, vi } from "vitest";
 
 import { NodeType } from "./coworkCore";
-import { COMMENTS_POLL, coworkPort } from "./coworkPort";
+import {
+  COMMENTS_POLL,
+  coworkPort,
+  refused as refusedWith,
+} from "./coworkPort";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { TASK_WAIT } from "./tasks";
 
@@ -370,4 +374,19 @@ test("what one account picked for a list is not another's on this PC", async () 
   expect(kim.sorts.read("n-Papers")).toBeUndefined();
   expect((await kim.getPage("n-Papers")).group).toBeUndefined();
   expect((await of("grn:user:sam").getPage("n-Papers")).group).toBe("assignee");
+});
+
+// What the upload of a file waits by, where the core says to make a call
+// later.
+test("a refusal keeps the numbers the core says of it", () => {
+  const error = new Error("later", {
+    cause: {
+      status: 429,
+      code: "cowork.pieces_held",
+      params: { retryAfter: "2000" },
+    },
+  });
+  expect(() => refusedWith(error)).toThrow(
+    expect.objectContaining({ status: 429, retryAfter: 2000 }),
+  );
 });

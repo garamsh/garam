@@ -82,6 +82,14 @@ type service struct {
 	// the sync after it, at a time, so that no sync marks as listed what
 	// another step changes.
 	step sync.Mutex
+	// answers are what the permission check last said of each use, ended
+	// the turn each was last taken back at, under its secret alone for
+	// every bot's, and turn counts the asks and the ends. step guards them.
+	answers map[use]answer
+	ended   map[use]int
+	turn    int
+	// askLimit is askLimit.
+	askLimit time.Duration
 	// listed says that the last sync listed every bot's model keys, and
 	// none was given since. step guards it.
 	listed bool
@@ -110,7 +118,7 @@ func NewService(
 ) Service {
 	s := &service{
 		repository: repository, keyring: keyring, grants: grants, requests: requests,
-		gateway: noGateway{},
+		gateway: noGateway{}, answers: map[use]answer{}, ended: map[use]int{}, askLimit: askLimit,
 		client: &http.Client{
 			Transport: transport,
 			Timeout:   sendTimeout,

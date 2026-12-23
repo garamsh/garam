@@ -77,8 +77,8 @@ type Client struct {
 	readsNoPC atomic.Bool
 }
 
-// callLimit bounds a call about a page's sharing or comments, which
-// other work on the page waits for.
+// callLimit bounds a call that other work waits for: about a page's
+// sharing or comments, and about what a bot may use.
 const callLimit = 30 * time.Second
 
 // bounded is ctx for one such call. A server that does not answer in
@@ -462,6 +462,8 @@ func (c *Client) BotUsage(ctx context.Context, org string) (BotUsage, error) {
 // Identity answers who is signed in as the GRN the platform names the
 // person by, which stays the same for the person across sign-ins.
 func (c *Client) Identity(ctx context.Context) (string, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return "", err
@@ -494,6 +496,8 @@ type BotDecision struct {
 // (ADR-0248). The answers come in the order asked. A bot org holds no
 // declaration of is errorx.KindNotFound.
 func (c *Client) CheckBot(ctx context.Context, org, bot string, checks []BotCheck) ([]BotDecision, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err

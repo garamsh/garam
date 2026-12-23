@@ -34,7 +34,8 @@ type AccountHooks struct {
 	Disconnected func(context.Context) error
 	// Known is told who is signed in each time it is read.
 	Known func(account string) error
-	// SignedOut runs when the session ends or another account signs in.
+	// SignedOut runs when the session ends or another account signs in,
+	// with the decisions of the last one's organizations dropped.
 	SignedOut func()
 }
 
@@ -110,14 +111,14 @@ func (s *AccountService) FinishSignIn(ctx context.Context) error {
 	if err := s.client.FinishSignIn(ctx); err != nil {
 		return err
 	}
-	// Whoever signed in before, their settings are not this person's.
+	// Whoever signed in before, their settings are not this person's, nor
+	// are the decisions of the organizations they were in, which a hook
+	// asks for again.
+	forgotten := s.decisions.Forget(ctx, "")
 	s.signedOut()
 	s.gate.Reset()
 	s.speech.Reset()
 	_ = s.gate.Refresh(ctx)
-	// Nor are the decisions of the organizations the last one was in,
-	// which the hook asks for again.
-	forgotten := s.decisions.Forget(ctx, "")
 	if s.hooks.SignedIn != nil {
 		// The bots made or deleted while signed out are put right now.
 		s.hooks.SignedIn(context.WithoutCancel(ctx))
@@ -131,12 +132,13 @@ func (s *AccountService) SignOut(ctx context.Context) error {
 		return err
 	}
 	err := s.client.SignOut(ctx)
+	forgotten := s.decisions.Forget(ctx, "")
 	s.signedOut()
 	// The session is gone or going; the settings are not the next
 	// person's.
 	s.gate.Reset()
 	s.speech.Reset()
-	return errors.Join(err, s.decisions.Forget(ctx, ""))
+	return errors.Join(err, forgotten)
 }
 
 func (s *AccountService) signedOut() {
@@ -161,12 +163,12 @@ func (s *AccountService) DisconnectDevice(ctx context.Context) (Disconnected, er
 		return Disconnected{}, err
 	}
 	revoked, err := s.client.Disconnect(ctx)
+	forgotten := s.decisions.Forget(ctx, "")
 	s.signedOut()
 	// The session is gone or going; the settings are not the next
 	// person's.
 	s.gate.Reset()
 	s.speech.Reset()
-	forgotten := s.decisions.Forget(ctx, "")
 	if s.hooks.Disconnected != nil && !s.client.SignedIn(ctx) {
 		forgotten = errors.Join(forgotten, s.hooks.Disconnected(ctx))
 	}

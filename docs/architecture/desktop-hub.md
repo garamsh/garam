@@ -440,16 +440,23 @@ The app around them is [desktop-app.md](./desktop-app.md).
   bots run on login folders (bot ADR 0109) has a bot wait rather than
   run on the owner's login. `internal/secret/` takes the mark back
   before it keeps a grant of a model key, at the first sync of a run and
-  where a sync fails, and one lock holds the grant and its sync. The
-  mark stays while a sync asks what each bot may use, which can wait for
-  garam. A bot's list also names a key it has no use of, with why. A
-  gateway that does not run is marked too where no bot was given a key.
+  where a sync fails, and one lock holds the grant and its sync. A
+  bot's list also names a key it has no use of, with why. A gateway that
+  does not run is marked too where no bot was given a key; one that runs
+  and does not answer is a sync that failed.
+  The permission check, which can wait for garam, is asked before the
+  lock is taken, 30 seconds a step in all, and a sync under the lock
+  takes what it last answered. An answer it did not give in time leaves
+  the last one standing, and one to a question from before the secret was
+  taken back is dropped. Taking a secret back asks nothing: it takes that
+  bot's copy out of the table the gateway was last given, with the
+  keyring locked too.
   A sync the gateway did not take is tried again each minute, as is one
-  whose permission check denied a bot a secret it was given, and one a
-  locked keyring held back once it is unlocked. After a sign-in the
-  gateway is brought in step once more, since the organizations'
-  decisions can then be asked for. Each call of the gateway ends after
-  ten seconds.
+  whose check denied a bot a secret it was given, and one a locked
+  keyring held back once it is unlocked. What each bot may use is asked
+  again every ten minutes, and after each sign-in and sign-out, once the
+  decisions kept for the last account are dropped. Each call of the
+  gateway ends after ten seconds.
   `internal/secret/` sets the
   table after an add, a change, a removal, a give and a take-back, so
   a take-back drops that bot's copy at once, answers a table the

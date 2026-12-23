@@ -25,6 +25,8 @@ type platform struct {
 	// names are the bot names the platform was asked about.
 	names   []string
 	account string
+	// asking runs while the platform is asked.
+	asking func()
 	// reply changes the answers before they are returned.
 	reply func([]orgpolicy.Answer) []orgpolicy.Answer
 }
@@ -34,6 +36,9 @@ func (p *platform) Account(context.Context) (string, error) { return p.account, 
 func (p *platform) CheckBot(_ context.Context, org, name string, checks []orgpolicy.Check) ([]orgpolicy.Answer, error) {
 	p.asked++
 	p.names = append(p.names, name)
+	if p.asking != nil {
+		p.asking()
+	}
 	if p.err != nil {
 		return nil, p.err
 	}
@@ -477,4 +482,31 @@ func TestTheMaxAgeDefaultsWhereNoneIsSet(t *testing.T) {
 	d, err = svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
 	require.NoError(t, err)
 	assert.False(t, d.Allow)
+}
+
+// An allow asked for as one person is not the one's who signed in before it
+// was answered.
+func TestDecide_KeepsNoAnswerAcrossAChangeOfTheAccount(t *testing.T) {
+	for name, change := range map[string]func(*platform, orgpolicy.Service){
+		"another is signed in": func(p *platform, _ orgpolicy.Service) { p.account = "bo" },
+		"the decisions were dropped": func(_ *platform, svc orgpolicy.Service) {
+			require.NoError(t, svc.Forget(t.Context(), ""))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := &platform{account: "me"}
+			svc, _ := setup(t, p, registered{"ann": "acme"})
+			p.asking = func() { p.asking = nil; change(p, svc) }
+
+			first, err := svc.Decide(t.Context(), "ann", orgpolicy.SecretUse, "key")
+			require.NoError(t, err)
+			assert.False(t, first.Allow)
+
+			p.denied = map[string][]string{"acme": {"key"}}
+			next, err := svc.Decide(t.Context(), "ann", orgpolicy.SecretUse, "key")
+			require.NoError(t, err)
+			assert.False(t, next.Allow, "it is asked for again")
+			assert.Equal(t, 2, p.asked)
+		})
+	}
 }

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 
@@ -77,14 +76,19 @@ func TestMe_TellsWhoIsKnownAndAnswersWhereThatFails(t *testing.T) {
 
 // What the hook asks an organization is not answered from the decisions
 // kept for whoever signed in before.
-func TestFinishSignIn_DropsTheDecisionsBeforeItsHook(t *testing.T) {
+func TestAccountHooks_RunOnceTheDecisionsAreDropped(t *testing.T) {
 	decisions := &forgetting{}
-	var before []string
 	gate := app.NewNotifyGate(func(context.Context) (account.Notifications, error) { return account.Notifications{}, nil }, nil)
-	service := app.NewAccountServiceWith(signingIn(t), gate, app.NewSpeech(nil, ""), decisions,
-		app.AccountHooks{SignedIn: func(context.Context) { before = slices.Clone(decisions.forgot) }})
+	var in, out []int
+	service := app.NewAccountServiceWith(signingIn(t), gate, app.NewSpeech(nil, ""), decisions, app.AccountHooks{
+		SignedIn:  func(context.Context) { in = append(in, len(decisions.forgot)) },
+		SignedOut: func() { out = append(out, len(decisions.forgot)) },
+	})
 
 	require.NoError(t, service.FinishSignIn(t.Context()))
+	_ = service.SignOut(t.Context())
+	_, _ = service.DisconnectDevice(t.Context())
 
-	assert.Equal(t, []string{""}, before)
+	assert.Equal(t, []int{1}, in)
+	assert.Equal(t, []int{1, 2, 3}, out)
 }

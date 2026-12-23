@@ -30,10 +30,8 @@ func TestGateway_ACallThatIsNeverAnsweredEnds(t *testing.T) {
 	set := func(ctx context.Context, g *Gateway) error { _, err := g.Set(ctx, copies); return err }
 	for silent, call := range map[string]func(context.Context, *Gateway) error{
 		"/v1/health": func(ctx context.Context, g *Gateway) error {
-			if ready, err := g.Ready(ctx); ready || err != nil {
-				return err
-			}
-			return ErrUnreachable
+			_, err := g.Ready(ctx)
+			return err
 		},
 		"/v1/keys":  set,
 		"/v1/table": set,

@@ -1,6 +1,7 @@
 package session
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -82,6 +83,8 @@ type Session struct {
 	Now      func() time.Time
 	nonces   nonces
 	bots     botTokens
+	// RenewLimit is how long a refresh may take; renewLimit where zero.
+	RenewLimit time.Duration
 	// SlowDown is what a slow_down adds to the polling interval.
 	SlowDown time.Duration
 	// Device is what the session opened at the issuer is named, the
@@ -139,12 +142,16 @@ func (s *Session) notSignedIn() error {
 		fmt.Sprintf("not signed in to %s; %s", s.Endpoint, s.App.SignIn))
 }
 
+// renewLimit bounds a refresh, which holds the lock every other call of
+// the session waits for.
+const renewLimit = 30 * time.Second
+
 // Bearer answers the session's access token, refreshed first where it
 // lapses within refreshAhead, and unauthenticated where there is no
 // live session.
 func (s *Session) Bearer(ctx context.Context) (string, error) {
 	var access string
-	err := s.Store.Update(func(f *File) (bool, error) {
+	err := s.Store.UpdateContext(ctx, func(f *File) (bool, error) {
 		e := f.Endpoints[s.Endpoint]
 		now := s.Now()
 		if !e.SignedIn(now) {
@@ -166,7 +173,12 @@ func (s *Session) Bearer(ctx context.Context) (string, error) {
 // renew spends e's refresh token for the next pair and keeps it in e:
 // at the issuer for a registered client, at the device grant's token
 // endpoint otherwise.
+//
+// It goes on where ctx ends, renewLimit at most: a refresh token the
+// issuer has taken and whose answer is not kept signs the person out.
 func (s *Session) renew(ctx context.Context, e *Entry, now time.Time) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cmp.Or(s.RenewLimit, renewLimit))
+	defer cancel()
 	if s.App.Client != "" {
 		key, err := s.deviceKeyOf(e)
 		if err != nil {

@@ -18,7 +18,7 @@ import (
 	"github.com/garamsh/garam/lib/session/issuertest"
 )
 
-func TestACallAboutSharingGivesUpOnAServerThatDoesNotAnswer(t *testing.T) {
+func TestACallOthersWaitForGivesUpOnAServerThatDoesNotAnswer(t *testing.T) {
 	signer, release := &shopAPI{}, make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := strings.TrimPrefix(r.URL.Path, "/api")
@@ -55,6 +55,11 @@ func TestACallAboutSharingGivesUpOnAServerThatDoesNotAnswer(t *testing.T) {
 		},
 		"change": func(ctx context.Context) error {
 			_, err := c.ChangeComment(ctx, on, "c1", document.CommentChange{Body: &body})
+			return err
+		},
+		"identity": func(ctx context.Context) error { _, err := c.Identity(ctx); return err },
+		"check": func(ctx context.Context) error {
+			_, err := c.CheckBot(ctx, "acme", "ann", []account.BotCheck{{Action: "secret-use", Target: "k"}})
 			return err
 		},
 		"uncomment": func(ctx context.Context) error { return c.DeleteComment(ctx, on, "c1") },

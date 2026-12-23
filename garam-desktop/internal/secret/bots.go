@@ -87,14 +87,22 @@ func (s *service) TakeBack(ctx context.Context, id, bot string) error {
 		return err
 	}
 	s.end(id, bot)
-	dropped, dropErr := s.gateway.Drop(ctx, id, bot)
-	if dropped && dropErr == nil {
-		delete(s.given, use{bot: bot, secret: id})
-		return nil
+	errands, errandsErr := s.errandsOf(ctx)
+	dropped, dropErr := true, errandsErr
+	for _, one := range append([]string{bot}, errands[bot]...) {
+		out, err := s.gateway.Drop(ctx, id, one)
+		if out && err == nil {
+			delete(s.given, use{bot: one, secret: id})
+			continue
+		}
+		if err != nil {
+			// The sync takes it out, and is tried again until it did.
+			s.given[use{bot: one, secret: id}] = true
+		}
+		dropped, dropErr = dropped && out, errors.Join(dropErr, err)
 	}
-	if dropErr != nil {
-		// The sync takes it out, and is tried again until it did.
-		s.given[use{bot: bot, secret: id}] = true
+	if dropped && dropErr == nil {
+		return nil
 	}
 	// Another bot's copy left out is no failure of taking this one's back,
 	// nor is a locked keyring where the gateway was given no copy yet.

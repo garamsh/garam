@@ -214,7 +214,9 @@ type Skill struct {
 type Persona struct {
 	Soul         string
 	Instructions string
-	Skills       []Skill
+	// Guide is the text its engine reads beside them.
+	Guide  string
+	Skills []Skill
 }
 
 // Reason is why a bot of this PC can do no errand.
@@ -246,14 +248,17 @@ type Place interface {
 	// Persona reads what the owner wrote of the bot.
 	Persona(ctx context.Context, bot string) (Persona, error)
 	// Declare writes the errand Bot name after the owner's bot as it is
-	// now, and leaves it stopped, serving tools.
-	Declare(ctx context.Context, name, bot string, tools []tasktool.Tool) error
-	// Give starts the errand Bot name on the message id.
+	// now, with persona's instructions, serving tools.
+	Declare(ctx context.Context, name, bot string, persona Persona, tools []tasktool.Tool) error
+	// Give starts the errand Bot name on the message id, which it may
+	// have been given before and not have ended.
 	Give(ctx context.Context, name, id, text string) error
 	Read(ctx context.Context, name, id string) (Progress, error)
 	// Settle stops the errand Bot name at once and takes the message id,
-	// which may be empty. What the Bot knows of the conversation stays.
-	Settle(ctx context.Context, name, id string) error
+	// which may be empty. held says the message is the Bot's still: one
+	// cut short waits for the Bot to go on. What the Bot knows of the
+	// conversation stays.
+	Settle(ctx context.Context, name, id string) (held bool, err error)
 	// Remove deletes the errand Bot name with all it holds. One that is
 	// gone is no error.
 	Remove(ctx context.Context, name string) error
@@ -281,7 +286,7 @@ type Workspace struct {
 	BotName      string
 	Conversation int
 	// Errand and Run are the last run, and Message what it gave the Bot,
-	// empty once taken.
+	// empty once it was taken.
 	Errand  string
 	Run     int
 	Message string

@@ -94,7 +94,7 @@ type source struct{ skill, text string }
 
 // sources are the texts of p an errand may not copy.
 func (p Persona) sources() []source {
-	out := []source{{text: p.Soul}, {text: p.Instructions}}
+	out := []source{{text: p.Soul}, {text: p.Instructions}, {text: p.Guide}}
 	for _, s := range p.Skills {
 		for _, file := range slices.Sorted(maps.Keys(s.Files)) {
 			out = append(out, source{skill: s.Name, text: s.Files[file]})

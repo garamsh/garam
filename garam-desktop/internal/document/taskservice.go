@@ -280,6 +280,12 @@ type ErrandBot struct {
 	Off    bool   `json:"off"`
 	Status string `json:"status,omitempty"`
 	PC     string `json:"pc,omitempty"`
+	// PCID is the ID of the PC the record names, for this PC to tell its
+	// own by.
+	PCID string `json:"-"`
+	// Unable is why the bot of this PC can do no task of another's now,
+	// empty where it can or where this PC does not know.
+	Unable string `json:"unable,omitempty"`
 	// Look is nil where garam holds none.
 	Look *BotLook `json:"look,omitempty"`
 }

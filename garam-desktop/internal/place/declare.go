@@ -127,6 +127,8 @@ type Described struct {
 	// targets, each once, in the order the targets name them.
 	ScreenHosts []string `json:"-"`
 	object      declared.Bot
+	// confinedReason is ConfinedReason's.
+	confinedReason string
 }
 
 // Describe reads the Bot name whole, or answers ErrNotFound.
@@ -164,6 +166,8 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 		Accounts:    bot.Spec.Agent.Accounts,
 		ScreenHosts: screenHostsOf(bot),
 		object:      bot,
+
+		confinedReason: entry.ConfinedReason,
 	}, nil
 }
 

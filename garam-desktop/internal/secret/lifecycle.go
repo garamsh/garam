@@ -103,13 +103,22 @@ func (s *service) uses(ctx context.Context, k Secret) ([]Use, error) {
 	if err != nil {
 		return nil, err
 	}
+	errands, err := s.errandsOf(ctx)
+	if err != nil {
+		return nil, err
+	}
 	uses := []Use{}
 	for _, bot := range bots {
 		use := Use{Bot: bot}
 		if k.Kind == KindModel {
 			use.Usage = []ModelUsage{}
 			if s.usage != nil {
-				use.Usage = s.usage.Of(GatewayName(id, bot))
+				// What a bot used on errands is its own.
+				names := []string{GatewayName(id, bot)}
+				for _, errand := range errands[bot] {
+					names = append(names, GatewayName(id, errand))
+				}
+				use.Usage = s.usage.Of(names...)
 			}
 		}
 		uses = append(uses, use)

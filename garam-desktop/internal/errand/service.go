@@ -34,8 +34,10 @@ const (
 	// endLimit is how long a Bot whose run is over may take to end its
 	// turn.
 	endLimit = 2 * time.Minute
-	// settleLimit bounds stopping a Bot while the app quits.
-	settleLimit = 5 * time.Second
+	// settleLimit bounds stopping a Bot, and quitLimit that while the
+	// app quits.
+	settleLimit = time.Minute
+	quitLimit   = 5 * time.Second
 )
 
 // How long a workspace is kept: after its task is over, and after the
@@ -97,7 +99,7 @@ func (s *Service) Run(ctx context.Context, failed func(error)) {
 	last := ""
 	for {
 		wait := roundEvery
-		err := s.round(ctx, &running)
+		err := errors.Join(s.round(ctx, &running), s.sweep(ctx))
 		switch {
 		case ctx.Err() != nil:
 			return
@@ -141,7 +143,7 @@ func (s *Service) round(ctx context.Context, running *sync.WaitGroup) error {
 			return fmt.Errorf("tell garam that a run was cut off: %w", err)
 		}
 	}
-	return errors.Join(s.take(ctx, all, running), s.sweep(ctx))
+	return s.take(ctx, all, running)
 }
 
 // answered says whether err is garam's word that there is no such run to
@@ -162,16 +164,26 @@ func (s *Service) tidy(ctx context.Context) error {
 		if w.Message == "" {
 			continue
 		}
-		if err := s.place.Settle(ctx, w.Name, w.Message); err != nil && !errors.Is(err, ErrGone) {
-			return fmt.Errorf("stop an errand's bot: %w", err)
-		}
-		w.Message = ""
-		if err := s.repository.Keep(ctx, w); err != nil {
+		if _, err := s.settle(ctx, w); err != nil {
 			return err
 		}
 	}
 	s.tidied = true
 	return nil
+}
+
+// settle stops w's Bot and takes its message, and answers w as it then
+// is: a message the Bot holds still is the next run's.
+func (s *Service) settle(ctx context.Context, w Workspace) (Workspace, error) {
+	held, err := s.place.Settle(ctx, w.Name, w.Message)
+	if err != nil && !errors.Is(err, ErrGone) {
+		return w, fmt.Errorf("stop an errand's bot: %w", err)
+	}
+	if held && err == nil || w.Message == "" {
+		return w, nil
+	}
+	w.Message = ""
+	return w, s.repository.Keep(ctx, w)
 }
 
 // holds says whether e's last run is one of this process.

@@ -91,19 +91,17 @@ func pause(ctx context.Context, d time.Duration) error {
 // settleBot stops the run's Bot and takes its message, though the app
 // is quitting. What fails here is done when the app next starts.
 func (r *run) settleBot(ctx context.Context) {
-	w := r.workspace
-	if w.Name == "" {
+	if r.workspace.Name == "" {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settleLimit)
+	limit := settleLimit
+	if ctx.Err() != nil {
+		limit = quitLimit
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), limit)
 	defer cancel()
-	if err := r.service.place.Settle(ctx, w.Name, w.Message); err != nil && !errors.Is(err, ErrGone) {
+	if _, err := r.service.settle(ctx, r.workspace); err != nil {
 		slog.WarnContext(ctx, "an errand's bot was not stopped", "error", err)
-		return
-	}
-	w.Message = ""
-	if err := r.service.repository.Keep(ctx, w); err != nil {
-		slog.WarnContext(ctx, "the end of an errand's run was not kept", "error", err)
 	}
 }
 
@@ -118,7 +116,7 @@ func (r *run) do(ctx context.Context) error {
 	if err := s.keys.Follow(ctx); err != nil {
 		return fmt.Errorf("give the errand's bot its key: %w", err)
 	}
-	if err := s.place.Declare(ctx, r.workspace.Name, r.bot, Tools()); err != nil {
+	if err := s.place.Declare(ctx, r.workspace.Name, r.bot, r.persona, Tools()); err != nil {
 		return fmt.Errorf("make the errand's bot: %w", err)
 	}
 	if err := s.place.Give(ctx, r.workspace.Name, r.workspace.Message, start(r.workspace.Page)); err != nil {
@@ -144,7 +142,12 @@ func (r *run) open(ctx context.Context) error {
 			continue
 		}
 		if !r.fresh && was.Conversation == r.conversation {
-			w.Name = was.Name
+			// What a run before left the Bot is taken first, or gone on
+			// with: a Bot takes every message it holds.
+			if was, err = s.settle(ctx, was); err != nil {
+				return err
+			}
+			w.Name, w.Message = was.Name, was.Message
 			continue
 		}
 		if err := s.remove(ctx, was.Name); err != nil {
@@ -152,7 +155,9 @@ func (r *run) open(ctx context.Context) error {
 		}
 	}
 	w.BotName, w.Errand, w.Run, w.LastRun = r.bot, r.errand.ID, r.number, time.Now().UTC()
-	w.Message = "errand-" + drawn()
+	if w.Message == "" {
+		w.Message = "errand-" + drawn()
+	}
 	if err := s.repository.Keep(ctx, w); err != nil {
 		return err
 	}

@@ -26,6 +26,8 @@ type PersonalBotService struct {
 	// across a declaration.
 	mu      sync.Mutex
 	removed *PersonalRemovals
+	// gone is told of a personal bot deleted here, nil for nobody.
+	gone func()
 
 	// over ends with the app, by end, and with it every call to garam
 	// that no page waits for. ending keeps a look from being sent once
@@ -53,6 +55,12 @@ func NewPersonalBotService(bots localBots, names typedNames, registered register
 func personalServiceFor(personal personalBots) *PersonalBotService {
 	over, end := context.WithCancel(context.Background())
 	return &PersonalBotService{personal: personal, removed: personal.removed, over: over, end: end}
+}
+
+// WhenDeleted has gone called after a personal bot was deleted here.
+func (s *PersonalBotService) WhenDeleted(gone func()) *PersonalBotService {
+	s.gone = gone
+	return s
 }
 
 // ServiceShutdown ends what is asked of garam and waits for the looks
@@ -293,6 +301,9 @@ func (s *PersonalBotService) isPersonal(ctx context.Context, name string) bool {
 }
 
 func (s *PersonalBotService) deleted(ctx context.Context, name string) {
+	if s.gone != nil {
+		s.gone()
+	}
 	ctx, stop := s.whileOpen(ctx)
 	defer stop()
 	s.mu.Lock()

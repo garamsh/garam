@@ -61,6 +61,10 @@ type Service interface {
 	// no other. It answers why each secret it left out is, with every
 	// other one set.
 	SyncGateway(ctx context.Context) error
+	// FollowErrands brings the gateway in step with the bots that do
+	// errands now, and answers no error for a key that is left out: the
+	// place is told of it, and runs no bot of it.
+	FollowErrands(ctx context.Context) error
 	// ForgetDecisions forgets what the bots were allowed by their
 	// organizations' decisions, those asked for now included, as at a
 	// sign-in and a sign-out. The next SyncGateway, which GatewayBehind
@@ -120,6 +124,9 @@ type service struct {
 	// decides says whether an organization decides for bot too; nil says
 	// that none does.
 	decides func(ctx context.Context, bot string) (bool, error)
+	// errands answers the bots that do errands by whose they are, nil
+	// where none does.
+	errands func(ctx context.Context) (map[string][]string, error)
 	now     func() time.Time
 	client  *http.Client
 	// usage is the model usage the LLM gateway reported, nil where the

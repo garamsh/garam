@@ -106,7 +106,7 @@ func main() {
 		log.Fatal(err)
 	}
 	garam := account.RegisteredBots{Client: signedIn, PC: pc}
-	personalBots := app.NewPersonalBotService(local, hub.Participants, hub.Registered, garam, hub.PersonalRemovals)
+	personalBots := app.NewPersonalBotService(local, hub.Participants, hub.Registered, garam, hub.PersonalRemovals).WhenDeleted(hub.Errands.Removed)
 	// What a start missed is taken up now, and what a sign-in comes
 	// after, by the account service below.
 	go personalBots.Retry(context.Background())
@@ -118,7 +118,7 @@ func main() {
 	}
 	unsent := cowork.Unsent()
 	reporter := presence.NewService(local, app.NewPresenceRoster(hub.Registered, garam, hub.PersonalRemovals),
-		app.NewPresenceWork(hub.Messages, hub.HeldTasks), app.NewPresenceRunner(garam), hub.Registered, place.ClockSleep, time.Now)
+		app.NewPresenceWork(hub.Messages, hub.HeldTasks), app.NewPresenceRunner(garam, hub.Errands.Touch), hub.Registered, place.ClockSleep, time.Now)
 	accountChanged := make(chan struct{}, 1)
 	changed := func() {
 		select {
@@ -128,6 +128,7 @@ func main() {
 	}
 	hooks := app.AccountHooks{SignedIn: func(ctx context.Context) {
 		reporter.Again()
+		hub.Errands.Touch()
 		changed()
 		// It asks garam once for each bot, which the sign-in does not
 		// wait for.
@@ -191,7 +192,7 @@ func main() {
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases))),
 			app.Bound(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
-				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter}),
+				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter, errands: hub.Errands}),
 			app.Bound(&repair{participants: hub.Participants}),
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
 			app.Bound(app.NewDocumentService(hub.Documents)),
@@ -202,7 +203,7 @@ func main() {
 					return wails.Dialog.SaveFile().SetFilename(name).PromptForSingleSelection()
 				})),
 			app.Bound(pages),
-			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn)),
+			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn).WithErrands(hub.Errands, pc)),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),
 			app.Bound(comments),
@@ -346,10 +347,11 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	if err != nil {
 		return nil, app.Hub{}, nil, "", errors.Join(err, db.Close())
 	}
+	garam := account.RegisteredBots{Client: signedIn, PC: pc}
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
-		Registered: account.RegisteredBots{Client: signedIn, PC: pc}, Notify: notify.opened, NotifyEnded: notify.ended,
+		Registered: garam, Errands: garam.Errands(), Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,
 		EgressDir: egresssocket.DefaultDir(), TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),

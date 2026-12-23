@@ -164,3 +164,16 @@ test("a comments file that does not open is told where the list fails for it", a
     own: { code: "cowork.comments_damaged", status: null },
   });
 });
+
+test("a comment holds the look its bot was picked with", async () => {
+  const look = { color: "rose", tool: "pencil" };
+  const said = comment("mine", { author: "grn:naru", bot: true, look });
+  const core = calls({
+    list: async () => ({ ...listOf({ id: "mine" }), comments: [said] }),
+  });
+  const port = commentPort(core, replies, "", open);
+
+  const { comments } = await port.listComments("p");
+
+  expect(comments[0].by).toMatchObject({ id: "grn:naru", bot: true, look });
+});

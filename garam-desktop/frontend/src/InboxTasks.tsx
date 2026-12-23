@@ -179,7 +179,7 @@ export function TaskRows({
       keyOf={taskKey}
       viewer={(task) => tasks.viewers.get(task.org)}
       spaceName={spaceName}
-      botAvatar={(id) => <HubAvatar id={id} size={36} />}
+      botAvatar={(id, look) => <HubAvatar id={id} look={look} size={36} />}
       when={(at) => {
         const said = new Date(at).toISOString();
         return (
@@ -361,6 +361,7 @@ export function TaskPane({
             <Avatar
               id={who?.id ?? ""}
               bot={!!who?.bot}
+              look={who?.look}
               name={name}
               size="head"
             />

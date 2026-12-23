@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   byId,
   expectTouchSized,
+  layersIn,
   makePage,
   mount,
 } from "../../../testing/cowork";
@@ -533,7 +534,12 @@ describe("a conversation", () => {
     const held = two();
     held.replies[0] = {
       ...held.replies[0],
-      by: { id: "haru", name: "Haru", bot: true },
+      by: {
+        id: "haru",
+        name: "Haru",
+        bot: true,
+        look: { color: "teal", head: "cap" },
+      },
       for: { id: "sam", name: "Sam", bot: false },
     };
     await show({ held });
@@ -541,6 +547,7 @@ describe("a conversation", () => {
     expect(
       within(shown()!).getByText(/^errand\.wrote bot=Haru .*owner=Sam /),
     ).toBeVisible();
+    expect(layersIn(shown()!)).toEqual(["body-teal", "head-cap"]);
   });
 
   it("is answered, and offers changing one's own words alone", async () => {

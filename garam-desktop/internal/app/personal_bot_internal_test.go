@@ -24,7 +24,7 @@ func personalService(i *identity, bots ...place.Bot) *PersonalBotService {
 
 func personalServiceOver(i *identity, local localBots, removed *PersonalRemovals) *PersonalBotService {
 	regs := registrationList{regs: []registeredbot.Registration{{Bot: "ann-local"}}}
-	return &PersonalBotService{personal: personalBots{bots: local, typed: hubNames{}, registered: regs, account: i, log: slog.New(slog.DiscardHandler), removed: removed}, removed: removed}
+	return personalServiceFor(personalBots{bots: local, typed: hubNames{}, registered: regs, account: i, log: slog.New(slog.DiscardHandler), removed: removed})
 }
 
 // madeLocal is a place whose bots come and go.

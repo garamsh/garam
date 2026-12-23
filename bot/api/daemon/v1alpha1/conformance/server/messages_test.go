@@ -29,14 +29,14 @@ func since050(test func(t *testing.T)) func(*testing.T) {
 	}
 }
 
-// sinceForget skips a test of release 0.31.0 against a daemon that serves an earlier one.
+// sinceForget skips a test of release 0.32.0 against a daemon that serves an earlier one.
 func sinceForget(test func(t *testing.T)) func(*testing.T) {
 	return func(t *testing.T) {
 		var versions v1alpha1.Versions
 		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
 		for _, v := range versions.Versions {
-			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 31) {
-				t.Skipf("the daemon serves %s %s, before 0.31.0", v.Version, v.SpecRelease)
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 32) {
+				t.Skipf("the daemon serves %s %s, before 0.32.0", v.Version, v.SpecRelease)
 			}
 		}
 		test(t)

@@ -376,7 +376,7 @@ type Message struct {
 }
 
 // MessageForgotten answers a message's forgetting where an engine keeps a record the daemon cannot
-// remove (MSG-13). Since 0.31.0.
+// remove (MSG-13). Since 0.32.0.
 type MessageForgotten struct {
 	// KeptBy is that engine's harness.
 	KeptBy string `json:"keptBy"`

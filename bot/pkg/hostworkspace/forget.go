@@ -25,7 +25,7 @@ var runID = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$`)
 
 // ForgetRuns removes what the place keeps of the tasks runs of the workspace name: each task's
 // worktree, branch and files in the workspace, and the records Claude Code and Codex keep of it, in
-// the workspace, in its engine folder and in the person's own engine folders (bot ADR 0112). The
+// the workspace, in its engine folder and in the person's own engine folders (bot ADR 0113). The
 // Bot's memory and every other task's records stay. It follows no link out of a folder it removes
 // from, needs no running workspace, and done again it removes what was left.
 func (p *Provider) ForgetRuns(ctx context.Context, name v1alpha1.Name, runs []string) error {

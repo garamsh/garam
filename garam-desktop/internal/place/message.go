@@ -134,7 +134,7 @@ func (c *Client) TakeMessage(ctx context.Context, bot, id string) error {
 
 // forgetSince is the release that removes a message's records (MSG-13,
 // VER-3).
-const forgetSince = "0.31.0"
+const forgetSince = "0.32.0"
 
 // ForgetMessage removes what the daemon and the Bot's workspaces keep of
 // the message id and its task, and answers the engine that keeps a

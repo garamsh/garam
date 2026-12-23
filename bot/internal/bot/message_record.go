@@ -222,6 +222,24 @@ func (r *MessageRecords) RunsOn(id, account, home string, auto bool) error {
 	return r.note(ranOnFile, now)
 }
 
+// BroughtBack records that the person has the Bot run where it would with no usage limit reached, so that its
+// next message there names no move.
+func (r *MessageRecords) BroughtBack() error {
+	last, err := os.ReadFile(filepath.Join(r.dir, ranOnFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read what the last message ran on: %w", err)
+	}
+	ran, home, ok := strings.Cut(string(last), "\n")
+	if !ok || ran == home {
+		return nil
+	}
+
+	return r.note(ranOnFile, home+"\n"+home)
+}
+
 // LoginStops records that the Bot's workspace is about to be stopped over its engine's login.
 func (r *MessageRecords) LoginStops() error { return r.note(loginStoppedFile, "") }
 

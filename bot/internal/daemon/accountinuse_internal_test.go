@@ -231,7 +231,40 @@ func TestMessage_NamesTheAccountTheBotWentOnToByItselfOnce_MSG13(t *testing.T) {
 	clock.Add(int64(2 * time.Hour))
 	assert.Empty(t, gives("m5c"), "the person who turned it off brought the Bot back")
 
+	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, now().Add(time.Hour)))
+	assert.Equal(t, "team", gives("m5d"))
+	require.NoError(t, s.SetAccountAuto(false))
+	require.NoError(t, s.SetAccountAuto(true))
+	clock.Add(int64(2 * time.Hour))
+	assert.Empty(t, gives("m5e"), "though they turned it on again before the next message")
+
 	require.NoError(t, s.UseAccount(harness, second))
 	assert.Empty(t, gives("m6"), "a move the person made is not said")
 	assert.Equal(t, "team", movedTo("m2"))
+}
+
+// No switch moved ada, whose own list leaves the account in use out: a refused login has her wait, as it does
+// a Bot of a place where nobody switched.
+func TestSetAccountAuto_ABotWithAListOfItsOwnWaitsWhereItsLoginIsRefused_ACCT11(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	s, g, e, second := twoAccounts(t)
+	for range 2 {
+		require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
+	}
+	third, inUse := e.signIns[2].account, e.signIns[3].account
+	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.UseAccount(harness, inUse))
+	putClaudeBot(t, s, "ada", `,"accounts":["default","`+second+`","`+third+`"]`)
+	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, time.Now().Add(time.Hour)))
+	account, err := s.EngineAccount("ada")
+	require.NoError(t, err)
+	require.Equal(t, second, account.ID)
+
+	refusedByGuard(t, s, g, second)
+
+	_, err = s.EngineAccount("ada")
+	require.ErrorIs(t, err, ErrAuthExhausted, "a refused login moves no Bot")
+	assert.Equal(t, []string{"ada"}, accountNow(t, s, second).WaitingBots)
+	assert.Empty(t, accountNow(t, s, third).Bots)
 }

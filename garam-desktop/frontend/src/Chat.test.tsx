@@ -1349,6 +1349,23 @@ test.each([
 );
 
 test.each([
+  ["a bot of the account in use", ["ada"], 1],
+  ["a bot that runs elsewhere", ["zoe"], 0],
+])("asks to update an old Claude Code to %s alone", async (_, bots, asks) => {
+  signedOut(unsigned({ state: "ready", inUse: true, bots }), {
+    login: claudeLogin("unsupported"),
+    conversation: async () => [entry({ task: TaskState.TaskPending })],
+  });
+
+  await screen.findByText(entry({}).body);
+  await act(async () => {});
+  expect(
+    screen.queryAllByRole("region", { name: "Claude Code needs an update" }),
+  ).toHaveLength(asks);
+  expect(screen.queryByRole("region", { name: signInLine })).toBeNull();
+});
+
+test.each([
   ["names no waiting bot", false, 0],
   ["names the bots that wait", true, 2],
 ])(

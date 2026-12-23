@@ -97,15 +97,30 @@ func (s *service) EngineAccount(name string) (EngineAccount, error) {
 		if login {
 			s.loginWaiters[name] = true
 		}
-		if guard.goodsOf(harness, account.ID) != goods {
-			// The answer, or a sign-in, came after the wait for it was given up and before the Bot was
-			// noted, so nothing else would wake it.
+		moved := s.movedOnLocked(name, account.ID)
+		if moved {
+			s.loginWaiters[name] = true
+		}
+		if moved || guard.goodsOf(harness, account.ID) != goods {
+			// The answer, a sign-in or a switch came after the account was asked about and before the Bot
+			// was noted, so nothing else would wake it.
 			s.wakeLocked(harness)
 		}
 		return EngineAccount{Message: why}, ErrAuthExhausted
 	}
 
 	return account, nil
+}
+
+// movedOnLocked reports whether the Bot is to run on another account than the one it was given. s.mu is held.
+func (s *service) movedOnLocked(name, account string) bool {
+	bot, ok := s.botLocked(name)
+	if !ok {
+		return false
+	}
+	choice, err := s.accountChoiceLocked(bot)
+
+	return err == nil && choice.ID != "" && choice.ID != account
 }
 
 func (s *service) engineAccount(name string) (EngineAccount, error) {
@@ -575,6 +590,9 @@ func (s *service) SetAccountAuto(on bool) error {
 	if err := s.opts.Accounts.SetAuto(on); err != nil {
 		return err
 	}
+	if !on {
+		s.broughtBack()
+	}
 	for harness := range hostworkspace.Profiles {
 		if s.opts.Accounts.Keeps(harness) {
 			s.afterAccountChange(harness)
@@ -582,6 +600,25 @@ func (s *service) SetAccountAuto(on bool) error {
 	}
 
 	return nil
+}
+
+// broughtBack notes with each Bot that the person ends the moves at a usage limit.
+func (s *service) broughtBack() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, o := range s.objects {
+		decl, ok := o.value.(*declaration.Bot)
+		if !ok {
+			continue
+		}
+		records, err := s.recordsLocked(decl.Name)
+		if err == nil {
+			err = records.BroughtBack()
+		}
+		if err != nil {
+			s.log.Warn("that the person brought a Bot back was not noted", "bot", decl.Name, "error", err)
+		}
+	}
 }
 
 // SetAccountLabel renames an account (ACCT-3).

@@ -129,6 +129,7 @@ export function PageView({
   role,
   orgDefault,
   owner,
+  managers,
   save,
   here,
   chats,
@@ -160,6 +161,8 @@ export function PageView({
   // Absent where the app has no organization to share with.
   orgDefault?: Role;
   owner: string;
+  // Who manages the page; see ShareDialog.
+  managers?: { read: () => Promise<string[] | null>; of: unknown };
   save: SaveState;
   // Who else has the page open now, bots writing in it included.
   here: string[];
@@ -690,6 +693,7 @@ export function PageView({
         pages={pages}
         orgDefault={orgDefault}
         owner={owner}
+        managers={managers}
         open={sharing}
         close={() => setSharing(false)}
         closed={() => shareButton.current?.focus()}

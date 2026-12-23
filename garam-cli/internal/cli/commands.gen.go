@@ -2311,9 +2311,12 @@ var apiOperations = []apiOperation{
 		ID: "getCoworkSharing", Method: "GET", Path: "/v1/orgs/{org}/cowork/nodes/{node}/sharing",
 		Words: []string{"cowork", "nodes", "sharing"}, Verb: "get", Short: "Who a page is shared with and whether it is published. Requires `iam:document.read`.",
 		Args: []string{"node"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "managers", In: "query", Kind: "boolean", Required: false, Help: "Whether to answer `managers` too."},
+		},
 		Columns: []string{"listedOnly", "publication.token", "publication.by", "publication.at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewGetCoworkSharingRequest(server, path[0], path[1])
+			return sdk.NewGetCoworkSharingRequest(server, path[0], path[1], nil)
 		},
 	},
 	{

@@ -116,7 +116,16 @@ export interface CoworkSpace {
   // only an organization's page is published at a public link, so a
   // personal space has no publish.
   sharing: (id: string) => Promise<PageSharing>;
-  setShares: (id: string, shares: ShareDraft[]) => Promise<PageSharing>;
+  // Where `listedOnly` is said, whether only those listed reach the page,
+  // which an organization's page alone is narrowed to.
+  setShares: (
+    id: string,
+    shares: ShareDraft[],
+    listedOnly?: boolean,
+  ) => Promise<PageSharing>;
+  // Who manages an organization's page, null where its platform does not
+  // tell; absent for a page of one's own.
+  managers?: (id: string) => Promise<string[] | null>;
   // Whether this PC's record says it shares a personal page, which is
   // answered signed out and offline too.
   shared?: (id: string) => Promise<boolean>;
@@ -398,8 +407,9 @@ const organization = (org: string): CoworkSpace => ({
   addActionItem: async (room, meeting, item) =>
     await OrgCoworkService.AddActionItem(org, room, meeting, item),
   sharing: async (id) => await OrgCoworkService.Sharing(org, id),
-  setShares: async (id, shares) =>
-    await OrgCoworkService.SetShares(org, id, shares),
+  setShares: async (id, shares, listedOnly) =>
+    await OrgCoworkService.SetShares(org, id, shares, listedOnly ?? null),
+  managers: (id) => OrgCoworkService.Managers(org, id),
   publish: async (id) => await OrgCoworkService.Publish(org, id),
   unpublish: async (id) => await OrgCoworkService.Unpublish(org, id),
   exportPage: async (id, format) =>

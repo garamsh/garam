@@ -714,12 +714,12 @@ export function usePage(port: CoworkPort, id: string) {
   const granted = (shares: Grant[] | undefined) =>
     setPack((p) => (p && p.id === id ? { ...p, shares } : p));
   const readShares = async () => granted(await port.listShares(id));
-  const share = async (grants: Grant[]) => {
+  const share = async (grants: Grant[], restricted?: boolean) => {
     // A list written over grants nobody read would drop them.
     if (!mine?.shares) throw new Error("the grants are not read");
     granted(grants);
     try {
-      await port.setShares(id, grants);
+      await port.setShares(id, grants, restricted);
     } catch (e) {
       granted(await port.listShares(id).catch(() => undefined));
       throw e;

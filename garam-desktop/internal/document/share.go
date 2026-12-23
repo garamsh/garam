@@ -68,6 +68,9 @@ type PageSharing struct {
 	Recipients []Recipient `json:"recipients"`
 	PublicLink string      `json:"publicLink,omitempty"`
 	Shared     bool        `json:"shared"`
+	// ListedOnly is whether only those listed reach an organization's page
+	// and what is under it.
+	ListedOnly bool `json:"listedOnly,omitempty"`
 	SyncedAt   *time.Time  `json:"syncedAt,omitempty"`
 	Bytes      int64       `json:"bytes"`
 	Limit      int64       `json:"limit"`

@@ -262,6 +262,8 @@ export function coworkPort(
         stored.sheet?.drawer === true,
       ...(stored.file && { file: stored.file }),
       ...(stored.commentsState && { commentsState: stored.commentsState }),
+      // Absent, the tree goes by the shares read of the page.
+      ...(stored.shared && { shared: true }),
       by: stored.editor,
       at: Date.parse(stored.changedAt),
       trashed: !!stored.trashedAt,
@@ -523,7 +525,7 @@ export function coworkPort(
       }));
     },
     tookEarlier: (id) => earlier.delete(id),
-    setShares: async (id, shares) => {
+    setShares: async (id, shares, restricted) => {
       const sharing = await call(
         cowork.setShares(
           id,
@@ -532,6 +534,7 @@ export function coworkPort(
             recipient: g.who,
             role: g.role as ShareRole,
           })),
+          restricted,
         ),
       );
       if (sharing.earlierComments) earlier.add(id);

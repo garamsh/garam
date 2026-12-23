@@ -1,5 +1,5 @@
 import { CheckIcon, ChevronDownIcon, LinkIcon, UsersIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 
 import {
   Dialog,
@@ -83,6 +83,7 @@ export function ShareDialog({
   pages,
   orgDefault,
   owner,
+  managers,
   open,
   close,
   closed,
@@ -102,6 +103,10 @@ export function ShareDialog({
   orgDefault?: Role;
   // The organization's owner, who manages every page.
   owner: string;
+  // Who manages this page, read each time the window opens and again once
+  // `of`, the sharing as the app last read it, changes. Where `read`
+  // answers null nothing tells, and `owner` stands for it.
+  managers?: { read: () => Promise<string[] | null>; of: unknown };
   open: boolean;
   close: () => void;
   // Where the focus goes once the dialog has closed.
@@ -129,6 +134,32 @@ export function ShareDialog({
   const label = useLabel();
   const [query, setQuery] = useState("");
   const { grants, from } = grantsOf(pages, page);
+  // null is nothing to tell; undefined is not read yet, which draws no
+  // line rather than one that may be wrong.
+  const [told, setTold] = useState<{ page: string; who: string[] | null }>();
+  const read = useRef(managers?.read);
+  useEffect(() => {
+    read.current = managers?.read;
+  });
+  const stamp = managers?.of;
+  useEffect(() => {
+    if (!open || !read.current) return;
+    let current = true;
+    read.current().then(
+      (who) => current && setTold({ page: page.id, who }),
+      () => current && setTold(undefined),
+    );
+    return () => {
+      current = false;
+    };
+  }, [open, page.id, stamp]);
+  const who = told?.page === page.id ? told.who : undefined;
+  const fixed =
+    !managers || who === null ? (owner ? [owner] : []) : (who ?? []);
+  // A manage grant has its own row already.
+  const managing = fixed.filter(
+    (id) => !grants.some((g) => g.who === id && g.role === "manage"),
+  );
   const own = from?.id === page.id;
   // Only a manager changes who reaches the page; anyone else reads the
   // list as words, with nothing that opens.
@@ -148,7 +179,7 @@ export function ShareDialog({
     write([...grants, { who, role: "edit" }]);
   };
   const candidates = [
-    ...people.filter((p) => p.id !== owner).map((p) => p.id),
+    ...people.filter((p) => !fixed.includes(p.id)).map((p) => p.id),
     ...teams.map((x) => x.id),
   ].filter(
     (id) =>
@@ -255,15 +286,18 @@ export function ShareDialog({
                 ))}
             </li>
           )}
-          {owner && (
-            <li className="flex items-center gap-2 py-1 text-sm">
-              <Face id={owner} />
-              <span className="flex-1">{label(owner)}</span>
+          {managing.map((id) => (
+            <li
+              key={`manages ${id}`}
+              className="flex items-center gap-2 py-1 text-sm"
+            >
+              <Face id={id} />
+              <span className="flex-1">{label(id)}</span>
               <span className="px-2 text-sm text-muted-foreground">
                 {t("role.manage")}
               </span>
             </li>
-          )}
+          ))}
           {grants.map((g) => (
             <li key={g.who} className="flex items-center gap-2 py-1 text-sm">
               {teams.some((x) => x.id === g.who) ? (

@@ -273,6 +273,12 @@ export interface CoworkPage {
     "role": string;
 
     /**
+     * Shared is set on an organization's page that is shared with anybody
+     * but the person.
+     */
+    "shared"?: boolean;
+
+    /**
      * CommentsState is nil where nothing tells of the page's comments.
      */
     "commentsState"?: CommentsState | null;
@@ -681,6 +687,12 @@ export interface PageSharing {
     "recipients": Recipient[] | null;
     "publicLink"?: string;
     "shared": boolean;
+
+    /**
+     * ListedOnly is whether only those listed reach an organization's page
+     * and what is under it.
+     */
+    "listedOnly"?: boolean;
     "syncedAt"?: string | null;
     "bytes": number;
     "limit": number;

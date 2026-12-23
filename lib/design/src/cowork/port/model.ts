@@ -165,6 +165,9 @@ export interface Page {
   drawer?: boolean;
   // The file a file page holds.
   file?: { type: string; size: number };
+  // Shared with anybody but the viewer, where the app is told without
+  // reading `share`: what the tree marks.
+  shared?: boolean;
   // Who may do what here. Absent, the page takes its parent's grants.
   share?: Grant[];
   // Set where this page narrows what the organization's members get:

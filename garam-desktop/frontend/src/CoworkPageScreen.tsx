@@ -203,6 +203,7 @@ export function PageScreen({
     // A drawer shows its collection before there is anything in it.
     ...(node?.type === NodeType.NodeDrawer && { collection: true }),
     ...(p.shares.length > 0 && { share: p.shares }),
+    ...(sharing?.listedOnly && { restricted: true, share: p.shares }),
     ...(sharing?.publicLink && { publicLink: true }),
   };
   const all = page ? { ...pages, [id]: page } : pages;
@@ -535,9 +536,10 @@ export function PageScreen({
     ...((stored?.kind ?? "page") === "page" && {
       starts: { write: p.write, gather },
     }),
-    setShare: (grants) =>
+    setShare: (grants, restricted) =>
       quietly(
-        write(p.share(grants ?? [])).then(() => {
+        // No grants is "same as above", which narrows nothing.
+        write(p.share(grants ?? [], grants ? restricted : false)).then(() => {
           if (port.tookEarlier(id)) setEarlier(true);
           // The public link is read from the sharing.
           setWritten(undefined);
@@ -755,7 +757,13 @@ export function PageScreen({
         titleRef={titleRef}
         actions={actions}
         moreExtra={extra}
-        restrictable={false}
+        restrictable={!owner}
+        managers={
+          cowork.managers && {
+            read: () => cowork.managers!(id),
+            of: sharing,
+          }
+        }
         shareable={!node || shareable(node)}
         shareNote={cowork.storage === "pc" ? t("cowork.shareCopy") : undefined}
         sharesUnread={

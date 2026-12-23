@@ -8454,6 +8454,14 @@ paths:
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkNode'
+        - name: managers
+          in: query
+          required: false
+          description: >-
+            Whether to answer `managers` too. The server asks who manages one
+            person at a time, so a caller asks for it only to show it.
+          schema:
+            type: boolean
       responses:
         '200':
           description: Its sharing.
@@ -19699,6 +19707,7 @@ components:
             The GRNs of the people who manage the page now, by their role in
             the organization or by a share, as many as the server asked
             about. Their names are those `shares` and `recipients` give.
+            Answered only where the request asks for it.
           items:
             type: string
     CoworkComment:

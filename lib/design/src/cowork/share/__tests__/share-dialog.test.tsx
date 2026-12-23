@@ -30,6 +30,7 @@ function dialog(
     restricted?: boolean;
     shareRoles?: Role[];
     unread?: () => void;
+    managers?: () => Promise<string[] | null>;
     // What an app with no such thing leaves out.
     without?: ("orgDefault" | "setOrgRole")[];
   } = {},
@@ -49,6 +50,7 @@ function dialog(
       pages={pages}
       orgDefault={over.without?.includes("orgDefault") ? undefined : "view"}
       owner="me"
+      managers={over.managers && { read: over.managers, of: 1 }}
       open
       close={calls.close}
       closed={() => {}}
@@ -69,6 +71,20 @@ const row = (name: string) =>
   screen.getByText(name).closest("li") as HTMLElement;
 
 describe("the Share dialog", () => {
+  it("draws who manages the page as read, in place of the owner", async () => {
+    dialog({ managers: async () => ["loa"] });
+    const line = await screen.findByText("Loa");
+    expect(
+      within(line.closest("li") as HTMLElement).getByText("role.manage"),
+    ).toBeTruthy();
+    expect(screen.queryByText("Me")).toBeNull();
+  });
+
+  it("draws the owner where nothing tells who manages", async () => {
+    dialog({ managers: async () => null });
+    expect(await screen.findByText("Me")).toBeTruthy();
+  });
+
   it("says a drawer shows its words alone where only those are shown", () => {
     const drawer = makePage("d", { title: "Box", drawer: true });
     dialog({ page: drawer });

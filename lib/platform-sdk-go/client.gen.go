@@ -5532,7 +5532,7 @@ type CoworkSharing struct {
 	// ListedOnly Whether only those listed reach the page and the pages under it.
 	ListedOnly bool `json:"listedOnly"`
 
-	// Managers The GRNs of the people who manage the page now, by their role in the organization or by a share, as many as the server asked about. Their names are those `shares` and `recipients` give.
+	// Managers The GRNs of the people who manage the page now, by their role in the organization or by a share, as many as the server asked about. Their names are those `shares` and `recipients` give. Answered only where the request asks for it.
 	Managers    *[]string          `json:"managers,omitempty"`
 	Publication *CoworkPublication `json:"publication,omitempty"`
 
@@ -9108,6 +9108,12 @@ type ListCoworkRoomMessagesParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// GetCoworkSharingParams defines parameters for GetCoworkSharing.
+type GetCoworkSharingParams struct {
+	// Managers Whether to answer `managers` too. The server asks who manages one person at a time, so a caller asks for it only to show it.
+	Managers *bool `form:"managers,omitempty" json:"managers,omitempty"`
+}
+
 // SearchCoworkPagesParams defines parameters for SearchCoworkPages.
 type SearchCoworkPagesParams struct {
 	Q string `form:"q" json:"q"`
@@ -11958,7 +11964,7 @@ type ClientInterface interface {
 	// A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `GetCoworkSharing` operationId).
-	GetCoworkSharing(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetCoworkSharing(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetCoworkSharesWithBody Set who a page is shared with. Requires `iam:document.manage`.
 	//
@@ -18472,8 +18478,8 @@ func (c *Client) PostCoworkRoomMessage(ctx context.Context, org Org, coworkNodeI
 // A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `GetCoworkSharing` operationId).
-func (c *Client) GetCoworkSharing(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetCoworkSharingRequest(c.Server, org, coworkNodeID)
+func (c *Client) GetCoworkSharing(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkSharingRequest(c.Server, org, coworkNodeID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -32100,7 +32106,7 @@ func NewPostCoworkRoomMessageRequestWithBody(server string, org Org, coworkNodeI
 }
 
 // NewGetCoworkSharingRequest constructs an http.Request for the GetCoworkSharing method
-func NewGetCoworkSharingRequest(server string, org Org, coworkNodeID CoworkNodeID) (*http.Request, error) {
+func NewGetCoworkSharingRequest(server string, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -32130,6 +32136,33 @@ func NewGetCoworkSharingRequest(server string, org Org, coworkNodeID CoworkNodeI
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Managers != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "managers", *params.Managers, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -45537,7 +45570,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `GetCoworkSharing` operationId).
-	GetCoworkSharingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkSharingResponse, error)
+	GetCoworkSharingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams, reqEditors ...RequestEditorFn) (*GetCoworkSharingResponse, error)
 
 	// SetCoworkSharesWithBodyWithResponse Set who a page is shared with. Requires `iam:document.manage`.
 	//
@@ -78960,8 +78993,8 @@ func (c *ClientWithResponses) PostCoworkRoomMessageWithResponse(ctx context.Cont
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `GetCoworkSharing` operationId).
-func (c *ClientWithResponses) GetCoworkSharingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*GetCoworkSharingResponse, error) {
-	rsp, err := c.GetCoworkSharing(ctx, org, coworkNodeID, reqEditors...)
+func (c *ClientWithResponses) GetCoworkSharingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams, reqEditors ...RequestEditorFn) (*GetCoworkSharingResponse, error) {
+	rsp, err := c.GetCoworkSharing(ctx, org, coworkNodeID, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

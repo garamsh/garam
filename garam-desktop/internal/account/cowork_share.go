@@ -20,8 +20,10 @@ func (c *Client) publicLink(token string) string {
 	return c.session.Endpoint + "/p/" + token
 }
 
-func sharesOf(drafts []document.ShareDraft) platformsdk.CoworkShareList {
-	out := platformsdk.CoworkShareList{Shares: make([]platformsdk.CoworkShareDraft, 0, len(drafts))}
+func sharesOf(drafts []document.ShareDraft, listedOnly *bool) platformsdk.CoworkShareList {
+	out := platformsdk.CoworkShareList{
+		Shares: make([]platformsdk.CoworkShareDraft, 0, len(drafts)), ListedOnly: listedOnly,
+	}
 	for _, d := range drafts {
 		role := platformsdk.CoworkShareRole(d.Role)
 		if role == "" {
@@ -54,7 +56,7 @@ func (c *Client) OrgCoworkSharing(ctx context.Context, org, id string) (document
 	if err != nil {
 		return document.PageSharing{}, err
 	}
-	resp, err := api.GetCoworkSharingWithResponse(ctx, org, id)
+	resp, err := api.GetCoworkSharingWithResponse(ctx, org, id, nil)
 	if err != nil {
 		return document.PageSharing{}, errorx.Wrap(err, "read who the page is shared with", errorx.KindUnavailable)
 	}
@@ -64,15 +66,39 @@ func (c *Client) OrgCoworkSharing(ctx context.Context, org, id string) (document
 	return c.orgSharing(*resp.JSON200)
 }
 
-// SetOrgCoworkShares sets who an organization's page is shared with.
-func (c *Client) SetOrgCoworkShares(ctx context.Context, org, id string, shares []document.ShareDraft) (document.PageSharing, error) {
+// OrgCoworkManagers reads who manages a page of the organization, by
+// their GRNs: empty where the platform says nothing of it.
+func (c *Client) OrgCoworkManagers(ctx context.Context, org, id string) ([]string, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	asked := true
+	resp, err := api.GetCoworkSharingWithResponse(ctx, org, id, &platformsdk.GetCoworkSharingParams{Managers: &asked})
+	if err != nil {
+		return nil, errorx.Wrap(err, "read who manages the page", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return nil, refusal(resp.HTTPResponse, resp.Body)
+	}
+	if resp.JSON200.Managers == nil {
+		return []string{}, nil
+	}
+	return *resp.JSON200.Managers, nil
+}
+
+// SetOrgCoworkShares sets who an organization's page is shared with, and,
+// where listedOnly is given, whether only those listed reach it.
+func (c *Client) SetOrgCoworkShares(ctx context.Context, org, id string, shares []document.ShareDraft, listedOnly *bool) (document.PageSharing, error) {
 	ctx, cancel := c.bounded(ctx)
 	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return document.PageSharing{}, err
 	}
-	resp, err := api.SetCoworkSharesWithResponse(ctx, org, id, sharesOf(shares))
+	resp, err := api.SetCoworkSharesWithResponse(ctx, org, id, sharesOf(shares, listedOnly))
 	if err != nil {
 		return document.PageSharing{}, errorx.Wrap(err, "share the page", errorx.KindUnavailable)
 	}
@@ -244,7 +270,7 @@ func (c *Client) SetSharedCopyShares(ctx context.Context, source string, shares 
 	if err != nil {
 		return document.SharedCopy{}, err
 	}
-	resp, err := api.SetCoworkCopySharesWithResponse(ctx, source, sharesOf(shares))
+	resp, err := api.SetCoworkCopySharesWithResponse(ctx, source, sharesOf(shares, nil))
 	if err != nil {
 		return document.SharedCopy{}, errorx.Wrap(err, "share the page", errorx.KindUnavailable)
 	}

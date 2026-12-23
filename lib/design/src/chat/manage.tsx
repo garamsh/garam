@@ -68,7 +68,8 @@ export function ManagedChatRow({
   selection?: { picked: boolean; toggle: () => void };
   rename: () => void;
   archive: () => void;
-  remove: () => void;
+  // Left out where the chat is one that is not deleted.
+  remove?: () => void;
   // Starts picking, with this chat picked.
   select: () => void;
   children: ReactNode;
@@ -171,11 +172,15 @@ export function ManagedChatRow({
             <CheckSquareIcon aria-hidden />
             {words.select}
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={remove}>
-            <Trash2Icon aria-hidden />
-            {words.remove}
-          </DropdownMenuItem>
+          {remove && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={remove}>
+                <Trash2Icon aria-hidden />
+                {words.remove}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </li>

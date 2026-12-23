@@ -9740,8 +9740,10 @@ export interface components {
         };
         CoworkErrandPage: {
             id: string;
-            /** @description Its title now, empty where its owner may not read it any more. */
+            /** @description Its title now, empty where it has none and where it is `unreadable`. */
             title: string;
+            /** @description True where the errand's owner may not read the page or it is not there: `let` to a question of the kind `read` then answers 404. Absent otherwise. */
+            unreadable?: boolean;
         };
         CoworkErrandReader: {
             /**
@@ -9869,7 +9871,7 @@ export interface components {
             replaces?: string;
         };
         /**
-         * @description Whether the caller may have a bot of theirs do the task, and why not: it is not assigned to them, its organization turned errands off, or a policy forbids `iam:document.errand` on it.
+         * @description Whether the caller may have a bot of theirs do the task, and why not: it is not assigned to them, its organization turned errands off, or a policy forbids `iam:document.errand` on it. Where several hold the first of `not_assignee`, `off` and `forbidden`, in that order, is answered.
          * @enum {string}
          */
         CoworkMayErrand: "yes" | "not_assignee" | "off" | "forbidden";

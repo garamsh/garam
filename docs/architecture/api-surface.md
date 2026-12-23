@@ -888,6 +888,11 @@ The browser listener's contract is versioned by its paths
   ([ADR-0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)):
   `ownProperties`, which a write that leaves it out keeps. Not built in
   garam-server until it pins the revision that carries the field.
+- **A sheet's views do not change what its page is, and a to-do or a
+  schedule is not marked a drawer**
+  ([ADR-0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)). Not
+  built in garam-server until it pins the revision that carries the
+  rule.
 - **Tasks and the Inbox over Cowork pages are specified and not
   built**
   ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).

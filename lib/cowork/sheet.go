@@ -148,26 +148,21 @@ func (s Sheet) AddList(cur *Sheet) Sheet {
 // Marked says the sheet marks its page a drawer.
 func (s Sheet) Marked() bool { return s.Drawer != nil && *s.Drawer }
 
-// bare says whether s says nothing of the pages under its page: no
-// property for them, the views a new sheet has, no template and no
-// drawer mark. A writer that sends a view back with an empty list where
-// there was none has changed nothing.
+// bare says whether s says nothing of what its page is to the pages
+// under it: no property for them, no template and no drawer mark. Its
+// views only say how they are shown (ADR-0410).
 func (s Sheet) bare() bool {
-	views := len(s.Views) == 0 || slices.EqualFunc(s.Views, NewSheet().Views, func(a, b View) bool {
-		return a.ID == b.ID && a.Name == b.Name && a.Layout == b.Layout && a.GroupBy == b.GroupBy && a.DateBy == b.DateBy &&
-			len(a.Filter) == 0 && len(a.Sort) == 0 && len(a.Hidden) == 0
-	})
-	return len(s.Properties) == 0 && views && s.Template == "" && !s.Marked()
+	return len(s.Properties) == 0 && s.Template == "" && !s.Marked()
 }
 
-// MadeForOwn says whether next, written over cur, is a sheet made for
-// properties of the page's own alone, which does not make the page a
-// drawer (ADR-0409). was is what was said of cur. The first sheet of a
-// page is so where that is all it holds, and it stays so until it says
-// something of the pages under it. It is never read off what a sheet
-// holds alone: a drawer with no property holds the same.
+// MadeForOwn says whether next, written over cur, is a sheet that does
+// not make its page a drawer where a node type is read off the sheet
+// (ADR-0410). was is what was said of cur. It is so where next is the
+// page's first sheet, or takes a drawer's mark away, and gives the pages
+// under it nothing; and it stays so until it does. It is never read off
+// what a sheet holds alone: a drawer with no property holds the same.
 func MadeForOwn(was bool, cur *Sheet, next Sheet) bool {
-	return next.bare() && (was || cur == nil && len(next.Own) > 0)
+	return next.bare() && (was || cur == nil || cur.Marked())
 }
 
 // Keep is s as written over cur: where s says nothing of the drawer
@@ -196,16 +191,27 @@ func IsDrawer(kind PageKind, parent string, sheet *Sheet) bool {
 }
 
 // CheckDrawer refuses marking a page that may not be a drawer: one
-// under another, one of another kind, or one with a reserved name. A
-// page that already has the mark keeps it wherever it is.
-func CheckDrawer(kind PageKind, parent, reserved string, next Sheet, cur *Sheet) error {
+// under another, one of another kind, one with a reserved name, or a
+// to-do or a schedule, which tasked says (ADR-0410). A page that already
+// has the mark keeps it wherever it is.
+func CheckDrawer(kind PageKind, parent, reserved string, tasked bool, next Sheet, cur *Sheet) error {
 	if !next.Marked() || cur != nil && cur.Marked() {
 		return nil
 	}
-	if kind != PageKindPage || parent != "" || reserved != "" {
+	if kind != PageKindPage || parent != "" || reserved != "" || tasked {
 		return ErrDrawer
 	}
 	return nil
+}
+
+// Tasked says a page with these values is a to-do or a schedule.
+func Tasked[V any](values map[PropertyID]V) bool {
+	for _, id := range []PropertyID{PropertyAssignee, PropertyStatus, PropertyAccountable, PropertyWhen} {
+		if _, ok := values[id]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 // Definitions are what the children of a page with sheet s have: the

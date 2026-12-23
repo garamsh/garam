@@ -3008,7 +3008,12 @@ ADRs:
 - [0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)
   — a page's sealed sheet holds `ownProperties`, definitions of the page
   alone which its children do not take, kept where the page goes and
-  through a version put back and a copy; adds to 0363; accepted
+  through a version put back and a copy; adds to 0363; accepted,
+  superseded in part by 0410
+- [0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)
+  — a sheet's views do not change what its page is, a drawer turned
+  back is a page again, and a to-do, a schedule or a page in the trash
+  is not turned; supersedes in part 0409; accepted
 - [0413](./adr/0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)
   — a chat's name, archiving and deletion are kept where the chat is,
   and deleting it removes its words, files and the engine's records

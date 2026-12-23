@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -34,6 +35,8 @@ type coworkAPI struct {
 	shared  []string
 	changed string
 	checked []string
+	// The query strings the page search was asked with.
+	searched []url.Values
 }
 
 func orgPage(id, parent, title string) map[string]any {
@@ -110,6 +113,9 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"decision": decision})
 	case path == "/v1/orgs/acme/cowork/nodes/n/purge":
 		w.WriteHeader(http.StatusNoContent)
+	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/page-search":
+		c.searched = append(c.searched, r.URL.Query())
+		_ = json.NewEncoder(w).Encode(map[string]any{"pages": []any{reservedPage("m"), orgPage("c", "a", "Q1")}})
 	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/page-tree":
 		if c.noTree {
 			http.NotFound(w, r)

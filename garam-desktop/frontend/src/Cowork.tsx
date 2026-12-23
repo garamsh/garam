@@ -33,13 +33,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CanvasImages } from "./canvasImages";
 import {
   type CoworkCore,
-  type CoworkNode,
   NodeType,
   type PageSharing,
   depthOf,
 } from "./coworkCore";
-import { AgendaCards } from "./CoworkAgenda";
 import { Trash } from "./CoworkDesk";
+import { HomePane } from "./CoworkHomePane";
 import { follows, type OfferViews, PageScreen } from "./CoworkPageScreen";
 import { kindIcon, TypePicker } from "./CoworkPicker";
 import {
@@ -356,6 +355,8 @@ function SpaceCowork({
   own.viewer = viewer || own.viewer;
   const [pages, setPages] = useState(own.pages);
   own.pages = pages;
+  // Whether the pages were read, here or before the screen was left.
+  const [read, setRead] = useState(() => Object.keys(own.pages).length > 0);
   const port = own.port;
   const tree = useRead(cowork.tree);
   const pins = useRead(cowork.pins);
@@ -406,6 +407,7 @@ function SpaceCowork({
       (list) => {
         if (sent !== loads.current) return;
         setPages(Object.fromEntries(list.map((p) => [p.id, p])));
+        setRead(true);
         setDrawers(port.drawers());
       },
       (error: unknown) => {
@@ -876,23 +878,18 @@ function SpaceCowork({
             />
           </div>
         ) : (
-          <div className="flex flex-col gap-6 px-9 py-8">
-            <h1 className="min-w-0 truncate screen-title">
-              {space === "" ? title : t("menu.cowork")}
-            </h1>
-            {mySchedule.data && myTodos.data && (
-              <AgendaCards
-                agenda={{ schedule: mySchedule.data, todos: myTodos.data }}
-                people={people.data ?? []}
-                open={(n: CoworkNode) => go(n.id)}
-              />
-            )}
-            {Object.keys(pages).length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                {t("cowork.empty")}
-              </p>
-            )}
-          </div>
+          <HomePane
+            title={space === "" ? title : t("menu.cowork")}
+            pages={Object.values(plain)}
+            read={read}
+            kindOf={(id) => port.stored(id)?.kind}
+            people={people.data ?? []}
+            ours={space !== ""}
+            schedule={mySchedule.data ?? []}
+            todos={myTodos.data ?? []}
+            open={(id) => go(id)}
+            newPage={() => void newPage(null)}
+          />
         )}
       </div>
       <Palette

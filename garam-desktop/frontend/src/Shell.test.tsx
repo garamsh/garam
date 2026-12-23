@@ -780,7 +780,10 @@ test("Cowork's row makes a page, and its menu goes home and to the trash", async
   const tree = () => within(spaceMenu()).findByRole("tree");
   await tree();
 
-  fireEvent.click(screen.getByRole("button", { name: "New page" }));
+  // The home behind the menu offers one too.
+  fireEvent.click(
+    within(spaceMenu()).getByRole("button", { name: "New page" }),
+  );
   await screen.findByRole("textbox", { name: "Title" });
 
   const choose = async (name: string) => {
@@ -791,7 +794,9 @@ test("Cowork's row makes a page, and its menu goes home and to the trash", async
     fireEvent.click(await screen.findByRole("menuitem", { name }));
   };
   await choose("Home");
-  expect(await screen.findByText("My schedule")).toBeDefined();
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Cowork" }),
+  ).toBeDefined();
   await choose("Trash");
   expect(await screen.findByText("The trash is empty")).toBeDefined();
 });

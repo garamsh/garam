@@ -24,6 +24,10 @@ console draw, and how one drawing serves both.
   the ⋯, a right click and a long press, shows at most two as buttons
   under a pointer and is not dragged
   ([ADR-0414](./adr/0414-the-inboxs-lists-are-one-drawing-in-both-apps-and-a-row-offers-one-menu-and-no-drag.md)).
+- **Cowork's home takes props, not a port**: the schedules and to-dos
+  where there are any, and the pages that changed last, which the
+  platform lists for the web with a bounded number of questions
+  ([ADR-0415](./adr/0415-cowork-opens-on-what-changed-last-drawn-once-and-the-server-lists-it-with-a-bounded-question.md)).
 - **A screen left holds where the person was.** What they chose, wrote
   and how far they scrolled is held by `hooks/use-held.ts`, by account,
   organization, screen and what on it, in memory alone. It is emptied as

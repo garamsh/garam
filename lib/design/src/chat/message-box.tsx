@@ -26,31 +26,42 @@ export function MessageBox({
   note?: ReactNode;
 } & Omit<ComponentProps<"textarea">, "className" | "onKeyDown">) {
   return (
-    <div className="flex flex-col rounded-composer border bg-card py-2.5 pr-2.5 pl-3.5 shadow-xs focus-within:border-ring">
+    <div
+      className={cn(
+        "flex flex-col rounded-xl border border-edge py-1.75 pr-1.75 pl-3.75 focus-within:border-ring max-md:py-px max-md:pr-px",
+        start ? "pl-1.75 max-md:pl-px" : "max-md:pl-3.75",
+      )}
+    >
       {above}
-      <Textarea
-        {...field}
-        variant="bare"
-        className="max-h-40 min-h-10"
-        onKeyDown={(event) => {
-          if (
-            event.key !== "Enter" ||
-            event.shiftKey ||
-            event.nativeEvent.isComposing ||
-            // Safari reports the Enter that ends a composition with
-            // isComposing already false and this key code.
-            event.keyCode === 229
-          )
-            return;
-          event.preventDefault();
-          if (!send.disabled) event.currentTarget.form?.requestSubmit();
-        }}
-      />
-      <div className="flex items-center gap-2">
-        {start}
+      {/* One row: what stands beside the words keeps to its foot. */}
+      <div className="flex items-end gap-2">
+        {start && (
+          <span className="flex h-8 items-center max-md:h-11">{start}</span>
+        )}
+        <Textarea
+          {...field}
+          variant="bare"
+          rows={1}
+          className="max-h-40 min-h-8 min-w-0 flex-1 py-1.5 leading-5 max-md:min-h-11 max-md:py-2.5 max-md:leading-6"
+          onKeyDown={(event) => {
+            if (
+              event.key !== "Enter" ||
+              event.shiftKey ||
+              event.nativeEvent.isComposing ||
+              // Safari reports the Enter that ends a composition with
+              // isComposing already false and this key code.
+              event.keyCode === 229
+            )
+              return;
+            event.preventDefault();
+            if (!send.disabled) event.currentTarget.form?.requestSubmit();
+          }}
+        />
         {note && (
-          <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
-            {note}
+          <span className="flex h-8 max-w-48 min-w-0 items-center max-md:h-11">
+            <span className="truncate text-xs text-muted-foreground">
+              {note}
+            </span>
           </span>
         )}
         <Button
@@ -58,10 +69,7 @@ export function MessageBox({
           size="icon"
           // The blue of the chosen design in both apps: an app may override
           // what the primary colour is.
-          className={cn(
-            "bg-brand text-brand-foreground hover:bg-brand/90 max-md:size-11",
-            !note && "ml-auto",
-          )}
+          className="bg-brand text-brand-foreground hover:bg-brand/90 max-md:size-11"
           aria-label={send.label}
           title={send.title}
           disabled={send.disabled}

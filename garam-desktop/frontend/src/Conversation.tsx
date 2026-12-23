@@ -1,4 +1,10 @@
 import { MessageBox } from "@garam/design/chat/message-box";
+import {
+  CHAT_FACE,
+  chatColumn,
+  chatFoot,
+  chatHead,
+} from "@garam/design/chat/shape";
 import { StatusFace } from "@garam/design/components/status-mark";
 import { Button } from "@garam/design/ui/button";
 import { PaperclipIcon, XIcon } from "lucide-react";
@@ -307,17 +313,17 @@ export function Conversation({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-18 shrink-0 items-center justify-between gap-3 border-b px-8">
+      <header className={`${chatHead} justify-between`}>
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <StatusFace
             kind="bot"
             status={row.status}
-            size={40}
+            size={CHAT_FACE}
             label={row.status ? t(`team.status.${row.status}`) : ""}
           >
-            <HubAvatar id={other.id} size={40} />
+            <HubAvatar id={other.id} size={CHAT_FACE} />
           </StatusFace>
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h1 className="truncate text-name">
               {profile ? (
                 <button
@@ -341,13 +347,13 @@ export function Conversation({
         <StarButton kind="chat" id={other.id} name={other.name} />
       </header>
       <div
-        className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-2"
+        className="min-h-0 flex-1 overflow-y-auto px-4"
         onScroll={({ currentTarget: at }) => {
           atEnd.current =
             at.scrollHeight - at.scrollTop - at.clientHeight < AT_END;
         }}
       >
-        <div className="mx-auto flex max-w-190 flex-col gap-4.5">
+        <div className={chatColumn}>
           {readFailure && (
             <p role="alert" className="text-xs text-danger">
               {t("conversation.readFailed", { reason: readFailure })}
@@ -383,7 +389,7 @@ export function Conversation({
         </div>
       </div>
       {!gone && (
-        <div className="px-8 pt-2 pb-7">
+        <div className={chatFoot}>
           <div className="flex w-full flex-col gap-2">
             {notice}
             {(sendFailure ?? unsent) && (

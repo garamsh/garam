@@ -6,7 +6,6 @@ import type { ReactNode, Ref } from "react";
 import { accountLabel } from "./accounts";
 import type { MessageTasks } from "./ChatTasks";
 import type { Entry } from "./hub";
-import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import { Markdown } from "./Markdown";
 import type { Names } from "./names";
@@ -36,9 +35,8 @@ function awaits(entry: Entry) {
   return WAITS[entry.reason as keyof typeof WAITS];
 }
 
-// The messages of a chat in order: left's on the left under its face
-// and name, the other one's in a bubble on the right. Each day opens
-// with its date. The message marked, where there is one, stands out and
+// The messages of a chat of two in order: left's on the left, the other
+// one's in a bubble on the right. The message marked, where there is one, stands out and
 // takes markedRef.
 export function Transcript({
   entries,
@@ -106,10 +104,10 @@ export function Transcript({
       mine: !theirs,
       name: names(entry.sender),
       said: t("transcript.said", { name: names(entry.sender) }),
-      face: theirs ? <HubAvatar id={left} size={32} /> : undefined,
       sentAt: entry.sentAt,
       time: format.time(entry.sentAt, { hour: "numeric", minute: "2-digit" }),
       dayKey: sent.toDateString(),
+      today: sent.toDateString() === today,
       day:
         sent.toDateString() === today
           ? t("transcript.today")
@@ -189,7 +187,7 @@ export function Transcript({
           {task?.cards}
         </>
       ),
-      below: under && <div className="pl-10.5">{under}</div>,
+      below: under,
     };
   });
   return (
@@ -197,6 +195,7 @@ export function Transcript({
       label={t("transcript.title")}
       lines={lines}
       currentRef={markedRef}
+      direct
     />
   );
 }

@@ -17,6 +17,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
 import { EllipsisIcon } from "lucide-react";
@@ -30,7 +31,7 @@ import {
 
 import type { CoworkCore } from "./coworkCore";
 import type { Entry } from "./hub";
-import { useT } from "./i18n";
+import { useFormat, useT } from "./i18n";
 import type { Word } from "./messages.en";
 import { answeredInTime, type TaskCalls } from "./tasks";
 import { useOwnLock } from "./useOwnLock";
@@ -209,7 +210,11 @@ function Messages({
     const open = writing && written?.id === writing.id ? writing : undefined;
     return {
       menu: writer && (
-        <MessageMenu kept={!!written} start={(on) => start(on, writer)} />
+        <MessageMenu
+          sentAt={entry.sentAt}
+          kept={!!written}
+          start={(on) => start(on, writer)}
+        />
       ),
       cards: (
         <>
@@ -266,14 +271,19 @@ function Messages({
 }
 
 function MessageMenu({
+  sentAt,
   kept,
   start,
 }: {
+  // When the message was sent, said over the menu: a finger sees it
+  // here.
+  sentAt: string;
   // A task is being written from this message already.
   kept: boolean;
   start: (on: HTMLElement) => void;
 }) {
   const t = useT();
+  const format = useFormat();
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   return (
     <DropdownMenu>
@@ -290,6 +300,9 @@ function MessageMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-auto min-w-44">
+        <DropdownMenuLabel>
+          {format.time(sentAt, { hour: "numeric", minute: "2-digit" })}
+        </DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => button && start(button)}>
           {t(
             kept

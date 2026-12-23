@@ -1,0 +1,14 @@
+// The sizes of an open chat that the web and the desktop both draw: its
+// head, the column its messages stand in and the place where one is
+// written.
+
+export const chatHead =
+  "flex h-18 shrink-0 items-center gap-3 border-b px-8 max-md:h-15 max-md:gap-1 max-md:pr-1.5 max-md:pl-0";
+
+// The face of whom the chat is with, in its head.
+export const CHAT_FACE = 38;
+
+export const chatColumn =
+  "mx-auto flex w-full max-w-190 flex-col gap-5.5 pt-9 pb-2 max-md:pt-5";
+
+export const chatFoot = "shrink-0 px-8 pt-2 pb-7 max-md:px-4 max-md:pb-4";

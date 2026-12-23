@@ -5,6 +5,7 @@ import { useEnv } from "../env/env";
 import { FileLine } from "./file-line";
 import { SendingLine } from "./sending-line";
 import { uploadsOf, useUploads } from "./upload";
+import { useKeeps } from "./use-keeps";
 import { useFiles } from "./use-files";
 
 // What a page that holds a file draws in place of a body: the file, and
@@ -21,7 +22,12 @@ export function FilePage({
   readOnly: boolean;
 }) {
   const { t, files: port, signedIn } = useEnv();
-  const { files, put } = useFiles(port, [page], version);
+  const { files, put, failed, refused, again } = useFiles(
+    port,
+    [page],
+    version,
+  );
+  const keeps = useKeeps(port);
   const sendings = useUploads(port).filter(
     (s) => "page" in s.target && s.target.page === page,
   );
@@ -35,7 +41,27 @@ export function FilePage({
   }, [port, done, page, put]);
 
   const file = files.get(page);
-  if (!port || !file) return null;
+  if (!port) return null;
+  if (file === null && !refused.has(page))
+    return <p className="text-sm text-muted-foreground">{t("file.none")}</p>;
+  if (!file) {
+    if (!failed.has(page) && !refused.has(page)) return null;
+    return (
+      <div className="flex items-center gap-2">
+        <p role="alert" className="text-sm text-destructive">
+          {t("file.notRead")}
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          className="touch:h-11"
+          onClick={again}
+        >
+          {t("file.retry")}
+        </Button>
+      </div>
+    );
+  }
   const replace = (chosen: File) =>
     uploadsOf(port).add([
       {
@@ -52,7 +78,7 @@ export function FilePage({
       {sendings.map((s) => (
         <SendingLine key={s.key} s={s} uploads={uploadsOf(port)} />
       ))}
-      {!readOnly && (
+      {!readOnly && keeps && (
         <>
           <input
             ref={picker}

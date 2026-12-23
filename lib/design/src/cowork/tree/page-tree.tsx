@@ -17,6 +17,7 @@ import {
 } from "../../ui/dropdown-menu";
 import { cn } from "../../lib/utils";
 import { droppedFiles } from "../files/drawer-uploads";
+import { useKeeps } from "../files/use-keeps";
 import { useUploads } from "../files/upload";
 import { reveal } from "../env/design";
 import { useDesign, useEnv, useT } from "../env/env";
@@ -103,6 +104,7 @@ export function PageTree({
   const { t } = useT();
   const { people, teams, files } = useEnv();
   const design = useDesign();
+  const keeps = useKeeps(files);
   const [dragging, setDragging] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -202,7 +204,7 @@ export function PageTree({
     const trashable = !!onTrash && (mayTrash ? mayTrash(p) : editable);
     const controls = editable || trashable;
     const Icon = p.drawer ? ArchiveIcon : iconOf(p);
-    const takesFiles = !!p.drawer && !!onFiles && editable;
+    const takesFiles = !!p.drawer && !!onFiles && editable && keeps;
     const into = p.drawer ? sendingInto(p.id) : null;
     return (
       // A tree owns items and groups, so the list item says nothing.

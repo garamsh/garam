@@ -150,7 +150,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0109` — An engine account has one login folder on the PC, and each bot an engine folder of its own (changes 0099 decisions 1 and 3 and 0077's default account; built in the host sandbox alone)
 - `0110` — A chat with a cluster bot is one conversation, garam names it at random, and the adapter continues it in one worktree or begins anew and says so
 - `0111` — A cluster bot's harness sends its model its short prompt and searches for the tools it does not use every day
-- `0112` — How much of an engine account's usage limits is used is what its engine says during a Bot's task
+- `0112` — How much of an engine account's usage limits is used is what its engine says of it
 - `0113` — A place forgets a message with what the workspaces and engines keep of its task
 
 ### Modules

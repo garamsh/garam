@@ -38,6 +38,7 @@ import { useEnv } from "../env/env";
 import { SendingLine } from "../files/sending-line";
 import { type Sending, uploadsOf, useUploads } from "../files/upload";
 import { useFiles } from "../files/use-files";
+import { useKeeps } from "../files/use-keeps";
 import type { Block, Page, TaskDraft, ViewType } from "../port/model";
 import { codeOf, refusalOf } from "../port/port";
 import { cut, MAX_TITLE, taskOf } from "../task/draft";
@@ -122,6 +123,7 @@ export function Blocks({
   const env = useEnv();
   const { t, viewer, omit, tasks: taskEnv, marks, comments } = env;
   const filePort = env.files;
+  const keeps = useKeeps(filePort);
   const link = useCommentLink();
   const ty = useTyping();
   const refs = useRef(new Map<string, HTMLDivElement | null>());
@@ -844,10 +846,10 @@ export function Blocks({
 
   // Files dropped or pasted are sent, each shown after the line they
   // landed on, or at the end.
-  const takesFiles = !readOnly && !!filePort;
+  const takesFiles = !readOnly && !!filePort && keeps;
   const addFiles = (chosen: File[], after?: string) => {
     if (readOnly || !chosen.length) return;
-    if (!filePort) return setNoFiles({ after });
+    if (!filePort || !keeps) return setNoFiles({ after });
     const line = after ?? latest.current.at(-1)?.id ?? null;
     uploadsOf(filePort).add(
       chosen.map((blob) => ({

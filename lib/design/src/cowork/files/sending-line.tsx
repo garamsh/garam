@@ -13,6 +13,10 @@ function why(t: T, s: Sending): string[] {
       return [t("noFiles")];
     case "cowork.file_size":
       return [t("file.tooLarge", { limit: sizeOf(refusal.limit ?? 0) })];
+    case "cowork.uploads":
+      return [t("file.tooMany")];
+    case "cowork.uploads_room":
+      return [t("file.reserved")];
     case "cowork.files_full":
       return [
         t("file.full", { left: sizeOf(refusal.left ?? 0) }),
@@ -40,12 +44,15 @@ export function SendingLine({ s, uploads }: { s: Sending; uploads: Uploads }) {
           className="size-4 shrink-0 text-muted-foreground"
         />
         <span className="truncate">{s.name}</span>
-        <span className="shrink-0 text-xs text-muted-foreground">
-          {t("file.progress", {
-            sent: sizeOf(s.sent),
-            size: sizeOf(s.size),
-          })}
-        </span>
+        {/* A failed line gives the room to the name. */}
+        {!failed && (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {t("file.progress", {
+              sent: sizeOf(s.sent),
+              size: sizeOf(s.size),
+            })}
+          </span>
+        )}
         <span className="ml-auto flex shrink-0 gap-1">
           {s.state === "failed" && (
             <Button

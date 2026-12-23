@@ -10,6 +10,13 @@ import type {
 
 // The parts of one file sent at once.
 const AT_ONCE = 3;
+// The parts sent at once over every upload: the server takes no more
+// from one person, however many files they are of.
+const PARTS_AT_ONCE = 4;
+// How long one call is waited for while the server keeps asking for it
+// later, before it is said to have failed: another tab of the person's
+// may hold the places while it sends a large file.
+const LATER = 10 * 60_000;
 // The files sent at once into a drawer (ADR-0388 decision 6); into a
 // body they go one by one, so their lines stand in the order chosen.
 const DRAWER_AT_ONCE = 3;
@@ -168,6 +175,87 @@ const MOVING: SendingState[] = [
   "cancelling",
 ];
 
+let sendingParts = 0;
+const turns: (() => void)[] = [];
+
+// Answers true once one of the PARTS_AT_ONCE places is the caller's, and
+// false once `signal` aborts first.
+function turn(signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) return Promise.resolve(false);
+  if (sendingParts < PARTS_AT_ONCE) {
+    sendingParts++;
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    const take = () => {
+      signal.removeEventListener("abort", leave);
+      sendingParts++;
+      resolve(true);
+    };
+    const leave = () => {
+      turns.splice(turns.indexOf(take), 1);
+      resolve(false);
+    };
+    turns.push(take);
+    signal.addEventListener("abort", leave, { once: true });
+  });
+}
+
+function yieldTurn() {
+  sendingParts--;
+  turns.shift()?.();
+}
+
+// Settles once `signal` aborts.
+const aborted = (signal: AbortSignal) =>
+  new Promise<undefined>((resolve) => {
+    if (signal.aborted) resolve(undefined);
+    else
+      signal.addEventListener("abort", () => resolve(undefined), {
+        once: true,
+      });
+  });
+
+// Over after `ms`, or as soon as `signal` aborts.
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const over = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", over);
+      resolve();
+    };
+    const timer = setTimeout(over, ms);
+    signal.addEventListener("abort", over, { once: true });
+    if (signal.aborted) over();
+  });
+}
+
+// Makes a call that takes one of the places, waiting where the server
+// says to make it later. `waiting` is told before each such wait.
+// Answers undefined once `signal` aborts before the call is made.
+async function inTurn<T>(
+  signal: AbortSignal,
+  call: () => Promise<T>,
+  waiting?: () => void,
+): Promise<{ made: T } | undefined> {
+  for (let waited = 0; ;) {
+    if (!(await turn(signal))) return undefined;
+    let wait: number;
+    try {
+      return { made: await call() };
+    } catch (e) {
+      const after = (e as FileRefusal | null)?.retryAfter;
+      if (after === undefined || waited >= LATER) throw e;
+      wait = after;
+    } finally {
+      yieldTurn();
+    }
+    waiting?.();
+    await pause(wait, signal);
+    waited += wait;
+  }
+}
+
 const unknown = (e: unknown) =>
   (e as FileRefusal | null)?.code === "cowork.upload_unknown";
 
@@ -193,7 +281,13 @@ function uploads(port: FilePort): Uploads {
   // next is asked for.
   let mending = Promise.resolve();
 
+  // The window asks before it is closed while a file is on its way.
+  const ask = (e: BeforeUnloadEvent) => e.preventDefault();
   const notify = () => {
+    // Where there is no window, as in a test without one, nothing closes.
+    if (jobs.some((job) => MOVING.includes(job.state)))
+      globalThis.addEventListener?.("beforeunload", ask);
+    else globalThis.removeEventListener?.("beforeunload", ask);
     shown = jobs.map((job) => ({ ...job }));
     for (const listener of listeners) listener();
   };
@@ -233,20 +327,35 @@ function uploads(port: FilePort): Uploads {
   };
 
   // The files of a drawer's batch are made one after another; their
-  // parts still go together.
-  const finish = (job: Job): Promise<FileAbout> => {
+  // parts still go together. Answers undefined where the upload was
+  // cancelled while the finish waited for its turn.
+  const finish = (job: Job): Promise<FileAbout | undefined> => {
     const ask = async () => {
-      const file = await port.finishUpload(job.upload!);
-      if (job.batch) {
-        job.batch.of.made[job.batch.at] = file.page;
-        job.batch.of.stand.push(file.page);
+      const asked = await inTurn(
+        job.abort.signal,
+        () => {
+          // Too late to cancel only while garam is making the file.
+          set(job, { state: "finishing", sent: job.size });
+          return port.finishUpload(job.upload!);
+        },
+        () => set(job, { state: "sending" }),
+      );
+      if (asked && job.batch) {
+        job.batch.of.made[job.batch.at] = asked.made.page;
+        job.batch.of.stand.push(asked.made.page);
       }
-      return file;
+      return asked?.made;
     };
     if (!job.batch) return ask();
     const made = job.batch.of.finishing.then(ask);
     job.batch.of.finishing = made.catch(() => {});
-    return made;
+    // One cancelled while the others are finished does not wait for them.
+    return Promise.race([
+      made,
+      aborted(job.abort.signal).then(() =>
+        job.state === "finishing" ? made : undefined,
+      ),
+    ]);
   };
 
   const forget = async (job: Job) => {
@@ -308,8 +417,10 @@ function uploads(port: FilePort): Uploads {
         const n = left.shift()!;
         const bytes = bytesOf(n);
         try {
-          await port.putPart(id, n, bytes, job.abort.signal);
-          set(job, { sent: job.sent + bytes.size });
+          const sentIt = await inTurn(job.abort.signal, () =>
+            port.putPart(id, n, bytes, job.abort.signal),
+          );
+          if (sentIt) set(job, { sent: job.sent + bytes.size });
         } catch (e) {
           // The parts already on their way are let finish, so that a
           // second try sends the failed ones alone.
@@ -342,9 +453,10 @@ function uploads(port: FilePort): Uploads {
           await sendParts(job, upload);
           if (gone()) return await cancelKept(job);
         }
-        set(job, { state: "finishing", sent: job.size });
+        set(job, { sent: job.size });
         try {
           const file = await finish(job);
+          if (!file) return await cancelKept(job);
           await forget(job);
           set(job, { state: "done", file });
           return;

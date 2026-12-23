@@ -50,6 +50,7 @@ import {
   templateLines,
 } from "./builtin-templates";
 import { droppedFiles, sendToDrawer } from "../files/drawer-uploads";
+import { useKeeps } from "../files/use-keeps";
 import { type SaveState, PageHeader } from "./header";
 import { MarkdownView } from "./markdown-view";
 import { type MoreItem, moreItems } from "./more";
@@ -335,6 +336,7 @@ export function PageView({
   // A drawer without words offers to write some, and shows a reader
   // none (ADR-0388 decision 5).
   const [writing, setWriting] = useState<string>();
+  const keeps = useKeeps(env.files);
   const offersWords =
     !!page.drawer &&
     !preview &&
@@ -345,7 +347,7 @@ export function PageView({
   // Files let go anywhere on a drawer become its pages, whatever line
   // they land on: caught before the lines are asked. Where they are not
   // taken they are held all the same, or the browser opens them.
-  const takesDrop = !!page.drawer && !readOnly && !!env.files;
+  const takesDrop = !!page.drawer && !readOnly && !!env.files && keeps;
   const [folder, setFolder] = useState<string>();
   const dragged = (e: DragEvent) =>
     !!page.drawer && e.dataTransfer.types.includes("Files");

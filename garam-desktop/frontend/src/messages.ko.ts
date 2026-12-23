@@ -71,6 +71,7 @@ export const ko: Record<Word, string> = {
   "aiAccounts.needed": "{engine} 로그인이 필요해요",
   "aiAccounts.settingsNeeded": "설정, 로그인 필요",
   "aiAccounts.add": "계정 추가",
+  "aiAccounts.ofPc": "이 PC의 로그인",
   "aiAccounts.risk": "봇이 이 로그인을 읽을 수 있어요. 싫으면 API 키를 쓰세요.",
   "aiAccounts.apiKey": "API 키",
   "aiAccounts.inUse": "사용 중",

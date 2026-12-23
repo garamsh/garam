@@ -47,13 +47,20 @@ type provider struct {
 	renewed int
 	refused int
 	asked   int // the calls to a model
+	reports int // the statistics an engine sent
 	// others are the persons other than the owner whose tokens it knows, by renewal or access token.
 	others  map[string]string
 	down    bool          // it answers nothing but that it is not there
 	renews  time.Duration // how long a renewal takes
 	slow    time.Duration // how long it takes to name a token's owner
+	fails   int           // how many renewals more it answers that it is not there
+	usage   time.Duration // how long it takes to say how much of the limits is used
 	onRenew func()        // run once a renewal token was taken, before it is answered
 }
+
+// UsageResets is when the usage limits the stand-in names begin anew, in the year 2036. Codex takes none
+// past 2038.
+const UsageResets = 2100000000
 
 // fakeToken is a JWT of nothing, in the shape Codex reads its account and its token's end from.
 func fakeToken(n int, expires time.Time) string { return tokenOf("", n, expires) }
@@ -135,7 +142,10 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	p.mu.Lock()
-	person, down, known, slow, renews := p.others[bearer], p.down, p.access[bearer], p.slow, p.renews
+	if strings.Contains(r.URL.Path, "event_logging") || strings.Contains(r.URL.Path, "analytics") {
+		p.reports++
+	}
+	person, down, known, slow, renews, usage := p.others[bearer], p.down, p.access[bearer], p.slow, p.renews, p.usage
 	p.mu.Unlock()
 	if down {
 		answer(http.StatusServiceUnavailable, map[string]string{})
@@ -150,6 +160,16 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		if asked["code"] == "refused" {
 			answer(http.StatusBadRequest, map[string]string{"error": "invalid_grant", "error_description": "Invalid 'code' in request."})
+			return
+		}
+		p.mu.Lock()
+		failing := p.fails > 0
+		if failing {
+			p.fails--
+		}
+		p.mu.Unlock()
+		if failing {
+			answer(http.StatusServiceUnavailable, map[string]string{})
 			return
 		}
 		time.Sleep(renews)
@@ -209,6 +229,18 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 		answer(http.StatusOK, map[string]any{"accounts": []any{map[string]string{
 			"id": "acct" + person, "workspace_backend_origin": "https://chatgpt.com", "account_routing_override": "NO_CONSTRAINT",
 		}}})
+	case strings.HasSuffix(path, "/wham/usage"):
+		time.Sleep(usage)
+		if !known {
+			answer(http.StatusUnauthorized, map[string]string{})
+			return
+		}
+		window := func(percent, seconds int) map[string]int {
+			return map[string]int{"used_percent": percent, "limit_window_seconds": seconds, "reset_after_seconds": 60, "reset_at": UsageResets}
+		}
+		answer(http.StatusOK, map[string]any{"plan_type": "pro", "rate_limit": map[string]any{
+			"allowed": true, "limit_reached": false, "primary_window": window(42, 5*3600), "secondary_window": window(100, 7*24*3600),
+		}})
 	case strings.Contains(path, "models"):
 		answer(http.StatusNotFound, map[string]string{})
 	default:

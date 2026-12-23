@@ -32,13 +32,16 @@ const RUNNING = ["starting", "waitingForCode", "verifying"];
 // The sign-in button of a card, a row or a chat, as large as the switch.
 export const SIGN_IN = "h-8.5 rounded-row px-4 text-sm font-semibold";
 
-// Whether the daemon ends the session by itself, so it is read again: a
-// session that takes no code finishes once the person is done in the
-// browser (LOGIN-10).
-const follows = (one: SigningIn) =>
-  one.session?.state === "starting" ||
-  one.session?.state === "verifying" ||
-  (one.session?.state === "waitingForCode" && !one.session.takesCode);
+// Whether the daemon may have ended the session by itself, so it is read
+// again: a session that takes no code finishes once the person is done
+// in the browser (LOGIN-10), and one that waits for a code ends when
+// that wait does (LOGIN-8).
+const follows = ({ session }: SigningIn) =>
+  session?.state === "starting" ||
+  session?.state === "verifying" ||
+  (session?.state === "waitingForCode" &&
+    (!session.takesCode ||
+      (!!session.expiresAt && Date.parse(session.expiresAt) <= Date.now())));
 
 // Holds the accounts and the sign-ins under way for every screen under
 // it, so the line in a chat and the row in Settings are one sign-in.
@@ -232,14 +235,17 @@ export function AccountsProvider({
   );
 
   const following = Object.keys(signing)
-    .filter((harness) => follows(signing[harness]))
+    .filter((harness) =>
+      RUNNING.includes(signing[harness].session?.state ?? ""),
+    )
     .join(" ");
   useEffect(() => {
     if (!following) return;
     const every = setInterval(() => {
       for (const harness of following.split(" ")) {
-        const asked = latest.current[harness]?.session?.id;
-        if (!asked) continue;
+        const one = latest.current[harness];
+        const asked = one?.session?.id;
+        if (!asked || !follows(one)) continue;
         void core
           .accountLogin(harness)
           .then((answer) => take(harness, asked, answer), console.error);
@@ -425,7 +431,9 @@ export function SignInStep({
           <p role="alert" className="text-sm text-destructive">
             {t(
               failed
-                ? "aiAccounts.signInFailed"
+                ? session?.state === "expired"
+                  ? "claude.timedOut"
+                  : "aiAccounts.signInFailed"
                 : unsent
                   ? "aiAccounts.codeNotSent"
                   : "aiAccounts.wrongCode",

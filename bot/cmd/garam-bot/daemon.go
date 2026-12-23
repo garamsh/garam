@@ -19,6 +19,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/containerworkspace"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // daemonConfig is what the daemon subcommand's flags set.
@@ -421,9 +422,9 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		daemon.WithRunRecords(daemon.NewRunRecords(svc, workspaces)), daemon.WithScreens(screens)))
 }
 
-// stopRenewals is how long a stop waits for a login that is being renewed: an engine gives a renewal up
-// after half a minute. The unit's TimeoutStopSec= leaves room for both waits and what is ended between.
-const stopRenewals = 40 * time.Second
+// stopRenewals is how long a stop waits for a login that is being renewed, longer than any engine takes to
+// give a renewal up. The unit's TimeoutStopSec= leaves room for both waits and what is ended between.
+const stopRenewals = hostworkspace.EnoughWaits
 
 // afterRenewals is ctx for what the daemon runs: it ends once ctx did and no engine is renewing its login,
 // since an engine ended meanwhile loses it. The function waits so again: what ctx ended took a while.

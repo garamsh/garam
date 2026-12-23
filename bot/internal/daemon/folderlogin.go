@@ -37,10 +37,10 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 		})
 	}
 	guard.expire = s.signInNeeded
-	guard.named = func(harness, account, owner, email string) bool {
-		news, err := s.opts.Accounts.Email(harness, account, owner, email)
-		if err != nil {
-			s.log.Warn("the email of an account was not kept", "harness", harness, "account", account, "error", err)
+	guard.named = func(harness, account, owner string, said LoginOwner) bool {
+		news := s.loginNamed(harness, account, owner, said)
+		if len(said.Usage) > 0 {
+			guard.work.Go(func() { s.keepUsage(harness) })
 		}
 
 		return news
@@ -81,6 +81,29 @@ func (s *service) dropEmails(harness string, guard *LoginGuard) {
 			s.log.Warn("the email of a login before was not dropped", "harness", harness, "account", a.ID, "error", err)
 		}
 	}
+}
+
+// loginNamed keeps what the engine said of the account whose login it holds, and answers whether any is
+// news. A sign-in, of which it is told no owner, drops the email of the one before.
+func (s *service) loginNamed(harness, account, owner string, said LoginOwner) bool {
+	var named, used bool
+	var err error
+	if said.Email != "" || owner == "" {
+		if named, err = s.opts.Accounts.Email(harness, account, owner, said.Email); err != nil {
+			s.log.Warn("the email of an account was not kept", "harness", harness, "account", account, "error", err)
+		}
+	}
+	if len(said.Usage) > 0 {
+		now := s.clock()
+		for i := range said.Usage {
+			said.Usage[i].AsOf = now
+		}
+		if used, err = s.opts.Accounts.Used(harness, account, said.Usage); err != nil {
+			s.log.Warn("what an engine said of its account's usage was not kept", "harness", harness, "account", account, "error", err)
+		}
+	}
+
+	return named || used
 }
 
 // matchGuard marks the harness's accounts as the guard knows them, where a daemon ended after the guard

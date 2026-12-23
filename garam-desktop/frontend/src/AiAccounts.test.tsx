@@ -18,6 +18,7 @@ import {
   LoginState,
 } from "./place";
 import type { ShownAccount } from "./accounts";
+import { LanguageProvider } from "./i18n";
 import { AccountsProvider, SignInNeeded } from "./SignIns";
 import { stubCore } from "./stubCore";
 import { Transcript } from "./Transcript";
@@ -106,6 +107,27 @@ test("draws nothing a daemon did not answer: no switch, no usage, no in use", as
   expect(screen.queryByText("In use")).toBeNull();
   expect(screen.queryByRole("button", { name: "Switch" })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Move / })).toBeNull();
+});
+
+test("names a login whose owner is not known yet in the app's language, and no other by it", async () => {
+  localStorage.setItem("garam-desktop:language", "ko");
+  render(
+    <LanguageProvider
+      core={{ language: async () => "ko", setLanguage: async (l) => l }}
+    >
+      <AccountsProvider
+        core={core([account({ label: "This PC's login" }), second])}
+      >
+        <AiAccounts
+          core={core([account({ label: "This PC's login" }), second])}
+        />
+      </AccountsProvider>
+    </LanguageProvider>,
+  );
+
+  expect(await screen.findByText("이 PC의 로그인")).toBeDefined();
+  expect(screen.queryByText("This PC's login")).toBeNull();
+  expect(screen.getByText("team@example.com")).toBeDefined();
 });
 
 test("shows the usage, the limit's end and the account in use", async () => {
@@ -246,6 +268,31 @@ test("a device sign-in shows its code and ends by itself", async () => {
 
   expect(accountLogin).toHaveBeenCalledWith("claude-code");
   expect(screen.queryByText("ABCD")).toBeNull();
+});
+
+test("says when the wait for a code ended, and reads nothing before", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const accountLogin = vi.fn(async () => session("expired"));
+  await show(
+    core([account({ state: "expired" })], {
+      startAccountLogin: async () =>
+        session("waitingForCode", {
+          url: "u",
+          takesCode: true,
+          expiresAt: new Date(Date.now() + 5_000).toISOString(),
+        }),
+      accountLogin,
+    }),
+  );
+
+  await click("Sign in");
+  await act(() => vi.advanceTimersByTimeAsync(3_000));
+  expect(accountLogin).not.toHaveBeenCalled();
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+  expect(screen.getByRole("alert").textContent).toContain("in time");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDefined();
 });
 
 test("disconnects after a confirmation, and never the engine's own login", async () => {

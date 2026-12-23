@@ -3,7 +3,7 @@ import type { CoworkPort } from "@garam/design/cowork/port/port";
 import { type RefObject, useMemo } from "react";
 
 import { commentPort, type UnreadComments } from "./comments";
-import type { CoworkCore } from "./cowork";
+import type { CoworkCore } from "./coworkCore";
 import { useT } from "./i18n";
 import type { Word } from "./messages.en";
 

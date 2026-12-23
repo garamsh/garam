@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 
-import { NEW_ACCOUNT } from "./signIns";
+import { NEW_ACCOUNT } from "./accounts";
 import { ClaudeInstall } from "./ClaudeInstall";
 import { useT } from "./i18n";
 import { message } from "./message";

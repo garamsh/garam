@@ -17,7 +17,7 @@ import type * as engine from "../bindings/github.com/garamsh/garam/garam-desktop
 import type * as place from "../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
 import { accountCore } from "./account";
 import { hubCore } from "./hub";
-import { closingCore, coworkCore } from "./cowork";
+import { closingCore, coworkCore } from "./coworkCore";
 import { organizationCore } from "./organization";
 import { registeredBotCore } from "./registeredBots";
 import { workspaceCore } from "./workspaceKind";
@@ -25,7 +25,7 @@ import { workspaceCore } from "./workspaceKind";
 // The types of what the place takes and answers are generated from the
 // core's and the daemon's Go types (make -C garam-desktop gen); these
 // are the page's names for them.
-import type { AccountSwitching } from "./signIns";
+import type { AccountSwitching } from "./accounts";
 
 export {
   AdmitOutcome,

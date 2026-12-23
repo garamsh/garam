@@ -13,7 +13,7 @@ import { useT } from "./i18n";
 import { SlotTarget } from "./ListColumn";
 import type { Org } from "./OrgBadge";
 import { NESTS, UPPER } from "./shellMenu";
-import { useAccounts } from "./signIns";
+import { useAccounts } from "./accounts";
 
 // The keys that open the search.
 const COMMANDS = "Ctrl+K";

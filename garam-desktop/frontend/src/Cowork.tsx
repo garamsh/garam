@@ -28,7 +28,7 @@ import {
   NodeType,
   type PageSharing,
   depthOf,
-} from "./cowork";
+} from "./coworkCore";
 import { AgendaCards } from "./CoworkAgenda";
 import { Trash } from "./CoworkDesk";
 import { follows, type OfferViews, PageScreen } from "./CoworkPageScreen";

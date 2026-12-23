@@ -15,7 +15,7 @@ import {
   MEMORY,
   NodeType,
   TRASH,
-} from "./cowork";
+} from "./coworkCore";
 import { useDue } from "./CoworkItem";
 import { useFormat, useT } from "./i18n";
 import type { Joined } from "./organization";

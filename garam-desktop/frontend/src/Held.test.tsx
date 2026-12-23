@@ -13,7 +13,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { App } from "./App";
 import { dropCowork } from "./Cowork";
-import { NodeType } from "./cowork";
+import { NodeType } from "./coworkCore";
 import { spaceMenu, toMenu, toTeamsList } from "./shellTesting";
 import { stubCore } from "./stubCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
@@ -191,6 +191,9 @@ test("an order on its way is not sent twice, and keeps its words if it fails", a
   const orders = vi.fn(stubShop.myOrders);
   await writeOrder({ placeStoreOrder: place, myOrders: orders });
   fireEvent.click(button("Send order"));
+
+  // The files are read first, so the order goes out a moment after.
+  await vi.waitFor(() => expect(place).toHaveBeenCalled());
 
   await leaveAndReturnToStore();
   expect(button("Sending…").disabled).toBe(true);

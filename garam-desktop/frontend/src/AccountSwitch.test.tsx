@@ -13,7 +13,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { App } from "./App";
 import { CloseGuard } from "./CloseGuard";
-import { NodeType } from "./cowork";
+import { NodeType } from "./coworkCore";
 import { Cowork, keepCowork } from "./Cowork";
 import { toMenu } from "./shellTesting";
 import { stubCore } from "./stubCore";

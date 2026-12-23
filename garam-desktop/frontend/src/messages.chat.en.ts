@@ -18,7 +18,6 @@ export const chatEn = {
   "chat.noneTitle": "No bot to chat with yet",
   "chat.noClaudeCode":
     "{name} can’t answer: Claude Code isn’t installed on this PC.",
-  "chat.noClaude": "{name} can’t answer until this PC is signed in to Claude.",
   "chat.noSandbox":
     "{name} has no workspace: this PC’s sandbox is blocked. Open Advanced to see why.",
   "chat.tryAgain": "Try again",

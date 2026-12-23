@@ -229,6 +229,8 @@ func TestMessage_SaysThatItsBotsEngineGivesNoAnswerForLong_MSG12(t *testing.T) {
 	e := &loginEngine{}
 	s, g := guardedPlace(t, e)
 	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	// The look after the sign-in is over, which would clear what the test has the guard hold.
+	lookedAt(t, s, g)
 	_, err := s.GiveMessage("ada", "m", "hello", nil, nil)
 	require.NoError(t, err)
 	missedFor := func(d time.Duration) {

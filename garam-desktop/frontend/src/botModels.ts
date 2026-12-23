@@ -11,6 +11,19 @@ const KEY_PROVIDERS: Record<string, SecretProvider> = {
   codex: SecretProvider.ProviderOpenAI,
 };
 
+// The model key a bot on engine was given, the first listed.
+export const modelKey = (
+  engine: string | undefined,
+  secrets: Secret[],
+  bot?: string,
+) =>
+  secrets.find(
+    (each) =>
+      each.kind === SecretKind.KindModel &&
+      each.provider === (engine && KEY_PROVIDERS[engine]) &&
+      (each.uses ?? []).some((use) => use.bot === bot),
+  );
+
 // The models a bot on engine may be given: the engine's, and for a bot
 // given a model key, those of them the key allows, as the gateway
 // refuses the rest. The first key listed is the bot's (bot ADR-0096).
@@ -22,13 +35,7 @@ export function botModels(
   bot?: string,
 ): { ids: string[]; named: boolean } {
   const ids = engine?.models?.map((each) => each.id) ?? [];
-  const provider = engine && KEY_PROVIDERS[engine.id];
-  const key = secrets.find(
-    (each) =>
-      each.kind === SecretKind.KindModel &&
-      each.provider === provider &&
-      (each.uses ?? []).some((use) => use.bot === bot),
-  );
+  const key = modelKey(engine?.id, secrets, bot);
   if (!key || ids.length === 0) return { ids, named: false };
   const allowed = key.allowedModels ?? [];
   return { ids: ids.filter((id) => allowed.includes(id)), named: true };

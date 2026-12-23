@@ -18,8 +18,9 @@ type switching struct {
 
 type inUse struct {
 	Account string `json:"account"`
-	// Left are the accounts whose login was refused as the person chose Account: they had the Bots that
-	// wait for a sign-in there leave them. One that is signed in to is none of them any more.
+	// Left are the accounts the person had the Bots leave as they chose Account: none waits for a sign-in
+	// there, whether its login was refused by then or is refused only as a Bot ends its task on it. One
+	// that is signed in to, or that a Bot came back to at a usage limit, is none of them any more.
 	Left []string `json:"left,omitempty"`
 }
 
@@ -97,8 +98,9 @@ func (s *Store) InUse(harness string) (string, error) {
 	return s.inUseLocked(harness, list).Account, nil
 }
 
-// Use has the harness's Bots run on the account. The Bots that wait for a sign-in to one of refused go too.
-func (s *Store) Use(harness, id string, refused []string) error {
+// Use has the harness's Bots run on the account and leave each other one, those that wait for a sign-in there
+// too.
+func (s *Store) Use(harness, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	list, err := s.listLocked(harness)
@@ -115,8 +117,14 @@ func (s *Store) Use(harness, id string, refused []string) error {
 	if list[i].Kind != KindSubscription {
 		return fmt.Errorf("%w: a bot runs on a paid key where its own list allows it alone", ErrInvalid)
 	}
+	var left []string
+	for _, a := range list {
+		if a.ID != id {
+			left = append(left, a.ID)
+		}
+	}
 	c := s.switchingLocked()
-	c.InUse[harness] = inUse{Account: id, Left: slices.Sorted(slices.Values(refused))}
+	c.InUse[harness] = inUse{Account: id, Left: left}
 
 	return s.keepSwitching(c)
 }
@@ -140,8 +148,7 @@ func (s *Store) SetAuto(on bool) error {
 	return s.keepSwitching(c)
 }
 
-// unleaveLocked notes a sign-in to the account: a refusal of its login after it holds the Bots there
-// anew. s.mu is held.
+// unleaveLocked has the account be none the Bots left. s.mu is held.
 func (s *Store) unleaveLocked(harness, id string) error {
 	c := s.switchingLocked()
 	use := c.InUse[harness]
@@ -153,6 +160,20 @@ func (s *Store) unleaveLocked(harness, id string) error {
 	c.InUse[harness] = use
 
 	return s.keepSwitching(c)
+}
+
+// Back notes that a Bot with the list wanted runs on the account though the person had the Bots leave it, as
+// at a usage limit of the one in use: a refusal of its login after it holds the Bots there anew. A Bot whose
+// own list keeps it from the account in use left none.
+func (s *Store) Back(harness, id string, wanted []string) error {
+	follows, err := s.Follows(harness, wanted)
+	if err != nil || !follows {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.unleaveLocked(harness, id)
 }
 
 // Reach are the accounts a Bot may have come to: those of its own list, or all where that is empty, but for

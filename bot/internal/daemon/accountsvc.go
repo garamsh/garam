@@ -527,33 +527,21 @@ func (s *service) SetAccountOrder(harness string, ids []string) error {
 }
 
 // UseAccount has the harness's Bots run on the account (ACCT-10). The Bots that wait for a sign-in, or for
-// the engine to say whose a login is, go too: the person said where they are to go on.
+// the engine to say whose a login is, go too, and so does one whose login is refused as it ends its task: the
+// person said where they are to go on.
 func (s *service) UseAccount(harness, id string) error {
 	store, err := s.accountsOf(harness)
 	if err != nil {
 		return err
 	}
-	list, err := store.List(harness)
-	if err != nil {
-		return accountError(err)
-	}
+	// At once, so that no Bot is let run on the account it is to leave in between.
 	s.mu.Lock()
-	guard := s.guard
-	s.mu.Unlock()
-	var left []string
-	if guard != nil {
-		refused := guard.Refused(harness)
-		for _, a := range list {
-			if _, ok := refused[a.ID]; a.ID != id && (ok || guard.Doubted(harness, a.ID)) {
-				left = append(left, a.ID)
-			}
-		}
-	}
-	if err := store.Use(harness, id, left); err != nil {
+	defer s.mu.Unlock()
+	if err := store.Use(harness, id); err != nil {
 		return accountError(err)
 	}
 	s.log.Info("the person chose the account that Bots run on", "harness", harness, "account", id)
-	s.afterAccountChange(harness)
+	s.afterAccountChangeLocked(harness)
 
 	return nil
 }
@@ -624,6 +612,10 @@ func (s *service) RemoveAccount(harness, id string) error {
 func (s *service) afterAccountChange(harness string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.afterAccountChangeLocked(harness)
+}
+
+func (s *service) afterAccountChangeLocked(harness string) {
 	s.changed(v1alpha1.ChangeLogin, harness)
 	s.moveBotsLocked(harness)
 }

@@ -438,6 +438,12 @@ export interface LoginAnswer {
     "login"?: place$0.Login | null;
 
     /**
+     * WaitingNamed says the daemon names each Bot that waits for a
+     * sign-in with its account, set by LoginService.Login.
+     */
+    "waitingNamed"?: boolean;
+
+    /**
      * Detail is the core's error, where State is not read.
      */
     "detail": string;

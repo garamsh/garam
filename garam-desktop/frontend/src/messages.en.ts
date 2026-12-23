@@ -68,6 +68,9 @@ export const en = {
   "aiAccounts.wrongCode": "That code did not work",
   "aiAccounts.signInFailed": "Could not sign in",
   "aiAccounts.needed": "{engine} needs a sign-in",
+  "aiAccounts.old": "Claude Code needs an update",
+  "aiAccounts.oldHow":
+    "Run claude update in a terminal, and the bot goes on with its answer.",
   "aiAccounts.settingsNeeded": "Settings, sign-in needed",
   "aiAccounts.add": "Add an account",
   "aiAccounts.ofPc": "This PC's login",
@@ -78,6 +81,8 @@ export const en = {
   "aiAccounts.use": "Switch",
   "aiAccounts.ofBot": "AI account",
   "aiAccounts.kept": "This bot stays on this account",
+  "aiAccounts.keptSeveral": "This bot stays on the accounts set for it",
+  "aiAccounts.keptGone": "The account set for this bot was removed",
   "aiAccounts.follow": "Follow the account in use",
   "aiAccounts.following": "Changing",
   "aiAccounts.more": "More for {account}",

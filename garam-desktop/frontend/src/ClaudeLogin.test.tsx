@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { ClaudeLogin } from "./ClaudeLogin";
@@ -79,7 +73,7 @@ test("signs the bots in with the code the person pastes, and forgets it", async 
       read({ session: session({ url: URL, expiresAt: AT, takesCode: true }) }),
     answerLogin,
   });
-  render(<ClaudeLogin core={core} waiting={false} />);
+  render(<ClaudeLogin core={core} always />);
 
   fireEvent.click(
     await screen.findByRole("button", { name: "Sign in to Claude" }),
@@ -115,7 +109,7 @@ test.each([
         }),
       }),
   });
-  render(<ClaudeLogin core={core} waiting={false} />);
+  render(<ClaudeLogin core={core} always />);
 
   fireEvent.change(await screen.findByLabelText("Code from Claude"), {
     target: { value: "wrong" },
@@ -138,7 +132,7 @@ test("cancels a sign-in that waits for its code", async () => {
       read({ session: session({ url: URL, takesCode: true }) }),
     cancelLogin,
   });
-  render(<ClaudeLogin core={core} waiting={false} />);
+  render(<ClaudeLogin core={core} always />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
 
@@ -150,7 +144,7 @@ test("tells the person to finish in the browser when the session takes no code",
   const core = coreOf({
     login: async () => read({ session: session({ url: URL }) }),
   });
-  render(<ClaudeLogin core={core} waiting={false} />);
+  render(<ClaudeLogin core={core} always />);
 
   expect(
     await screen.findByText("Finish the sign-in in the browser"),
@@ -169,7 +163,7 @@ test("the sign-in that takes no code is in Korean", async () => {
   });
   render(
     <LanguageProvider core={core}>
-      <ClaudeLogin core={core} waiting={false} />
+      <ClaudeLogin core={core} always />
     </LanguageProvider>,
   );
 
@@ -179,22 +173,14 @@ test("the sign-in that takes no code is in Korean", async () => {
   expect(screen.queryByLabelText("Claude에서 받은 코드")).toBeNull();
 });
 
-test("shows nothing where the bots are signed in and none waits", async () => {
-  const login = vi.fn(stubLogin.login);
-  render(<ClaudeLogin core={coreOf({ login })} waiting={false} />);
-
-  await waitFor(() => expect(login).toHaveBeenCalled());
-  expect(screen.queryByRole("region")).toBeNull();
-});
-
 test.each([
   [LoginState.LoginDaemonOlder, "too old to sign bots in"],
   [LoginState.LoginNone, "sign in under AI accounts in Settings"],
 ] as const)(
-  "says why a waiting bot cannot be signed in where the daemon answers %s",
+  "says why no bot can be signed in where the daemon answers %s",
   async (state, why) => {
     const core = coreOf({ login: async () => ({ state, detail: "x" }) });
-    render(<ClaudeLogin core={core} waiting />);
+    render(<ClaudeLogin core={core} always />);
 
     expect(await screen.findByText(new RegExp(why))).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -212,7 +198,7 @@ test("says plainly that the sign-in could not be checked", async () => {
         message: "the daemon does not read the login",
       }),
   });
-  render(<ClaudeLogin core={core} waiting />);
+  render(<ClaudeLogin core={core} always />);
 
   expect(await screen.findByText("Couldn’t check the sign-in.")).toBeTruthy();
   expect(screen.queryByText(/does not read the login/)).toBeNull();
@@ -232,7 +218,7 @@ test("words a service that is off, and reads again once it runs", async () => {
   const core = coreOf({ login });
   const { rerender } = render(
     <PlaceStateContext.Provider value={ListingState.ListingDown}>
-      <ClaudeLogin core={core} waiting />
+      <ClaudeLogin core={core} always />
     </PlaceStateContext.Provider>,
   );
 
@@ -244,7 +230,7 @@ test("words a service that is off, and reads again once it runs", async () => {
   login.mockImplementation(async () => read({ state: "loggedIn" }));
   rerender(
     <PlaceStateContext.Provider value={ListingState.ListingRead}>
-      <ClaudeLogin core={core} waiting />
+      <ClaudeLogin core={core} always />
     </PlaceStateContext.Provider>,
   );
 
@@ -257,7 +243,7 @@ test("says Claude Code is not installed and offers no sign-in that would fail", 
     openLink,
     login: async () => read({ state: "notInstalled" }),
   });
-  render(<ClaudeLogin core={core} waiting />);
+  render(<ClaudeLogin core={core} always />);
 
   await screen.findByText("Claude Code isn’t installed on this PC.");
   expect(

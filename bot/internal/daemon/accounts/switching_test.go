@@ -34,7 +34,7 @@ func chosen(t *testing.T, s *Store, wanted ...string) string {
 
 func TestUse_MovesTheBotsWhoseListIsEmptyOrNamesTheAccount(t *testing.T) {
 	s, _, b, c := threeAccounts(t)
-	require.NoError(t, s.Use(claude, c, nil))
+	require.NoError(t, s.Use(claude, c))
 	assert.Equal(t, c, chosen(t, s))
 	assert.Equal(t, c, chosen(t, s, b, c), "whatever the order of its list")
 	assert.Equal(t, b, chosen(t, s, b, DefaultID), "the person left the account out of its list")
@@ -55,15 +55,15 @@ func TestUse_MovesTheBotsWhoseListIsEmptyOrNamesTheAccount(t *testing.T) {
 func TestUse_RefusesAnAccountNoBotCanRunOn(t *testing.T) {
 	s, _, b, _ := threeAccounts(t)
 	require.NoError(t, s.Expire(claude, b))
-	require.ErrorIs(t, s.Use(claude, b, nil), ErrInvalid)
-	require.ErrorIs(t, s.Use(claude, "nope", nil), ErrNotFound)
+	require.ErrorIs(t, s.Use(claude, b), ErrInvalid)
+	require.ErrorIs(t, s.Use(claude, "nope"), ErrNotFound)
 	assert.Equal(t, DefaultID, chosen(t, s))
 }
 
 func TestChoose_GoesOnInsideABotsOwnListAloneAndComesBackWhenTheLimitEnds(t *testing.T) {
 	s, now, b, c := threeAccounts(t)
 	require.NoError(t, s.SetAuto(true))
-	require.NoError(t, s.Use(claude, b, nil))
+	require.NoError(t, s.Use(claude, b))
 	require.NoError(t, s.Rest(claude, b, t0.Add(time.Hour)))
 	assert.Equal(t, DefaultID, chosen(t, s))
 	assert.Equal(t, c, chosen(t, s, b, c))

@@ -91,7 +91,7 @@ func TestLinkHostSandbox_BringsAPlaceOfBeforeToLoginFolders(t *testing.T) {
 	}
 	spec := workspace.Spec{Resources: workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}, Labels: map[string]string{"bot.garam.sh/bot-name": "ada"}}
 	earlier, closeEarlier := open(cfg)
-	assert.Nil(t, earlier.Logins, "as a shared place that names no owner")
+	assert.Nil(t, earlier.Logins)
 	_, _, err = earlier.Isolated.Create(t.Context(), "gi-ada", spec)
 	require.NoError(t, err)
 	require.NoError(t, closeEarlier())
@@ -101,6 +101,7 @@ func TestLinkHostSandbox_BringsAPlaceOfBeforeToLoginFolders(t *testing.T) {
 	for range 2 {
 		linked, closeAll := open(cfg)
 		require.NotNil(t, linked.Logins)
+		assert.False(t, linked.Loginless)
 		for name, of := range map[workspace.Name]string{"gi-ada": "ada", "gb-kai": "kai"} {
 			require.Eventually(t, func() bool {
 				return linked.Logins.Ready(name, of, hostworkspace.ClaudeHarness, "0a1b") == ""
@@ -156,9 +157,8 @@ func TestLinkHostSandbox_BringsAPlaceOfBeforeToLoginFolders(t *testing.T) {
 }
 
 // TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine has a workspace of each engine run in the real
-// sandbox on the person's own folder, as every daemon before the login folders ran it, and the same
-// installation opened again: with no login folders each finds what it had, and with them none of it but
-// its own files, but for opencode on the person's login.
+// sandbox, and the same installation opened again: with and without login folders each finds its own files
+// and none of the person's, but for opencode on the person's login.
 func TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine(t *testing.T) {
 	folders := map[string]struct{ dir, login, conversation string }{
 		hostworkspace.ClaudeHarness: {".claude", ".credentials.json", "projects/-workspace/s.jsonl"},
@@ -180,7 +180,7 @@ func TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine(t *testing.T) {
 				t.Setenv(variable, "")
 			}
 			for _, f := range folders {
-				writeTree(t, filepath.Join(home, f.dir), map[string]string{f.login: "own"})
+				writeTree(t, filepath.Join(home, f.dir), map[string]string{f.login: "own\n", f.conversation: "said\n"})
 			}
 			cfg.options.StateDir, cfg.userLoginDir = state, filepath.Join(home, ".claude")
 			cfg.sandbox.runtimeDir, cfg.sandbox.readOnly = filepath.Join(root, "run"), []string{filepath.Dir(adapter)}
@@ -215,7 +215,7 @@ func TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine(t *testing.T) {
 				}, 30*time.Second, 20*time.Millisecond, id)
 				f := folders[harness]
 				res, err := provider.Exec(t.Context(), id, workspace.ExecRequest{
-					Command: []string{"sh", "-c", `cd "$HOME/$1" && ` + script, "sh", f.dir, f.login, f.conversation}, Timeout: 30 * time.Second,
+					Command: []string{"sh", "-c", `mkdir -p "$HOME/$1" && cd "$HOME/$1" && ` + script, "sh", f.dir, f.login, f.conversation}, Timeout: 30 * time.Second,
 				})
 				require.NoError(t, err)
 				return string(res.Stdout) + string(res.Stderr)
@@ -236,14 +236,9 @@ func TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine(t *testing.T) {
 			for harness := range folders {
 				create(before.Provider, workspace.Name("gb-"+harness), harness, "")
 			}
-			assert.Equal(t, each("own"), said(before.Provider, `cat "$2" && echo renewed > "$2" && mkdir -p "$(dirname "$3")" && echo said > "$3" && echo work > /workspace/work`))
+			assert.Equal(t, each("none\nnone\nnone\n"), said(before.Provider, look+`; echo work > /workspace/work`))
 			require.NoError(t, closeBefore())
 			kept := tree(t, home)
-			for _, f := range folders {
-				assert.Equal(t, "renewed\n", kept[filepath.Join(f.dir, f.login)])
-				assert.Equal(t, "said\n", kept[filepath.Join(f.dir, f.conversation)])
-			}
-
 			if on {
 				cfg.loginsDir = filepath.Join(state, "logins")
 			}
@@ -255,10 +250,10 @@ func TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine(t *testing.T) {
 				}
 				assert.Equal(t, each("none\nnone\nwork\n"), said(after.Provider, look))
 				create(after.Provider, "gb-own", "opencode", hostworkspace.DefaultAccount)
-				assert.Equal(t, "renewed\nsaid\nnone\n", answers(after.Provider, "gb-own", "opencode", look),
+				assert.Equal(t, "own\nsaid\nnone\n", answers(after.Provider, "gb-own", "opencode", look),
 					"opencode has no login folder: on the person's login it has their folder")
 			} else {
-				assert.Equal(t, each("renewed\nsaid\nwork\n"), said(after.Provider, look))
+				assert.Equal(t, each("none\nnone\nwork\n"), said(after.Provider, look))
 				made, err := os.ReadDir(state)
 				require.NoError(t, err)
 				require.Len(t, made, 1, "nothing is made beside what the place kept")
@@ -267,7 +262,7 @@ func TestLinkHostSandbox_MountsWhatThePlaceKeepsOfEachEngine(t *testing.T) {
 				assert.Nil(t, after.Guard)
 			}
 			require.NoError(t, closeAfter())
-			assert.Equal(t, kept, tree(t, home), "the person's folders are as the Bots left them")
+			assert.Equal(t, kept, tree(t, home), "the person's folders are as they were")
 		})
 	}
 }

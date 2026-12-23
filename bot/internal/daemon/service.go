@@ -18,7 +18,6 @@ import (
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // tickInterval is how often Run re-reads the directories and ages what ages: it bounds how long a
@@ -203,6 +202,9 @@ type Service interface {
 	// SetLoginFolders has the place's Bots run on the login folders of the provider p under its guard,
 	// and serves the sign-ins to them.
 	SetLoginFolders(p *WorkspaceProvider)
+	// SetLoginless has the messages of the Bots whose workspace is the provider p's say why they wait,
+	// where p has no login for them (WorkspaceProvider.Loginless).
+	SetLoginless(p *WorkspaceProvider)
 	// SetProvider records a workspace provider the daemon links, and whether it answers (PLACE-1).
 	SetProvider(provider v1alpha1.Provider)
 	// SetHost records the host child's state and, while one runs, its instance (PLACE-1).
@@ -269,19 +271,18 @@ type service struct {
 	// ranOn is the account of the Bot's task in hand, by Bot: the one the Bot used when the task
 	// started, which a failure of that task is charged to (bot ADR 0070).
 	ranOn map[string]taskAccount
-	// signIns is how many sign-ins an account's own folder was given, by harness/account; the guard counts
-	// those of a login folder.
-	signIns map[string]int
 	// held are the Bots that were refused an account when their workspaces were last asked for.
 	held map[string]bool
 	// switchers are the providers whose running workspaces move to the next account.
 	switchers []AccountSwitcher
 	// moves brought the place to its login folders, and modelKeys is the folder of the egress gateway
-	// that lists the Bots' model keys. They are set with guard.
+	// that lists the Bots' model keys. They are set with guard, or modelKeys with loginless.
 	moves     *LoginMoves
 	modelKeys string
-	// loginProvider is the provider whose workspaces run on the login folders.
+	// loginProvider is the provider whose workspaces run on the login folders, or whose have no login
+	// where loginless is set (SetLoginless).
 	loginProvider string
+	loginless     bool
 	// guard is set where the place's Bots run on login folders (SetLoginFolders).
 	guard *LoginGuard
 	// signer signs Claude Code in inside a Bot's workspace, nil where the daemon links no provider
@@ -346,7 +347,6 @@ func NewService(opts Options) (Service, error) {
 		environments:  map[string]map[string]map[string]string{},
 		using:         map[string]string{},
 		ranOn:         map[string]taskAccount{},
-		signIns:       map[string]int{},
 		held:          map[string]bool{},
 		workspaces:    map[string]v1alpha1.Workspace{},
 		botUIDs:       map[string]string{},
@@ -380,15 +380,8 @@ func (s *service) start() error {
 		State: v1alpha1.HostStopped, Since: s.opts.Now().UTC().Truncate(time.Second),
 		Message: "the host child has not started",
 	}
-	// The place keeps Claude's sign-in sessions alone, where it runs Claude Code's own login; the
-	// daemon reads no login, so its state stays unknown, and no session runs at a start (LOGIN-9).
+	// SetLoginFolders adds those of the engines with login folders. No session runs at a start (LOGIN-9).
 	s.logins = map[string]*login{}
-	if s.opts.ClaudeSigner != nil {
-		s.logins[hostworkspace.ClaudeHarness] = &login{Login: v1alpha1.Login{
-			Harness: hostworkspace.ClaudeHarness, State: v1alpha1.LoginUnknown,
-			Message: claudeLoginMessage,
-		}}
-	}
 	kept, err := s.load()
 	if err != nil {
 		return err

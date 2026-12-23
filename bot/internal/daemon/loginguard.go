@@ -214,7 +214,8 @@ type unfitEngine struct {
 type missedAnswers struct{ since, last time.Time }
 
 type loginCheck struct {
-	done chan struct{}
+	began time.Time
+	done  chan struct{}
 	// of is the login the answer is of, and why is why no Bot runs on it, empty where one may. Both are
 	// set once done is closed.
 	of    *guardedLogin
@@ -320,9 +321,12 @@ func (g *LoginGuard) Slow(harness, account string) bool {
 	key := harness + "/" + account
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	missed, ok := g.unanswered[key]
+	since := g.unanswered[key].since
+	if c := g.checks[key]; since.IsZero() && c != nil && c.again.IsZero() {
+		since = c.began
+	}
 
-	return g.doubted[key] || ok && g.opts.Now().Sub(missed.since) >= guardSlow
+	return g.doubted[key] || !since.IsZero() && g.opts.Now().Sub(since) >= guardSlow
 }
 
 // Refused are the harness's accounts whose login was refused and that need a sign-in, each with the Bots
@@ -542,7 +546,7 @@ func (g *LoginGuard) ask(harness, account string) *loginCheck {
 	defer g.mu.Unlock()
 	c := g.checks[key]
 	if c == nil || !c.again.IsZero() && !g.opts.Now().Before(c.again) {
-		c = &loginCheck{done: make(chan struct{})}
+		c = &loginCheck{began: g.opts.Now(), done: make(chan struct{})}
 		g.checks[key] = c
 		g.work.Go(func() {
 			ctx, cancel := context.WithTimeout(g.ctx, guardTimeout)
@@ -662,8 +666,8 @@ func (g *LoginGuard) answered(harness, account string, c *loginCheck, of *guarde
 	now := g.opts.Now()
 	c.again = now.Add(g.retry)
 	missed, ok := g.unanswered[key]
-	if !ok || now.Sub(missed.last) > guardGap {
-		missed.since = now
+	if !ok || c.began.Sub(missed.last) > guardGap {
+		missed.since = c.began
 	}
 	missed.last = now
 	g.unanswered[key] = missed

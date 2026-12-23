@@ -18,6 +18,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -95,6 +97,8 @@ func TestRunDaemon_FillsInThePersonsOwnServiceBeforeItServes(t *testing.T) {
 	get := serve(t, func(cfg *daemonConfig) { cfg.sandbox.off = true })
 	status, _ := get("/logins")
 	assert.Equal(t, http.StatusOK, status, "the daemon's own account is the logins' owner")
+	status, _ = get("/accounts/" + hostworkspace.ClaudeHarness)
+	assert.Equal(t, http.StatusNotFound, status, "no Bot runs on a login where there is no host sandbox")
 }
 
 // TestRunDaemon_KeepsThePersonsOwnServicesLoginsInLoginFolders holds that runDaemon turns the login
@@ -115,6 +119,27 @@ func TestRunDaemon_KeepsThePersonsOwnServicesLoginsInLoginFolders(t *testing.T) 
 		// The computer the test runs on may have no Claude Code, or one that is too old.
 		return slices.Contains([]string{v1alpha1.LoginMissing, v1alpha1.LoginNotInstalled, v1alpha1.LoginUnsupported}, login.State)
 	}, 30*time.Second, 10*time.Millisecond, "the login in ~/.claude is none of the place's")
+}
+
+// TestRunDaemon_SaysWhyABotWaitsWhereItKeepsNoLogin holds that runDaemon tells the service of a sandbox
+// that has no login: a daemon that shares its socket and names no folder of before keeps none.
+func TestRunDaemon_SaysWhyABotWaitsWhereItKeepsNoLogin(t *testing.T) {
+	adapter := anAdapter(t)
+	needsHostSandbox(t, sandboxed(v1alpha1.PlacePC, adapter))
+	call := serveCalls(t, func(cfg *daemonConfig) {
+		cfg.sandbox.entrypoint, cfg.sandbox.acpEntrypoint = adapter, adapter
+		cfg.socketGroup = os.Getgid()
+	})
+	status, body := call(http.MethodPut, "/objects/Bot/ada", `{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"ada"},`+
+		`"spec":{"persona":{"role":"Helper"},"agent":{"harness":"claude-code"},`+
+		`"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`)
+	require.Less(t, status, http.StatusBadRequest, body)
+	status, body = call(http.MethodPut, "/objects/Bot/ada/messages/m", `{"content":"hello"}`)
+	require.Less(t, status, http.StatusBadRequest, body)
+	_, body = call(http.MethodGet, "/objects/Bot/ada/messages/m", "")
+	var m v1alpha1.Message
+	require.NoError(t, json.Unmarshal([]byte(body), &m), body)
+	assert.Equal(t, v1alpha1.ReasonModelKeysUnlisted, m.Reason, "no desktop has listed a key yet")
 }
 
 // TestRunDaemon_KeepsLoginFoldersAsTheInstalledUnitStartsIt runs the daemon with the flags of the package's
@@ -157,4 +182,31 @@ func TestRunDaemon_KeepsLoginFoldersAsTheInstalledUnitStartsIt(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, body)
 	assert.Contains(t, body, `"id":"default"`)
 	assert.DirExists(t, filepath.Join(root, "state", "garam-bot", "accounts"))
+}
+
+// renewing is a workspace provider an engine of which renews its login until done is closed.
+type renewing struct {
+	workspace.Provider
+	done chan struct{}
+}
+
+func (r renewing) Renewed(ctx context.Context) {
+	select {
+	case <-r.done:
+	case <-ctx.Done():
+	}
+}
+
+func TestAfterRenewals_RunsOnUntilNoEngineRenewsItsLogin(t *testing.T) {
+	provider, isolated := renewing{done: make(chan struct{})}, renewing{done: make(chan struct{})}
+	signalled, signal := context.WithCancel(t.Context())
+	ctx, renewed := afterRenewals(signalled, []daemon.WorkspaceProvider{{Provider: provider, Isolated: isolated}, {}}, slog.New(slog.DiscardHandler))
+	signal()
+	ends := func() bool { return ctx.Err() != nil }
+	require.Never(t, ends, 50*time.Millisecond, 5*time.Millisecond)
+	close(provider.done)
+	require.Never(t, ends, 50*time.Millisecond, 5*time.Millisecond, "the workspaces with no network of the place's are asked too")
+	close(isolated.done)
+	require.Eventually(t, ends, 5*time.Second, time.Millisecond)
+	renewed()
 }

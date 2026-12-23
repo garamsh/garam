@@ -228,34 +228,47 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 // loginAccount is the engine account the Bot's workspace runs on (bot ADR 0070), empty for none. A Bot
 // whose accounts all rest or were refused waits, and has no workspace until one resumes. Where the
 // workspaces run on login folders a Bot on a model key has none, and one of an engine that keeps its
-// login among its conversations has the person's own (bot ADR 0109).
+// login among its conversations has the person's own (bot ADR 0109). Where they have no login at all a
+// Bot on no model key waits, so that none of its messages is lost to a run that cannot reach a model.
+//
+// A provider that has neither, such as the container one, is given no account: a Bot there signs in inside
+// its workspace (LOGIN-11), which the place's accounts say nothing of.
 func (s *accessServer) loginAccount(c caller, t target) (string, error) {
-	if t.provider.Logins != nil {
-		_, key, err := gatewayModel(c, t)
-		if err != nil {
-			var wait keyWait
-			if errors.As(err, &wait) {
-				return "", waiting(wait.Error())
-			}
-			s.log.Warn("a Bot's model keys could not be read", "bot", c.name, "error", err)
-			return "", waiting("the bot's model keys cannot be read")
+	if t.provider.Logins == nil && !t.provider.Loginless {
+		c.place.LeaveEngineAccount(c.name)
+		return "", nil
+	}
+	_, key, err := gatewayModel(c, t)
+	if err != nil {
+		var wait keyWait
+		if errors.As(err, &wait) {
+			return "", waiting(wait.Error())
 		}
-		if key {
-			c.place.LeaveEngineAccount(c.name)
-			return "", nil
-		}
-		if c.bot.APIKey {
-			// It declares a key, so it is given no login in its place.
-			c.place.LeaveEngineAccount(c.name)
-			return "", waiting("the place holds no model key for the bot, which declares that it runs on one")
-		}
-		if t.provider.Logins.OwnLogin(c.bot.Harness) {
-			return hostworkspace.DefaultAccount, nil
-		}
-		if t.provider.Logins.LacksLogin(c.bot.Harness) && needsLogin(c.bot.Harness, c.bot.Model) {
-			c.place.LeaveEngineAccount(c.name)
+		s.log.Warn("a Bot's model keys could not be read", "bot", c.name, "error", err)
+		return "", waiting("the bot's model keys cannot be read")
+	}
+	if key {
+		c.place.LeaveEngineAccount(c.name)
+		return "", nil
+	}
+	if c.bot.APIKey {
+		// It declares a key, so it is given no login in its place.
+		c.place.LeaveEngineAccount(c.name)
+		return "", waiting("the place holds no model key for the bot, which declares that it runs on one")
+	}
+	if t.provider.Loginless {
+		c.place.LeaveEngineAccount(c.name)
+		if needsLogin(c.bot.Harness, c.bot.Model) {
 			return "", waiting(noLogin)
 		}
+		return "", nil
+	}
+	if t.provider.Logins.OwnLogin(c.bot.Harness) {
+		return hostworkspace.DefaultAccount, nil
+	}
+	if t.provider.Logins.LacksLogin(c.bot.Harness) && needsLogin(c.bot.Harness, c.bot.Model) {
+		c.place.LeaveEngineAccount(c.name)
+		return "", waiting(noLogin)
 	}
 	account, err := c.place.EngineAccount(c.name)
 	if errors.Is(err, ErrAuthExhausted) {

@@ -20,6 +20,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/agenthome"
 	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/harnessproxy"
+	"github.com/garamsh/garam/bot/internal/loginrenewal"
 )
 
 // Harness is the name Info answers: what a Bot's spec.agent.harness names.
@@ -258,7 +259,9 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 	if instructions != "" {
 		args = append(args, "--append-system-prompt", instructions)
 	}
-	cmd := exec.CommandContext(ctx, s.cfg.Command, args...)
+	runs, release := loginrenewal.After(ctx)
+	defer release()
+	cmd := exec.CommandContext(runs, s.cfg.Command, args...)
 	cmd.Dir = dir
 	cmd.Env = s.harnessEnv(task.Environment)
 	cmd.Stdin = strings.NewReader(prompt(task))

@@ -11,7 +11,6 @@ import (
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
-	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // reasonAuthExhausted is the reason of a Bot whose engine has no account it can use now: each one
@@ -84,7 +83,6 @@ func (s *service) EngineAccount(name string) (EngineAccount, error) {
 }
 
 func (s *service) engineAccount(name string) (EngineAccount, error) {
-	renewed := s.renewedAccounts(name)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	bot, ok := s.botLocked(name)
@@ -94,20 +92,9 @@ func (s *service) engineAccount(name string) (EngineAccount, error) {
 	if !s.accountEngine(bot.Spec.Agent.Harness) {
 		return EngineAccount{}, nil
 	}
-	if s.guard != nil && s.worksElsewhere(s.providerLocked(bot)) {
-		// It signs in inside its workspace (LOGIN-11), which the login folders' accounts say nothing of.
-		delete(s.using, name)
-		delete(s.held, name)
-		return EngineAccount{}, nil
-	}
 	choice, err := s.accountChoiceLocked(bot)
 	if err != nil {
 		return EngineAccount{}, err
-	}
-	if choice.ID == "" && choice.ResumesAt == nil && len(renewed) > 0 {
-		// Every account was refused: one Claude Code reports signed in is tried again, since the
-		// person may have signed it in without this daemon. A task that succeeds on it lifts the mark.
-		choice.ID = renewed[0]
 	}
 	s.heldLocked(name, choice.ID == "")
 	if choice.ID == "" {
@@ -128,58 +115,6 @@ func (s *service) LeaveEngineAccount(name string) {
 	defer s.mu.Unlock()
 	delete(s.using, name)
 	delete(s.held, name)
-}
-
-// renewedAccounts is the expired accounts of the Bot's engine that Claude Code reports signed in, in
-// the order the Bot would choose them. It asks only where the Bot has no other account to run on.
-func (s *service) renewedAccounts(name string) []string {
-	s.mu.Lock()
-	decl, ok := s.botLocked(name)
-	exhausted := false
-	var wanted []string
-	if ok && s.accountEngine(decl.Spec.Agent.Harness) {
-		choice, err := s.accountChoiceLocked(decl)
-		exhausted = err == nil && choice.ID == "" && choice.ResumesAt == nil
-		wanted = slices.Clone(decl.Spec.Agent.Accounts)
-	}
-	s.mu.Unlock()
-	if !exhausted {
-		return nil
-	}
-	list, answers := s.claudeStatus()
-	var ids []string
-	for _, a := range list {
-		if a.State == accounts.StateExpired && answers[a.ID] == v1alpha1.LoginLoggedIn &&
-			(len(wanted) == 0 || slices.Contains(wanted, a.ID)) {
-			ids = append(ids, a.ID)
-		}
-	}
-	slices.SortStableFunc(ids, func(a, b string) int { return slices.Index(wanted, a) - slices.Index(wanted, b) })
-
-	return ids
-}
-
-// accountSucceededLocked notes that the Bot's task ran on its account: the login works, so an account
-// marked expired is ready. s.mu is held.
-func (s *service) accountSucceededLocked(decl *declaration.Bot, name, task string) {
-	harness := decl.Spec.Agent.Harness
-	ran, ok := s.ranOn[name]
-	// The login of a login folder a provider refused is the person's to renew (bot ADR 0109).
-	if !ok || ran.task != task || !s.accountEngine(harness) || s.opts.Accounts.LoginFolders() {
-		return
-	}
-	list, err := s.opts.Accounts.List(harness)
-	if err != nil || !slices.ContainsFunc(list, func(a accounts.Account) bool {
-		return a.ID == ran.account && a.State == accounts.StateExpired
-	}) {
-		return
-	}
-	if err := s.opts.Accounts.Renewed(harness, ran.account); err != nil {
-		s.log.Warn("an account whose login works again was not marked ready", "harness", harness, "account", ran.account, "error", err)
-		return
-	}
-	s.changed(v1alpha1.ChangeLogin, harness)
-	s.moveBotsLocked(harness)
 }
 
 // EngineAccount is the account a Bot's workspace runs its engine on.
@@ -254,15 +189,10 @@ type taskAccount struct {
 func (s *service) taskStartedLocked(name, task string) {
 	decl, held := s.botLocked(name)
 	if id, ok := s.using[name]; ok && held {
-		s.ranOn[name] = taskAccount{task: task, account: id, signIns: s.signInsToLocked(decl.Spec.Agent.Harness, id)}
+		s.ranOn[name] = taskAccount{task: task, account: id, signIns: s.guard.signInsTo(decl.Spec.Agent.Harness, id)}
 		return
 	}
 	delete(s.ranOn, name)
-}
-
-// signInsToLocked is how many sign-ins gave the account a login since the daemon started. s.mu is held.
-func (s *service) signInsToLocked(harness, account string) int {
-	return s.guard.signInsTo(harness, account) + s.signIns[harness+"/"+account]
 }
 
 // accountFailedLocked reads a failed task of a Bot that ran on an engine account, the account the task
@@ -363,11 +293,7 @@ func (s *service) accountFailureLocked(decl *declaration.Bot, name, task, messag
 		// What the provider answered is surer than the engine's words of it.
 		f.verdict = accounts.Verdict{Cause: accounts.CauseUsageLimit, ResumesAt: ran.refusedUntil}
 	}
-	f.renewed = ran.signIns != s.signInsToLocked(f.harness, ran.account)
-	if s.guard == nil && f.verdict.Cause == accounts.CauseNone {
-		// A sign-in ends no workspace here, so it is not what the task failed of.
-		f.renewed = false
-	}
+	f.renewed = ran.signIns != s.guard.signInsTo(f.harness, ran.account)
 
 	return f, true
 }
@@ -499,20 +425,10 @@ func (s *service) Accounts(harness string) ([]v1alpha1.Account, error) {
 	if err != nil {
 		return nil, accountError(err)
 	}
-	var signedIn map[string]string
-	if harness == hostworkspace.ClaudeHarness {
-		var asked []accounts.Account
-		if asked, signedIn = s.claudeStatus(); signedIn != nil {
-			s.setClaudeLogin(claudeState(asked, signedIn))
-		}
-	}
 	waiting := s.waitingBots(harness)
 	out := make([]v1alpha1.Account, 0, len(list))
 	for _, a := range list {
 		view := accountView(a)
-		if st := signedIn[a.ID]; st == v1alpha1.LoginMissing || st == v1alpha1.LoginNotInstalled {
-			view.State, view.RestUntil = v1alpha1.AccountMissing, nil
-		}
 		if a.State == accounts.StateExpired && s.neverSignedIn(harness, a.ID) {
 			view.State = v1alpha1.AccountMissing
 		}

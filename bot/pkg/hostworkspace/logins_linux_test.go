@@ -149,6 +149,39 @@ func TestLogins_AWorkspaceSeesItsOwnEngineFolderAndTheLoginItsLabelNamesAlone(t 
 	}
 }
 
+// TestSandbox_WithoutLoginFoldersShowsNothingOfThePersonsEngines holds that a place without login
+// folders gives a workspace none of the folders an earlier daemon ran its Bots on, though it names them
+// and the workspace's spec of then names an account.
+func TestSandbox_WithoutLoginFoldersShowsNothingOfThePersonsEngines(t *testing.T) {
+	requireSandbox(t)
+	// The host's own system paths are bound as they are, and may hold gigabytes: the owner's folders are
+	// not below them. Every other entry of the sandbox's root is read.
+	passed := strings.Join(append([]string{"/proc", "/sys"}, systemPaths...), " ")
+	for _, harness := range []string{ClaudeHarness, "codex", "opencode"} {
+		t.Run(harness, func(t *testing.T) {
+			o := anOwner(t)
+			opencode := filepath.Join(o.dir, ".local", "share", "opencode")
+			accounts := filepath.Join(shortDir(t), "claude-accounts")
+			writeFiles(t, opencode, map[string]string{"auth.json": ownersMark, "opencode.db": ownersMark})
+			writeFiles(t, accounts, map[string]string{"second/.credentials.json": ownersMark})
+			cfg := loginsConfig(t, o)
+			cfg.Logins, cfg.ClaudeAccounts = "", accounts
+			cfg.Engines["opencode"] = Engine{Entrypoint: cfg.Entrypoint, LoginDir: opencode}
+			p := newTestProvider(t, cfg)
+			for name, account := range map[v1alpha1.Name]string{"unnamed": "", "default": DefaultAccount, "second": "second"} {
+				running(t, p, name, engineSpec(harness, account))
+				code, out := run(t, p, name, "sh", "-c", "echo SEEN > /workspace/control; for entry in /* /.[!.]*; do case \" $1 \" in *\" $entry \"*) ;; *) grep -rhs -e "+ownersMark+" -e SEEN \"$entry\" ;; esac; done; ls "+o.dir+" "+accounts+"; true", "sh", passed)
+				require.Zero(t, code, out)
+				assert.Contains(t, out, "SEEN", "control: the workspace is read")
+				assert.NotContains(t, out, ownersMark, name)
+				assert.NotContains(t, out, "second", "the accounts' folder is not there")
+				code, _ = run(t, p, name, "sh", "-c", "test -e "+o.dir+" || test -e "+accounts+" || test -e "+homePath+"/"+Profiles[harness].Login)
+				assert.NotZero(t, code, "no folder of the person's engine is there")
+			}
+		})
+	}
+}
+
 func TestLogins_TheEngineRenewsTheLoginEveryWorkspaceOfTheAccountSees(t *testing.T) {
 	requireSandbox(t)
 	p := newTestProvider(t, loginsConfig(t, anOwner(t)))

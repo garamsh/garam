@@ -6,15 +6,14 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
-// Adopt takes over the further Claude accounts of dir, a folder of whole Claude Code folders as a store
-// WithClaude keeps them, into a store WithLogins: each one's label, state and place in the order. It
+// Adopt takes over the further Claude accounts of dir, where an earlier daemon kept a whole Claude Code
+// folder for each with what it knew of it beside them: each one's label, state and place in the order. It
 // changes nothing in dir. An account it took over before keeps what the store knows of it, one whose
 // sign-in never completed is left out, and one the person removed since stays removed. Each account
 // whose folder is in dir is Unmoved until Moved. A folder whose name is no login folder's gives its
@@ -30,14 +29,13 @@ func (s *Store) Adopt(dir string) error {
 		return err
 	}
 	const harness = hostworkspace.ClaudeHarness
-	before := &Store{claudeDir: dir, now: s.now}
 	renamed := map[string]string{}
 	for _, e := range entries {
 		name := e.Name()
 		if !e.IsDir() || name == DefaultID || strings.Contains(name, ".") {
 			continue
 		}
-		m := before.readMeta(harness, name)
+		m := metaIn(dir, name)
 		if m.Pending {
 			continue
 		}
@@ -50,7 +48,8 @@ func (s *Store) Adopt(dir string) error {
 			}
 			m.Folder = name
 			if m.Label == "" {
-				m.Label = name[:min(len(name), maxLabel)]
+				runes := []rune(name)
+				m.Label = string(runes[:min(len(runes), maxLabel)])
 			}
 			renamed[name] = id
 		}
@@ -64,7 +63,7 @@ func (s *Store) Adopt(dir string) error {
 			return err
 		}
 	}
-	order := before.readOrder(harness)
+	order := orderIn(dir)
 	if len(order) == 0 || s.readOrder(harness) != nil {
 		return nil
 	}
@@ -81,13 +80,13 @@ func (s *Store) Adopt(dir string) error {
 		return err
 	}
 
-	return os.WriteFile(filepath.Join(s.Dir(harness), "order"), raw, 0o600)
+	return os.WriteFile(s.orderPath(harness), raw, 0o600)
 }
 
 // adoptedAs is the id of the account whose earlier folder had a name that is no account's, empty where
 // there is none. s.mu is held.
 func (s *Store) adoptedAs(harness, folder string) string {
-	if !s.LoginFolders() || folder == "" {
+	if folder == "" {
 		return ""
 	}
 	ids, err := s.furtherIDs(harness)

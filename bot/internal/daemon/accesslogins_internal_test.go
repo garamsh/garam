@@ -207,9 +207,8 @@ func TestAccessServer_ABotWhoseHarnessTakesNoModelKeyWaitsForNoList(t *testing.T
 }
 
 func TestEngineAccount_ALoginFoldersRefusedAccountWaitsForASignIn(t *testing.T) {
-	s, _, _, _, _ := accountPlace(t)
-	s.opts.Accounts = accounts.Open(nil).WithLogins(t.TempDir(), t.TempDir())
-	s.opts.ClaudeSigner = &claudeSignerStub{}
+	s, store, _, _, second := accountPlace(t)
+	require.NoError(t, store.Remove(hostworkspace.ClaudeHarness, second))
 	require.NoError(t, s.opts.Accounts.Expire(hostworkspace.ClaudeHarness, "default"))
 	_, err := s.EngineAccount("mira")
 	require.ErrorIs(t, err, ErrAuthExhausted)
@@ -219,13 +218,52 @@ func TestEngineAccount_ALoginFoldersRefusedAccountWaitsForASignIn(t *testing.T) 
 	assert.Equal(t, "default", got.ID)
 }
 
+// A place without login folders has no login for a Bot whose workspace of before still has its HOME: the
+// Bot waits with its messages, rather than fail each on an engine that is not signed in, and goes on by
+// itself on a login or a model key.
+func TestAccessServer_ABotWithNoLoginAndNoModelKeyWaitsUntilThePlaceHasOne(t *testing.T) {
+	keys := []egresssocket.Model{{Provider: "anthropic", Secret: "s", Placeholder: "p"}, {Provider: "openai", Secret: "s", Placeholder: "p"}}
+	for harness, account := range map[string]string{"claude-code": "default", "codex": "default", "opencode": "default", "antigravity": ""} {
+		for _, auth := range []declaration.AgentAuth{"", declaration.AuthSubscription} {
+			t.Run(harness+" "+string(auth), func(t *testing.T) {
+				s, place, svc := loginsAccess(t, newMovePlace(t), nil)
+				provider := s.providers["container"]
+				putAdaRuns(t, svc, harness, "anthropic/x")
+				svc.mu.Lock()
+				ada, ok := svc.botLocked("ada")
+				require.True(t, ok)
+				ada.Spec.Agent.Auth = auth
+				svc.mu.Unlock()
+				key := newKey(t)
+				accountOf(t, s, place, key)
+				logins := provider.Logins
+				provider.Logins, provider.Loginless = nil, true
+
+				answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+				assert.Equal(t, http.StatusServiceUnavailable, answer.Code, "%s", answer.Body)
+				assert.Contains(t, answer.Body.String(), noLogin)
+
+				if auth == "" && harness != "antigravity" {
+					require.NoError(t, egresssocket.WriteModels(provider.EgressGateway, "ada", keys))
+					assert.Equal(t, http.StatusOK, send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main").Code, "on a model key")
+					require.NoError(t, egresssocket.WriteModels(provider.EgressGateway, "ada", nil))
+				}
+				provider.Logins, provider.Loginless = logins, false
+				got, _ := accountOf(t, s, place, key)
+				assert.Equal(t, account, got)
+			})
+		}
+	}
+}
+
 // opencode runs a model on the computer or a free one with no login and no key, so a Bot on one waits for
-// neither.
+// neither, whether the place has login folders or not.
 func TestAccessServer_OpencodeOnAModelThatNeedsNoLoginWaitsForNone(t *testing.T) {
 	for _, model := range []string{"ollama/x", "opencode/free", ""} {
 		for name, change := range map[string]func(p *WorkspaceProvider){
-			"with a folder of its own": func(*WorkspaceProvider) {},
-			"with none":                func(p *WorkspaceProvider) { delete(p.Logins.opts.Own, "opencode") },
+			"with login folders": func(*WorkspaceProvider) {},
+			"with login folders, on a PC with no folder of its own": func(p *WorkspaceProvider) { delete(p.Logins.opts.Own, "opencode") },
+			"with none": func(p *WorkspaceProvider) { p.Logins, p.Loginless = nil, true },
 		} {
 			t.Run(model+" "+name, func(t *testing.T) {
 				s, place, svc := loginsAccess(t, newMovePlace(t), nil)

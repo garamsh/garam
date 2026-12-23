@@ -72,6 +72,7 @@ export type Word =
   | "share.restrictedHere"
   | "share.org"
   | "share.narrowed"
+  | "share.narrowedAbove"
   | "share.orgDefault"
   | "share.inherited"
   | "share.orgDefaultWhere"

@@ -36,6 +36,9 @@ type CoworkPage struct {
 	// Role is what the person may do here: view, comment, edit or
 	// manage.
 	Role string `json:"role"`
+	// Shared is set on an organization's page that is shared with anybody
+	// but the person.
+	Shared bool `json:"shared,omitempty"`
 	// CommentsState is nil where nothing tells of the page's comments.
 	CommentsState *CommentsState `json:"commentsState,omitempty"`
 	// File is set on a file page.

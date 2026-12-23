@@ -67,6 +67,13 @@ export function Export(org: string, id: string, format: document$0.ExportFormat)
 }
 
 /**
+ * Managers answers who manages a page of the organization.
+ */
+export function Managers(org: string, id: string): $CancellablePromise<document$0.PageManagers | null> {
+    return $Call.ByID(468873784, org, id);
+}
+
+/**
  * Move moves or renames a node.
  */
 export function Move(org: string, id: string, move: document$0.NodeMove): $CancellablePromise<document$0.Node> {
@@ -157,10 +164,11 @@ export function SetRoomMembers(org: string, id: string, members: string[] | null
 }
 
 /**
- * SetShares sets who a page of the organization is shared with.
+ * SetShares sets who a page of the organization is shared with, and,
+ * where listedOnly is given, whether only those listed reach it.
  */
-export function SetShares(org: string, id: string, shares: document$0.ShareDraft[] | null): $CancellablePromise<document$0.PageSharing> {
-    return $Call.ByID(764802908, org, id, shares);
+export function SetShares(org: string, id: string, shares: document$0.ShareDraft[] | null, listedOnly: boolean | null): $CancellablePromise<document$0.PageSharing> {
+    return $Call.ByID(764802908, org, id, shares, listedOnly);
 }
 
 /**

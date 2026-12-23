@@ -140,7 +140,7 @@ export function ChatTranscript({
                     <div className="relative flex max-w-full min-w-0 justify-end">
                       <div
                         className={cn(
-                          "max-w-full min-w-0 rounded-composer bg-muted px-4.25 py-2.75 text-read wrap-anywhere",
+                          "max-w-full min-w-0 rounded-composer bg-muted px-4.25 py-2.75 text-read break-keep wrap-anywhere",
                           line.current && "ring-2 ring-ring",
                         )}
                       >
@@ -152,7 +152,7 @@ export function ChatTranscript({
                     <>
                       <div
                         className={cn(
-                          "w-full min-w-0 text-read wrap-anywhere",
+                          "w-full min-w-0 text-read break-keep wrap-anywhere",
                           line.current && "ring-2 ring-ring",
                         )}
                       >

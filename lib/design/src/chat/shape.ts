@@ -3,10 +3,13 @@
 // written.
 
 export const chatHead =
-  "flex h-18 shrink-0 items-center gap-3 border-b px-8 max-md:h-15 max-md:gap-1 max-md:pr-1.5 max-md:pl-0";
+  "flex h-18 shrink-0 items-center gap-3 border-b px-8 max-md:h-15 max-md:gap-2.5 max-md:pr-1.5 max-md:pl-0";
 
 // The face of whom the chat is with, in its head.
 export const CHAT_FACE = 38;
+
+// What holds that face, which a phone draws at 36px.
+export const chatFace = "flex shrink-0 max-md:[zoom:calc(36/38)]";
 
 export const chatColumn =
   "mx-auto flex w-full max-w-190 flex-col gap-5.5 pt-9 pb-2 max-md:pt-5";

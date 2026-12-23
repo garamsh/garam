@@ -701,12 +701,12 @@ leave the core as they are.
 ## Engine accounts
 
 `internal/place/` lists, orders, renames and removes the accounts of an
-engine over interface 12 (ACCT-1 to ACCT-4, ADR 0070), and `internal/app/`'s
-`EngineAccountService` binds them. Settings > AI accounts shows a card
-for each of `claude-code`, `codex` and `opencode` the place keeps
-accounts of, and a row for each account. A daemon older than release
-0.10.0, or a place that keeps no accounts of an engine, shows nothing
-for it. The screen does not rename an account.
+engine over interface 12 (ACCT-1 to ACCT-4, ADR 0070), and
+`internal/app/`'s `EngineAccountService` binds them. Settings > AI
+accounts shows a card for each of `claude-code`, `codex` and `opencode`
+the place keeps accounts of, and a row for each account. A daemon older
+than release 0.10.0, or a place that keeps no accounts of an engine,
+shows nothing for it. The screen does not rename an account.
 
 The screen draws what the daemon answers and nothing else. The account
 in use, the two usage limits of an account, the switch to another
@@ -803,8 +803,8 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   sign-in. On `notInstalled` they say Claude Code is not
   installed, show its official installer's command and guide with a
   "Check again" button, and offer no sign-in; the app installs nothing. The
-  screen of a PC's first bot shows the same, and so does the Claude card of
-  Settings > AI accounts.
+  screen of a PC's first bot shows the same, and so does the Claude card
+  of Settings > AI accounts.
 - The dashboard shows the step "Sign in to Claude for your bots" where
   the login is anything but `loggedIn`, or where a Bot reports
   `WaitingForGateway`, and a Bot's profile shows it where that Bot

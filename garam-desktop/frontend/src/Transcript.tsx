@@ -76,8 +76,8 @@ export function Transcript({
             ? "failed"
             : undefined;
         const held = awaitsSignIn(entry, signInWaiting);
-        // Where the login ended partway the task is not sent again, which
-        // could do a thing twice.
+        // Where the login ended partway the task is not sent again,
+        // which could do a thing twice.
         const lost = entry.task === "failed" && entry.reason === "signInLost";
         return (
           <li

@@ -309,7 +309,8 @@ function Engine({
               account={account}
               signsIn={signsIn}
               command={command}
-              // Order matters only where the accounts follow one another.
+              // Order matters only where the accounts follow one
+              // another.
               order={
                 auto && accounts.length > 1
                   ? {

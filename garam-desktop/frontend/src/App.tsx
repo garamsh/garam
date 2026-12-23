@@ -927,8 +927,8 @@ function Screens({ core }: { core: Core }) {
                     shown === "chat") &&
                   !signingIn
                 }
-                // A screen of another organization than the menu's keeps
-                // its list beside itself.
+                // A screen of another organization than the menu's
+                // keeps its list beside itself.
                 nests={
                   !!active &&
                   NESTS.has(active as MenuKey) &&
@@ -1203,7 +1203,8 @@ function Screens({ core }: { core: Core }) {
                 ) : shown === "inbox" ? (
                   <Inbox
                     core={core}
-                    // Signed out, there is no organization mail to read.
+                    // Signed out, there is no organization mail to
+                    // read.
                     orgMail={signedIn ? orgMailCore.list : undefined}
                     olderOrgMail={signedIn ? orgMailCore.older : undefined}
                     orgMailOf={signedIn ? orgMailCore.ofOrg : undefined}

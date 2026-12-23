@@ -43,8 +43,8 @@ export type ShownAccount = EngineAccount & {
 // What the screen asks of a place that moves bots between accounts. A
 // Core without it shows no switch of either kind.
 export interface AccountSwitching {
-  // Has the engine's bots go on with the account once the answer each is
-  // giving ends.
+  // Has the engine's bots go on with the account once the answer each
+  // is giving ends.
   use?(harness: string, account: string): Promise<AccountsAnswer>;
   // Whether a reached limit moves on to the next account.
   auto(): Promise<boolean>;

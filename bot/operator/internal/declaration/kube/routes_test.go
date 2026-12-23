@@ -113,8 +113,6 @@ func TestRoutes_ReadsEachRouteByNameAndNeverWhereItsKeyIsKept(t *testing.T) {
 	assert.ErrorIs(t, err, egressroute.ErrUnreadable, "without list, the routes are not known")
 }
 
-// The connector reads the capabilities its RuntimeClass announces in the annotation
-// sandbox.garam.sh/capabilities and reports the valid entries as announced (cluster-connection REP-16);
 // A route's llm may name where its API is, the header its key goes in and whether its model may run
 // tools elsewhere; a report carries none of them and reads the rest of the route as without them.
 func TestRoutes_ReadsAnLLMRouteThatNamesABasePathKeyHeaderAndRemoteTools(t *testing.T) {
@@ -139,6 +137,8 @@ func TestRoutes_ReadsAnLLMRouteThatNamesABasePathKeyHeaderAndRemoteTools(t *test
 		Ready: connection.RouteReady{Status: connection.RouteReadyUnknown}}}, listed)
 }
 
+// The connector reads the capabilities its RuntimeClass announces in the annotation
+// sandbox.garam.sh/capabilities and reports the valid entries as announced (cluster-connection REP-16);
 // it holds the right on that class alone, so another class is unreadable.
 func TestCapabilities_ReadsTheValidEntriesTheRuntimeClassAnnouncesWhereItsRightNamesTheClass(t *testing.T) {
 	ctx := context.Background()

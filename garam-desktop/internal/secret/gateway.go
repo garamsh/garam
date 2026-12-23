@@ -461,11 +461,12 @@ func (s *service) end(id, bot string) {
 // or brings the gateway in step with them, and no step waits for the
 // permission check. The bots an organization decides for keep meanwhile
 // what they were last allowed, as long as it stands. They are asked about
-// with the keyring locked too, as a copy is taken out without it.
+// whatever the first sync met, as a copy is taken out though the
+// keyring does not answer.
 func (s *service) SyncGateway(ctx context.Context) error {
 	q := s.toAsk(ctx)
 	left, err := s.askAndSync(ctx, q.near, q.turn)
-	if len(q.far) > 0 && (err == nil || errors.Is(err, ErrKeyringLocked)) {
+	if len(q.far) > 0 {
 		left, err = s.askAndSync(ctx, q.far, q.turn)
 	}
 	if err != nil {
@@ -561,13 +562,10 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 		return nil, err
 	}
 	all, err := s.copies(ctx)
-	if errors.Is(err, ErrKeyringLocked) {
+	if err != nil {
 		stayed := s.dropDenied(ctx)
 		again = stayed != nil
 		return nil, errors.Join(err, stayed)
-	}
-	if err != nil {
-		return nil, err
 	}
 	// One that a table the gateway did not take leaves out may be there
 	// still.

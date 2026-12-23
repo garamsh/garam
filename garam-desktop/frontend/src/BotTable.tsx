@@ -189,7 +189,7 @@ export function BotTable({
               })),
             }))}
             chosen={chosen}
-            choose={choose}
+            choose={(id) => choose(id)}
             selection={{
               picked,
               pick: repick,

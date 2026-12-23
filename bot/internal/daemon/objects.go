@@ -195,6 +195,8 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition) (v
 		if err := manifest.CheckChange(old.value, o.value); err != nil {
 			return v1alpha1.Entry{}, false, fmt.Errorf("%w: %w", ErrInvalidObject, err)
 		}
+	} else if s.otherwiseConfinedLocked(o) {
+		return v1alpha1.Entry{}, false, fmt.Errorf("%w: %w", ErrInvalidObject, errConfinedOtherwise)
 	}
 	o.origin = v1alpha1.OriginAPI
 	s.put(o, old)

@@ -83,8 +83,11 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 	if !held {
 		uid = newUUID()
 		s.botUIDs[name] = uid
+		if bot.Spec.Agent.Confined {
+			s.botConfined[name] = true
+		}
 		if err := s.saveLocked(); err != nil {
-			delete(s.botUIDs, name)
+			s.forgetUIDLocked(name)
 			return AccessBot{}, false, err
 		}
 	}

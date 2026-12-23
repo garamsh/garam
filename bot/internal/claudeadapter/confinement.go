@@ -103,7 +103,7 @@ func Unconfined(ctx context.Context, command, dir, loginFile string, way Way) ([
 // adapter's own.
 func look(ctx context.Context, command, dir, loginFile string, way Way, confined bool, env ...string) ([]string, error) {
 	marks := filepath.Join(dir, "marks")
-	provider, err := newMadeUpProvider(hooked(marks, "organization"), []string{"craft", "apart"})
+	provider, err := newMadeUpProvider(hooked(marks, "organization"), []string{"craft", "apart"}, way.Plan != "")
 	if err != nil {
 		return nil, err
 	}
@@ -252,6 +252,9 @@ func (l lookAt) found(way Way) ([]string, error) {
 	}
 	var offered bool
 	for _, request := range p.asked {
+		if len(request.Servers) > 0 {
+			add("it has its provider reach a tool server")
+		}
 		for _, tool := range request.Tools {
 			own := tool.Name == "mcp__"+toolServerName+"__"+madeUpTool
 			offered = offered || own
@@ -278,6 +281,9 @@ func (l lookAt) found(way Way) ([]string, error) {
 	}
 	if p.connected > 0 {
 		add("it reached a connector of its account")
+	}
+	for _, one := range p.other {
+		add("it asked for %s", one)
 	}
 
 	return found, nil

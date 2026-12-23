@@ -235,7 +235,7 @@ func (s *service) forgetLocked(name string) {
 	delete(s.reports, name)
 	delete(s.activity, name)
 	// A Bot made again under the same name is another one, with new workspaces (interface 7's WS-1).
-	delete(s.botUIDs, name)
+	s.forgetUIDLocked(name)
 	delete(s.egress, name)
 	delete(s.egressRemade, name)
 	delete(s.loginWaiters, name)

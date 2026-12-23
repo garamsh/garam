@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
@@ -30,6 +31,23 @@ type confinement struct {
 // answers reports whether it is the engine's own answer, and not that it could not be seen.
 func (c *confinement) answers() bool { return c.err == nil || errors.Is(c.err, daemon.ErrNotConfined) }
 
+// turn is held by one at a time, and waited for no longer than the caller's context lasts. The zero turn is
+// free.
+type turn struct {
+	made sync.Once
+	free chan struct{}
+}
+
+func (t *turn) take(ctx context.Context) (end func(), err error) {
+	t.made.Do(func() { t.free = make(chan struct{}, 1) })
+	select {
+	case t.free <- struct{}{}:
+		return func() { <-t.free }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("wait for the look at the engine: %w", ctx.Err())
+	}
+}
+
 // Confines looks at whether the installed Claude Code keeps a confined session from what CONF-1 does, once
 // for each: a session as the workspace's adapter runs one goes through it in a sandbox, against a provider
 // the adapter makes up, on each way a confined Bot runs. It reaches no provider. No other engine confines.
@@ -37,8 +55,11 @@ func (e *Engines) Confines(ctx context.Context, harness string) error {
 	if harness != hostworkspace.ClaudeHarness {
 		return daemon.ErrNotConfined
 	}
-	e.looking.Lock()
-	defer e.looking.Unlock()
+	end, err := e.looking.take(ctx)
+	if err != nil {
+		return err
+	}
+	defer end()
 	caller := ctx
 	ctx, cancel := context.WithTimeout(ctx, confinesTimeout)
 	defer cancel()

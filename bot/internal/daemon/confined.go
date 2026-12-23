@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -17,6 +18,26 @@ var confinedMessages = map[string]string{
 	v1alpha1.ReasonEngineNotConfined: "the engine as it is installed here, or the place its workspace runs at, is not known to keep a bot confined",
 	v1alpha1.ReasonSignInNeeded:      needsSignIn,
 	v1alpha1.ReasonEngineUnanswered:  "it is yet to be seen whose plan the login is of, or whether the engine keeps a bot confined",
+}
+
+// errConfinedOtherwise is a Bot declared with another confinement than the workspaces of its name were made with.
+var errConfinedOtherwise = errors.New("whether a bot is confined does not change, and the workspaces of this one were made for the other: make another bot")
+
+// otherwiseConfinedLocked reports whether the object declares a Bot whose workspaces were made for it confined,
+// where it is not now, or the other way round. What they hold from before would run in it (CONF-1). It is
+// asked where the place holds no object to compare with, as after a start. s.mu is held.
+func (s *service) otherwiseConfinedLocked(o *object) bool {
+	bot, ok := o.value.(*declaration.Bot)
+	_, held := s.botUIDs[o.name]
+
+	return ok && held && bot.Spec.Agent.Confined != s.botConfined[o.name]
+}
+
+// forgetUIDLocked drops the identity of a Bot, so one made under its name has new workspaces. s.mu is held.
+func (s *service) forgetUIDLocked(name string) {
+	delete(s.botUIDs, name)
+	delete(s.botConfined, name)
+	delete(s.withheld, name)
 }
 
 // wantedLocked are the accounts the Bot may run on, as accounts.Store takes them: the list it declares,

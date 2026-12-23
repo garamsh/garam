@@ -1,7 +1,11 @@
 package daemon
 
 import (
+	"log/slog"
+	"net/netip"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -368,4 +372,82 @@ func TestConfined_RunsNowhereInDeveloperMode_OBJ11(t *testing.T) {
 		assert.Equal(t, v1alpha1.ReasonEngineNotConfined, reason)
 		assert.Equal(t, confinedMessages[v1alpha1.ReasonEngineNotConfined], why)
 	})
+}
+
+// What a workspace holds is of the Bot's identity, which the daemon keeps, so a file that is changed while the
+// daemon is off is held to it as one that is changed while it runs.
+func TestAFileThatChangesWhetherItsBotIsConfinedWhileTheDaemonIsOffIsLeftOut_CONF1(t *testing.T) {
+	dir := t.TempDir()
+	opts := Options{
+		StateDir: filepath.Join(dir, "state"), DeclarationsDir: filepath.Join(dir, "declarations"), BindingsDir: filepath.Join(dir, "bindings"),
+		Logger: slog.New(slog.DiscardHandler), Now: time.Now,
+		EgressResolver: func(string) ([]netip.Addr, error) { return []netip.Addr{netip.MustParseAddr("93.184.216.34")}, nil },
+	}
+	require.NoError(t, os.MkdirAll(opts.DeclarationsDir, 0o700))
+	require.NoError(t, os.MkdirAll(opts.BindingsDir, 0o700))
+	file := filepath.Join(opts.DeclarationsDir, "ada.json")
+	declare := func(confined bool) {
+		require.NoError(t, os.WriteFile(file, []byte(strings.Replace(confinedBot("ada", ""), "true", strconv.FormatBool(confined), 1)), 0o600))
+	}
+	start := func() *service {
+		svc, err := NewService(opts)
+		require.NoError(t, err)
+		return svc.(*service)
+	}
+	uid := func(s *service) string {
+		answer, ok, err := s.AccessBot("ada")
+		require.NoError(t, err)
+		require.True(t, ok)
+		return answer.UID
+	}
+	absent := func(s *service) {
+		_, err := s.Object(v1alpha1.KindBot, "ada")
+		require.ErrorIs(t, err, ErrNotFound)
+	}
+	for _, was := range []bool{false, true} {
+		declare(was)
+		s := start()
+		made := uid(s)
+
+		declare(!was)
+		s = start()
+		absent(s)
+		s = start()
+		absent(s)
+		_, _, err := s.PutObject(v1alpha1.KindBot, "ada", []byte(strings.Replace(confinedBot("ada", ""), "true", strconv.FormatBool(!was), 1)), Precondition{})
+		require.ErrorIs(t, err, ErrInvalidObject, "nor is it made past the file")
+
+		declare(was)
+		s.Rescan()
+		require.Equal(t, made, uid(s), "the file as it was has its Bot again")
+
+		declare(!was)
+		s = start()
+		absent(s)
+		require.NoError(t, os.Remove(file))
+		s.Rescan()
+		declare(!was)
+		s.Rescan()
+		require.NotEqual(t, made, uid(s), "a Bot made again after the file went is another one")
+		require.NoError(t, os.Remove(file))
+		s.Rescan()
+	}
+}
+
+func TestAPlaceKeptBeforeBotsWereConfinedHeldNoneThatWas_CONF1(t *testing.T) {
+	dir := t.TempDir()
+	opts := Options{
+		StateDir: filepath.Join(dir, "state"), DeclarationsDir: filepath.Join(dir, "declarations"), BindingsDir: filepath.Join(dir, "bindings"),
+		Logger: slog.New(slog.DiscardHandler), Now: time.Now,
+	}
+	require.NoError(t, os.MkdirAll(opts.StateDir, 0o700))
+	require.NoError(t, os.MkdirAll(opts.DeclarationsDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(opts.StateDir, stateFile), []byte(`{"placeId":"p","objects":[],"stopped":[],"bindings":[],"botUids":{"ada":"u"}}`), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(opts.DeclarationsDir, "ada.json"), []byte(confinedBot("ada", "")), 0o600))
+
+	svc, err := NewService(opts)
+
+	require.NoError(t, err)
+	_, err = svc.Object(v1alpha1.KindBot, "ada")
+	assert.ErrorIs(t, err, ErrNotFound)
 }

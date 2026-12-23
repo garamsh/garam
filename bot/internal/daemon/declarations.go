@@ -103,6 +103,8 @@ func (s *service) scanDeclarationsLocked() bool {
 		desired[o.key()], from[o.key()] = o, name
 	}
 	dropped := false
+	withheld := s.withheld
+	s.withheld = map[string]bool{}
 	for _, key := range slices.Sorted(maps.Keys(desired)) {
 		o, old := desired[key], s.objects[key]
 		if old != nil && old.origin == v1alpha1.OriginFile && bytes.Equal(old.source, o.source) {
@@ -113,6 +115,11 @@ func (s *service) scanDeclarationsLocked() bool {
 				s.log.Warn("a declaration file asks for a change that is not made, and its object stays as it was", "file", from[key], "object", key, "error", err)
 				continue
 			}
+		}
+		if old == nil && s.otherwiseConfinedLocked(o) {
+			s.log.Warn("a declaration file's object is left out", "file", from[key], "object", key, "error", errConfinedOtherwise)
+			s.withheld[o.name] = true
+			continue
 		}
 		if old != nil && old.origin == v1alpha1.OriginAPI {
 			s.log.Warn("a declaration file's object takes the place of the API's", "file", from[key], "object", key)
@@ -130,6 +137,12 @@ func (s *service) scanDeclarationsLocked() bool {
 				s.forgetLocked(o.name)
 			}
 			s.changed(v1alpha1.ChangeObject, key)
+		}
+	}
+	for name := range withheld {
+		if key := v1alpha1.KindBot + "/" + name; desired[key] == nil && s.objects[key] == nil {
+			s.forgetUIDLocked(name)
+			dropped = true
 		}
 	}
 	return dropped

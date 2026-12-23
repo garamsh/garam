@@ -105,6 +105,51 @@ func TestEngines_NamesTheOwnerHoweverLongTheProviderTakesAndAsksNoModel(t *testi
 	}
 }
 
+// A person who switched statistics off in their own engine has none sent by the daemon's questions either,
+// which name the owner all the same.
+func TestEngines_AQuestionSendsNoStatisticsThePersonSwitchedOff(t *testing.T) {
+	for _, name := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "DISABLE_TELEMETRY", "DO_NOT_TRACK", "DISABLE_ERROR_REPORTING", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"} {
+		t.Setenv(name, "")
+	}
+	for harness, off := range map[string]map[string]string{
+		hostworkspace.ClaudeHarness: {".claude/settings.json": `{"env": {"DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}}`},
+		"codex":                     {".codex/config.toml": "[analytics]\nenabled = false\n"},
+	} {
+		t.Run(harness, func(t *testing.T) {
+			p := hostworkspace.NewEnginePlace(t, harness)
+			home := t.TempDir()
+			p.SetPerson(home)
+			engines := &loginrun.Engines{Provider: p.Provider}
+			p.PutLogin(t, hostworkspace.Tokens{})
+			before, err := engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, false)
+			require.NoError(t, err)
+			sent := p.Reports()
+			if harness == hostworkspace.ClaudeHarness {
+				require.Positive(t, sent)
+			}
+			for name, content := range off {
+				file := filepath.Join(home, name)
+				require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+				require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
+			}
+
+			owner, err := engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, false)
+			require.NoError(t, err)
+			assert.Equal(t, before, owner)
+			assert.Equal(t, sent, p.Reports())
+			if harness == hostworkspace.ClaudeHarness {
+				renewed := p.EndLogin(t)
+				_, err = engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
+				require.NoError(t, err)
+				now, refused, kept := p.Renewals(t)
+				assert.Equal(t, renewed+1, now, "and a login that ended is renewed as before")
+				assert.Zero(t, refused)
+				assert.True(t, kept)
+			}
+		})
+	}
+}
+
 // TestEngines_AQuestionBesideRunsThatRenewSendsNoToken asks at each moment of a renewal by the runs of
 // four workspaces.
 func TestEngines_AQuestionBesideRunsThatRenewSendsNoToken(t *testing.T) {

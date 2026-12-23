@@ -115,7 +115,7 @@ A Bot reaches the tools the owner's app serves it, the hub's among them, with or
 
 ## Engine logins
 
-No Bot is shown your own engine folder (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), and none runs on a login you made with an engine's own command ([ADR 0109](../architecture/adr/0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md)). You sign in once for each engine account on this PC, in the desktop's settings, and every Bot of the account runs on that login. Your own daemon keeps it in `~/.local/state/garam-bot/logins/`; the engine writes it and garam reads none of it. Do not copy a login in or out of there: the provider takes each renewal once, so of two copies one is signed out.
+No Bot is shown your own engine folder (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), and none runs on a login you made with an engine's own command ([ADR 0109](../architecture/adr/0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md)). You sign in once for each engine account on this PC, in the desktop's settings, and every Bot of the account runs on that login. Your own daemon keeps it in `~/.local/state/garam-bot/logins/`; the engine writes it and garam reads none of it. Do not copy a login in or out of there: the provider takes each renewal once, so of two copies one is signed out. Where you switched an engine's statistics or error reports off in your own `~/.claude/settings.json` or `~/.codex/config.toml`, they are off for what the daemon and the Bots run too.
 
 The first start after the update keeps what your Bots have:
 

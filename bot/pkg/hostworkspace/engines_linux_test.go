@@ -47,6 +47,7 @@ type provider struct {
 	renewed int
 	refused int
 	asked   int // the calls to a model
+	reports int // the statistics an engine sent
 	// others are the persons other than the owner whose tokens it knows, by renewal or access token.
 	others  map[string]string
 	down    bool          // it answers nothing but that it is not there
@@ -135,6 +136,9 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	p.mu.Lock()
+	if strings.Contains(r.URL.Path, "event_logging") || strings.Contains(r.URL.Path, "analytics") {
+		p.reports++
+	}
 	person, down, known, slow, renews := p.others[bearer], p.down, p.access[bearer], p.slow, p.renews
 	p.mu.Unlock()
 	if down {

@@ -115,7 +115,7 @@ func listMailAs(t *testing.T, s *session.Session, as string, scope ...string) er
 	if err != nil {
 		return err
 	}
-	_, err = api.ListRegisteredBotMailWithResponse(t.Context(), "acme", "ann")
+	_, err = api.ListRegisteredBotMailWithResponse(t.Context(), "acme", "ann", nil)
 	return err
 }
 

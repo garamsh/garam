@@ -457,7 +457,7 @@ export function PageTree({
     <ul
       role="tree"
       aria-label={t("pages")}
-      className="animate-in pb-1 duration-200 fade-in-0"
+      className="animate-in duration-200 fade-in-0"
     >
       {tops.map((p) => row(p, 1))}
     </ul>

@@ -100,8 +100,10 @@ export function SpaceMenu({
               content: (
                 <div
                   ref={setSlot}
+                  // A page tree meets the rows above and below it.
                   className={cn(
-                    "pt-0.5 pb-1 empty:p-0",
+                    "empty:p-0",
+                    item !== "cowork" && item !== "documents" && "pt-0.5 pb-1",
                     item !== "chat" && "pl-4",
                   )}
                 />

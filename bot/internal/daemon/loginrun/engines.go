@@ -41,14 +41,16 @@ type Engines struct {
 	fits *claudeProgram
 }
 
-// claudeProgram is one installed Claude Code: an update writes another file or changes this one.
+// claudeProgram is one installed Claude Code: an update writes another file or changes this one. Where
+// the file is a script, which an update of what it starts leaves as it is, version is what it answers.
 type claudeProgram struct {
-	file string
-	info os.FileInfo
+	file    string
+	info    os.FileInfo
+	version string
 }
 
 func (c *claudeProgram) is(other claudeProgram) bool {
-	return c != nil && c.file == other.file && os.SameFile(c.info, other.info) &&
+	return c != nil && c.file == other.file && c.version == other.version && os.SameFile(c.info, other.info) &&
 		c.info.Size() == other.info.Size() && c.info.ModTime().Equal(other.info.ModTime())
 }
 
@@ -72,12 +74,15 @@ func (e *Engines) Takes(ctx context.Context, harness string) error {
 	if err != nil {
 		return err
 	}
+	ctx, cancel := context.WithTimeout(ctx, ownerTimeout)
+	defer cancel()
 	program := claudeProgram{file: file, info: info}
+	if program.version, err = e.scriptVersion(ctx, file); err != nil {
+		return err
+	}
 	if e.fits.is(program) {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, ownerTimeout)
-	defer cancel()
 	for _, login := range [][]byte{nil, []byte(madeUpLogin)} {
 		status, err := askStatus(func(stdout io.Writer) error {
 			_, err := e.Provider.TryLogin(ctx, hostworkspace.EngineCommand{
@@ -95,6 +100,29 @@ func (e *Engines) Takes(ctx context.Context, harness string) error {
 	e.fits = &program
 
 	return nil
+}
+
+// scriptVersion is what Claude Code answers for its version where its file is a script, and empty where
+// it is a program of its own.
+func (e *Engines) scriptVersion(ctx context.Context, file string) (string, error) {
+	f, err := os.Open(file)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	start := make([]byte, 2)
+	if n, err := io.ReadFull(f, start); err != nil && n == 0 && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	if string(start) != "#!" {
+		return "", nil
+	}
+	out := &hostworkspace.Bounded{Left: maxAnswer}
+	_, err = e.Provider.TryLogin(ctx, hostworkspace.EngineCommand{
+		Harness: hostworkspace.ClaudeHarness, Stdout: out, Args: []string{"--version"},
+	}, nil)
+
+	return out.String(), err
 }
 
 func (e *Engines) providers() []*hostworkspace.Provider {

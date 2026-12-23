@@ -206,3 +206,19 @@ func TestEngines_TellsAClaudeCodeThatTakesNoLoginFolder(t *testing.T) {
 	require.ErrorIs(t, takes(), daemon.ErrLoginUnsupported, "another version is asked again")
 	require.NoError(t, engines.Takes(t.Context(), "codex"))
 }
+
+func TestEngines_AsksAgainWhereAScriptStartsAnotherVersion(t *testing.T) {
+	dir := t.TempDir()
+	inner := filepath.Join(dir, "inner")
+	program := filepath.Join(dir, "claude")
+	require.NoError(t, os.WriteFile(program, []byte("#!/bin/sh\nexec "+inner+" \"$@\"\n"), 0o700))
+	install := func(version, login string) {
+		script := "#!/bin/sh\n[ \"$1\" = --version ] && { echo " + version + "; exit; }\nin=false\n" + login + "\necho \"{\\\"loggedIn\\\":$in}\"\n"
+		require.NoError(t, os.WriteFile(inner, []byte(script), 0o700))
+	}
+	engines := &loginrun.Engines{Provider: hostworkspace.NewProgramPlace(t, program, dir)}
+	install("1", `[ -s "$CLAUDE_SECURESTORAGE_CONFIG_DIR/.credentials.json" ] && in=true`)
+	require.NoError(t, engines.Takes(t.Context(), hostworkspace.ClaudeHarness))
+	install("2", "")
+	require.ErrorIs(t, engines.Takes(t.Context(), hostworkspace.ClaudeHarness), daemon.ErrLoginUnsupported)
+}

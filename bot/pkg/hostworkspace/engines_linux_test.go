@@ -476,3 +476,28 @@ func (s *spoken) String() string {
 
 	return s.buf.String()
 }
+
+// TestTryLogin_ReachesNoAddress has a program in the engine's place ask the sandbox's proxy for the
+// engine's own provider, which a command on an account's login reaches.
+func TestTryLogin_ReachesNoAddress(t *testing.T) {
+	program := filepath.Join(t.TempDir(), "claude")
+	require.NoError(t, os.WriteFile(program, []byte(`#!/bin/bash
+proxy=${HTTPS_PROXY#http://}
+exec 3<>"/dev/tcp/${proxy%:*}/${proxy#*:}"
+printf 'CONNECT api.anthropic.com:443 HTTP/1.1\r\nHost: api.anthropic.com:443\r\n\r\n' >&3
+read -r answer <&3
+echo "$answer"
+`), 0o700))
+	p := NewProgramPlace(t, program)
+	p.network = aProvider(t).network()
+	writeFiles(t, filepath.Join(p.cfg.Logins, ClaudeHarness, DefaultAccount), map[string]string{Profiles[ClaudeHarness].Account.File: "{}"})
+	var out bytes.Buffer
+	_, err := p.RunEngine(t.Context(), EngineCommand{Harness: ClaudeHarness, Account: DefaultAccount, Stdout: &out})
+	require.NoError(t, err)
+	require.Contains(t, out.String(), " 200 ")
+
+	out.Reset()
+	_, err = p.TryLogin(t.Context(), EngineCommand{Harness: ClaudeHarness, Stdout: &out}, []byte("{}"))
+	require.NoError(t, err)
+	assert.Contains(t, out.String(), " 403 ")
+}

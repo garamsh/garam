@@ -71,12 +71,14 @@ func TestRunRecords_ForgetsAtBothProvidersTheBotsWorkspaceMayHaveHad(t *testing.
 }
 
 func TestRunRecords_NamesTheEngineThatKeepsItsOwnRecords(t *testing.T) {
-	records := NewRunRecords(&oneBot{harness: "opencode"}, []WorkspaceProvider{{Name: "host", Provider: &forgetting{}}})
+	for _, harness := range []string{"codex", "opencode"} {
+		records := NewRunRecords(&oneBot{harness: harness}, []WorkspaceProvider{{Name: "host", Provider: &forgetting{}}})
 
-	kept, err := records.Forget(t.Context(), "ada", []string{"m1"}, false)
+		kept, err := records.Forget(t.Context(), "ada", []string{"m1"}, false)
 
-	require.NoError(t, err)
-	assert.Equal(t, "opencode", kept)
+		require.NoError(t, err)
+		assert.Equal(t, harness, kept)
+	}
 }
 
 func TestRunRecords_ARemovalThatFailsForgetsNothing(t *testing.T) {

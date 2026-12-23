@@ -56,8 +56,9 @@ func (r *runRecords) Forget(ctx context.Context, bot string, runs []string, mayR
 			return "", err
 		}
 	}
-	// The place removes the records of these two alone; another keeps its own in a database.
-	if info.Harness == "claude-code" || info.Harness == "codex" {
+	// Every record Claude Code keeps of a task's words is a file the place removes. Another engine
+	// keeps them in databases of its own, Codex beside the files the place removes.
+	if info.Harness == "claude-code" {
 		return "", nil
 	}
 	return info.Harness, nil

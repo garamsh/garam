@@ -28,6 +28,8 @@ import { MessagesLoading } from "./Loading";
 import { message } from "./message";
 import { StarButton } from "./StarButton";
 import { DoneActivity, LiveActivity } from "./TaskActivity";
+import { SignInNeeded } from "./SignIns";
+import { useAccounts } from "./signIns";
 import { Transcript } from "./Transcript";
 import { unanswered } from "./unanswered";
 import { useResent } from "./resending";
@@ -52,6 +54,9 @@ function upload(file: File): Promise<Upload> {
     reader.readAsDataURL(file);
   });
 }
+
+// How near its end, in pixels, a view still counts as being at it.
+const AT_END = 16;
 
 // The chat between the owner and other, which is the one they have.
 // shown is a message to scroll to and mark, as a clicked notification
@@ -109,6 +114,8 @@ export function Conversation({
   tasks?: ChatTasksProps;
 }) {
   const t = useT();
+  const accounts = useAccounts();
+  const signInWaiting = !cluster && accounts.waiting.has(other.id);
   const read = useCallback(() => core.conversation(other.id), [core, other.id]);
   const readEvents = useCallback(
     () => core.conversationEvents(other.id),
@@ -141,6 +148,25 @@ export function Conversation({
     }
     end.current?.scrollIntoView?.({ block: "end" });
   }, [count, found, shown]);
+  // The sign-in line grows with its step and error. The view follows it
+  // only from the end, so that one reading above is left there.
+  const waited = cluster ? undefined : accounts.waiting.get(other.id);
+  const under = waited && accounts.signing[waited.harness];
+  const mine = under?.account === waited?.account ? under : undefined;
+  const step =
+    waited &&
+    JSON.stringify([
+      mine?.session?.state,
+      mine?.session?.userCode,
+      mine?.session?.url,
+      mine?.wrong,
+      mine?.failed,
+      mine?.unsent,
+    ]);
+  const atEnd = useRef(true);
+  useEffect(() => {
+    if (step && atEnd.current) end.current?.scrollIntoView?.({ block: "end" });
+  }, [step]);
   // What is on the screen of a window in use is read. One the core could
   // not mark stays marked unread in the list, and the next message tries
   // again.
@@ -234,6 +260,7 @@ export function Conversation({
       markedRef={marked}
       tasks={of}
       marks={marks}
+      signInWaiting={signInWaiting}
       again={sendAgain}
       resent={resent.ids}
       above={(entry) => {
@@ -248,6 +275,8 @@ export function Conversation({
         }
         // What stops the bot is said above the message box instead.
         if (at.state !== "working" && notice) return null;
+        // A bot that waits for a sign-in does nothing to show.
+        if (signInWaiting) return null;
         return <LiveActivity work={at} name={other.name} names={nameOf} />;
       }}
     />
@@ -292,7 +321,13 @@ export function Conversation({
         </div>
         <StarButton kind="chat" id={other.id} name={other.name} />
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-2">
+      <div
+        className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-2"
+        onScroll={({ currentTarget: at }) => {
+          atEnd.current =
+            at.scrollHeight - at.scrollTop - at.clientHeight < AT_END;
+        }}
+      >
         <div className="mx-auto flex max-w-190 flex-col gap-4.5">
           {readFailure && (
             <p role="alert" className="text-xs text-danger">
@@ -319,6 +354,7 @@ export function Conversation({
               {t("conversation.waiting", { name: other.name })}
             </p>
           )}
+          {signInWaiting && <SignInNeeded bot={other.id} />}
           <div ref={end} />
         </div>
       </div>

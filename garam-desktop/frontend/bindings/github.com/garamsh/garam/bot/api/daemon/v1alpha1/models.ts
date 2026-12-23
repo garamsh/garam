@@ -69,6 +69,32 @@ export interface FinishedTask {
 }
 
 /**
+ * LeftRecords is a folder that an engine's records of runs before the login folders stayed in (ACCT-8).
+ * Since 0.28.0.
+ */
+export interface LeftRecords {
+    "folder": string;
+
+    /**
+     * Account is the account whose folder it was, absent for the person's own.
+     */
+    "account"?: string;
+
+    /**
+     * Unknown counts the records of no one Bot, and Unread what could not be read.
+     */
+    "unknown"?: number;
+    "unread"?: number;
+
+    /**
+     * LeftBehind, EngineNotes and NotCopied say what else stayed there.
+     */
+    "leftBehind"?: boolean;
+    "engineNotes"?: boolean;
+    "notCopied"?: string[] | null;
+}
+
+/**
  * Link is one link a task's agent adapter reported (ACT-4).
  */
 export interface Link {

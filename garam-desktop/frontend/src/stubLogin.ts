@@ -14,6 +14,8 @@ export const stubLogin: Pick<
   | "answerAccountLogin"
   | "cancelAccountLogin"
   | "listAccounts"
+  | "leftRecords"
+  | "openLeftRecords"
   | "orderAccounts"
   | "renameAccount"
   | "removeAccount"
@@ -42,6 +44,8 @@ export const stubLogin: Pick<
     accounts: [],
     detail: "",
   }),
+  leftRecords: async () => [],
+  openLeftRecords: () => new Promise(() => {}),
   orderAccounts: () => new Promise(() => {}),
   renameAccount: () => new Promise(() => {}),
   removeAccount: () => new Promise(() => {}),

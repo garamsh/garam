@@ -172,7 +172,9 @@ func main() {
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
-			app.Bound(app.NewEngineAccountService(local)),
+			app.Bound(app.NewEngineAccountService(local, func(folder string) error {
+				return wails.Env.OpenFileManager(folder, false)
+			})),
 			app.Bound(app.NewMemoryService(local)),
 			app.Bound(app.NewScreenService(local, func(event string, data any) {
 				wails.Event.Emit(event, data)

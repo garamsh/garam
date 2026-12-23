@@ -25,6 +25,8 @@ import { workspaceCore } from "./workspaceKind";
 // The types of what the place takes and answers are generated from the
 // core's and the daemon's Go types (make -C garam-desktop gen); these
 // are the page's names for them.
+import type { AccountSwitching } from "./signIns";
+
 export {
   AdmitOutcome,
   DeveloperOutcome,
@@ -68,6 +70,7 @@ export type Engine = engine.Engine;
 export { SignInKind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
 export type LoginAnswer = app.LoginAnswer;
 export type AccountsAnswer = app.AccountsAnswer;
+export type LeftRecords = place.LeftRecords;
 // One login an engine runs on, which holds no credential.
 export type EngineAccount = place.EngineAccount;
 
@@ -325,8 +328,18 @@ export const core = {
     await EngineAccountService.Rename(harness, id, label),
   removeAccount: async (harness: string, id: string) =>
     await EngineAccountService.Remove(harness, id),
+  // The folders that records of a harness's earlier runs stayed in;
+  // none where the place says none.
+  leftRecords: async (harness: string) =>
+    await EngineAccountService.LeftRecords(harness),
+  // Opens those folders in the system's file manager.
+  openLeftRecords: async (harness: string) =>
+    await EngineAccountService.OpenLeftRecords(harness),
   // Opens a link in the system's browser, never in the app's window.
   openLink: (url: string) => void Browser.OpenURL(url),
 };
 
-export type Core = typeof core;
+export type Core = typeof core & {
+  // Absent while the place keeps no account in use for an engine.
+  accountSwitching?: AccountSwitching;
+};

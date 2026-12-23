@@ -20,13 +20,17 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/garamsh/sluice/egressapi"
@@ -143,17 +147,18 @@ func New(dir string) *Gateway {
 }
 
 // Ready implements secret.Gateway: the gateway answers on its control
-// socket.
+// socket. A socket nobody listens on is one a gateway that ended left.
 func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 	if _, err := os.Stat(egresssocket.Control(g.dir)); errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, g.limit)
 	defer cancel()
-	if _, err := g.client.Health(ctx); err != nil {
+	_, err := g.client.Health(ctx)
+	if errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
-	return true, nil
+	return err == nil, called(err)
 }
 
 // Set implements secret.Gateway: it seals each copy's value to the
@@ -169,12 +174,39 @@ func (g *Gateway) Set(ctx context.Context, copies []secret.Copy) (secret.LeftOut
 	if err := g.unlist(); err != nil {
 		return nil, err
 	}
-	left, err := g.setTable(ctx, copies, g.apps)
+	// They are kept before the gateway takes them, so that no SetApps puts
+	// a copy left out of them back where this fails part way.
+	g.copies, g.set = slices.Clone(copies), true
+	left, err := g.setTable(ctx, g.apps)
 	if err != nil {
 		return nil, err
 	}
-	g.copies, g.set, g.listed = slices.Clone(copies), true, true
+	g.listed = true
 	return left, egresssocket.MarkModelsListed(g.dir)
+}
+
+// Drop implements secret.Gateway.
+func (g *Gateway) Drop(ctx context.Context, id, bot string) (bool, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.set {
+		return false, nil
+	}
+	g.copies = slices.DeleteFunc(slices.Clone(g.copies), func(c secret.Copy) bool { return c.Bot == bot && c.Binding.Secret == id })
+	return true, g.setAgain(ctx, g.apps)
+}
+
+// setAgain sets the table of the copies Set was last given and apps, and
+// marks the lists of model keys as written only where Set did.
+func (g *Gateway) setAgain(ctx context.Context, apps []App) error {
+	// Set answered which copies are left out.
+	if _, err := g.setTable(ctx, apps); err != nil {
+		return err
+	}
+	if !g.listed {
+		return nil
+	}
+	return egresssocket.MarkModelsListed(g.dir)
 }
 
 // UnlistModelKeys implements secret.Gateway.
@@ -194,23 +226,15 @@ func (g *Gateway) unlist() error {
 
 // SetApps gives the gateway every app connection each registered bot is
 // allowed, in place of those it kept, beside the copies Set was last
-// given. Before Set was given any, it only keeps them for Set. It marks
-// the lists of model keys as written only where the last Set did.
+// given. Before Set was given any, it only keeps them for Set.
 func (g *Gateway) SetApps(ctx context.Context, apps []App) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	apps = slices.Clone(apps)
 	if g.set {
-		// Set answered which copies are left out.
-		if _, err := g.setTable(ctx, g.copies, apps); err != nil {
-			return err
-		}
-		if g.listed {
-			if err := egresssocket.MarkModelsListed(g.dir); err != nil {
-				return err
-			}
-		}
+		return g.setAgain(ctx, apps)
 	}
-	g.apps = slices.Clone(apps)
+	g.apps = apps
 	return nil
 }
 
@@ -229,10 +253,11 @@ func (g *Gateway) HoldNoModelKeys(context.Context) error {
 	return egresssocket.MarkModelsListed(g.dir)
 }
 
-// setTable sets the table of copies and apps and writes the bots'
+// setTable sets the table of g.copies and apps and writes the bots'
 // files, and answers the copies the gateway would not take, which the
-// table leaves out.
-func (g *Gateway) setTable(ctx context.Context, copies []secret.Copy, apps []App) (secret.LeftOut, error) {
+// table leaves out. It keeps apps unless the gateway refused them: one
+// that did not answer may hold them.
+func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, error) {
 	keys, err := g.keys(ctx)
 	if err != nil {
 		return nil, called(err)
@@ -240,9 +265,13 @@ func (g *Gateway) setTable(ctx context.Context, copies []secret.Copy, apps []App
 	if len(keys) == 0 {
 		return nil, ErrNoKey
 	}
-	table, files, left := tableOf(g.dir, keys[0], copies, apps)
-	if err := g.put(ctx, table); err != nil {
-		return nil, called(err)
+	table, files, left := tableOf(g.dir, keys[0], g.copies, apps)
+	err = called(g.put(ctx, table))
+	if !errors.Is(err, ErrRefused) {
+		g.apps = apps
+	}
+	if err != nil {
+		return nil, err
 	}
 	return left, g.writeFiles(ctx, files)
 }
@@ -308,7 +337,7 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 			err = copyFits(byBot[c.Bot], c, s)
 		}
 		if err != nil {
-			left.Add(c.Binding.Secret, fmt.Errorf("the secret %s of the bot %s: %w", c.Binding.Secret, c.Bot, err))
+			left.Add(c.Binding.Secret, fmt.Errorf("the secret %s: %w", c.Binding.Secret, err))
 			if c.LLM != nil {
 				f := filesOf(c.Bot)
 				f.models = append(f.models, egresssocket.Model{Provider: string(c.LLM.Provider), Missing: egresssocket.MissingRefused})
@@ -367,12 +396,12 @@ func missingWord(why secret.Missing) string {
 func copyFits(w *egressapi.Workspace, c secret.Copy, s egressapi.Secret) error {
 	for _, site := range c.Binding.Sites {
 		if _, err := egressapi.ParseDestination(site); err != nil {
-			return errorx.Wrap(ErrSite, site)
+			return ErrSite
 		}
 	}
 	alone := egressapi.Table{Secrets: []egressapi.Secret{s}, Workspaces: []egressapi.Workspace{}}
 	if _, err := alone.Check(); err != nil {
-		return errorx.Wrap(ErrRefused, err.Error())
+		return errorx.Wrap(ErrRefused, unquoted(err.Error()))
 	}
 	if w == nil {
 		w = &egressapi.Workspace{}
@@ -520,10 +549,26 @@ func called(err error) error {
 	}
 	var answered *egressapi.Error
 	if errors.As(err, &answered) && answered.Status < 500 {
-		return errorx.Wrap(ErrRefused, answered.Error())
+		return errorx.Wrap(ErrRefused, unquoted(answered.Error()))
+	}
+	// The address of a call and of its socket name the owner's folder.
+	var call *url.Error
+	if errors.As(err, &call) {
+		err = call.Err
+	}
+	var dial *net.OpError
+	if errors.As(err, &dial) {
+		err = dial.Err
 	}
 	return errorx.Wrap(ErrUnreachable, err.Error())
 }
+
+// quoted is a value the gateway's check quotes, or the path of a socket.
+var quoted = regexp.MustCompile(`"[^"]*"|/[^ ,]*`)
+
+// unquoted is message without the owner's sites and paths in it, as it
+// goes to the log.
+func unquoted(message string) string { return quoted.ReplaceAllString(message, "…") }
 
 // errorOf names what failed in a step of the gateway's start.
 func errorOf(step string, err error) error {

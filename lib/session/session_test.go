@@ -381,3 +381,83 @@ type refusing struct{}
 func (refusing) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, errors.New("no route to the issuer")
 }
+
+// The lock is held while a refresh waits for the platform.
+func TestStore_StopsWaitingForTheLockWhereItsContextEnds(t *testing.T) {
+	dir := t.TempDir()
+	for name, store := range map[string]session.Store{
+		"a file":               {Path: filepath.Join(dir, "credentials")},
+		"a vault":              {Vault: session.NewMemoryVault()},
+		"a vault several hold": {Vault: session.NewMemoryVault(), LockPath: filepath.Join(dir, "lock")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			held, release, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+			go func() {
+				done <- store.Update(func(*session.File) (bool, error) { close(held); <-release; return false, nil })
+			}()
+			<-held
+			ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+			defer cancel()
+
+			err := store.UpdateContext(ctx, func(*session.File) (bool, error) {
+				assert.Fail(t, "it had a lock another holds")
+				return false, nil
+			})
+
+			require.ErrorIs(t, err, context.DeadlineExceeded)
+			assert.True(t, errorx.IsKind(err, errorx.KindUnavailable))
+			close(release)
+			require.NoError(t, <-done)
+			require.NoError(t, store.UpdateContext(t.Context(), func(*session.File) (bool, error) { return false, nil }))
+		})
+	}
+}
+
+// waiting answers a refresh once it is let go, and each other call at once.
+type waiting struct {
+	next    http.RoundTripper
+	reached chan struct{}
+	goOn    chan struct{}
+}
+
+func (w waiting) RoundTrip(r *http.Request) (*http.Response, error) {
+	w.reached <- struct{}{}
+	select {
+	case <-w.goOn:
+		return w.next.RoundTrip(r)
+	case <-r.Context().Done():
+		return nil, r.Context().Err()
+	}
+}
+
+// The refresh token is spent once the platform has it: a caller that gives
+// up does not lose the next one, and one never answered ends by itself.
+func TestBearer_ARefreshOutlivesItsCallerAndEndsByItself(t *testing.T) {
+	now := time.Now()
+	s, _ := newSession(t, &now)
+	signIn(t, s)
+	now = now.Add(2 * time.Hour)
+	w := waiting{next: s.HTTP.Transport, reached: make(chan struct{}, 1), goOn: make(chan struct{})}
+	if w.next == nil {
+		w.next = http.DefaultTransport
+	}
+	s.HTTP = &http.Client{Transport: w}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	got := make(chan error, 1)
+	go func() { _, err := s.Bearer(ctx); got <- err }()
+	<-w.reached
+	cancel()
+	close(w.goOn)
+	require.NoError(t, <-got)
+	_, err := s.Bearer(t.Context())
+	require.NoError(t, err, "the next tokens are kept")
+
+	now = now.Add(2 * time.Hour)
+	w.goOn = make(chan struct{})
+	s.HTTP, s.RenewLimit = &http.Client{Transport: w}, 50*time.Millisecond
+	ctx = bounded(t)
+	_, err = s.Bearer(ctx)
+	assert.True(t, errorx.IsKind(err, errorx.KindUnavailable), "%v", err)
+	assert.NoError(t, ctx.Err(), "it ended by itself")
+}

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -163,6 +164,10 @@ type service struct {
 	store    Store
 	now      func() time.Time
 	maxAge   time.Duration
+	// mu holds one change of the store at a time, and guards forgotten,
+	// which counts the drops.
+	mu        sync.Mutex
+	forgotten int
 }
 
 // Option changes what NewService makes.
@@ -210,8 +215,17 @@ type fetched struct {
 // response that misses one, repeats one or holds one not asked is an
 // error, so a decision is never applied to a question it was not made
 // for. Where the account changed since the answers kept were fetched,
-// those are dropped first.
+// those are dropped first. Answers are kept only for an account that was
+// signed in before the question and after it, with none dropped between:
+// one asked for as another person is not the one's who signed in since.
 func (s *service) fetch(ctx context.Context, org, name, bot string, checks []Check) (fetched, error) {
+	s.mu.Lock()
+	drops := s.forgotten
+	s.mu.Unlock()
+	asker, err := s.platform.Account(ctx)
+	if err != nil {
+		return fetched{err: err}, nil
+	}
 	got, err := s.platform.CheckBot(ctx, org, name, checks)
 	if errorx.IsKind(err, errorx.KindNotFound) {
 		return fetched{unknown: true}, nil
@@ -226,6 +240,11 @@ func (s *service) fetch(ctx context.Context, org, name, bot string, checks []Che
 	who, err := s.platform.Account(ctx)
 	if err != nil {
 		return fetched{err: err}, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if who != asker || drops != s.forgotten {
+		return fetched{err: errors.New("the account changed while the organization was asked")}, nil
 	}
 	last, err := s.store.Account(ctx)
 	if err != nil {
@@ -382,6 +401,9 @@ func (s *service) viewAt(ctx context.Context, org, name, bot string, checks []Ch
 }
 
 func (s *service) Forget(ctx context.Context, org string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.forgotten++
 	return s.store.Forget(ctx, org)
 }
 

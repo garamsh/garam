@@ -217,6 +217,7 @@ func TestSet_LeavesOutACopyTheGatewayWouldRefuseAndSetsTheRest(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, left, 1)
 			require.ErrorIs(t, left["bad"], tt.err)
+			assert.NotContains(t, left["bad"].Error(), "10.0.0.1", "a site is the owner's, and this goes to the log")
 			assert.Len(t, c.table.Secrets, len(tt.copies), "all but the one left out")
 			assert.Equal(t, egresssocket.ID("bob"), c.table.Workspaces[len(c.table.Workspaces)-1].ID)
 			models, err := egresssocket.ReadModels(dir, "ann")
@@ -391,4 +392,53 @@ func TestHoldNoModelKeys_MarksThemListedWhereTheGatewayNeverRan(t *testing.T) {
 	models, err := egresssocket.ReadModels(dir, "ann")
 	require.NoError(t, err)
 	assert.Empty(t, models, "a key taken back while the gateway did not run")
+}
+
+// The apps are set apart from the secrets, and set no copy again that Set
+// or Drop left out of the table before it failed.
+func TestSetApps_PutsNoCopyBackThatWasTakenOut(t *testing.T) {
+	copyOf := func(bot string) secret.Copy {
+		return secret.Copy{Bot: bot, Value: "v", Binding: secret.Binding{Secret: "gh", Gateway: secret.GatewayName("gh", bot),
+			Placeholder: secret.StandIn("gh", bot), Sites: []string{"api.github.com"}}}
+	}
+	for name, takeOut := range map[string]func(*egress.Gateway) error{
+		"Set":  func(g *egress.Gateway) error { _, err := g.Set(t.Context(), []secret.Copy{copyOf("bob")}); return err },
+		"Drop": func(g *egress.Gateway) error { _, err := g.Drop(t.Context(), "gh", "ann"); return err },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := gatewayDir(t)
+			key, err := ecdh.X25519().GenerateKey(rand.Reader)
+			require.NoError(t, err)
+			c := serve(t, dir, key)
+			g := egress.New(dir)
+			setAll(t, g, []secret.Copy{copyOf("ann"), copyOf("bob")})
+			require.Len(t, c.table.Secrets, 2)
+
+			// A folder in the place of bob's CA fails its write.
+			require.NoError(t, os.MkdirAll(filepath.Join(egresssocket.CAFile(dir, "bob"), "in-the-way"), 0o700))
+			require.Error(t, takeOut(g))
+			require.NoError(t, os.RemoveAll(egresssocket.CAFile(dir, "bob")))
+			require.NoError(t, g.SetApps(t.Context(), nil))
+
+			require.Len(t, c.table.Secrets, 1)
+			assert.Equal(t, secret.GatewayName("gh", "bob"), c.table.Secrets[0].Name)
+		})
+	}
+}
+
+func TestReady_ASocketNobodyListensOnIsNoGateway(t *testing.T) {
+	dir := gatewayDir(t)
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: egresssocket.Control(dir), Net: "unix"})
+	require.NoError(t, err)
+	l.SetUnlinkOnClose(false)
+	require.NoError(t, l.Close())
+	g := egress.New(dir)
+
+	ready, err := g.Ready(t.Context())
+	require.NoError(t, err)
+	assert.False(t, ready)
+	_, err = g.Set(t.Context(), nil)
+	require.ErrorIs(t, err, egress.ErrUnreachable)
+	assert.NotContains(t, err.Error(), dir, "it goes to the log")
 }

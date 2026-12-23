@@ -29,6 +29,20 @@ func anAdapter(t *testing.T) string {
 	return path
 }
 
+// needsHostSandbox skips a test on a host that cannot run the host sandbox of cfg, and fails it in CI, which
+// can (bot-ci.yml).
+func needsHostSandbox(t *testing.T, cfg daemonConfig) {
+	t.Helper()
+	why := hostSandboxMissing(cfg.sandbox)
+	if why == "" {
+		return
+	}
+	if os.Getenv("GARAM_BOT_REQUIRE_USERNS") != "" {
+		require.Fail(t, "this host cannot run the host sandbox: "+why)
+	}
+	t.Skip("this host cannot run the host sandbox: " + why)
+}
+
 func TestHostSandboxOf_RefusesDeveloperModeWithNoSandboxToRunItsWorkspaces(t *testing.T) {
 	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
 	cfg.sandbox.developerMode, cfg.sandbox.off = true, true
@@ -65,9 +79,7 @@ func TestHostSandboxOf_SaysWhyAPCCannotRunIt(t *testing.T) {
 
 func TestDaemonOptions_GivesTheHostSandboxThePCsDefaultWorkspaces(t *testing.T) {
 	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
-	if why := hostSandboxMissing(cfg.sandbox); why != "" {
-		t.Skip("this host cannot run the host sandbox: " + why)
-	}
+	needsHostSandbox(t, cfg)
 	opts, err := daemonOptions(cfg)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]map[string]string{hostProvider: hostImages()}, opts.WorkspaceProviders)
@@ -136,9 +148,7 @@ func TestDaemonOptions_ReportsDeveloperModeOnlyWhereTheHostSandboxIsLinked(t *te
 func TestLinkHostSandbox_SaysThatDeveloperModeRunsWorkspacesWithNoSandbox(t *testing.T) {
 	for _, developer := range []bool{false, true} {
 		cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
-		if why := hostSandboxMissing(cfg.sandbox); why != "" {
-			t.Skip("this host cannot run the host sandbox: " + why)
-		}
+		needsHostSandbox(t, cfg)
 		cfg.options.StateDir = filepath.Join(t.TempDir(), "state")
 		runtime, err := os.MkdirTemp("", "gb")
 		require.NoError(t, err)
@@ -299,7 +309,11 @@ func TestPersonsEngineFolders_AreHiddenBeforeAnEngineMakesThem(t *testing.T) {
 	home, data := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_DATA_HOME", data)
+	claude, codex := t.TempDir(), t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
+	t.Setenv("CODEX_HOME", codex+"/")
 	assert.ElementsMatch(t, []string{
+		claude, codex,
 		filepath.Join(home, ".claude"), filepath.Join(home, ".codex"),
 		filepath.Join(home, ".local", "share", "opencode"), filepath.Join(data, "opencode"),
 	}, personsEngineFolders())
@@ -311,9 +325,7 @@ func TestPersonsEngineFolders_AreHiddenBeforeAnEngineMakesThem(t *testing.T) {
 	cfg.socketGroup, cfg.options.StateDir, cfg.sandbox.runtimeDir = 1000, t.TempDir(), runtime
 	cfg.options.Logger = slog.New(slog.DiscardHandler)
 	cfg.sandbox.readOnly = []string{filepath.Join(home, ".codex")}
-	if why := hostSandboxMissing(cfg.sandbox); why != "" {
-		t.Skip("this host cannot run the host sandbox: " + why)
-	}
+	needsHostSandbox(t, cfg)
 	_, _, err = linkHostSandbox(cfg, "pc")
 	assert.ErrorContains(t, err, ".codex", "a daemon that shares its socket and names no folder")
 }

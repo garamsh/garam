@@ -247,6 +247,13 @@ func (m *LoginMoves) OwnLogin(harness string) bool {
 	return hostworkspace.Profiles[harness].Account == nil && m.opts.Own[harness] != ""
 }
 
+// LacksLogin reports whether the harness's engine is one of OwnLogin's, and the PC has no folder of it.
+func (m *LoginMoves) LacksLogin(harness string) bool {
+	p := hostworkspace.Profiles[harness]
+
+	return p.Login != "" && p.Account == nil && m.opts.Own[harness] == ""
+}
+
 // Ready answers why the workspace name of the Bot does not run yet, and nothing where it may: the
 // folder of its account is not set aside, or its engine's records of before are being copied. It
 // starts the copy.

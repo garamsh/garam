@@ -11,10 +11,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -113,19 +115,13 @@ func TestAccessServer_NamesAWorkspaceOfBeforeOnceItsRecordsAreCopied(t *testing.
 }
 
 func TestAccessServer_ABotOnAKeyThePlaceDoesNotHoldIsGivenNoLogin(t *testing.T) {
-	for name, tt := range map[string]struct{ harness, account string }{
-		"claude-code": {"claude-code", "default"}, "codex": {"codex", "default"}, "opencode": {"opencode", "default"},
-		"opencode on a PC with no folder of its own": {"opencode", ""},
-	} {
-		t.Run(name, func(t *testing.T) {
+	for _, harness := range []string{"claude-code", "codex", "opencode"} {
+		t.Run(harness, func(t *testing.T) {
 			s, place, svc := loginsAccess(t, newMovePlace(t), nil)
-			if tt.account == "" {
-				delete(s.providers["container"].Logins.opts.Own, "opencode")
-			}
-			putAdaRuns(t, svc, tt.harness, "anthropic/x")
+			putAdaRuns(t, svc, harness, "anthropic/x")
 			key := newKey(t)
 			account, _ := accountOf(t, s, place, key)
-			require.Equal(t, tt.account, account, "it runs where it declares nothing")
+			require.Equal(t, "default", account, "it runs where it declares nothing")
 			svc.mu.Lock()
 			ada, ok := svc.botLocked("ada")
 			require.True(t, ok)
@@ -277,5 +273,75 @@ func TestAccessServer_OpencodeOnAModelThatNeedsNoLoginWaitsForNone(t *testing.T)
 				accountOf(t, s, place, newKey(t))
 			})
 		}
+	}
+}
+
+// opencode's login is in the person's own folder of it, so a PC with none has no login for it.
+func TestAccessServer_OpencodeWithNoLoginOnThePCWaitsForAKey_MSG12(t *testing.T) {
+	s, place, svc := loginsAccess(t, newMovePlace(t), nil)
+	provider := s.providers["container"]
+	delete(provider.Logins.opts.Own, "opencode")
+	svc.SetLoginFolders(&WorkspaceProvider{Name: "container", Guard: openGuard(t, svc.opts.StateDir, &loginEngine{}), Logins: provider.Logins, EgressGateway: provider.EgressGateway})
+	putAdaRuns(t, svc, "opencode", "anthropic/x")
+	_, err := svc.GiveMessage("ada", "m", "hello", nil, nil)
+	require.NoError(t, err)
+	key := newKey(t)
+	answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+	assert.Equal(t, http.StatusServiceUnavailable, answer.Code)
+	assert.Contains(t, answer.Body.String(), "no model key")
+	assert.Equal(t, v1alpha1.ReasonNoModelKey, reasonOf(t, svc, "ada", "m"))
+
+	require.NoError(t, egresssocket.WriteModels(provider.EgressGateway, "ada", []egresssocket.Model{{Provider: "anthropic", Secret: "s", Placeholder: "p"}}))
+	accountOf(t, s, place, key)
+	assert.Empty(t, reasonOf(t, svc, "ada", "m"))
+}
+
+// The place links both kinds: ada's workspace is the container provider's, where she signed in inside it,
+// and the logins and the keys are the host sandbox's, whose engine is not even on the PC.
+func TestAccessServer_ABotOfAContainerWaitsForNoLoginOfThePlace(t *testing.T) {
+	for _, harness := range []string{"claude-code", "codex"} {
+		t.Run(harness, func(t *testing.T) {
+			s, place, svc := loginsAccess(t, newMovePlace(t), nil)
+			of := func(provider string) {
+				_, _, err := svc.PutObject(v1alpha1.KindWorkspaceClass, "standard", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"WorkspaceClass",`+
+					`"metadata":{"name":"standard"},"spec":{"provider":"`+provider+`","resources":{"cpu":"1","memory":"1Gi","disk":"1Gi"}}}`), Precondition{})
+				require.NoError(t, err)
+			}
+			container := s.providers["container"]
+			host := *container
+			host.Name, host.Guard = "host-sandbox", openGuard(t, svc.opts.StateDir, &loginEngine{unfit: ErrNoEngine})
+			container.Name, container.Logins, container.EgressGateway = "container", nil, ""
+			s.providers["host-sandbox"] = &host
+			svc.SetLoginFolders(&host)
+			require.NoError(t, egresssocket.UnmarkModelsListed(host.EgressGateway))
+			require.NoError(t, svc.opts.Accounts.Expire(harness, accounts.DefaultID))
+			of("container")
+			putAdaRuns(t, svc, harness, "")
+			_, err := svc.GiveMessage("ada", "m", "hello", nil, nil)
+			require.NoError(t, err)
+			svc.using["ada"] = accounts.DefaultID
+
+			key := newKey(t)
+			answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+			require.Equal(t, http.StatusOK, answer.Code, "%s", answer.Body)
+			assert.NotContains(t, svc.using, "ada", "she runs on no account of the place's")
+			assert.Empty(t, svc.LoginWaits(t.Context(), "ada"), "her tasks run")
+			assert.Empty(t, reasonOf(t, svc, "ada", "m"))
+			assert.Empty(t, svc.waitingBots(harness))
+			svc.mu.Lock()
+			ada, ok := svc.botLocked("ada")
+			require.True(t, ok)
+			_, exhausted := svc.authExhaustedLocked(ada)
+			svc.mu.Unlock()
+			assert.False(t, exhausted)
+
+			// The same Bot in the host sandbox waits for the login there.
+			of("host-sandbox")
+			require.NoError(t, egresssocket.MarkModelsListed(host.EgressGateway))
+			assert.Equal(t, v1alpha1.ReasonSignInNeeded, reasonOf(t, svc, "ada", "m"))
+			assert.Equal(t, []string{"ada"}, svc.waitingBots(harness)[accounts.DefaultID])
+			answer = send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+			assert.Equal(t, http.StatusServiceUnavailable, answer.Code, "%s", answer.Body)
+		})
 	}
 }

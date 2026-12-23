@@ -55,9 +55,7 @@ func claudeRun(id string) map[string]string {
 // ~/.claude and a further account's folder, opened by a daemon with login folders, in the real sandbox.
 func TestLinkHostSandbox_BringsAPlaceOfBeforeToLoginFolders(t *testing.T) {
 	adapter := anAdapter(t)
-	if why := hostSandboxMissing(sandboxed(v1alpha1.PlacePC, adapter).sandbox); why != "" {
-		t.Skip("this host cannot run the host sandbox: " + why)
-	}
+	needsHostSandbox(t, sandboxed(v1alpha1.PlacePC, adapter))
 	root := t.TempDir()
 	home, state := filepath.Join(root, "home"), filepath.Join(root, "state")
 	t.Setenv("HOME", home)

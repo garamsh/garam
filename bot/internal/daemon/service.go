@@ -273,12 +273,13 @@ type service struct {
 	// switchers are the providers whose running workspaces move to the next account.
 	switchers []AccountSwitcher
 	// moves brought the place to its login folders, and modelKeys is the folder of the egress gateway
-	// that lists the Bots' model keys. They are set with guard, or
-	// modelKeys with loginless.
+	// that lists the Bots' model keys. They are set with guard, or modelKeys with loginless.
 	moves     *LoginMoves
 	modelKeys string
-	// loginless is the provider whose workspaces have no login (SetLoginless), empty for none.
-	loginless string
+	// loginProvider is the provider whose workspaces run on the login folders, or whose have no login
+	// where loginless is set (SetLoginless).
+	loginProvider string
+	loginless     bool
 	// guard is set where the place's Bots run on login folders (SetLoginFolders).
 	guard *LoginGuard
 	// signer signs Claude Code in inside a Bot's workspace, nil where the daemon links no provider

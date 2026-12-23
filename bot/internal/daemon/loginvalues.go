@@ -11,8 +11,12 @@ import (
 )
 
 // usesLoginLocked reports whether the Bot runs on a login: it declares no model key, and the place lists
-// none for it. A Bot whose keys cannot be read waits for them, and so for no sign-in. s.mu is held.
+// none for it. A Bot whose keys cannot be read waits for them, and so for no sign-in, and one whose
+// workspace is another provider's has its login there. s.mu is held.
 func (s *service) usesLoginLocked(bot *declaration.Bot) bool {
+	if s.worksElsewhere(s.providerLocked(bot)) {
+		return false
+	}
 	agent := bot.Spec.Agent
 	if agent.Auth != "" || s.modelKeys == "" {
 		return agent.Auth != declaration.AuthAPIKey
@@ -28,22 +32,24 @@ func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 	if s.signInWaitLocked(bot) != "" {
 		return v1alpha1.ReasonSignInNeeded
 	}
-	loginless := s.loginlessLocked(bot) && needsLogin(agent.Harness, agent.Model)
-	if s.stops[bot.Name] == stopDone || !loginless && (s.modelKeys == "" || agent.Auth == declaration.AuthSubscription) {
+	provider := s.providerLocked(bot)
+	if s.stops[bot.Name] == stopDone || s.worksElsewhere(provider) {
 		return ""
 	}
+	loginless := s.loginless && provider != "" || s.moves != nil && s.moves.LacksLogin(agent.Harness)
+	loginless = loginless && needsLogin(agent.Harness, agent.Model)
 	if s.modelKeys == "" || agent.Auth == declaration.AuthSubscription {
-		return v1alpha1.ReasonNoModelKey
+		if loginless {
+			return v1alpha1.ReasonNoModelKey
+		}
+		return ""
 	}
 	_, key, err := modelKeyOf(s.modelKeys, bot.Name, agent.Harness, agent.Model)
 	var wait keyWait
 	if errors.As(err, &wait) {
 		return string(wait)
 	}
-	if err != nil || key {
-		return ""
-	}
-	if loginless || agent.Auth == declaration.AuthAPIKey {
+	if err == nil && !key && (loginless || agent.Auth == declaration.AuthAPIKey) {
 		return v1alpha1.ReasonNoModelKey
 	}
 
@@ -54,22 +60,31 @@ func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 func (s *service) SetLoginless(p *WorkspaceProvider) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loginless, s.modelKeys = p.Name, p.EgressGateway
+	s.loginProvider, s.loginless, s.modelKeys = p.Name, true, p.EgressGateway
 }
 
-// loginlessLocked reports whether the Bot's workspace is of the provider that has no login for it. s.mu
-// is held.
-func (s *service) loginlessLocked(bot *declaration.Bot) bool {
-	if s.loginless == "" || len(bot.Spec.Workspaces) == 0 || bot.Spec.Workspaces[0].Template == nil {
-		return false
+// providerLocked is the provider of the Bot's workspace, and empty where the place holds no class of it.
+// s.mu is held.
+func (s *service) providerLocked(bot *declaration.Bot) string {
+	if len(bot.Spec.Workspaces) == 0 || bot.Spec.Workspaces[0].Template == nil {
+		return ""
 	}
 	o, ok := s.objects[v1alpha1.KindWorkspaceClass+"/"+bot.Spec.Workspaces[0].Template.Class]
 	if !ok {
-		return false
+		return ""
 	}
 	class, ok := o.value.(*declaration.WorkspaceClass)
+	if !ok {
+		return ""
+	}
 
-	return ok && class.Spec.Provider == s.loginless
+	return class.Spec.Provider
+}
+
+// worksElsewhere reports whether the provider is another than the one whose workspaces the place's logins
+// and model keys are for, such as the container one, whose Bots sign in inside their workspaces.
+func (s *service) worksElsewhere(provider string) bool {
+	return provider != "" && s.loginProvider != "" && provider != s.loginProvider
 }
 
 // signInWaitLocked is the account whose sign-in the Bot waits for (ACCT-6), and empty where it waits for

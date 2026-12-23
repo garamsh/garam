@@ -85,9 +85,13 @@ func hostEngines(cfg daemonConfig) map[string]hostworkspace.Engine {
 	return engines
 }
 
+// engineFolderVariables name to an engine a folder of its own in place of the one in the person's home.
+var engineFolderVariables = []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME"}
+
 // personsEngineFolders are the folders where the engines keep the login and the conversations of the
-// person whose home is the daemon's, whether they are there yet or not: an engine makes its own at any
-// time, and a read-only path that shows it is refused before.
+// person whose home is the daemon's, and those the daemon's environment names to the engines, whether
+// they are there yet or not: an engine makes its own at any time, and a read-only path that shows it is
+// refused before.
 func personsEngineFolders() []string {
 	home, err := os.UserHomeDir()
 	if err != nil || !filepath.IsAbs(home) {
@@ -97,6 +101,11 @@ func personsEngineFolders() []string {
 	for _, profile := range hostworkspace.Profiles {
 		if profile.Login != "" {
 			folders = append(folders, filepath.Join(home, profile.Login), profile.HostLogin(home))
+		}
+	}
+	for _, name := range engineFolderVariables {
+		if folder := os.Getenv(name); filepath.IsAbs(folder) {
+			folders = append(folders, filepath.Clean(folder))
 		}
 	}
 	slices.Sort(folders)

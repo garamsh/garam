@@ -20,7 +20,7 @@ const folderLoginMessage = "the person signs in once for each account; the engin
 func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 	guard := p.Guard
 	s.mu.Lock()
-	s.guard, s.moves, s.modelKeys = guard, p.Logins, p.EgressGateway
+	s.guard, s.moves, s.modelKeys, s.loginProvider = guard, p.Logins, p.EgressGateway, p.Name
 	var harnesses []string
 	for harness := range hostworkspace.Profiles {
 		if s.accountEngine(harness) {

@@ -39,13 +39,25 @@ func serveCalls(t *testing.T, change func(*daemonConfig)) func(method, path, bod
 	writeTree(t, filepath.Join(root, "home", ".claude"), map[string]string{".credentials.json": "own"})
 
 	cfg := aPersonsOwnService()
+	serveIn(t, root, &cfg)
+	change(&cfg)
+
+	return call(t, cfg)
+}
+
+// serveIn has cfg keep everything of the daemon's in root.
+func serveIn(t *testing.T, root string, cfg *daemonConfig) {
+	t.Helper()
 	cfg.apiSocket = filepath.Join(root, "api", "d.sock")
 	cfg.hostDir = filepath.Join(root, "host")
 	cfg.sandbox.runtimeDir = filepath.Join(root, "sb")
 	cfg.options.StateDir = filepath.Join(root, "state")
 	cfg.options.Logger = slog.New(slog.NewTextHandler(io.Discard, nil))
-	change(&cfg)
+}
 
+// call runs the daemon of cfg until the test ends, and answers calls of its API.
+func call(t *testing.T, cfg daemonConfig) func(method, path, body string) (int, string) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() { ended <- runDaemon(ctx, cfg) }()
@@ -91,9 +103,7 @@ func TestRunDaemon_FillsInThePersonsOwnServiceBeforeItServes(t *testing.T) {
 // folders on: the login in the person's own ~/.claude is none of the place's, which asks for a sign-in.
 func TestRunDaemon_KeepsThePersonsOwnServicesLoginsInLoginFolders(t *testing.T) {
 	adapter := anAdapter(t)
-	if why := hostSandboxMissing(sandboxed(v1alpha1.PlacePC, adapter).sandbox); why != "" {
-		t.Skip("this host cannot run the host sandbox: " + why)
-	}
+	needsHostSandbox(t, sandboxed(v1alpha1.PlacePC, adapter))
 	get := serve(t, func(cfg *daemonConfig) {
 		cfg.sandbox.entrypoint, cfg.sandbox.acpEntrypoint = adapter, adapter
 	})
@@ -113,9 +123,7 @@ func TestRunDaemon_KeepsThePersonsOwnServicesLoginsInLoginFolders(t *testing.T) 
 // that has no login: a daemon that shares its socket and names no folder of before keeps none.
 func TestRunDaemon_SaysWhyABotWaitsWhereItKeepsNoLogin(t *testing.T) {
 	adapter := anAdapter(t)
-	if why := hostSandboxMissing(sandboxed(v1alpha1.PlacePC, adapter).sandbox); why != "" {
-		t.Skip("this host cannot run the host sandbox: " + why)
-	}
+	needsHostSandbox(t, sandboxed(v1alpha1.PlacePC, adapter))
 	call := serveCalls(t, func(cfg *daemonConfig) {
 		cfg.sandbox.entrypoint, cfg.sandbox.acpEntrypoint = adapter, adapter
 		cfg.socketGroup = os.Getgid()
@@ -130,4 +138,46 @@ func TestRunDaemon_SaysWhyABotWaitsWhereItKeepsNoLogin(t *testing.T) {
 	var m v1alpha1.Message
 	require.NoError(t, json.Unmarshal([]byte(body), &m), body)
 	assert.Equal(t, v1alpha1.ReasonModelKeysUnlisted, m.Reason, "no desktop has listed a key yet")
+}
+
+// TestRunDaemon_KeepsLoginFoldersAsTheInstalledUnitStartsIt runs the daemon with the flags of the package's
+// unit, whose %-names are filled in as systemd fills them for a person.
+func TestRunDaemon_KeepsLoginFoldersAsTheInstalledUnitStartsIt(t *testing.T) {
+	unit, err := os.ReadFile(filepath.Join("..", "..", "packaging", "garam-bot-daemon.service"))
+	require.NoError(t, err)
+	_, line, ok := strings.Cut(string(unit), "\nExecStart=/usr/bin/garam-bot daemon ")
+	require.True(t, ok)
+	line, _, _ = strings.Cut(line, "\n")
+
+	root, err := os.MkdirTemp("", "unit")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(root) })
+	t.Setenv("HOME", filepath.Join(root, "home"))
+	t.Setenv("XDG_RUNTIME_DIR", root)
+	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
+	writeTree(t, filepath.Join(root, "home", ".claude"), map[string]string{".credentials.json": "own"})
+	for _, dir := range []string{"state", "garam-bot"} {
+		require.NoError(t, os.Mkdir(filepath.Join(root, dir), 0o700))
+	}
+	var args []string
+	for _, arg := range strings.Fields(line) {
+		if strings.HasPrefix(arg, "$DAEMON_") {
+			continue // empty where the person sets none
+		}
+		args = append(args, strings.NewReplacer("%S", filepath.Join(root, "state"), "%t", root, "/etc/garam-bot", filepath.Join(root, "etc")).Replace(arg))
+	}
+	require.NotContains(t, strings.Join(args, " "), "%")
+
+	var cfg daemonConfig
+	command := daemonCommand(&cfg)
+	require.NoError(t, command.ParseFlags(args))
+	adapter := anAdapter(t)
+	// The adapters are where the package installs them.
+	cfg.sandbox.entrypoint, cfg.sandbox.acpEntrypoint = adapter, adapter
+	cfg.options.Logger = slog.New(slog.DiscardHandler)
+	needsHostSandbox(t, cfg)
+	status, body := call(t, cfg)(http.MethodGet, "/accounts/"+hostworkspace.ClaudeHarness, "")
+	require.Equal(t, http.StatusOK, status, body)
+	assert.Contains(t, body, `"id":"default"`)
+	assert.DirExists(t, filepath.Join(root, "state", "garam-bot", "accounts"))
 }

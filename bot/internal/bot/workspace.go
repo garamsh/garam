@@ -266,7 +266,13 @@ func (w *Workspace) sleepUntil(ctx context.Context, d time.Duration, wake <-chan
 			cancel()
 			ended <- true
 		case <-stop:
-			ended <- false
+			// Both may have come.
+			select {
+			case <-wake:
+				ended <- true
+			default:
+				ended <- false
+			}
 		}
 	}()
 	_ = w.cfg.Sleep(waitCtx, d)

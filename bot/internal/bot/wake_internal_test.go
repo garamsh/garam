@@ -31,11 +31,17 @@ type waitRefused struct {
 	good  bool
 	waits []time.Duration
 	held  chan struct{} // closed once the long wait began
+	// during runs while the first call is under way.
+	during func()
 }
 
 func (r *waitRefused) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.during != nil {
+		r.during()
+		r.during = nil
+	}
 	w.Header().Set("Content-Type", "application/json")
 	if r.good {
 		_ = json.NewEncoder(w).Encode(access.Workspace{Attachment: "main", Phase: workspace.PhasePending})
@@ -68,8 +74,8 @@ func (r *waitRefused) waited() []time.Duration {
 	return slices.Clone(r.waits)
 }
 
-// runRefused runs a Workspace against r until its wait is as long as they get, and answers its wake.
-func runRefused(t *testing.T, r *waitRefused) *Wake {
+// runRefused runs a Workspace against r until its wait is as long as they get.
+func runRefused(t *testing.T, r *waitRefused, wake *Wake) {
 	t.Helper()
 	held := make(chan struct{})
 	r.hold, r.held = lastWait, held
@@ -81,7 +87,6 @@ func runRefused(t *testing.T, r *waitRefused) *Wake {
 	require.NoError(t, os.WriteFile(credential, []byte("a credential the stand-in does not check"), 0o600))
 	key, err := NewKey()
 	require.NoError(t, err)
-	wake := &Wake{}
 	w, err := NewWorkspace(WorkspaceConfig{
 		URL: server.URL, TrustFile: trust, CredentialFile: credential, Attachment: "main", Key: key,
 		Sleep: r.sleep, Wake: wake,
@@ -102,13 +107,12 @@ func runRefused(t *testing.T, r *waitRefused) *Wake {
 	case <-time.After(5 * time.Second):
 		require.Fail(t, "the wait never grew to its longest")
 	}
-
-	return wake
 }
 
 func TestWorkspace_AsksAgainAtOnceWhenItsLoginComesBack_ASSIGN4(t *testing.T) {
 	r := &waitRefused{code: access.CodeWaitingForGateway}
-	wake := runRefused(t, r)
+	wake := &Wake{}
+	runRefused(t, r, wake)
 	before := len(r.waited())
 
 	wake.Set(1)
@@ -119,11 +123,21 @@ func TestWorkspace_AsksAgainAtOnceWhenItsLoginComesBack_ASSIGN4(t *testing.T) {
 
 func TestWorkspace_KeepsAWaitThatIsForNoLogin_ASSIGN4(t *testing.T) {
 	r := &waitRefused{code: access.CodeTemporarilyUnavailable}
-	wake := runRefused(t, r)
+	wake := &Wake{}
+	runRefused(t, r, wake)
 	before := r.waited()
 
 	wake.Set(1)
 
 	time.Sleep(50 * time.Millisecond)
 	assert.Equal(t, before, r.waited())
+}
+
+func TestWorkspace_ALoginThatComesBackWhileItAsksEndsTheWaitAfterTheRefusal_ASSIGN4(t *testing.T) {
+	r := &waitRefused{code: access.CodeWaitingForGateway}
+	wake := &Wake{}
+	r.during = func() { wake.Set(1) }
+	runRefused(t, r, wake)
+
+	assert.Equal(t, []time.Duration{firstWait, firstWait, 2 * firstWait}, r.waited()[:3], "the first wait is ended, and the back-off begins again")
 }

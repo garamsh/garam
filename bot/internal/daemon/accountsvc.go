@@ -83,17 +83,18 @@ func (s *service) EngineAccount(name string) (EngineAccount, error) {
 	if bot, ok := s.botLocked(name); ok {
 		harness = bot.Spec.Agent.Harness
 	}
-	signIns := guard.signInsTo(harness, account.ID)
 	s.mu.Unlock()
-	if why := s.loginWaits(context.Background(), name, account.ID); why != "" {
+	goods := guard.goodsOf(harness, account.ID)
+	if why, login := s.loginWaits(context.Background(), name, account.ID); why != "" {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		s.heldLocked(name, true)
-		if why != accountRests {
+		if login {
 			s.loginWaiters[name] = true
 		}
-		if guard.signInsTo(harness, account.ID) != signIns {
-			// The person signed in while the login before was asked about.
+		if guard.goodsOf(harness, account.ID) != goods {
+			// The answer, or a sign-in, came after the wait for it was given up and before the Bot was
+			// noted, so nothing else would wake it.
 			s.wakeLocked(harness)
 		}
 		return EngineAccount{Message: why}, ErrAuthExhausted
@@ -568,7 +569,7 @@ func (s *service) wakeLocked(harness string) {
 			continue
 		}
 		choice, err := s.accountChoiceLocked(bot)
-		if err != nil || choice.ID == "" || s.guard.Doubted(harness, choice.ID) {
+		if err != nil || choice.ID == "" || s.guard.asking(harness, choice.ID) {
 			continue
 		}
 		delete(s.loginWaiters, name)

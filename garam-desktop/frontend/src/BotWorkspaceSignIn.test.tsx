@@ -208,7 +208,7 @@ test("follows a bot made in a container with its sign-in before the card ends", 
     startBotLogin: async () => read(sessionOf({})),
     openLink: vi.fn(),
   });
-  render(<NewBotCard core={core} created={created} />);
+  render(<NewBotCard core={core} created={created} openAccounts={() => {}} />);
 
   fireEvent.change(await screen.findByLabelText("Name"), {
     target: { value: "Scout" },

@@ -97,14 +97,13 @@ func TestRunDaemon_FillsInThePersonsOwnServiceBeforeItServes(t *testing.T) {
 	assert.Equal(t, http.StatusOK, status, "the daemon's own account is the logins' owner")
 }
 
-// TestRunDaemon_KeepsThePersonsOwnServicesLoginsInLoginFolders holds what a daemon with login
-// folders serves: the login in the person's own ~/.claude is none of the place's, which asks for a sign-in.
+// TestRunDaemon_KeepsThePersonsOwnServicesLoginsInLoginFolders holds that runDaemon turns the login
+// folders on: the login in the person's own ~/.claude is none of the place's, which asks for a sign-in.
 func TestRunDaemon_KeepsThePersonsOwnServicesLoginsInLoginFolders(t *testing.T) {
 	adapter := anAdapter(t)
 	needsHostSandbox(t, sandboxed(v1alpha1.PlacePC, adapter))
 	get := serve(t, func(cfg *daemonConfig) {
 		cfg.sandbox.entrypoint, cfg.sandbox.acpEntrypoint = adapter, adapter
-		cfg.loginsDir = filepath.Join(cfg.options.StateDir, "logins")
 	})
 	status, body := get("/accounts/" + hostworkspace.ClaudeHarness)
 	require.Equal(t, http.StatusOK, status, body)
@@ -118,10 +117,9 @@ func TestRunDaemon_KeepsThePersonsOwnServicesLoginsInLoginFolders(t *testing.T) 
 	}, 30*time.Second, 10*time.Millisecond, "the login in ~/.claude is none of the place's")
 }
 
-// TestRunDaemon_TurnsNoLoginFoldersOnAsTheInstalledUnitStartsIt runs the daemon with the flags of the package's
-// unit, whose %-names are filled in as systemd fills them for a person: it keeps what a daemon without login
-// folders keeps, and nothing more.
-func TestRunDaemon_TurnsNoLoginFoldersOnAsTheInstalledUnitStartsIt(t *testing.T) {
+// TestRunDaemon_KeepsLoginFoldersAsTheInstalledUnitStartsIt runs the daemon with the flags of the package's
+// unit, whose %-names are filled in as systemd fills them for a person.
+func TestRunDaemon_KeepsLoginFoldersAsTheInstalledUnitStartsIt(t *testing.T) {
 	unit, err := os.ReadFile(filepath.Join("..", "..", "packaging", "garam-bot-daemon.service"))
 	require.NoError(t, err)
 	_, line, ok := strings.Cut(string(unit), "\nExecStart=/usr/bin/garam-bot daemon ")
@@ -158,12 +156,5 @@ func TestRunDaemon_TurnsNoLoginFoldersOnAsTheInstalledUnitStartsIt(t *testing.T)
 	status, body := call(t, cfg)(http.MethodGet, "/accounts/"+hostworkspace.ClaudeHarness, "")
 	require.Equal(t, http.StatusOK, status, body)
 	assert.Contains(t, body, `"id":"default"`)
-	var kept []string
-	entries, err := os.ReadDir(cfg.options.StateDir)
-	require.NoError(t, err)
-	for _, e := range entries {
-		kept = append(kept, e.Name())
-	}
-	assert.Equal(t, []string{"claude-accounts", "host-sandbox", "state.json"}, kept)
-	assert.Equal(t, "own", tree(t, filepath.Join(root, "home", ".claude"))[".credentials.json"])
+	assert.DirExists(t, filepath.Join(root, "state", "garam-bot", "accounts"))
 }

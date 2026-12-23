@@ -91,7 +91,7 @@ func TestLinkHostSandbox_BringsAPlaceOfBeforeToLoginFolders(t *testing.T) {
 	}
 	spec := workspace.Spec{Resources: workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}, Labels: map[string]string{"bot.garam.sh/bot-name": "ada"}}
 	earlier, closeEarlier := open(cfg)
-	assert.Nil(t, earlier.Logins, "nothing turns the login folders on yet")
+	assert.Nil(t, earlier.Logins, "as a shared place that names no owner")
 	_, _, err = earlier.Isolated.Create(t.Context(), "gi-ada", spec)
 	require.NoError(t, err)
 	require.NoError(t, closeEarlier())
@@ -153,4 +153,48 @@ func TestLinkHostSandbox_BringsAPlaceOfBeforeToLoginFolders(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{"-workspace-tasks-a1", "-workspace-tasks-a2"}, said["gi-ada"])
 	assert.ElementsMatch(t, []string{"-workspace-tasks-k1"}, said["gb-kai"])
+}
+
+func TestLoginFolders_AreThePersonsOwnServicesAndOfASharedPlaceThatRanBotsOnALogin(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	state := filepath.Join(home, ".local", "state", "garam-bot")
+	of := func(change func(*daemonConfig)) string {
+		cfg := aPersonsOwnService()
+		cfg.options.StateDir = state
+		change(&cfg)
+		return loginFolders(personsOwn(cfg, os.Getuid())).loginsDir
+	}
+	logins := filepath.Join(state, "logins")
+	shared := func(cfg *daemonConfig) { cfg.socketGroup = 1000 }
+
+	assert.Equal(t, logins, of(func(*daemonConfig) {}))
+	assert.Equal(t, logins, of(func(cfg *daemonConfig) { cfg.sandbox.developerMode = true }))
+	assert.Equal(t, logins, of(func(cfg *daemonConfig) {
+		shared(cfg)
+		cfg.loginUIDs, cfg.userLoginDir = []int{4242}, "/srv/claude"
+	}), "the owner of the login its Bots ran on can sign in again")
+	assert.Equal(t, logins, of(func(cfg *daemonConfig) {
+		cfg.admitDir, cfg.loginUIDs, cfg.claudeAccountsDir = "/var/lib/admitted", []int{4242}, "/srv/accounts"
+	}))
+
+	for name, change := range map[string]func(*daemonConfig){
+		"a shared place that ran no Bot on a login": func(cfg *daemonConfig) { shared(cfg); cfg.loginUIDs = []int{4242} },
+		"a login nobody may sign in to":             func(cfg *daemonConfig) { shared(cfg); cfg.userLoginDir = "/srv/claude" },
+		"no host sandbox":                           func(cfg *daemonConfig) { cfg.sandbox.off = true },
+		"no pc":                                     func(cfg *daemonConfig) { cfg.options.Kind = "cluster"; cfg.loginUIDs = []int{4242} },
+		"no state folder":                           func(cfg *daemonConfig) { cfg.options.StateDir = "" },
+	} {
+		assert.Empty(t, of(change), name)
+	}
+}
+
+func TestPersonsOwn_HasLoginFoldersThoughAFileHasTheirOldFoldersName(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".claude"), nil, 0o600))
+	cfg := aPersonsOwnService()
+	cfg.options.StateDir = filepath.Join(home, "state")
+
+	assert.Equal(t, filepath.Join(home, "state", "logins"), loginFolders(personsOwn(cfg, os.Getuid())).loginsDir)
 }

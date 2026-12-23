@@ -10,6 +10,10 @@ export const ENGINES = [
   { harness: "opencode", name: "opencode" },
 ];
 
+// The engines the app signs in under Settings' AI accounts; the others
+// take the engine's own command.
+export const SIGNS_IN = ["claude-code", "codex"];
+
 export const engineName = (harness: string) =>
   ENGINES.find((engine) => engine.harness === harness)?.name ?? harness;
 

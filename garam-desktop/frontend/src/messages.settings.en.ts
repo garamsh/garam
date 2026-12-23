@@ -231,7 +231,7 @@ export const settingsEn = {
   "claude.daemonOlder":
     "The garam bot service on this PC is too old to sign bots in to Claude. Update it, then come back.",
   "claude.none":
-    "The garam bot service on this PC can’t sign in from here. Run `claude auth login` in a terminal, then restart the service.",
+    "The garam bot service on this PC can’t sign in as it is. Update it, then sign in under AI accounts in Settings.",
   "claude.forbidden":
     "Only the PC account that runs the garam bot service can sign its bots in to Claude.",
   "claude.busy": "Another sign-in is running. Finish or cancel it first.",
@@ -313,6 +313,8 @@ export const settingsEn = {
     "Changing the engine waits for this task to end, then restarts the bot.",
   "engine.askRestarts": "Changing the engine restarts the bot.",
   "engine.signInFirst": "Sign in to {engine} first, from a bot’s screen.",
+  "engine.signInSettings":
+    "Sign in to {engine} first, under AI accounts in Settings.",
   "engine.signInWith": "Sign in first with",
   "engine.onThisPc": " on this PC.",
   "workspace.hostSandbox": "OS sandbox",

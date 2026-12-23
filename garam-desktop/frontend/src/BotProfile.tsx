@@ -2,6 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { useHeldScroll } from "@garam/design/hooks/use-held";
 import { CpuIcon, MessageSquareIcon, ServerIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useDropDraftsTo } from "./drafts";
 
 import { declaredAI, tellingOf, useAIWords } from "./botAI";
 import { BotScreen } from "./BotScreen";
@@ -224,6 +225,7 @@ export function BotProfile({
   const words = useAIWords(core);
   const byPc = useByPc();
   const registrations = usePolled(core.registrations);
+  const dropDrafts = useDropDraftsTo(name);
   const [asking, setAsking] = useState<
     "pause" | "stop-now" | "restart" | "delete"
   >();
@@ -408,6 +410,8 @@ export function BotProfile({
           remove={async () => {
             const answer = await core.deleteBot(name);
             if (answer.deleted) changed();
+            // Deleted now, or once its task ends.
+            if (!answer.afterCurrentUnsupported) dropDrafts();
             return !answer.afterCurrentUnsupported;
           }}
           close={closeDialog}

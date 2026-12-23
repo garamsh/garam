@@ -2,6 +2,7 @@ import { MessageBox } from "@garam/design/chat/message-box";
 import { StatusFace } from "@garam/design/components/status-mark";
 import { Button } from "@garam/design/ui/button";
 import { ChevronRightIcon, PaperclipIcon, XIcon } from "lucide-react";
+import { useHeldAct } from "@garam/design/hooks/use-held";
 import {
   type Dispatch,
   type ReactNode,
@@ -118,7 +119,13 @@ export function Conversation({
   );
   const { data: events } = usePolled(readEvents);
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
-  const [sending, setSending] = useState(false);
+  // The send on its way, which a chat left and come back to still shows,
+  // so what is written is not sent twice.
+  const [{ busy: sending = false, failure: unsent }, act] = useHeldAct({
+    org: "",
+    screen: "chatSend",
+    id: other.id,
+  });
   const [sendFailure, setSendFailure] = useState<string>();
   // The messages sent again. Each stays here until its send fails: what
   // takes its mark off is the chat read anew. The ref holds off a second
@@ -196,30 +203,24 @@ export function Conversation({
   const sendable = Boolean(draft.trim() || files.length);
   const send = () => {
     if (sending || !sendable) return;
-    setSending(true);
     setSendFailure(undefined);
     const going = files;
-    (going.length
-      ? Promise.all(going.map(upload)).then((all) =>
-          core.sendWithFiles(other.id, draft, all),
-        )
-      : core.send(other.id, draft)
-    ).then(
-      () => {
-        // What was typed meanwhile stays.
-        setDraft((now) => (now === draft ? "" : now));
-        setFiles((now) => (now === going ? [] : now));
-        setSending(false);
-        refresh();
-        sent();
-        onWrote?.();
-      },
-      (error) => {
-        setSendFailure(
-          t("conversation.sendFailed", { reason: message(error) }),
-        );
-        setSending(false);
-      },
+    act(
+      () =>
+        (going.length
+          ? Promise.all(going.map(upload)).then((all) =>
+              core.sendWithFiles(other.id, draft, all),
+            )
+          : core.send(other.id, draft)
+        ).then(() => {
+          // What was typed meanwhile stays.
+          setDraft((now) => (now === draft ? "" : now));
+          setFiles((now) => (now === going ? [] : now));
+          refresh();
+          sent();
+          onWrote?.();
+        }),
+      (error) => t("conversation.sendFailed", { reason: message(error) }),
     );
   };
 
@@ -356,9 +357,9 @@ export function Conversation({
       <div className="px-6 pt-2 pb-5">
         <div className="mx-auto flex w-full max-w-190 flex-col gap-2">
           {notice}
-          {sendFailure && (
+          {(sendFailure ?? unsent) && (
             <p role="alert" className="text-xs text-danger">
-              {sendFailure}
+              {sendFailure ?? unsent}
             </p>
           )}
           <form

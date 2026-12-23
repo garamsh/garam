@@ -699,6 +699,23 @@ func TestRename_KeepsWhatThePlatformKeptAndMeReadsItBack(t *testing.T) {
 	assert.Equal(t, "Sam L.", me.Name)
 }
 
+// The page words a refused name by its code, whatever it is the name of.
+func TestRename_KeepsWhyANameIsRefusedAsTheCode(t *testing.T) {
+	f := newFake()
+	f.extra = func(w http.ResponseWriter, r *http.Request, _ string) bool {
+		return r.Method == http.MethodPatch && answer(w, 400, map[string]any{
+			"type": "about:blank", "title": "Bad Request", "status": 400,
+			"detail": "a name holds no such character", "reason": "name.unseen",
+		})
+	}
+	c, _ := signedIn(t, f)
+	_, err := c.Rename(t.Context(), "Sam\u202e")
+	code, _, ok := errorx.CodeOf(err)
+	require.True(t, ok)
+	assert.Equal(t, "name.unseen", code)
+	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err))
+}
+
 func TestRename_AnswersARefusalAndChangesNothing(t *testing.T) {
 	for status, kind := range map[int]errorx.Kind{
 		http.StatusBadRequest: errorx.KindInvalidArgument,

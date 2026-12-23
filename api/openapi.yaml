@@ -18893,6 +18893,11 @@ components:
             removing, demoting or suspending the organization's last
             owner who is not suspended; `suspend_self`, on the 409 that
             refuses suspending the caller.
+            Names: `name.unseen`, on the 400 that refuses the nickname
+            of a person or the name of a bot, a group or a project for a
+            character nobody sees: a control, zero-width or direction
+            character, a line or paragraph separator or a Hangul filler
+            (garam-server ADR-0394 decision 6).
             Operator keys: `key_issuance_unconfigured`, on the 409 that
             refuses issuing one where this garam has no token endpoint
             configured.

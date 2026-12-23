@@ -26,6 +26,9 @@ import {
   EventKind,
   Kind,
   type Participant,
+  type Secret,
+  SecretKind,
+  SecretProvider,
   TaskState,
 } from "./hub";
 import {
@@ -1149,63 +1152,231 @@ test("a PC with no bot says so, as Bots does, and offers making one", async () =
   expect(newBot).toHaveBeenCalledOnce();
 });
 
-test("says in a bot's chat that it cannot answer until this PC signs in to Claude, and opens the sign-in", async () => {
-  const signInToClaude = vi.fn();
-  const chat = (login: Core["login"]) =>
-    render(
+// What the core answers of the PC's Claude login, at a daemon that names
+// the bots that wait for a sign-in unless named says otherwise.
+const claudeLogin =
+  (state: string, waitingNamed = true): Core["login"] =>
+  async () => ({
+    state: LoginState.LoginRead,
+    login: { harness: "claude-code", state },
+    waitingNamed,
+    detail: "",
+  });
+
+// A bot's chat at a place that holds no login of Claude's, with the
+// accounts its daemon answers.
+const signedOut = (
+  listAccounts: Core["listAccounts"],
+  {
+    signInToClaude = () => {},
+    ...over
+  }: Partial<Core> & {
+    signInToClaude?: () => void;
+  } = {},
+) => {
+  const core = hubOf({
+    login: claudeLogin("missing"),
+    listAccounts,
+    ...over,
+  });
+  return render(
+    <AccountsProvider core={core}>
       <Chat
         finding={false}
         setFinding={() => {}}
         profile={() => null}
         newBot={() => {}}
         signInToClaude={signInToClaude}
-        core={hubOf({ login })}
-      />,
-    );
-  const said = "Ada can’t answer until this PC is signed in to Claude.";
-
-  // Control: signed in, the chat says nothing of it.
-  chat(stubCore().login);
-  await screen.findByRole("heading", { level: 1, name: "Ada" });
-  await act(async () => {});
-  expect(screen.queryByText(said)).toBeNull();
-  cleanup();
-
-  chat(async () => ({
-    state: LoginState.LoginRead,
-    login: { harness: "claude-code", state: "missing" },
-    detail: "",
-  }));
-  fireEvent.click(
-    within((await screen.findByText(said)).parentElement!).getByRole("button", {
-      name: "Sign in to Claude",
-    }),
+        core={core}
+      />
+    </AccountsProvider>,
   );
-  expect(signInToClaude).toHaveBeenCalledOnce();
+};
+const signInLine = "Claude needs a sign-in";
+// The default account as a daemon answers it, needing a sign-in.
+const unsigned =
+  (over: object): Core["listAccounts"] =>
+  async (harness) => ({
+    state: AccountsState.AccountsRead,
+    detail: "",
+    accounts:
+      harness === "claude-code"
+        ? [
+            {
+              id: "default",
+              label: "",
+              kind: "subscription",
+              state: "missing",
+              ...over,
+            },
+          ]
+        : [],
+  });
+
+test.each([
+  ["nothing was said yet", []],
+  ["a message waits", [entry({ task: TaskState.TaskPending })]],
+])(
+  "asks for the sign-in a bot waits for once, where %s",
+  async (_, entries) => {
+    const signInToClaude = vi.fn();
+    const startAccountLogin = vi.fn(stubCore().startAccountLogin);
+    signedOut(unsigned({ signIn: "needed", waitingBots: ["ada"] }), {
+      signInToClaude,
+      startAccountLogin,
+      conversation: async () => entries,
+    });
+
+    const line = await screen.findByRole("region", { name: signInLine });
+    await act(async () => {});
+    const buttons = screen.getAllByRole("button", { name: /sign in/i });
+    expect(buttons).toHaveLength(1);
+    expect(line.contains(buttons[0])).toBe(true);
+    await act(async () => void fireEvent.click(buttons[0]));
+    expect(startAccountLogin).toHaveBeenCalledWith("claude-code", "default");
+    expect(signInToClaude).not.toHaveBeenCalled();
+  },
+);
+
+test.each<[string, Core["listAccounts"]]>([
+  [
+    "keeps no accounts",
+    async () => ({
+      state: AccountsState.AccountsDaemonOlder,
+      accounts: [],
+      detail: "",
+    }),
+  ],
+  ["names no bot that waits", unsigned({})],
+])(
+  "asks for the sign-in with the same line where the daemon %s, and opens it",
+  async (_, listAccounts) => {
+    const signInToClaude = vi.fn();
+    signedOut(listAccounts, {
+      login: claudeLogin("missing", false),
+      signInToClaude,
+      conversation: async () => [entry({ task: TaskState.TaskPending })],
+    });
+
+    const line = await screen.findByRole("region", { name: signInLine });
+    expect(screen.getAllByRole("button", { name: /sign in/i })).toHaveLength(1);
+    await screen.findByText(entry({}).body);
+    expect(screen.queryByText("Waiting for Ada…")).toBeNull();
+    fireEvent.click(within(line).getByRole("button", { name: "Sign in" }));
+    expect(signInToClaude).toHaveBeenCalledOnce();
+  },
+);
+
+test("asks for no sign-in in the chat of a bot the daemon does not name as waiting for one", async () => {
+  const login = vi.fn(claudeLogin("missing"));
+  signedOut(unsigned({}), { login });
+
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  await waitFor(() => expect(login).toHaveBeenCalled());
+  await act(async () => {});
+  expect(screen.queryByRole("region", { name: signInLine })).toBeNull();
 });
 
-test("waits for no answer beside the notice that the bot cannot answer yet", async () => {
-  render(
-    <Chat
-      finding={false}
-      setFinding={() => {}}
-      profile={() => null}
-      newBot={() => {}}
-      signInToClaude={() => {}}
-      core={hubOf({
-        conversation: async () => [entry({ task: TaskState.TaskPending })],
-        login: async () => ({
+test("takes the line away once the sign-in it began is over, and does not bring it back", async () => {
+  let done = false;
+  const session = {
+    id: "s1",
+    state: "waitingForCode",
+    takesCode: true,
+    createdAt: "",
+    updatedAt: "",
+  };
+  // The daemon says the login is missing a moment longer than its
+  // accounts do.
+  const login = vi.fn(claudeLogin("missing"));
+  signedOut(
+    async (harness) =>
+      unsigned(
+        done ? { state: "ready" } : { signIn: "needed", waitingBots: ["ada"] },
+      )(harness),
+    {
+      login,
+      startAccountLogin: async () => ({
+        state: LoginState.LoginRead,
+        login: { harness: "claude-code", state: "missing", session },
+        detail: "",
+      }),
+      answerAccountLogin: async () => {
+        done = true;
+        return {
           state: LoginState.LoginRead,
-          login: { harness: "claude-code", state: "missing" },
+          login: {
+            harness: "claude-code",
+            state: "loggedIn",
+            session: { ...session, state: "succeeded" },
+          },
           detail: "",
-        }),
-      })}
-    />,
+        };
+      },
+    },
   );
 
-  await screen.findByRole("button", { name: "Sign in to Claude" });
-  await screen.findByText(entry({}).body);
-  expect(screen.queryByText("Waiting for Ada…")).toBeNull();
+  const line = await screen.findByRole("region", { name: signInLine });
+  fireEvent.click(within(line).getByRole("button", { name: "Sign in" }));
+  fireEvent.paste(await screen.findByLabelText("Paste the code"), {
+    clipboardData: { getData: () => "code#1" },
+  });
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: signInLine })).toBeNull(),
+  );
+  await act(async () => {});
+  expect(screen.queryByRole("region", { name: signInLine })).toBeNull();
+});
+
+test("takes the line of a daemon that names no waiting bot away with the accounts' next answer after a sign-in", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let state = "missing";
+  signedOut(async (harness) => unsigned({ state })(harness), {
+    login: async () => claudeLogin(state, false)(),
+  });
+  await screen.findByRole("region", { name: signInLine });
+
+  state = "loggedIn";
+  await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+  expect(screen.queryByRole("region", { name: signInLine })).toBeNull();
+});
+
+test.each([
+  ["names no waiting bot", false, 0],
+  ["names the bots that wait", true, 2],
+])(
+  "reads the login of a daemon that %s again with its accounts while no line is up",
+  async (_, waitingNamed, more) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const login = vi.fn(claudeLogin("loggedIn", waitingNamed));
+    signedOut(unsigned({ state: "ready" }), { login });
+    await screen.findByRole("heading", { level: 1, name: "Ada" });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1_000)));
+
+    login.mockClear();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    expect(login).toHaveBeenCalledTimes(more);
+  },
+);
+
+test("asks for no sign-in where a bot has a model key of its own and the daemon names no waiting bot", async () => {
+  const secrets = vi.fn(async () => [
+    {
+      id: "s",
+      name: "key",
+      kind: SecretKind.KindModel,
+      provider: SecretProvider.ProviderAnthropic,
+      allowedModels: ["m"],
+      uses: [{ bot: "ada" }],
+    } as Secret,
+  ]);
+  signedOut(unsigned({}), { login: claudeLogin("missing", false), secrets });
+
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  await waitFor(() => expect(secrets).toHaveBeenCalled());
+  await act(async () => {});
+  expect(screen.queryByRole("region", { name: signInLine })).toBeNull();
 });
 
 test("says in a bot's chat that its workspace is blocked where the host sandbox is not ready, and nothing where it is", async () => {
@@ -1250,22 +1421,10 @@ test("says in a bot's chat that its workspace is blocked where the host sandbox 
 
 test("says in a bot's chat that Claude Code is not installed, how to install it, and offers no sign-in", async () => {
   let state = "notInstalled";
-  render(
-    <Chat
-      finding={false}
-      setFinding={() => {}}
-      profile={() => null}
-      newBot={() => {}}
-      signInToClaude={() => {}}
-      core={hubOf({
-        login: async () => ({
-          state: LoginState.LoginRead,
-          login: { harness: "claude-code", state },
-          detail: "",
-        }),
-      })}
-    />,
-  );
+  // Its login had ended before it was removed.
+  signedOut(unsigned({ signIn: "needed", waitingBots: ["ada"] }), {
+    login: async () => claudeLogin(state)(),
+  });
 
   await screen.findByText(
     "Ada can’t answer: Claude Code isn’t installed on this PC.",
@@ -1273,13 +1432,11 @@ test("says in a bot's chat that Claude Code is not installed, how to install it,
   expect(
     screen.getByText("curl -fsSL https://claude.ai/install.sh | bash"),
   ).toBeTruthy();
-  expect(
-    screen.queryByRole("button", { name: "Sign in to Claude" }),
-  ).toBeNull();
+  expect(screen.queryByRole("button", { name: /sign in/i })).toBeNull();
   // Once it is installed, checking again offers the sign-in.
   state = "missing";
   fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-  await screen.findByRole("button", { name: "Sign in to Claude" });
+  await screen.findByRole("region", { name: signInLine });
 });
 
 const openPlaced = (core: Partial<Core>) =>
@@ -2044,6 +2201,20 @@ const onlyAcme = async () => {
     await screen.findByRole("menuitemradio", { name: /Acme/, checked: false }),
   );
 };
+
+test("says a deleted bot that left no name is deleted once in its row", async () => {
+  acmeChats({
+    chatBots: async () => [],
+    orgChats: async () => ({
+      chats: [{ ...clusterChat, with: "grn:acme/iam/bot/decl-1", gone: true }],
+    }),
+  });
+
+  const list = await screen.findByRole("list", { name: "Chats" });
+  await waitFor(() => expect(list.textContent).toContain("Deleted bot"));
+  expect(within(list).getAllByText("Deleted bot")).toHaveLength(1);
+  expect(list.textContent).not.toContain("decl-1");
+});
 
 test("says in the head of an organization's bot its team and how it stands", async () => {
   acmeChats({

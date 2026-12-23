@@ -40,12 +40,13 @@ func newReports(ctx context.Context, client *hostingClient, o Options) *reports 
 	return &reports{client: client, options: o, ctx: ctx, cancel: cancel, members: map[string]*member{}}
 }
 
-// member is one bot's reports and its drain flag, kept across the restarts of its part and for the
+// member is one bot's reports, its drain flag and its wake, kept across the restarts of its part and for the
 // life of the host, so a bot's task reports stay in one order (TASK-3). It is a TaskReporter, and
 // none of what a part calls blocks.
 type member struct {
 	name  string
 	drain *Drain
+	wake  Wake
 
 	mu sync.Mutex
 	// latest is the availability to report, nil while the bot is not assigned.

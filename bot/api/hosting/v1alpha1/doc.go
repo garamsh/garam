@@ -18,7 +18,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.8.0"
+const SpecRelease = "0.9.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
@@ -116,7 +116,7 @@ const (
 	CodeUnknownBot Code = "unknown_bot"
 	// CodeNoHome is a message's files for a bot that has no workspace to put them in (FILES-3).
 	CodeNoHome Code = "no_home"
-	// CodeMessageDone is the environment of a message whose task ended (ENV-4).
+	// CodeMessageDone is the environment of a message whose task ended (ENV-4). Since 0.9.0.
 	CodeMessageDone Code = "message_done"
 	// CodeNotFound is a call the protocol does not name.
 	CodeNotFound Code = "not_found"
@@ -157,6 +157,9 @@ type AssignedBot struct {
 	Binding json.RawMessage `json:"binding,omitempty"`
 	// Drain is true while the bot is to take no new message and finish the one in hand (DRAIN-1).
 	Drain bool `json:"drain,omitempty"`
+	// Wake grows each time the login the Bot's workspace was last refused for has come back, and is 0
+	// while none has (ASSIGN-4). Since 0.8.0.
+	Wake int64 `json:"wake,omitempty"`
 }
 
 // Report is one bot's availability, as its part reports it (REP-1).

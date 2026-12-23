@@ -219,7 +219,12 @@ export function ChatList({
                   )}
                 </span>
                 <span className="flex items-center gap-1 text-caption font-normal text-muted-foreground">
-                  {row.gone ? t("chat.gone") : <ChatWhose whose={row} />}
+                  {/* A bot that left no name is already called deleted. */}
+                  {row.gone && one.name !== t("chat.gone") ? (
+                    t("chat.gone")
+                  ) : (
+                    <ChatWhose whose={row} />
+                  )}
                 </span>
               </span>
             </button>

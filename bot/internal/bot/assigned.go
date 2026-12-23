@@ -93,13 +93,14 @@ func (s *service) assigned(ctx context.Context) error {
 }
 
 // hostedPart gives a part what only a host of an assignment has: its name in Garam-Bot, the place's
-// pc fact (PLACE-1), and the bot's reports and drain flag.
+// pc fact (PLACE-1), and the bot's reports, drain flag and wake.
 func hostedPart(reports *reports, pc func() bool) func(*service, *v1alpha1.Bot) {
 	return func(part *service, bot *v1alpha1.Bot) {
 		member := reports.member(bot.Name)
 		part.botHeader, part.userLogin = bot.Name, pc()
 		part.available = member.available
 		part.options.TaskHooks = func(BotRef) (TaskReporter, *Drain) { return member, member.drain }
+		part.options.Wake = &member.wake
 		part.options.Environments = func(BotRef) EnvironmentSource {
 			return messageEnvironments{client: reports.client, bot: bot.Name}
 		}
@@ -137,7 +138,7 @@ func poll(ctx context.Context, client *hostingClient, o Options, assignments cha
 }
 
 // assign starts, stops and restarts parts to match the assignment (ASSIGN-3). A part is restarted
-// where its `bot` or `binding` changed, and a change of `drain` reaches it as it runs.
+// where its `bot` or `binding` changed, and a change of `drain` or `wake` reaches it as it runs (ASSIGN-4).
 func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *reports) {
 	o := h.options
 	h.mu.Lock()
@@ -150,6 +151,7 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		name       string
 		generation int64
 		drain      bool
+		wake       int64
 		binding    json.RawMessage
 	}
 	want := map[string]wanted{}
@@ -170,7 +172,7 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		}
 		v := h.judge(file, b.Bot, claimed)
 		v.key = a.Namespace + "\n" + canonical(b.Bot) + "\n" + canonical(b.Binding)
-		w := wanted{verdict: v, generation: head.Metadata.Generation, drain: b.Drain, binding: b.Binding}
+		w := wanted{verdict: v, generation: head.Metadata.Generation, drain: b.Drain, wake: b.Wake, binding: b.Binding}
 		if validBotName(file) == nil {
 			w.name = file
 		}
@@ -191,6 +193,7 @@ func (h *host) assign(ctx context.Context, a hosting.Assignment, reports *report
 		// (DRAIN-1).
 		if w.name != "" {
 			reports.member(w.name).drain.Set(w.drain)
+			reports.member(w.name).wake.Set(w.wake)
 		}
 		sl, present := h.slots[file]
 		if present && sl.key == w.key {

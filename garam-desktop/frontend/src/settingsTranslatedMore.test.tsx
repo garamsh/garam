@@ -144,7 +144,7 @@ test("Bot-to-bot limits is in Korean", async () => {
 test("the Claude login is in Korean", async () => {
   korean(
     <ClaudeLogin
-      waiting
+      always
       core={
         {
           login: async () => ({ state: "read", login: { state: "missing" } }),

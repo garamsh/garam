@@ -43,7 +43,6 @@ import { VIEW_KEYS, VIEWS } from "@garam/design/cowork/editor/keys";
 import type { ViewType } from "@garam/design/cowork/port/model";
 import { Chat } from "./Chat";
 import type { OfferViews } from "./CoworkPageScreen";
-import { ClaudeLogin } from "./ClaudeLogin";
 import { BotList } from "./BotList";
 import { BotProfile, ClusterProfile } from "./BotProfile";
 import { Inbox } from "./Inbox";
@@ -119,7 +118,6 @@ import { Toast, type Undoable } from "./Toast";
 import { UpdateNotice } from "./UpdateNotice";
 import { UnsavedDialog } from "./UnsavedDialog";
 import { UpdatesProvider } from "./updates";
-import { waitsForModel } from "./state";
 import { answeredInTime } from "./tasks";
 
 // How long after one answer the list is asked for again.
@@ -1390,9 +1388,6 @@ function Content({
           {t("shell.checkFailedNow", { reason: failure })}
         </p>
       )}
-      <div className="px-6 empty:hidden">
-        <ClaudeLogin core={core} waiting={read.bots.some(waitsForModel)} />
-      </div>
       <BotList
         core={core}
         bots={read.bots}

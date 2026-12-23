@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,7 +11,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Chat } from "./Chat";
 import type { HubCore, Participant } from "./hub";
-import { ListingState, type Core } from "./place";
+import { ListingState, LoginState, SignInKind, type Core } from "./place";
 import { stubCore } from "./stubCore";
 import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import {
@@ -244,4 +245,50 @@ test("reads a deleted bot's chat and offers nothing to write it with", async () 
     await screen.findByRole("heading", { level: 1, name: "Bo" }),
   ).toBeDefined();
   expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+// A PC that holds no login of Claude's, at a daemon that names no bot
+// which waits for one.
+const signedOut: Partial<Core> = {
+  login: async () => ({
+    state: LoginState.LoginRead,
+    login: { harness: "claude-code", state: "missing" },
+    waitingNamed: false,
+    detail: "",
+  }),
+  engines: async () => [
+    {
+      id: "claude-code",
+      name: "Claude Code",
+      company: "Anthropic",
+      command: "claude",
+      installed: true,
+      signIn: { kind: SignInKind.SignInPlace, command: "" },
+      hosts: null,
+      models: [],
+    },
+  ],
+};
+const signInLine = { name: "Claude needs a sign-in" };
+
+test("asks for a sign-in once in an archived chat", async () => {
+  show(signedOut, [chatWith("ada", { archived: true })], ["ada"]);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Archived" }));
+  fireEvent.click(
+    within(screen.getByRole("list", { name: "Archived" })).getByText("Ada"),
+  );
+
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  expect(await screen.findAllByRole("region", signInLine)).toHaveLength(1);
+});
+
+test("asks for no sign-in in a deleted bot's chat", async () => {
+  const login = vi.fn(signedOut.login!);
+  show({ ...signedOut, login }, [chatWith("bo")], ["ada"]);
+
+  await screen.findByRole("heading", { level: 1, name: "Bo" });
+  await waitFor(() => expect(login).toHaveBeenCalled());
+  await act(async () => {});
+  expect(screen.queryByRole("region", signInLine)).toBeNull();
 });

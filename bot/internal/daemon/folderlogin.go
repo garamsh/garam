@@ -45,6 +45,11 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 
 		return news
 	}
+	guard.back = func(harness string) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.wakeLocked(harness)
+	}
 	guard.told = func(harness string) {
 		s.refreshFolderLogin(harness)
 		s.afterAccountChange(harness)
@@ -236,7 +241,7 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 	harness := bot.Spec.Agent.Harness
 	signIns := guard.signInsTo(harness, account)
 	s.mu.Unlock()
-	why := s.loginWaits(ctx, name, account)
+	why, _ := s.loginWaits(ctx, name, account)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if why != "" {
@@ -254,29 +259,30 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 }
 
 // loginWaits answers why the Bot does not run on the account: its provider refused the login, or the
-// guard does not let it run.
-func (s *service) loginWaits(ctx context.Context, name, account string) string {
+// guard does not let it run. login is set where it waits for the login itself, for a sign-in or for the
+// engine to say that it is good, and not for another reason.
+func (s *service) loginWaits(ctx context.Context, name, account string) (why string, login bool) {
 	s.mu.Lock()
 	guard := s.guard
 	bot, ok := s.botLocked(name)
 	s.mu.Unlock()
 	if guard == nil || !ok {
-		return ""
+		return "", false
 	}
 	harness := bot.Spec.Agent.Harness
 	list, err := s.opts.Accounts.List(harness)
 	if err != nil {
-		return "the accounts of the engine cannot be read"
+		return "the accounts of the engine cannot be read", false
 	}
 	if slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == account && a.State == accounts.StateExpired }) {
-		return needsSignIn
+		return needsSignIn, true
 	}
 
-	if why := guard.Check(ctx, harness, account, name); why != "" {
-		return why
+	if why, login := guard.checkFor(ctx, harness, account, name); why != "" {
+		return why, login
 	}
 
-	return s.restWaits(name, account)
+	return s.restWaits(name, account), false
 }
 
 // restWaits answers why the Bot does not run on the account though the login is good: the account rests.

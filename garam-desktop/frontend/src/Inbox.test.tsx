@@ -119,9 +119,10 @@ test("holds the list's place while the Inbox is read, then says it is empty", as
     "true",
   );
 
+  // With nothing anywhere, the screen is its name and one line.
   await act(async () => answer([]));
-  expect(within(list).queryByRole("status")).toBeNull();
-  expect(within(list).getByText("No messages yet.")).toBeDefined();
+  expect(await screen.findByText("Nothing for you.")).toBeDefined();
+  expect(screen.queryByRole("list", { name: "Messages" })).toBeNull();
 });
 
 test("keeps one thread for each counterpart, marks it read as it opens and replies in it", async () => {
@@ -140,7 +141,9 @@ test("keeps one thread for each counterpart, marks it read as it opens and repli
   // The list is on the page, holding its place, before the Inbox is read,
   // so the rows are waited for and not looked for as the list appears.
   const list = await screen.findByRole("list", { name: "Messages" });
-  const rows = await within(list).findAllByRole("button");
+  const rows = await within(list).findAllByRole("button", {
+    name: /From Bo|The report is ready/,
+  });
   expect(rows.map((one) => one.textContent)).toEqual([
     expect.stringContaining("From Bo"),
     expect.stringContaining("The report is ready"),
@@ -240,7 +243,11 @@ test("opens a bot's chat from its thread", async () => {
     await screen.findByRole("button", { name: /The report is ready/ }),
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Open chat with Ada" }));
+  fireEvent.click(
+    within(screen.getByRole("region", { name: "Opened" })).getByRole("button", {
+      name: "Open chat with Ada",
+    }),
+  );
 
   expect(openChat).toHaveBeenCalledWith("ada", "");
 });
@@ -448,14 +455,18 @@ test("pins what needs the owner above a bot's answer in Chat", async () => {
 
   const list = screen.getByRole("list", { name: "Notifications" });
   await waitFor(() =>
-    expect(within(list).getAllByRole("button")).toHaveLength(2),
+    expect(list.querySelectorAll("button:not([aria-label])")).toHaveLength(2),
   );
   expect(list.textContent).toMatch(
     /^Needs you.*wants to message Bo.*Earlier.*Bo.*Chat answer/,
   );
 
   fireEvent.click(within(list).getByRole("button", { name: /Chat answer/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Open chat with Bo" }));
+  fireEvent.click(
+    within(screen.getByRole("region", { name: "Opened" })).getByRole("button", {
+      name: "Open chat with Bo",
+    }),
+  );
   expect(openChat).toHaveBeenCalledWith("bo", "c9");
 });
 

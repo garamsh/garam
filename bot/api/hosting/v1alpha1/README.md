@@ -103,15 +103,20 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
   - `bots`, every Bot the place assigned to the calling instance, in name order. Each is an `AssignedBot`:
     - `bot`, the Bot in interface 1's file form, as a JSON object that `manifest.Parse` takes, with its `metadata.namespace` and its `metadata.generation`;
     - `binding`, for a Bot a controller declared, the controller binding its `bot.garam.sh/managed-by` label names, in the schema of interface 12's BIND-1. It is absent for a Bot the place declared;
-    - `drain`, true while the Bot is to drain (DRAIN-1), and absent otherwise.
+    - `drain`, true while the Bot is to drain (DRAIN-1), and absent otherwise;
+    - `wake`, since 0.8.0, a whole number of 1 or more that says the Bot's login came back (ASSIGN-4), and absent until one has.
 
   The answer is the whole assignment, never a change to an earlier one. A Bot absent from it is no longer the host's.
 - **ASSIGN-2.** The call is a long poll, as interface 4's DECL-3 is.
   - **`after`** is the cursor of the assignment the client holds. Where it is absent, or is not the current cursor, the server MUST answer at once.
   - **Where it is the current cursor,** the server MUST hold the request while nothing changes, up to `wait` seconds, and answer at once on a change with the new cursor. Where the wait elapses with no change, it answers the same assignment under the same cursor.
   - **`wait`** is a whole number of seconds from 0 to 50, 50 where it is absent. Another value, or a parameter given twice, is answered 400 `invalid`.
-  - **A change** is a Bot assigned, unassigned, or changed in what ASSIGN-1 answers for it, `drain` included.
-- **ASSIGN-3.** The client MUST run a part for each Bot of the latest assignment and no other: it starts a part for a Bot that came, stops the part of a Bot that left, and restarts the part of a Bot whose `bot` or `binding` changed. A change of `drain` alone MUST NOT restart a part. A Bot that `manifest.Parse` refuses, or that names another namespace than `namespace`, is not run, and is reported with the reason `BotInvalid`.
+  - **A change** is a Bot assigned, unassigned, or changed in what ASSIGN-1 answers for it, `drain` and `wake` included.
+- **ASSIGN-3.** The client MUST run a part for each Bot of the latest assignment and no other: it starts a part for a Bot that came, stops the part of a Bot that left, and restarts the part of a Bot whose `bot` or `binding` changed. A change of `drain` or `wake` alone MUST NOT restart a part. A Bot that `manifest.Parse` refuses, or that names another namespace than `namespace`, is not run, and is reported with the reason `BotInvalid`.
+- **ASSIGN-4.** Since 0.8.0. `wake` ends a wait for a login. A Bot whose workspace is refused for want of its login asks for it again after a wait that doubles to 60 seconds, so a sign-in alone would be followed by up to a minute of nothing.
+  - **The server** MUST raise a Bot's `wake` where the place last refused the Bot's workspace because of its login, and that login has come back: the person signed in, or the engine confirmed the login. It MUST NOT raise it for a Bot refused for another reason. It MAY start again from nothing when it restarts.
+  - **The client** MUST, on a change of `wake` alone, end the wait of a workspace whose last call interface 7 answered 503 `waiting_for_gateway`, ask again at once, also where that call's `Retry-After` is not over, and begin its waits from the shortest. A change that comes while the workspace is asked for counts for the refusal of that call. It MUST leave every other wait as it is, and a workspace that runs.
+  - **The login's renewal** is not the wake's: the place still has one login renewed by one of its Bots at a time.
 
 - **PLACE-1.** `pc` tells the host it runs at a PC, the daemon's place on its user's own computer.
   - **The server** MUST set it true there, and MUST NOT set it at a cluster. It MUST NOT change within a host instance's life.
@@ -183,7 +188,7 @@ The Bot's owner may give a Bot a value its own code reads, such as an API key, a
 - **ENV-2.** The place MUST hold a message's variables in memory alone, from the message's being given until its task is done, the message is taken or the Bot is deleted, and answer them for that Bot's message alone. Neither side may write a value of them to a file, a log, a metric, an event, a status, a task report or a refusal: each MUST NOT. A place that restarts holds none, and answers `{}` for every message given before.
 - **ENV-3.** Before it gives the agent adapter a task of a message whose identifier it knows, the client MUST make this call, and MUST give the task exactly the variables answered as interface 2's `environment` (its ENV-1), each time it gives the task. It MUST give no task of the message while the call is answered 401, 429, 503 or another 5xx, or not answered, and MUST repeat it as AUTH-2 and REN-1 time it. A server of an earlier release answers 404, which the client reads as `{}`. It MUST hold the answer in memory only until the task is given, and MUST NOT give the variables to another task. An adapter whose release takes no `environment` is given no task of a message whose environment is not empty: the client ends the message rejected rather than run it without the variables.
 
-- **ENV-4.** Since 0.8.0, the place MUST answer 409 `message_done` for a message whose task has ended at the place, one its client forgot among them (interface 12's MSG-13), and the client MUST give the adapter no task of it and end it. The answer comes before any other refusal that would have the client ask again.
+- **ENV-4.** Since 0.9.0, the place MUST answer 409 `message_done` for a message whose task has ended at the place, one its client forgot among them (interface 12's MSG-13), and the client MUST give the adapter no task of it and end it. The answer comes before any other refusal that would have the client ask again.
 
 ## A message's files
 
@@ -241,8 +246,9 @@ A client of interface 12 may give a message files, each whole, that the Bot's ta
   - **A client of 0.6.0 at a server of 0.5.0** is answered 404 for an item and does not repeat it (ITEM-3): the Bot's activity holds no items, which is what that server keeps. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **Release 0.7.0** adds what a task's harness says of its account's usage limits (USAGE-1 to USAGE-3), a call (garam-bot ADR 0112).
   - **A client of 0.7.0 at a server of 0.6.0** is answered 404 for it and does not repeat it (USAGE-2). The daemon serves this interface and runs its client in one binary, so the two move together.
-- **Release 0.8.0** adds the code `message_done` (ENV-4), so that a message removed while its client holds it never runs (garam-bot ADR 0113).
-  - **A client of 0.7.0 at a server of 0.8.0** takes the refusal as a failure and asks again, so it gives the adapter no task of the message. The daemon serves this interface and runs its client in one binary, so the two move together.
+- **Release 0.8.0** adds `AssignedBot`'s `wake` (ASSIGN-4). A client of 0.7.0 ignores it (T-2), and a client of 0.8.0 at a server of 0.7.0 reads none: either waits as before. The daemon serves this interface and runs its client in one binary, so the two move together.
+- **Release 0.9.0** adds the code `message_done` (ENV-4), so that a message removed while its client holds it never runs (garam-bot ADR 0113).
+  - **A client of 0.8.0 at a server of 0.9.0** takes the refusal as a failure and asks again, so it gives the adapter no task of the message. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the daemon and the cluster connector.
 

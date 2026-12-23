@@ -441,6 +441,7 @@ test("lets the bot read what it asked to", async () => {
         kind: "read",
         buttons: null,
         pages: [{ id: "p2", title: "Price list" }],
+        readers: [],
       }),
     }),
     { answerErrand },

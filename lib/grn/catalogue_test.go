@@ -28,6 +28,16 @@ func TestEveryDeclaredTypeIsInTheCatalogue(t *testing.T) {
 	assert.Empty(t, Types("billing"))
 }
 
+// A seat's address is a name, and nothing a manifest says anything of.
+func TestASeatIsANameWithNoEntity(t *testing.T) {
+	g, err := Parse("grn:acme/iam/seat/5f60710a1b2c3d4e")
+	require.NoError(t, err)
+	assert.Equal(t, New("acme", "seat", "5f60710a1b2c3d4e"), g)
+	assert.NotContains(t, Types("iam"), "seat")
+	_, err = Parse("grn:acme/codehub/seat/5f60710a1b2c3d4e")
+	assert.ErrorIs(t, err, ErrUndeclared)
+}
+
 func TestActionsAreQualifiedByTheirService(t *testing.T) {
 	actions := Actions()
 	require.NotEmpty(t, actions)

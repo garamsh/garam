@@ -1,3 +1,4 @@
+import { type ChatLine, ChatTranscript } from "@garam/design/chat/transcript";
 import { Button } from "@garam/design/ui/button";
 import { RotateCwIcon } from "lucide-react";
 import type { ReactNode, Ref } from "react";
@@ -58,136 +59,99 @@ export function Transcript({
   const t = useT();
   const format = useFormat();
   const today = new Date().toDateString();
-  const dayOf = (entry: Entry) => new Date(entry.sentAt).toDateString();
-  return (
-    <ol aria-label={t("transcript.title")} className="flex flex-col gap-4.5">
-      {entries.map((entry, at) => {
-        const theirs = entry.sender === left;
-        const isMarked = entry.id === marked;
-        const task = tasks?.(entry);
-        const time = (
-          <time dateTime={entry.sentAt}>
-            {format.time(entry.sentAt, { hour: "numeric", minute: "2-digit" })}
-          </time>
-        );
-        const mark = marks
-          ? marks.get(entry.id)
-          : entry.task === "failed"
-            ? "failed"
-            : undefined;
-        const held = awaitsSignIn(entry, signInWaiting);
-        // Where the login ended partway the task is not sent again,
-        // which could do a thing twice.
-        const lost = entry.task === "failed" && entry.reason === "signInLost";
-        return (
-          <li
-            key={entry.id}
-            ref={isMarked ? markedRef : undefined}
-            aria-current={isMarked || undefined}
-            className="flex flex-col gap-4.5"
-          >
-            {(at === 0 || dayOf(entries[at - 1]) !== dayOf(entry)) && (
-              <p className="text-center text-caption text-muted-foreground">
-                {dayOf(entry) === today
-                  ? t("transcript.today")
-                  : format.date(entry.sentAt, {
-                      month: "short",
-                      day: "numeric",
-                    })}
-              </p>
-            )}
-            <div
-              className={theirs ? "flex gap-2.5" : "flex justify-end gap-2.5"}
+  const lines = entries.map((entry): ChatLine => {
+    const theirs = entry.sender === left;
+    const task = tasks?.(entry);
+    const sent = new Date(entry.sentAt);
+    const mark = marks
+      ? marks.get(entry.id)
+      : entry.task === "failed"
+        ? "failed"
+        : undefined;
+    const held = awaitsSignIn(entry, signInWaiting);
+    // Where the login ended partway the task is not sent again, which
+    // could do a thing twice.
+    const lost = entry.task === "failed" && entry.reason === "signInLost";
+    const under = below?.(entry);
+    return {
+      id: entry.id,
+      mine: !theirs,
+      name: names(entry.sender),
+      said: t("transcript.said", { name: names(entry.sender) }),
+      face: theirs ? <HubAvatar id={left} size={32} /> : undefined,
+      sentAt: entry.sentAt,
+      time: format.time(entry.sentAt, { hour: "numeric", minute: "2-digit" }),
+      dayKey: sent.toDateString(),
+      day:
+        sent.toDateString() === today
+          ? t("transcript.today")
+          : format.date(entry.sentAt, { month: "short", day: "numeric" }),
+      body: <Markdown text={entry.body} />,
+      current: entry.id === marked,
+      above: above?.(entry),
+      under: (
+        <>
+          {entry.files && entry.files.length > 0 && (
+            <ul
+              aria-label={t("transcript.files")}
+              className="flex flex-wrap gap-1.5"
             >
-              {theirs && (
-                <span aria-hidden className="shrink-0">
-                  <HubAvatar id={left} size={32} />
-                </span>
-              )}
-              <div
-                className={`flex min-w-0 flex-col gap-1 ${theirs ? "flex-1 items-start" : "max-w-130 items-end"}`}
-              >
-                <span className="sr-only">
-                  {t("transcript.said", { name: names(entry.sender) })}
-                </span>
-                {theirs && (
-                  <p className="-mb-0.5 flex items-baseline gap-2">
-                    <span aria-hidden className="font-name">
-                      {names(entry.sender)}
-                    </span>
-                    <span className="text-caption text-muted-foreground">
-                      {time}
-                    </span>
-                  </p>
-                )}
-                {above?.(entry)}
-                <div
-                  className={`text-sm ${theirs ? "w-full" : "rounded-composer rounded-br-sm bg-muted px-3 py-2"} ${isMarked ? "ring-2 ring-ring" : ""}`}
+              {entry.files.map((file, index) => (
+                <li
+                  key={`${file.name}/${index}`}
+                  className="max-w-48 truncate rounded-md bg-muted px-2 py-0.5 text-xs"
                 >
-                  <Markdown text={entry.body} />
-                </div>
-                {entry.files && entry.files.length > 0 && (
-                  <ul
-                    aria-label={t("transcript.files")}
-                    className="flex flex-wrap gap-1.5"
-                  >
-                    {entry.files.map((file, index) => (
-                      <li
-                        key={`${file.name}/${index}`}
-                        className="max-w-48 truncate rounded-md bg-muted px-2 py-0.5 text-xs"
-                      >
-                        {file.name}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {lost && (
-                  <span className="text-xs text-muted-foreground">
-                    {t("transcript.signInLost")}
-                  </span>
-                )}
-                {!held && !lost && mark && (
-                  <span
-                    className={`text-xs ${mark === "failed" ? "text-danger" : "text-muted-foreground"}`}
-                  >
-                    {mark === "failed"
-                      ? t("transcript.failed", { name: names(entry.recipient) })
-                      : mark === "lost"
-                        ? t("transcript.noAnswer")
-                        : t("transcript.noAnswerYet")}
-                  </span>
-                )}
-                {/* Words alone are sent again, so none with files; nor
-                  one queued, which would then be done twice. */}
-                {!held &&
-                  !lost &&
-                  mark &&
-                  mark !== "queued" &&
-                  again &&
-                  !entry.files?.length && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={resent?.has(entry.id)}
-                      onClick={() => again(entry)}
-                    >
-                      <RotateCwIcon aria-hidden />
-                      {t("transcript.sendAgain")}
-                    </Button>
-                  )}
-                {task?.cards}
-                {task?.menu}
-                {!theirs && (
-                  <span className="-mt-0.25 text-caption text-muted-foreground">
-                    {time}
-                  </span>
-                )}
-              </div>
-            </div>
-            {below?.(entry) && <div className="pl-10.5">{below(entry)}</div>}
-          </li>
-        );
-      })}
-    </ol>
+                  {file.name}
+                </li>
+              ))}
+            </ul>
+          )}
+          {lost && (
+            <span className="text-xs text-muted-foreground">
+              {t("transcript.signInLost")}
+            </span>
+          )}
+          {!held && !lost && mark && (
+            <span
+              className={`text-xs ${mark === "failed" ? "text-danger" : "text-muted-foreground"}`}
+            >
+              {mark === "failed"
+                ? t("transcript.failed", { name: names(entry.recipient) })
+                : mark === "lost"
+                  ? t("transcript.noAnswer")
+                  : t("transcript.noAnswerYet")}
+            </span>
+          )}
+          {/* Words alone are sent again, so none with files; nor one
+            queued, which would then be done twice. */}
+          {!held &&
+            !lost &&
+            mark &&
+            mark !== "queued" &&
+            again &&
+            !entry.files?.length && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={resent?.has(entry.id)}
+                onClick={() => again(entry)}
+              >
+                <RotateCwIcon aria-hidden />
+                {t("transcript.sendAgain")}
+              </Button>
+            )}
+          {task?.cards}
+          {task?.menu}
+        </>
+      ),
+      below: under && <div className="pl-10.5">{under}</div>,
+    };
+  });
+  return (
+    <ChatTranscript
+      label={t("transcript.title")}
+      lines={lines}
+      currentRef={markedRef}
+    />
   );
 }

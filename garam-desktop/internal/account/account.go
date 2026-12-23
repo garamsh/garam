@@ -710,8 +710,13 @@ func (r refused) Error() string     { return r.err.Error() }
 func (r refused) Kind() errorx.Kind { return r.err.Kind() }
 func (r refused) Unwrap() error     { return r.err }
 
-// codeUnsupported is the code of a route the server does not have.
-const codeUnsupported = "server.unsupported"
+const (
+	// codeUnsupported is the code of a route the server does not have.
+	codeUnsupported = "server.unsupported"
+	// codeUnseen is the API's reason for refusing a name, of whatever,
+	// that holds a character nobody sees.
+	codeUnseen = "name.unseen"
+)
 
 // refusal reads a refusal the API answered, an RFC 9457 problem, into
 // an error carrying its kind and its detail.
@@ -749,7 +754,11 @@ func refusal(resp *http.Response, body []byte) error {
 	case http.StatusServiceUnavailable:
 		kind = errorx.KindUnavailable
 	}
-	return refused{err: errorx.New(kind, *e.Detail), status: resp.StatusCode, code: text(e.Reason), detail: *e.Detail}
+	said := errorx.New(kind, *e.Detail)
+	if text(e.Reason) == codeUnseen {
+		said = errorx.NewWithCode(kind, codeUnseen, *e.Detail, nil)
+	}
+	return refused{err: said, status: resp.StatusCode, code: text(e.Reason), detail: *e.Detail}
 }
 
 // The environment the app reads, as the CLI reads it.

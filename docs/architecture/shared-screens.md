@@ -33,18 +33,19 @@ console draw, and how one drawing serves both.
   pinning this one's head, and the pin moves to `dev`'s commit once this
   one is merged.
 
-| Screen                | Source in `lib/design/src` | What the app gives                                                                                             |
-| --------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Cowork                | `cowork/`                  | a port and its words                                                                                           |
-| Teams                 | `teams/`                   | `TeamsPort` (`teams/port.ts`) and the words of `teams/words.ts`                                                |
-| Menu                  | `menu/`                    | its rows, organizations and foot buttons as props, `MenuEnv` (`menu/env.tsx`) and the words of `menu/words.ts` |
-| Bot profile and list  | `bots/`                    | its rows and parts as props, `BotsEnv` (`bots/env.tsx`) and the words of `bots/words.ts`                       |
-| The Inbox's task list | `inbox/`                   | the tasks as read, what each row asks of the app (`inbox/task-list.tsx`) and the words of `inbox/words.ts`     |
+| Screen                            | Source in `lib/design/src` | What the app gives                                                                                                                                  |
+| --------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cowork                            | `cowork/`                  | a port and its words                                                                                                                                |
+| Teams                             | `teams/`                   | `TeamsPort` (`teams/port.ts`) and the words of `teams/words.ts`                                                                                     |
+| Menu                              | `menu/`                    | its rows, organizations and foot buttons as props, `MenuEnv` (`menu/env.tsx`) and the words of `menu/words.ts`                                      |
+| Bot profile and list              | `bots/`                    | its rows and parts as props, `BotsEnv` (`bots/env.tsx`) and the words of `bots/words.ts`                                                            |
+| The Inbox's task list             | `inbox/`                   | the tasks as read, what each row asks of the app (`inbox/task-list.tsx`) and the words of `inbox/words.ts`                                          |
+| A chat's messages and message box | `chat/`                    | each message as drawn, with its time and day in the app's words (`chat/transcript.tsx`); the draft, sending and its labels (`chat/message-box.tsx`) |
 
 The menu and the bot screens take rows and no port, as they read and
 change nothing themselves. A bot's model is picked in
-`components/model-picker.tsx`. The rest of the inbox, chat and a bot's
-settings are each app's own.
+`components/model-picker.tsx`. The rest of the inbox, the rest of chat
+and a bot's settings are each app's own.
 
 ## Rationale
 

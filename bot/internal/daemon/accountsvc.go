@@ -83,10 +83,25 @@ func (s *service) EngineAccount(name string) (EngineAccount, error) {
 	if err != nil || account.ID == "" {
 		return account, err
 	}
-	if why := s.loginWaits(context.Background(), name, account.ID); why != "" {
+	s.mu.Lock()
+	guard, harness := s.guard, ""
+	if bot, ok := s.botLocked(name); ok {
+		harness = bot.Spec.Agent.Harness
+	}
+	s.mu.Unlock()
+	goods := guard.goodsOf(harness, account.ID)
+	if why, login := s.loginWaits(context.Background(), name, account.ID); why != "" {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		s.heldLocked(name, true)
+		if login {
+			s.loginWaiters[name] = true
+		}
+		if guard.goodsOf(harness, account.ID) != goods {
+			// The answer, or a sign-in, came after the wait for it was given up and before the Bot was
+			// noted, so nothing else would wake it.
+			s.wakeLocked(harness)
+		}
 		return EngineAccount{Message: why}, ErrAuthExhausted
 	}
 
@@ -112,6 +127,9 @@ func (s *service) engineAccount(name string) (EngineAccount, error) {
 		message, ok := s.authExhaustedLocked(bot)
 		if !ok {
 			message = "the place holds no usable account of this engine"
+		}
+		if s.lacksLoginLocked(bot) {
+			s.loginWaiters[name] = true
 		}
 		return EngineAccount{Message: message}, ErrAuthExhausted
 	}
@@ -618,4 +636,42 @@ func (s *service) afterAccountChange(harness string) {
 func (s *service) afterAccountChangeLocked(harness string) {
 	s.changed(v1alpha1.ChangeLogin, harness)
 	s.moveBotsLocked(harness)
+	s.wakeLocked(harness)
+}
+
+// WorkspaceAsked forgets that the Bot's workspace was refused because of a login.
+func (s *service) WorkspaceAsked(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.loginWaiters, name)
+}
+
+// lacksLoginLocked reports whether an account of the Bot needs a sign-in or was refused, so a login that
+// comes back may be what the Bot, refused an account, waits for. s.mu is held.
+func (s *service) lacksLoginLocked(bot *declaration.Bot) bool {
+	order, err := s.opts.Accounts.Ordered(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts, taskModel(bot))
+	if err != nil {
+		return false
+	}
+
+	return s.heldBackLocked(bot, order) != "" ||
+		slices.ContainsFunc(order, func(a accounts.Account) bool { return a.State == accounts.StateExpired })
+}
+
+// wakeLocked has the host ask again at once for the workspace of each Bot of the harness that was
+// refused because of a login and has a good one now (interface 9's ASSIGN-4). s.mu is held.
+func (s *service) wakeLocked(harness string) {
+	for name := range s.loginWaiters {
+		bot, ok := s.botLocked(name)
+		if !ok || bot.Spec.Agent.Harness != harness {
+			continue
+		}
+		choice, err := s.accountChoiceLocked(bot)
+		if err != nil || choice.ID == "" || s.guard.asking(harness, choice.ID) {
+			continue
+		}
+		delete(s.loginWaiters, name)
+		s.wakes[name]++
+		s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
+	}
 }

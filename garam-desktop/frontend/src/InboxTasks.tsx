@@ -22,7 +22,7 @@ import { OWNER } from "./hub";
 import type { CoworkCore } from "./coworkCore";
 import { useFormat, useT } from "./i18n";
 import { HubAvatar } from "./HubAvatar";
-import { Avatar } from "./InboxRow";
+import { Avatar, PartyFace } from "./InboxRow";
 import { RowsLoading } from "./Loading";
 import { TaskErrand } from "./TaskErrand";
 import type { Word } from "./messages.en";
@@ -141,8 +141,10 @@ export function TaskRows({
   open,
   participants,
   openCowork,
+  standingOf,
 }: {
   openCowork?: (space: string, page: string) => void;
+  standingOf?: (org: string | undefined, who: string) => string | undefined;
   participants: readonly Participant[];
   // narrowed says the list is one organization's.
   tasks: Tasks & { narrowed?: boolean };
@@ -183,6 +185,11 @@ export function TaskRows({
       viewer={(task) => tasks.viewers.get(task.org)}
       spaceName={spaceName}
       botAvatar={(id, look) => <HubAvatar id={id} look={look} size={36} />}
+      face={(task, party, avatar) => (
+        <PartyFace status={standingOf?.(task.org, party.id)} bot={party.bot}>
+          {avatar}
+        </PartyFace>
+      )}
       when={(at) => {
         const said = new Date(at).toISOString();
         return (

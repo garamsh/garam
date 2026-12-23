@@ -9,12 +9,12 @@ import {
   OrgBadge,
 } from "../components/inbox";
 import type { Task } from "../cowork/port/model";
-import { StageIcon } from "../cowork/task/stage";
 import type { AnsweredLook } from "../lib/bot-look";
 import { orgColor } from "../lib/org-color";
 import { Button } from "../ui/button";
 import { partyOf } from "./party";
 import { InboxListRow, type RowAction } from "./row";
+import { StageGlyph } from "./stage-glyph";
 import type { Word } from "./words";
 
 // What the list takes of the app for each row.
@@ -28,6 +28,13 @@ interface RowGiven {
   spaceName: (task: Task) => string;
   // `look` is the one garam answered with the bot.
   botAvatar: (bot: string, look?: AnsweredLook | null) => ReactNode;
+  // Draws a row's face with how its party stands, where the app knows
+  // it.
+  face?: (
+    task: Task,
+    party: { id: string; bot: boolean },
+    avatar: ReactNode,
+  ) => ReactNode;
   when: (at: number) => ReactNode;
   // What says more of an open task than why it asks for a look, where
   // the app knows it.
@@ -89,7 +96,7 @@ export function TaskList({
             <li key={stage} className="flex flex-col">
               {index > 0 && <InboxRule />}
               <InboxGroupHeading
-                icon={<StageIcon stage={stage} />}
+                icon={<StageGlyph stage={stage} />}
                 label={word}
                 count={of.length}
                 yours={stage === "yours"}
@@ -196,6 +203,7 @@ function TaskRow({
   viewer,
   spaceName,
   botAvatar,
+  face,
   when,
   current,
   select,
@@ -211,6 +219,11 @@ function TaskRow({
       ? t("cowork.task.task.myself")
       : who.name || t("tasks.unknownSender");
   const space = spaceName(task);
+  const avatar = who?.bot ? (
+    botAvatar(who.id, who.look)
+  ) : (
+    <InboxInitial name={name ?? space} />
+  );
   return (
     <li>
       <InboxListRow
@@ -219,13 +232,7 @@ function TaskRow({
         open={(byPointer) => select(task, byPointer)}
         actions={actions?.(task)}
         more={t("tasks.more.row")}
-        avatar={
-          who?.bot ? (
-            botAvatar(who.id, who.look)
-          ) : (
-            <InboxInitial name={name ?? space} />
-          )
-        }
+        avatar={who && face ? face(task, who, avatar) : avatar}
         title={task.title || t("tasks.untitled")}
         time={at !== undefined && when(at)}
         sender={self ? undefined : name}

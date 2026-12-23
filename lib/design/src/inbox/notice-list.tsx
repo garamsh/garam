@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { InboxGroupHeading, InboxRule } from "../components/inbox";
-import { StageIcon } from "../cowork/task/stage";
+import { StageGlyph } from "./stage-glyph";
 
 export interface ListedRow {
   key: string;
@@ -51,7 +51,7 @@ export function NoticeList({
               <>
                 {index > 0 && <InboxRule />}
                 <InboxGroupHeading
-                  icon={one.needsYou && <StageIcon stage="yours" />}
+                  icon={one.needsYou && <StageGlyph stage="yours" />}
                   label={head}
                   yours={one.needsYou}
                 />

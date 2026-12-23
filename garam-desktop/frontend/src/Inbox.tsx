@@ -49,7 +49,10 @@ import {
 } from "./hub";
 import { EmptyPane } from "./EmptyPane";
 import { HubAvatar } from "./HubAvatar";
-import { Avatar, Row } from "./InboxRow";
+import { Avatar, PartyFace, Row } from "./InboxRow";
+import { ORG_REFRESH_MS } from "./orgChats";
+import { useOrgPresence } from "./orgPresence";
+import type { Core } from "./place";
 import { useFormat, useT } from "./i18n";
 import {
   ChatRow,
@@ -106,6 +109,9 @@ const firstLine = (text: string) =>
 const noOrgMail = async (): Promise<OrgMailPage> => ({ mail: [] });
 
 type Tab = "tasks" | "notifications";
+
+// Where no presence is read, no face says how its party stands.
+const noPresence: Pick<Core, "presence"> = { presence: async () => [] };
 
 // The messages exchanged with one counterpart, oldest first.
 type Thread = { with: string; mails: Mail[]; unread: number };
@@ -326,7 +332,7 @@ function InboxOf({
   openLink = () => {},
   newBot = () => {},
 }: {
-  core: HubCore;
+  core: HubCore & Partial<Pick<Core, "presence">>;
   // Goes to making a bot.
   newBot?: () => void;
   // The Cowork the tasks and the notices of pages are read from;
@@ -554,6 +560,33 @@ function InboxOf({
           },
         }
       : list;
+  // How the members and bots of each organization listed stand.
+  const presence = useOrgPresence(
+    core.presence ? (core as Pick<Core, "presence">) : noPresence,
+    [
+      ...new Set([
+        ...(tasks.open.data?.tasks ?? []).map((one) => one.org),
+        ...notices.map((one) => ("cowork" in one ? one.cowork.org : undefined)),
+      ]),
+    ]
+      .filter(Boolean)
+      .sort()
+      .join(" "),
+    ORG_REFRESH_MS,
+  );
+  // One an organization that was read says nothing of is off. With no
+  // organization named, only what one of those read reported is said.
+  const standingOf = (org: string | undefined, who: string) => {
+    if (org) {
+      const read = presence.get(org);
+      return read && (read.get(who) ?? "offline");
+    }
+    for (const read of presence.values()) {
+      const said = read.get(who);
+      if (said) return said;
+    }
+    return undefined;
+  };
   const listedTasks = {
     ...tasks,
     narrowed: !!only,
@@ -700,7 +733,11 @@ function InboxOf({
         sender: name,
         organization: spaceName(one.cowork),
         note: undefined,
-        avatar: <Avatar id={id} bot={by.bot} name={name} look={by.look} />,
+        avatar: (
+          <PartyFace status={standingOf(one.cowork.org, by.id)} bot={by.bot}>
+            <Avatar id={id} bot={by.bot} name={name} look={by.look} />
+          </PartyFace>
+        ),
       };
     }
     const who: ReturnType<typeof from> =
@@ -711,7 +748,12 @@ function InboxOf({
           }
         : from(id, "answer" in one ? one.answer.last.id : undefined);
     const name = who.sender ?? who.organization ?? "?";
-    return { ...who, avatar: <Avatar id={id} bot={isBot(id)} name={name} /> };
+    const avatar = (
+      <PartyFace status={standingOf(undefined, id)} bot={isBot(id)}>
+        <Avatar id={id} bot={isBot(id)} name={name} />
+      </PartyFace>
+    );
+    return { ...who, avatar };
   };
   const threadHead = (of: Thread) => {
     const received = [...of.mails].reverse().find((one) => one.sender !== box);
@@ -1152,6 +1194,7 @@ function InboxOf({
           {shown === "tasks" ? (
             <TaskRows
               tasks={listedTasks}
+              standingOf={standingOf}
               current={composing ? undefined : selected}
               open={open}
               participants={participants ?? []}

@@ -2,6 +2,7 @@ import { ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 
 import { UnreadDot } from "../components/unread-dot";
 import { orgColor } from "../lib/org-color";
+import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
 import {
   DropdownMenu,
@@ -20,6 +21,10 @@ export interface FilteredOrg {
 
 // Above this many, the organizations are one button's menu.
 const CHIPS = 4;
+
+// The chosen chip is filled and the rest are only outlined, faintly.
+const chip =
+  "border-border font-normal text-muted-foreground aria-pressed:border-transparent aria-pressed:bg-foreground/10 aria-pressed:text-foreground aria-pressed:hover:bg-foreground/10 dark:aria-pressed:hover:bg-foreground/10";
 
 export const OrgMark = ({ org }: { org: { id: string; name: string } }) => (
   <span
@@ -63,14 +68,14 @@ export function OrgFilter({
       <div
         role="group"
         aria-label={words.label}
-        className="flex flex-wrap gap-2"
+        className="flex flex-wrap gap-1.5"
       >
         {[undefined, ...orgs].map((org) => (
           <Button
             key={org?.id ?? ""}
             size="sm"
-            variant={only === org?.id ? "secondary" : "outline"}
-            className="min-w-0 rounded-full"
+            variant="ghost"
+            className={cn("min-w-0 gap-1.5 rounded-full px-2.75", chip)}
             aria-pressed={only === org?.id}
             onClick={() => choose(org?.id)}
           >

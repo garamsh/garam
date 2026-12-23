@@ -8,15 +8,19 @@ import type { ReactNode } from "react";
 export function InboxHeading({
   title,
   as: Title = "h1",
+  lead,
   children,
 }: {
   title: string;
   as?: "h1" | "h2";
+  // What stands before the title.
+  lead?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 px-3">
-      <Title className="min-w-0 truncate text-lead leading-6 font-title">
+      {lead}
+      <Title className="min-w-0 flex-1 truncate text-lead leading-6 font-title">
         {title}
       </Title>
       {children}
@@ -127,7 +131,7 @@ export function InboxInitial({
 
 // The classes of a row, for the app's own button or link.
 export const inboxRow =
-  "flex w-full min-w-0 items-center gap-3.25 rounded-row px-3 py-2.5 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-muted";
+  "flex w-full min-w-0 items-center gap-3.25 rounded-row px-3 py-2.5 text-left outline-none [--status-surface:var(--background)] hover:bg-muted/60 hover:[--status-surface:var(--muted)] focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-muted aria-[current]:[--status-surface:var(--muted)]";
 
 // What a row says: the title and when; under that who sent it, their
 // organization and why it came. A sender that is the organization is

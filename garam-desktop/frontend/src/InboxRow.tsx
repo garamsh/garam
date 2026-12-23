@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import type { AnsweredLook } from "@garam/design/lib/bot-look";
+import { StatusFace } from "@garam/design/components/status-mark";
 import { InboxInitial, OrgBadge } from "@garam/design/components/inbox";
 import { InboxListRow, type RowAction } from "@garam/design/inbox/row";
 import { orgColor } from "@garam/design/lib/org-color";
@@ -74,6 +76,40 @@ export function Row({
 
 // A bot's avatar, or a person's initial, as a row or the head of what
 // is open draws it.
+// A face with how its party stands (ADR-0398), where that was read. Only
+// a bot is ever at work.
+export function PartyFace({
+  status,
+  bot,
+  children,
+}: {
+  status?: string;
+  bot: boolean;
+  children: ReactNode;
+}) {
+  const t = useT();
+  const known = (["online", "away", "offline", "working"] as const).find(
+    (one) => one === status,
+  );
+  if (!known) return <>{children}</>;
+  const shown =
+    known === "away" || (!bot && known === "working") ? "online" : known;
+  return (
+    <StatusFace
+      {...(bot
+        ? { kind: "bot" as const, status: shown }
+        : {
+            kind: "person" as const,
+            status: shown === "working" ? "online" : shown,
+          })}
+      size={36}
+      label={t(`team.status.${shown}`)}
+    >
+      {children}
+    </StatusFace>
+  );
+}
+
 export function Avatar({
   id,
   bot,

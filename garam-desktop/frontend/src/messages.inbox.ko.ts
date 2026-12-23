@@ -75,8 +75,6 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.noOneTo": "이 PC에 아직 봇이 없습니다.",
   "inbox.orgMail": "조직 메일",
   "inbox.orgMailOlder": "이전 메일 보기",
-  "inbox.orgMailNoReply":
-    "조직의 메일은 모든 구성원에게 전달되며 답장할 수 없습니다.",
   "inbox.pointsThere":
     "알림은 일이 일어난 곳을 가리킵니다. 답은 그곳에서 하세요.",
   "inbox.readFailed": "받은 편지함을 읽지 못했습니다: {reason}",

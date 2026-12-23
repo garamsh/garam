@@ -284,7 +284,9 @@ export function TaskPane({
   newBot,
   openChat,
   viewer,
+  standingOf,
 }: {
+  standingOf?: (org: string | undefined, who: string) => string | undefined;
   // Who the person is in the task's space; absent until that is read.
   viewer?: string;
   core: CoworkCore & { tasks: TaskCalls };
@@ -376,13 +378,18 @@ export function TaskPane({
     <CoworkProvider env={env}>
       <InboxTaskPane
         avatar={
-          <Avatar
-            id={who?.id ?? ""}
+          <PartyFace
+            status={standingOf?.(task.org, who?.id ?? "")}
             bot={!!who?.bot}
-            look={who?.look}
-            name={name}
-            size="head"
-          />
+          >
+            <Avatar
+              id={who?.id ?? ""}
+              bot={!!who?.bot}
+              look={who?.look}
+              name={name}
+              size="head"
+            />
+          </PartyFace>
         }
         name={name}
         organization={organization}

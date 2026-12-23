@@ -68,8 +68,6 @@ export const inboxEn = {
   "inbox.noOneTo": "No bot on this PC yet.",
   "inbox.orgMail": "Organization mail",
   "inbox.orgMailOlder": "Show older",
-  "inbox.orgMailNoReply":
-    "An organization's mail goes to every member and takes no reply.",
   "inbox.pointsThere": "Notifications point to where it happened. Reply there.",
   "inbox.readFailed": "Couldn’t read the Inbox: {reason}",
   "inbox.markFailed": "Couldn’t mark the message read: {reason}",

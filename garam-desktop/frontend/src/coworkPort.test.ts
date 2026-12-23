@@ -351,17 +351,23 @@ test("a list view on the sheet takes the place of the one kept here and of no ot
   expect(page.columns).toEqual(["a"]);
 });
 
-test("the order one account picked is not another's on this PC", () => {
+test("what one account picked for a list is not another's on this PC", async () => {
+  const space = fakeCowork([coworkNode("Papers", NodeType.NodePage)]);
   const of = (account: string) =>
     coworkPort(
-      fakeCowork([]),
+      space,
       "acme",
       () => account,
       (id) => id,
       account,
     );
-  of("grn:user:sam").sorts.write("p", { by: "title", desc: true });
+  const sam = of("grn:user:sam");
+  await sam.getPage("n-Papers");
+  sam.sorts.write("n-Papers", { by: "title", desc: true });
+  sam.choose("n-Papers", { group: "assignee" });
+  const kim = of("grn:user:kim");
 
-  expect(of("grn:user:kim").sorts.read("p")).toBeUndefined();
-  expect(of("grn:user:sam").sorts.read("p")?.desc).toBe(true);
+  expect(kim.sorts.read("n-Papers")).toBeUndefined();
+  expect((await kim.getPage("n-Papers")).group).toBeUndefined();
+  expect((await of("grn:user:sam").getPage("n-Papers")).group).toBe("assignee");
 });

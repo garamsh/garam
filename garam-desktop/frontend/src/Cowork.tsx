@@ -590,7 +590,7 @@ function SpaceCowork({
   // canvas, and no to-do or schedule (ADR-0410).
   const mayBeDrawer = (p: Page) =>
     port.stored(p.id)?.kind === "page" &&
-    !["status", "accountable", "when"].some((id) => id in p.values);
+    !["assignee", "status", "accountable", "when"].some((id) => id in p.values);
   // The palette runs what the tree's button and a row's menu do
   // (ADR-0388 decision 3): the open page's mark where this person may
   // change it and it is not in the trash.

@@ -30,10 +30,10 @@ to-do marked a drawer left the task lists for good.
 3. **A drawer made as a drawer stays one.** One made through the node
    operations with no field is a drawer still after its views are
    written, as is any sheet that already made its page one.
-4. **A to-do or a schedule is never marked a drawer**: a page with a
-   status, someone accountable or a time. A screen offers no such mark
-   on it, and the store refuses the write. A page already marked keeps
-   its mark.
+4. **A to-do or a schedule is never marked a drawer**: a page with an
+   assignee, a status, someone accountable or a time. A screen offers no
+   such mark on it, and the store refuses the write. A page already
+   marked keeps its mark.
 5. **A page in the trash is turned neither way.**
 
 ## Rationale

@@ -214,7 +214,8 @@ export function coworkPort(
   // The lines of each body read or written, with the text they are of.
   const bodies = new Map<string, { text: string; blocks: Block[] }>();
   const moments = new Map<string, Map<number, number>>();
-  const key = (id: string) => `garam-desktop:cowork-view:${space}:${id}`;
+  const key = (id: string) =>
+    `garam-desktop:cowork-view:${account}:${space}:${id}`;
   const sortAt = (id: string) =>
     `garam-desktop:cowork-sort:${account}:${space}:${id}`;
 

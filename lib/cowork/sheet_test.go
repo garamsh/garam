@@ -207,13 +207,15 @@ func TestCheckDrawer_RefusesMarkingWhatMayNotBeOne(t *testing.T) {
 
 func TestCheckDrawer_RefusesMarkingAToDoOrASchedule(t *testing.T) {
 	drawer, plain := cowork.NewDrawer(), cowork.NewSheet()
-	for _, id := range []cowork.PropertyID{cowork.PropertyStatus, cowork.PropertyAccountable, cowork.PropertyWhen} {
+	for _, id := range []cowork.PropertyID{
+		cowork.PropertyAssignee, cowork.PropertyStatus, cowork.PropertyAccountable, cowork.PropertyWhen,
+	} {
 		tasked := cowork.Tasked(cowork.Values{id: cowork.Text("x")})
 		require.True(t, tasked, id)
 		require.ErrorIs(t, cowork.CheckDrawer(cowork.PageKindPage, "", "", tasked, drawer, &plain), cowork.ErrDrawer, id)
 		require.NoError(t, cowork.CheckDrawer(cowork.PageKindPage, "", "", tasked, drawer, &drawer), id)
 	}
-	require.False(t, cowork.Tasked(cowork.Values{cowork.PropertyAssignee: cowork.Text("x")}))
+	require.False(t, cowork.Tasked(cowork.Values{cowork.PropertyNext: cowork.Text("x")}))
 }
 
 func TestSheetAddList_AStandingPageMadeADrawerGetsAListFirst(t *testing.T) {

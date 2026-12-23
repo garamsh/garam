@@ -1521,6 +1521,13 @@ test.each([
     }),
   ],
   [
+    "a page with an assignee alone",
+    (page: StoredPage): StoredPage => ({
+      ...page,
+      properties: { assignee: "grn:user:sam" } as never,
+    }),
+  ],
+  [
     "a schedule",
     (page: StoredPage): StoredPage => ({
       ...page,
@@ -1543,12 +1550,17 @@ test.each([
       core={{ coworkSpace: () => space }}
       space=""
       title="You"
+      opening={{ id: "n-Readme" }}
       offerCommands={offered}
     />,
   );
 
-  fireEvent.click(await row("Readme"));
-  await screen.findByRole("textbox", { name: "Title" });
+  // A task stands in no tree, so the page is opened by its ID.
+  await waitFor(() =>
+    expect(screen.getByRole("textbox", { name: "Title" }).textContent).toBe(
+      "Readme",
+    ),
+  );
 
   await waitFor(() =>
     expect(

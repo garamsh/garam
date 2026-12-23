@@ -206,7 +206,7 @@ func CheckDrawer(kind PageKind, parent, reserved string, tasked bool, next Sheet
 
 // Tasked says a page with these values is a to-do or a schedule.
 func Tasked[V any](values map[PropertyID]V) bool {
-	for _, id := range []PropertyID{PropertyStatus, PropertyAccountable, PropertyWhen} {
+	for _, id := range []PropertyID{PropertyAssignee, PropertyStatus, PropertyAccountable, PropertyWhen} {
 		if _, ok := values[id]; ok {
 			return true
 		}

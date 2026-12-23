@@ -582,6 +582,24 @@ func TestLogins_AFolderABotShutStopsNoStartAndNoSignIn(t *testing.T) {
 	}
 }
 
+// TestLogins_LeavesTheDateOfALockAnEngineHolds has a lock dated as Claude Code dates one it holds, up to
+// a second ahead: dated back, it is taken over while its holder renews the login.
+func TestLogins_LeavesTheDateOfALockAnEngineHolds(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	lock := filepath.Join(p.cfg.Logins, ClaudeHarness, DefaultAccount, "login.lock")
+	require.NoError(t, os.MkdirAll(lock, 0o700))
+	for ahead, kept := range map[time.Duration]bool{2 * time.Second: true, time.Minute: false} {
+		dated := time.Now().Add(ahead)
+		require.NoError(t, os.Chtimes(lock, dated, dated))
+		_, err := p.LoginFile(t.Context(), ClaudeHarness, DefaultAccount)
+		require.NoError(t, err)
+		info, err := os.Stat(lock)
+		require.NoError(t, err)
+		assert.Equal(t, kept, info.ModTime().Equal(dated), "%v ahead", ahead)
+	}
+}
+
 // TestLogins_KeepsAHeldLockAndNothingInIt holds that a start frees no lock another workspace holds
 // while it renews the login, and that no name kept for the engine carries a Bot's own data.
 func TestLogins_KeepsAHeldLockAndNothingInIt(t *testing.T) {

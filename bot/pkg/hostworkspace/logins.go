@@ -70,6 +70,9 @@ type EngineCommand struct {
 	Harness, Account string
 	// Args follow the engine's program: the person's claude or the system's, or Engine.Command.
 	Args []string
+	// Script, where not empty, is run by the sandbox's sh in the program's place, which it finds as $0 and
+	// Args as its own. What it leaves running ends with it.
+	Script string
 	// Env is added to its environment.
 	Env map[string]string
 	// Stdin is what the command reads, nothing where nil. A reader that waits for the person is an

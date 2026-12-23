@@ -5,12 +5,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
@@ -83,6 +85,83 @@ func TestEngines_AGuardedLoginThatIsNotTheOwnersRunsNothing(t *testing.T) {
 				assert.NotEmpty(t, settled(t, g, harness), "only a sign-in ends it")
 			})
 		}
+	}
+}
+
+// Claude Code ends `auth status` before its provider told it whose the login is, which one that answers at
+// once does not show.
+func TestEngines_NamesTheOwnerHoweverLongTheProviderTakesAndAsksNoModel(t *testing.T) {
+	for _, slow := range []time.Duration{0, 100 * time.Millisecond, 2 * time.Second} {
+		t.Run(slow.String(), func(t *testing.T) {
+			t.Parallel()
+			p := hostworkspace.NewEnginePlace(t, hostworkspace.ClaudeHarness)
+			p.PutLogin(t, hostworkspace.Tokens{})
+			p.SetSlow(slow)
+			owner, err := (&loginrun.Engines{Provider: p.Provider}).Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, false)
+			require.NoError(t, err)
+			assert.Equal(t, "fake@example.invalid\x00o", owner)
+			assert.Zero(t, p.ModelCalls())
+		})
+	}
+}
+
+// TestEngines_AQuestionBesideRunsThatRenewSendsNoToken asks at each moment of a renewal by the runs of
+// four workspaces.
+func TestEngines_AQuestionBesideRunsThatRenewSendsNoToken(t *testing.T) {
+	p := hostworkspace.NewEnginePlace(t, hostworkspace.ClaudeHarness)
+	p.PutLogin(t, hostworkspace.Tokens{})
+	engines := &loginrun.Engines{Provider: p.Provider}
+	runs := map[string]func() error{}
+	for _, name := range []string{"one", "two", "three", "four"} {
+		runs[name] = p.Start(t, workspace.Name(name))
+	}
+	for round := range 8 {
+		p.EndLogin(t)
+		var wg sync.WaitGroup
+		for name, run := range runs {
+			wg.Go(func() { assert.NoError(t, run(), name) })
+		}
+		time.Sleep(time.Duration(round) * 60 * time.Millisecond)
+		_, err := engines.Owner(t.Context(), hostworkspace.ClaudeHarness, hostworkspace.DefaultAccount, true)
+		assert.NoError(t, err)
+		wg.Wait()
+	}
+	_, refused, _ := p.Renewals(t)
+	assert.Zero(t, refused)
+}
+
+// TestEngines_TheGuardsQuestionLosesNoRenewalOfTheRunsBesideIt has the access token of a login end, and
+// the guard's checks for four Bots start with a task of each and soon after, against a stand-in that takes
+// each renewal token once: one of the runs renews, and the question sends no token of a run's.
+func TestEngines_TheGuardsQuestionLosesNoRenewalOfTheRunsBesideIt(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	p := hostworkspace.NewEnginePlace(t, harness)
+	p.PutLogin(t, hostworkspace.Tokens{})
+	g := guardOf(t, p)
+	require.Empty(t, settled(t, g, harness))
+	runs := map[string]func() error{}
+	for _, name := range []string{"one", "two", "three", "four"} {
+		runs[name] = p.Start(t, workspace.Name(name))
+	}
+	for round := range 3 {
+		before := p.EndLogin(t)
+		var wg sync.WaitGroup
+		for name, run := range runs {
+			wg.Go(func() { assert.NoError(t, run(), name) })
+			wg.Go(func() {
+				time.Sleep(time.Duration(round) * 200 * time.Millisecond)
+				g.Check(t.Context(), harness, hostworkspace.DefaultAccount, name)
+			})
+		}
+		wg.Wait()
+		renewed, refused, kept := p.Renewals(t)
+		assert.Equal(t, before+1, renewed, "one of them renews the login")
+		assert.Zero(t, refused, "no token is sent again")
+		assert.True(t, kept, "the login kept is the last renewed")
+		assert.Empty(t, settled(t, g, harness))
+	}
+	for _, change := range g.Changes() {
+		assert.Equal(t, daemon.LoginRenewed, change.Kind)
 	}
 }
 

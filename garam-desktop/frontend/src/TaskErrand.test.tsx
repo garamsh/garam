@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -16,7 +17,7 @@ import {
 
 import { TaskRows } from "./InboxTasks";
 import { TaskErrand } from "./TaskErrand";
-import { type TaskCalls, taskCalls } from "./tasks";
+import { TASK_CHANGED, type TaskCalls, taskCalls } from "./tasks";
 
 vi.stubGlobal(
   "ResizeObserver",
@@ -73,6 +74,8 @@ function show(
   of: core.Task,
   over: Partial<TaskCalls> = {},
   openChat?: (participant: string) => void,
+  viewer = "u-1",
+  answerIn?: HTMLElement,
 ) {
   const calls: TaskCalls = {
     ...taskCalls,
@@ -97,6 +100,8 @@ function show(
         calls={calls}
         task={of}
         participants={here}
+        viewer={viewer}
+        answerIn={answerIn}
         buttonAt={document.body}
         newBot={vi.fn()}
         changed={changed}
@@ -249,6 +254,9 @@ test("keeps another's bot apart from this PC's bot of the same id", () => {
       mayErrand: "not_assignee",
       errand: errand({ bot: { id: "grn:x", name: "bot-2", bot: true } }),
     }),
+    {},
+    undefined,
+    "u-2",
   );
   expect(screen.getByText("bot-2")).toBeTruthy();
   expect(screen.queryByText("나루")).toBeNull();
@@ -266,7 +274,12 @@ test.each([
 });
 
 test("says whose bot it is to who is not its owner", () => {
-  show(task({ mayErrand: "not_assignee", errand: errand() }));
+  show(
+    task({ mayErrand: "not_assignee", errand: errand() }),
+    {},
+    undefined,
+    "u-2",
+  );
   expect(line("Sam’s loa is doing it")).toBeTruthy();
 });
 
@@ -344,7 +357,8 @@ const press = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
 
 test("answers the bot's question with its button or in other words", async () => {
-  const answerErrand = vi.fn(async () => task());
+  // The bot still asks after the first answer, so the box stays.
+  const answerErrand = vi.fn(async () => task({ errand: asking() }));
   show(task({ errand: asking() }), { answerErrand });
   expect(screen.getByText("Is the fee right?")).toBeTruthy();
   press("It is");
@@ -402,6 +416,9 @@ test("tells who is not the owner that the owner was asked", () => {
       mayErrand: "not_assignee",
       errand: asking({ kind: "read", yours: false, buttons: null }),
     }),
+    {},
+    undefined,
+    "u-2",
   );
   expect(screen.getByText("The owner has been asked")).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
@@ -456,10 +473,13 @@ test("says the task moved where the question was answered already", async () => 
   );
 });
 
+// Handed back, the task is another's, who has a bot of the same id on
+// their own PC.
 test.each([
-  ["yes", "나루"],
-  ["not_assignee", "bot-2"],
-] as const)("says who wrote once the errand is over (%s)", (may, name) => {
+  ["to the person it was written for", "u-1", "yes", "나루"],
+  ["to the new assignee", "u-2", "yes", "bot-2"],
+  ["to a reader", "u-3", "not_assignee", "bot-2"],
+] as const)("says who wrote %s", (_, viewer, may, name) => {
   show(
     task({
       mayErrand: may,
@@ -472,9 +492,97 @@ test.each([
         note: "Same as November.",
       } as core.Task["last"],
     }),
+    {},
+    undefined,
+    viewer,
   );
   expect(screen.getByText("Same as November.")).toBeTruthy();
   expect(screen.getByText(name).parentElement?.textContent).toBe(
     `${name} wrote this for Sam`,
   );
+});
+
+test.each(["cowork.errand_over", "cowork.task_moved"])(
+  "says the task moved where the answer met %s",
+  async (code) => {
+    show(task({ errand: asking() }), {
+      answerErrand: vi.fn(async () => {
+        throw new Error("refused", { cause: { code } });
+      }),
+    });
+    press("It is");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The task changed meanwhile. Look at it again.",
+    );
+  },
+);
+
+test("sends one answer for two presses, and locks the box meanwhile", () => {
+  const answerErrand = vi.fn(() => new Promise<core.Task>(() => {}));
+  show(task({ errand: asking() }), { answerErrand: answerErrand as never });
+  const box = screen.getByRole<HTMLTextAreaElement>("textbox");
+  fireEvent.change(box, { target: { value: "Ask the carrier" } });
+  const button = screen.getByRole("button", { name: "It is" });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(box.readOnly).toBe(true);
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(answerErrand).toHaveBeenCalledOnce();
+});
+
+test("shows the task the answer came back with, and tells the menu", async () => {
+  const told = vi.fn();
+  addEventListener(TASK_CHANGED, told);
+  show(task({ errand: asking() }), {
+    answerErrand: vi.fn(async () => task({ errand: errand() })),
+  });
+  press("It is");
+  await waitFor(() => expect(line("loa is doing it for you")).toBeTruthy());
+  expect(screen.queryByRole("button", { name: "It is" })).toBeNull();
+  expect(told).toHaveBeenCalled();
+  removeEventListener(TASK_CHANGED, told);
+});
+
+test("answers from the box at the foot of the task", async () => {
+  const foot = document.body.appendChild(document.createElement("div"));
+  const answerErrand = vi.fn(async () => task());
+  show(task({ errand: asking() }), { answerErrand }, undefined, "u-1", foot);
+  const box = within(foot).getByRole("textbox", { name: "Answer loa" });
+  fireEvent.change(box, { target: { value: "Ask the carrier" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  await waitFor(() =>
+    expect(answerErrand).toHaveBeenCalledExactlyOnceWith("e1", "q1", {
+      words: "Ask the carrier",
+    }),
+  );
+  foot.remove();
+});
+
+test("sends no answer longer than one may be", () => {
+  const answerErrand = vi.fn();
+  show(task({ errand: asking() }), { answerErrand });
+  const box = screen.getByRole("textbox");
+  fireEvent.change(box, { target: { value: "가".repeat(2001) } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(screen.getByRole("alert").textContent).toBe("The answer is too long.");
+  expect(answerErrand).not.toHaveBeenCalled();
+});
+
+test("says on the row that the bot handed the task back", () => {
+  const { container } = listed(
+    task({
+      stage: "yours" as core.Task["stage"],
+      title: "Fees",
+      assignee: mine,
+      requestedBy: mine,
+      errand: asking(handedBack, bot2),
+    }),
+  );
+  expect(container.textContent).toContain("나루 handed it back");
+});
+
+test("offers no bot for a task that is done", () => {
+  const { calls } = show(task({ status: "done" as core.Task["status"] }));
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(calls.errandBots).not.toHaveBeenCalled();
 });

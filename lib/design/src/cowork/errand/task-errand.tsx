@@ -1,8 +1,15 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { inboxHeadAction } from "../../components/inbox";
 import { useEnv } from "../env/env";
+import { lengthOf, MAX_ANSWER } from "../task/draft";
 import { Composer } from "../window/composer";
 import { useUnsent } from "../window/unsent";
 import { AssignMenu } from "./assign-menu";
@@ -90,6 +97,7 @@ const keepPick = (bot: string) =>
 const REFUSALS = {
   "cowork.errand_bot_off": "errand.botOff",
   "cowork.errand_live": "errand.moved",
+  "cowork.errand_over": "errand.moved",
   "cowork.task_moved": "errand.moved",
   "cowork.answered": "errand.moved",
   "cowork.errand_off": "assign.blocked",
@@ -110,6 +118,8 @@ export function TaskErrand({
   port,
   errand,
   mayGive,
+  viewer,
+  finished,
   written,
   own,
   face,
@@ -125,6 +135,10 @@ export function TaskErrand({
   // Whether the caller may give the task, as `mayErrand` of the API
   // says it; absent where the server says nothing of errands.
   mayGive?: string;
+  // The person looking, by the id the errand names them with.
+  viewer?: string;
+  // The task is done, which the server gives to no bot.
+  finished?: boolean;
   written?: ErrandWriting;
   // Absent where the app runs no bot itself.
   own?: (name: string) => OwnBot | undefined;
@@ -140,12 +154,14 @@ export function TaskErrand({
   // Opens a bot's own chat, by its ID on this machine.
   openChat?: (bot: string) => void;
 }) {
-  // Only the assignee gives a task, so who may is the errand's owner.
-  const may = !!mayGive && mayGive !== "not_assignee";
+  // Only the assignee gives a task, and only one that is not done.
+  const may = !finished && !!mayGive && mayGive !== "not_assignee";
   const [held, setHeld] = useState<ErrandBot[]>();
   const [problem, setProblem] = useState<ReturnType<typeof refusalKey>>();
   const [unread, setUnread] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Set at once, so a second press before the next draw sends nothing.
+  const sending = useRef(false);
   const { bots: listBots } = port;
   const read = useCallback(() => {
     listBots().then(
@@ -161,6 +177,8 @@ export function TaskErrand({
   }, [may, read]);
 
   const act = async (call: () => Promise<unknown>) => {
+    if (sending.current) return false;
+    sending.current = true;
     setBusy(true);
     setProblem(undefined);
     try {
@@ -169,6 +187,7 @@ export function TaskErrand({
       setProblem(refusalKey(error));
       return false;
     } finally {
+      sending.current = false;
       setBusy(false);
       // Refused or not, the task may stand otherwise now.
       changed();
@@ -180,11 +199,15 @@ export function TaskErrand({
     void act(() => port.assign(bot));
   };
 
-  // Another's bot may have the id of one of this machine's, so only the
-  // owner's screen looks theirs up.
-  const here = (name: string) => (may ? own?.(name) : undefined);
+  // Another's bot may have the id of one of this machine's, so a name is
+  // looked up only for a bot of the person looking.
+  const theirs = !!viewer && errand?.owner.id === viewer;
+  const writerIsMine = !!viewer && written?.for.id === viewer;
+  const here = (name: string, mine: boolean) =>
+    mine ? own?.(name) : undefined;
+  // The bots listed are the person's own.
   const botOf = (one: ErrandBot): AssignBot => {
-    const mine = here(one.name);
+    const mine = own?.(one.name);
     const engine = mine?.engine ?? ERRAND_ENGINE;
     return {
       id: one.id,
@@ -213,7 +236,7 @@ export function TaskErrand({
   // The bot that has the task stands even where the list lacks it.
   let holder = bots.find((bot) => bot.id === errand?.bot.id);
   if (errand && !holder) {
-    const mine = here(errand.bot.name);
+    const mine = here(errand.bot.name, theirs);
     holder = {
       id: errand.bot.id,
       name: mine?.name ?? errand.bot.name,
@@ -229,7 +252,7 @@ export function TaskErrand({
       ? errand.question
       : undefined;
   // The bot's own chat, where it runs on this machine.
-  const chat = errand && here(errand.bot.name)?.id;
+  const chat = errand && here(errand.bot.name, theirs)?.id;
   const answer = (draft: ErrandAnswerDraft) =>
     act(() => port.answer(errand!.id, asked!.id, draft));
   const release = () => void act(() => port.release());
@@ -264,7 +287,7 @@ export function TaskErrand({
           <ErrandQuestionCard
             // Under the name this machine knows the bot by.
             question={{ ...asked, by: { id: asked.by.id, name: holder.name } }}
-            mine={may}
+            mine={theirs}
             status={holder.status}
             answer={(draft) => void answer(draft)}
             chat={chat && openChat ? () => openChat(chat) : undefined}
@@ -279,6 +302,8 @@ export function TaskErrand({
               label={t("errand.answerTo", { name: holder.name })}
               sendLabel={t("errand.send")}
               place={answerIn}
+              locked={busy}
+              tooLong={t("errand.tooLong")}
               send={(text) => answer({ words: text })}
             />
           )}
@@ -294,11 +319,13 @@ export function TaskErrand({
           <ErrandWrote
             bot={{
               id: wrote.by.id,
-              name: here(wrote.by.name)?.name ?? wrote.by.name,
+              name: here(wrote.by.name, writerIsMine)?.name ?? wrote.by.name,
             }}
             owner={wrote.for}
             at={wrote.at}
-            face={(id, size) => face(here(wrote.by.name)?.id ?? id, size)}
+            face={(id, size) =>
+              face(here(wrote.by.name, writerIsMine)?.id ?? id, size)
+            }
             t={t}
           />
         </div>
@@ -312,10 +339,10 @@ export function TaskErrand({
               owner: errand.owner,
               state: errand.state,
             }}
-            mine={may}
+            mine={theirs}
             status={holder.status}
             restart={
-              may && errand.run !== undefined
+              theirs && errand.run !== undefined
                 ? () => void act(() => port.restart(errand.id, errand.run!))
                 : undefined
             }
@@ -341,12 +368,17 @@ function Words({
   label,
   sendLabel,
   place,
+  locked,
+  tooLong,
   send,
 }: {
   question: string;
   label: string;
   sendLabel: string;
   place?: HTMLElement | null;
+  // While something of the errand is being sent.
+  locked: boolean;
+  tooLong: string;
   send: (text: string) => Promise<boolean>;
 }) {
   const { text, setText } = useUnsent(
@@ -360,6 +392,10 @@ function Words({
       label={label}
       sendLabel={sendLabel}
       send={send}
+      locked={locked}
+      refuse={(written) =>
+        lengthOf(written) > MAX_ANSWER ? tooLong : undefined
+      }
       tall={!!place}
     />
   );

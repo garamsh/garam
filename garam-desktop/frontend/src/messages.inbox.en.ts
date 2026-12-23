@@ -168,6 +168,7 @@ export const inboxEn = {
   "errand.bot.working": "Working",
   "errand.answerTo": "Answer {name}",
   "errand.send": "Send",
+  "errand.tooLong": "The answer is too long.",
   "errand.askedOwner": "The owner has been asked",
   "errand.read.let": "Let it read",
   "errand.read.page": "A page you cannot open",

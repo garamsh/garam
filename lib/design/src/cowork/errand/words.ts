@@ -28,6 +28,7 @@ export type ErrandWord =
   // `{name}` of the bot.
   | "errand.answerTo"
   | "errand.send"
+  | "errand.tooLong"
   | "errand.botOff"
   | "errand.moved"
   | "errand.failed"

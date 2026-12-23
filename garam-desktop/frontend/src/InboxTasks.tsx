@@ -523,6 +523,7 @@ export function TaskPane({
             calls={core.tasks}
             task={task}
             participants={participants}
+            viewer={env.viewer}
             newBot={newBot}
             changed={changed}
             buttonAt={errandAt}

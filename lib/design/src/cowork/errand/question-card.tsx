@@ -53,6 +53,9 @@ export function ErrandQuestionCard({
   const hidden =
     !mine && (kind === "read" || kind === "readers" || kind === "copy");
   const open = mine && question.yours && !given;
+  // A page the owner may not read any more has no title, and cannot be
+  // let.
+  const lettable = question.pages?.every((page) => page.title) ?? true;
 
   const title = hidden
     ? t("errand.askedOwner")
@@ -137,6 +140,7 @@ export function ErrandQuestionCard({
                 press(b.label, { button: i }, TONE[b.kind], b.label),
               )}
             {kind === "read" &&
+              lettable &&
               press(t("errand.read.let"), { press: "let" }, TONE.primary)}
             {kind === "readers" && (
               <>

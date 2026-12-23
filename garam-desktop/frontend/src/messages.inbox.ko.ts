@@ -167,6 +167,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "errand.bot.working": "작업 중",
   "errand.answerTo": "{name}에게 답하기",
   "errand.send": "보내기",
+  "errand.tooLong": "답이 너무 깁니다.",
   "errand.askedOwner": "주인에게 물었습니다",
   "errand.read.let": "읽게 하기",
   "errand.read.page": "열 수 없는 페이지",

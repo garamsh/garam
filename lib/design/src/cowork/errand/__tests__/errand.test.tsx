@@ -75,6 +75,20 @@ describe("an errand's question", () => {
     expect(answer).toHaveBeenCalledWith({ press: "let" });
   });
 
+  it("offers no leave to read a page the owner cannot open", () => {
+    card(asked({ kind: "read", pages: [{ id: "p", title: "" }] }));
+    expect(screen.getByRole("listitem")).toHaveTextContent("errand.read.page");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("asks leave to copy a skill, with how long it is", async () => {
+    const answer = card(asked({ kind: "copy", skill: "Invoices", length: 40 }));
+    expect(screen.getByText("errand.copy.skill Invoices")).toBeInTheDocument();
+    expect(screen.getByText("errand.copy.length 40")).toBeInTheDocument();
+    await press("errand.copy.let");
+    expect(answer).toHaveBeenCalledWith({ press: "let" });
+  });
+
   it("can start over where the readers grew", async () => {
     const answer = card(asked({ kind: "readers" }));
     await press("errand.readers.startOver");

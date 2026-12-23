@@ -54,7 +54,6 @@ func TestAccounts_NamesTheBotsThatWaitForASignIn_ACCT6(t *testing.T) {
 	e := &loginEngine{}
 	keys := t.TempDir()
 	s, _ := guardedPlaceOf(t, e, WorkspaceProvider{EgressGateway: keys})
-	loginState(t, s, v1alpha1.LoginMissing)
 	putClaudeBot(t, s, "zoe", "")
 	putClaudeBot(t, s, "declares-a-key", `,"auth":"apiKey"`)
 	putClaudeBot(t, s, "has-a-key", "")
@@ -110,7 +109,6 @@ func TestMessage_SaysWhyItsBotWaitsForItsModelKey_MSG12(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			keys := t.TempDir()
 			s, _ := guardedPlaceOf(t, &loginEngine{}, WorkspaceProvider{EgressGateway: keys})
-			loginState(t, s, v1alpha1.LoginMissing)
 			require.NoError(t, os.MkdirAll(egresssocket.Sockets(keys), 0o700))
 			require.NoError(t, egresssocket.WriteModels(keys, "zoe", tt.models))
 			if tt.listed {
@@ -201,9 +199,12 @@ func TestAccounts_SaysThatASignInMayBeNeeded_ACCT6(t *testing.T) {
 // refusedByGuard has the guard hold the account's login refused, as after it found ada could have changed it.
 func refusedByGuard(t *testing.T, s *service, g *LoginGuard, account string) {
 	t.Helper()
+	key := hostworkspace.ClaudeHarness + "/" + account
 	g.mu.Lock()
-	l := g.loginLocked(hostworkspace.ClaudeHarness + "/" + account)
+	// A new one, so that a check under way since the sign-in does not answer for it.
+	l := *g.loginLocked(key)
 	l.Refused, l.Bots = LoginReplaced, []string{"ada"}
+	g.kept.Logins[key] = &l
 	g.mu.Unlock()
 	require.NoError(t, s.opts.Accounts.Expire(hostworkspace.ClaudeHarness, account))
 }
@@ -303,6 +304,7 @@ func TestLoginValues_AreTheSameOnceTheDaemonStartedAgain(t *testing.T) {
 	require.NoError(t, err)
 	_, err = s.GiveMessage("ada", "m", "hello", nil, nil)
 	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, environmentOf(t, s).Code, "the engine said whose the login is")
 	e.put("another")
 	require.Equal(t, http.StatusServiceUnavailable, environmentOf(t, s).Code)
 	changes, err := s.LoginChanges(harness)

@@ -2,6 +2,7 @@ package cowork_test
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -229,4 +230,59 @@ func TestSheetAddList_KeepsAListAndTakesAFreeID(t *testing.T) {
 	got := sheet.AddList(nil)
 	require.Equal(t, "list2", got.Views[0].ID)
 	require.NoError(t, got.Check(nil))
+}
+
+func TestPageDefinitions_APageHasItsOwnBesideItsParents(t *testing.T) {
+	parent := &cowork.Sheet{Properties: []cowork.Definition{{ID: "a", Name: "Theirs", Kind: cowork.KindText}}}
+	own := &cowork.Sheet{
+		Properties: []cowork.Definition{{ID: "c", Name: "For children", Kind: cowork.KindText}},
+		Own: []cowork.Definition{
+			{ID: "a", Name: "Mine", Kind: cowork.KindNumber},
+			{ID: "b", Name: "Mine too", Kind: cowork.KindText},
+		},
+	}
+	got := cowork.PageDefinitions(parent, own)
+
+	assert.Equal(t, "Theirs", got["a"].Name)
+	assert.Equal(t, "Mine too", got["b"].Name)
+	assert.NotContains(t, got, cowork.PropertyID("c"), "the page has what it gives its children")
+	assert.NotContains(t, cowork.Definitions(own), cowork.PropertyID("b"), "a child has what the page keeps")
+}
+
+func TestSheet_Keep_OwnPropertiesStayUnlessSaid(t *testing.T) {
+	cur := &cowork.Sheet{Own: []cowork.Definition{{ID: "b", Name: "Mine", Kind: cowork.KindText}}}
+	var silent, emptied, again cowork.Sheet
+	require.NoError(t, json.Unmarshal([]byte(`{"properties":[],"views":[]}`), &silent))
+	require.NoError(t, json.Unmarshal([]byte(`{"properties":[],"views":[],"ownProperties":[]}`), &emptied))
+
+	assert.Len(t, silent.Keep(cur).Own, 1, "a write that says nothing of it keeps it")
+	assert.Empty(t, emptied.Keep(cur).Own)
+	out, err := json.Marshal(emptied)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(out, &again))
+	assert.NotNil(t, again.Own, "an empty list does not survive encoding: %s", out)
+}
+
+func TestSheet_Check_OwnPropertiesHoldTheCollectionsRules(t *testing.T) {
+	text := cowork.Definition{ID: "b", Name: "Mine", Kind: cowork.KindText}
+	many := make([]cowork.Definition, cowork.MaxProperties+1)
+	for i := range many {
+		many[i] = cowork.Definition{ID: cowork.PropertyID("p" + strconv.Itoa(i)), Name: "n", Kind: cowork.KindText}
+	}
+	for _, tc := range []struct {
+		name string
+		next []cowork.Definition
+		want error
+	}{
+		{"too many", many, cowork.ErrSheet},
+		{"twice", []cowork.Definition{text, text}, cowork.ErrSheet},
+		{"a built-in", []cowork.Definition{{ID: cowork.PropertyStatus, Name: "s", Kind: cowork.KindText}}, cowork.ErrSheet},
+		{"another kind", []cowork.Definition{{ID: "b", Name: "Mine", Kind: cowork.KindNumber}}, cowork.ErrKindChanged},
+		{"as it was", []cowork.Definition{text}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := cowork.Sheet{Own: tc.next}.Check(&cowork.Sheet{Own: []cowork.Definition{text}})
+			assert.ErrorIs(t, err, tc.want)
+		})
+	}
 }

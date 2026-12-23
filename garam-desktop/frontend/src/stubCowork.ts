@@ -226,6 +226,12 @@ function fakePages(space: {
           ...d,
           id: d.id || `prop-${i + 1}`,
         })) ?? null) as Sheet["properties"],
+        ...(sheet.ownProperties && {
+          ownProperties: sheet.ownProperties.map((d, i) => ({
+            ...d,
+            id: d.id || `own-${i + 1}`,
+          })) as Sheet["ownProperties"],
+        }),
       });
       return write(id, {});
     },

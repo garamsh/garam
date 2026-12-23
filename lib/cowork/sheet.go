@@ -89,7 +89,8 @@ func CheckTitle(s string) error {
 
 // Sheet is what a page says of its children: the properties they have
 // beside the built-in ones, how it shows them, and the body a new
-// child starts with.
+// child starts with. It also holds the properties of the page itself
+// that no parent gives it (ADR-0409).
 type Sheet struct {
 	Properties []Definition `json:"properties"`
 	Views      []View       `json:"views"`
@@ -97,6 +98,10 @@ type Sheet struct {
 	// Drawer marks the page a drawer (ADR-0388). A write that leaves it
 	// out says nothing of the mark: see [Sheet.Keep].
 	Drawer *bool `json:"drawer,omitempty"`
+	// Own are the properties this page alone has, which its children
+	// do not. A write that leaves them out keeps them and an empty list
+	// takes them away: see [Sheet.Keep].
+	Own []Definition `json:"ownProperties,omitzero"`
 }
 
 // NewSheet is the sheet of a page nobody has given one: no properties
@@ -143,11 +148,18 @@ func (s Sheet) AddList(cur *Sheet) Sheet {
 func (s Sheet) Marked() bool { return s.Drawer != nil && *s.Drawer }
 
 // Keep is s as written over cur: where s says nothing of the drawer
-// mark, cur's stays, so that a writer that does not know the field
-// cannot clear it. A nil cur is a page without a sheet.
+// mark or of the page's own properties, cur's stay, so that a writer
+// that does not know a field cannot clear it. A nil cur is a page
+// without a sheet.
 func (s Sheet) Keep(cur *Sheet) Sheet {
-	if s.Drawer == nil && cur != nil {
+	if cur == nil {
+		return s
+	}
+	if s.Drawer == nil {
 		s.Drawer = cur.Drawer
+	}
+	if s.Own == nil {
+		s.Own = cur.Own
 	}
 	return s
 }
@@ -189,6 +201,22 @@ func Definitions(s *Sheet) Defined {
 	return out
 }
 
+// PageDefinitions are what the values of a page are held to: what
+// [Definitions] answers for its parent's sheet, and the page's own
+// properties from own, its sheet. Where both define an ID the parent's
+// stands.
+func PageDefinitions(parent, own *Sheet) Defined {
+	out := Definitions(parent)
+	if own != nil {
+		for _, d := range own.Own {
+			if _, ok := out[d.ID]; !ok {
+				out[d.ID] = d
+			}
+		}
+	}
+	return out
+}
+
 // Defined are the properties a page has, by ID.
 type Defined map[PropertyID]Definition
 
@@ -196,26 +224,18 @@ type Defined map[PropertyID]Definition
 // or, where it replaces old, changes the kind of a property old
 // defines.
 func (s Sheet) Check(old *Sheet) error {
-	if len(s.Properties) > MaxProperties || len(s.Views) > MaxViews || len(s.Template) > MaxTemplateBytes || !text(s.Template) {
+	if len(s.Views) > MaxViews || len(s.Template) > MaxTemplateBytes || !text(s.Template) {
 		return ErrSheet
 	}
-	seen := map[PropertyID]bool{}
-	for _, d := range s.Properties {
-		if seen[d.ID] {
-			return ErrSheet
-		}
-		seen[d.ID] = true
-		if err := d.check(); err != nil {
-			return err
-		}
-	}
+	var was Sheet
 	if old != nil {
-		for _, was := range old.Properties {
-			i := slices.IndexFunc(s.Properties, func(d Definition) bool { return d.ID == was.ID })
-			if i >= 0 && s.Properties[i].Kind != was.Kind {
-				return ErrKindChanged
-			}
-		}
+		was = *old
+	}
+	if err := checkDefined(s.Properties, was.Properties); err != nil {
+		return err
+	}
+	if err := checkDefined(s.Own, was.Own); err != nil {
+		return err
 	}
 	defs := Definitions(&s)
 	views := map[string]bool{}
@@ -226,6 +246,31 @@ func (s Sheet) Check(old *Sheet) error {
 		views[v.ID] = true
 		if err := v.Check(defs); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// checkDefined refuses a list of definitions a sheet may not hold where
+// it replaces old.
+func checkDefined(next, old []Definition) error {
+	if len(next) > MaxProperties {
+		return ErrSheet
+	}
+	seen := map[PropertyID]bool{}
+	for _, d := range next {
+		if seen[d.ID] {
+			return ErrSheet
+		}
+		seen[d.ID] = true
+		if err := d.check(); err != nil {
+			return err
+		}
+	}
+	for _, was := range old {
+		i := slices.IndexFunc(next, func(d Definition) bool { return d.ID == was.ID })
+		if i >= 0 && next[i].Kind != was.Kind {
+			return ErrKindChanged
 		}
 	}
 	return nil

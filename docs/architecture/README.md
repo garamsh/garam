@@ -2998,3 +2998,7 @@ ADRs:
   — a declaration may carry the bot's `look`, the names of its colour and
   parts, which an errand keeps as it was picked and by which nothing is
   found or decided; adds to 0398 and 0401; accepted
+- [0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)
+  — a page's sealed sheet holds `ownProperties`, definitions of the page
+  alone which its children do not take, kept where the page goes and
+  through a version put back and a copy; adds to 0363; accepted

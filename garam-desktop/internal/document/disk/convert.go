@@ -126,8 +126,20 @@ func newSheet(d document.Drawer, old *cowork.Sheet) cowork.Sheet {
 	if len(d.Template) <= cowork.MaxTemplateBytes {
 		sheet.Template = d.Template
 	}
-	// A node's drawer says nothing of the page's drawer mark.
+	// A node's drawer says nothing of the page's drawer mark or of its
+	// own properties.
 	return sheet.Keep(old)
+}
+
+// ownAlone is the sheet of a page that stops being a drawer: what it
+// keeps to itself stays, and nil where that is nothing.
+func ownAlone(old *cowork.Sheet) *cowork.Sheet {
+	if old == nil || len(old.Own) == 0 {
+		return nil
+	}
+	sheet := cowork.NewSheet()
+	sheet.Own = old.Own
+	return &sheet
 }
 
 // same says whether two parts of a node are written the same.
@@ -139,8 +151,8 @@ func same(a, b any) bool {
 
 // valuesAfter is the values page p holds once node n, which was was, is
 // written: the page's own, with what n says differently. A page moved
-// under another parent has that parent's properties alone beside the
-// built-in ones, and one trashing keeps what it had.
+// under another parent has that parent's properties and its own beside
+// the built-in ones, and one trashing keeps what it had.
 func (s *Store) valuesAfter(p page.Page, was, n document.Node, moved, trashing bool) (map[cowork.PropertyID]json.RawMessage, error) {
 	out := maps.Clone(p.Properties)
 	if out == nil {
@@ -148,7 +160,7 @@ func (s *Store) valuesAfter(p page.Page, was, n document.Node, moved, trashing b
 	}
 	parent := s.sheetOf(p.Parent)
 	if moved {
-		builtin := cowork.Definitions(nil)
+		builtin := cowork.PageDefinitions(nil, p.Sheet)
 		maps.DeleteFunc(out, func(id cowork.PropertyID, _ json.RawMessage) bool {
 			_, ok := builtin[id]
 			return !ok

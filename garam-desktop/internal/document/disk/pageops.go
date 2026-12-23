@@ -277,7 +277,8 @@ func (s *Store) ChangePage(_ context.Context, editor, id string, e document.Cowo
 }
 
 // SetPageValues sets and clears values of a page over its latest
-// version, each checked against the properties its parent gives it.
+// version, each checked against the properties its parent gives it and
+// those it keeps to itself.
 func (s *Store) SetPageValues(_ context.Context, editor, id string, values map[string]json.RawMessage) (document.CoworkPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -288,7 +289,7 @@ func (s *Store) SetPageValues(_ context.Context, editor, id string, values map[s
 	if err != nil {
 		return document.CoworkPage{}, err
 	}
-	defs := cowork.Definitions(s.sheetOf(p.Parent))
+	defs := cowork.PageDefinitions(s.sheetOf(p.Parent), p.Sheet)
 	next := maps.Clone(p.Properties)
 	if next == nil {
 		next = map[cowork.PropertyID]json.RawMessage{}
@@ -334,23 +335,59 @@ func (s *Store) SetPageSheet(_ context.Context, editor, id string, sheet cowork.
 		return document.CoworkPage{}, err
 	}
 	sheet = sheet.AddList(p.Sheet)
-	sheet.Properties = slices.Clone(sheet.Properties)
-	for i, d := range sheet.Properties {
-		if d.ID == "" {
-			sheet.Properties[i].ID = cowork.PropertyID(cowork.NewID())
-		}
-		sheet.Properties[i].Options = slices.Clone(d.Options)
-		for j, o := range d.Options {
-			if o.ID == "" {
-				sheet.Properties[i].Options[j].ID = cowork.NewID()
-			}
-		}
-	}
+	sheet.Properties = identified(sheet.Properties)
+	sheet.Own = identified(sheet.Own)
 	if err := sheet.Check(p.Sheet); err != nil {
 		return document.CoworkPage{}, err
 	}
+	p.Properties = withoutRemoved(p.Properties, s.sheetOf(p.Parent), p.Sheet, &sheet)
 	p.Sheet = &sheet
 	return s.keepPage(editor, causeSheet, p)
+}
+
+// identified is defs with an ID on each property and option sent without
+// one.
+func identified(defs []cowork.Definition) []cowork.Definition {
+	out := slices.Clone(defs)
+	for i, d := range out {
+		if d.ID == "" {
+			out[i].ID = cowork.PropertyID(cowork.NewID())
+		}
+		out[i].Options = slices.Clone(d.Options)
+		for j, o := range d.Options {
+			if o.ID == "" {
+				out[i].Options[j].ID = cowork.NewID()
+			}
+		}
+	}
+	return out
+}
+
+// withoutRemoved is the values of a page whose sheet was old and is next,
+// without those of the properties of its own that next no longer defines
+// or no longer holds.
+func withoutRemoved(values map[cowork.PropertyID]json.RawMessage, parent, old, next *cowork.Sheet) map[cowork.PropertyID]json.RawMessage {
+	if old == nil || len(old.Own) == 0 {
+		return values
+	}
+	given, has := cowork.Definitions(parent), cowork.PageDefinitions(parent, next)
+	out := maps.Clone(values)
+	for _, d := range old.Own {
+		if _, ok := given[d.ID]; ok {
+			continue
+		}
+		v, ok := out[d.ID]
+		if !ok {
+			continue
+		}
+		if def, kept := has[d.ID]; kept {
+			if _, ok := def.Parse(v); ok {
+				continue
+			}
+		}
+		delete(out, d.ID)
+	}
+	return out
 }
 
 // MovePage puts a page under parent, the top where empty, after the

@@ -428,6 +428,20 @@ describe("the page's properties", () => {
     expect(a.addProp).toHaveBeenCalledWith("Budget", expect.anything());
   });
 
+  it("lists the page's own after the parent's, and the parent's where both have an ID", () => {
+    view({
+      sheet,
+      at: {
+        own: [
+          { id: "budget", name: "Budget", kind: "text" },
+          { id: "due", name: "My due", kind: "date" },
+        ],
+        values: { budget: "none", due: { start: "2026-12-24" } },
+      },
+    });
+    expect(names()).toEqual(["Due", "Budget"]);
+  });
+
   it("offers a reader none to add", () => {
     view({ sheet, role: "view" });
     expect(screen.queryByRole("button", { name: /addProperty/ })).toBeNull();

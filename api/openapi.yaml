@@ -9385,8 +9385,9 @@ paths:
         over `version` and leaving the rest as they are; a value is
         replaced whole, and a write over a version that is not the
         latest is 409. Each names a
-        built-in property or one the page's parent defines and holds what
-        its kind holds (400 `cowork.property`). An editor's writes within a
+        built-in property, one the page's parent defines or one of the
+        page's own, and holds what its kind holds (400
+        `cowork.property`). An editor's writes within a
         minute make one version (ADR-0356, ADR-0363). Setting `assignee`
         gives the page as a task and follows `createCoworkTask` on who may
         be given it, and changing or removing the assignee withdraws
@@ -9442,7 +9443,9 @@ paths:
         select option that is gone, is no longer read. A sheet that does not
         hold is refused with 400 `cowork.sheet`, and a view that does not fit
         it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out
-        keeps the page's mark as it is. Marking a page under another, one of
+        keeps the page's mark as it is, and `ownProperties` left out keeps
+        the page's own definitions, which follow the same rules as its
+        children's (ADR-0409). Marking a page under another, one of
         another kind or the page of the bots' memory is refused with 400
         `cowork.drawer`; a page already marked is not (ADR-0388).
       parameters:
@@ -20326,11 +20329,22 @@ components:
     CoworkSheet:
       type: object
       required: [properties, views]
-      description: What a page says of its children (ADR-0356 decision 2).
+      description: >-
+        What a page says of its children (ADR-0356 decision 2), and the
+        properties it has of its own (ADR-0409).
       properties:
         properties:
           type: array
           maxItems: 30
+          items:
+            $ref: '#/components/schemas/CoworkPropertyDefinition'
+        ownProperties:
+          type: array
+          maxItems: 30
+          description: >-
+            The properties this page alone has, which its children do not.
+            A sheet written without the field keeps them; an empty list
+            takes them away (ADR-0409).
           items:
             $ref: '#/components/schemas/CoworkPropertyDefinition'
         views:

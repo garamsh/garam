@@ -411,7 +411,7 @@ func (s *Store) pageOf(n document.Node) (page.Page, error) {
 			p.Extra = drawerExtra(p.Extra, *n.Drawer)
 		}
 	case !existed || was.Type == document.NodeDrawer:
-		p.Sheet = nil
+		p.Sheet = ownAlone(p.Sheet)
 	}
 	if !existed || !same(n.Todo, was.Todo) {
 		p.Runs = nil

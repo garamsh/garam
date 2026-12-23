@@ -4086,7 +4086,7 @@ export interface paths {
         head?: never;
         /**
          * Set or clear some of a page's values. Requires `iam:document.write`.
-         * @description Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property or one the page's parent defines and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
+         * @description Sets each value the write names and clears each it names as null, over `version` and leaving the rest as they are; a value is replaced whole, and a write over a version that is not the latest is 409. Each names a built-in property, one the page's parent defines or one of the page's own, and holds what its kind holds (400 `cowork.property`). An editor's writes within a minute make one version (ADR-0356, ADR-0363). Setting `assignee` gives the page as a task and follows `createCoworkTask` on who may be given it, and changing or removing the assignee withdraws every open question of the task (ADR-0380). `next` is set by a party to the task or by whoever manages the page (403 `cowork.task_party`), and only in `review` (ADR-0377).
          */
         patch: operations["setCoworkPageProperties"];
         trace?: never;
@@ -4101,7 +4101,7 @@ export interface paths {
         get?: never;
         /**
          * Replace the sheet a page's children follow. Requires `iam:document.write`.
-         * @description Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is. Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
+         * @description Replaces the page's sheet whole, written over `version` (409 where it is not the latest): the properties its children have beside the built-in ones, its views and its template. A property keeps its ID and its kind, so a rename rewrites no child and a change of kind is refused with 400 `cowork.kind_changed`; a new property without an ID is given one. A child's value for a property that is gone, or for a select option that is gone, is no longer read. A sheet that does not hold is refused with 400 `cowork.sheet`, and a view that does not fit it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out keeps the page's mark as it is, and `ownProperties` left out keeps the page's own definitions, which follow the same rules as its children's (ADR-0409). Marking a page under another, one of another kind or the page of the bots' memory is refused with 400 `cowork.drawer`; a page already marked is not (ADR-0388).
          */
         put: operations["changeCoworkPageSheet"];
         post?: never;
@@ -9394,9 +9394,11 @@ export interface components {
             /** @description The properties the view does not show. */
             hidden?: string[];
         };
-        /** @description What a page says of its children (ADR-0356 decision 2). */
+        /** @description What a page says of its children (ADR-0356 decision 2), and the properties it has of its own (ADR-0409). */
         CoworkSheet: {
             properties: components["schemas"]["CoworkPropertyDefinition"][];
+            /** @description The properties this page alone has, which its children do not. A sheet written without the field keeps them; an empty list takes them away (ADR-0409). */
+            ownProperties?: components["schemas"]["CoworkPropertyDefinition"][];
             views: components["schemas"]["CoworkPageView"][];
             /** @description The body a new child starts with. */
             template?: string;

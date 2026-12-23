@@ -90,6 +90,9 @@ const show = (
 const rowOf = async (name: RegExp) =>
   screen.findByRole("button", { name }, { timeout: 3000 });
 
+// What is open beside the list: a row offers some of the same.
+const opened = () => within(screen.getByRole("region", { name: "Opened" }));
+
 test("lists the tasks under their stages, a personal one naming the personal space", async () => {
   show({
     inbox: async () => ({
@@ -210,7 +213,7 @@ test("opens the task's page in its space's Cowork", async () => {
   );
 
   fireEvent.click(await rowOf(/Pick a day/));
-  fireEvent.click(screen.getByRole("button", { name: "Open in Cowork" }));
+  fireEvent.click(opened().getByRole("button", { name: "Open in Cowork" }));
 
   expect(openCowork).toHaveBeenCalledWith("acme", "p");
 });
@@ -313,7 +316,7 @@ test("offers no way to end a task that may not be finished", async () => {
   });
 
   fireEvent.click(await rowOf(/Pick a day/));
-  await screen.findByRole("button", { name: "Open in Cowork" });
+  await opened().findByRole("button", { name: "Open in Cowork" });
   expect(screen.queryByRole("button", { name: "Mark done" })).toBeNull();
 });
 
@@ -346,7 +349,7 @@ test("a notice of a page is marked read as it opens", async () => {
   fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
 
   fireEvent.click(await rowOf(/Launch plan/));
-  fireEvent.click(screen.getByRole("button", { name: "Open in Cowork" }));
+  fireEvent.click(opened().getByRole("button", { name: "Open in Cowork" }));
 
   expect(readNotice).toHaveBeenCalledWith(true, "n1");
   expect(openCowork).toHaveBeenCalledWith("acme", "p");

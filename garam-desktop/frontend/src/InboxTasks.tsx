@@ -13,6 +13,7 @@ import { beginningOf, TaskReply } from "@garam/design/cowork/task/task-window";
 import { partyOf } from "@garam/design/inbox/party";
 import { TaskList } from "@garam/design/inbox/task-list";
 import { Button } from "@garam/design/ui/button";
+import { ExternalLinkIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { ownBot } from "./ownBot";
@@ -21,7 +22,7 @@ import { OWNER } from "./hub";
 import type { CoworkCore } from "./coworkCore";
 import { useFormat, useT } from "./i18n";
 import { HubAvatar } from "./HubAvatar";
-import { Avatar } from "./InboxRow";
+import { Avatar, PartyFace } from "./InboxRow";
 import { RowsLoading } from "./Loading";
 import { TaskErrand } from "./TaskErrand";
 import type { Word } from "./messages.en";
@@ -139,7 +140,11 @@ export function TaskRows({
   current,
   open,
   participants,
+  openCowork,
+  standingOf,
 }: {
+  openCowork?: (space: string, page: string) => void;
+  standingOf?: (org: string | undefined, who: string) => string | undefined;
   participants: readonly Participant[];
   // narrowed says the list is one organization's.
   tasks: Tasks & { narrowed?: boolean };
@@ -180,6 +185,11 @@ export function TaskRows({
       viewer={(task) => tasks.viewers.get(task.org)}
       spaceName={spaceName}
       botAvatar={(id, look) => <HubAvatar id={id} look={look} size={36} />}
+      face={(task, party, avatar) => (
+        <PartyFace status={standingOf?.(task.org, party.id)} bot={party.bot}>
+          {avatar}
+        </PartyFace>
+      )}
       when={(at) => {
         const said = new Date(at).toISOString();
         return (
@@ -189,6 +199,19 @@ export function TaskRows({
       state={(task) => errands.get(taskKey(task))}
       current={current}
       select={(task, byPointer) => open(taskKey(task), byPointer)}
+      actions={(task) =>
+        openCowork
+          ? [
+              {
+                key: "cowork",
+                label: t("inbox.openInCowork"),
+                icon: ExternalLinkIcon,
+                quick: true,
+                run: () => openCowork(task.org, task.page),
+              },
+            ]
+          : []
+      }
       tasks={list?.tasks.map(taskModel)}
       failed={!!tasks.open.failure}
       notes={
@@ -206,12 +229,14 @@ export function TaskRows({
       done={{
         open: tasks.doneOpen,
         toggle: () => tasks.setDoneOpen(!tasks.doneOpen),
-        show: tasks.narrowed
-          ? // Only every organization's done tasks are counted.
-            t("inbox.show")
-          : list?.counts.done
-            ? t("inbox.showDone", { n: list.counts.done })
-            : undefined,
+        show:
+          tasks.narrowed || list?.orgsUnread
+            ? // Only every organization's done tasks are counted, and not
+              // where one of them was not read.
+              t("inbox.show")
+            : list?.counts.done
+              ? t("inbox.showDone", { n: list.counts.done })
+              : undefined,
         tasks: done?.map(taskModel),
         failed: !!tasks.done.failure,
       }}

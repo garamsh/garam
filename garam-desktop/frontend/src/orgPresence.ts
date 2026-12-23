@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { Core } from "./place";
 import { answeredInTime } from "./tasks";
@@ -20,10 +20,16 @@ export function useOrgPresence(
   every: number,
 ): ReadonlyMap<string, Standing> {
   const [read, setRead] = useState<ReadonlyMap<string, Standing>>(new Map());
+  // What was read goes out of date whatever is asked next, so these
+  // timers outlast a change of the organizations asked about.
+  const expiry = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = expiry.current;
+    return () => timers.forEach(clearTimeout);
+  }, []);
   useEffect(() => {
     let current = true;
     const next = new Map<string, ReturnType<typeof setTimeout>>();
-    const expiry = new Map<string, ReturnType<typeof setTimeout>>();
     const forget = (org: string) =>
       setRead((was) => {
         const now = new Map(was);
@@ -39,8 +45,8 @@ export function useOrgPresence(
               list.map((one) => [one.who, one.status] as const),
             );
             setRead((was) => new Map(was).set(org, standing));
-            clearTimeout(expiry.get(org));
-            expiry.set(org, setTimeout(forget, HOLDS_MS, org));
+            clearTimeout(expiry.current.get(org));
+            expiry.current.set(org, setTimeout(forget, HOLDS_MS, org));
           },
           () => {},
         )
@@ -56,7 +62,6 @@ export function useOrgPresence(
     return () => {
       current = false;
       next.forEach(clearTimeout);
-      expiry.forEach(clearTimeout);
     };
   }, [core, orgs, every]);
   return read;

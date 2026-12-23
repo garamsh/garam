@@ -40,6 +40,17 @@ export interface Account {
      * it said nothing that still holds (ACCT-9). Since 0.31.0.
      */
     "usage"?: AccountUsage[] | null;
+
+    /**
+     * InUse is true of the one account the harness's Bots run on, but for a Bot whose own list has it not
+     * (ACCT-10). Since 0.34.0.
+     */
+    "inUse"?: boolean;
+
+    /**
+     * Bots are the ones whose next task runs on the account, or waits for it, sorted (ACCT-10). Since 0.34.0.
+     */
+    "bots"?: string[] | null;
 }
 
 /**

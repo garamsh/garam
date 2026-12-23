@@ -40,6 +40,11 @@ func since0310(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T
 	return sinceAccounts(31, "0.31.0", test)
 }
 
+// since0340 is since0100 for a test of release 0.34.0.
+func since0340(test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
+	return sinceAccounts(34, "0.34.0", test)
+}
+
 func sinceAccounts(minor int, release string, test func(t *testing.T, held []v1alpha1.Account)) func(*testing.T) {
 	return func(t *testing.T) {
 		var versions v1alpha1.Versions
@@ -163,6 +168,61 @@ func accountsSetOrder(t *testing.T, held []v1alpha1.Account) {
 	var after v1alpha1.List[v1alpha1.Account]
 	api(t, http.MethodGet, "/accounts/"+accountHarness, nil).unmarshal(t, &after)
 	assert.Equal(t, reversed, idsOf(after.Items), "a refused order changes none")
+}
+
+// inUseOf are the accounts of the list that are in use.
+func inUseOf(list []v1alpha1.Account) []string {
+	return idsOf(slices.DeleteFunc(slices.Clone(list), func(a v1alpha1.Account) bool { return !a.InUse }))
+}
+
+// accountsHaveOneInUse holds ACCT-10.
+func accountsHaveOneInUse(t *testing.T, held []v1alpha1.Account) {
+	before := inUseOf(held)
+	require.Len(t, before, 1)
+	use := "/accounts/" + accountHarness + "/in-use"
+	t.Cleanup(func() { putJSON(t, use, v1alpha1.AccountInUse{Account: before[0]}) })
+	for _, a := range held {
+		got := putJSON(t, use, v1alpha1.AccountInUse{Account: a.ID})
+		if a.State == v1alpha1.AccountMissing || a.State == "expired" || a.Kind != "subscription" {
+			assert.Equal(t, http.StatusBadRequest, got.status, a.ID)
+			continue
+		}
+		require.Equal(t, http.StatusOK, got.status, got.raw)
+		var list v1alpha1.List[v1alpha1.Account]
+		got.unmarshal(t, &list)
+		assert.Equal(t, []string{a.ID}, inUseOf(list.Items))
+		var bots []string
+		for _, one := range list.Items {
+			assert.True(t, slices.IsSorted(one.Bots))
+			bots = append(bots, one.Bots...)
+		}
+		assert.Len(t, slices.Compact(slices.Sorted(slices.Values(bots))), len(bots), "a Bot runs on one account")
+		before := inUseOf(list.Items)
+		assert.Equal(t, http.StatusNotFound, putJSON(t, use, v1alpha1.AccountInUse{Account: "no-such-account"}).status)
+		api(t, http.MethodGet, "/accounts/"+accountHarness, nil).unmarshal(t, &list)
+		assert.Equal(t, before, inUseOf(list.Items), "a refused choice changes none")
+	}
+	assert.Equal(t, http.StatusNotFound, putJSON(t, "/accounts/no-such-harness/in-use", v1alpha1.AccountInUse{Account: before[0]}).status)
+}
+
+// accountsSwitchWhereThePersonSays holds ACCT-11.
+func accountsSwitchWhereThePersonSays(t *testing.T, _ []v1alpha1.Account) {
+	const path = "/account-switching"
+	read := func() v1alpha1.AccountSwitching {
+		var s v1alpha1.AccountSwitching
+		got := api(t, http.MethodGet, path, nil)
+		require.Equal(t, http.StatusOK, got.status, got.raw)
+		got.unmarshal(t, &s)
+		return s
+	}
+	before := read()
+	t.Cleanup(func() { putJSON(t, path, before) })
+	for _, auto := range []bool{true, false} {
+		require.Equal(t, http.StatusOK, putJSON(t, path, v1alpha1.AccountSwitching{Auto: auto}).status)
+		assert.Equal(t, auto, read().Auto)
+	}
+	assert.Equal(t, http.StatusBadRequest, putJSON(t, path, map[string]any{}).status)
+	assert.False(t, read().Auto, "a refused body changes nothing")
 }
 
 // accountsRename holds ACCT-3.

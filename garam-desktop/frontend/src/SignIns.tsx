@@ -361,6 +361,17 @@ export function SignInStep({
   const one = signing[harness];
   if (one?.account !== account) return null;
   const { session, wrong, failed, unsent, renewing } = one;
+  const waits = !failed && session?.state === "waitingForCode";
+  const giveUp = (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="ml-auto"
+      onClick={() => cancel(harness)}
+    >
+      {t("aiAccounts.cancel")}
+    </Button>
+  );
   const send = (value: string) => {
     // The field forgets the code as it is sent, and has it back where
     // it did not arrive.
@@ -384,7 +395,7 @@ export function SignInStep({
         }
       }}
     >
-      {!failed && session?.state === "waitingForCode" && (
+      {waits && (
         <div className="flex flex-wrap items-center gap-2">
           {session.userCode && (
             <span className="font-mono text-sm font-semibold">
@@ -424,31 +435,27 @@ export function SignInStep({
               {t("aiAccounts.openAgain")}
             </Button>
           )}
+          {giveUp}
         </div>
       )}
-      <div className="flex items-center gap-2">
-        {(wrong || failed || unsent) && (
-          <p role="alert" className="text-sm text-destructive">
-            {t(
-              failed
-                ? session?.state === "expired"
-                  ? "claude.timedOut"
-                  : "aiAccounts.signInFailed"
-                : unsent
-                  ? "aiAccounts.codeNotSent"
-                  : "aiAccounts.wrongCode",
-            )}
-          </p>
-        )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="ml-auto"
-          onClick={() => cancel(harness)}
-        >
-          {t("aiAccounts.cancel")}
-        </Button>
-      </div>
+      {(!waits || wrong || unsent) && (
+        <div className="flex items-center gap-2">
+          {(wrong || failed || unsent) && (
+            <p role="alert" className="text-sm text-destructive">
+              {t(
+                failed
+                  ? session?.state === "expired"
+                    ? "claude.timedOut"
+                    : "aiAccounts.signInFailed"
+                  : unsent
+                    ? "aiAccounts.codeNotSent"
+                    : "aiAccounts.wrongCode",
+              )}
+            </p>
+          )}
+          {!waits && giveUp}
+        </div>
+      )}
     </div>
   );
 }

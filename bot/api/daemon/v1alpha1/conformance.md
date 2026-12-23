@@ -124,6 +124,8 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/accounts/lists-the-changes-of-the-logins` | ACCT-7: the oldest first, each of a known kind, `since` not after `at`, at most 500, a harness with none refused |
 | `server/accounts/lists-the-folders-records-stayed-in` | ACCT-8: whole paths, something said of each, a harness with none refused |
 | `server/accounts/sets-the-order-of-each-account-once` | ACCT-2: a taken order, one that leaves out, repeats or invents an account, and that a refusal changes none |
+| `server/accounts/has-one-account-in-use` | ACCT-10: one account at most is `inUse`, no Bot is named by two, one that is chosen alone is, and one that is none or needs a sign-in is refused and changes nothing |
+| `server/accounts/goes-on-with-another-account-only-where-the-person-says-so` | ACCT-11: what is set is answered, and a body that says nothing is refused |
 | `server/accounts/renames-an-account` | ACCT-3: a label, an empty one, a line break, one too long, an account that is none |
 | `server/accounts/refuses-to-remove-what-stays` | ACCT-4's refusals: `default`, an account that is none |
 | `server/accounts/refuses-a-session-of-an-account-it-cannot-sign-in` | ACCT-5's refusals on each login: an account the harness does not keep, one the place does not hold, a body that is no JSON, and that a refusal starts no session |

@@ -12,6 +12,7 @@ import (
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // reasonAuthExhausted is the reason of a Bot whose engine has no account it can use now: each one
@@ -55,11 +56,15 @@ func (s *service) accountChoiceLocked(bot *declaration.Bot) (accounts.Choice, er
 	if err != nil {
 		return accounts.Choice{}, err
 	}
+	reach, err := s.opts.Accounts.Reach(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts)
+	if err != nil {
+		return accounts.Choice{}, err
+	}
 	if s.heldBackLocked(bot, order) != "" {
 		return accounts.Choice{}, nil
 	}
 	if s.guard != nil {
-		for _, a := range order {
+		for _, a := range reach {
 			// It may be what changed the login, and waits for the answer there.
 			if s.guard.unsure(bot.Spec.Agent.Harness, a.ID, bot.Name) {
 				return accounts.Choice{ID: a.ID}, nil
@@ -349,18 +354,27 @@ func (s *service) markFailureLocked(f accountFailure) bool {
 	return true
 }
 
-// moveBotsLocked has each Bot of the harness that runs on an account that no longer can move to the
-// next account of its list, seeding its running workspaces from it, and writes its condition. s.mu is
-// held.
+// moveBotsLocked has each Bot of the harness move to the account it is to run on now, one with a task that
+// runs after it (ReportTask), and writes its condition. s.mu is held.
 func (s *service) moveBotsLocked(harness string) {
 	for _, o := range s.objects {
 		bot, ok := o.value.(*declaration.Bot)
 		if !ok || bot.Spec.Agent.Harness != harness {
 			continue
 		}
-		s.moveBotLocked(bot)
+		if !s.worksLocked(bot.Name) {
+			s.moveBotLocked(bot)
+		}
 		s.refreshLocked(o)
 	}
+}
+
+// worksLocked reports whether the Bot has a task in hand that runs, or may: one of a message whose host
+// has yet to ask for the login (LoginWaits) does not. s.mu is held.
+func (s *service) worksLocked(name string) bool {
+	a := s.activity[name]
+
+	return a.busy() && (s.guard == nil || s.ranOn[name].letRun || !bot.ValidTaskID(a.message()))
 }
 
 // moveBotLocked moves the Bot that uses an account to the one it is to run on now, where that is
@@ -447,7 +461,11 @@ func (s *service) Accounts(harness string) ([]v1alpha1.Account, error) {
 	if err != nil {
 		return nil, accountError(err)
 	}
-	waiting := s.waitingBots(harness)
+	use, err := store.InUse(harness)
+	if err != nil {
+		return nil, accountError(err)
+	}
+	waiting, bots := s.waitingBots(harness), s.botsByAccount(harness)
 	out := make([]v1alpha1.Account, 0, len(list))
 	for _, a := range list {
 		view := accountView(a)
@@ -455,10 +473,43 @@ func (s *service) Accounts(harness string) ([]v1alpha1.Account, error) {
 			view.State = v1alpha1.AccountMissing
 		}
 		view.SignIn, view.WaitingBots = s.signInOf(harness, a), waiting[a.ID]
+		view.InUse, view.Bots = a.ID == use, bots[a.ID]
 		out = append(out, view)
 	}
 
 	return out, nil
+}
+
+// botsByAccount are the Bots of the harness by the account each one's next task runs on, or waits for
+// (ACCT-10), sorted.
+func (s *service) botsByAccount(harness string) map[string][]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	on := map[string][]string{}
+	for _, o := range s.objects {
+		bot, ok := o.value.(*declaration.Bot)
+		if !ok || bot.Spec.Agent.Harness != harness || !s.usesLoginLocked(bot) {
+			continue
+		}
+		account := s.signInWaitLocked(bot)
+		if choice, err := s.accountChoiceLocked(bot); account == "" && err == nil {
+			account = choice.ID
+		}
+		if account == "" {
+			// It waits for a limit to end: its first account's, where the person looks for it.
+			order, err := s.opts.Accounts.Ordered(harness, bot.Spec.Agent.Accounts, taskModel(bot))
+			if err != nil || len(order) == 0 {
+				continue
+			}
+			account = order[0].ID
+		}
+		on[account] = append(on[account], bot.Name)
+	}
+	for _, bots := range on {
+		slices.Sort(bots)
+	}
+
+	return on
 }
 
 // SetAccountOrder sets the place's order of the harness's accounts (ACCT-2).
@@ -471,6 +522,58 @@ func (s *service) SetAccountOrder(harness string, ids []string) error {
 		return accountError(err)
 	}
 	s.afterAccountChange(harness)
+
+	return nil
+}
+
+// UseAccount has the harness's Bots run on the account (ACCT-10). The Bots that wait for a sign-in, or for
+// the engine to say whose a login is, go too: the person said where they are to go on.
+func (s *service) UseAccount(harness, id string) error {
+	store, err := s.accountsOf(harness)
+	if err != nil {
+		return err
+	}
+	list, err := store.List(harness)
+	if err != nil {
+		return accountError(err)
+	}
+	s.mu.Lock()
+	guard := s.guard
+	s.mu.Unlock()
+	var left []string
+	if guard != nil {
+		refused := guard.Refused(harness)
+		for _, a := range list {
+			if _, ok := refused[a.ID]; a.ID != id && (ok || guard.Doubted(harness, a.ID)) {
+				left = append(left, a.ID)
+			}
+		}
+	}
+	if err := store.Use(harness, id, left); err != nil {
+		return accountError(err)
+	}
+	s.log.Info("the person chose the account that Bots run on", "harness", harness, "account", id)
+	s.afterAccountChange(harness)
+
+	return nil
+}
+
+// AccountAuto reports whether a Bot goes on with another account at a usage limit (ACCT-11).
+func (s *service) AccountAuto() bool { return s.opts.Accounts != nil && s.opts.Accounts.Auto() }
+
+// SetAccountAuto sets AccountAuto.
+func (s *service) SetAccountAuto(on bool) error {
+	if s.opts.Accounts == nil {
+		return fmt.Errorf("%w: the place keeps no accounts", ErrNotFound)
+	}
+	if err := s.opts.Accounts.SetAuto(on); err != nil {
+		return err
+	}
+	for harness := range hostworkspace.Profiles {
+		if s.opts.Accounts.Keeps(harness) {
+			s.afterAccountChange(harness)
+		}
+	}
 
 	return nil
 }
@@ -507,6 +610,9 @@ func (s *service) RemoveAccount(harness, id string) error {
 	}
 	if err != nil {
 		return accountError(err)
+	}
+	if guard != nil {
+		s.settleInUse(harness, guard)
 	}
 	s.afterAccountChange(harness)
 

@@ -224,6 +224,11 @@ type Account struct {
 	// Usage is what the engine last said of the account's usage limits, each window once, and absent where
 	// it said nothing that still holds (ACCT-9). Since 0.31.0.
 	Usage []AccountUsage `json:"usage,omitempty"`
+	// InUse is true of the one account the harness's Bots run on, but for a Bot whose own list has it not
+	// (ACCT-10). Since 0.34.0.
+	InUse bool `json:"inUse,omitempty"`
+	// Bots are the ones whose next task runs on the account, or waits for it, sorted (ACCT-10). Since 0.34.0.
+	Bots []string `json:"bots,omitempty"`
 }
 
 // AccountUsage is one of an account's usage limits (ACCT-9). Since 0.31.0.
@@ -269,6 +274,17 @@ type LeftRecords struct {
 // AccountOrder is the body that sets the place's order of an engine's accounts (ACCT-2). Since 0.10.0.
 type AccountOrder struct {
 	Order []string `json:"order"`
+}
+
+// AccountInUse is the body that chooses the account the harness's Bots run on (ACCT-10). Since 0.34.0.
+type AccountInUse struct {
+	Account string `json:"account"`
+}
+
+// AccountSwitching says whether a Bot goes on with another account at a usage limit (ACCT-11). Since
+// 0.34.0.
+type AccountSwitching struct {
+	Auto bool `json:"auto"`
 }
 
 // AccountLabel is the body that renames an account (ACCT-3). Since 0.10.0.

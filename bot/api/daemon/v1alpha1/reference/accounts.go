@@ -20,7 +20,7 @@ const defaultAccount = "default"
 func seedAccounts() []v1alpha1.Account {
 	used, resets := 42.0, time.Date(2126, 12, 23, 9, 0, 0, 0, time.UTC)
 	return []v1alpha1.Account{
-		{ID: defaultAccount, Label: "Owner", Kind: "subscription", State: "ready", Usage: []v1alpha1.AccountUsage{
+		{ID: defaultAccount, Label: "Owner", Kind: "subscription", State: "ready", InUse: true, Usage: []v1alpha1.AccountUsage{
 			{Window: v1alpha1.UsageFiveHour, Percent: &used, ResetsAt: &resets, AsOf: resets.AddDate(-100, 0, 0)},
 		}},
 		{ID: "second", Label: "Second", Kind: "subscription", State: "expired", SignIn: v1alpha1.SignInNeeded},
@@ -104,6 +104,55 @@ func (s *Server) putAccountOrder(w http.ResponseWriter, r *http.Request) {
 	s.accounts = ordered
 	s.changed(v1alpha1.ChangeLogin, AccountHarness)
 	s.answerAccounts(w)
+}
+
+// putAccountInUse has one account be in use (ACCT-10).
+func (s *Server) putAccountInUse(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.accountsLocked(w, r) {
+		return
+	}
+	var body v1alpha1.AccountInUse
+	if err := decode(r, &body); err != nil {
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "the body names no account")
+		return
+	}
+	i := slices.IndexFunc(s.accounts, func(a v1alpha1.Account) bool { return a.ID == body.Account })
+	if i < 0 {
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "the place holds no such account")
+		return
+	}
+	if s.accounts[i].State == "expired" {
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "the account needs a sign-in first")
+		return
+	}
+	for j := range s.accounts {
+		s.accounts[j].InUse = i == j
+	}
+	s.changed(v1alpha1.ChangeLogin, AccountHarness)
+	s.answerAccounts(w)
+}
+
+func (s *Server) getAccountSwitching(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	answer(w, http.StatusOK, s.switching)
+}
+
+// putAccountSwitching sets whether a Bot goes on with another account at a limit (ACCT-11).
+func (s *Server) putAccountSwitching(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var body struct {
+		Auto *bool `json:"auto"`
+	}
+	if err := decode(r, &body); err != nil || body.Auto == nil {
+		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "the body says not whether")
+		return
+	}
+	s.switching.Auto = *body.Auto
+	answer(w, http.StatusOK, s.switching)
 }
 
 // putAccountLabel renames an account (ACCT-3).

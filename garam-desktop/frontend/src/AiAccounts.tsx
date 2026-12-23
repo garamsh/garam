@@ -331,7 +331,10 @@ function Engine({
       setMoving(false),
     );
   };
-  const switching = core.accountSwitching;
+  // An older place has no account in use, and follows the order.
+  const switching = accounts.some((account) => account.inUse)
+    ? core.accountSwitching
+    : undefined;
   return (
     <section
       aria-label={name}

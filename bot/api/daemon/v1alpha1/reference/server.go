@@ -87,6 +87,8 @@ type Server struct {
 	botSlots map[string]*login
 	// accounts are the accounts of AccountHarness, in the place's order (ACCT-1).
 	accounts []v1alpha1.Account
+	// switching is whether a Bot goes on with another account at a limit (ACCT-11).
+	switching v1alpha1.AccountSwitching
 	// messages holds each Bot's messages by identifier, nil where taken, which a restart keeps (MSG-6).
 	messages map[string]map[string]*v1alpha1.Message
 	// files holds the files each message of a Bot was given, in memory (MSG-10).
@@ -261,6 +263,8 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/accounts/{harness}/changes", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listLoginChanges)})
 	route(p+"/accounts/{harness}/records", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listLeftRecords)})
 	route(p+"/accounts/{harness}/order", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountOrder)})
+	route(p+"/accounts/{harness}/in-use", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountInUse)})
+	route(p+"/account-switching", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.getAccountSwitching), http.MethodPut: ownerOnly(owners, s.putAccountSwitching)})
 	route(p+"/accounts/{harness}/{id}", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountLabel), http.MethodDelete: ownerOnly(owners, s.deleteAccount)})
 	route(p+"/credentials/jwks", map[string]http.HandlerFunc{http.MethodGet: s.jwks})
 	route(p+"/state", map[string]http.HandlerFunc{http.MethodGet: func(w http.ResponseWriter, r *http.Request) { s.state(w, r, owners) }})

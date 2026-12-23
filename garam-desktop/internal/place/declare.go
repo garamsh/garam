@@ -120,6 +120,9 @@ type Described struct {
 	Settings Settings `json:"settings"`
 	Stopped  bool     `json:"stopped"`
 	Stopping bool     `json:"stopping"`
+	// Accounts are the engine accounts the Bot may use, by their ids,
+	// empty for every one the place holds.
+	Accounts []string `json:"accounts,omitempty"`
 	// ScreenHosts is the hosts the owner declared for the Bot's screen
 	// targets, each once, in the order the targets name them.
 	ScreenHosts []string `json:"-"`
@@ -158,6 +161,7 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 		Settings:    settings,
 		Stopped:     entry.Stopped,
 		Stopping:    entry.Stopping,
+		Accounts:    bot.Spec.Agent.Accounts,
 		ScreenHosts: screenHostsOf(bot),
 		object:      bot,
 	}, nil

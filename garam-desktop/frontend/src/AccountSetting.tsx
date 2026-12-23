@@ -1,0 +1,83 @@
+import { Button } from "@garam/design/ui/button";
+import { useEffect, useState } from "react";
+
+import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
+import { accountName, useAccounts } from "./accounts";
+import { useT } from "./i18n";
+import type { Bot, BotSettings, Core } from "./place";
+
+// The owner of the place's own Bot, the one the app may write.
+const OWN = "cluster";
+
+// The account a bot runs on, where its engine has several, and the way
+// back to the one in use for a bot kept to accounts of its own.
+export function AccountSetting({ core, bot }: { core: Core; bot: Bot }) {
+  const t = useT();
+  const { name } = bot;
+  const { engines, refresh } = useAccounts();
+  const [declared, setDeclared] = useState<BotSettings>();
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    // The model's row says why a bot could not be read.
+    core.readBot(name).then(setDeclared, () => {});
+  }, [core, name]);
+
+  const harness = declared?.settings.definition.harness ?? "";
+  const accounts = engines[harness]?.answer?.accounts ?? [];
+  const account = accounts.find((each) => each.bots?.includes(name));
+  const inUse = accounts.find((each) => each.inUse);
+  if (!declared || !account || !inUse || accounts.length < 2) return null;
+
+  const own = declared.accounts ?? [];
+  const kept = own.length > 0 && !own.includes(inUse.id);
+  const follow = core.accountSwitching?.follow;
+  const writable =
+    declared.owner === OWN && declared.origin !== Origin.OriginFile;
+  const save = async () => {
+    if (!follow) return;
+    setSaving(true);
+    setFailed(false);
+    try {
+      await follow(name);
+      setDeclared({ ...declared, accounts: [] });
+      refresh();
+    } catch (error) {
+      console.error(error);
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <dl className="flex min-w-0 flex-col">
+          <dt className="font-semibold">{t("aiAccounts.ofBot")}</dt>
+          <dd className="truncate">{accountName(account, t)}</dd>
+          {kept && (
+            <dd className="text-xs text-muted-foreground">
+              {t("aiAccounts.kept")}
+            </dd>
+          )}
+        </dl>
+        {kept && writable && follow && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={saving}
+            onClick={() => void save()}
+          >
+            {t(saving ? "aiAccounts.following" : "aiAccounts.follow")}
+          </Button>
+        )}
+      </div>
+      {failed && (
+        <p role="alert" className="text-xs text-danger">
+          {t("aiAccounts.changeFailed")}
+        </p>
+      )}
+    </div>
+  );
+}

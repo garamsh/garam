@@ -522,6 +522,7 @@ func TestFolderLogin_ABotOfARefusedLoginMovesToNoOther(t *testing.T) {
 	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
 	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
 	second := e.signIns[1].account
+	require.NoError(t, s.SetAccountAuto(true))
 	runsOn := func() string {
 		t.Helper()
 		account, err := s.EngineAccount("ada")
@@ -625,6 +626,7 @@ func TestFolderLogin_ABotWaitsForTheAnswerThoughTheRestOfAnotherAccountEnded(t *
 	now := time.Now()
 	var mu sync.Mutex
 	s.opts.Accounts = accounts.Open(func() time.Time { mu.Lock(); defer mu.Unlock(); return now }).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
+	require.NoError(t, s.SetAccountAuto(true))
 	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, now.Add(time.Hour)))
 	account, err := s.EngineAccount("ada")
 	require.NoError(t, err)
@@ -675,6 +677,7 @@ func TestFolderLogin_ABotIsNotGivenBackARestingAccountOnceTheEngineAnswered(t *t
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, g, e, second := twoAccounts(t)
+			require.NoError(t, s.SetAccountAuto(true))
 			e.set(func() { e.running = []string{"ada"} })
 			retry := failOn(t, s, "m1", saidLimit, func() {})
 			require.Eventually(t, func() bool { return retry() == bot.RetryRun }, 5*time.Second, time.Millisecond)
@@ -706,6 +709,7 @@ func TestFolderLogin_ATaskThatFailedOnTheOwnersLoginMovesTheBotForALimitAlone(t 
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, _, e, second := twoAccounts(t)
+			require.NoError(t, s.SetAccountAuto(true))
 			e.set(func() { e.asked = 0 })
 			retry := failOn(t, s, "m1", tt.said, func() {})
 			require.Eventually(t, func() bool { return retry() != bot.RetryAsked }, 5*time.Second, time.Millisecond)
@@ -891,6 +895,7 @@ func TestFolderLogin_ALimitOfOneModelMovesTheBotsOnItAloneAndHoldsTheirMessagesU
 	now := func() time.Time { return time.Unix(0, clock.Load()) }
 	s.opts.Now = now
 	s.opts.Accounts = accounts.Open(now).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
+	require.NoError(t, s.SetAccountAuto(true))
 	for name, model := range map[string]string{"kai": "claude-opus-5-6", "mina": "opus", "lee": "claude-sonnet-5-6"} {
 		putRuns(t, s, name, harness, model)
 	}

@@ -718,7 +718,7 @@ test("offers up and down where no switch exists, one order at a time", async () 
 
 test("offers no order while the switch is off", async () => {
   await show(
-    core([account(), second], {
+    core([account({ inUse: true }), second], {
       accountSwitching: { auto: async () => false, setAuto: vi.fn() },
     }),
   );

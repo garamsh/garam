@@ -91,6 +91,10 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/accounts/{harness}/changes", map[string]http.HandlerFunc{http.MethodGet: h.ownerOnly(owners, h.listLoginChanges)})
 	route(p+"/accounts/{harness}/records", map[string]http.HandlerFunc{http.MethodGet: h.ownerOnly(owners, h.listLeftRecords)})
 	route(p+"/accounts/{harness}/order", map[string]http.HandlerFunc{http.MethodPut: h.ownerOnly(owners, h.putAccountOrder)})
+	route(p+"/accounts/{harness}/in-use", map[string]http.HandlerFunc{http.MethodPut: h.ownerOnly(owners, h.putAccountInUse)})
+	route(p+"/account-switching", map[string]http.HandlerFunc{
+		http.MethodGet: h.ownerOnly(owners, h.getAccountSwitching), http.MethodPut: h.ownerOnly(owners, h.putAccountSwitching),
+	})
 	route(p+"/accounts/{harness}/{id}", map[string]http.HandlerFunc{
 		http.MethodPut: h.ownerOnly(owners, h.putAccountLabel), http.MethodDelete: h.ownerOnly(owners, h.deleteAccount),
 	})
@@ -665,6 +669,43 @@ func (h *handler) putAccountOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.listAccounts(w, r)
+}
+
+// putAccountInUse has the harness's Bots run on an account (ACCT-10).
+func (h *handler) putAccountInUse(w http.ResponseWriter, r *http.Request) {
+	var body v1alpha1.AccountInUse
+	if err := decode(r, &body); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if err := h.svc.UseAccount(r.PathValue("harness"), body.Account); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.listAccounts(w, r)
+}
+
+func (h *handler) getAccountSwitching(w http.ResponseWriter, _ *http.Request) {
+	answer(w, http.StatusOK, v1alpha1.AccountSwitching{Auto: h.svc.AccountAuto()})
+}
+
+// putAccountSwitching sets whether a Bot goes on with another account at a usage limit (ACCT-11).
+func (h *handler) putAccountSwitching(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Auto *bool `json:"auto"`
+	}
+	err := decode(r, &body)
+	if err == nil && body.Auto == nil {
+		err = fmt.Errorf("%w: auto is required", ErrInvalidRequest)
+	}
+	if err == nil {
+		err = h.svc.SetAccountAuto(*body.Auto)
+	}
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.getAccountSwitching(w, r)
 }
 
 // putAccountLabel renames an account (ACCT-3).

@@ -176,6 +176,12 @@ export interface Described {
     "settings": Settings;
     "stopped": boolean;
     "stopping": boolean;
+
+    /**
+     * Accounts are the engine accounts the Bot may use, by their ids,
+     * empty for every one the place holds.
+     */
+    "accounts"?: string[] | null;
 }
 
 /**

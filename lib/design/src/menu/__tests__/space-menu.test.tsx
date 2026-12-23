@@ -239,5 +239,7 @@ describe("SpaceMenu rows", () => {
     expect(
       screen.getByRole("link", { name: /menu\.inbox/ }),
     ).toHaveAccessibleName(/^menu\.inbox ?3 yours$/);
+    // A span with no role may not be named: the words are text.
+    expect(document.querySelector("span[aria-label]")).toBeNull();
   });
 });

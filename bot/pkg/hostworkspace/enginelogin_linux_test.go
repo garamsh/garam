@@ -138,6 +138,9 @@ func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
 			"a code it does not take": func(run daemon.LoginSignIn) {
 				assert.ErrorIs(t, run.Code("half-a-code"), daemon.ErrCodeRefused)
 			},
+			"a code the provider refuses": func(run daemon.LoginSignIn) {
+				assert.ErrorIs(t, run.Code("refused#"+signInState.FindStringSubmatch(run.URL())[1]), daemon.ErrCodeRefused)
+			},
 			"an end": func(run daemon.LoginSignIn) { run.End() },
 		} {
 			run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount, hooks)

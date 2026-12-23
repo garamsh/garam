@@ -141,6 +141,10 @@ func (p *provider) serve(w http.ResponseWriter, r *http.Request) {
 			form, _ := url.ParseQuery(string(body))
 			asked = map[string]any{"refresh_token": form.Get("refresh_token"), "grant_type": form.Get("grant_type")}
 		}
+		if asked["code"] == "refused" {
+			answer(http.StatusBadRequest, map[string]string{"error": "invalid_grant", "error_description": "Invalid 'code' in request."})
+			return
+		}
 		// Long enough that engines started together all have the old token in hand.
 		time.Sleep(300 * time.Millisecond)
 		p.mu.Lock()

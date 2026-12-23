@@ -415,8 +415,10 @@ func (e *Engines) SignIn(ctx context.Context, harness, account string, hooks dae
 // deviceCode is the code of a device sign-in, on a line of its own.
 var deviceCode = regexp.MustCompile(`^[A-Z0-9]{4}-[A-Z0-9]{4,6}$`)
 
-// codeAgain is what Claude Code says of a code it does not take, after which it waits for another.
-var codeAgain = regexp.MustCompile(`(?i)(doesn.t look like|invalid) [a-z ]*code`)
+// codeAgain is what Claude Code (2.1.354) says of a code it does not take: of one that is not whole,
+// after which it waits for another, and of one that is not of this sign-in or that its provider
+// refused, with which it ends.
+var codeAgain = regexp.MustCompile(`(?i)(doesn.t look like|invalid) [a-z ]*code|code wasn.t accepted`)
 
 // engineSignIn is one running sign-in of an engine. It keeps the address and the code of its output
 // alone.

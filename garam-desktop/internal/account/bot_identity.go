@@ -57,6 +57,9 @@ type PersonalBot struct {
 	// PC is the ID of the PC the record names, empty for a record of
 	// before, which the first PC that declares the name takes.
 	PC string
+	// DisplayName is what people read as the bot's name, empty for a
+	// record that has none and at a garam that keeps none.
+	DisplayName string
 }
 
 // PersonalBots answers this PC's personal bots at garam, oldest first
@@ -125,6 +128,9 @@ func personalBot(b platformsdk.PersonalBot) PersonalBot {
 	if b.Pc != nil {
 		bot.PC = *b.Pc
 	}
+	if b.DisplayName != nil {
+		bot.DisplayName = *b.DisplayName
+	}
 	return bot
 }
 
@@ -144,12 +150,13 @@ const personalPrefix = "grn:root/iam/bot/"
 // (ADR-0401).
 const displayNameMax = 100
 
-// displayName is typed as garam takes it for what people read as a
+// DisplayName is typed as garam takes it for what people read as a
 // bot's name: on one line, without what reorders the text around it, at
 // most displayNameMax characters and without white space around them.
-// It is nil where nothing is left. A garam refuses the whole declaration
-// of a name it does not take, so the name is made to fit here.
-func displayName(typed string) *string {
+// It is empty where nothing is left. A garam refuses the whole
+// declaration of a name it does not take, so the name is made to fit
+// here.
+func DisplayName(typed string) string {
 	kept := strings.Map(func(r rune) rune {
 		switch {
 		case unicode.IsSpace(r) && unicode.IsControl(r):
@@ -160,11 +167,7 @@ func displayName(typed string) *string {
 		return r
 	}, strings.ToValidUTF8(typed, ""))
 	runes := []rune(strings.TrimSpace(kept))
-	name := strings.TrimSpace(string(runes[:min(len(runes), displayNameMax)]))
-	if name == "" {
-		return nil
-	}
-	return &name
+	return strings.TrimSpace(string(runes[:min(len(runes), displayNameMax)]))
 }
 
 // DeclarePersonalBot has garam hold a personal bot of the name for the
@@ -184,7 +187,11 @@ func (p RegisteredBots) DeclarePersonalBot(ctx context.Context, name, typed stri
 	if err != nil {
 		return "", err
 	}
-	declared, err := api.DeclarePersonalBotWithResponse(ctx, platformsdk.PersonalBotDeclaration{Name: name, Pc: &p.PC, DisplayName: displayName(typed)})
+	declaration := platformsdk.PersonalBotDeclaration{Name: name, Pc: &p.PC}
+	if shown := DisplayName(typed); shown != "" {
+		declaration.DisplayName = &shown
+	}
+	declared, err := api.DeclarePersonalBotWithResponse(ctx, declaration)
 	if err != nil {
 		return "", errorx.Wrap(err, "declare the personal bot", errorx.KindUnavailable)
 	}

@@ -37,7 +37,7 @@ func NewPersonalBotService(bots localBots, names typedNames, registered register
 		removals = OpenPersonalRemovals("")
 	}
 	return &PersonalBotService{personal: personalBots{
-		bots: bots, typed: names, registered: registered, account: identity, log: slog.Default().With("component", "personal-bots"), removed: removals,
+		bots: bots, typed: names, sent: &sync.Map{}, registered: registered, account: identity, log: slog.Default().With("component", "personal-bots"), removed: removals,
 	}, removed: removals}
 }
 

@@ -1200,7 +1200,8 @@ signs.
   The desktop app makes it fit what garam takes: on one line, without
   control and text-reordering characters, at most 100 characters. It
   renames no bot, so a record's display name is what the bot was made
-  with. Where the hub's names are not read, nothing is declared, since a
+  with. A bind declares again a record of this PC that does not show
+  it, each name once while the app runs. Where the hub's names are not read, nothing is declared, since a
   declaration without the name removes the one garam holds.
 - **Decided, not built:** a personal bot's token for garam's own routes
   names the errand it is for (ADR-0398 decision 13).

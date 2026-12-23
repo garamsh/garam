@@ -7,9 +7,11 @@ import (
 	"errors"
 	"log/slog"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,8 +20,10 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
 )
 
@@ -110,7 +114,9 @@ type identity struct {
 	down     error
 	serial   int
 	exchange func() (account.BotToken, error)
-	// typed is the name each declaration carried for people to read.
+	// shown is the display name each record has, and typed the one each
+	// declaration carried.
+	shown map[string]string
 	typed map[string]string
 }
 
@@ -144,7 +150,7 @@ func (i *identity) PersonalBots(context.Context) ([]account.PersonalBot, error) 
 	}
 	var bots []account.PersonalBot
 	for _, name := range slices.Sorted(maps.Keys(i.held)) {
-		b := account.PersonalBot{Name: name, GRN: i.held[name], Off: i.off[i.held[name]], PC: "this-pc"}
+		b := account.PersonalBot{Name: name, GRN: i.held[name], Off: i.off[i.held[name]], PC: "this-pc", DisplayName: i.shown[name]}
 		if i.unnamed[name] {
 			b.PC = ""
 		}
@@ -193,7 +199,7 @@ func (i *identity) ExchangeForBot(context.Context, string, json.RawMessage, stri
 
 func personalOf(i *identity, bots ...place.Bot) personalBots {
 	regs := registrationList{regs: []registeredbot.Registration{{Bot: "ann-local"}}}
-	return personalBots{bots: localPlace(bots), typed: hubNames{}, registered: regs, account: i, log: slog.New(slog.DiscardHandler), removed: OpenPersonalRemovals("")}
+	return personalBots{bots: localPlace(bots), typed: hubNames{}, sent: &sync.Map{}, registered: regs, account: i, log: slog.New(slog.DiscardHandler), removed: OpenPersonalRemovals("")}
 }
 
 func TestPersonalBots_ReadsTheBotsNoRegistrationOrGaramAppliedMadeAndDeclaresNothing(t *testing.T) {
@@ -228,6 +234,64 @@ func TestPersonalBots_DeclareCarriesTheNameThePersonGaveEachBot(t *testing.T) {
 	require.NoError(t, p.Declare(t.Context()))
 
 	assert.Equal(t, map[string]string{"bot": "", "bot-2": "검토 봇"}, i.typed)
+}
+
+func TestPersonalBots_DeclareAgainARecordThatDoesNotShowTheTypedName(t *testing.T) {
+	i := &identity{
+		held:  map[string]string{"bot": "grn:root/iam/bot/bot", "bot-2": "grn:root/iam/bot/bot-2"},
+		shown: map[string]string{"bot-2": "검토 봇"},
+	}
+	p := personalOf(i, place.Bot{Name: "bot"}, place.Bot{Name: "bot-2"})
+	p.typed = hubNames{"bot": "  배포 봇 ", "bot-2": "검토 봇"}
+
+	require.NoError(t, p.Declare(t.Context()))
+
+	assert.Equal(t, []string{"bot"}, i.declared, "a record that shows the name is not sent again")
+
+	// The record still shows none, as at a garam that keeps no name.
+	require.NoError(t, p.Declare(t.Context()))
+	assert.Equal(t, []string{"bot"}, i.declared, "a name is sent once")
+}
+
+func TestPersonalBots_DeclareSendsAgainANameThatDidNotArrive(t *testing.T) {
+	i := &identity{held: map[string]string{"bot": "grn:root/iam/bot/bot"}, failOn: "bot"}
+	p := personalOf(i, place.Bot{Name: "bot"})
+	p.typed = hubNames{"bot": "검토 봇"}
+	require.Error(t, p.Declare(t.Context()))
+	i.failOn = ""
+
+	require.NoError(t, p.Declare(t.Context()))
+
+	assert.Equal(t, []string{"bot"}, i.declared)
+}
+
+// daemonBots is a daemon that takes every Bot.
+type daemonBots struct{ participant.Bots }
+
+func (daemonBots) Declare(context.Context, participant.Declaration) error { return nil }
+
+func TestCreateBot_DeclaresTheNewBotWithTheNameThePersonTyped(t *testing.T) {
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, db.Close()) })
+	hub := participant.NewService(participantsqlite.New(db), daemonBots{})
+	i := &identity{held: map[string]string{}}
+	personal := NewPersonalBotService(localPlace([]place.Bot{{Name: "bot"}}), hub, registrationList{}, i, nil)
+
+	made, err := NewParticipantService(hub, personal).CreateBot(t.Context(), participant.NewBot{Name: "검토 봇"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "bot", made.ID)
+	assert.Equal(t, map[string]string{"bot": "검토 봇"}, i.typed)
+}
+
+func TestRetry_GivesTheTypedNameToABotDeclaredBefore(t *testing.T) {
+	i := &identity{held: map[string]string{"bot": "grn:root/iam/bot/bot"}}
+	personal := NewPersonalBotService(localPlace([]place.Bot{{Name: "bot"}}), hubNames{"bot": "검토 봇"}, registrationList{}, i, nil)
+
+	personal.Retry(t.Context())
+
+	assert.Equal(t, map[string]string{"bot": "검토 봇"}, i.typed)
 }
 
 func TestPersonalBots_DeclareNothingWhereTheNamesAreNotRead(t *testing.T) {

@@ -3032,3 +3032,7 @@ ADRs:
   and deleting it removes its words, files and the engine's records
   while the bot, its memory and Cowork stay; adds to 0264 and 0274;
   accepted
+- [0416](./adr/0416-a-personal-bots-record-holds-the-engine-and-model-its-pc-says-it-runs-on-shown-to-its-owner-and-deciding-nothing.md)
+  — a declaration may carry `ai`, the engine and the model, which the
+  record answers its owner alone and by which nothing is decided; adds
+  to 0398 and 0403; accepted

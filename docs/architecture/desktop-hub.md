@@ -1274,6 +1274,12 @@ signs.
   no answer. A bind declares again a record that does not show it, as
   for the name. A page draws an errand's bot with the look garam answers
   there, and a bot of this PC anywhere else with the look kept here.
+- A declaration carries, as `ai`, the engine the bot runs on and the
+  model where one is set, which garam shows the owner and decides
+  nothing by
+  ([ADR-0416](./adr/0416-a-personal-bots-record-holds-the-engine-and-model-its-pc-says-it-runs-on-shown-to-its-owner-and-deciding-nothing.md)).
+  A bind declares again a record that does not show them, as for the
+  name.
 - **Decided, not built:** a personal bot's token for garam's own routes
   names the errand it is for (ADR-0398 decision 13).
 - Three switches stop a bot: its owner, this PC's session, and the one

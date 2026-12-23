@@ -148,7 +148,8 @@ func (p personalBots) held(ctx context.Context) (map[string]account.PersonalBot,
 // Declare has garam hold each personal bot it holds none for on this
 // PC, names this PC on a record that names none, unless garam is one
 // that reads no PC, and declares again a record that does not show the
-// name the person gave the bot or the look it is drawn with. What garam
+// name the person gave the bot, the look it is drawn with or what it
+// runs on. What garam
 // took last is not sent again, since a garam that keeps no name or no
 // look answers every record without one. One bot that cannot be declared
 // leaves the others declared; the error names each.
@@ -172,7 +173,7 @@ func (p personalBots) Declare(ctx context.Context) error {
 			continue
 		}
 		shown := looks.of(name)
-		changed := record.PC != "" && (record.DisplayName != account.DisplayName(shown.Typed) || record.Look != shown.Look)
+		changed := record.PC != "" && (record.DisplayName != account.DisplayName(shown.Typed) || record.Look != shown.Look || record.AI != shown.AI)
 		if record.PC != "" && (!changed || p.removed.tookLast(name, record.GRN, shown)) {
 			continue
 		}
@@ -218,11 +219,20 @@ func (p personalBots) shownByID(ctx context.Context) (shownBots, error) {
 	for _, one := range all {
 		shown[one.ID] = account.Shown{Typed: one.Name, Look: account.Look(participant.DrawnAs(one.ID, one.Look))}
 	}
+	local, err := p.bots.Bots(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range local {
+		one := shown.of(b.Name)
+		one.AI = account.PersonalAI{Engine: b.Harness, Model: b.Model}
+		shown[b.Name] = one
+	}
 	return shown, nil
 }
 
 // declare has garam hold the personal bot name, with the name the person
-// gave it and the look it is drawn with, and answers its GRN. Where the
+// gave it, the look it is drawn with and what it runs on, and answers its GRN. Where the
 // hub is not read, nothing is declared: a declaration without them
 // would remove those garam holds.
 func (p personalBots) declare(ctx context.Context, name string) (string, error) {

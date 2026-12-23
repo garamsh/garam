@@ -106,7 +106,7 @@ func main() {
 		log.Fatal(err)
 	}
 	garam := account.RegisteredBots{Client: signedIn, PC: pc}
-	personalBots := app.NewPersonalBotService(local, hub.Participants, hub.Registered, garam, hub.PersonalRemovals).WhenDeleted(hub.Errands.Removed)
+	personalBots := app.NewPersonalBotService(local, hub.Participants, hub.Registered, garam, hub.PersonalRemovals, hub.Errands.Removed)
 	// What a start missed is taken up now, and what a sign-in comes
 	// after, by the account service below.
 	go personalBots.Retry(context.Background())
@@ -203,7 +203,7 @@ func main() {
 					return wails.Dialog.SaveFile().SetFilename(name).PromptForSingleSelection()
 				})),
 			app.Bound(pages),
-			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn).WithErrands(hub.Errands, pc)),
+			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn, app.WithErrands(hub.Errands, pc))),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),
 			app.Bound(comments),

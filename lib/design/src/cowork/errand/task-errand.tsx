@@ -17,7 +17,7 @@ import type {
   ErrandPerson,
 } from "./model";
 import { ErrandQuestionCard } from "./question-card";
-import type { ErrandT } from "./words";
+import { type ErrandT, whyUnavailable } from "./words";
 import { ErrandWrote } from "./wrote";
 
 // A bot of the person's own as the app's server lists it.
@@ -28,6 +28,8 @@ export interface ErrandBot {
   pc?: string;
   status?: string;
   off?: boolean;
+  // Why it can do no task now, as the app says it to the person.
+  unable?: string;
   look?: AnsweredLook | null;
 }
 
@@ -53,6 +55,9 @@ export interface ErrandPort {
     draft: ErrandAnswerDraft,
   ) => Promise<unknown>;
   restart: (errand: string, run: number) => Promise<unknown>;
+  // The person's own words the bot asks to copy into the task, where
+  // this machine keeps them.
+  passage?: (bot: string) => Promise<string | undefined>;
 }
 
 // The move a bot made on an errand that is over: its note is the
@@ -169,9 +174,12 @@ export function TaskErrand({
       () => setUnread(true),
     );
   }, [listBots]);
+  // Why a bot's errand waits is told by its PC, so it is read again as
+  // the errand moves.
+  const at = errand && `${errand.id} ${errand.state}`;
   useEffect(() => {
     if (may) read();
-  }, [may, read]);
+  }, [may, read, at]);
 
   const act = async (call: () => Promise<unknown>) => {
     if (sending.current) return false;
@@ -227,7 +235,9 @@ export function TaskErrand({
         ? { why: "off" }
         : engine !== ERRAND_ENGINE
           ? { why: "engine", engine: ENGINES[engine] ?? engine }
-          : undefined,
+          : one.unable
+            ? { why: "pc", said: one.unable }
+            : undefined,
     };
   };
   const last = picked();
@@ -296,6 +306,17 @@ export function TaskErrand({
             mine={theirs}
             status={holder.status}
             answer={(draft) => void answer(draft)}
+            passage={
+              theirs &&
+              asked.kind === "copy" &&
+              port.passage && (
+                <Passage
+                  key={asked.id}
+                  bot={errand!.bot.id}
+                  read={port.passage}
+                />
+              )
+            }
             chat={chat && openChat ? () => openChat(chat) : undefined}
             busy={busy}
             face={(_, size, look) => face(holder.face ?? holder.id, size, look)}
@@ -347,6 +368,7 @@ export function TaskErrand({
             }}
             mine={theirs}
             status={holder.status}
+            why={theirs ? whyUnavailable(holder, t) : undefined}
             restart={
               theirs && errand.run !== undefined
                 ? () => void act(() => port.restart(errand.id, errand.run!))
@@ -365,6 +387,40 @@ export function TaskErrand({
         </p>
       )}
     </>
+  );
+}
+
+// The owner's own words the bot asks to copy, for the owner to see what
+// they are asked about. Nothing is drawn where they cannot be read: the
+// card says whose they are and how long.
+function Passage({
+  bot,
+  read,
+}: {
+  bot: string;
+  read: NonNullable<ErrandPort["passage"]>;
+}) {
+  const [text, setText] = useState<string>();
+  // Read once: the app may give another function at each render.
+  const reader = useRef(read);
+  useEffect(() => {
+    let gone = false;
+    reader.current(bot).then(
+      (words) => {
+        if (!gone) setText(words);
+      },
+      () => {},
+    );
+    return () => {
+      gone = true;
+    };
+  }, [bot]);
+  return (
+    text && (
+      <blockquote className="max-h-40 overflow-y-auto rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap">
+        {text}
+      </blockquote>
+    )
   );
 }
 

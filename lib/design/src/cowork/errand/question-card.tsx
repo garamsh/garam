@@ -32,6 +32,7 @@ export function ErrandQuestionCard({
   mine,
   status,
   answer,
+  passage,
   chat,
   busy,
   face,
@@ -42,6 +43,8 @@ export function ErrandQuestionCard({
   mine: boolean;
   status?: ErrandBotStatus;
   answer: (draft: ErrandAnswerDraft) => void;
+  // The owner's own words it would copy, where this machine keeps them.
+  passage?: ReactNode;
   // Opens the chat with the bot in the person's own space; absent on a
   // screen that cannot, which says to go on at the PC.
   chat?: () => void;
@@ -149,6 +152,7 @@ export function ErrandQuestionCard({
           {t("errand.copy.length", { count: question.length })}
         </p>
       )}
+      {!hidden && kind === "copy" && passage}
       {given ? (
         <p role="status" className="rounded-lg bg-muted px-3 py-2 font-medium">
           {given.press === "let"

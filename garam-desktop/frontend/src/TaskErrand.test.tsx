@@ -162,6 +162,77 @@ test("gives the task over its last move, and reads it again", async () => {
   });
 });
 
+const unable = (reason: string) => ({
+  errandBots: vi.fn(async () => [
+    { grn: "grn:loa", name: "loa", off: false, pc: "study", unable: reason },
+  ]),
+});
+
+test.each([
+  ["planNotPersonal", "Can’t do this on a company plan yet"],
+  ["engineManaged", "Can’t do this on a PC a company manages yet"],
+  ["engineNotConfined", "Its engine can’t do this yet"],
+  ["signInNeeded", "Sign in under AI accounts in Settings"],
+  ["engineUnanswered", "The account’s plan could not be confirmed"],
+  ["developerMode", "Can’t do this in developer mode"],
+  ["daemonOlder", "Update garam-bot on this PC"],
+  ["aLaterReason", "Can’t do this right now"],
+])("does not offer a bot its PC says %s of", async (reason, said) => {
+  const { calls } = show(task(), unable(reason));
+  await menu();
+  expect(rows().map((row) => row.textContent)).toEqual([`loa${said}`]);
+  fireEvent.click(rows()[0]);
+  expect(calls.assignErrand).not.toHaveBeenCalled();
+});
+
+test("says why a task given to such a bot waits", async () => {
+  const waiting = task({ errand: errand({ state: "waiting" }) });
+  show(waiting, unable("planNotPersonal"));
+  expect(
+    await screen.findByText("Can’t do this on a company plan yet"),
+  ).toBeTruthy();
+  expect(line("Given to loaCan’t do this on a company plan yet")).toBeTruthy();
+  cleanup();
+
+  // Another's bot of the same name says nothing of this PC's.
+  const calls = unable("planNotPersonal");
+  show(waiting, calls, undefined, "u-2");
+  await waitFor(() => expect(calls.errandBots).toHaveBeenCalled());
+  expect(screen.queryByText("Can’t do this on a company plan yet")).toBeNull();
+});
+
+test("shows the owner their own words a bot asks to copy", async () => {
+  const asking = (yours: boolean) =>
+    task({
+      errand: errand({
+        state: "asking",
+        question: {
+          id: "q1",
+          kind: "copy",
+          by: { id: "grn:loa", name: "loa" },
+          at: "2026-12-01T09:00:00Z",
+          yours,
+          skill: "report",
+          length: 120,
+        } as core.ErrandQuestion,
+      }),
+    });
+  const errandPassage = vi.fn(async () => "Weigh every figure.");
+  show(asking(true), { errandPassage });
+  expect(await screen.findByText("Weigh every figure.")).toBeTruthy();
+  expect(errandPassage).toHaveBeenCalledExactlyOnceWith("acme", "p", "grn:loa");
+  cleanup();
+
+  errandPassage.mockClear();
+  show(asking(false), { errandPassage }, undefined, "u-2");
+  expect(errandPassage).not.toHaveBeenCalled();
+  cleanup();
+
+  // A PC that keeps none, as another's of the owner, draws the card.
+  show(asking(true), { errandPassage: vi.fn(async () => undefined) });
+  expect(await screen.findByText("120 characters")).toBeTruthy();
+});
+
 test("says what the bot is at, and takes the task back", async () => {
   const { calls, changed } = show(task({ errand: errand() }));
   expect(line("loa is doing it for you")).toBeTruthy();

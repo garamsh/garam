@@ -70,11 +70,14 @@ type Errands interface {
 	Touch()
 }
 
+// CoworkTaskOption sets what NewCoworkTaskService is not given
+// positionally. It is no method: the page can call every one of those.
+type CoworkTaskOption func(*CoworkTaskService)
+
 // WithErrands has the bots of the PC pc say why they can do no errand,
 // and what waits for one taken at once.
-func (s *CoworkTaskService) WithErrands(errands Errands, pc string) *CoworkTaskService {
-	s.errands, s.pc = errands, pc
-	return s
+func WithErrands(errands Errands, pc string) CoworkTaskOption {
+	return func(s *CoworkTaskService) { s.errands, s.pc = errands, pc }
 }
 
 // waits has an errand that the page has just made wait taken now, where
@@ -87,8 +90,12 @@ func (s *CoworkTaskService) waits(err error) {
 
 // NewCoworkTaskService returns the service over both spaces' tasks. own
 // is nil on a PC that keeps no Cowork.
-func NewCoworkTaskService(own *document.TaskService, orgs OrgTasks) *CoworkTaskService {
-	return &CoworkTaskService{own: own, orgs: orgs}
+func NewCoworkTaskService(own *document.TaskService, orgs OrgTasks, opts ...CoworkTaskOption) *CoworkTaskService {
+	s := &CoworkTaskService{own: own, orgs: orgs}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // TaskInbox is the tasks that name the person, of every space, in the

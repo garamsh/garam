@@ -56,6 +56,13 @@ export interface TaskCalls {
   ) => Promise<document.Task>;
   releaseErrand: (space: string, page: string) => Promise<void>;
   errandBots: () => Promise<document.ErrandBot[]>;
+  // The person's own words a bot of this PC asks to copy into the task,
+  // which this PC alone keeps.
+  errandPassage: (
+    space: string,
+    page: string,
+    bot: string,
+  ) => Promise<string | undefined>;
   answerErrand: (
     errand: string,
     question: string,
@@ -137,6 +144,10 @@ export const taskCalls: TaskCalls = {
     CoworkTaskService.AssignErrand(space, page, draft),
   releaseErrand: (space, page) => CoworkTaskService.ReleaseErrand(space, page),
   errandBots: () => CoworkTaskService.ErrandBots().then((bots) => bots ?? []),
+  errandPassage: (space, page, bot) =>
+    CoworkTaskService.ErrandPassage(space, page, bot).then(
+      (kept) => kept?.text,
+    ),
   answerErrand: (errand, question, draft) =>
     CoworkTaskService.AnswerErrand(errand, question, draft),
   restartErrand: (errand, run) => CoworkTaskService.RestartErrand(errand, run),

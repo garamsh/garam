@@ -1,4 +1,4 @@
-import type { ErrandBotStatus, ErrandState } from "./model";
+import type { AssignBot, ErrandBotStatus, ErrandState } from "./model";
 
 // The words the parts of an errand say. The app gives them: each part
 // takes `t`, so it stands in an app with or without the Cowork screens.
@@ -63,3 +63,20 @@ export type ErrandT = (
   word: ErrandWord,
   vars?: Record<string, string | number>,
 ) => string;
+
+// Why a bot cannot be given a task, and why one it has waits.
+export const whyUnavailable = (
+  { unavailable }: AssignBot,
+  t: ErrandT,
+): string | undefined => {
+  switch (unavailable?.why) {
+    case "off":
+      return t("assign.off");
+    case "engine":
+      return t("assign.engine", { engine: unavailable.engine });
+    case "pc":
+      return unavailable.said;
+    default:
+      return undefined;
+  }
+};

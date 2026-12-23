@@ -17,8 +17,22 @@ import type { Participant } from "../bindings/github.com/garamsh/garam/garam-des
 import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import { ownBot } from "./ownBot";
+import type { Word } from "./messages.en";
 import { sentWhen } from "./sentWhen";
 import { answeredInTime, type TaskCalls, telling } from "./tasks";
+
+// Why a bot of this PC can do no task now, by the word its PC's daemon
+// has for it. A word this app does not know is told as no more.
+const UNABLE: Record<string, Word | undefined> = {
+  planNotPersonal: "assign.unable.plan",
+  engineManaged: "assign.unable.managed",
+  engineNotConfined: "assign.unable.engine",
+  signInNeeded: "assign.unable.signIn",
+  signInLost: "assign.unable.signIn",
+  engineUnanswered: "assign.unable.unanswered",
+  developerMode: "assign.unable.developer",
+  daemonOlder: "assign.unable.older",
+};
 
 // The shared errand of a task over this app's core and this PC's bots.
 export function TaskErrand({
@@ -65,10 +79,11 @@ export function TaskErrand({
           pc: one.pc,
           status: one.status,
           off: one.off,
+          unable: one.unable && t(UNABLE[one.unable] ?? "assign.unable.other"),
           look: one.look,
         })),
       ),
-    [calls],
+    [calls, t],
   );
   const port: ErrandPort = {
     bots,
@@ -86,6 +101,8 @@ export function TaskErrand({
     answer: (errand, question, draft) =>
       settle(calls.answerErrand(errand, question, draft)),
     restart: (errand, run) => settle(calls.restartErrand(errand, run)),
+    passage: (bot) =>
+      answeredInTime(calls.errandPassage(space, task.page, bot)),
   };
   const own = (name: string): OwnBot | undefined => {
     const one = ownBot(participants, name);

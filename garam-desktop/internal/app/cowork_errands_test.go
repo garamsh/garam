@@ -50,7 +50,7 @@ func (h *here) Passage(_ context.Context, org, page, bot string) (errand.Passage
 }
 
 func TestCoworkTaskService_ABotOfThisPCSaysWhyItCanDoNoErrand(t *testing.T) {
-	s := app.NewCoworkTaskService(ownTasks(t), orgErrands{}).WithErrands(&here{}, "here")
+	s := app.NewCoworkTaskService(ownTasks(t), orgErrands{}, app.WithErrands(&here{}, "here"))
 	bots, err := s.ErrandBots(t.Context())
 	require.NoError(t, err)
 	var said []string
@@ -70,7 +70,7 @@ func TestCoworkTaskService_ABotOfThisPCSaysWhyItCanDoNoErrand(t *testing.T) {
 func TestCoworkTaskService_WhatThePersonLetsWaitIsTakenAtOnce(t *testing.T) {
 	for _, refused := range []error{nil, errors.New("no")} {
 		at := &here{}
-		s := app.NewCoworkTaskService(ownTasks(t), orgErrands{err: refused}).WithErrands(at, "here")
+		s := app.NewCoworkTaskService(ownTasks(t), orgErrands{err: refused}, app.WithErrands(at, "here"))
 		_, first := s.AssignErrand(t.Context(), "acme", "p", document.TaskErrandDraft{})
 		_, second := s.AnswerErrand(t.Context(), "e1", "q1", document.ErrandAnswerDraft{})
 		_, third := s.RestartErrand(t.Context(), "e1", 1)

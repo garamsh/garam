@@ -24,6 +24,7 @@ export function ErrandLine({
   errand,
   mine,
   status,
+  why,
   restart,
   busy,
   face,
@@ -34,13 +35,18 @@ export function ErrandLine({
   mine: boolean;
   // The bot's status, where the reader knows it.
   status?: ErrandBotStatus;
+  // Why a waiting one does not start, where the reader's PC says it.
+  why?: string;
   // Given to the owner alone.
   restart?: () => void;
   busy?: boolean;
   face: ErrandFaceOf;
   t: ErrandT;
 }) {
-  const state = STATES.includes(errand.state) ? errand.state : "given";
+  const known = STATES.includes(errand.state) ? errand.state : "given";
+  const held = known === "waiting" ? why : undefined;
+  // One that is held does not start as its bot comes on.
+  const state = held ? "given" : known;
   const { name } = errand.bot;
   const [before, after] = t(`errand.${mine ? "state" : "others"}.${state}`, {
     name: HERE,
@@ -65,6 +71,7 @@ export function ErrandLine({
             {after}
           </>
         )}
+        {held && <span className="block text-xs">{held}</span>}
       </span>
       {state === "stopped" && mine && restart && (
         <Button

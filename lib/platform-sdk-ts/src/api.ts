@@ -3227,15 +3227,39 @@ export interface paths {
         };
         /**
          * List the caller's conversations. Requires `iam:chat.read`.
-         * @description Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation, not only the page. The conversations of other members are not listed, whatever their role (ADR-0274).
+         * @description Every chat the caller takes part in, the latest first, 50 to a page: each with a member or bot who wrote to the caller or was written to by them, and each group the caller is in, with its last message and how many the caller has not read. A group nobody has written in has no last message and comes last. `unread` counts every conversation the caller has not archived, not only the page. An archived conversation is listed all the same, with `archived` (ADR-0413). The conversations of other members are not listed, whatever their role (ADR-0274).
          */
         get: operations["listChats"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete the caller's chat with a bot. Requires `iam:chat.read`.
+         * @description Deletes for good every message between the caller and the bot `with`, the caller's read mark, name and archiving of the chat, and the name of its conversation, so the next message begins another (ADR-0413). The bot, its memory and Cowork are untouched. A turn of it not yet answered goes too and `replyBotChat` for it answers 404. What the bot's workspace holds of the conversation is removed by the bot's process, which `listBotChatForgets` of the machine API tells, when it next asks. All the rest is done or none of it is. A bot that is gone is deleted from alike. A `with` that is not the GRN of a bot, judged by its form alone, is refused 400; a bot that does not exist, and one the caller has no chat with, because there is none or it is another's, are answered 404.
+         */
+        delete: operations["deleteChat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/chat/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Name or archive one of the caller's chats. Requires `iam:chat.read`.
+         * @description The caller's own name for the chat with `with`, and whether it is archived; nobody else is shown either (ADR-0413). A field left out stays as it is, and an empty `name` takes the name away. A message the caller or the other one writes in an archived chat takes it out of the archive; a notice the server writes there does not. A caller with no chat with `with` is answered 404.
+         */
+        patch: operations["setChatSettings"];
         trace?: never;
     };
     "/v1/orgs/{org}/chat/messages": {
@@ -8999,6 +9023,19 @@ export interface components {
             group: boolean;
             last?: components["schemas"]["ChatMessage"];
             unread: number;
+            /** @description The caller's own name for the chat, absent where they gave none. */
+            name?: string;
+            /** @description Whether the caller archived the chat; absent means not. */
+            archived?: boolean;
+            /** @description The other one is a bot the organization no longer has; absent means not. Nothing can be said to it. */
+            gone?: boolean;
+            /** @description Of a `gone` bot, the name it had, absent where none was kept. */
+            withName?: string;
+        };
+        ChatSettings: {
+            /** @description Empty takes the name away. */
+            name?: string;
+            archived?: boolean;
         };
         /** @description How reading one of the caller's own organizations went. */
         OrgRead: {
@@ -9021,8 +9058,14 @@ export interface components {
             orgName: string;
             /** @description The GRN of the other member or bot, or of the group. */
             with: string;
-            /** @description Their name in that organization; absent where they have none to show. */
+            /** @description Their name in that organization, or of a `gone` bot the name it had; absent where there is none to show. */
             withName?: string;
+            /** @description The caller's own name for the chat, absent where they gave none. */
+            name?: string;
+            /** @description Whether the caller archived the chat; absent means not. */
+            archived?: boolean;
+            /** @description The other one is a bot the organization no longer has; absent means not. Nothing can be said to it. */
+            gone?: boolean;
             group: boolean;
             last?: components["schemas"]["ChatMessage"];
             unread: number;
@@ -17204,6 +17247,68 @@ export interface operations {
                     "application/json": components["schemas"]["ChatList"];
                 };
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteChat: {
+        parameters: {
+            query: {
+                /** @description The GRN of the other member or bot, or of the group. */
+                with: components["parameters"]["chatWith"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setChatSettings: {
+        parameters: {
+            query: {
+                /** @description The GRN of the other member or bot, or of the group. */
+                with: components["parameters"]["chatWith"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatSettings"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

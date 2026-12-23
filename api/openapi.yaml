@@ -7375,8 +7375,10 @@ paths:
         them, and each group the caller is in, with its last message and how
         many the caller has not read. A group nobody has written in has no last
         message and comes last. `unread` counts every
-        conversation, not only the page. The conversations of other members
-        are not listed, whatever their role (ADR-0274).
+        conversation the caller has not archived, not only the page. An
+        archived conversation is listed all the same, with `archived`
+        (ADR-0413). The conversations of other members are not listed,
+        whatever their role (ADR-0274).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/pageSize'
@@ -7388,6 +7390,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ChatList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteChat
+      tags: [chat]
+      summary: Delete the caller's chat with a bot. Requires `iam:chat.read`.
+      description: >-
+        Deletes for good every message between the caller and the bot
+        `with`, the caller's read mark, name and archiving of the chat,
+        and the name of its conversation, so the next message begins
+        another (ADR-0413). The bot, its memory and Cowork are untouched.
+        A turn of it not yet answered goes too and `replyBotChat` for it
+        answers 404. What the bot's workspace holds of the conversation is
+        removed by the bot's process, which `listBotChatForgets` of the
+        machine API tells, when it next asks. All the rest is done or none
+        of it is. A bot that is gone is deleted from alike. A `with` that
+        is not the GRN of a bot, judged by its form alone, is refused 400;
+        a bot that does not exist, and one the caller has no chat with,
+        because there is none or it is another's, are answered 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/chatWith'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/chat/settings:
+    patch:
+      operationId: setChatSettings
+      tags: [chat]
+      summary: Name or archive one of the caller's chats. Requires `iam:chat.read`.
+      description: >-
+        The caller's own name for the chat with `with`, and whether it is
+        archived; nobody else is shown either (ADR-0413). A field left out
+        stays as it is, and an empty `name` takes the name away. A message
+        the caller or the other one writes in an archived chat takes it out
+        of the archive; a notice the server writes there does not. A caller
+        with no chat with `with` is answered 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/chatWith'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatSettings'
+      responses:
+        '204':
+          description: Kept.
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -19819,6 +19888,31 @@ components:
         unread:
           type: integer
           minimum: 0
+        name:
+          type: string
+          description: The caller's own name for the chat, absent where they gave none.
+        archived:
+          type: boolean
+          description: Whether the caller archived the chat; absent means not.
+        gone:
+          type: boolean
+          description: >-
+            The other one is a bot the organization no longer has; absent
+            means not. Nothing can be said to it.
+        withName:
+          type: string
+          description: >-
+            Of a `gone` bot, the name it had, absent where none was kept.
+    ChatSettings:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 80
+          description: Empty takes the name away.
+        archived:
+          type: boolean
     OrgRead:
       type: object
       description: How reading one of the caller's own organizations went.
@@ -19865,7 +19959,20 @@ components:
           description: The GRN of the other member or bot, or of the group.
         withName:
           type: string
-          description: Their name in that organization; absent where they have none to show.
+          description: >-
+            Their name in that organization, or of a `gone` bot the name it
+            had; absent where there is none to show.
+        name:
+          type: string
+          description: The caller's own name for the chat, absent where they gave none.
+        archived:
+          type: boolean
+          description: Whether the caller archived the chat; absent means not.
+        gone:
+          type: boolean
+          description: >-
+            The other one is a bot the organization no longer has; absent
+            means not. Nothing can be said to it.
         group:
           type: boolean
         last:

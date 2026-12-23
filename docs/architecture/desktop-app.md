@@ -178,7 +178,10 @@ where a message is unread. The organizations' chats are read in one
 call, and each organization in turn where the platform has no list of
 them all; one that could not be read is named above the chat with a way
 to read it alone. An organization's chat with a person or a group is not
-listed, as the desktop opens none. A cluster bot's chat is marked read
+listed, as the desktop opens none. A chat is named, archived and
+deleted where it is kept
+([ADR-0413](./adr/0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)).
+A cluster bot's chat is marked read
 on the platform, up to its latest message. The mark is what a cluster
 bot last reported to its organization, and for this PC's bots what the
 place says of them; nothing is drawn where neither is known. The + on

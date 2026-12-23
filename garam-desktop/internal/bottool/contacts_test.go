@@ -203,12 +203,23 @@ func TestContacts_AnAnswerGoesToWhoWroteTheMail(t *testing.T) {
 		}
 	})
 
-	// The owner's words are no mail of the organization's, whoever they
-	// name on their first line.
-	d := &desk{inbox: []message.Mail{{Message: message.Message{ID: "m1", Sender: participant.OwnerID, Body: "kim:\nhi"}}}}
+	// Nothing carries an answer to mail that another brought, whoever it
+	// names on its first line.
+	for _, sender := range []string{participant.OwnerID, "org:other"} {
+		d := &desk{inbox: []message.Mail{{Message: message.Message{ID: "m1", Sender: sender, Body: "kim:\nhi"}}}}
+		_, do := overDesk(t, d)
+		for _, to := range []string{"grn:root/iam/user/kim", "grn:root/iam/user/owner", "org:acme", "org:other"} {
+			a := do(bottool.SendMail, `{"to":"`+to+`","text":"yes","replyTo":"m1"}`)
+			assert.True(t, a.Failed, "%s to %s", sender, to)
+			assert.Contains(t, a.Text, "did not come from your organization")
+		}
+		assert.Empty(t, d.drafts)
+	}
+	d := &desk{inbox: []message.Mail{brought("m1", "grn:root/iam/user/kim")}}
 	_, do := overDesk(t, d)
-	assert.True(t, do(bottool.SendMail, `{"to":"grn:root/iam/user/kim","text":"yes","replyTo":"m1"}`).Failed)
-	assert.Empty(t, d.drafts)
+	a := do(bottool.SendMail, `{"to":"org:acme","text":"yes","replyTo":"m1"}`)
+	assert.False(t, a.Failed, "whom the inbox says it is from: %s", a.Text)
+	assert.Len(t, d.drafts, 1)
 }
 
 func TestContacts_ARegisteredBotWritesToOneByGaram(t *testing.T) {

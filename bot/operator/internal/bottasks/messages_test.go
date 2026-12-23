@@ -21,6 +21,7 @@ import (
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/bot/operator/internal/bottasks"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
+	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
 const (
@@ -150,6 +151,32 @@ func TestService_KnowsWhoWroteMailItTook(t *testing.T) {
 	text, failed = said(t, restarted, keeper, hubtool.SendMail, answer)
 	assert.True(t, failed)
 	assert.Equal(t, hubtool.ErrNoWriter.Error(), text)
+}
+
+// TestService_KeepsNothingOfABotThatIsGone holds that a Bot made again is told nothing of what the one before
+// it was shown, and that what is kept goes with the Bot.
+func TestService_KeepsNothingOfABotThatIsGone(t *testing.T) {
+	at, held := &clock{now: time.Now()}, both()
+	s := serve(t, &post{}, held, &delegation{}, at)
+	again := toolproxy.Bot{Namespace: keeper.Namespace, Name: keeper.Name, UID: "u-9"}
+	for _, bot := range []toolproxy.Bot{keeper, other} {
+		text, failed := said(t, s, bot, hubtool.SendMail, `{"to":"grn:acme/iam/bot/third","text":"hi"}`)
+		require.False(t, failed, text)
+		text, failed = said(t, s, bot, hubtool.ListInbox, `{}`)
+		require.False(t, failed, text)
+	}
+	require.Equal(t, []string{keeperGRN, otherGRN}, s.Kept())
+
+	delete(held, other)
+	at.now = at.now.Add(time.Hour)
+	_, _ = said(t, s, keeper, hubtool.ListInbox, `{}`)
+	assert.Equal(t, []string{keeperGRN}, s.Kept())
+
+	held[again] = held[keeper]
+	delete(held, keeper)
+	text, failed := said(t, s, again, hubtool.ListContacts, `{}`)
+	require.False(t, failed, text)
+	assert.Empty(t, s.WriterOf(keeperGRN, "m1"))
 }
 
 // TestService_RefusesAMessageBeforeItIsSent holds what the tools refuse of themselves: nothing is asked of

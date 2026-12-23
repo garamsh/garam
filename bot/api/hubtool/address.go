@@ -58,9 +58,10 @@ func CheckAnswer(writer string, m Message) error {
 	if to == writer || !strings.HasPrefix(writer, "grn:") && strings.HasSuffix(to, "/"+writer) {
 		return nil
 	}
-	return fmt.Errorf("%s did not write mail %q, %s did, so nothing was sent: answer the one who wrote it, or leave replyTo out", m.To, m.ReplyTo, writer)
+	return fmt.Errorf("%s did not write mail %q, %s did, so nothing was sent: answer the one who wrote it, or leave replyTo out, "+
+		"to a person by "+SendChat, m.To, m.ReplyTo, writer)
 }
 
 // ErrNoWriter is an answer to mail whose writer is not known here.
 var ErrNoWriter = errors.New("it is not known here who wrote the mail replyTo names, so nothing was sent: " +
-	"take the id from " + ListInbox + ", or write without replyTo")
+	"take the id from " + ListInbox + ", or write without it: a bot by " + SendMail + ", a person by " + SendChat)

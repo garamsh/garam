@@ -82,15 +82,51 @@ type Service struct {
 	mu    sync.Mutex
 	given map[string][]time.Time
 	shown map[string]writers
+	// swept is when what is kept of bots that are gone was last dropped.
+	swept time.Time
 }
+
+// sweepEvery is how often what is kept of bots that are gone is looked for.
+const sweepEvery = time.Hour
 
 // maxWriters is how many mails' writers are kept for a bot, the last shown.
 const maxWriters = 1000
 
 // writers is who wrote each mail a bot was shown, by its id, and the ids in the order they were first shown.
 type writers struct {
+	bot toolproxy.Bot
 	of  map[string]string
 	ids []string
+}
+
+// called keeps that bot, whom garam names grn, is the one calling: a Bot made again under the name of one before
+// is told nothing that one was shown. Now and then it drops what is kept of the bots that are gone.
+func (s *Service) called(ctx context.Context, bot toolproxy.Bot, grn string) {
+	now := s.cfg.Now()
+	s.mu.Lock()
+	if s.shown[grn].bot != bot {
+		s.shown[grn] = writers{bot: bot}
+	}
+	var look map[string]toolproxy.Bot
+	if now.Sub(s.swept) >= sweepEvery {
+		s.swept = now
+		look = make(map[string]toolproxy.Bot, len(s.shown))
+		for of, kept := range s.shown {
+			look[of] = kept.bot
+		}
+	}
+	s.mu.Unlock()
+	for of, kept := range look {
+		if _, ok, err := s.cfg.Bots.Bot(ctx, kept); ok || err != nil {
+			continue
+		}
+		s.mu.Lock()
+		if s.shown[of].bot == kept {
+			delete(s.shown, of)
+			delete(s.given, of)
+		}
+		s.mu.Unlock()
+	}
 }
 
 // wrote keeps who wrote each mail of listed, which bot was shown.

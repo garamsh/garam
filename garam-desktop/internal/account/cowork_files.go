@@ -33,8 +33,15 @@ func (c *Client) OrgFiles(org string) *OrgFiles { return &OrgFiles{client: c, or
 func fileRefusal(resp *http.Response, body []byte) error {
 	err := refusal(resp, body)
 	var said refused
-	if !errors.As(err, &said) || said.code == "" {
+	if !errors.As(err, &said) {
 		return err
+	}
+	// A server full of parts asks for one later with no reason of its own.
+	if said.code == "" {
+		if resp.Header.Get("Retry-After") == "" {
+			return err
+		}
+		said.code = "cowork.pieces_held"
 	}
 	var e platformsdk.Error
 	params := map[string]string{}
@@ -51,6 +58,9 @@ func fileRefusal(resp *http.Response, body []byte) error {
 		}
 		if e.ReturnsAt != nil {
 			params["returnsAt"] = strconv.FormatInt(e.ReturnsAt.UnixMilli(), 10)
+		}
+		if seconds, err := strconv.ParseInt(resp.Header.Get("Retry-After"), 10, 64); err == nil && seconds > 0 {
+			params["retryAfter"] = strconv.FormatInt(seconds*1000, 10)
 		}
 	}
 	return errorx.WrapWithCode(said, said.code, said.detail, params)

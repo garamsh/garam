@@ -33,7 +33,7 @@ func (p *Provider) readyFolders(spec v1alpha1.Spec, l layout) (func(), error) {
 	if err != nil {
 		return release, err
 	}
-	if a := profileOf(spec).Account; a != nil {
+	if a := p.accountOf(harnessOf(spec)); a != nil {
 		if err := a.writeSettings(l.settings); err != nil {
 			return release, err
 		}
@@ -514,7 +514,7 @@ func (p *Provider) runEngineOn(ctx context.Context, c EngineCommand, dir string,
 // settings below scratch.
 func (p *Provider) engineSandbox(c EngineCommand, dir, scratch string, signIn bool) (sandboxSpec, error) {
 	profile := Profiles[c.Harness]
-	account := *profile.Account
+	account := *p.accountOf(c.Harness)
 	target := filepath.Join(homePath, profile.Login)
 	settings, egress := filepath.Join(scratch, "settings"), filepath.Join(scratch, "e")
 	if err := errors.Join(account.writeSettings(settings), os.Mkdir(egress, 0o700)); err != nil {
@@ -555,6 +555,9 @@ func (p *Provider) engineSandbox(c EngineCommand, dir, scratch string, signIn bo
 		s.binds = append(s.binds, "--symlink", filepath.Join(loginMount, account.Folder, account.File), filepath.Join(target, account.File))
 	}
 	s.env = []map[string]string{p.cfg.Env, c.Env, account.environment()}
+	if c.Harness == ClaudeHarness {
+		s.env = append(s.env, p.claudeStatisticsOff())
+	}
 	program := []string{c.Harness}
 	if e := p.engine(spec); e != nil && len(e.Command) > 0 {
 		program = e.Command

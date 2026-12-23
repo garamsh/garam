@@ -138,6 +138,17 @@ func (p EnginePlace) LeaveLock(t *testing.T, dated time.Time) {
 	require.NoError(t, os.Chtimes(lock, dated, dated))
 }
 
+// Reports is how often an engine sent statistics.
+func (p EnginePlace) Reports() int {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+
+	return p.own.reports
+}
+
+// SetPerson has the place follow what the person whose home this is chose about the engines' statistics.
+func (p EnginePlace) SetPerson(home string) { p.cfg.PersonHome = home }
+
 // ModelCalls is how often a model was called.
 func (p EnginePlace) ModelCalls() int {
 	p.own.mu.Lock()

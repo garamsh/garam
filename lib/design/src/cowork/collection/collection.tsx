@@ -20,6 +20,7 @@ import { useEnv } from "../env/env";
 import { sendToDrawer, useDrawerUploads } from "../files/drawer-uploads";
 import { SendingLine } from "../files/sending-line";
 import { uploadsOf } from "../files/upload";
+import { useKeeps } from "../files/use-keeps";
 import type { Page, Value, ViewSort, ViewType } from "../port/model";
 import type { CollectionActions, Drag } from "./actions";
 import { BoardView } from "./board-view";
@@ -66,6 +67,7 @@ export function Collection({
 
   const drawer = !!page.drawer;
   const sendings = useDrawerUploads(drawer ? page.id : null, actions.kept);
+  const keeps = useKeeps(port);
   const picker = useRef<HTMLInputElement>(null);
   const shown = drawer ? items : listed(items, page.blocks);
 
@@ -217,7 +219,7 @@ export function Collection({
       {drawer && !readOnly && (
         <div className="mt-1 flex flex-wrap items-center gap-1">
           <NewRow onClick={() => create()} className="w-auto" />
-          {port && (
+          {port && keeps && (
             <>
               <input
                 ref={picker}

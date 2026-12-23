@@ -135,7 +135,7 @@ test("keeps the upper menu and the screen shown where another organization is ch
   // The screen is Acme's still, so Globex's Cowork row is not marked.
   const main = within(screen.getByRole("main"));
   expect(main.getByRole("navigation", { name: "Acme" })).toBeDefined();
-  expect(main.getByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
+  expect(main.getByRole("heading", { level: 1, name: "Cowork" })).toBeDefined();
   expect(row("Cowork").getAttribute("aria-current")).toBeNull();
 });
 

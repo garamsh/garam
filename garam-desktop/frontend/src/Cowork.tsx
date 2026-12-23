@@ -877,7 +877,9 @@ function SpaceCowork({
           </div>
         ) : (
           <div className="flex flex-col gap-6 px-9 py-8">
-            <h1 className="min-w-0 truncate screen-title">{title}</h1>
+            <h1 className="min-w-0 truncate screen-title">
+              {space === "" ? title : t("menu.cowork")}
+            </h1>
             {mySchedule.data && myTodos.data && (
               <AgendaCards
                 agenda={{ schedule: mySchedule.data, todos: myTodos.data }}

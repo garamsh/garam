@@ -361,7 +361,10 @@ export function TaskPane({
   participants,
   newBot,
   openChat,
+  viewer,
 }: {
+  // Who the person is in the task's space; absent until that is read.
+  viewer?: string;
   core: CoworkCore & { tasks: TaskCalls };
   task: document.Task;
   participants: readonly Participant[];
@@ -523,7 +526,7 @@ export function TaskPane({
             calls={core.tasks}
             task={task}
             participants={participants}
-            viewer={env.viewer}
+            viewer={viewer}
             newBot={newBot}
             changed={changed}
             buttonAt={errandAt}

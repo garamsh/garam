@@ -201,7 +201,11 @@ export function TaskErrand({
 
   // Another's bot may have the id of one of this machine's, so a name is
   // looked up only for a bot of the person looking.
-  const theirs = !!viewer && errand?.owner.id === viewer;
+  // Until the person is known, the server's word on the question and on
+  // who may give the task says whose it is.
+  const theirs = viewer
+    ? errand?.owner.id === viewer
+    : !!errand?.question?.yours || may;
   const writerIsMine = !!viewer && written?.for.id === viewer;
   const here = (name: string, mine: boolean) =>
     mine ? own?.(name) : undefined;

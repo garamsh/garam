@@ -1232,6 +1232,7 @@ function InboxOf({
             key={taskKey(task)}
             core={{ ...cowork, tasks: calls }}
             task={task}
+            viewer={tasks.viewers.get(task.org ?? "")}
             account={account}
             openCowork={openCowork}
             openLink={openLink}

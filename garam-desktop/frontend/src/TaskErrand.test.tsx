@@ -283,6 +283,36 @@ test("says whose bot it is to who is not its owner", () => {
   expect(line("Sam’s loa is doing it")).toBeTruthy();
 });
 
+// Errands off, or refused to the caller, are not "not the assignee": only
+// who the person is says whose the errand is.
+test.each([
+  ["working", "Sam’s loa is doing it"],
+  ["asking", "The owner has been asked"],
+])("shows an errand that is %s as its owner's to another", (state, said) => {
+  const of =
+    state === "asking"
+      ? asking({ kind: "read", yours: false, buttons: null })
+      : errand({ state });
+  show(task({ mayErrand: "off", errand: of }), {}, undefined, "u-2");
+  expect(state === "asking" ? screen.getByText(said) : line(said)).toBeTruthy();
+});
+
+test.each([
+  ["their question", "asking"],
+  ["their task", "working"],
+])("takes it as the person's own by %s until they are known", (_, state) => {
+  show(
+    task({
+      errand: state === "asking" ? asking({ yours: true }) : errand({ state }),
+    }),
+    {},
+    undefined,
+    "",
+  );
+  expect(document.body.textContent).not.toContain("Sam’s");
+  expect(screen.queryByText("The owner has been asked")).toBeNull();
+});
+
 test("says so where the task could not be taken back", async () => {
   show(task({ errand: errand() }), {
     releaseErrand: vi.fn(async () => {

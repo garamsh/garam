@@ -149,11 +149,15 @@ test("orders as an organization the person may order for", async () => {
     screen.getByRole("radio", { name: "You" }).getAttribute("aria-checked"),
   ).toBe("true");
   await user.click(screen.getByRole("radio", { name: "Acme (organization)" }));
-  expect(
-    screen
-      .getByRole("radio", { name: "Acme (organization)" })
-      .getAttribute("aria-checked"),
-  ).toBe("true");
+  // A click that lands before the form is subscribed to what it holds is
+  // drawn only once it is.
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("radio", { name: "Acme (organization)" })
+        .getAttribute("aria-checked"),
+    ).toBe("true"),
+  );
   await user.click(screen.getByRole("button", { name: "Send order" }));
 
   await waitFor(() =>

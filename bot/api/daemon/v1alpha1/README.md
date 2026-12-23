@@ -516,7 +516,7 @@ An account is one login an engine runs on: a subscription the owner signed in, o
   | `leftBehind` | boolean | `true` where an earlier daemon made the account's folder again after it was set aside |
   | `engineNotes` | boolean | `true` where the engine's own notes are there, which it kept for all Bots together |
   | `notCopied` | array of string | The Bots whose records there could not be copied to them, which the daemon tries again at its next start |
-- **ACCT-9.** Since 0.31.0. `usage` of an account is what its engine last said of the account's usage limits while a Bot's task ran on it. The daemon MUST answer no value the engine did not say, and MUST NOT read a login or ask the provider for one, so an account no task ran on has none. The entries are at most one for each of the two windows below, `fiveHour` first, and the daemon keeps nothing said of any other:
+- **ACCT-9.** Since 0.31.0. `usage` of an account is what its engine last said of the account's usage limits: Claude Code while a Bot's task ran on it, so an account no task ran on has none, and Codex where the daemon asks it whose the login is. The daemon MUST answer no value the engine did not say, and MUST NOT read a login or ask the provider for one. The entries are at most one for each of the two windows below, `fiveHour` first, and the daemon keeps nothing said of any other:
 
   | Member | Type | What |
   |---|---|---|

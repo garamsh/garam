@@ -115,7 +115,7 @@ A Bot reaches the tools the owner's app serves it, the hub's among them, with or
 
 ## Engine logins
 
-No Bot is shown your own engine folder (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), and none runs on a login you made with an engine's own command ([ADR 0109](../architecture/adr/0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md)). You sign in once for each engine account on this PC, in the desktop's settings, and every Bot of the account runs on that login. Your own daemon keeps it in `~/.local/state/garam-bot/logins/`; the engine writes it and garam reads none of it. Do not copy a login in or out of there: the provider takes each renewal once, so of two copies one is signed out.
+No Bot is shown your own engine folder (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), and none runs on a login you made with an engine's own command ([ADR 0109](../architecture/adr/0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md)). You sign in once for each engine account on this PC, in the desktop's settings, and every Bot of the account runs on that login. Your own daemon keeps it in `~/.local/state/garam-bot/logins/`; the engine writes it and garam reads none of it. Do not copy a login in or out of there: the provider takes each renewal once, so of two copies one is signed out. Where you switched an engine's statistics or error reports off in your own `~/.claude/settings.json` or `~/.codex/config.toml`, they are off for what the daemon and the Bots run too.
 
 The first start after the update keeps what your Bots have:
 
@@ -139,7 +139,7 @@ Two flags name what an earlier daemon gave its Bots, from which the records and 
 
 `--sandbox-read-only` shows no Bot a path that is, holds or lies in an engine's own folder in the daemon's home (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), there or not yet, nor in the folder `CLAUDE_CONFIG_DIR` or `CODEX_HOME` names in the daemon's environment. One you set in `~/.bashrc` alone is not in the service's environment, so the daemon does not know that folder and cannot leave it out: do not name it to `--sandbox-read-only`. The daemon leaves such a path out for every Bot, since the flag names none, and logs it at each start as an error; the Bots go on without it, and a Bot that needs what is there fails at that alone until the flag names another folder. In developer mode the path stays, since a Bot there sees your folders anyway and could write in one the flag does not cover. One that is, holds or lies in a folder of the daemon's own is refused, and no Bot of the host sandbox runs until the flag is changed.
 
-A stop, and so a restart or an update, waits up to 40 seconds for an engine that is renewing its login before it ends the Bots, and as long again before it ends their engines: an engine ended meanwhile would lose the login. The unit gives a stop 120 seconds (`TimeoutStopSec=`), and systemd's signal goes to the daemon alone (`KillMode=mixed`). A unit of your own that runs the daemon needs both.
+A stop, and so a restart or an update, waits up to 55 seconds for an engine that is renewing its login before it ends the Bots, and as long again before it ends their engines: an engine ended meanwhile would lose the login. The unit gives a stop 150 seconds (`TimeoutStopSec=`), and systemd's signal goes to the daemon alone (`KillMode=mixed`). A unit of your own that runs the daemon needs both.
 
 ## The browser target's pin
 

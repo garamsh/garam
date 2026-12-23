@@ -106,7 +106,7 @@ const opensWith = (sheet: Sheet | undefined) => {
 };
 
 // The numbers a refused file is worded with.
-const SAID = ["limit", "left", "returning", "returnsAt"] as const;
+const SAID = ["limit", "left", "returning", "returnsAt", "retryAfter"] as const;
 
 // Gives an error the HTTP status and the code the screens tell a refusal
 // by, which the core puts in its cause, and the numbers it says.

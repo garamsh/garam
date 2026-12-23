@@ -64,7 +64,7 @@ func TestRenewals_KeepsNothingOfAConnectionThatEnded(t *testing.T) {
 	var all renewals
 	rules := newEgressRules(nil, false)
 	rules.login = []string{host, "model.example.com"}
-	rules.renewing = renewing{in: &all, host: host, workspace: "one", file: file}
+	rules.renewing = renewing{in: &all, host: host, workspace: "one", file: file, within: 35 * time.Second}
 	sock := filepath.Join(dir, "e.sock")
 	proxy, err := startEgress(sock, rules, slog.New(slog.DiscardHandler), network)
 	require.NoError(t, err)

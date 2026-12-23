@@ -15,11 +15,16 @@ func (s *service) ReportUsage(instance, name, task string, said hosting.Usage) e
 	if err != nil || harness == "" {
 		return err
 	}
+	s.keepUsage(harness)
+
+	return nil
+}
+
+// keepUsage writes down what the engine said of its accounts' usage. The caller holds no lock.
+func (s *service) keepUsage(harness string) {
 	if err := s.opts.Accounts.KeepUsage(harness); err != nil {
 		s.log.Warn("what an engine said of its accounts' usage was not written down", "harness", harness, "error", err)
 	}
-
-	return nil
 }
 
 // usageReported notes the report in memory and answers the harness of whose account it is, none where it

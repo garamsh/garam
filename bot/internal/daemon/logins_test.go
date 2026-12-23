@@ -47,7 +47,7 @@ func (c *fakeClaude) File(context.Context, string, string) (hostworkspace.LoginF
 	return c.file, nil
 }
 
-func (c *fakeClaude) Owner(context.Context, string, string, bool) (daemon.LoginOwner, error) {
+func (c *fakeClaude) Owner(context.Context, string, string, daemon.OwnerQuestion) (daemon.LoginOwner, error) {
 	return daemon.LoginOwner{ID: "the person"}, nil
 }
 

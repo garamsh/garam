@@ -50,11 +50,14 @@ function Name({
   choose?: (id: string) => void;
 }) {
   const style =
-    "mr-2 inline-flex items-center gap-2.5 rounded-md py-1 pr-2 align-middle font-medium";
+    "inline-flex items-center gap-2.5 rounded-md py-1 text-left align-middle font-medium sm:mr-2 sm:pr-2";
   const inside = (
     <>
       {row.avatar}
-      <span title={row.name} className="max-w-20 truncate sm:max-w-72">
+      <span
+        title={row.name}
+        className="line-clamp-2 min-w-24 wrap-anywhere sm:max-w-72"
+      >
         {row.name}
       </span>
       {row.mark}
@@ -168,7 +171,12 @@ export function BotsTable({
               </th>
             )}
             {columns.map((column) => (
-              <th key={column} className="px-2 font-medium sm:px-3">
+              <th
+                key={column}
+                // A narrow screen leaves the AI to the profile, so that
+                // the name is read first.
+                className={`px-2 font-medium sm:px-3 ${column === "bots.name" ? "max-sm:w-full" : ""} ${column === "bots.ai" ? "max-sm:hidden" : ""}`}
+              >
                 {t(column)}
               </th>
             ))}
@@ -220,7 +228,7 @@ export function BotsTable({
                   </span>
                 </td>
                 {withAI && (
-                  <td className="px-2 text-muted-foreground sm:px-3">
+                  <td className="px-2 text-muted-foreground max-sm:hidden sm:px-3">
                     {row.ai}
                   </td>
                 )}

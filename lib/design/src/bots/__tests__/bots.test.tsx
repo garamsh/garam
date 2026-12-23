@@ -68,6 +68,21 @@ describe("BotsTable", () => {
   });
 });
 
+test("a narrow screen leaves the AI to the profile and gives a name two lines", () => {
+  render(
+    <BotsProvider env={env}>
+      <BotsTable groups={[{ rows: [row("loa", { ai: "one" })] }]} />
+    </BotsProvider>,
+  );
+  for (const cell of [
+    screen.getByRole("columnheader", { name: "bots.ai" }),
+    screen.getByRole("cell", { name: "one" }),
+  ]) {
+    expect(cell.classList).toContain("max-sm:hidden");
+  }
+  expect(screen.getByTitle("loa").classList).toContain("line-clamp-2");
+});
+
 test("a row is no button where the app opens no profile from it", () => {
   render(
     <BotsProvider env={env}>

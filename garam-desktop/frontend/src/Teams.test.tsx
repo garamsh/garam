@@ -221,6 +221,38 @@ test("makes a team, and says why the platform refused one", async () => {
   expect(createTeam).toHaveBeenCalledWith("o1", "Ops", "");
 });
 
+test("writes to a team from its page, and says it was sent", async () => {
+  const mailTeam = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("refused"))
+    .mockResolvedValue(undefined);
+  show(acme([team("dev")], { dev: [] }, { mailTeam }));
+  fireEvent.click(
+    within(await card("dev")).getByRole("button", { name: "dev" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Message the team" }),
+  );
+  const form = await screen.findByRole("dialog", { name: "Message to dev" });
+  const send = within(form).getByRole("button", { name: "Send" });
+  expect(send.hasAttribute("disabled")).toBe(true);
+  fireEvent.change(within(form).getByLabelText("Message"), {
+    target: { value: "  The build is red.  " },
+  });
+
+  fireEvent.click(send);
+  expect((await within(form).findByRole("alert")).textContent).toBe(
+    "Not sent: refused",
+  );
+  fireEvent.click(send);
+
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "Your message was sent.",
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(mailTeam).toHaveBeenLastCalledWith("o1", "dev", "The build is red.");
+});
+
 test("lays 200 teams out as a tree opened team by team, past five deep", async () => {
   const deep = ["a", "b", "c", "d", "e", "f"].map((id, i, all) =>
     team(id, all[i - 1]),

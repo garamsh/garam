@@ -162,6 +162,12 @@ export const orgEn = {
   "team.readFailed": "Couldn’t read the teams: {reason}",
   "team.changeFailed": "Couldn’t change the team: {reason}",
   "team.cancel": "Cancel",
+  "team.mail.action": "Message the team",
+  "team.mail.title": "Message to {name}",
+  "team.mail.body": "Message",
+  "team.mail.failed": "Not sent: {reason}",
+  "team.mail.send": "Send",
+  "team.mail.sent": "Your message was sent.",
   "team.create.new": "New team",
   "team.create.under": "New team under it",
   "team.create.title": "New team",
@@ -194,5 +200,8 @@ export const orgEn = {
   "error.group.parent_beneath":
     "A team can’t go under itself or a team beneath it.",
   "error.group.too_deep": "Teams go no deeper than five levels.",
+  "error.message.self": "Nobody but you receives this team's mail.",
+  "error.mail.team_full": "Too much mail is waiting for this team.",
+  "error.mail.sender_full": "Too much of your mail is still waiting.",
   "error.group.parent_not_found": "The team above no longer exists.",
 } as const;

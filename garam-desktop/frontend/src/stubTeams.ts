@@ -19,4 +19,5 @@ export const stubTeams: TeamCore = {
   deleteTeam: async () => {},
   addTeamMember: async () => {},
   removeTeamMember: async () => {},
+  mailTeam: async () => {},
 };

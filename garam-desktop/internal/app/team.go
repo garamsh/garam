@@ -69,6 +69,11 @@ func (s *TeamService) RemoveMember(ctx context.Context, org, team, member string
 	return s.teams.RemoveTeamMember(ctx, org, team, member)
 }
 
+// Mail writes to a team at its address.
+func (s *TeamService) Mail(ctx context.Context, org, team, body string) error {
+	return s.teams.MailTeam(ctx, org, team, body)
+}
+
 // AccountTeams is the signed-in account as the teams read it. A nil
 // client is an account never signed in.
 type AccountTeams struct {
@@ -180,4 +185,12 @@ func (a AccountTeams) RemoveTeamMember(ctx context.Context, org, team, member st
 		return organization.ErrSignedOut
 	}
 	return a.Client.RemoveTeamMember(ctx, org, team, member)
+}
+
+// MailTeam implements organization.TeamDirectory.
+func (a AccountTeams) MailTeam(ctx context.Context, org, team, body string) error {
+	if a.Client == nil {
+		return organization.ErrSignedOut
+	}
+	return a.Client.MailTeam(ctx, org, team, body)
 }

@@ -37,6 +37,7 @@ export function TeamPage({
   open,
   ask,
   show,
+  mailed,
 }: {
   work: Teamwork;
   team: Team;
@@ -47,6 +48,8 @@ export function TeamPage({
   ask: (change: TeamChange) => void;
   // Opens someone in the list of people or of bots.
   show: (id: string, bot: boolean) => void;
+  // A message to this team was just sent.
+  mailed: boolean;
 }) {
   const { t } = useEnv();
   const [all, setAll] = useState(
@@ -132,11 +135,19 @@ export function TeamPage({
           >
             {t("team.add.action")}
           </ActionButton>
+          <Button onClick={() => ask({ kind: "mail", team })}>
+            {t("team.mail.action")}
+          </Button>
           <span className="max-sm:hidden">
             <TeamMenu team={team} work={work} ask={ask} />
           </span>
         </div>
       </header>
+      {mailed && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("team.mail.sent")}
+        </p>
+      )}
       {under.length > 0 && (
         <section className="flex flex-col gap-2">
           <div className="flex items-center gap-2">

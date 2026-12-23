@@ -6,6 +6,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Textarea } from "../ui/textarea";
 import { useState } from "react";
 
 import { useEnv } from "./env";
@@ -20,7 +21,7 @@ const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
 // GRN of the team a new one is made under, empty at the top.
 export type TeamChange =
   | { kind: "create"; parent: string }
-  | { kind: "rename" | "move" | "add" | "delete"; team: Team }
+  | { kind: "rename" | "move" | "add" | "delete" | "mail"; team: Team }
   | { kind: "remove"; team: Team; member: Person };
 
 // Asks for what a change takes and makes it. The platform decides who
@@ -49,6 +50,7 @@ export function TeamDialog({
   const [to, setTo] = useState(
     change.kind === "move" ? change.team.parent : "",
   );
+  const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const team = change.kind === "create" ? undefined : change.team;
@@ -69,6 +71,8 @@ export function TeamDialog({
         return port.addTeamMember(org, change.team.id, to);
       case "delete":
         return port.deleteTeam(org, change.team.id);
+      case "mail":
+        return port.mailTeam(org, change.team.id, body.trim());
       case "remove":
         return port.removeTeamMember(org, change.team.id, change.member.id);
     }
@@ -78,7 +82,9 @@ export function TeamDialog({
       ? name.trim() !== ""
       : change.kind === "add"
         ? to !== ""
-        : true;
+        : change.kind === "mail"
+          ? body.trim() !== ""
+          : true;
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!complete || busy) return;
@@ -171,9 +177,26 @@ export function TeamDialog({
               </select>
             </label>
           )}
+          {change.kind === "mail" && (
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              {t("team.mail.body")}
+              <Textarea
+                value={body}
+                onChange={(event) => setBody(event.target.value)}
+                maxLength={65536}
+                className="max-h-72 min-h-32 font-normal"
+                autoFocus
+              />
+            </label>
+          )}
           {failure && (
             <p role="alert" className="text-xs text-danger">
-              {t("team.changeFailed", { reason: failure })}
+              {t(
+                change.kind === "mail"
+                  ? "team.mail.failed"
+                  : "team.changeFailed",
+                { reason: failure },
+              )}
             </p>
           )}
           <div className="flex justify-end gap-2">
@@ -187,7 +210,9 @@ export function TeamDialog({
             >
               {change.kind === "remove"
                 ? t("team.remove.confirm")
-                : t(`team.${change.kind}.action`)}
+                : change.kind === "mail"
+                  ? t("team.mail.send")
+                  : t(`team.${change.kind}.action`)}
             </Button>
           </div>
         </form>

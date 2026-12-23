@@ -125,6 +125,39 @@ func TestTeamChanges_KeepATeamsOwnReasonAsTheCode(t *testing.T) {
 	assert.ErrorContains(t, err, "not yours")
 }
 
+func TestMailTeam_WritesToTheTeamAndKeepsWhyItWasRefused(t *testing.T) {
+	f := newFake()
+	var sent []string
+	status := http.StatusCreated
+	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
+		if r.Method+" "+path != "POST /v1/orgs/acme/groups/qa/mail" {
+			return false
+		}
+		body, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		sent = append(sent, strings.TrimSpace(string(body)))
+		if status != http.StatusCreated {
+			return answer(w, status, map[string]any{
+				"type": "about:blank", "title": "Too Many Requests", "status": status,
+				"detail": "too many wait", "reason": "mail.team_full",
+			})
+		}
+		return answer(w, status, map[string]any{
+			"id": "m1", "team": "qa@acme.garam.sh", "body": "hello", "createdAt": "2026-12-11T10:00:00Z",
+		})
+	}
+	c, _ := signedIn(t, f)
+
+	require.NoError(t, c.MailTeam(t.Context(), "acme", "qa", "hello"))
+	status = http.StatusTooManyRequests
+	err := c.MailTeam(t.Context(), "acme", "qa", "again")
+
+	code, _, ok := errorx.CodeOf(err)
+	require.True(t, ok)
+	assert.Equal(t, "mail.team_full", code)
+	assert.Equal(t, []string{`{"body":"hello"}`, `{"body":"again"}`}, sent)
+}
+
 func TestTeamBots_ListsTheOrganizationsAndTheRegisteredOnes(t *testing.T) {
 	f := newFake()
 	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {

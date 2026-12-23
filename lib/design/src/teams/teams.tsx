@@ -76,6 +76,8 @@ export function TeamsScreen({
       return next;
     });
   const [change, setChange] = useState<TeamChange>();
+  // The team a message was last sent to, said on its page.
+  const [mailedTo, setMailedTo] = useState<string>();
   // The card pressed on each screen, by the team it showed, "" at the
   // top, and the one the focus goes back to.
   const pressed = useRef(new Map<string, string>());
@@ -100,6 +102,7 @@ export function TeamsScreen({
     const returns = !to || (!!team && work.tree.above(team).includes(to));
     setBack(returns ? pressed.current.get(to?.id ?? "") : undefined);
     if (!returns) pressed.current.set(team?.id ?? "", to.id);
+    setMailedTo(undefined);
     setChosen(to?.id);
   };
   useEffect(() => {
@@ -110,6 +113,8 @@ export function TeamsScreen({
   }, [back]);
   const done = (made: TeamChange) => {
     setChange(undefined);
+    // Nothing the screen reads changes with a message.
+    if (made.kind === "mail") return setMailedTo(made.team.id);
     if (made.kind === "delete" && made.team.id === chosen) setChosen(undefined);
     work.refresh();
   };
@@ -242,6 +247,7 @@ export function TeamsScreen({
               open={open}
               ask={setChange}
               show={showMember}
+              mailed={mailedTo === team.id}
             />
           ) : (
             <>

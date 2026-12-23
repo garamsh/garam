@@ -276,12 +276,29 @@ func (c *Client) RemoveTeamMember(ctx context.Context, org, id, member string) e
 	return nil
 }
 
+// MailTeam writes body to team of org at its address. Who receives it is
+// the platform's answer (ADR-0411).
+func (c *Client) MailTeam(ctx context.Context, org, id, body string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.SendTeamMailWithResponse(ctx, org, id, platformsdk.TeamMailBody{Body: body})
+	if err != nil {
+		return errorx.Wrap(err, "write to the team", errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusCreated {
+		return teamRefusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
 // teamRefusal is refusal, with a team's own reason as the code the page
 // words.
 func teamRefusal(resp *http.Response, body []byte) error {
 	err := refusal(resp, body)
 	var r refused
-	if errors.As(err, &r) && strings.HasPrefix(r.code, "group.") {
+	if errors.As(err, &r) && (strings.HasPrefix(r.code, "group.") || strings.HasPrefix(r.code, "mail.") || r.code == "message.self") {
 		return errorx.NewWithCode(errorx.KindOf(err), r.code, r.detail, nil)
 	}
 	return err

@@ -41,6 +41,15 @@ const row = (title: string | RegExp) =>
   screen.getByRole("treeitem", { name: title });
 
 describe("the tree of pages", () => {
+  // The mockup's column: a top row starts 20px in, each level under it
+  // 14px further. A shell adds no indent of its own.
+  it("indents a row by its depth alone", () => {
+    tree({ current: "a1" });
+
+    expect(row(/Alpha/).style.paddingLeft).toBe("20px");
+    expect(row(/Child/).style.paddingLeft).toBe("34px");
+  });
+
   it("draws the icon the app gives a row's kind", () => {
     const Room = () => <svg data-testid="room" />;
     const File = () => <svg data-testid="page" />;

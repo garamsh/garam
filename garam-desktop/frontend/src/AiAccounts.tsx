@@ -29,6 +29,7 @@ import type { Word } from "./messages.en";
 import type { Core } from "./place";
 import { PlaceStateContext } from "./PlaceState";
 import {
+  ADDS,
   ACCOUNTS_EVERY,
   ENGINES,
   needsSignIn,
@@ -44,9 +45,6 @@ import { SIGN_IN, SignInButton, SignInStep } from "./SignIns";
 
 // The codes of a daemon this account cannot use at all.
 const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
-
-// The engine the app adds further accounts of (ACCT-5).
-const ADDS = "claude-code";
 
 const WINDOWS: Record<UsageLimit["window"], Word> = {
   fiveHour: "aiAccounts.fiveHour",
@@ -150,9 +148,7 @@ export function AiAccounts({ core }: { core: Core }) {
             )}
           />
         )}
-      {alone && (
-        <ClaudeLogin core={core} waiting={false} always checked={readLogin} />
-      )}
+      {alone && <ClaudeLogin core={core} always checked={readLogin} />}
       {ENGINES.map((engine) => {
         const shown = read.find((one) => one.harness === engine.harness);
         if (shown) {

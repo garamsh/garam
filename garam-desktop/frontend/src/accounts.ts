@@ -21,6 +21,9 @@ export const engineName = (harness: string) =>
 // The account a sign-in adds (ACCT-5).
 export const NEW_ACCOUNT = "new";
 
+// The engine the app adds further accounts of (ACCT-5).
+export const ADDS = "claude-code";
+
 // How often the accounts are read again: a sign-in is needed, or ends,
 // without the person having done anything here.
 export const ACCOUNTS_EVERY = 10_000;

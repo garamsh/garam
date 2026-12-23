@@ -68,6 +68,9 @@ export const en = {
   "aiAccounts.wrongCode": "That code did not work",
   "aiAccounts.signInFailed": "Could not sign in",
   "aiAccounts.needed": "{engine} needs a sign-in",
+  "aiAccounts.old": "Claude Code needs an update",
+  "aiAccounts.oldHow":
+    "Run claude update in a terminal, and the bot goes on with its answer.",
   "aiAccounts.settingsNeeded": "Settings, sign-in needed",
   "aiAccounts.add": "Add an account",
   "aiAccounts.ofPc": "This PC's login",

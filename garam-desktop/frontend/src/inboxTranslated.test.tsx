@@ -50,6 +50,7 @@ test("the inbox is in Korean", async () => {
 test("a message being written and its failure are in Korean", async () => {
   korean(
     <Compose
+      about={{ org: "", screen: "inboxReply" }}
       label="답장"
       send={async () => {
         throw new Error("offline");

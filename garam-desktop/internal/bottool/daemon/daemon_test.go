@@ -358,13 +358,13 @@ func TestServer_ListsWhomTheBotCanAddress(t *testing.T) {
 	h := newHub(t, "mira", "noor")
 	h.ask(t, "mira", "who is here")
 
-	answer := h.call(t, "mira", bottool.ListParticipants, nil)
+	answer := h.call(t, "mira", bottool.ListContacts, nil)
 
 	require.False(t, answer.IsError, text(t, answer))
-	var list struct{ Participants []struct{ ID, Kind string } }
+	var list struct{ Own []struct{ ID, Kind string } }
 	require.NoError(t, json.Unmarshal(answer.StructuredContent, &list))
 	ids := []string{}
-	for _, p := range list.Participants {
+	for _, p := range list.Own {
 		ids = append(ids, p.ID)
 	}
 	assert.ElementsMatch(t, []string{participant.OwnerID, "noor"}, ids)
@@ -507,7 +507,7 @@ func TestServer_DeclaresTheHubOnABotWrittenWithoutItAndServesIt(t *testing.T) {
 	}, 5*time.Second, 10*time.Millisecond, "the server declares the entry and starts the Bot again")
 	h.ask(t, "mira", "who is here")
 
-	answer := h.call(t, "mira", bottool.ListParticipants, nil)
+	answer := h.call(t, "mira", bottool.ListContacts, nil)
 
 	require.False(t, answer.IsError, text(t, answer))
 	bot, _ := h.bot(t, "mira")
@@ -521,7 +521,7 @@ func TestServer_ServesABotMadeWhileItRuns(t *testing.T) {
 	require.NoError(t, err)
 	h.ask(t, "noor", "who is here")
 
-	answer := h.call(t, "noor", bottool.ListParticipants, nil)
+	answer := h.call(t, "noor", bottool.ListContacts, nil)
 
 	require.False(t, answer.IsError, text(t, answer))
 }
@@ -600,7 +600,7 @@ func TestServer_TellsEachBotWhoItIsAndFollowsItsRole(t *testing.T) {
 		return list.Instructions
 	}
 	require.Eventually(t, func() bool { return said() != "" }, 5*time.Second, 10*time.Millisecond)
-	for _, value := range []string{`"mira"`, `"Writer"`, `"Ada"`, `"this PC"`, bottool.ListParticipants, "makes a new bot"} {
+	for _, value := range []string{`"mira"`, `"Writer"`, `"Ada"`, `"this PC"`, bottool.ListContacts, "makes a new bot"} {
 		assert.Contains(t, said(), value)
 	}
 	assert.NotContains(t, said(), h.socket)

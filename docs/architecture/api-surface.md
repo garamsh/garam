@@ -449,12 +449,12 @@ and not in the same place on every surface.
   stores and filters nothing
   (garam-server's `audit.md` §The policy service's record). The CLI
   derives `garam audit-records list` from it.
-- **A team takes mail at its address**, in the contract and not served
-  yet: `sendTeamMail` (`POST /v1/orgs/{org}/groups/{group}/mail`). The
-  contact the team names receives it, else the nearest team's above, else
-  the owners and administrators, and `receivedBy` names the team where
-  the writer may read it. A person who receives has `listMyTeamMail`, `takeTeamMail` and
-  `replyTeamMail`, and reads what teams answered them by
+- **A team takes mail at its address**: `sendTeamMail` (`POST
+  /v1/orgs/{org}/groups/{group}/mail`). The contact the team names
+  receives it, else the nearest team's above, else the owners and
+  administrators, and `receivedBy` names the team where the writer may
+  read it. A person who receives has `listMyTeamMail`, `takeTeamMail`
+  and `replyTeamMail`, and reads what teams answered them by
   `listMyTeamReplies`; a bot has the registered bots' mail routes, where
   such mail carries `team` and is listed where `teamMail` asks for it.
   The first to take a piece holds it. Mail to a team with no contact

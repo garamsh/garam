@@ -2960,8 +2960,9 @@ ADRs:
   nearest team's above, or the administrators, which the writer is told;
   an introduction and a name are material, and a name alone is no close
   match; what a policy forbids is not shown or counted; bounds on what a
-  bot sends; supersedes 0258 in part; accepted, built for contacts and
-  not for a team's mail, what a bot keeps and the bounds
+  bot sends; supersedes 0258 in part; accepted, built for contacts and a
+  team's mail but its screens, and not for what a bot keeps and the
+  bounds
 - [0397](./adr/0397-the-desktop-keeps-this-pcs-groups-in-settings-and-its-manage-invites-and-confirms-in-dialogs.md)
   — Settings holds this PC's groups and Manage holds none; members are
   a table with one menu for each row; an invitation and a removal or
@@ -3017,10 +3018,10 @@ ADRs:
 - [0411](./adr/0411-mail-to-a-team-with-no-contact-stays-with-who-received-it-when-it-came-and-moving-such-a-team-asks-the-right-to-add-its-members.md)
   — mail to a team with no contact is for who receives it when it is
   stored, whoever is above it later; a contact of the team's own reads
-  what waits and its writer may send it; a change of parent, and one of
-  contact that changes who receives, asks `iam:group.member-add` too;
-  `receivedBy` names a team the reader may read or nothing; supersedes
-  0396 in part; accepted, not built
+  what waits and its writer may send it; a change of parent, and every
+  change of contact, asks `iam:group.member-add` too; `receivedBy` names
+  a team the reader may read or nothing; supersedes 0396 in part;
+  accepted, built but for a person's screens
 - [0412](./adr/0412-a-screen-says-the-model-a-bot-runs-on-alone-and-not-that-its-pc-reported-it.md)
   — a screen says a bot's AI as its model alone, with no company and
   nothing of who reported it; the API and the record are unchanged;

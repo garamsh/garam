@@ -24,12 +24,13 @@ const (
 	scopeWrite   = "iam:document.write"
 	scopeComment = "iam:document.comment"
 	scopeSend    = "iam:message.send"
+	scopeGroups  = "iam:group.read"
 )
 
 // scopeContacts is what reading whom a bot can write to needs: each kind of entry, its teams, whether it may
 // be written to and whether it is there (garam-server ADR-0394).
 var scopeContacts = []string{
-	"iam:org.member-list", "iam:bot.read", "iam:group.read", "iam:group.member-list", "iam:presence.read", scopeSend,
+	"iam:org.member-list", "iam:bot.read", scopeGroups, "iam:group.member-list", "iam:presence.read", scopeSend,
 }
 
 // pageSize is the query that says how many a list answers at most.

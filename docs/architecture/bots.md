@@ -222,7 +222,12 @@ How garam-server stores, wakes and judges these is garam-server's
   registered bot of a PC has, all from `bot/api/hubtool`
   ([ADR-0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)).
   Mail to a bot goes by the registered bots' mail, or its seat's, and
-  starts nothing.
+  starts nothing. Mail to a team goes to its address, and the bot is
+  told where somebody outside that team may read it. `list_inbox` shows
+  beside the bot's own mail what waits for a team it receives for, and
+  who holds it; reading it takes nothing, and `send_mail` with `replyTo`
+  takes it and answers in the team's name. A team's answer is the bot's
+  own mail.
   A declared tool of that name with its own server is not reached there,
   and no Pod is replaced for it: a running bot takes it up when its
   Pod is next made. Its connector serves them with a delegated token

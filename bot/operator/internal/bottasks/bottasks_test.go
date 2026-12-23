@@ -138,23 +138,28 @@ func TestService_ActsAsTheDesktopDoes(t *testing.T) {
 	})
 }
 
-func TestService_WorksInTheCoworkAsTheDesktopDoes(t *testing.T) {
-	hubtooltest.Run(t, func(t *testing.T, garam http.Handler) hubtooltest.Subject {
-		handler, scopes := scoped(garam)
-		d := &delegation{}
-		s := serve(t, handler, both(), d, &clock{now: time.Now()})
-		refuse := func() {
-			d.err = &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_scope"}
+func TestService_WorksInTheCoworkAsTheDesktopDoes(t *testing.T) { hubtooltest.Run(t, subject) }
+
+func TestService_WritesToTeamsAndReceivesForThemAsTheDesktopDoes(t *testing.T) {
+	hubtooltest.RunTeamMail(t, subject)
+}
+
+// subject is keeper's tools over garam.
+func subject(t *testing.T, garam http.Handler) hubtooltest.Subject {
+	handler, scopes := scoped(garam)
+	d := &delegation{}
+	s := serve(t, handler, both(), d, &clock{now: time.Now()})
+	refuse := func() {
+		d.err = &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_scope"}
+	}
+	return hubtooltest.Subject{Scopes: scopes, RefuseScopes: refuse, Call: func(tool, arguments string) (string, error) {
+		text, failed := said(t, s, keeper, tool, arguments)
+		assert.Len(t, d.exchanges(), len(distinct(scopes())), "a tool call asks for one token of each scope")
+		if failed {
+			return "", errors.New(text)
 		}
-		return hubtooltest.Subject{Scopes: scopes, RefuseScopes: refuse, Call: func(tool, arguments string) (string, error) {
-			text, failed := said(t, s, keeper, tool, arguments)
-			assert.Len(t, d.exchanges(), len(distinct(scopes())), "a tool call asks for one token of each scope")
-			if failed {
-				return "", errors.New(text)
-			}
-			return text, nil
-		}}
-	})
+		return text, nil
+	}}
 }
 
 func distinct(scopes [][]string) map[string]bool {

@@ -3669,7 +3669,7 @@ type BotMail struct {
 	// HeldAt When a piece written to a team was taken. Absent where nobody holds it, and on any other mail.
 	HeldAt *time.Time `json:"heldAt,omitempty"`
 
-	// Holder Who took a piece written to a team, as `TeamMail.holder`.
+	// Holder Who took a piece written to a team, as `TeamMail.holder`. A bot that holds it itself is named whatever its token carries.
 	Holder    *ContactName `json:"holder,omitempty"`
 	Id        string       `json:"id"`
 	InReplyTo *string      `json:"inReplyTo,omitempty"`
@@ -8886,7 +8886,7 @@ type TeamMail struct {
 	// HeldAt When it was taken. Absent where nobody holds it.
 	HeldAt *time.Time `json:"heldAt,omitempty"`
 
-	// Holder Who took it. Absent where nobody holds it, and with `heldAt` where the reader may not see who does.
+	// Holder Who took it. Absent where nobody holds it, and with `heldAt` where the reader may not see who does. A reader who holds it is always named, so one they are not named on is another's.
 	Holder *ContactName `json:"holder,omitempty"`
 	Id     string       `json:"id"`
 
@@ -11047,7 +11047,7 @@ type ClientInterface interface {
 
 	// ListMyBotReplies List the replies registered bots sent the signed-in person.
 	//
-	// Newest first, at most 100 to a page.
+	// Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
 	//
 	// Corresponds with GET /v1/me/bot-replies (the `ListMyBotReplies` operationId).
 	ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11614,7 +11614,7 @@ type ClientInterface interface {
 
 	// ListMyTeamReplies List what teams answered the signed-in person.
 	//
-	// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+	// Newest first, at most 100 to a page, while the person is a member of the team's organization and not suspended there. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
 	//
 	// Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
 	ListMyTeamReplies(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13378,7 +13378,7 @@ type ClientInterface interface {
 
 	// UpdateGroupWithBody Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does every change of `contact`: naming another than the group's, the caller included, and taking one away, even one that can no longer receive (ADR-0411). Naming the one the group has asks nothing more. A caller without the right is 403 before anything is said of whether the contact named could receive. A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
@@ -13389,7 +13389,7 @@ type ClientInterface interface {
 
 	// UpdateGroup Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does every change of `contact`: naming another than the group's, the caller included, and taking one away, even one that can no longer receive (ADR-0411). Naming the one the group has asks nothing more. A caller without the right is 403 before anything is said of whether the contact named could receive. A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
@@ -15946,7 +15946,7 @@ func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, req
 
 // ListMyBotReplies List the replies registered bots sent the signed-in person.
 //
-// Newest first, at most 100 to a page.
+// Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
 //
 // Corresponds with GET /v1/me/bot-replies (the `ListMyBotReplies` operationId).
 func (c *Client) ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17153,7 +17153,7 @@ func (c *Client) ListMyTeamMail(ctx context.Context, params *ListMyTeamMailParam
 
 // ListMyTeamReplies List what teams answered the signed-in person.
 //
-// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+// Newest first, at most 100 to a page, while the person is a member of the team's organization and not suspended there. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
 //
 // Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
 func (c *Client) ListMyTeamReplies(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -20966,7 +20966,7 @@ func (c *Client) GetGroup(ctx context.Context, org Org, groupSlug GroupSlug, req
 
 // UpdateGroupWithBody Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does every change of `contact`: naming another than the group's, the caller included, and taking one away, even one that can no longer receive (ADR-0411). Naming the one the group has asks nothing more. A caller without the right is 403 before anything is said of whether the contact named could receive. A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 // `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
@@ -20987,7 +20987,7 @@ func (c *Client) UpdateGroupWithBody(ctx context.Context, org Org, groupSlug Gro
 
 // UpdateGroup Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does every change of `contact`: naming another than the group's, the caller included, and taking one away, even one that can no longer receive (ADR-0411). Naming the one the group has asks nothing more. A caller without the right is 403 before anything is said of whether the contact named could receive. A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 // `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
@@ -45834,7 +45834,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 	//
-	// Newest first, at most 100 to a page.
+	// Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -46457,7 +46457,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyTeamRepliesWithResponse List what teams answered the signed-in person.
 	//
-	// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+	// Newest first, at most 100 to a page, while the person is a member of the team's organization and not suspended there. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -48427,7 +48427,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGroupWithBodyWithResponse Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does every change of `contact`: naming another than the group's, the caller included, and taking one away, even one that can no longer receive (ADR-0411). Naming the one the group has asks nothing more. A caller without the right is 403 before anything is said of whether the contact named could receive. A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
@@ -48438,7 +48438,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGroupWithResponse Rename a group or move it under another. Requires the `admin` role.
 	//
-	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+	// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does every change of `contact`: naming another than the group's, the caller included, and taking one away, even one that can no longer receive (ADR-0411). Naming the one the group has asks nothing more. A caller without the right is 403 before anything is said of whether the contact named could receive. A bot's token changes no `parent`, `about` or `contact`.
 	// A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 	// `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 	//
@@ -79296,7 +79296,7 @@ func (c *ClientWithResponses) UpdateMeWithResponse(ctx context.Context, body Upd
 
 // ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 //
-// Newest first, at most 100 to a page.
+// Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -80303,7 +80303,7 @@ func (c *ClientWithResponses) ListMyTeamMailWithResponse(ctx context.Context, pa
 
 // ListMyTeamRepliesWithResponse List what teams answered the signed-in person.
 //
-// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+// Newest first, at most 100 to a page, while the person is a member of the team's organization and not suspended there. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -83513,7 +83513,7 @@ func (c *ClientWithResponses) GetGroupWithResponse(ctx context.Context, org Org,
 
 // UpdateGroupWithBodyWithResponse Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does every change of `contact`: naming another than the group's, the caller included, and taking one away, even one that can no longer receive (ADR-0411). Naming the one the group has asks nothing more. A caller without the right is 403 before anything is said of whether the contact named could receive. A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 // `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //
@@ -83530,7 +83530,7 @@ func (c *ClientWithResponses) UpdateGroupWithBodyWithResponse(ctx context.Contex
 
 // UpdateGroupWithResponse Rename a group or move it under another. Requires the `admin` role.
 //
-// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+// Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does every change of `contact`: naming another than the group's, the caller included, and taking one away, even one that can no longer receive (ADR-0411). Naming the one the group has asks nothing more. A caller without the right is 403 before anything is said of whether the contact named could receive. A bot's token changes no `parent`, `about` or `contact`.
 // A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
 // `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
 //

@@ -104,8 +104,13 @@ type Remote struct {
 // Mail is one mail of an organization's member to a registered bot.
 type Mail struct {
 	ID string
-	// Person is the member's GRN.
+	// Person is the identifier of the member or the bot who wrote it.
 	Person string
+	// Team is the address of the team whose answer it is, empty for mail
+	// of a person's or a bot's own.
+	Team string
+	// Closed says that garam wrote it, since that team was deleted.
+	Closed bool
 	Body   string
 	At     time.Time
 	// Standing is where the person stands to the bot's organization, as

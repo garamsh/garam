@@ -42,7 +42,6 @@ export const settingsEn = {
   "secrets.changeOptions": "Change models and limits",
   "secrets.editOptions": "Edit models and limits",
   "secrets.optionsFailed": "Couldn’t change the models and limits: {reason}",
-  "secrets.limitsNote": "Limits apply to isolated bots only.",
   "secrets.usage": "{bot}’s model usage",
   "secrets.usageLine":
     "{requests} requests, {input} tokens in, {output} tokens out, {refused} refused, since {since}",

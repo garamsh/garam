@@ -100,7 +100,9 @@ export function TaskList({
                         {...given}
                         task={task}
                         at={task.last.id ? task.last.at : undefined}
-                        reason={given.state?.(task) ?? (reason && t(reason))}
+                        reason={
+                          given.state?.(task) ?? (reason ? t(reason) : word)
+                        }
                       />
                     </Fragment>
                   );
@@ -141,8 +143,9 @@ export function TaskList({
                     task={task}
                     at={task.doneAt}
                     reason={
-                      answer &&
-                      ("label" in answer ? answer.label : answer.words)
+                      (answer &&
+                        ("label" in answer ? answer.label : answer.words)) ||
+                      doneWord
                     }
                   />
                 </Fragment>
@@ -165,7 +168,8 @@ export function TaskList({
   );
 }
 
-// Why a row asks for a look, where what the list is told says it.
+// Why a row asks for a look, where what the list is told says it. A
+// row with none says its stage.
 function reasonOf({ stage, questions, last }: Task) {
   if (stage === "doing") return "tasks.row.working";
   if (stage !== "yours") return undefined;

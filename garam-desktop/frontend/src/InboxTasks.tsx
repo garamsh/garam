@@ -129,6 +129,10 @@ const ROW_STATES: ReadonlySet<string> = new Set([
   "stopped",
 ]);
 
+// The shared list's word under this app's name for it, so that one the
+// app lacks fails the type check.
+type OwnWord<W> = W extends `tasks.${infer Rest}` ? `inbox.${Rest}` : W;
+
 // The open tasks and the done ones, as both apps draw them.
 export function TaskRows({
   tasks,
@@ -169,7 +173,9 @@ export function TaskRows({
 
   return (
     <TaskList
-      t={(word) => t(word.replace(/^tasks\./, "inbox.") as Word)}
+      t={(word) =>
+        t(word.replace(/^tasks\./, "inbox.") as OwnWord<typeof word>)
+      }
       keyOf={taskKey}
       viewer={(task) => tasks.viewers.get(task.org)}
       spaceName={spaceName}
@@ -207,6 +213,7 @@ export function TaskRows({
             ? t("inbox.showDone", { n: list.counts.done })
             : undefined,
         tasks: done?.map(taskModel),
+        failed: !!tasks.done.failure,
       }}
     />
   );

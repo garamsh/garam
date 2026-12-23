@@ -59,6 +59,9 @@ function upload(file: File): Promise<Upload> {
 // shown is a message to scroll to and mark, as a clicked notification
 // asks, a new object each click. profile opens or closes the other's
 // profile beside the chat, where other is a bot (ADR-0365).
+// How near its end, in pixels, a view still counts as being at it.
+const AT_END = 16;
+
 export function Conversation({
   core,
   other,
@@ -144,7 +147,26 @@ export function Conversation({
       return;
     }
     end.current?.scrollIntoView?.({ block: "end" });
-  }, [count, found, shown, signInWaiting]);
+  }, [count, found, shown]);
+  // The sign-in line grows with its step and error. The view follows it
+  // only from the end, so that one reading above is left there.
+  const waited = cluster ? undefined : accounts.waiting.get(other.id);
+  const under = waited && accounts.signing[waited.harness];
+  const mine = under?.account === waited?.account ? under : undefined;
+  const step =
+    waited &&
+    JSON.stringify([
+      mine?.session?.state,
+      mine?.session?.userCode,
+      mine?.session?.url,
+      mine?.wrong,
+      mine?.failed,
+      mine?.unsent,
+    ]);
+  const atEnd = useRef(true);
+  useEffect(() => {
+    if (step && atEnd.current) end.current?.scrollIntoView?.({ block: "end" });
+  }, [step]);
   // What is on the screen of a window in use is read. One the core could
   // not mark stays marked unread in the list, and the next message tries
   // again.
@@ -299,7 +321,13 @@ export function Conversation({
         </div>
         <StarButton kind="chat" id={other.id} name={other.name} />
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-2">
+      <div
+        className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-2"
+        onScroll={({ currentTarget: at }) => {
+          atEnd.current =
+            at.scrollHeight - at.scrollTop - at.clientHeight < AT_END;
+        }}
+      >
         <div className="mx-auto flex max-w-190 flex-col gap-4.5">
           {readFailure && (
             <p role="alert" className="text-xs text-danger">

@@ -545,6 +545,9 @@ func (p *Provider) engineSandbox(c EngineCommand, dir, scratch string, signIn bo
 		}
 	}
 	s.argv = append(append([]string{}, program...), c.Args...)
+	if c.Script != "" {
+		s.argv = append([]string{"/bin/sh", "-c", c.Script}, s.argv...)
+	}
 
 	return s, nil
 }

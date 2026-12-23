@@ -1,3 +1,4 @@
+import { forgetHeld, HeldFor } from "@garam/design/hooks/use-held";
 import {
   cleanup,
   fireEvent,
@@ -286,6 +287,53 @@ test("writes to the maker and withdraws an open order after asking", async () =>
   const sure = screen.getByRole("group", { name: "Withdraw this order?" });
   await user.click(within(sure).getByRole("button", { name: "Withdraw" }));
   await waitFor(() => expect(withdrawn).toHaveBeenCalledWith("o-1"));
+});
+
+test("asks nothing about withdrawing as the order is come back to", async () => {
+  const core = {
+    ...stubShop,
+    myOrders: async () => [order({ state: "open" })],
+    myOrder: async () =>
+      detail({ state: "open", deliveredAt: null, result: "" }),
+  } as StoreCore;
+  const screenOf = (
+    <HeldFor account="sam">
+      <Store core={core} />
+    </HeldFor>
+  );
+  const first = render(screenOf);
+  fireEvent.click(await screen.findByText("Two mugs"));
+  fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
+  first.unmount();
+
+  render(screenOf);
+  await screen.findByRole("button", { name: "Withdraw" });
+  expect(screen.queryByRole("group")).toBeNull();
+  forgetHeld();
+});
+
+test("asks about withdrawing only the order it was asked on", async () => {
+  show({
+    myOrders: async () => [
+      order({ state: "open" }),
+      order({ id: "o-2", title: "A bowl", state: "open" }),
+    ],
+    myOrder: async (id) =>
+      detail({
+        id,
+        title: id === "o-1" ? "Two mugs" : "A bowl",
+        state: "open",
+        deliveredAt: null,
+        result: "",
+      }),
+  });
+  fireEvent.click(await screen.findByText("Two mugs"));
+  fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
+
+  fireEvent.click(screen.getByText("A bowl"));
+
+  await screen.findByRole("heading", { name: "A bowl" });
+  expect(screen.queryByRole("group")).toBeNull();
 });
 
 test("offers nothing on a withdrawn order", async () => {

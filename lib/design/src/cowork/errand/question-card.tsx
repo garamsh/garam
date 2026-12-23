@@ -8,6 +8,7 @@ import { particles } from "./josa";
 import type {
   ErrandAnswerDraft,
   ErrandBotStatus,
+  ErrandPress,
   ErrandQuestion,
   ErrandReader,
 } from "./model";
@@ -53,8 +54,19 @@ export function ErrandQuestionCard({
   const hidden =
     !mine && (kind === "read" || kind === "readers" || kind === "copy");
   const open = mine && question.yours && !given;
-  // A page the owner may not read, or that is not there, cannot be let.
-  const lettable = !question.pages?.some((page) => page.unreadable);
+  const unnamed =
+    !hidden &&
+    (kind === "read" || kind === "readers") &&
+    (question.pages?.length ?? 0) > 0 &&
+    !question.readers;
+  const may = (press: ErrandPress) => question.presses?.includes(press) ?? true;
+  // A server that does not say what may be pressed is judged by the
+  // pages: one the owner may not read, or that is not there, is not let.
+  const lettable =
+    !unnamed &&
+    (question.presses
+      ? may("let")
+      : !question.pages?.some((page) => page.unreadable));
 
   const title = hidden
     ? t("errand.askedOwner")
@@ -127,6 +139,11 @@ export function ErrandQuestionCard({
           })}
         </p>
       )}
+      {unnamed && (
+        <p className="text-sm text-muted-foreground">
+          {t("errand.read.tooMany")}
+        </p>
+      )}
       {!hidden && kind === "copy" && question.length && (
         <p className="text-sm text-muted-foreground">
           {t("errand.copy.length", { count: question.length })}
@@ -152,15 +169,22 @@ export function ErrandQuestionCard({
               press(t("errand.read.let"), { press: "let" }, TONE.primary)}
             {kind === "readers" && (
               <>
-                {press(t("errand.readers.let"), { press: "let" }, TONE.primary)}
-                {press(
-                  t("errand.readers.startOver"),
-                  { press: "start_over" },
-                  TONE.default,
-                )}
+                {lettable &&
+                  press(
+                    t("errand.readers.let"),
+                    { press: "let" },
+                    TONE.primary,
+                  )}
+                {may("start_over") &&
+                  press(
+                    t("errand.readers.startOver"),
+                    { press: "start_over" },
+                    TONE.default,
+                  )}
               </>
             )}
             {kind === "copy" &&
+              may("let") &&
               press(t("errand.copy.let"), { press: "let" }, TONE.primary)}
           </div>
         )

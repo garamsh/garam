@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/egresssocket"
@@ -64,7 +65,9 @@ func hostImages() map[string]string {
 
 // hostEngines is each other harness's adapter and, where the place runs on the person's own login
 // (--user-login-dir), the engine's login folder on this host that its Profile names, where it
-// exists (Profile.HostLogin: below their home, or below their XDG_DATA_HOME for a data folder): a workspace of the engine binds it read-write and renews the login there (ADR 0099). The
+// exists (Profile.HostLogin: below their home, or below their XDG_DATA_HOME for a data folder): a workspace of the engine binds it read-write and renews the login there (ADR 0099). Where
+// the place has login folders the folder is named though it is not there, and looked for while a Bot
+// waits: opencode runs on it, and of another engine only the records are taken (bot ADR 0109). The
 // daemon runs as the person (ADR 0100), so their home is its own.
 func hostEngines(cfg daemonConfig) map[string]hostworkspace.Engine {
 	home, err := os.UserHomeDir()
@@ -75,7 +78,7 @@ func hostEngines(cfg daemonConfig) map[string]hostworkspace.Engine {
 	for _, h := range engineHarnesses {
 		e := hostworkspace.Engine{Entrypoint: []string{cfg.sandbox.acpEntrypoint, h}}
 		if login := hostworkspace.Profiles[h].HostLogin(home); err == nil && login != "" {
-			if info, statErr := os.Stat(login); statErr == nil && info.IsDir() {
+			if info, statErr := os.Stat(login); cfg.loginsDir != "" || statErr == nil && info.IsDir() {
 				e.LoginDir = login
 			}
 		}
@@ -83,6 +86,34 @@ func hostEngines(cfg daemonConfig) map[string]hostworkspace.Engine {
 	}
 
 	return engines
+}
+
+// engineFolderVariables name to an engine a folder of its own in place of the one in the person's home.
+var engineFolderVariables = []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME"}
+
+// personsEngineFolders are the folders where the engines keep the login and the conversations of the
+// person whose home is the daemon's, and those the daemon's environment names to the engines, whether
+// they are there yet or not: an engine makes its own at any time, and a read-only path that shows it is
+// refused before.
+func personsEngineFolders() []string {
+	home, err := os.UserHomeDir()
+	if err != nil || !filepath.IsAbs(home) {
+		return nil
+	}
+	var folders []string
+	for _, profile := range hostworkspace.Profiles {
+		if profile.Login != "" {
+			folders = append(folders, filepath.Join(home, profile.Login), profile.HostLogin(home))
+		}
+	}
+	for _, name := range engineFolderVariables {
+		if folder := os.Getenv(name); filepath.IsAbs(folder) {
+			folders = append(folders, filepath.Clean(folder))
+		}
+	}
+	slices.Sort(folders)
+
+	return slices.Compact(folders)
 }
 
 // hostSandboxOf reports whether the daemon links the host sandbox, and why not where it is on and
@@ -208,6 +239,10 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			}
 		}
 	}
+	var hidden []string
+	if cfg.loginsDir != "" {
+		hidden = personsEngineFolders()
+	}
 	link := func(place string, network bool) (*hostworkspace.Provider, error) {
 		return hostworkspace.New(hostworkspace.Config{
 			Place:          place,
@@ -218,6 +253,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			Entrypoint:     []string{sb.entrypoint},
 			Engines:        hostEngines(cfg),
 			ReadOnly:       sb.readOnly,
+			Hidden:         hidden,
 			PublicNetwork:  network,
 			EgressGateway:  egressGatewayOf(cfg),
 			LoginDir:       cfg.userLoginDir,

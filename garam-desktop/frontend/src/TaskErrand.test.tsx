@@ -1,4 +1,5 @@
 import { CoworkProvider, type CoworkEnv } from "@garam/design/cowork/env/env";
+import { forgetUnsent } from "@garam/design/cowork/window/unsent";
 import {
   cleanup,
   fireEvent,
@@ -78,6 +79,7 @@ function show(
   viewer = "u-1",
   answerIn?: HTMLElement,
   looks: ReadonlyMap<string, string> = new Map(),
+  signedIn?: CoworkEnv["signedIn"],
 ) {
   const calls: TaskCalls = {
     ...taskCalls,
@@ -98,7 +100,7 @@ function show(
   const changed = vi.fn();
   const view = render(
     <LooksContext.Provider value={looks}>
-      <CoworkProvider env={env}>
+      <CoworkProvider env={{ ...env, signedIn }}>
         <TaskErrand
           calls={calls}
           task={of}
@@ -409,6 +411,28 @@ test("answers the bot's question with its button or in other words", async () =>
   );
 });
 
+test("keeps an answer being typed as its screen is left and come back to", () => {
+  const signedIn = { person: "u-1", org: "acme" };
+  const of = task({ errand: asking() });
+  const box = () => screen.getByRole("textbox", { name: "Answer loa" });
+  const { unmount } = show(
+    of,
+    {},
+    undefined,
+    "u-1",
+    undefined,
+    undefined,
+    signedIn,
+  );
+  fireEvent.change(box(), { target: { value: "Ask the carrier" } });
+
+  unmount();
+  show(of, {}, undefined, "u-1", undefined, undefined, signedIn);
+
+  expect((box() as HTMLTextAreaElement).value).toBe("Ask the carrier");
+  forgetUnsent();
+});
+
 test("lets the bot read what it asked to", async () => {
   const answerErrand = vi.fn(async () => task());
   show(
@@ -417,6 +441,7 @@ test("lets the bot read what it asked to", async () => {
         kind: "read",
         buttons: null,
         pages: [{ id: "p2", title: "Price list" }],
+        readers: [],
       }),
     }),
     { answerErrand },

@@ -224,6 +224,7 @@ test("the default workspace is in Korean", async () => {
 test("the automation form is in Korean", () => {
   korean(
     <AutomationForm
+      about={{ org: "", screen: "automationForm" }}
       bots={[{ id: "b", name: "Ada" } as never]}
       save={async () => {}}
       cancel={() => {}}

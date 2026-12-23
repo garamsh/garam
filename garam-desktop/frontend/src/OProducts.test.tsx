@@ -1,3 +1,4 @@
+import { forgetHeld, HeldFor } from "@garam/design/hooks/use-held";
 import {
   cleanup,
   fireEvent,
@@ -250,11 +251,21 @@ test("says when no order was received", async () => {
 });
 
 test("saves what the Store shows and switches it on", async () => {
-  const promoted = vi.fn(async (_org: string, _id: string, about) =>
-    product({ promotion: about }),
-  );
-  const published = vi.fn(async () => product({ published: true }));
-  show({ promoteProduct: promoted, publishProduct: published });
+  // What garam holds, which a read after a save answers.
+  let kept = product();
+  const promoted = vi.fn(async (_org: string, _id: string, about) => {
+    kept = { ...kept, promotion: about };
+    return kept;
+  });
+  const published = vi.fn(async () => {
+    kept = { ...kept, published: true };
+    return kept;
+  });
+  show({
+    orgProducts: async () => [kept],
+    promoteProduct: promoted,
+    publishProduct: published,
+  });
 
   fireEvent.click(await screen.findByRole("tab", { name: "About" }));
   fireEvent.change(screen.getByLabelText("Short intro"), {
@@ -278,6 +289,35 @@ test("saves what the Store shows and switches it on", async () => {
     expect(published).toHaveBeenCalledWith("acme", "p-1", true),
   );
   expect(await screen.findByText("In the Store")).toBeTruthy();
+});
+
+test("counts a field put back as it was as not changed", async () => {
+  let kept = product();
+  const core = {
+    ...stubShop,
+    orgProducts: async () => [kept],
+    productBoard: async () => board(),
+  } as OProductsCore;
+  const screenOf = (
+    <HeldFor account="sam">
+      <OProducts core={core} org="acme" />
+    </HeldFor>
+  );
+  const first = render(screenOf);
+  fireEvent.click(await screen.findByRole("tab", { name: "About" }));
+  for (const value of ["A better mug", "A mug"])
+    fireEvent.change(screen.getByLabelText("Short intro"), {
+      target: { value },
+    });
+  first.unmount();
+  kept = product({
+    promotion: { ...kept.promotion, summary: "Said elsewhere" },
+  });
+
+  render(screenOf);
+  const summary = await screen.findByLabelText<HTMLInputElement>("Short intro");
+  expect(summary.value).toBe("Said elsewhere");
+  forgetHeld();
 });
 
 test("says what the platform refused when showing the product", async () => {

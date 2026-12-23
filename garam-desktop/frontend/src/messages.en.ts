@@ -39,9 +39,6 @@ export const en = {
   "shell.home": "{name} home",
   "shell.switchOrg": "Switch organization",
   "shell.search": "Find",
-  "shell.tabs": "Open screens",
-  "shell.closeTab": "Close {name}",
-  "shell.newTab": "New tab",
   "commands.title": "Commands",
   "commands.viewAs": "View: {view}",
   "commands.findInCowork": "Find, go, create…",
@@ -53,7 +50,6 @@ export const en = {
   "commands.people": "People",
   "commands.settings": "Settings",
   "commands.goTo": "Go to",
-  "commands.closeTab": "Close tab",
 
   "account.signIn": "Sign in",
   "account.account": "Account",
@@ -103,6 +99,11 @@ export const en = {
   "aiAccounts.openRecords": "Open the records that could not be moved",
   "aiAccounts.openRecordsFailed": "Could not open the folder.",
   "transcript.signInLost": "The login was lost, so this stopped",
+  "transcript.keysUnread": "Waiting: the keys can’t be read yet",
+  "transcript.keyNotFound": "Waiting: the saved key can’t be found",
+  "transcript.keyNotUsable": "Waiting: this bot can’t use its key now",
+  "transcript.noKey": "Waiting: this bot has no key yet",
+  "transcript.engineUnanswered": "The AI is not answering. Checking again",
   "claude.invalid": "The code is not one line of text. Check it and try again.",
   "newBot.engineLogin":
     "This bot uses this PC’s own {engine} login, as you use it yourself. If you have not signed in yet, run “{command}” on this PC.",
@@ -349,6 +350,7 @@ export const en = {
   ...prefixed("cowork.ui.", coworkWordsEn),
   ...prefixed("cowork.task.", taskWordsEn),
   ...prefixed("cowork.", commentWordsEn),
+  "errand.read.tooMany": "Too many people would read this to allow it.",
 } as const;
 
 // A word of the app.

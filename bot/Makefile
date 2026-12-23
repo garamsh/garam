@@ -1,4 +1,4 @@
-.PHONY: packages test-packages test-package-arch local-images lint format format-fix test test-privileged test-privileged-container test-podworkspace test-containerworkspace test-claude-code test-acp-engines build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
+.PHONY: packages test-packages test-package-arch local-images lint format format-fix test test-privileged test-privileged-container test-podworkspace test-containerworkspace test-claude-code test-acp-engines test-login-engine build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
 
 # The toolchain floor every go command below runs under: `go install tool@version`
 # and `go run tool@version` take the toolchain from the tool's own `go.mod` rather
@@ -281,6 +281,22 @@ ACP_ENGINE_PACKAGES = @agentclientprotocol/codex-acp@2.13.0 opencode-ai@1.19.6
 test-acp-engines:
 	npm install --no-save --no-audit --no-fund --prefix $(ACP_ENGINES) $(ACP_ENGINE_PACKAGES)
 	ACP_ENGINES_PATH=$(ACP_ENGINES)/node_modules/.bin go test -tags conformance -count=1 -timeout 30m -v ./internal/acpadapter/ -run TestEngines
+
+# The login folders' run (pkg/hostworkspace, ADR 0109) against the real Claude Code at the version below,
+# in the host sandbox: it renews, signs in and says whose a login is against a stand-in of its provider,
+# so the run needs no login and sends nothing off the machine. It needs bubblewrap, and is not part of
+# `make ci`: it pulls the package. The lock and the exit it tests are Claude Code's own, so a new version
+# is taken here first. Codex's cases skip.
+LOGIN_ENGINE = $(CURDIR)/.cache/login-engine
+LOGIN_ENGINE_VERSION = 2.1.354
+# The package of the program itself, which needs no install script: npm 12 runs none.
+LOGIN_ENGINE_PACKAGE = @anthropic-ai/claude-code-linux-$(shell node -p process.arch 2>/dev/null)
+
+test-login-engine:
+	npm install --no-save --no-audit --no-fund --prefix $(LOGIN_ENGINE) $(LOGIN_ENGINE_PACKAGE)@$(LOGIN_ENGINE_VERSION)
+	program=$(LOGIN_ENGINE)/node_modules/$(LOGIN_ENGINE_PACKAGE)/claude && \
+	case "$$($$program --version)" in "$(LOGIN_ENGINE_VERSION) "*) ;; *) echo "$$program is not Claude Code $(LOGIN_ENGINE_VERSION)" >&2; exit 1 ;; esac && \
+	GARAM_BOT_CLAUDE=$$program go test -count=1 -timeout 15m -v ./pkg/hostworkspace/ -run TestEngines
 
 # `go build ./...` prints nothing on success and reports an empty match as a
 # stderr warning rather than an error, so a module holding no packages exits

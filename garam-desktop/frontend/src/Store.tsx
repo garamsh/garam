@@ -1,7 +1,8 @@
 import { Button } from "@garam/design/ui/button";
+import { useHeld, useHeldAct } from "@garam/design/hooks/use-held";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useT } from "./i18n";
 import { InColumn } from "./ListColumn";
@@ -51,10 +52,29 @@ type View =
 // conversation. It is nobody's space: the person orders in their own
 // name, an organization's or a bot's, and nothing is paid. Browse and
 // the person's orders are the column's list, as the mockup has them.
+// Where the Store opens, and no files chosen, before anything is.
+const WINDOW: View = { at: "window" };
+// What the send of a product's order is held by.
+const sendOf = (product: string) => ({
+  org: "",
+  screen: "storeOrder",
+  id: `${product}/send`,
+});
+const NO_FILES: File[] = [];
+
 export function Store({ core }: { core: StoreCore }) {
   const t = useT();
-  const [view, setView] = useState<View>({ at: "window" });
+  const [view, setView] = useHeld<View>(
+    { org: "", screen: "store", id: "open" },
+    WINDOW,
+  );
   const browsing = view.at !== "order";
+  // An order that was not placed in time may have been all the same, so
+  // the list is read again as a send fails.
+  const [{ failure: unsent }] = useHeldAct(
+    sendOf(view.at === "product" ? view.id : ""),
+  );
+  const reload = useMemo(() => ({ view, unsent }), [view, unsent]);
   return (
     <div className="flex min-h-0 flex-1 gap-8">
       <InColumn pane="w-52 shrink-0">
@@ -76,7 +96,7 @@ export function Store({ core }: { core: StoreCore }) {
           <StoreOrders
             core={core}
             selected={view.at === "order" ? view.id : undefined}
-            reload={view}
+            reload={reload}
             open={(id) => setView({ at: "order", id })}
           />
         </nav>
@@ -94,11 +114,21 @@ export function Store({ core }: { core: StoreCore }) {
             core={core}
             id={view.id}
             back={() => setView({ at: "window" })}
-            ordered={(id) => setView({ at: "order", id })}
+            // Only one still on the screen that sent it is taken to it.
+            ordered={(order) =>
+              setView((was) =>
+                was.at === "product" && was.id === view.id
+                  ? { at: "order", id: order }
+                  : was,
+              )
+            }
           />
         )}
         {view.at === "order" && (
           <StoreOrder
+            // Another order starts afresh: nothing asked of one is
+            // answered about the next.
+            key={view.id}
             core={core}
             id={view.id}
             back={() => setView({ at: "window" })}
@@ -147,9 +177,15 @@ function Window({
   open: (id: string) => void;
 }) {
   const t = useT();
-  const [typed, setTyped] = useState("");
-  const [query, setQuery] = useState("");
-  const [kind, setKind] = useState("");
+  const [typed, setTyped] = useHeld(
+    { org: "", screen: "store", id: "typed" },
+    "",
+  );
+  const [query, setQuery] = useHeld(
+    { org: "", screen: "store", id: "query" },
+    "",
+  );
+  const [kind, setKind] = useHeld({ org: "", screen: "store", id: "kind" }, "");
   const duration = useDurationText();
   const [products, setProducts] = useState<StoreProduct[]>();
   const [failure, setFailure] = useState<string>();
@@ -267,7 +303,7 @@ function ProductPage({
   const t = useT();
   const duration = useDurationText();
   const [product, setProduct] = useState<StoreProduct>();
-  const [names, setNames] = useState<OrderingName[]>([]);
+  const [names, setNames] = useState<OrderingName[]>();
   const [namesFailure, setNamesFailure] = useState<string>();
   const [failure, setFailure] = useState<string>();
   useEffect(() => {
@@ -376,40 +412,59 @@ function OrderForm({
 }: {
   core: Pick<StoreCore, "placeStoreOrder">;
   product: string;
-  names: OrderingName[];
+  // Absent until they are read.
+  names?: OrderingName[];
   namesFailure?: string;
   cancel: () => void;
   ordered: (id: string) => void;
 }) {
   const t = useT();
-  const [title, setTitle] = useState("");
-  const [request, setRequest] = useState("");
-  const [as, setAs] = useState("me");
-  const [chosenFiles, setChosenFiles] = useState<File[]>([]);
-  const [sending, setSending] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  const about = { org: "", screen: "storeOrder" };
+  const [title, setTitle, dropTitle] = useHeld(
+    { ...about, id: `${product}/title` },
+    "",
+  );
+  const [request, setRequest, dropRequest] = useHeld(
+    { ...about, id: `${product}/request` },
+    "",
+  );
+  const [as, setAs, dropAs] = useHeld({ ...about, id: `${product}/as` }, "me");
+  // Files are not held: the box that names them comes back empty, and
+  // what it does not show is not sent.
+  const [chosenFiles, setChosenFiles] = useState<File[]>(NO_FILES);
+  // Whom it may be in the name of can change while the form is away.
+  const chosenAs =
+    names && !names.some((one) => `${one.kind}:${one.subject}` === as)
+      ? "me"
+      : as;
+  // What was written for an order goes once it is placed or given up.
+  const drop = () => {
+    dropTitle();
+    dropRequest();
+    dropAs();
+  };
+  const [{ busy: sending, failure }, act] = useHeldAct(sendOf(product));
   const send = () => {
-    setSending(true);
-    setFailure(undefined);
-    const split = as.indexOf(":");
-    const chosen = as === "me" ? "me" : as.slice(0, split);
-    Promise.all(chosenFiles.map(readUpload))
-      .then((files: FileUpload[]) =>
-        core.placeStoreOrder(product, {
-          title: title.trim(),
-          request: request.trim(),
-          for: chosen,
-          subject: as === "me" ? "" : as.slice(split + 1),
-          files,
-        }),
-      )
-      .then(
-        (order) => ordered(order.id),
-        (error) => {
-          setFailure(t("shop.order.failed", { reason: message(error) }));
-          setSending(false);
-        },
-      );
+    const split = chosenAs.indexOf(":");
+    const chosen = chosenAs === "me" ? "me" : chosenAs.slice(0, split);
+    act(
+      () =>
+        Promise.all(chosenFiles.map(readUpload))
+          .then((files: FileUpload[]) =>
+            core.placeStoreOrder(product, {
+              title: title.trim(),
+              request: request.trim(),
+              for: chosen,
+              subject: chosenAs === "me" ? "" : chosenAs.slice(split + 1),
+              files,
+            }),
+          )
+          .then((order) => {
+            drop();
+            ordered(order.id);
+          }),
+      (error) => t("shop.order.failed", { reason: message(error) }),
+    );
   };
   return (
     <form
@@ -424,6 +479,7 @@ function OrderForm({
         <Input
           required
           maxLength={200}
+          readOnly={sending}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
         />
@@ -432,6 +488,7 @@ function OrderForm({
         <span>{t("shop.order.need")}</span>
         <Textarea
           rows={6}
+          readOnly={sending}
           value={request}
           onChange={(event) => setRequest(event.target.value)}
         />
@@ -460,7 +517,7 @@ function OrderForm({
         >
           {[
             { value: "me", label: t("shop.order.you") },
-            ...names.map((name) => ({
+            ...(names ?? []).map((name) => ({
               value: `${name.kind}:${name.subject}`,
               label:
                 name.kind === "bot"
@@ -472,9 +529,9 @@ function OrderForm({
               key={choice.value}
               type="button"
               role="radio"
-              aria-checked={as === choice.value}
+              aria-checked={chosenAs === choice.value}
               onClick={() => setAs(choice.value)}
-              className={`h-8 rounded-full border px-3 text-sm ${as === choice.value ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-accent"}`}
+              className={`h-8 rounded-full border px-3 text-sm ${chosenAs === choice.value ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-accent"}`}
             >
               {choice.label}
             </button>
@@ -493,7 +550,14 @@ function OrderForm({
         </p>
       )}
       <div className="flex gap-2">
-        <Button type="button" variant="ghost" onClick={cancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            drop();
+            cancel();
+          }}
+        >
           {t("shop.order.cancel")}
         </Button>
         <Button type="submit" disabled={sending || title.trim() === ""}>

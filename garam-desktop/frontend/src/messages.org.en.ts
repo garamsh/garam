@@ -189,6 +189,7 @@ export const orgEn = {
   "team.delete.body":
     "The team is removed. Its members stay in the organization.",
   "team.delete.action": "Delete",
+  "error.name.unseen": "The name has a character it can’t hold.",
   "error.group.parent_beneath":
     "A team can’t go under itself or a team beneath it.",
   "error.group.too_deep": "Teams go no deeper than five levels.",

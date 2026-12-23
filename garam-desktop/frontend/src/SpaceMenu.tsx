@@ -14,10 +14,12 @@ import { SlotTarget } from "./ListColumn";
 import type { Org } from "./OrgBadge";
 import { NESTS, UPPER } from "./shellMenu";
 import { useAccounts } from "./signIns";
-import { COMMANDS } from "./TabBar";
 
-// The desktop's column: the shared menu with this app's words, tabs and
-// the lists its screens fold out under their rows.
+// The keys that open the search.
+const COMMANDS = "Ctrl+K";
+
+// The desktop's column: the shared menu with this app's words and the
+// lists its screens fold out under their rows.
 export function SpaceMenu({
   orgs,
   org,

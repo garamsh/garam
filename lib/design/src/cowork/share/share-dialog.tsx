@@ -1,5 +1,5 @@
 import { CheckIcon, ChevronDownIcon, LinkIcon, UsersIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 
 import {
   Dialog,
@@ -18,8 +18,14 @@ import {
 import { FLAT_SHADE } from "../env/design";
 import { Face, useEnv, useName, useT } from "../env/env";
 import { Shut } from "../page/shut";
-import { type Grant, type Page, type Role, ROLES } from "../port/model";
-import { type Pages, below, grantsOf } from "../tree/tree";
+import {
+  type Grant,
+  type Managers,
+  type Page,
+  type Role,
+  ROLES,
+} from "../port/model";
+import { type Pages, below, grantsOf, narrowedAbove } from "../tree/tree";
 
 function useLabel() {
   const { teams } = useEnv();
@@ -83,6 +89,8 @@ export function ShareDialog({
   pages,
   orgDefault,
   owner,
+  managers,
+  told: tell,
   open,
   close,
   closed,
@@ -91,6 +99,7 @@ export function ShareDialog({
   setOrgRole,
   setPublicLink,
   restrictable = true,
+  restrictionUnread,
   note,
   unread,
 }: {
@@ -102,14 +111,21 @@ export function ShareDialog({
   orgDefault?: Role;
   // The organization's owner, who manages every page.
   owner: string;
+  // Who manages this page, read each time the window opens and again once
+  // `of`, the sharing as the app last read it, changes. Where `read`
+  // answers null nothing tells, and `owner` stands for it.
+  managers?: { read: () => Promise<Managers | null>; of: unknown };
+  // Told what `managers.read` answered for the page.
+  told?: (page: string, who: string[] | null) => void;
   open: boolean;
   close: () => void;
   // Where the focus goes once the dialog has closed.
   closed: () => void;
   // The viewer's role on the page, as the screen shows it.
   role: Role | null;
-  // Writes the page's own grants, narrowing them to those named where
-  // `restricted`; undefined drops them ("same as above").
+  // Writes the page's own grants. `restricted` is said only where the
+  // person changes whether those named alone reach the page; undefined
+  // grants drop them ("same as above").
   setShare: (grants: Grant[] | undefined, restricted?: boolean) => void;
   // Absent, the organization's role is only read, and the public link
   // is left out.
@@ -118,6 +134,9 @@ export function ShareDialog({
   // False where the app cannot narrow who a page reaches, nor go back
   // to what it takes from above.
   restrictable?: boolean;
+  // True until the app has read whether the page is narrowed: that is
+  // neither shown as a choice nor changed till then.
+  restrictionUnread?: boolean;
   // What the app says sharing does, under the title.
   note?: string;
   // Present where the page's grants could not be read: it reads them
@@ -129,6 +148,46 @@ export function ShareDialog({
   const label = useLabel();
   const [query, setQuery] = useState("");
   const { grants, from } = grantsOf(pages, page);
+  // null is nothing to tell; undefined is not read yet, which draws no
+  // line rather than one that may be wrong.
+  const [told, setTold] = useState<{ page: string; is: Managers | null }>();
+  const read = useRef(managers?.read);
+  const report = useRef(tell);
+  useEffect(() => {
+    read.current = managers?.read;
+    report.current = tell;
+  });
+  const stamp = managers?.of;
+  useEffect(() => {
+    if (!open || !read.current) return;
+    let current = true;
+    read.current().then(
+      (is) => {
+        if (!current) return;
+        setTold({ page: page.id, is });
+        // Some of them are no basis for a count.
+        report.current?.(page.id, is && !is.partial ? is.who : null);
+      },
+      () => current && setTold(undefined),
+    );
+    return () => {
+      current = false;
+    };
+  }, [open, page.id, stamp]);
+  const is = told?.page === page.id ? told.is : undefined;
+  const fixed =
+    !managers || is === null ? (owner ? [owner] : []) : (is?.who ?? []);
+  // A manage grant has its own row already. One nobody names is left
+  // out rather than drawn as its identifier.
+  const managing = fixed.filter(
+    (id) =>
+      !grants.some((g) => g.who === id && g.role === "manage") &&
+      [...people, ...teams].some((x) => x.id === id),
+  );
+  // Who manages the page has one line, whatever else they are granted.
+  const listed = grants.filter(
+    (g) => g.role === "manage" || !managing.includes(g.who),
+  );
   const own = from?.id === page.id;
   // Only a manager changes who reaches the page; anyone else reads the
   // list as words, with nothing that opens.
@@ -138,17 +197,38 @@ export function ShareDialog({
   const onlyWords = (
     <p className="text-xs text-muted-foreground">{t("drawer.shareNote")}</p>
   );
-  const restricted = !!from?.restricted;
+  const ownRestricted = own && !!from?.restricted;
+  const narrowedBy = narrowedAbove(pages, page);
+  const restricted = !!from?.restricted || !!narrowedBy;
+  // The page above that the narrowing comes from, where this page does
+  // not narrow by itself.
+  const above = !ownRestricted && narrowedBy ? pages[narrowedBy] : undefined;
   const parentTitle = (p: Page | null) => (p ? p.title || t("untitled") : "");
   const reach = below(pages, page.id);
 
-  const write = (next: Grant[], narrow = restricted) => setShare(next, narrow);
+  const write = (next: Grant[]) => {
+    // Manage taken back leaves the managers' line at once; the next read
+    // says who still manages by their role.
+    const dropped = grants
+      .filter(
+        (g) =>
+          g.role === "manage" &&
+          !next.some((n) => n.who === g.who && n.role === "manage"),
+      )
+      .map((g) => g.who);
+    if (is && dropped.length) {
+      const who = is.who.filter((id) => !dropped.includes(id));
+      setTold({ page: page.id, is: { ...is, who } });
+      report.current?.(page.id, is.partial ? null : who);
+    }
+    setShare(next);
+  };
   const add = (who: string) => {
     setQuery("");
     write([...grants, { who, role: "edit" }]);
   };
   const candidates = [
-    ...people.filter((p) => p.id !== owner).map((p) => p.id),
+    ...people.filter((p) => !fixed.includes(p.id)).map((p) => p.id),
     ...teams.map((x) => x.id),
   ].filter(
     (id) =>
@@ -233,13 +313,17 @@ export function ShareDialog({
               <span className="flex-1">
                 {restricted ? t("share.restrictedHere") : t("share.org")}
                 <span className="block text-xs text-muted-foreground">
-                  {own
-                    ? restricted
-                      ? t("share.narrowed")
-                      : t("share.orgDefault")
-                    : from
-                      ? t("share.inherited", { page: parentTitle(from) })
-                      : t("share.orgDefault")}
+                  {above
+                    ? t("share.inherited", { page: parentTitle(above) })
+                    : narrowedBy && !ownRestricted
+                      ? t("share.narrowedAbove")
+                      : own
+                        ? restricted
+                          ? t("share.narrowed")
+                          : t("share.orgDefault")
+                        : from
+                          ? t("share.inherited", { page: parentTitle(from) })
+                          : t("share.orgDefault")}
                   {" · "}
                   {t("share.orgDefaultWhere")}
                 </span>
@@ -255,16 +339,19 @@ export function ShareDialog({
                 ))}
             </li>
           )}
-          {owner && (
-            <li className="flex items-center gap-2 py-1 text-sm">
-              <Face id={owner} />
-              <span className="flex-1">{label(owner)}</span>
+          {managing.map((id) => (
+            <li
+              key={`manages ${id}`}
+              className="flex items-center gap-2 py-1 text-sm"
+            >
+              <Face id={id} />
+              <span className="flex-1">{label(id)}</span>
               <span className="px-2 text-sm text-muted-foreground">
                 {t("role.manage")}
               </span>
             </li>
-          )}
-          {grants.map((g) => (
+          ))}
+          {listed.map((g) => (
             <li key={g.who} className="flex items-center gap-2 py-1 text-sm">
               {teams.some((x) => x.id === g.who) ? (
                 <UsersIcon className="size-[18px] text-muted-foreground" />
@@ -308,8 +395,12 @@ export function ShareDialog({
               <label className="flex min-h-7 items-center gap-2 touch:min-h-11">
                 <input
                   type="checkbox"
-                  checked={own && restricted}
-                  onChange={(e) => write(grants, e.target.checked)}
+                  checked={ownRestricted || !!narrowedBy}
+                  // What a page above narrows is changed on that page.
+                  disabled={
+                    restrictionUnread || (!!narrowedBy && !ownRestricted)
+                  }
+                  onChange={(e) => setShare(grants, e.target.checked)}
                   className="size-4 accent-primary"
                 />
                 <span className="flex-1">
@@ -341,8 +432,9 @@ export function ShareDialog({
             {restrictable && own && (
               <button
                 type="button"
+                disabled={restrictionUnread}
                 onClick={() => setShare(undefined)}
-                className="flex h-8 items-center self-start rounded px-1.5 text-muted-foreground hover:bg-muted touch:h-11"
+                className="flex h-8 items-center self-start rounded px-1.5 text-muted-foreground hover:bg-muted disabled:opacity-50 touch:h-11"
               >
                 {t("share.sameAsAbove")}
               </button>

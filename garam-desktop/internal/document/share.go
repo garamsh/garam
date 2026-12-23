@@ -57,6 +57,13 @@ type Recipient struct {
 	Org  string `json:"org"`
 }
 
+// PageManagers is who manages a page of an organization, by their GRNs.
+// Partial is set where more might than the platform asked about.
+type PageManagers struct {
+	Who     []string `json:"who"`
+	Partial bool     `json:"partial"`
+}
+
 // PageSharing is who a page is shared with and who it may be shared
 // with. PublicLink is where an organization's
 // published page is read, empty where it is not published. Shared says
@@ -68,9 +75,15 @@ type PageSharing struct {
 	Recipients []Recipient `json:"recipients"`
 	PublicLink string      `json:"publicLink,omitempty"`
 	Shared     bool        `json:"shared"`
-	SyncedAt   *time.Time  `json:"syncedAt,omitempty"`
-	Bytes      int64       `json:"bytes"`
-	Limit      int64       `json:"limit"`
+	// ListedOnly is whether only those listed reach an organization's page
+	// and what is under it.
+	ListedOnly bool `json:"listedOnly,omitempty"`
+	// ListedAbove is the ID of the nearest page above that only those
+	// listed reach, "" where none does.
+	ListedAbove string     `json:"listedAbove,omitempty"`
+	SyncedAt    *time.Time `json:"syncedAt,omitempty"`
+	Bytes       int64      `json:"bytes"`
+	Limit       int64      `json:"limit"`
 	// EarlierComments is set by the share that made a personal page's
 	// copy where this PC holds comments on the page: the copy is not
 	// given them.

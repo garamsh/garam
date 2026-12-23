@@ -58,6 +58,20 @@ export function grantsOf(
   return { grants: [], from: null };
 }
 
+// The nearest page above that only those listed reach, which narrows
+// this one whatever it holds of its own: what the app says of the page,
+// or what a page above holds.
+export function narrowedAbove(pages: Pages, page: Page): string | undefined {
+  if (page.restrictedBy) return page.restrictedBy;
+  let at = page.parent ? pages[page.parent] : undefined;
+  while (at) {
+    if (at.restricted) return at.id;
+    if (at.restrictedBy) return at.restrictedBy;
+    at = at.parent ? pages[at.parent] : undefined;
+  }
+  return undefined;
+}
+
 const RANK: Record<Role, number> = { view: 0, comment: 1, edit: 2, manage: 3 };
 
 export const canEdit = (role: Role | null) =>
@@ -77,10 +91,11 @@ export function roleOf(
 ): Role | null {
   if (who === rules.owner) return "manage";
   const { grants, from } = grantsOf(pages, page);
-  if (!from) return rules.orgDefault;
-  let best: Role | null = from.restricted
-    ? null
-    : (from.orgRole ?? rules.orgDefault);
+  if (!from) return narrowedAbove(pages, page) ? null : rules.orgDefault;
+  let best: Role | null =
+    from.restricted || narrowedAbove(pages, page)
+      ? null
+      : (from.orgRole ?? rules.orgDefault);
   for (const g of grants) {
     const team = rules.teams.find((t) => t.id === g.who);
     if (g.who === who || team?.members.includes(who))
@@ -140,7 +155,7 @@ export function dropPlacement(
 
 // Whether moving a page under another changes who may reach it: a page
 // that keeps no access of its own takes it from the page it is put
-// under.
+// under, and any page leaves behind the narrowing of those above it.
 export function moveChangesAccess(
   pages: Pages,
   id: string,
@@ -150,7 +165,11 @@ export function moveChangesAccess(
 ): boolean {
   const page = pages[id];
   if (!page || page.parent === parent) return false;
-  const moved = { ...pages, [id]: { ...page, parent } };
+  // What the app said narrows it from above was said of where it was.
+  const moved = {
+    ...pages,
+    [id]: { ...page, parent, restrictedBy: undefined },
+  };
   return who.some(
     (w) => roleOf(pages, page, w, rules) !== roleOf(moved, moved[id], w, rules),
   );

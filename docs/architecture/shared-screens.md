@@ -33,15 +33,16 @@ console draw, and how one drawing serves both.
   pinning this one's head, and the pin moves to `dev`'s commit once this
   one is merged.
 
-| Screen | Source in `lib/design/src` | What the app gives                                                                                             |
-| ------ | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Cowork | `cowork/`                  | a port and its words                                                                                           |
-| Teams  | `teams/`                   | `TeamsPort` (`teams/port.ts`) and the words of `teams/words.ts`                                                |
-| Menu   | `menu/`                    | its rows, organizations and foot buttons as props, `MenuEnv` (`menu/env.tsx`) and the words of `menu/words.ts` |
+| Screen                | Source in `lib/design/src` | What the app gives                                                                                             |
+| --------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Cowork                | `cowork/`                  | a port and its words                                                                                           |
+| Teams                 | `teams/`                   | `TeamsPort` (`teams/port.ts`) and the words of `teams/words.ts`                                                |
+| Menu                  | `menu/`                    | its rows, organizations and foot buttons as props, `MenuEnv` (`menu/env.tsx`) and the words of `menu/words.ts` |
+| The Inbox's task list | `inbox/`                   | the tasks as read, what each row asks of the app (`inbox/task-list.tsx`) and the words of `inbox/words.ts`     |
 
 The menu takes rows and no port, as it reads and changes nothing
-itself. The inbox, chat and the bot screens are decided and not built:
-each app still draws its own.
+itself. The rest of the inbox, chat and the bot screens are decided and
+not built: each app still draws its own.
 
 ## Rationale
 

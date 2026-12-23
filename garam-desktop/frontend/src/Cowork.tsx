@@ -279,10 +279,13 @@ function OwnCowork(props: Parameters<typeof SpaceCowork>[0]) {
   // The core opens it by itself once the keyring is unlocked outside
   // this screen.
   const { refresh } = notices;
-  useEffect(
-    () => (locked ? cowork.pages.watch("", refresh) : undefined),
-    [cowork, locked, refresh],
-  );
+  useEffect(() => {
+    if (!locked) return;
+    const stop = cowork.pages.watch("", refresh);
+    // It may have been unlocked before anything was listening.
+    refresh();
+    return stop;
+  }, [cowork, locked, refresh]);
   if (!notices.data && !notices.failure) return <RowsLoading />;
   if (!locked) return <SpaceCowork {...props} />;
   return (
@@ -377,13 +380,19 @@ function SpaceCowork({
   const [gone, setGone] = useState<Undoable>();
   const [sharing, setSharing] = useState<PageSharing>();
 
+  // The reads of the tree sent so far: an earlier one that answers late
+  // would put a page back where it was.
+  const loads = useRef(0);
   const load = useCallback(() => {
+    const sent = ++loads.current;
     port.all().then(
       (list) => {
+        if (sent !== loads.current) return;
         setPages(Object.fromEntries(list.map((p) => [p.id, p])));
         setDrawers(port.drawers());
       },
       (error: unknown) => {
+        if (sent !== loads.current) return;
         setDrawers(false);
         setFailure(t("cowork.readFailed", { reason: message(error, t) }));
       },
@@ -479,15 +488,25 @@ function SpaceCowork({
     }
     return "[]";
   };
-  // Whether a move changes who reaches a page. One with grants of its
-  // own keeps them, and where the grants cannot be read nothing is
-  // said.
+  // Whether a move changes who reaches a page. What narrows it from
+  // above is read of the page itself, as who moves it may not read the
+  // page that does. Grants of its own go with it, and where the grants
+  // cannot be read nothing is said.
   const reaches = async (
     id: string,
     from: string | null,
     to: string | null,
   ) => {
     try {
+      // The nearest page above that would narrow it where it goes.
+      const narrowing = async (at: string | null) => {
+        if (!at) return undefined;
+        const sharing = await cowork.sharing(at);
+        return sharing.listedOnly ? at : sharing.listedAbove;
+      };
+      const before = (await cowork.sharing(id)).listedAbove;
+      if ((before || undefined) !== ((await narrowing(to)) || undefined))
+        return true;
       if ((await port.listShares(id)).length) return false;
       return (await reach(from)) !== (await reach(to));
     } catch {

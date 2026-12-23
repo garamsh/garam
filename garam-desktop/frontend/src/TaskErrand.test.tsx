@@ -45,7 +45,7 @@ const task = (over: Partial<core.Task> = {}) =>
   ({
     org: "acme",
     page: "p",
-    last: { id: "m1" },
+    last: { id: "m1", at: "2026-12-01T09:00:00Z" },
     mayErrand: "yes",
     ...over,
   }) as core.Task;

@@ -18,6 +18,21 @@ function awaitsSignIn(entry: Entry, signInWaiting?: boolean) {
   return !!signInWaiting;
 }
 
+// What is said under a message the bot holds until it has a model key or
+// its engine answers, by the reason its daemon gives.
+const WAITS = {
+  modelKeysUnlisted: "transcript.keysUnread",
+  modelKeyMissing: "transcript.keyNotFound",
+  modelKeyRefused: "transcript.keyNotUsable",
+  noModelKey: "transcript.noKey",
+  engineUnanswered: "transcript.engineUnanswered",
+} as const;
+
+function awaits(entry: Entry) {
+  if (entry.task !== "pending" && entry.task !== "given") return undefined;
+  return WAITS[entry.reason as keyof typeof WAITS];
+}
+
 // The messages of a chat in order: left's on the left under its face
 // and name, the other one's in a bubble on the right. Each day opens
 // with its date. The message marked, where there is one, stands out and
@@ -68,7 +83,8 @@ export function Transcript({
       : entry.task === "failed"
         ? "failed"
         : undefined;
-    const held = awaitsSignIn(entry, signInWaiting);
+    const wait = awaits(entry);
+    const held = !!wait || awaitsSignIn(entry, signInWaiting);
     // Where the login ended partway the task is not sent again, which
     // could do a thing twice.
     const lost = entry.task === "failed" && entry.reason === "signInLost";
@@ -110,6 +126,9 @@ export function Transcript({
             <span className="text-xs text-muted-foreground">
               {t("transcript.signInLost")}
             </span>
+          )}
+          {wait && (
+            <span className="text-xs text-muted-foreground">{t(wait)}</span>
           )}
           {!held && !lost && mark && (
             <span

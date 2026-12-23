@@ -115,7 +115,9 @@ func TestFolderLogin_ABotWaitsForTheSignInAndRunsAfterIt(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.AccountMissing, list[0].State, "none was ever there")
 
-	assert.Equal(t, v1alpha1.SessionFailed, answerCode(t, s, "", "bad").State)
+	bad := answerCode(t, s, "", "bad")
+	assert.Equal(t, v1alpha1.SessionFailed, bad.State)
+	assert.Equal(t, v1alpha1.SessionCodeRefused, bad.Reason)
 	loginState(t, s, v1alpha1.LoginMissing)
 	assert.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
 	loginState(t, s, v1alpha1.LoginLoggedIn)

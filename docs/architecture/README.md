@@ -3005,3 +3005,7 @@ ADRs:
   and no Ctrl+W; a screen left holds what was chosen, typed and
   scrolled, in memory alone; supersedes in part 0261, 0264, 0362 and
   0398; accepted
+- [0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)
+  — a page's sealed sheet holds `ownProperties`, definitions of the page
+  alone which its children do not take, kept where the page goes and
+  through a version put back and a copy; adds to 0363; accepted

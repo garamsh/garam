@@ -144,7 +144,7 @@ func (r *fakeSignIn) End()        { _ = r.finish(errors.New("it was ended")) }
 
 func (r *fakeSignIn) Code(code string) error {
 	if code != "good" {
-		return r.finish(errors.New("the engine did not take the code"))
+		return r.finish(ErrCodeRefused)
 	}
 	return r.finish(nil)
 }
@@ -354,11 +354,11 @@ func TestLoginGuard_AnEngineThatGivesNoAnswerForLongPutsTheLoginInDoubtUntilItDo
 	require.NotEmpty(t, checked(t, g, "ada"))
 	on(9 * time.Hour)
 	for range int(guardDoubts / guardLooks) {
-		require.NotContains(t, checked(t, g, "ada"), mayNeedSignIn, "an answer missed long before is not counted")
+		require.NotContains(t, checked(t, g, "ada"), notConfirmed, "an answer missed long before is not counted")
 		assert.False(t, doubted())
 		on(guardLooks)
 	}
-	assert.Contains(t, checked(t, g, "ada"), mayNeedSignIn)
+	assert.Contains(t, checked(t, g, "ada"), notConfirmed)
 	assert.True(t, doubted())
 	assert.NotEmpty(t, <-news)
 	assert.Zero(t, e.stopped, "it is refused by nobody")

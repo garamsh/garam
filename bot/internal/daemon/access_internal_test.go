@@ -97,6 +97,12 @@ func (p *onePlace) EngineAccount(name string) (EngineAccount, error) {
 	return EngineAccount{}, nil
 }
 
+func (p *onePlace) LeaveEngineAccount(name string) {
+	if p.Service != nil {
+		p.Service.LeaveEngineAccount(name)
+	}
+}
+
 func (p *onePlace) SetEgressRemade(name string) {
 	if p.Service != nil {
 		p.Service.SetEgressRemade(name)

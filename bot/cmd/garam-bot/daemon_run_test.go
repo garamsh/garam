@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,25 +18,46 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
-// TestRunDaemon_FillsInThePersonsOwnServiceBeforeItServes holds that runDaemon applies personsOwn: a
-// PC's daemon started with no login flag names its own account the login's owner, which its socket
-// answers by serving the logins to it and to no one else.
-func TestRunDaemon_FillsInThePersonsOwnServiceBeforeItServes(t *testing.T) {
+// serve runs the person's own daemon, changed by change, in a home whose ~/.claude holds a login, and
+// answers one GET of its API with the status and the body.
+func serve(t *testing.T, change func(*daemonConfig)) func(path string) (int, string) {
+	t.Helper()
+	call := serveCalls(t, change)
+	return func(path string) (int, string) { return call(http.MethodGet, path, "") }
+}
+
+// serveCalls is serve for a call of any method, with a JSON body where one is given.
+func serveCalls(t *testing.T, change func(*daemonConfig)) func(method, path, body string) (int, string) {
+	t.Helper()
 	root, err := os.MkdirTemp("", "run")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(root) })
 	t.Setenv("HOME", filepath.Join(root, "home"))
-	require.NoError(t, os.MkdirAll(filepath.Join(root, "home", ".claude"), 0o700))
+	writeTree(t, filepath.Join(root, "home", ".claude"), map[string]string{".credentials.json": "own"})
 
 	cfg := aPersonsOwnService()
+	serveIn(t, root, &cfg)
+	change(&cfg)
+
+	return call(t, cfg)
+}
+
+// serveIn has cfg keep everything of the daemon's in root.
+func serveIn(t *testing.T, root string, cfg *daemonConfig) {
+	t.Helper()
 	cfg.apiSocket = filepath.Join(root, "api", "d.sock")
 	cfg.hostDir = filepath.Join(root, "host")
-	cfg.sandbox.off = true
+	cfg.sandbox.runtimeDir = filepath.Join(root, "sb")
 	cfg.options.StateDir = filepath.Join(root, "state")
 	cfg.options.Logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+}
 
+// call runs the daemon of cfg until the test ends, and answers calls of its API.
+func call(t *testing.T, cfg daemonConfig) func(method, path, body string) (int, string) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() { ended <- runDaemon(ctx, cfg) }()
@@ -45,15 +69,101 @@ func TestRunDaemon_FillsInThePersonsOwnServiceBeforeItServes(t *testing.T) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", cfg.apiSocket)
 	}}}
 
-	var status int
-	require.Eventually(t, func() bool {
-		response, err := client.Get("http://daemon" + v1alpha1.Prefix + "/logins")
-		if err != nil {
-			return false
-		}
-		defer response.Body.Close()
-		status = response.StatusCode
-		return true
-	}, 10*time.Second, 10*time.Millisecond, "the daemon serves")
+	return func(method, path, content string) (status int, body string) {
+		t.Helper()
+		require.Eventually(t, func() bool {
+			request, err := http.NewRequestWithContext(ctx, method, "http://daemon"+v1alpha1.Prefix+path, strings.NewReader(content))
+			require.NoError(t, err)
+			request.Header.Set("Content-Type", "application/json")
+			response, err := client.Do(request)
+			if err != nil {
+				return false
+			}
+			defer response.Body.Close()
+			raw, err := io.ReadAll(response.Body)
+			status, body = response.StatusCode, string(raw)
+			return err == nil
+		}, 10*time.Second, 10*time.Millisecond, "the daemon serves")
+		return status, body
+	}
+}
+
+// TestRunDaemon_FillsInThePersonsOwnServiceBeforeItServes holds that runDaemon applies personsOwn: a
+// PC's daemon started with no login flag names its own account the login's owner, which its socket
+// answers by serving the logins to it and to no one else.
+func TestRunDaemon_FillsInThePersonsOwnServiceBeforeItServes(t *testing.T) {
+	get := serve(t, func(cfg *daemonConfig) { cfg.sandbox.off = true })
+	status, _ := get("/logins")
 	assert.Equal(t, http.StatusOK, status, "the daemon's own account is the logins' owner")
+}
+
+// TestRunDaemon_KeepsThePersonsOwnServicesLoginsInLoginFolders holds what a daemon with login
+// folders serves: the login in the person's own ~/.claude is none of the place's, which asks for a sign-in.
+func TestRunDaemon_KeepsThePersonsOwnServicesLoginsInLoginFolders(t *testing.T) {
+	adapter := anAdapter(t)
+	needsHostSandbox(t, sandboxed(v1alpha1.PlacePC, adapter))
+	get := serve(t, func(cfg *daemonConfig) {
+		cfg.sandbox.entrypoint, cfg.sandbox.acpEntrypoint = adapter, adapter
+		cfg.loginsDir = filepath.Join(cfg.options.StateDir, "logins")
+	})
+	status, body := get("/accounts/" + hostworkspace.ClaudeHarness)
+	require.Equal(t, http.StatusOK, status, body)
+	assert.Contains(t, body, `"id":"default"`)
+	require.Eventually(t, func() bool {
+		_, body := get("/logins/" + hostworkspace.ClaudeHarness)
+		var login v1alpha1.Login
+		require.NoError(t, json.Unmarshal([]byte(body), &login))
+		// The computer the test runs on may have no Claude Code, or one that is too old.
+		return slices.Contains([]string{v1alpha1.LoginMissing, v1alpha1.LoginNotInstalled, v1alpha1.LoginUnsupported}, login.State)
+	}, 30*time.Second, 10*time.Millisecond, "the login in ~/.claude is none of the place's")
+}
+
+// TestRunDaemon_TurnsNoLoginFoldersOnAsTheInstalledUnitStartsIt runs the daemon with the flags of the package's
+// unit, whose %-names are filled in as systemd fills them for a person: it keeps what a daemon without login
+// folders keeps, and nothing more.
+func TestRunDaemon_TurnsNoLoginFoldersOnAsTheInstalledUnitStartsIt(t *testing.T) {
+	unit, err := os.ReadFile(filepath.Join("..", "..", "packaging", "garam-bot-daemon.service"))
+	require.NoError(t, err)
+	_, line, ok := strings.Cut(string(unit), "\nExecStart=/usr/bin/garam-bot daemon ")
+	require.True(t, ok)
+	line, _, _ = strings.Cut(line, "\n")
+
+	root, err := os.MkdirTemp("", "unit")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(root) })
+	t.Setenv("HOME", filepath.Join(root, "home"))
+	t.Setenv("XDG_RUNTIME_DIR", root)
+	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
+	writeTree(t, filepath.Join(root, "home", ".claude"), map[string]string{".credentials.json": "own"})
+	for _, dir := range []string{"state", "garam-bot"} {
+		require.NoError(t, os.Mkdir(filepath.Join(root, dir), 0o700))
+	}
+	var args []string
+	for _, arg := range strings.Fields(line) {
+		if strings.HasPrefix(arg, "$DAEMON_") {
+			continue // empty where the person sets none
+		}
+		args = append(args, strings.NewReplacer("%S", filepath.Join(root, "state"), "%t", root, "/etc/garam-bot", filepath.Join(root, "etc")).Replace(arg))
+	}
+	require.NotContains(t, strings.Join(args, " "), "%")
+
+	var cfg daemonConfig
+	command := daemonCommand(&cfg)
+	require.NoError(t, command.ParseFlags(args))
+	adapter := anAdapter(t)
+	// The adapters are where the package installs them.
+	cfg.sandbox.entrypoint, cfg.sandbox.acpEntrypoint = adapter, adapter
+	cfg.options.Logger = slog.New(slog.DiscardHandler)
+	needsHostSandbox(t, cfg)
+	status, body := call(t, cfg)(http.MethodGet, "/accounts/"+hostworkspace.ClaudeHarness, "")
+	require.Equal(t, http.StatusOK, status, body)
+	assert.Contains(t, body, `"id":"default"`)
+	var kept []string
+	entries, err := os.ReadDir(cfg.options.StateDir)
+	require.NoError(t, err)
+	for _, e := range entries {
+		kept = append(kept, e.Name())
+	}
+	assert.Equal(t, []string{"claude-accounts", "host-sandbox", "state.json"}, kept)
+	assert.Equal(t, "own", tree(t, filepath.Join(root, "home", ".claude"))[".credentials.json"])
 }

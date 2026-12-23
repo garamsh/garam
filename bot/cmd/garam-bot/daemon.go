@@ -67,8 +67,10 @@ const loginHarness = "claude-code"
 
 // newDaemonCommand returns the "garam-bot daemon" subcommand: it serves one place's local API,
 // interface 12, on its socket (ADR 0051).
-func newDaemonCommand() *cobra.Command {
-	var cfg daemonConfig
+func newDaemonCommand() *cobra.Command { return daemonCommand(&daemonConfig{}) }
+
+// daemonCommand is newDaemonCommand, which reads its flags into cfg.
+func daemonCommand(cfg *daemonConfig) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "daemon",
 		Short: "Serve one place's local API on its socket, and run its Bots in one host child \"garam-bot run\"",
@@ -77,7 +79,7 @@ func newDaemonCommand() *cobra.Command {
 			ctx, stop := signal.NotifyContext(command.Context(), syscall.SIGTERM, syscall.SIGINT)
 			defer stop()
 			cfg.options.Logger = slog.New(slog.NewJSONHandler(os.Stderr, nil))
-			return runDaemon(ctx, cfg)
+			return runDaemon(ctx, *cfg)
 		},
 	}
 	flags := command.Flags()

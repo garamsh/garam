@@ -105,9 +105,12 @@ function fakePages(space: {
               : "page",
       properties: n.properties ?? {},
       // As the stores answer it, a sheet nobody wrote included.
-      sheet: sheets.get(n.id) ?? {
-        properties: [],
-        views: [{ id: "table", name: "table", layout: "table" }],
+      sheet: {
+        ownProperties: [],
+        ...(sheets.get(n.id) ?? {
+          properties: [],
+          views: [{ id: "table", name: "table", layout: "table" }],
+        }),
       },
       order:
         space.nodes.filter((one) => one.parent === n.parent).indexOf(n) + 1,
@@ -226,6 +229,12 @@ function fakePages(space: {
           ...d,
           id: d.id || `prop-${i + 1}`,
         })) ?? null) as Sheet["properties"],
+        ownProperties: (
+          sheet.ownProperties ?? sheets.get(id)?.ownProperties
+        )?.map((d, i) => ({
+          ...d,
+          id: d.id || `own-${i + 1}`,
+        })) as Sheet["ownProperties"],
       });
       return write(id, {});
     },

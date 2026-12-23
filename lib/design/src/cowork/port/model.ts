@@ -154,6 +154,8 @@ export interface Page {
   valueBy: Record<string, string>;
   // The properties of this page's children.
   sheet: PropDef[];
+  // The properties this page alone has, which its children do not.
+  own?: PropDef[];
   view: ViewType;
   // Shows the children as a collection even before there are any: set
   // where someone put a view on the page, not for the view or the

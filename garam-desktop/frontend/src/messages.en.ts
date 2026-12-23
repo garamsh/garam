@@ -99,6 +99,11 @@ export const en = {
   "aiAccounts.openRecords": "Open the records that could not be moved",
   "aiAccounts.openRecordsFailed": "Could not open the folder.",
   "transcript.signInLost": "The login was lost, so this stopped",
+  "transcript.keysUnread": "Waiting: the keys can’t be read yet",
+  "transcript.keyNotFound": "Waiting: the saved key can’t be found",
+  "transcript.keyNotUsable": "Waiting: this bot can’t use its key now",
+  "transcript.noKey": "Waiting: this bot has no key yet",
+  "transcript.engineUnanswered": "The AI is not answering. Checking again",
   "claude.invalid": "The code is not one line of text. Check it and try again.",
   "newBot.engineLogin":
     "This bot uses this PC’s own {engine} login, as you use it yourself. If you have not signed in yet, run “{command}” on this PC.",

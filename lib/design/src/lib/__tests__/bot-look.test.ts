@@ -30,8 +30,8 @@ describe("defaultBotLook", () => {
 });
 
 describe("parseBotLook", () => {
-  // The desktop app tells garam the look it draws, worked out in Go, and
-  // its test reads the same cases.
+  // The desktop app tells garam the look it draws, worked out in Go,
+  // and its test reads the same cases.
   it.each(drawn)("draws $id with $saved as the desktop app says", (c) => {
     expect(parseBotLook(c.saved, c.id)).toEqual(c.look);
   });

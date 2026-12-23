@@ -17,7 +17,8 @@ type Drawn struct {
 }
 
 // characters are the looks a bot nobody decorated is given, in the
-// order of BOT_CHARACTERS in lib/design's bot-look.ts, which draws them.
+// order of BOT_CHARACTERS in lib/design's bot-look.ts, which draws
+// them.
 var characters = []Drawn{
 	{Color: "indigo", Head: "headset"},
 	{Color: "amber", Face: "glasses", Tool: "clipboard"},

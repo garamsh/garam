@@ -44,9 +44,9 @@ type localBots interface {
 
 var _ localBots = (*place.Client)(nil)
 
-// typedNames reads the names the person gave the bots of this PC and the
-// looks they are drawn with, which the hub keeps by the ID the place
-// knows a bot by. participant.Service is it.
+// typedNames reads the names the person gave the bots of this PC and
+// the looks they are drawn with, which the hub keeps by the ID the
+// place knows a bot by. participant.Service is it.
 type typedNames interface {
 	List(ctx context.Context) ([]participant.Participant, error)
 }
@@ -198,7 +198,8 @@ type sentShown struct {
 	shown account.Shown
 }
 
-// shownBots is what people see of the bots of the hub, by the ID of each.
+// shownBots is what people see of the bots of the hub, by the ID of
+// each.
 type shownBots map[string]account.Shown
 
 // of is what people see of the bot id. One the hub does not hold has no
@@ -224,8 +225,8 @@ func (p personalBots) shownByID(ctx context.Context) (shownBots, error) {
 
 // declare has garam hold the personal bot name, with the name the person
 // gave it and the look it is drawn with, and answers its GRN. Where the
-// hub is not read, nothing is declared: a declaration without them would
-// remove those garam holds.
+// hub is not read, nothing is declared: a declaration without them
+// would remove those garam holds.
 func (p personalBots) declare(ctx context.Context, name string) (string, error) {
 	looks, err := p.shownByID(ctx)
 	if err != nil {

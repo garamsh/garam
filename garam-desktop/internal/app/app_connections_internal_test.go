@@ -118,8 +118,8 @@ type identity struct {
 	// declaration carried.
 	shown map[string]string
 	typed map[string]string
-	// looks is the look each record has, the one its name picks where it
-	// is absent, and drawn the one each declaration carried.
+	// looks is the look each record has, the one its name picks where
+	// it is absent, and drawn the one each declaration carried.
 	looks map[string]account.Look
 	drawn map[string]account.Look
 }

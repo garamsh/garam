@@ -123,8 +123,8 @@ type personalRecord interface {
 	// first, so the bot gets a GRN of its own with none of the old
 	// grants. Another PC's of the name is left as it is.
 	made(ctx context.Context, name string)
-	// redrawn has garam hold the look the bot name is now drawn with. One
-	// it does not take is sent again at the next bind.
+	// redrawn has garam hold the look the bot name is now drawn with.
+	// One it does not take is sent again at the next bind.
 	redrawn(ctx context.Context, name string)
 	// isPersonal says whether name is a personal bot, which only a bot
 	// not yet deleted can be told by.

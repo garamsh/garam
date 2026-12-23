@@ -5,11 +5,12 @@ import { cn } from "../../lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu";
 import { reveal } from "../env/design";
 import { useDesign, useEnv } from "../env/env";
+import { MenuEntries } from "../page/menu-entries";
+import { trashEntry } from "../page/more";
 import type { Page } from "../port/model";
 import type { CollectionActions } from "./actions";
 
@@ -52,27 +53,36 @@ export function RowMenu({
           <MoreHorizontalIcon className="size-3.5" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto min-w-44">
-          {move && (
-            <DropdownMenuItem onSelect={() => move(item.id)}>
-              {t("row.move")}
-            </DropdownMenuItem>
-          )}
-          {download && (
-            <DropdownMenuItem
-              // What was not saved is asked for again by the same item.
-              onSelect={() => {
-                setUnsaved(false);
-                download.download(item.id).catch(() => setUnsaved(true));
-              }}
-            >
-              {t("file.download", { name })}
-            </DropdownMenuItem>
-          )}
-          {trash && (
-            <DropdownMenuItem onSelect={() => trash(item.id)}>
-              {t("toTrash")}
-            </DropdownMenuItem>
-          )}
+          <MenuEntries
+            entries={[
+              ...(move
+                ? [
+                    {
+                      id: "move",
+                      label: t("row.move"),
+                      run: () => move(item.id),
+                    },
+                  ]
+                : []),
+              ...(download
+                ? [
+                    {
+                      id: "download",
+                      label: t("file.download", { name }),
+                      // What was not saved is asked for again by the same
+                      // item.
+                      run: () => {
+                        setUnsaved(false);
+                        download
+                          .download(item.id)
+                          .catch(() => setUnsaved(true));
+                      },
+                    },
+                  ]
+                : []),
+              ...(trash ? [trashEntry(t, () => trash(item.id))] : []),
+            ]}
+          />
         </DropdownMenuContent>
       </DropdownMenu>
     </>

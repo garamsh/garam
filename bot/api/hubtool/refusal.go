@@ -68,6 +68,16 @@ var words = map[string]string{
 	"cowork.body":               "this type of node keeps no body",
 }
 
+// mailWords are what a bot is told of each refusal of mail garam codes.
+var mailWords = map[string]string{
+	"mail.held":           "another has taken this mail and answers it, so nothing was sent: pass it by",
+	"mail.answered":       "this mail has its answer already, so nothing was sent",
+	"mail.writer_refused": "you may not see the bot that wrote this mail, so nothing was sent: leave it to another who receives for the team",
+	"mail.team_full":      "as much mail waits for that team as it holds, so nothing was sent: tell whoever gave you the work",
+	"mail.sender_full":    "as much mail of yours waits for teams as garam holds, so nothing was sent: wait for answers",
+	"message.self":        "nobody but you would receive it, so nothing was sent",
+}
+
 // NotSent is ErrDenied of a message of kind to to.
 func NotSent(kind Kind, to string) error {
 	return fmt.Errorf("send the %s to %q: %w", kind, to, ErrDenied)
@@ -102,6 +112,9 @@ func Refused(what string, status int, reason, detail string) error {
 		return ErrRepeated
 	}
 	if said, ok := words[reason]; ok {
+		return errors.New(said)
+	}
+	if said, ok := mailWords[reason]; ok {
 		return errors.New(said)
 	}
 	return errors.New(Quoted(what, status, detail))

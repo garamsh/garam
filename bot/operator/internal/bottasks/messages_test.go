@@ -134,6 +134,44 @@ func TestService_AnswersMailToItsWriterAlone(t *testing.T) {
 	})
 }
 
+// TestService_WritesBackToTheTeamThatAnswered holds that a team's answer is the bot's own mail, taken as it is
+// read, and that what answers it goes to the team as new mail over the one it answers.
+func TestService_WritesBackToTheTeamThatAnswered(t *testing.T) {
+	const team = "grn:acme/iam/group/refunds"
+	var taken []string
+	answered := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		taken = append(taken, r.Method+" "+r.URL.Path+" "+string(body))
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Query().Get("teamMail") == "":
+			_, _ = io.WriteString(w, `{"mail":[{"id":"a1","bot":"`+keeperGRN+`","person":"`+kim+`","direction":"in","body":"Done",`+
+				`"standing":"in_org","createdAt":"2026-12-22T09:00:00Z","team":{"id":"`+team+`","name":"Refunds","side":"from"}}]}`)
+		case strings.HasSuffix(r.URL.Path, "/taking"):
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":"m2","receivedBy":{"id":"`+team+`"}}`)
+		}
+	})
+	s := serve(t, answered, both(), &delegation{}, &clock{now: time.Now()})
+	read, failed := said(t, s, keeper, hubtool.ReadMail, `{"id":"a1"}`)
+	require.False(t, failed, read)
+	assert.Contains(t, read, `"state":"answer"`)
+	assert.Contains(t, read, `"from":"`+kim+`"`)
+
+	text, failed := said(t, s, keeper, hubtool.SendMail, `{"to":"`+kim+`","text":"Thanks","replyTo":"a1"}`)
+	assert.True(t, failed, "the one who answered did so in the team's name")
+	assert.Contains(t, text, "did not write mail")
+	text, failed = said(t, s, keeper, hubtool.SendMail, `{"to":"`+team+`","text":"Thanks","replyTo":"a1"}`)
+	require.False(t, failed, text)
+	assert.JSONEq(t, sentM2, text)
+	const own = " /v1/orgs/acme/registered-bots/keeper/mail"
+	assert.Equal(t, []string{
+		"GET" + own + " ", "POST" + own + "/a1/taking ", `POST /v1/orgs/acme/groups/refunds/mail {"body":"Thanks","inReplyTo":"a1"}`,
+	}, taken)
+}
+
 // TestService_KnowsWhoWroteMailItTook holds that garam telling of taken mail no more leaves it answerable by
 // the bot it was shown, and by no other.
 func TestService_KnowsWhoWroteMailItTook(t *testing.T) {
@@ -184,20 +222,26 @@ func TestService_KeepsNothingOfABotThatIsGone(t *testing.T) {
 // TestService_RefusesAMessageBeforeItIsSent holds what the tools refuse of themselves: nothing is asked of
 // garam and nothing counts to the hour's limit.
 func TestService_RefusesAMessageBeforeItIsSent(t *testing.T) {
-	const toWhom = "a member or a bot of your organization"
+	const (
+		toWhom = "a member, a bot or a team of your organization"
+		noID   = "no identifier"
+	)
 	cases := map[string]struct{ tool, to, want string }{
 		"a chat to a bot": {hubtool.SendChat, otherGRN, hubtool.NotSent(hubtool.KindChat, otherGRN).Error()},
 		"a chat to a member's bot": {hubtool.SendChat, "grn:acme/iam/seat/helper",
 			hubtool.NotSent(hubtool.KindChat, "grn:acme/iam/seat/helper").Error()},
 		"another organization's seat": {hubtool.SendMail, "grn:globex/iam/seat/helper", toWhom},
-		"a seat that names a route":   {hubtool.SendMail, "grn:acme/iam/seat/..", "no identifier"},
+		"a seat that names a route":   {hubtool.SendMail, "grn:acme/iam/seat/..", noID},
 		"mail to itself":              {hubtool.SendMail, keeperGRN, "a message goes to someone else"},
 		"mail to me":                  {hubtool.SendMail, "me", "a message goes to someone else"},
 		"another organization's bot":  {hubtool.SendMail, "grn:globex/iam/bot/other", toWhom},
 		"an organization of a prefix": {hubtool.SendMail, "grn:acm/iam/bot/other", toWhom},
 		"a name that is no GRN":       {hubtool.SendMail, "other", toWhom},
-		"a bot that names a route":    {hubtool.SendMail, "grn:acme/iam/bot/..", "no identifier"},
+		"a bot that names a route":    {hubtool.SendMail, "grn:acme/iam/bot/..", noID},
 		"mail to a person":            {hubtool.SendMail, kim, "use send_chat"},
+		"a chat to a team":            {hubtool.SendChat, "grn:acme/iam/group/refunds", "a team is mailed"},
+		"another organization's team": {hubtool.SendMail, "grn:globex/iam/group/refunds", toWhom},
+		"a team that names a route":   {hubtool.SendMail, "grn:acme/iam/group/..", noID},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -236,13 +280,13 @@ func TestService_ReadsTheBotsOwnInboxAsMaterial(t *testing.T) {
 	}
 	const own = "/v1/orgs/acme/registered-bots/keeper/"
 	assert.Equal(t, []string{
-		"GET " + own + "mail", "GET " + own + "cowork/notices",
-		"GET " + own + "mail", "POST " + own + "mail/m1/taking", "GET " + own + "mail",
+		"GET " + own + "mail", "GET " + own + "mail", "GET " + own + "cowork/notices",
+		"GET " + own + "mail", "POST " + own + "mail/m1/taking", "GET " + own + "mail", "GET " + own + "mail",
 	}, p.taken)
 	// No argument reads another bot's.
 	text, failed := said(t, s, keeper, hubtool.ListInbox, `{"bot":"other"}`)
 	assert.True(t, failed, text)
-	assert.Len(t, p.taken, 5)
+	assert.Len(t, p.taken, 7)
 }
 
 // TestService_CountsEverythingThatReachesSomeoneToOneLimit holds that tasks, mail, chats and comments that

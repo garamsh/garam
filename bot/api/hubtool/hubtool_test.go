@@ -3,6 +3,7 @@ package hubtool_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -112,4 +113,56 @@ func TestTools_AreEachServedOnceWithASchemaThatTakesNothingElse(t *testing.T) {
 		require.NotNil(t, schema.AdditionalProperties, tool.Name)
 		assert.False(t, *schema.AdditionalProperties, tool.Name)
 	}
+}
+
+// mailbox is Messages with one mail of the bot's own, whose teams' mail is received or fails.
+type mailbox struct {
+	hubtool.Messages
+	received []hubtool.Mail
+	more     bool
+	err      error
+}
+
+func (mailbox) Inbox(context.Context) ([]hubtool.Mail, error) {
+	return []hubtool.Mail{{ID: "own", From: "grn:acme/iam/user/kim", Body: "Now?"}}, nil
+}
+
+func (m mailbox) TeamMail(context.Context) ([]hubtool.Mail, bool, error) {
+	return m.received, m.more, m.err
+}
+
+func TestCall_ListsTheBotsOwnMailWhereThatOfItsTeamsIsManyOrCannotBeRead(t *testing.T) {
+	list := func(m mailbox) (out struct {
+		Mail, TeamMail []struct{ ID string }
+		MoreTeamMail   bool
+		TeamMailUnread string
+	}) {
+		a, err := hubtool.Call(t.Context(), hubtool.Place{Messages: m}, hubtool.ListInbox, json.RawMessage(`{}`))
+		require.NoError(t, err)
+		require.NoError(t, json.Unmarshal([]byte(a.Text), &out))
+		require.Len(t, out.Mail, 1)
+		return out
+	}
+	away := list(mailbox{err: errors.New("garam is away")})
+	assert.Contains(t, away.TeamMailUnread, "garam is away")
+	assert.Empty(t, away.TeamMail)
+
+	var many []hubtool.Mail
+	for i := range 51 {
+		many = append(many, hubtool.Mail{ID: fmt.Sprint(i), Team: &hubtool.MailTeam{ID: "grn:acme/iam/group/pay", State: hubtool.TeamMailWaits}})
+	}
+	all := list(mailbox{received: many[:50]})
+	assert.Len(t, all.TeamMail, 50)
+	assert.False(t, all.MoreTeamMail)
+	assert.True(t, list(mailbox{received: many[:1], more: true}).MoreTeamMail, "more than the place read")
+	all = list(mailbox{received: many})
+	assert.Len(t, all.TeamMail, 50)
+	assert.True(t, all.MoreTeamMail)
+}
+
+func TestOrgMail_SaysWhoseAnswerCanNotBeAnswered(t *testing.T) {
+	var m hubtool.OrgMail
+	require.NoError(t, json.Unmarshal([]byte(`{"id":"m1","person":"grn:acme/iam/group/pay","team":{"id":"grn:acme/iam/group/pay","side":"from","byGaram":true}}`), &m))
+	assert.Equal(t, hubtool.TeamMailClosed, m.Mail().Team.State)
+	assert.Empty(t, hubtool.Received([]hubtool.OrgMail{m}))
 }

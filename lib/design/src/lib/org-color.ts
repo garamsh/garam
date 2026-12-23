@@ -13,3 +13,21 @@ export function orgColor(id: string): string {
   }
   return `${TINTS[hash % TINTS.length]} text-foreground`;
 }
+
+// What an organization's tile shows: the first letter of its name's
+// first word and of its last, so "ui-review" and "ui-review-2" read
+// apart; one letter for a one-word name, or for one in Hangul, two of
+// which do not fit the tile.
+export function orgInitial(name: string): string {
+  const words = name
+    .trim()
+    .split(/[\s_-]+/u)
+    .filter(Boolean);
+  const first = (word: string | undefined) =>
+    Array.from(word ?? "")[0]?.toUpperCase() ?? "";
+  const letters =
+    words.length > 1 && !/^\p{Script=Hangul}/u.test(words[0]!)
+      ? first(words[0]) + first(words.at(-1))
+      : first(words[0]);
+  return letters || "?";
+}

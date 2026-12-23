@@ -147,9 +147,10 @@ func (f *fixturePlace) start(ctx context.Context) error {
 	f.screens = daemon.NewScreenHub(fixtureScreens{}, time.Hour)
 	screens := daemon.WithScreens(f.screens)
 	memory := daemon.WithMemory(daemon.NewMemory(svc, []daemon.WorkspaceProvider{{Name: "container", Provider: f.homes}}))
-	f.api = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid()}, f.logger, memory, screens)
-	f.denied = daemon.NewHandler(svc, func() []int { return nil }, nil, f.logger, memory, screens)
-	f.controller = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{fixtureControllerOwner()}, f.logger, memory, screens)
+	records := daemon.WithRunRecords(daemon.NewRunRecords(svc, nil))
+	f.api = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid()}, f.logger, memory, screens, records)
+	f.denied = daemon.NewHandler(svc, func() []int { return nil }, nil, f.logger, memory, screens, records)
+	f.controller = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{fixtureControllerOwner()}, f.logger, memory, screens, records)
 	return nil
 }
 

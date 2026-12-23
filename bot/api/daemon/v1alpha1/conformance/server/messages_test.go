@@ -29,6 +29,38 @@ func since050(test func(t *testing.T)) func(*testing.T) {
 	}
 }
 
+// sinceForget skips a test of release 0.31.0 against a daemon that serves an earlier one.
+func sinceForget(test func(t *testing.T)) func(*testing.T) {
+	return func(t *testing.T) {
+		var versions v1alpha1.Versions
+		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
+		for _, v := range versions.Versions {
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 31) {
+				t.Skipf("the daemon serves %s %s, before 0.31.0", v.Version, v.SpecRelease)
+			}
+		}
+		test(t)
+	}
+}
+
+func messagesForgotten(t *testing.T) {
+	bot, id := unique("msg"), unique("task")
+	putBot(t, bot, "")
+	got := give(t, bot, id, "hello")
+	require.Equal(t, http.StatusCreated, got.status, got.raw)
+
+	for _, which := range []string{id, id, unique("task")} {
+		forgotten := api(t, http.MethodDelete, messagePath(bot, which)+"/records", nil)
+		assert.Equal(t, http.StatusNoContent, forgotten.status, forgotten.raw)
+	}
+	gone := api(t, http.MethodGet, messagePath(bot, id), nil)
+	assert.Equal(t, http.StatusNotFound, gone.status, gone.raw)
+	reused := give(t, bot, id, "again")
+	assert.Equal(t, v1alpha1.ErrMessageHeld, reused.code, reused.raw)
+	unknown := api(t, http.MethodDelete, messagePath(unique("msg"), id)+"/records", nil)
+	assert.Equal(t, http.StatusNotFound, unknown.status, unknown.raw)
+}
+
 func messagePath(bot, id string) string { return "/objects/Bot/" + bot + "/messages/" + id }
 
 func give(t *testing.T, bot, id, content string) answer {

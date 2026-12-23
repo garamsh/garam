@@ -54,6 +54,7 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/messages/{id}", map[string]http.HandlerFunc{
 		http.MethodGet: h.getMessage, http.MethodPut: h.putMessage, http.MethodDelete: h.deleteMessage,
 	})
+	route(p+"/objects/Bot/{name}/messages/{id}/records", map[string]http.HandlerFunc{http.MethodDelete: h.forgetMessage})
 	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.editMemory)})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.forgetMemory)})
@@ -146,6 +147,8 @@ type handler struct {
 	log    *slog.Logger
 	// memory serves the Bots' memory, nil where the daemon links no workspace provider.
 	memory Memory
+	// records removes what the Bots' workspaces keep of a task, nil where there is no workspace.
+	records RunRecords
 	// screens holds the Bots' screen targets, nil where the daemon runs none.
 	screens *ScreenHub
 }
@@ -444,6 +447,38 @@ func (h *handler) getMessage(w http.ResponseWriter, r *http.Request) {
 func (h *handler) deleteMessage(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.TakeMessage(r.PathValue("name"), r.PathValue("id")); err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// forgetMessage removes what the daemon and the Bot's workspaces keep of a message and its task
+// (MSG-13). The message is ended first, so that no task of it begins while its records go.
+func (h *handler) forgetMessage(w http.ResponseWriter, r *http.Request) {
+	name, id := r.PathValue("name"), r.PathValue("id")
+	runs, err := h.svc.EndForgottenMessage(name, id)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	kept := ""
+	if len(runs) > 0 {
+		if h.records == nil {
+			h.fail(w, r, fmt.Errorf("%w: this place removes no task's records", ErrNotKept))
+			return
+		}
+		if kept, err = h.records.Forget(r.Context(), name, runs); err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		// A message taken before is held no longer, and is so already.
+		if err := h.svc.TakeMessage(name, id); err != nil && !errors.Is(err, ErrNotFound) {
+			h.fail(w, r, err)
+			return
+		}
+	}
+	if kept != "" {
+		answer(w, http.StatusOK, v1alpha1.MessageForgotten{KeptBy: kept})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -752,6 +787,9 @@ type HandlerOption func(*handler)
 
 // WithMemory serves the Bots' memory through m (MEM-1). Without it no Bot has a home to read.
 func WithMemory(m Memory) HandlerOption { return func(h *handler) { h.memory = m } }
+
+// WithRunRecords removes the records of a forgotten message's task through r (MSG-13).
+func WithRunRecords(r RunRecords) HandlerOption { return func(h *handler) { h.records = r } }
 
 // memoryOwner serves a memory route to the uids that name the place owner alone (MEM-4).
 func (h *handler) memoryOwner(owners []int, next http.HandlerFunc) http.HandlerFunc {

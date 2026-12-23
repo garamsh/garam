@@ -149,6 +149,38 @@ func (s *service) TakeMessage(name, id string) error {
 	return nil
 }
 
+// EndForgottenMessage ends the message of the Bot name whose records are to be removed, so that no
+// task of it begins, and answers the identifiers its tasks may have run under: none where the Bot was
+// never given it (MSG-13). One whose task runs is refused.
+func (s *service) EndForgottenMessage(name, id string) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	records, err := s.recordsLocked(name)
+	if err != nil {
+		return nil, err
+	}
+	if !bot.ValidTaskID(id) {
+		return nil, fmt.Errorf("%w: %q is not a message identifier", ErrInvalidRequest, id)
+	}
+	record, err := records.Get(id)
+	if errors.Is(err, bot.ErrNoMessage) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrNotKept, err)
+	}
+	if record.Outcome == "" && s.runsLocked(records, name, id) {
+		return nil, fmt.Errorf("%w: %s", ErrMessageNotDone, id)
+	}
+	runs := records.RunsOf(id)
+	if record.Outcome == "" {
+		if err := records.Finish(id, agent.OutcomeStopped, "", s.clock()); err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrNotKept, err)
+		}
+	}
+	return runs, nil
+}
+
 // LoginStops keeps that the Bot's workspace is about to be stopped over its engine's login, so that a
 // task it cuts short after a tool call is not run again (bot ADR 0109). It is called with any lock held,
 // and the workspace is stopped whatever comes of it.

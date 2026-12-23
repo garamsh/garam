@@ -1,0 +1,366 @@
+package hostworkspace
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
+)
+
+// runID is what a task's identifier may be: one component of a path, with no leading dot.
+var runID = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$`)
+
+// ForgetRuns removes what the place keeps of the tasks runs of the workspace name: each task's
+// worktree, branch and files in the workspace, and the records Claude Code and Codex keep of it, in
+// the workspace, in its engine folder and in the person's own engine folders (bot ADR 0112). The
+// Bot's memory and every other task's records stay. It follows no link out of a folder it removes
+// from, needs no running workspace, and done again it removes what was left.
+func (p *Provider) ForgetRuns(ctx context.Context, name v1alpha1.Name, runs []string) error {
+	if _, err := v1alpha1.ParseName(string(name)); err != nil {
+		return err
+	}
+	l := p.layout(name, false)
+	engines := []string{l.engine, filepath.Join(l.data, ".claude"), filepath.Join(l.data, ".home", ".codex"), p.cfg.LoginDir}
+	for _, e := range p.cfg.Engines {
+		engines = append(engines, e.LoginDir)
+	}
+	if p.cfg.ClaudeAccounts != "" {
+		accounts, err := os.ReadDir(p.cfg.ClaudeAccounts)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		for _, account := range accounts {
+			if account.IsDir() {
+				engines = append(engines, filepath.Join(p.cfg.ClaudeAccounts, account.Name()))
+			}
+		}
+	}
+
+	return forgetRuns(ctx, l.data, engines, runs)
+}
+
+// forgetRuns removes the runs' trees from the data folder of a workspace, and their records from each
+// engine folder of engines. A folder that is not there holds nothing.
+func forgetRuns(ctx context.Context, data string, engines, runs []string) error {
+	for _, run := range runs {
+		if !runID.MatchString(run) {
+			return fmt.Errorf("%q is no task's identifier", run)
+		}
+	}
+	slices.Sort(engines)
+	for _, dir := range slices.Compact(engines) {
+		if dir == "" {
+			continue
+		}
+		if err := inRoot(dir, func(root *os.Root) error { return forgetRecords(ctx, root, runs) }); err != nil {
+			return fmt.Errorf("remove the records in %s: %w", dir, err)
+		}
+	}
+	if err := inRoot(data, func(root *os.Root) error { return forgetTrees(root, runs) }); err != nil {
+		return fmt.Errorf("remove the tasks' folders: %w", err)
+	}
+
+	return nil
+}
+
+func inRoot(dir string, do func(*os.Root) error) error {
+	root, err := os.OpenRoot(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+
+	return do(root)
+}
+
+// forgetTrees removes each run's worktree, attached files and branch (package agenthome).
+func forgetTrees(root *os.Root, runs []string) error {
+	branches := map[string]bool{}
+	for _, run := range runs {
+		for _, at := range []string{
+			path.Join("tasks", run),
+			path.Join("attachments", run),
+			path.Join("repo/.git/worktrees", run),
+			path.Join("repo/.git/refs/heads/task", run),
+			path.Join("repo/.git/logs/refs/heads/task", run),
+		} {
+			if err := root.RemoveAll(at); err != nil {
+				return err
+			}
+		}
+		branches["refs/heads/task/"+run] = true
+	}
+
+	return dropPacked(root, "repo/.git/packed-refs", branches)
+}
+
+// maxPackedRefs bounds the read of the refs git packed, which the Bot writes.
+const maxPackedRefs = 16 << 20
+
+// dropPacked takes the branches out of the refs git packed into one file.
+func dropPacked(root *os.Root, at string, branches map[string]bool) error {
+	info, err := root.Lstat(at)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxPackedRefs {
+		return fmt.Errorf("%s is no file of refs", at)
+	}
+	raw, err := root.ReadFile(at)
+	if err != nil {
+		return err
+	}
+	var kept bytes.Buffer
+	dropped := false
+	peeled := false
+	for line := range bytes.Lines(raw) {
+		fields := strings.Fields(string(line))
+		// A line that begins with ^ is of the ref above it.
+		if bytes.HasPrefix(line, []byte("^")) && peeled {
+			continue
+		}
+		peeled = len(fields) == 2 && branches[fields[1]]
+		if peeled {
+			dropped = true
+			continue
+		}
+		kept.Write(line)
+	}
+	if !dropped {
+		return nil
+	}
+	const next = "repo/.git/packed-refs.garam"
+	if err := root.RemoveAll(next); err != nil {
+		return err
+	}
+	if err := root.WriteFile(next, kept.Bytes(), info.Mode().Perm()); err != nil {
+		return err
+	}
+
+	return root.Rename(next, at)
+}
+
+// forgetRecords removes what Claude Code and Codex keep of the runs in the engine folder root.
+func forgetRecords(ctx context.Context, root *os.Root, runs []string) error {
+	workdirs := map[string]bool{}
+	for _, run := range runs {
+		workdirs[path.Join(v1alpha1.DataPath, "tasks", run)] = true
+	}
+	if err := forgetProjects(root, workdirs); err != nil {
+		return err
+	}
+
+	return forgetRollouts(ctx, root, workdirs)
+}
+
+// forgetProjects removes Claude Code's folders of the working folders, and of the folders below
+// them, where a subagent in a worktree of its own ran.
+func forgetProjects(root *os.Root, workdirs map[string]bool) error {
+	projects, err := fs.ReadDir(root.FS(), "projects")
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, entry := range projects {
+		for workdir := range workdirs {
+			name := guest.FolderName(workdir)
+			at := path.Join("projects", entry.Name())
+			below := false
+			if strings.HasPrefix(entry.Name(), name+"-") && entry.IsDir() {
+				// Another task's identifier may begin the same way, so the records say where it ran.
+				if below, err = ranBelow(root, at, workdir); err != nil {
+					return err
+				}
+			}
+			if entry.Name() != name && !below {
+				continue
+			}
+			if err := forgetProject(root, at); err != nil {
+				return err
+			}
+
+			break
+		}
+	}
+
+	return nil
+}
+
+// ranBelow reports whether a session of the project folder says it worked below workdir.
+func ranBelow(root *os.Root, project, workdir string) (bool, error) {
+	sessions, err := fs.ReadDir(root.FS(), project)
+	if err != nil {
+		return false, err
+	}
+	for _, entry := range sessions {
+		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".jsonl") {
+			continue
+		}
+		cwd, err := sessionWorkdir(root, path.Join(project, entry.Name()))
+		if err != nil {
+			return false, err
+		}
+		if strings.HasPrefix(cwd, workdir+"/") {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
+// sessionWorkdir is the working folder the first line of a Claude Code record that names one says.
+func sessionWorkdir(root *os.Root, at string) (string, error) {
+	file, err := root.Open(at)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = file.Close() }()
+	lines := bufio.NewReader(io.LimitReader(file, maxRecordLine))
+	for {
+		line, err := lines.ReadBytes('\n')
+		var said struct {
+			Cwd string `json:"cwd"`
+		}
+		// A line that is no such object says no working folder.
+		if json.Unmarshal(line, &said) == nil && said.Cwd != "" {
+			return path.Clean(said.Cwd), nil
+		}
+		if errors.Is(err, io.EOF) {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+}
+
+// forgetProject removes Claude Code's folder of a working folder, and first what it keeps elsewhere
+// under each session the folder names, so that a removal cut short still finds them.
+func forgetProject(root *os.Root, project string) error {
+	info, err := root.Lstat(project)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		sessions, err := fs.ReadDir(root.FS(), project)
+		if err != nil {
+			return err
+		}
+		todos, err := fs.ReadDir(root.FS(), "todos")
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		for _, entry := range sessions {
+			session, ok := strings.CutSuffix(entry.Name(), ".jsonl")
+			if !ok || !runID.MatchString(session) {
+				continue
+			}
+			kept := []string{
+				path.Join("file-history", session), path.Join("session-env", session),
+				path.Join("tasks", session), path.Join("debug", session+".txt"),
+			}
+			for _, todo := range todos {
+				if strings.HasPrefix(todo.Name(), session+"-") {
+					kept = append(kept, path.Join("todos", todo.Name()))
+				}
+			}
+			for _, at := range kept {
+				if err := root.RemoveAll(at); err != nil {
+					return err
+				}
+			}
+		}
+	}
+
+	return root.RemoveAll(project)
+}
+
+// forgetRollouts removes each file Codex recorded a run in one of the working folders, or below, in.
+func forgetRollouts(ctx context.Context, root *os.Root, workdirs map[string]bool) error {
+	if info, err := root.Lstat("sessions"); errors.Is(err, fs.ErrNotExist) || err == nil && !info.IsDir() {
+		return nil
+	} else if err != nil {
+		return err
+	}
+
+	return fs.WalkDir(root.FS(), "sessions", func(at string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if ok, err := path.Match("rollout-*.jsonl", entry.Name()); err != nil || !ok || !entry.Type().IsRegular() {
+			return err
+		}
+		workdir, err := rolloutWorkdir(root, at)
+		if err != nil || !underOne(workdirs, workdir) {
+			return err
+		}
+
+		return root.Remove(at)
+	})
+}
+
+// underOne reports whether dir is one of the working folders or below one.
+func underOne(workdirs map[string]bool, dir string) bool {
+	for ; dir != "/" && dir != "."; dir = path.Dir(dir) {
+		if workdirs[dir] {
+			return true
+		}
+	}
+
+	return false
+}
+
+// maxRecordLine bounds what is read of an engine's record for its working folder. Codex's first line
+// holds the run's instructions too.
+const maxRecordLine = 16 << 20
+
+// rolloutWorkdir is the working folder the first line of a Codex record says, empty where it says none.
+func rolloutWorkdir(root *os.Root, at string) (string, error) {
+	file, err := root.Open(at)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = file.Close() }()
+	line, err := bufio.NewReader(io.LimitReader(file, maxRecordLine)).ReadBytes('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	var first struct {
+		Payload struct {
+			Cwd string `json:"cwd"`
+		} `json:"payload"`
+	}
+	// A line that is no such object says no working folder.
+	if json.Unmarshal(line, &first) != nil {
+		return "", nil
+	}
+
+	return path.Clean(first.Payload.Cwd), nil
+}

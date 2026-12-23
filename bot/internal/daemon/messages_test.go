@@ -259,3 +259,22 @@ func TestGiveMessage_RefusesFilesBreakingMSG10NamingNoNameOrContent(t *testing.T
 	_, err := svc.Message("mira", "task-1")
 	assert.ErrorIs(t, err, daemon.ErrNotFound, "a refused message is not held")
 }
+
+func TestEndForgottenMessage_EndsAWaitingMessageAndAnswersItsRuns(t *testing.T) {
+	f := newFixture(t)
+	svc := f.start(t)
+	putBot(t, svc, "mira", "", "Game Lead")
+	_, err := svc.GiveMessage("mira", "task-1", "hello", nil, nil)
+	require.NoError(t, err)
+
+	runs, err := svc.EndForgottenMessage("mira", "task-1")
+
+	require.NoError(t, err)
+	assert.Contains(t, runs, "task-1")
+	ended, err := svc.Message("mira", "task-1")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.MessageDone, ended.State, "no task of it begins while its records go")
+	never, err := svc.EndForgottenMessage("mira", "task-2")
+	require.NoError(t, err)
+	assert.Empty(t, never)
+}

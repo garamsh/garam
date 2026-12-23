@@ -419,7 +419,8 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	admission.Refresh()
 	go admission.Run(ctx)
 	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
-		daemon.WithMemory(daemon.NewMemory(svc, workspaces)), daemon.WithScreens(screens)))
+		daemon.WithMemory(daemon.NewMemory(svc, workspaces)),
+		daemon.WithRunRecords(daemon.NewRunRecords(svc, workspaces)), daemon.WithScreens(screens)))
 }
 
 // switchersOf is each linked provider that seeds a running workspace from another engine account, the

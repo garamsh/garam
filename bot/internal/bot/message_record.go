@@ -342,14 +342,21 @@ func (r *MessageRecords) Runs() ([]string, error) {
 		if !ok || strings.HasPrefix(id, ".") {
 			continue
 		}
-		// A record that cannot be read names its message all the same.
-		record, _ := r.Get(id)
-		runs = append(runs, id)
-		// The last account tried is noted only once its run failed.
-		for attempt := range len(record.Tried) + 1 {
-			runs = append(runs, taskRun(id, attempt+1))
-		}
+		runs = append(runs, r.RunsOf(id)...)
 	}
 
 	return runs, nil
+}
+
+// RunsOf are the identifiers the adapter may have been given a task of the message id under.
+func (r *MessageRecords) RunsOf(id string) []string {
+	// A record that cannot be read names its message all the same.
+	record, _ := r.Get(id)
+	runs := []string{id}
+	// The last account tried is noted only once its run failed.
+	for attempt := range len(record.Tried) + 1 {
+		runs = append(runs, taskRun(id, attempt+1))
+	}
+
+	return runs
 }

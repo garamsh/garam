@@ -124,3 +124,20 @@ func (s *Server) deleteMessage(w http.ResponseWriter, r *http.Request) {
 	delete(s.files[r.PathValue("name")], m.ID)
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// forgetMessage ends and drops a message (MSG-13). The reference runs no engine, so no record of a
+// task is anywhere else, and no task of its runs.
+func (s *Server) forgetMessage(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bot, id := r.PathValue("name"), r.PathValue("id")
+	if _, ok := s.objects[v1alpha1.KindBot+"/"+bot]; !ok {
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "no such Bot")
+		return
+	}
+	if _, held := s.messages[bot][id]; held {
+		s.messages[bot][id] = nil
+		delete(s.files[bot], id)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

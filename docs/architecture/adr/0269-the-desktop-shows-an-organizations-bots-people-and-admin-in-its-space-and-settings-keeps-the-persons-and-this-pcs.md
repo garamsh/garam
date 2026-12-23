@@ -1,6 +1,6 @@
 # ADR 0269: The desktop shows an organization's Bots, People and Admin in its space, and Settings keeps the person's and this PC's
 
-> Status: accepted; amends ADR-0261 (the screens of an organization's menu) and ADR-0241 (where the members are managed)
+> Status: accepted; amends ADR-0261 (the screens of an organization's menu) and ADR-0241 (where the members are managed); decision 3's groups under Admin superseded by ADR-0397
 > Date: 2026-12-13
 
 Decided for garamsh/garam#2808 (the organization space of mockup 8),

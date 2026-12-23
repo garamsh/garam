@@ -24,7 +24,10 @@ import (
 // for "rev"; and a purge, refused for "m". The
 // sign-in routes are shopAPI's.
 type coworkAPI struct {
-	bare    bool
+	bare bool
+	// noTree is a server from before the tree, which also says nothing of
+	// drawers.
+	noTree  bool
 	signIn  shopAPI
 	created string
 	changed string
@@ -100,6 +103,15 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"decision": decision})
 	case path == "/v1/orgs/acme/cowork/nodes/n/purge":
 		w.WriteHeader(http.StatusNoContent)
+	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/page-tree":
+		if c.noTree {
+			http.NotFound(w, r)
+			return
+		}
+		under := orgPage("x", "m", "Kept by a bot")
+		_ = json.NewEncoder(w).Encode(map[string]any{"drawers": true, "pages": []any{
+			orgPage("a", "", "Plans"), reservedPage("m"), orgPage("b", "", "Notes"), under, orgPage("c", "a", "Q1"),
+		}})
 	case r.Method == http.MethodGet && path == "/v1/orgs/acme/cowork/pages":
 		levels := map[string]any{
 			"|":  map[string]any{"pages": []any{orgPage("a", "", "Plans"), reservedPage("m")}, "nextPageToken": "a"},
@@ -107,7 +119,9 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"a|": map[string]any{"pages": []any{orgPage("c", "a", "Q1")}},
 		}
 		out, ok := levels[r.URL.Query().Get("parent")+"|"+r.URL.Query().Get("pageToken")]
-		if !ok {
+		// An empty parent names no page, so the top is asked for by
+		// sending none.
+		if !ok || r.URL.Query().Has("parent") && r.URL.Query().Get("parent") == "" {
 			out = map[string]any{"pages": []any{}}
 		}
 		_ = json.NewEncoder(w).Encode(out)

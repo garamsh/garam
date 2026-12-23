@@ -14,9 +14,10 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { App } from "./App";
 import { LanguageProvider } from "./i18n";
 import { Kind, type Participant } from "./hub";
-import { spaceMenu, toMenu, toSpace } from "./shellTesting";
+import { spaceMenu, toMenu, toTeamsList, toOrg } from "./shellTesting";
+import { orgColor, orgInitial } from "@garam/design/lib/org-color";
 import { stubCore } from "./stubCore";
-import { taskCalls } from "./tasks";
+import { TASK_WAIT, taskCalls } from "./tasks";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { NodeType } from "./cowork";
 import { organizationsOf } from "./stubOrganization";
@@ -26,6 +27,7 @@ stubLocalStorage();
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.useRealTimers();
 });
 
 const orgs = [
@@ -65,100 +67,240 @@ const tabs = () =>
     .getAllByRole("tab")
     .map((tab) => [tab.textContent, tab.getAttribute("aria-selected")]);
 
-test("lists the person's space and each organization at the column's top, the one shown checked", async () => {
-  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+const eight = Array.from({ length: 8 }, (_, i) => ({
+  id: `o${i + 1}`,
+  name: `Org ${i + 1}`,
+}));
+const upper = ["Chat", "Inbox", "My bots", "My documents"];
+const lower = ["Teams", "Cowork", "Manage"];
 
+test.each([
+  ["no", []],
+  ["one", orgs.slice(0, 1)],
+  ["eight", eight],
+])("draws the menu of a person in %s organization", async (_, joined) => {
+  await show(stubCore({ ...organizationsOf(joined, joined[0]?.id ?? "") }));
+
+  expect(rows()).toEqual(joined.length ? [...upper, ...lower] : upper);
+  expect(within(spaceMenu()).getByText("My space")).toBeDefined();
+  expect(within(spaceMenu()).queryByText("Organization") === null).toBe(
+    !joined.length,
+  );
+  if (!joined.length) {
+    expect(
+      screen.queryByRole("button", { name: "Switch organization" }),
+    ).toBeNull();
+    return;
+  }
+  fireEvent.keyDown(
+    screen.getByRole("button", { name: "Switch organization" }),
+    { key: "Enter" },
+  );
+  // Organizations alone: the person's own space is no entry of it.
+  expect(
+    (await screen.findAllByRole("menuitem")).map((one) => one.textContent),
+  ).toEqual(joined.map((one) => `${orgInitial(one.name)}${one.name}`));
+});
+
+test("tints an organization's mark the same at the top and on its tabs", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  toMenu("Teams");
+
+  const tint = orgColor("o1").split(" ")[0]!;
+  const top = screen.getByRole("button", { name: "Acme home" });
+  expect(top.firstElementChild?.className).toContain(tint);
+  const tab = screen.getByRole("tab", { name: "Acme · Teams" });
+  expect(tab.firstElementChild?.className).toContain(tint);
+});
+
+test("keeps the upper menu and the screen shown where another organization is chosen", async () => {
+  const chooseOrganization = vi.fn();
+  const joined = organizationsOf(orgs, "o1");
+  await show(
+    stubCore({
+      ...joined,
+      chooseOrganization: async (id) => {
+        chooseOrganization(id);
+        return joined.chooseOrganization!(id);
+      },
+    }),
+  );
+  toMenu("Cowork");
+  const before = tabs();
+
+  toOrg("Globex");
+
+  await screen.findByRole("button", { name: "Globex home" });
+  expect(chooseOrganization).toHaveBeenCalledWith("o2");
+  expect(rows()).toEqual([...upper, ...lower]);
+  expect(tabs()).toEqual(before);
+  // The screen is Acme's still, so Globex's Cowork row is not marked.
+  expect(row("Cowork").getAttribute("aria-current")).toBeNull();
+
+  // A tab of an organization's screen, selected while another is
+  // chosen, chooses nothing and marks no row of the menu.
+  toMenu("Cowork");
+  openInNewTab("My bots");
+  toOrg("Acme");
   await screen.findByRole("button", { name: "Acme home" });
-  fireEvent.keyDown(screen.getByRole("button", { name: "Switch space" }), {
-    key: "Enter",
-  });
-  const spaces = await screen.findAllByRole("menuitem");
-  expect(spaces.map((one) => one.textContent)).toEqual([
-    "sYou",
-    "AAcme",
-    "GGlobex",
-  ]);
-  expect(spaces[1].querySelector("svg")).not.toBeNull();
-  expect(spaces[2].querySelector("svg")).toBeNull();
-  // The rail is gone: one column holds the spaces and the menu.
-  expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+  chooseOrganization.mockClear();
+  fireEvent.click(screen.getByRole("tab", { name: "Globex · Cowork" }));
+  expect(row("Cowork").getAttribute("aria-current")).toBeNull();
+  expect(chooseOrganization).not.toHaveBeenCalled();
 });
 
-test("switches the space from the column's top and shows its menu, the desktop's four on top", async () => {
-  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+test("opens a screen of the person's own without changing the chosen organization", async () => {
+  const chooseOrganization = vi.fn(async () => {});
+  await show(stubCore({ ...organizationsOf(orgs, "o1"), chooseOrganization }));
 
-  toSpace("Globex");
+  toMenu("My documents");
 
-  expect(
-    await screen.findByRole("navigation", { name: "Globex menu" }),
-  ).toBeDefined();
-  expect(rows()).toEqual([
-    "Chat",
-    "Inbox",
-    "Cowork",
-    "Bots",
-    "Products",
-    "People",
-    "Admin",
-  ]);
-
-  toSpace("You");
-
-  expect(
-    await screen.findByRole("navigation", { name: "You menu" }),
-  ).toBeDefined();
-  expect(rows()).toEqual(["Chat", "Inbox", "Cowork", "Bots"]);
-  expect(screen.queryByRole("button", { name: "You home" })).toBeNull();
+  expect(tabs().at(-1)).toEqual(["sMy documents", "true"]);
+  expect(chooseOrganization).not.toHaveBeenCalled();
 });
-test("lists People and no Admin to a member, and People shows their membership", async () => {
+
+test("lists the organization's bots and its people under Teams", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
 
-  expect(rows()).toEqual([
-    "Chat",
-    "Inbox",
-    "Cowork",
-    "Bots",
-    "Products",
-    "People",
-  ]);
-
-  toMenu("People");
+  toMenu("Teams");
+  await toTeamsList("People");
   expect(
     await screen.findByRole("heading", { level: 1, name: "Your membership" }),
   ).toBeDefined();
-  expect(tabs().at(-1)).toEqual(["AAcme · People", "true"]);
+  expect(tabs().at(-1)).toEqual(["ATeams", "true"]);
 });
 
-test("lists no Admin while the role is unread, or when it could not be read", async () => {
+test("shows a member the products under Manage, and no list", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
+
+  toMenu("Manage");
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Products" }),
+  ).toBeDefined();
+  expect(row("Manage").hasAttribute("aria-expanded")).toBe(false);
+});
+
+test("shows no sections of Manage while the role is unread, or when it could not be read", async () => {
+  for (const organizationRole of [
+    () => new Promise<string>(() => {}),
+    async (): Promise<string> => {
+      throw new Error("refused");
+    },
+  ]) {
+    await show(stubCore({ ...organizationsOf(orgs, "o1"), organizationRole }));
+    toMenu("Manage");
+
+    expect(screen.queryByRole("navigation", { name: /^Admin of/ })).toBeNull();
+    cleanup();
+  }
+});
+
+test("keeps a chat with this PC's bot in the person's own space, whatever organization is chosen", async () => {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const cards = vi.fn(async () => ({}));
+  const fromChat = vi.fn(async () => [
+    {
+      page: "t1",
+      title: "Ship the notes",
+      status: "planned",
+      stage: "delivered",
+      assignee: { id: "ada", name: "Ada", bot: true },
+      requestedBy: { id: "owner", name: "Sam", bot: false },
+      last: { id: "m1", move: "assign", at: "2026-12-22T09:00:00Z" },
+      questions: 0,
+      moves: [],
+      origin: "chat/m7",
+    } as never,
+  ]);
+  const said = {
+    id: "m7",
+    kind: "chat",
+    sender: "ada",
+    recipient: "owner",
+    group: "",
+    body: "Ship the notes",
+    repliedTo: "",
+    sentAt: "2026-12-11T10:00:00Z",
+    state: "sent",
+    task: "",
+  } as never;
   await show(
     stubCore({
       ...organizationsOf(orgs, "o1"),
-      organizationRole: () => new Promise<string>(() => {}),
+      participants: async () => [who("ada", "Ada")],
+      conversations: async () => [{ with: "ada", unread: 0, last: said }],
+      conversation: async () => [said],
+      tasks: { ...taskCalls, fromChat, cards },
     }),
   );
-  expect(
-    within(spaceMenu()).queryByRole("button", { name: "Admin" }),
-  ).toBeNull();
-  cleanup();
+  toMenu("Chat");
+  await screen.findByRole("button", { name: /Ship the notes/ });
 
+  toOrg("Globex");
+  await screen.findByRole("button", { name: "Globex home" });
+  await act(async () => {});
+
+  expect(screen.getByRole("button", { name: /Ship the notes/ })).toBeDefined();
+  expect(cards).not.toHaveBeenCalled();
+});
+
+test("lands an administrator on the boards that hold what Manage's row counts", async () => {
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      organizationRole: async () => "admin",
+      orgProducts: async () =>
+        [{ id: "p1", name: "Shop", openItems: 2 }] as never,
+    }),
+  );
+  await within(spaceMenu()).findByText("2");
+
+  fireEvent.click(within(spaceMenu()).getByRole("button", { name: /^Manage/ }));
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Products" }),
+  ).toBeDefined();
+});
+
+test("says an administrator's role could not be read, and reads it again, showing no screen of either", async () => {
+  let fails = true;
   await show(
     stubCore({
       ...organizationsOf(orgs, "o1"),
       organizationRole: async () => {
-        throw new Error("refused");
+        if (fails) throw new Error("refused");
+        return "admin";
       },
     }),
   );
+  toMenu("Manage");
+
+  await screen.findByText("Couldn’t read your role: refused");
   expect(
-    within(spaceMenu()).queryByRole("button", { name: "Admin" }),
+    screen.queryByRole("heading", { level: 1, name: "Products" }),
   ).toBeNull();
+
+  fails = false;
+  click("Try again");
+
+  expect(
+    await screen.findByRole("navigation", { name: /^Admin of/ }),
+  ).toBeDefined();
 });
 
 test("folds a menu's list out under its row and back, the place marked either way", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
-  // The first screen is opened, its list folded out under its row.
-  const bots = row("Bots");
+  // A screen opened has its list folded out under its row.
+  toMenu("My bots");
+  const bots = row("My bots");
   expect(bots.getAttribute("aria-current")).toBe("page");
   expect(bots.getAttribute("aria-expanded")).toBe("true");
   // Open, the row is marked as well as folded (UI review round 2, D1).
@@ -174,7 +316,7 @@ test("folds a menu's list out under its row and back, the place marked either wa
 
   toMenu("Cowork");
   expect(row("Cowork").getAttribute("aria-expanded")).toBe("true");
-  expect(row("Bots").getAttribute("aria-current")).toBeNull();
+  expect(row("My bots").getAttribute("aria-current")).toBeNull();
   // Cowork's tree is the fold under its row, in the menu.
   expect(
     await within(spaceMenu()).findByRole("navigation", { name: "Acme" }),
@@ -198,42 +340,38 @@ test("gives a menu with no list no fold, and keeps its list on its screen", asyn
 
 test("walks the menu by the keys: Up and Down, Right to fold out, Left to fold", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  toMenu("My bots");
 
-  const bots = row("Bots");
+  const bots = row("My bots");
   bots.focus();
   fireEvent.keyDown(bots, { key: "ArrowLeft" });
   expect(bots.getAttribute("aria-expanded")).toBe("false");
   fireEvent.keyDown(bots, { key: "ArrowRight" });
   expect(bots.getAttribute("aria-expanded")).toBe("true");
 
+  // Down goes on into the organization's group, past the rule.
   fireEvent.keyDown(bots, { key: "ArrowDown" });
-  expect(document.activeElement).toBe(row("Products"));
-  fireEvent.keyDown(row("Products"), { key: "ArrowUp" });
-  fireEvent.keyDown(row("Bots"), { key: "ArrowUp" });
-  expect(document.activeElement).toBe(row("Cowork"));
-  fireEvent.keyDown(row("Cowork"), { key: "ArrowRight" });
-  expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
+  expect(document.activeElement).toBe(row("My documents"));
+  fireEvent.keyDown(row("My documents"), { key: "ArrowDown" });
+  expect(document.activeElement).toBe(row("Teams"));
+  fireEvent.keyDown(row("Teams"), { key: "ArrowUp" });
+  expect(document.activeElement).toBe(row("My documents"));
+  fireEvent.keyDown(row("Teams"), { key: "ArrowRight" });
+  expect(tabs()).toEqual([["ATeams", "true"]]);
 });
-test("opens a space on its first screen: Chat for the person, the home for an organization, which gives way to Chat with nothing for today", async () => {
+
+test("opens an organization's home from its name, which gives way to Chat with nothing for today", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
-  toSpace("Globex");
-  await screen.findByRole("navigation", { name: "Globex menu" });
-  // Globex has nothing for today, so its home gives way to its chats
-  // (ADR-0364, S3·1).
-  await waitFor(() => expect(tabs().at(-1)?.[0]).toMatch(/Globex · Chat$/));
-  expect(tabs().at(-1)?.[1]).toBe("true");
-  expect(
-    screen
-      .getByRole("button", { name: "Globex home" })
-      .getAttribute("aria-current"),
-  ).toBeNull();
+  click("Acme home");
 
-  toSpace("You");
-  await screen.findByRole("navigation", { name: "You menu" });
-  expect(tabs().at(-1)?.[1]).toBe("true");
-  expect(tabs().at(-1)?.[0]).toMatch(/^.Chat$/);
+  // Acme has nothing for today, so its home gives way to the chats
+  // (ADR-0364, S3·1).
+  await waitFor(() => expect(tabs()).toEqual([["sChat", "true"]]));
+  const home = screen.getByRole("button", { name: "Acme home" });
+  expect(home.getAttribute("aria-current")).toBeNull();
 });
+
 test("Cowork's column opens no Documents: its documents are pages there", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
@@ -251,7 +389,7 @@ function openInNewTab(name: string) {
   fireEvent.click(screen.getByRole("menuitem", { name }));
 }
 
-test("opens Products, People and Admin on their screens", async () => {
+test("opens Manage on its sections for an administrator, Products among them", async () => {
   await show(
     stubCore({
       ...organizationsOf(orgs, "o1"),
@@ -259,19 +397,16 @@ test("opens Products, People and Admin on their screens", async () => {
     }),
   );
 
-  toMenu("Products");
+  toMenu("Manage");
+  const sections = await within(spaceMenu()).findByRole("navigation", {
+    name: "Admin of Acme",
+  });
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Overview" }),
+  ).toBeDefined();
+  fireEvent.click(within(sections).getByRole("button", { name: "Products" }));
   expect(
     await screen.findByRole("heading", { level: 1, name: "Products" }),
-  ).toBeDefined();
-
-  toMenu("People");
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Your membership" }),
-  ).toBeDefined();
-
-  toMenu("Admin");
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "Acme" }),
   ).toBeDefined();
 });
 
@@ -325,7 +460,7 @@ test("opens Settings from the gear, with the person's and this PC's screens", as
   expect(
     await screen.findByRole("heading", { level: 1, name: "Profile" }),
   ).toBeDefined();
-  // The organization's screens are the space's People and Admin.
+  // The organization's screens are under Teams and Manage.
   expect(
     screen.queryByRole("group", { name: "Organization · Acme" }),
   ).toBeNull();
@@ -346,22 +481,24 @@ test("offers joining an organization from the + at the top", async () => {
 
 test("opens a menu's screen in the tab shown, and a new tab only where asked", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
-  expect(tabs()).toEqual([["AAcme · Bots", "true"]]);
+  toMenu("My bots");
+  expect(tabs()).toEqual([["sMy bots", "true"]]);
 
   toMenu("Cowork");
-  expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
+  expect(tabs()).toEqual([["ACowork", "true"]]);
 
-  openInNewTab("Bots");
+  openInNewTab("My bots");
   expect(tabs()).toEqual([
-    ["AAcme · Cowork", "false"],
-    ["AAcme · Bots", "true"],
+    ["ACowork", "false"],
+    ["sMy bots", "true"],
   ]);
 });
 
 test("keeps each screen opened in a tab, and closes it", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
 
-  expect(tabs()).toEqual([["AAcme · Bots", "true"]]);
+  toMenu("My bots");
+  expect(tabs()).toEqual([["sMy bots", "true"]]);
   expect(screen.queryByRole("button", { name: /^Close/ })).toBeNull();
 
   fireEvent.keyDown(screen.getByRole("button", { name: "New tab" }), {
@@ -370,15 +507,15 @@ test("keeps each screen opened in a tab, and closes it", async () => {
   fireEvent.click(await screen.findByRole("menuitem", { name: "Cowork" }));
 
   expect(tabs()).toEqual([
-    ["AAcme · Bots", "false"],
-    ["AAcme · Cowork", "true"],
+    ["sMy bots", "false"],
+    ["ACowork", "true"],
   ]);
 
-  fireEvent.click(screen.getByRole("tab", { name: /Bots/ }));
-  expect(tabs()[0]).toEqual(["AAcme · Bots", "true"]);
+  fireEvent.click(screen.getByRole("tab", { name: /My bots/ }));
+  expect(tabs()[0]).toEqual(["sMy bots", "true"]);
 
-  click("Close Acme · Bots");
-  expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
+  click("Close My bots");
+  expect(tabs()).toEqual([["ACowork", "true"]]);
   await vi.waitFor(() =>
     expect(row("Cowork").getAttribute("aria-current")).toBe("page"),
   );
@@ -386,11 +523,12 @@ test("keeps each screen opened in a tab, and closes it", async () => {
 
 test("Ctrl+T shows the screens a tab can open, and Ctrl+W closes the tab shown but not the last", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1") }));
-  expect(tabs()).toEqual([["AAcme · Bots", "true"]]);
+  toMenu("My bots");
+  expect(tabs()).toEqual([["sMy bots", "true"]]);
 
   // The last tab stays open.
   fireEvent.keyDown(window, { key: "w", ctrlKey: true });
-  expect(tabs()).toEqual([["AAcme · Bots", "true"]]);
+  expect(tabs()).toEqual([["sMy bots", "true"]]);
 
   const typed = new KeyboardEvent("keydown", {
     key: "t",
@@ -404,12 +542,12 @@ test("Ctrl+T shows the screens a tab can open, and Ctrl+W closes the tab shown b
   expect(typed.defaultPrevented).toBe(true);
   fireEvent.click(await screen.findByRole("menuitem", { name: "Cowork" }));
   expect(tabs()).toEqual([
-    ["AAcme · Bots", "false"],
-    ["AAcme · Cowork", "true"],
+    ["sMy bots", "false"],
+    ["ACowork", "true"],
   ]);
 
   fireEvent.keyDown(window, { key: "w", ctrlKey: true });
-  expect(tabs()).toEqual([["AAcme · Bots", "true"]]);
+  expect(tabs()).toEqual([["sMy bots", "true"]]);
 });
 
 // A space whose Cowork holds a page and whose members are named.
@@ -437,17 +575,18 @@ const options = () =>
 
 test("Ctrl+K lists the ways to go and the commands with their keys before a word is typed", async () => {
   await show(searched());
+  toMenu("Teams");
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
   await screen.findByRole("dialog", { name: /Find a page/ });
   expect(options()).toEqual([
     ["Chat", "true"],
     ["Inbox", "false"],
+    ["My bots", "false"],
+    ["My documents", "false"],
+    ["Teams", "false"],
     ["Cowork", "false"],
-    ["Bots", "false"],
-    ["Products", "false"],
-    ["People", "false"],
-    ["Admin", "false"],
+    ["Manage", "false"],
     ["HomeCowork", "false"],
     ["New pageCowork", "false"],
     ["New chat roomCowork", "false"],
@@ -460,7 +599,7 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
 
   fireEvent.click(within(palette()).getByRole("option", { name: "Cowork" }));
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
+  expect(tabs()).toEqual([["ACowork", "true"]]);
 });
 
 test("Ctrl+K finds a group's screens by the start of its name", async () => {
@@ -477,8 +616,9 @@ test("Ctrl+K finds a group's screens by the start of its name", async () => {
 
 test("Ctrl+K finds pages, people and settings by name and opens one by the keys alone", async () => {
   await show(searched());
+  toMenu("Teams");
 
-  fireEvent.click(screen.getByRole("button", { name: /^Search/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Find/ }));
   await screen.findByRole("dialog", { name: /Find a page/ });
   await vi.waitFor(() => {
     typeIn("ro");
@@ -486,8 +626,8 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
       ["RoadmapCowork", "true"],
       ["Rowan KimPeople", "false"],
       ["ProfileSettings", "false"],
-      ["Groups and leadsAdmin", "false"],
-      ["Products", "false"],
+      ["Groups on this PCSettings", "false"],
+      ["ProductsManage", "false"],
       ["New chat roomCowork", "false"],
     ]);
   });
@@ -511,7 +651,7 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
         .getAttribute("aria-current"),
     ).toBe("page"),
   );
-  expect(tabs()).toEqual([["AAcme · Cowork", "true"]]);
+  expect(tabs()).toEqual([["ACowork", "true"]]);
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
   await screen.findByRole("dialog", { name: "Find, go, create…" });
@@ -537,43 +677,44 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
   ).toBeDefined();
 });
 test("moves between the tabs by the arrows, Home and End, with only the shown one in the tab order", async () => {
-  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
+  toMenu("My bots");
   openInNewTab("Cowork");
-  openInNewTab("Products");
+  openInNewTab("Manage");
   await screen.findByRole("heading", { level: 1, name: "Products" });
 
   const tab = (name: RegExp) => screen.getByRole("tab", { name });
-  expect(tab(/Products/).getAttribute("tabindex")).toBe("0");
-  expect(tab(/Bots/).getAttribute("tabindex")).toBe("-1");
-  expect(tab(/Products/).getAttribute("aria-controls")).toBe("screen");
+  expect(tab(/Manage/).getAttribute("tabindex")).toBe("0");
+  expect(tab(/My bots/).getAttribute("tabindex")).toBe("-1");
+  expect(tab(/Manage/).getAttribute("aria-controls")).toBe("screen");
   expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(
-    tab(/Products/).id,
+    tab(/Manage/).id,
   );
 
-  fireEvent.keyDown(tab(/Products/), { key: "ArrowRight" });
+  fireEvent.keyDown(tab(/Manage/), { key: "ArrowRight" });
   await vi.waitFor(() =>
-    expect(tab(/Bots/).getAttribute("aria-selected")).toBe("true"),
+    expect(tab(/My bots/).getAttribute("aria-selected")).toBe("true"),
   );
-  expect(document.activeElement).toBe(tab(/Bots/));
+  expect(document.activeElement).toBe(tab(/My bots/));
 
-  fireEvent.keyDown(tab(/Bots/), { key: "End" });
+  fireEvent.keyDown(tab(/My bots/), { key: "End" });
   await vi.waitFor(() =>
-    expect(tab(/Products/).getAttribute("aria-selected")).toBe("true"),
+    expect(tab(/Manage/).getAttribute("aria-selected")).toBe("true"),
   );
-  fireEvent.keyDown(tab(/Products/), { key: "Home" });
+  fireEvent.keyDown(tab(/Manage/), { key: "Home" });
   await vi.waitFor(() =>
-    expect(tab(/Bots/).getAttribute("aria-selected")).toBe("true"),
+    expect(tab(/My bots/).getAttribute("aria-selected")).toBe("true"),
   );
-  fireEvent.keyDown(tab(/Bots/), { key: "ArrowLeft" });
+  fireEvent.keyDown(tab(/My bots/), { key: "ArrowLeft" });
   await vi.waitFor(() =>
-    expect(tab(/Products/).getAttribute("aria-selected")).toBe("true"),
+    expect(tab(/Manage/).getAttribute("aria-selected")).toBe("true"),
   );
 
-  fireEvent.keyDown(tab(/Products/), { key: "Delete" });
-  expect(screen.queryByRole("tab", { name: /Products/ })).toBeNull();
+  fireEvent.keyDown(tab(/Manage/), { key: "Delete" });
+  expect(screen.queryByRole("tab", { name: /Manage/ })).toBeNull();
 });
 
-test("goes to an organization's chats by its menu, with nothing floating over the screen", async () => {
+test("goes to the chats by the menu, with nothing floating over the screen", async () => {
   await show(
     stubCore({
       ...organizationsOf(orgs, "o1"),
@@ -587,7 +728,7 @@ test("goes to an organization's chats by its menu, with nothing floating over th
   await vi.waitFor(() =>
     expect(row("Chat").getAttribute("aria-current")).toBe("page"),
   );
-  expect(tabs()).toEqual([["AAcme · Chat", "true"]]);
+  expect(tabs()).toEqual([["sChat", "true"]]);
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
@@ -604,24 +745,67 @@ test("words the column, the menu and the tabs in Korean", async () => {
   await act(async () => {});
 
   expect(screen.getByRole("button", { name: "Acme 홈" })).toBeDefined();
-  expect(screen.getByRole("button", { name: "공간 바꾸기" })).toBeDefined();
-  expect(screen.getByRole("button", { name: /^검색/ })).toBeDefined();
+  expect(screen.getByRole("button", { name: "조직 바꾸기" })).toBeDefined();
+  expect(screen.getByRole("button", { name: /^찾기/ })).toBeDefined();
   expect(screen.getByRole("button", { name: "스토어" })).toBeDefined();
   expect(screen.getByRole("button", { name: "설정" })).toBeDefined();
   expect(screen.getByRole("tablist", { name: "열린 화면" })).toBeDefined();
   expect(
-    within(screen.getByRole("navigation", { name: "Acme 메뉴" }))
+    within(screen.getByRole("navigation", { name: "메뉴" }))
       .getAllByRole("button")
       .filter((one) => one.hasAttribute("data-row"))
       .map((one) => one.textContent),
-  ).toEqual(["채팅", "받은 편지함", "Cowork", "봇", "제품", "사람", "관리"]);
+  ).toEqual([
+    "채팅",
+    "받은 편지함",
+    "내 봇",
+    "내 문서",
+    "팀",
+    "Cowork",
+    "관리",
+  ]);
 });
+
+test.each(["Chat", "Inbox", "My bots", "My documents"])(
+  "Ctrl+K on %s finds and makes the person's own documents, whatever organization is chosen",
+  async (screenName) => {
+    const spaces: string[] = [];
+    await show(
+      stubCore({
+        ...organizationsOf(orgs, "o1"),
+        coworkSpace: (space: string) => {
+          spaces.push(space);
+          return fakeCowork([
+            coworkNode(space ? "Theirs" : "Mine", NodeType.NodePage),
+          ]);
+        },
+      }),
+    );
+    toMenu(screenName);
+    spaces.length = 0;
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    await screen.findByRole("dialog", { name: /Find|go|create/ });
+    const words = () => options().map(([text]) => text);
+    await vi.waitFor(() => {
+      typeIn("mine");
+      // In Cowork a page is told apart by the one above it, none here.
+      expect(words()).toEqual([
+        screenName === "My documents" ? "Mine" : "MineMy documents",
+      ]);
+    });
+    typeIn("new page");
+    expect(words()).toEqual(["New pageMy documents"]);
+    expect(spaces).not.toContain("o1");
+  },
+);
 
 test("forgets what the search opened once another screen is shown", async () => {
   await show(searched());
+  toMenu("Teams");
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-  await screen.findByRole("dialog", { name: /Find a page/ });
+  await screen.findByRole("dialog", { name: /Find/ });
   await vi.waitFor(() => {
     typeIn("road");
     expect(options()).toEqual([["RoadmapCowork", "true"]]);
@@ -635,7 +819,7 @@ test("forgets what the search opened once another screen is shown", async () => 
     expect(roadmap()?.getAttribute("aria-current")).toBe("page"),
   );
 
-  toMenu("Bots");
+  toMenu("My bots");
   toMenu("Cowork");
 
   await vi.waitFor(() => expect(roadmap()).not.toBeNull());
@@ -665,8 +849,8 @@ test("changes a screen on the next frame, with no fade", async () => {
   HTMLElement.prototype.animate = animate;
   try {
     await show();
-    toMenu("Cowork");
-    expect(row("Cowork").getAttribute("aria-current")).toBe("page");
+    toMenu("My documents");
+    expect(row("My documents").getAttribute("aria-current")).toBe("page");
     expect(animate).not.toHaveBeenCalled();
   } finally {
     // @ts-expect-error jsdom has no animate of its own
@@ -739,6 +923,9 @@ test("the search opened in Cowork says where a page is, under one name for its c
 test("marks Chat's row while something is unread and its list is not out", async () => {
   await show(
     stubCore({
+      participants: async () => [
+        { id: "ada", name: "Ada", kind: "bot", role: "", look: "" } as never,
+      ],
       conversations: async () => [
         {
           with: "ada",
@@ -789,4 +976,102 @@ test("Ctrl+K on a Cowork page offers its views, and runs the one chosen", async 
   fireEvent.click(within(palette()).getByRole("option", { name: /Table/ }));
 
   expect(await screen.findByRole("tab", { name: "Table" })).toBeTruthy();
+});
+
+test("says an administrator's role could not be read where the core never answers", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      organizationRole: () => new Promise<string>(() => {}),
+    }),
+  );
+  toMenu("Manage");
+
+  await act(() => vi.advanceTimersByTimeAsync(TASK_WAIT));
+
+  expect(
+    screen.getByText("Couldn’t read your role: no answer in time"),
+  ).toBeDefined();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
+});
+
+test("Ctrl+K shows nothing of the space left behind while the one shown is read", async () => {
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      coworkSpace: (at) => ({
+        ...fakeCowork([coworkNode("Roadmap", NodeType.NodePage)]),
+        ...(at === "o1" ? {} : { tree: () => new Promise<never>(() => {}) }),
+      }),
+    }),
+  );
+  toMenu("Cowork");
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find/ });
+  await vi.waitFor(() => {
+    typeIn("road");
+    expect(options()).toEqual([["Roadmap", "true"]]);
+  });
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+
+  toMenu("My documents");
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find/ });
+  typeIn("road");
+
+  expect(options()).toEqual([]);
+});
+
+test("Ctrl+K's New page makes it in My documents from a screen of the person's own", async () => {
+  const made: string[] = [];
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1"),
+      coworkSpace: (at) => {
+        const space = fakeCowork([]);
+        return {
+          ...space,
+          pages: {
+            ...space.pages,
+            create: (...args: Parameters<typeof space.pages.create>) => {
+              made.push(at);
+              return space.pages.create(...args);
+            },
+          },
+        };
+      },
+    }),
+  );
+  toMenu("My bots");
+
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  await screen.findByRole("dialog", { name: /Find/ });
+  typeIn("new page");
+  fireEvent.keyDown(within(palette()).getByRole("combobox"), {
+    key: "Enter",
+  });
+
+  await vi.waitFor(() => expect(made).toEqual([""]));
+});
+
+test("keeps whether Teams shows the dashboard or the list", async () => {
+  const core = stubCore({
+    ...organizationsOf(orgs, "o1"),
+    teams: async () => [
+      { id: "t1", grn: "grn:o1/iam/group/t1", name: "Core", parent: "" },
+    ],
+  });
+  await show(core);
+  toMenu("Teams");
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: "List" }));
+  cleanup();
+
+  await show(core);
+  toMenu("Teams");
+  expect(
+    (await screen.findByRole("tab", { name: "List" })).getAttribute(
+      "aria-selected",
+    ),
+  ).toBe("true");
 });

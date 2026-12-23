@@ -1,0 +1,224 @@
+package hostworkspace_test
+
+import (
+	"log/slog"
+	"os"
+	"path/filepath"
+	"regexp"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
+)
+
+// These hold the daemon's engine commands (loginrun.Engines) and its guard to the engines themselves.
+// They are here for the stand-in of the engines' providers, which no other package has.
+
+func guardOf(t *testing.T, p hostworkspace.EnginePlace) *daemon.LoginGuard {
+	t.Helper()
+	g, err := daemon.NewLoginGuard(daemon.LoginGuardOptions{
+		StateDir: p.State, Engine: &loginrun.Engines{Provider: p.Provider}, Held: func(string, string) string { return "" },
+		Logger: slog.New(slog.DiscardHandler),
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = g.Close() })
+
+	return g
+}
+
+// settled asks until the engine has answered.
+func settled(t *testing.T, g *daemon.LoginGuard, harness string) string {
+	t.Helper()
+	var why string
+	require.Eventually(t, func() bool {
+		why = g.Check(t.Context(), harness, hostworkspace.DefaultAccount, "ada")
+		return why == "" || why == "the account needs a sign-in"
+	}, 50*time.Second, 50*time.Millisecond, "the engine answers")
+
+	return why
+}
+
+func TestEngines_AGuardedLoginThatIsNotTheOwnersRunsNothing(t *testing.T) {
+	type swap struct {
+		tokens hostworkspace.Tokens
+		kind   daemon.LoginChangeKind
+	}
+	const other = "two"
+	for harness, swaps := range map[string]map[string]swap{
+		hostworkspace.ClaudeHarness: {
+			"another account's":              {hostworkspace.Tokens{Access: other}, daemon.LoginReplaced},
+			"one whose renewal is refused":   {hostworkspace.Tokens{Dead: true}, daemon.LoginGone},
+			"one the provider does not know": {hostworkspace.Tokens{Made: true}, daemon.LoginGone},
+		},
+		"codex": {
+			"another account's, all of it":                     {hostworkspace.Tokens{Identity: other, Access: other, Account: other}, daemon.LoginReplaced},
+			"another account's but for the identity":           {hostworkspace.Tokens{Access: other, Account: other}, daemon.LoginReplaced},
+			"another account's but for identity and workspace": {hostworkspace.Tokens{Access: other}, daemon.LoginGone},
+			"the owner's, whose renewal is refused":            {hostworkspace.Tokens{Dead: true}, daemon.LoginGone},
+			"one whose renewal is refused":                     {hostworkspace.Tokens{Access: other, Account: other, Dead: true}, daemon.LoginGone},
+		},
+	} {
+		for name, tt := range swaps {
+			t.Run(harness+": "+name, func(t *testing.T) {
+				t.Parallel()
+				p := hostworkspace.NewEnginePlace(t, harness)
+				g := guardOf(t, p)
+				p.PutLogin(t, hostworkspace.Tokens{})
+				require.Empty(t, settled(t, g, harness), "the owner's login runs")
+				p.PutLogin(t, hostworkspace.Tokens{})
+				require.Empty(t, settled(t, g, harness), "and so does one the owner's engine renewed")
+				require.Equal(t, daemon.LoginRenewed, g.Changes()[0].Kind)
+
+				p.PutLogin(t, tt.tokens)
+				assert.NotEmpty(t, settled(t, g, harness))
+				changes := g.Changes()
+				assert.Equal(t, tt.kind, changes[len(changes)-1].Kind)
+				assert.Equal(t, []string{"ada"}, changes[len(changes)-1].Bots)
+				p.PutLogin(t, hostworkspace.Tokens{})
+				assert.NotEmpty(t, settled(t, g, harness), "only a sign-in ends it")
+			})
+		}
+	}
+}
+
+func TestEngines_AProviderThatIsNotReachedChangesNoLogin(t *testing.T) {
+	for _, harness := range []string{hostworkspace.ClaudeHarness, "codex"} {
+		t.Run(harness, func(t *testing.T) {
+			t.Parallel()
+			p := hostworkspace.NewEnginePlace(t, harness)
+			engines := &loginrun.Engines{Provider: p.Provider}
+			p.PutLogin(t, hostworkspace.Tokens{})
+			p.SetDown(true)
+			_, err := engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
+			require.Error(t, err)
+			require.NotErrorIs(t, err, daemon.ErrSignedOut)
+			p.SetDown(false)
+			_, err = engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
+			require.NoError(t, err)
+			p.DropLogin(t)
+			_, err = engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
+			assert.ErrorIs(t, err, daemon.ErrSignedOut)
+		})
+	}
+}
+
+// The guard's second question renews nothing, and is answered from the identity token as it is.
+func TestEngines_CodexNamesTheWorkspaceItsRunsReachBeforeItRenews(t *testing.T) {
+	p := hostworkspace.NewEnginePlace(t, "codex")
+	engines := &loginrun.Engines{Provider: p.Provider}
+	p.PutLogin(t, hostworkspace.Tokens{})
+	owner, err := engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, false)
+	require.NoError(t, err)
+	p.PutLogin(t, hostworkspace.Tokens{Access: "two", Account: "two"})
+	other, err := engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, false)
+	require.NoError(t, err)
+	assert.NotEqual(t, owner, other)
+}
+
+// hooks are those of a guard that keeps nothing.
+var hooks = daemon.LoginSignInHooks{Place: func(put func() error) error { return put() }, Ended: func(bool) error { return nil }}
+
+var signInState = regexp.MustCompile(`[?&]state=([A-Za-z0-9_-]+)`)
+
+func TestEngines_SignsInThroughTheEnginesOwnPage(t *testing.T) {
+	t.Run("claude-code", func(t *testing.T) {
+		t.Parallel()
+		const harness = hostworkspace.ClaudeHarness
+		p := hostworkspace.NewEnginePlace(t, harness)
+		p.PutLogin(t, hostworkspace.Tokens{Access: "two"})
+		engines := &loginrun.Engines{Provider: p.Provider}
+		before, err := engines.File(t.Context(), harness, hostworkspace.DefaultAccount)
+		require.NoError(t, err)
+		for name, end := range map[string]func(run daemon.LoginSignIn){
+			"a code it does not take": func(run daemon.LoginSignIn) {
+				assert.EqualError(t, run.Code("half-a-code"), "the engine did not take the code")
+			},
+			"an end": func(run daemon.LoginSignIn) { run.End() },
+		} {
+			run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount, hooks)
+			require.NoError(t, err, name)
+			end(run)
+			after, err := engines.File(t.Context(), harness, hostworkspace.DefaultAccount)
+			require.NoError(t, err)
+			assert.Equal(t, before, after, "%s leaves the login there was", name)
+		}
+
+		run, err := engines.SignIn(t.Context(), harness, hostworkspace.DefaultAccount, hooks)
+		require.NoError(t, err)
+		assert.NotImplements(t, (*daemon.LoginDeviceSignIn)(nil), run)
+		state := signInState.FindStringSubmatch(run.URL())
+		require.NotNil(t, state, run.URL())
+		require.NoError(t, run.Code("code#"+state[1]))
+		_, err = engines.Owner(t.Context(), harness, hostworkspace.DefaultAccount, true)
+		assert.NoError(t, err)
+	})
+	t.Run("codex", func(t *testing.T) {
+		t.Parallel()
+		p := hostworkspace.NewEnginePlace(t, "codex")
+		engines := &loginrun.Engines{Provider: p.Provider}
+		run, err := engines.SignIn(t.Context(), "codex", hostworkspace.DefaultAccount, hooks)
+		require.NoError(t, err)
+		device, ok := run.(daemon.LoginDeviceSignIn)
+		require.True(t, ok)
+		assert.Equal(t, "ABCD-1234", device.UserCode())
+		assert.Regexp(t, "^https://auth.openai.com/", device.URL())
+		require.NoError(t, device.Wait(func() {}))
+		_, err = engines.Owner(t.Context(), "codex", hostworkspace.DefaultAccount, true)
+		assert.NoError(t, err)
+	})
+}
+
+func TestEngines_ClaudeCodeTakesALoginFromALoginFolder(t *testing.T) {
+	p := hostworkspace.NewEnginePlace(t, hostworkspace.ClaudeHarness)
+	p.SetDown(true)
+	require.NoError(t, (&loginrun.Engines{Provider: p.Provider}).Takes(t.Context(), hostworkspace.ClaudeHarness))
+}
+
+// The programs stand in for versions of Claude Code, and answer the status as it does.
+func TestEngines_TellsAClaudeCodeThatTakesNoLoginFolder(t *testing.T) {
+	const honours = `[ -s "$CLAUDE_SECURESTORAGE_CONFIG_DIR/.credentials.json" ] && in=true`
+	program := filepath.Join(t.TempDir(), "claude")
+	write := func(login string) {
+		script := "#!/bin/sh\nin=false\n" + login + "\necho \"{\\\"loggedIn\\\":$in}\"\n$in\n"
+		require.NoError(t, os.WriteFile(program+".new", []byte(script), 0o700))
+		require.NoError(t, os.Rename(program+".new", program))
+	}
+	engines := &loginrun.Engines{Provider: hostworkspace.NewProgramPlace(t, program)}
+	takes := func() error { return engines.Takes(t.Context(), hostworkspace.ClaudeHarness) }
+
+	require.ErrorIs(t, takes(), daemon.ErrNoEngine)
+	write(`[ -s "$HOME/.claude/.credentials.json" ] && in=true`)
+	require.ErrorIs(t, takes(), daemon.ErrLoginUnsupported, "it looks for its login elsewhere")
+	write("in=true")
+	require.ErrorIs(t, takes(), daemon.ErrLoginUnsupported, "it is signed in with no login in the folder")
+	write("echo a word")
+	err := takes()
+	require.Error(t, err)
+	require.NotErrorIs(t, err, daemon.ErrLoginUnsupported, "it did not say")
+	write(honours)
+	require.NoError(t, takes())
+	write("")
+	require.ErrorIs(t, takes(), daemon.ErrLoginUnsupported, "another version is asked again")
+	require.NoError(t, engines.Takes(t.Context(), "codex"))
+}
+
+func TestEngines_AsksAgainWhereAScriptStartsAnotherVersion(t *testing.T) {
+	dir := t.TempDir()
+	inner := filepath.Join(dir, "inner")
+	program := filepath.Join(dir, "claude")
+	require.NoError(t, os.WriteFile(program, []byte("#!/bin/sh\nexec "+inner+" \"$@\"\n"), 0o700))
+	install := func(version, login string) {
+		script := "#!/bin/sh\n[ \"$1\" = --version ] && { echo " + version + "; exit; }\nin=false\n" + login + "\necho \"{\\\"loggedIn\\\":$in}\"\n"
+		require.NoError(t, os.WriteFile(inner, []byte(script), 0o700))
+	}
+	engines := &loginrun.Engines{Provider: hostworkspace.NewProgramPlace(t, program, dir)}
+	install("1", `[ -s "$CLAUDE_SECURESTORAGE_CONFIG_DIR/.credentials.json" ] && in=true`)
+	require.NoError(t, engines.Takes(t.Context(), hostworkspace.ClaudeHarness))
+	install("2", "")
+	require.ErrorIs(t, engines.Takes(t.Context(), hostworkspace.ClaudeHarness), daemon.ErrLoginUnsupported)
+}

@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -25,7 +26,23 @@ var _ bottool.Cowork = BotCowork{}
 // slug there and its GRN.
 func (b BotCowork) as(ctx context.Context, bot string, scope ...string) (*platformsdk.ClientWithResponses, string, string, string, error) {
 	api, a, self, err := BotBoard(b).as(ctx, bot, scope...)
-	return api, a.Organization, a.Slug, self, err
+	return api, a.Organization, a.Slug, self, taskRefused(err)
+}
+
+// readNode reads a node the platform answered with, or why it did not,
+// and writtenNode one it answered a write with.
+func readNode(resp *http.Response, body []byte, n *platformsdk.CoworkNode) (document.Node, error) {
+	if n == nil {
+		return document.Node{}, taskRefusal(resp, body)
+	}
+	return coworkNode(*n)
+}
+
+func writtenNode(resp *http.Response, body []byte, n *platformsdk.CoworkNode) (document.Node, error) {
+	if n == nil {
+		return document.Node{}, unwritten(resp, body)
+	}
+	return coworkNode(*n)
 }
 
 // nodes reads the nodes a list answered, or why it did not.
@@ -51,7 +68,7 @@ func (b BotCowork) Self(ctx context.Context, bot string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return botGRN(a.Organization, a.Slug), nil
+	return RegisteredBotGRN(a.Organization, a.Slug), nil
 }
 
 // Children implements bottool.Cowork, page after page.
@@ -67,7 +84,7 @@ func (b BotCowork) Children(ctx context.Context, bot, parent string) ([]document
 		if err != nil {
 			return nil, errorx.Wrap(err, "list the organization's Cowork", errorx.KindUnavailable)
 		}
-		page, err := nodes(resp.JSON200, func() error { return refusal(resp.HTTPResponse, resp.Body) })
+		page, err := nodes(resp.JSON200, func() error { return taskRefusal(resp.HTTPResponse, resp.Body) })
 		if err != nil {
 			return nil, err
 		}
@@ -89,7 +106,7 @@ func (b BotCowork) Node(ctx context.Context, bot, id string) (document.Node, err
 	if err != nil {
 		return document.Node{}, errorx.Wrap(err, "read the Cowork node", errorx.KindUnavailable)
 	}
-	return answered(resp.HTTPResponse, resp.Body, resp.JSON200)
+	return readNode(resp.HTTPResponse, resp.Body, resp.JSON200)
 }
 
 // Search implements bottool.Cowork.
@@ -102,7 +119,7 @@ func (b BotCowork) Search(ctx context.Context, bot, under, query string) ([]docu
 	if err != nil {
 		return nil, errorx.Wrap(err, "search the organization's Cowork", errorx.KindUnavailable)
 	}
-	return nodes(resp.JSON200, func() error { return refusal(resp.HTTPResponse, resp.Body) })
+	return nodes(resp.JSON200, func() error { return taskRefusal(resp.HTTPResponse, resp.Body) })
 }
 
 // Backlinks implements bottool.Cowork.
@@ -115,7 +132,7 @@ func (b BotCowork) Backlinks(ctx context.Context, bot, id string) ([]document.No
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the node's backlinks", errorx.KindUnavailable)
 	}
-	return nodes(resp.JSON200, func() error { return refusal(resp.HTTPResponse, resp.Body) })
+	return nodes(resp.JSON200, func() error { return taskRefusal(resp.HTTPResponse, resp.Body) })
 }
 
 // Create implements bottool.Cowork.
@@ -130,9 +147,9 @@ func (b BotCowork) Create(ctx context.Context, bot string, d document.NodeDraft)
 	}
 	resp, err := api.CreateCoworkNodeWithResponse(ctx, org, draft)
 	if err != nil {
-		return document.Node{}, errorx.Wrap(err, "make the Cowork node", errorx.KindUnavailable)
+		return document.Node{}, lost(errorx.Wrap(err, "make the Cowork node", errorx.KindUnavailable))
 	}
-	return answered(resp.HTTPResponse, resp.Body, resp.JSON201)
+	return writtenNode(resp.HTTPResponse, resp.Body, resp.JSON201)
 }
 
 // Change implements bottool.Cowork.
@@ -147,9 +164,9 @@ func (b BotCowork) Change(ctx context.Context, bot, id string, c document.NodeCh
 	}
 	resp, err := api.ChangeCoworkNodeWithResponse(ctx, org, id, change)
 	if err != nil {
-		return document.Node{}, errorx.Wrap(err, "change the Cowork node", errorx.KindUnavailable)
+		return document.Node{}, lost(errorx.Wrap(err, "change the Cowork node", errorx.KindUnavailable))
 	}
-	return answered(resp.HTTPResponse, resp.Body, resp.JSON200)
+	return writtenNode(resp.HTTPResponse, resp.Body, resp.JSON200)
 }
 
 // Memory implements bottool.Cowork.
@@ -166,7 +183,7 @@ func (b BotCowork) Memory(ctx context.Context, bot, parent, query string) ([]doc
 	if err != nil {
 		return nil, errorx.Wrap(err, "read the bot's memory", errorx.KindUnavailable)
 	}
-	return nodes(resp.JSON200, func() error { return refusal(resp.HTTPResponse, resp.Body) })
+	return nodes(resp.JSON200, func() error { return taskRefusal(resp.HTTPResponse, resp.Body) })
 }
 
 // MemoryNode implements bottool.Cowork.
@@ -179,7 +196,7 @@ func (b BotCowork) MemoryNode(ctx context.Context, bot, id string) (document.Nod
 	if err != nil {
 		return document.Node{}, errorx.Wrap(err, "read the bot's memory", errorx.KindUnavailable)
 	}
-	return answered(resp.HTTPResponse, resp.Body, resp.JSON200)
+	return readNode(resp.HTTPResponse, resp.Body, resp.JSON200)
 }
 
 // Remember implements bottool.Cowork.
@@ -194,9 +211,9 @@ func (b BotCowork) Remember(ctx context.Context, bot string, d document.NodeDraf
 	}
 	resp, err := api.RememberCoworkWithResponse(ctx, org, slug, draft)
 	if err != nil {
-		return document.Node{}, errorx.Wrap(err, "keep it in the bot's memory", errorx.KindUnavailable)
+		return document.Node{}, lost(errorx.Wrap(err, "keep it in the bot's memory", errorx.KindUnavailable))
 	}
-	return answered(resp.HTTPResponse, resp.Body, resp.JSON201)
+	return writtenNode(resp.HTTPResponse, resp.Body, resp.JSON201)
 }
 
 // ChangeMemory implements bottool.Cowork.
@@ -211,9 +228,9 @@ func (b BotCowork) ChangeMemory(ctx context.Context, bot, id string, c document.
 	}
 	resp, err := api.ChangeCoworkMemoryWithResponse(ctx, org, slug, id, change)
 	if err != nil {
-		return document.Node{}, errorx.Wrap(err, "change the bot's memory", errorx.KindUnavailable)
+		return document.Node{}, lost(errorx.Wrap(err, "change the bot's memory", errorx.KindUnavailable))
 	}
-	return answered(resp.HTTPResponse, resp.Body, resp.JSON200)
+	return writtenNode(resp.HTTPResponse, resp.Body, resp.JSON200)
 }
 
 // Forget implements bottool.Cowork.
@@ -224,10 +241,10 @@ func (b BotCowork) Forget(ctx context.Context, bot, id string) error {
 	}
 	resp, err := api.ForgetCoworkMemoryWithResponse(ctx, org, slug, id)
 	if err != nil {
-		return errorx.Wrap(err, "forget it from the bot's memory", errorx.KindUnavailable)
+		return lost(errorx.Wrap(err, "forget it from the bot's memory", errorx.KindUnavailable))
 	}
 	if resp.StatusCode() != 204 {
-		return refusal(resp.HTTPResponse, resp.Body)
+		return unwritten(resp.HTTPResponse, resp.Body)
 	}
 	return nil
 }

@@ -157,7 +157,10 @@ export function BoardView({
               ) : (
                 <span className="font-medium">{label(key)}</span>
               )}
-              <span className="text-muted-foreground">{cards.length}</span>
+              {/* Of a list read in part, only the cards read are counted. */}
+              <span className="text-muted-foreground">
+                {actions.showMore ? `${cards.length}+` : cards.length}
+              </span>
             </div>
             {cards.map((c) => (
               <div

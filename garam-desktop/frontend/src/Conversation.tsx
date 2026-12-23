@@ -1,3 +1,4 @@
+import { StatusFace } from "@garam/design/components/status-mark";
 import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
 import {
@@ -17,7 +18,9 @@ import {
 } from "react";
 
 import { activity } from "./activity";
+import type { ChatRow } from "./ChatList";
 import { ChatTasks, type ChatTasksProps, type MessageTasks } from "./ChatTasks";
+import { ChatWhose } from "./ChatWhose";
 import { type Entry, type HubCore, type Participant, type Upload } from "./hub";
 import { HubAvatar } from "./HubAvatar";
 import { useT } from "./i18n";
@@ -25,6 +28,8 @@ import { MessagesLoading } from "./Loading";
 import { message } from "./message";
 import { StarButton } from "./StarButton";
 import { DoneActivity, LiveActivity } from "./TaskActivity";
+import { SignInNeeded } from "./SignIns";
+import { useAccounts } from "./signIns";
 import { Transcript } from "./Transcript";
 import { unanswered } from "./unanswered";
 import { useResent } from "./resending";
@@ -50,6 +55,9 @@ function upload(file: File): Promise<Upload> {
   });
 }
 
+// How near its end, in pixels, a view still counts as being at it.
+const AT_END = 16;
+
 // The chat between the owner and other, which is the one they have.
 // shown is a message to scroll to and mark, as a clicked notification
 // asks, a new object each click. profile opens or closes the other's
@@ -61,11 +69,13 @@ export function Conversation({
   working,
   draft,
   setDraft,
-  where,
-  status,
+  row = {},
+  ai,
   profile,
   profiled = false,
   sent,
+  unchosen = false,
+  onWrote,
   notice,
   files: attaches = true,
   cluster = false,
@@ -79,14 +89,17 @@ export function Conversation({
   // What was typed and not sent, kept by the screen between chats.
   draft: string;
   setDraft: Dispatch<SetStateAction<string>>;
-  // Where the other runs, once the core says.
-  where?: string;
-  // How the other stands where this PC does not run it, said in place
-  // of whether it works.
-  status?: ReactNode;
+  // How the other stands and whose it is, as its row in the list says.
+  row?: ChatRow;
+  // The company and model the other runs on, in words.
+  ai?: string;
   profile?: () => void;
   // The other's profile is open beside the chat.
   profiled?: boolean;
+  // Nobody chose this chat, so showing it does not mark it read.
+  unchosen?: boolean;
+  // Told when the owner wrote here.
+  onWrote?: () => void;
   // Told when a message went, for the list to show it.
   sent: () => void;
   // What stops the other from answering, said above the message box.
@@ -101,6 +114,8 @@ export function Conversation({
   tasks?: ChatTasksProps;
 }) {
   const t = useT();
+  const accounts = useAccounts();
+  const signInWaiting = !cluster && accounts.waiting.has(other.id);
   const read = useCallback(() => core.conversation(other.id), [core, other.id]);
   const readEvents = useCallback(
     () => core.conversationEvents(other.id),
@@ -133,20 +148,44 @@ export function Conversation({
     }
     end.current?.scrollIntoView?.({ block: "end" });
   }, [count, found, shown]);
+  // The sign-in line grows with its step and error. The view follows it
+  // only from the end, so that one reading above is left there.
+  const waited = cluster ? undefined : accounts.waiting.get(other.id);
+  const under = waited && accounts.signing[waited.harness];
+  const mine = under?.account === waited?.account ? under : undefined;
+  const step =
+    waited &&
+    JSON.stringify([
+      mine?.session?.state,
+      mine?.session?.userCode,
+      mine?.session?.url,
+      mine?.wrong,
+      mine?.failed,
+      mine?.unsent,
+    ]);
+  const atEnd = useRef(true);
+  useEffect(() => {
+    if (step && atEnd.current) end.current?.scrollIntoView?.({ block: "end" });
+  }, [step]);
   // What is on the screen of a window in use is read. One the core could
   // not mark stays marked unread in the list, and the next message tries
   // again.
   const inUse = useWindowInUse();
+  // A cluster's chat is read on the platform, up to a message of it.
+  const upTo = cluster ? entries?.at(-1)?.id : undefined;
   useEffect(() => {
-    if (!count || !inUse) return;
-    core.markChatRead(other.id).then(
+    if (!count || !inUse || unchosen) return;
+    (upTo
+      ? core.readOrgChat(other.id, upTo)
+      : core.markChatRead(other.id)
+    ).then(
       () => {
         dispatchEvent(new Event(CHAT_READ));
         sent();
       },
       () => {},
     );
-  }, [core, other.id, count, inUse]);
+  }, [core, other.id, count, inUse, upTo, unchosen]);
 
   const [now, setNow] = useState(Date.now);
   const { marks, waiting, next } = unanswered(entries ?? [], cluster, now);
@@ -178,6 +217,7 @@ export function Conversation({
         setSending(false);
         refresh();
         sent();
+        onWrote?.();
       },
       (error) => {
         setSendFailure(
@@ -220,6 +260,7 @@ export function Conversation({
       markedRef={marked}
       tasks={of}
       marks={marks}
+      signInWaiting={signInWaiting}
       again={sendAgain}
       resent={resent.ids}
       above={(entry) => {
@@ -234,6 +275,8 @@ export function Conversation({
         }
         // What stops the bot is said above the message box instead.
         if (at.state !== "working" && notice) return null;
+        // A bot that waits for a sign-in does nothing to show.
+        if (signInWaiting) return null;
         return <LiveActivity work={at} name={other.name} names={nameOf} />;
       }}
     />
@@ -241,10 +284,17 @@ export function Conversation({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b pr-5 pl-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <HubAvatar id={other.id} size={36} />
-          <div className="flex min-w-0 flex-col">
+      <header className="flex h-18 shrink-0 items-center justify-between gap-3 border-b px-8">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <StatusFace
+            kind="bot"
+            status={row.status}
+            size={40}
+            label={row.status ? t(`team.status.${row.status}`) : ""}
+          >
+            <HubAvatar id={other.id} size={40} />
+          </StatusFace>
+          <div className="flex min-w-0 flex-1 flex-col">
             <h1 className="truncate text-name">
               {profile ? (
                 <button
@@ -265,29 +315,19 @@ export function Conversation({
               )}
             </h1>
             <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              {status}
-              {working !== undefined && (
-                <span
-                  aria-hidden
-                  className={`size-2 shrink-0 rounded-full ${working ? "bg-ok" : "bg-muted-foreground/40"}`}
-                />
-              )}
-              {working !== undefined && (
-                <span className="shrink-0">
-                  {working ? t("chat.working") : t("conversation.idle")}
-                </span>
-              )}
-              {where && (
-                <span className="truncate">
-                  {working === undefined && !status ? where : `· ${where}`}
-                </span>
-              )}
+              <ChatWhose whose={row} />
             </p>
           </div>
         </div>
         <StarButton kind="chat" id={other.id} name={other.name} />
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-2">
+      <div
+        className="min-h-0 flex-1 overflow-y-auto px-6 pt-6 pb-2"
+        onScroll={({ currentTarget: at }) => {
+          atEnd.current =
+            at.scrollHeight - at.scrollTop - at.clientHeight < AT_END;
+        }}
+      >
         <div className="mx-auto flex max-w-190 flex-col gap-4.5">
           {readFailure && (
             <p role="alert" className="text-xs text-danger">
@@ -314,6 +354,7 @@ export function Conversation({
               {t("conversation.waiting", { name: other.name })}
             </p>
           )}
+          {signInWaiting && <SignInNeeded bot={other.id} />}
           <div ref={end} />
         </div>
       </div>
@@ -407,10 +448,15 @@ export function Conversation({
                   </Button>
                 </>
               )}
+              {ai && (
+                <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
+                  {ai}
+                </span>
+              )}
               <Button
                 type="submit"
                 size="icon"
-                className="ml-auto"
+                className={ai ? "" : "ml-auto"}
                 aria-label={t("conversation.send")}
                 title={t("conversation.send")}
                 disabled={sending || !sendable}

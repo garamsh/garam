@@ -18,8 +18,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
- * Retry takes up the deletions that failed and declares the bots garam
- * holds none for. The app calls it at start and after a sign-in.
+ * Retry takes up the deletions that failed and declares every personal
+ * bot: one garam holds none for is recorded, and the others' records
+ * take the name this session signed in with (ADR-0400). The app calls
+ * it at start and after a sign-in.
  */
 export function Retry(): $CancellablePromise<void> {
     return $Call.ByID(3103826578);

@@ -11,7 +11,9 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
 )
@@ -24,6 +26,8 @@ type MessageService struct {
 	opens    Opens
 	cluster  ClusterChat
 	held     *bottool.HeldTasks
+	// granting runs the grant of a secret's use as the secrets do.
+	granting func(ctx context.Context, id string, grant func(context.Context) error) error
 }
 
 // ClusterChat is the signed-in person's chat with the bots their
@@ -39,6 +43,13 @@ type ClusterChat interface {
 	// ChatMessages answers the latest page of the person's chat with
 	// the bot with in org, oldest first.
 	ChatMessages(ctx context.Context, org, with string) ([]account.ChatMessage, error)
+	// MyOrgChats reads the person's conversations in every
+	// organization, or in only alone; orgs are those read one at a
+	// time where the platform has no list of them all.
+	MyOrgChats(ctx context.Context, only string, orgs []string) (account.OrgChats, error)
+	// ReadChat marks the person's chat with the bot with in org read up
+	// to the message upTo.
+	ReadChat(ctx context.Context, org, with, upTo string) error
 }
 
 var _ ClusterChat = (*account.Client)(nil)
@@ -84,6 +95,35 @@ func (s *MessageService) ChatBots(ctx context.Context, org string) ([]account.Ch
 	return s.cluster.ChatBots(ctx, org)
 }
 
+// OrgChats answers the owner's conversations in every organization;
+// orgs are those this PC joined.
+func (s *MessageService) OrgChats(ctx context.Context, orgs []string) (account.OrgChats, error) {
+	return s.orgChats(ctx, "", orgs)
+}
+
+// ChatsOfOrg answers the owner's conversations in one organization
+// alone, which "Try again" on it reads.
+func (s *MessageService) ChatsOfOrg(ctx context.Context, org string) (account.OrgChats, error) {
+	return s.orgChats(ctx, org, []string{org})
+}
+
+func (s *MessageService) orgChats(ctx context.Context, only string, orgs []string) (account.OrgChats, error) {
+	if s.cluster == nil {
+		return account.OrgChats{Chats: []account.OrgChat{}}, nil
+	}
+	return s.cluster.MyOrgChats(ctx, only, orgs)
+}
+
+// ReadOrgChat marks the owner's chat with a bot placed on a cluster read
+// up to the message upTo.
+func (s *MessageService) ReadOrgChat(ctx context.Context, bot, upTo string) error {
+	org, ok := clusterBot(bot)
+	if !ok || s.cluster == nil {
+		return organization.ErrSignedOut
+	}
+	return s.cluster.ReadChat(ctx, org, bot, upTo)
+}
+
 // sendCluster says body to the bot placed on a cluster of org, as the
 // owner, answering the message repliedTo where that is one, and answers
 // it as the hub answers a chat it sent.
@@ -127,6 +167,14 @@ func NewAccessedMessageService(messages message.Service, opens Opens) *MessageSe
 	return &MessageService{messages: messages, opens: opens}
 }
 
+// WithSecretGrants has the approval of a bot's request for a secret
+// grant it through secrets, whose gateway follows the grants. It is a
+// function rather than a method so the page's bindings do not carry it.
+func WithSecretGrants(s *MessageService, secrets secret.Service) *MessageService {
+	s.granting = secrets.Granting
+	return s
+}
+
 // opened is the owner's open of target of bot, which no bot but another
 // is.
 func (s *MessageService) opened(ctx context.Context, bot string, target botaccess.Target) error {
@@ -158,6 +206,7 @@ func (s *MessageService) CheckTasks(ctx context.Context, bot, instruction string
 	}
 	return s.messages.Send(ctx, message.Draft{
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: bot, Body: instruction,
+		ForOrganization: true,
 	})
 }
 
@@ -407,7 +456,20 @@ func (s *MessageService) GrantRequests(ctx context.Context) ([]message.Request, 
 
 // ApproveGrantRequest grants what the request asks for.
 func (s *MessageService) ApproveGrantRequest(ctx context.Context, id string) error {
-	return s.messages.Grant(ctx, id)
+	grant := func(ctx context.Context) error { return s.messages.Grant(ctx, id) }
+	if s.granting == nil {
+		return grant(ctx)
+	}
+	open, err := s.messages.Requests(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range open {
+		if r.ID == id && r.Action == permission.ActionSecretUse {
+			return s.granting(ctx, r.Resource, grant)
+		}
+	}
+	return grant(ctx)
 }
 
 // RefuseGrantRequest closes the request without a grant.

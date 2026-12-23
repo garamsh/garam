@@ -7,9 +7,11 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/keypins"
 )
 
 const (
@@ -19,6 +21,8 @@ const (
 	DefaultMaxDials = 256
 	// defaultRecheck is how often the authority of open dials and pins is read again (DIAL-4, PIN-1).
 	defaultRecheck = 2 * time.Second
+	// openTimeout bounds the reads of the key pins as the server starts.
+	openTimeout = 10 * time.Second
 	// defaultDialTimeout is how long a dial waits for its provider to connect.
 	defaultDialTimeout = 30 * time.Second
 )
@@ -33,6 +37,9 @@ type Place struct {
 	ToolProxyURL string
 	// Egress are the rules every workspace of the provider is given.
 	Egress []workspace.EgressRule
+	// HarnessContext is what its workspaces' harness adapters are told of how much to send their model
+	// (bot ADR 0111): harnesscontext.Search or Upfront. Empty, they are told nothing.
+	HarnessContext string
 	// GatewayProxyURL is the egress gateway's forward proxy, which a workspace of a provider that serves
 	// gateway hosts is given as its HTTPS_PROXY, and GatewayHosts the host:port destinations it may
 	// CONNECT to through it (GATE-1): the tool proxy's, where the place's tool proxy is a Service of the
@@ -119,6 +126,9 @@ type Config struct {
 	Bots    Bots
 	// LiveBots reads a Bot live, for the deletion sweep alone.
 	LiveBots LiveBots
+	// Pins keeps the key each workload instance is pinned to, across a restart (ADR 0131). None keeps them
+	// in memory, and refuses every credential issued before the Service was made.
+	Pins keypins.Stores
 	// Places are the providers the connector runs, by the name a WorkspaceClass's spec.provider gives.
 	Places map[string]Place
 	// Images are the workspace image of each harness, repository@sha256:<digest> (ADR 0099 decision 8).
@@ -167,6 +177,8 @@ type service struct {
 	dials       *dials
 	reads       *reads
 	sweeper     *sweeper
+	// pinsFailed is whether the last recheck of the pins failed.
+	pinsFailed atomic.Bool
 }
 
 // NewService returns a Service under cfg.
@@ -201,7 +213,8 @@ func NewService(cfg Config) (Service, error) {
 	if cfg.SweepEvery <= 0 {
 		cfg.SweepEvery = defaultSweepEvery
 	}
-	proofs, err := newProofs(cfg.Origins, cfg.Now)
+	started := cfg.Now()
+	proofs, err := newProofs(cfg.Origins, cfg.Now, started)
 	if err != nil {
 		return nil, fmt.Errorf("the origins: %w", err)
 	}
@@ -209,13 +222,17 @@ func NewService(cfg Config) (Service, error) {
 	for _, namespace := range cfg.Namespaces {
 		namespaces[namespace] = true
 	}
+	if len(cfg.Pins) == 0 {
+		cfg.Pins = keypins.Stores{keypins.NewMemory(started)}
+	}
+	pins := newPins(cfg.Pins, cfg.Now)
 	return &service{
 		cfg:         cfg,
 		namespaces:  namespaces,
-		credentials: newCredentials(cfg.Keys, cfg.Audience, cfg.Now),
+		credentials: newCredentials(cfg.Keys, cfg.Audience, cfg.Now, pins.begun),
 		bindings:    newBindings(cfg.Pods, cfg.BindingFresh, cfg.Now),
 		proofs:      proofs,
-		pins:        newPins(),
+		pins:        pins,
 		botLimits:   newLimits("the bot's limit", botEvery, botBurst, cfg.Now),
 		instLimits:  newLimits("the instance's request limit", instanceEvery, instanceBurst, cfg.Now),
 		dials:       newDials(cfg.MaxDials, cfg.Now),
@@ -241,6 +258,9 @@ func (s *service) Run(ctx context.Context) error {
 			}
 		})
 	}
+	// The pins begin with the server and not with a Bot's first call, or a credential issued between the two
+	// would be refused.
+	loops.Go(func() { bounded(openTimeout, func(ctx context.Context) { s.pinsKept(s.pins.openAll(ctx)) })(ctx) })
 	// The local passes read nothing, so no stuck read delays the idle close (DIAL-3).
 	every(s.cfg.Recheck, func(context.Context) {
 		s.dials.closeIdle()
@@ -342,20 +362,38 @@ func (s *service) lapsed(ctx context.Context, d *dial, r rechecked) bool {
 	return ws.err == nil && ws.value.Status.Phase != workspace.PhaseRunning
 }
 
-// recheckPins drops the pin of every instance whose Pod is gone, or whose runtime container is another
-// now (PIN-1).
+// recheckPins drops the pins of the Pods that are gone (PIN-1), those a connector before this one kept
+// among them. A Pod is gone where the API server, asked after its pin was seen, holds none of its UID: a
+// read that fails, or one made earlier, drops nothing. What could not be read or dropped is again in the
+// next pass. A Pod of a namespace no longer watched is not read, and its pin stays: the connector may hold
+// no right there, and the namespace may be watched again.
 func (s *service) recheckPins(ctx context.Context) {
-	for _, i := range s.pins.instances() {
-		pod, exists, err := s.bindings.pod(ctx, i.key(), false)
-		if err != nil {
+	opened := s.pins.openAll(ctx)
+	var gone []pinnedPod
+	for _, pinned := range s.pins.pods() {
+		if !s.namespaces[pinned.bot.Namespace] || s.holds(ctx, pinned, false) || s.holds(ctx, pinned, true) {
 			continue
 		}
-		switch {
-		case !exists || pod.UID != i.pod:
-			s.pins.drop(i.pod, "")
-			s.instLimits.forget(i.pod)
-		case pod.Container != i.container:
-			s.pins.drop(i.pod, pod.Container)
-		}
+		gone = append(gone, pinned)
+		s.instLimits.forget(pinned.uid)
+	}
+	s.pinsKept(errors.Join(opened, s.pins.drop(ctx, gone)))
+}
+
+// holds answers whether the API server holds the Pod pinned, read again where again is set, and true where
+// it did not answer.
+func (s *service) holds(ctx context.Context, pinned pinnedPod, again bool) bool {
+	pod, exists, err := s.bindings.pod(ctx, pinned.key(), again)
+	return err != nil || (exists && pod.UID == pinned.uid)
+}
+
+// pinsKept logs the first pass that could not keep the pins, and the first after it that could.
+func (s *service) pinsKept(err error) {
+	switch failed := err != nil; {
+	case s.pinsFailed.Swap(failed) == failed:
+	case failed:
+		s.cfg.Log.Warn("the key pins of gone Pods are not dropped", "error", err)
+	default:
+		s.cfg.Log.Info("the key pins of gone Pods are dropped again")
 	}
 }

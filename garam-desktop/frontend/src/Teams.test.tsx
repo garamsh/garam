@@ -1,0 +1,557 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import type { Core } from "./place";
+import { stubCore } from "./stubCore";
+import { Teams, type TeamsPart } from "./Teams";
+import { readMembers } from "@garam/design/teams/tree";
+import type { Team } from "./teams";
+
+afterEach(cleanup);
+
+const team = (id: string, parent = ""): Team => ({
+  id,
+  grn: `team/${id}`,
+  name: id,
+  parent: parent && `team/${parent}`,
+});
+
+const person = (id: string, name: string) => ({
+  id,
+  name,
+  role: "member",
+  since: "2026-12-01T00:00:00Z",
+  you: false,
+});
+
+// Acme's teams and who each holds; a team absent from `holds` does not
+// answer.
+const acme = (
+  teams: Team[],
+  holds: Record<string, string[]> = {},
+  over: Partial<Core> = {},
+) =>
+  stubCore({
+    teams: async () => teams,
+    teamMembers: async (_org, id) => {
+      if (!holds[id]) throw new Error("no answer");
+      return holds[id];
+    },
+    members: async () => [person("u/ann", "Ann"), person("u/bo", "Bo")],
+    teamBots: async () => [{ id: "bot/kai", name: "Kai" }],
+    checkPermissions: async (_org, checks) =>
+      checks.map((check) => ({ ...check, decision: "allow" })),
+    ...over,
+  });
+
+function show(core: Core, part: TeamsPart = "dashboard") {
+  const showMember = vi.fn();
+  render(
+    <Teams
+      core={core}
+      org="o1"
+      part={part}
+      show={() => {}}
+      showMember={showMember}
+    >
+      {null}
+    </Teams>,
+  );
+  return { showMember };
+}
+
+const unassigned = () => screen.findByRole("region", { name: "In no team" });
+
+const card = async (name: string) =>
+  (await screen.findByRole("heading", { level: 2, name })).closest("li")!;
+
+test("opens a team’s ⋯ menu on a right click on its card", async () => {
+  show(acme([team("dev")], { dev: [] }));
+  const dev = await card("dev");
+
+  fireEvent.contextMenu(dev);
+
+  expect(await screen.findByRole("menuitem", { name: "Rename" })).toBeDefined();
+});
+
+test("opens a team’s ⋯ menu on a right click on its row in the list", async () => {
+  show(acme([team("dev")], { dev: [] }), "teams");
+  const row = (await screen.findByRole("button", { name: "dev" })).closest(
+    "li",
+  )!;
+
+  fireEvent.contextMenu(row);
+
+  expect(await screen.findByRole("menuitem", { name: "Rename" })).toBeDefined();
+});
+
+test("counts those of the teams under a team on its card, and lists who is in none", async () => {
+  show(
+    acme([team("dev"), team("web", "dev")], {
+      dev: ["u/ann"],
+      web: ["bot/kai", "u/ann"],
+    }),
+  );
+
+  const dev = await card("dev");
+  // Ann, who is in both, once, and Kai of the team under.
+  await within(dev).findByText("A");
+  expect(
+    dev.querySelectorAll('[data-slot="avatar"], [data-slot="bot-avatar"]'),
+  ).toHaveLength(2);
+  // Only the top of the tree has a card.
+  expect(screen.queryByRole("heading", { level: 2, name: "web" })).toBeNull();
+  const rest = await unassigned();
+  expect(await within(rest).findByText("Bo")).toBeDefined();
+  expect(within(rest).queryByText("Ann")).toBeNull();
+});
+
+test("says a team’s members were not read, and guesses nobody is in no team", async () => {
+  show(acme([team("dev"), team("sales")], { dev: ["u/ann"] }));
+
+  const rest = await unassigned();
+  expect((await within(rest).findByRole("alert")).textContent).toBe(
+    "Couldn’t read every team, so who is in none isn’t known.",
+  );
+  expect(within(rest).queryByRole("listitem")).toBeNull();
+  expect(within(rest).getByRole("heading").textContent).toBe("In no team");
+  expect((await card("sales")).textContent).toContain(
+    "Couldn’t read the members",
+  );
+  // The control: the team that answered still shows who it holds.
+  expect((await card("dev")).textContent).not.toContain("Couldn’t read");
+});
+
+test("gives no count of a team whose own teams did not all answer", async () => {
+  show(acme([team("dev"), team("web", "dev")], { dev: ["u/ann"] }));
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+
+  expect(
+    await screen.findByRole("heading", { level: 2, name: "Members" }),
+  ).toBeDefined();
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t read the members",
+  );
+});
+
+test("draws the status a member reported, and none for one who reported nothing", async () => {
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["u/ann", "bot/kai"] },
+      {
+        presence: async () => [{ who: "bot/kai", status: "online" }],
+      },
+    ),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+
+  const rows = await screen.findByRole("list", { name: "Members" });
+  expect(
+    await within(rows).findAllByRole("img", { name: "Online" }),
+  ).toHaveLength(1);
+  expect(
+    await screen.findByRole("heading", { level: 2, name: "Members 2" }),
+  ).toBeDefined();
+});
+
+test("draws a bot at work with the mark that turns", async () => {
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["bot/kai"] },
+      { presence: async () => [{ who: "bot/kai", status: "working" }] },
+    ),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+
+  const rows = await screen.findByRole("list", { name: "Members" });
+  const mark = await within(rows).findByRole("img", { name: "Working" });
+  expect(mark.dataset.status).toBe("working");
+});
+
+test("narrows a team's members to bots and by name", async () => {
+  show(acme([team("dev")], { dev: ["u/ann", "bot/kai"] }));
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+  const rows = await screen.findByRole("list", { name: "Members" });
+  await within(rows).findByText("Ann");
+
+  fireEvent.click(screen.getByRole("button", { name: "Bots" }));
+  expect(within(rows).queryByText("Ann")).toBeNull();
+  expect(within(rows).getByText("Kai")).toBeDefined();
+
+  fireEvent.change(screen.getByRole("searchbox", { name: "Find a member" }), {
+    target: { value: "zz" },
+  });
+  expect(within(rows).queryByText("Kai")).toBeNull();
+  expect(screen.getByText("Nothing matches.")).toBeDefined();
+});
+
+test("makes a team, and says why the platform refused one", async () => {
+  const createTeam = vi.fn(async () => {
+    throw new Error("x", { cause: { code: "group.too_deep" } });
+  });
+  show(acme([], {}, { createTeam }));
+  fireEvent.click(await screen.findByRole("button", { name: "New team" }));
+  const dialog = await screen.findByRole("dialog", { name: "New team" });
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), {
+    target: { value: " Ops " },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+
+  expect((await within(dialog).findByRole("alert")).textContent).toBe(
+    "Couldn’t change the team: Teams go no deeper than five levels.",
+  );
+  expect(createTeam).toHaveBeenCalledWith("o1", "Ops", "");
+});
+
+test("lays 200 teams out as a tree opened team by team, past five deep", async () => {
+  const deep = ["a", "b", "c", "d", "e", "f"].map((id, i, all) =>
+    team(id, all[i - 1]),
+  );
+  const many = Array.from({ length: 194 }, (_, i) => team(`t${i}`));
+  show(
+    acme(
+      [...deep, ...many],
+      Object.fromEntries([...deep, ...many].map((one) => [one.id, []])),
+    ),
+    "teams",
+  );
+
+  const list = await screen.findByRole("list", { name: "Teams" });
+  // Looked up by label and text: a lookup by role and name reads every
+  // one of these rows' buttons each time, and takes most of a test's time.
+  const fold = (id: string) =>
+    within(list).queryByLabelText(`Teams under ${id}`);
+  const named = (name: string) =>
+    within(list).getByText(name, { selector: "button" });
+  expect(list.children).toHaveLength(195);
+  for (const id of ["a", "b", "c", "d", "e"]) {
+    const button = fold(id);
+    if (button) fireEvent.click(button);
+  }
+  // What is deeper than the platform makes a tree is shown too.
+  expect(named("f")).toBeDefined();
+  expect(fold("f")).toBeNull();
+
+  // Found by name from anywhere in the tree.
+  fireEvent.change(screen.getByLabelText("Find a team"), {
+    target: { value: "f" },
+  });
+  expect(named("f")).toBeDefined();
+});
+
+test("shows 300 members of one team, and a long name", async () => {
+  const long = "Overseas card approval failures and their retry policy";
+  const ids = Array.from({ length: 300 }, (_, i) => `u/${i}`);
+  show(
+    acme(
+      [{ ...team("dev"), name: long }],
+      { dev: ids },
+      {
+        members: async () => ids.map((id) => person(id, id)),
+      },
+    ),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: long }));
+
+  expect(
+    await screen.findByRole("heading", { level: 2, name: "Members 300" }),
+  ).toBeDefined();
+  expect(
+    within(screen.getByRole("list", { name: "Members" })).getAllByRole(
+      "listitem",
+    ),
+  ).toHaveLength(300);
+});
+
+test("draws teams that are each under the other at the top", async () => {
+  const core = acme([team("a", "b"), team("b", "a"), team("c", "a")], {
+    a: ["u/ann"],
+    b: ["u/bo"],
+    c: [],
+  });
+  show(core);
+
+  expect(await card("a")).toBeDefined();
+  expect(await card("b")).toBeDefined();
+  expect(screen.queryByRole("heading", { level: 2, name: "c" })).toBeNull();
+});
+
+test("keeps the parent a move can’t read, as what it shows", async () => {
+  const moveTeam = vi.fn(async () => {});
+  show(acme([team("web", "gone")], { web: [] }, { moveTeam }), "dashboard");
+  fireEvent.pointerDown(
+    await screen.findByRole("button", { name: "Actions for web" }),
+    { button: 0, pointerType: "mouse" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Move" }));
+  const dialog = await screen.findByRole("dialog", { name: "Move web" });
+  const to = within(dialog).getByRole<HTMLSelectElement>("combobox");
+  expect(to.selectedOptions[0].textContent).toBe(
+    "The team it is under (can’t be read)",
+  );
+  fireEvent.click(within(dialog).getByRole("button", { name: "Move" }));
+  await waitFor(() =>
+    expect(moveTeam).toHaveBeenCalledWith("o1", "web", "team/gone"),
+  );
+});
+
+test("draws the teams where the bots can’t be read, and says so", async () => {
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["u/ann", "grn:o1/iam/bot/kai"] },
+      {
+        teamBots: async () => {
+          throw new Error("no");
+        },
+      },
+    ),
+  );
+
+  expect(await card("dev")).toBeDefined();
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t read the bots",
+  );
+});
+
+test("moves the focus to a team’s title, and back to its card", async () => {
+  show(acme([team("dev"), team("web", "dev")], { dev: [], web: [] }));
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("dev"));
+  expect(document.activeElement?.tagName).toBe("H1");
+  fireEvent.click(screen.getByRole("button", { name: /^web/ }));
+  await waitFor(() => expect(document.activeElement?.textContent).toBe("web"));
+
+  fireEvent.click(screen.getByRole("button", { name: "dev" }));
+  expect(document.activeElement?.getAttribute("data-team")).toBe("web");
+  fireEvent.click(screen.getByRole("button", { name: "Teams" }));
+  expect(document.activeElement?.getAttribute("data-team")).toBe("dev");
+});
+
+test("removes a member from the team that holds them, and moves a team", async () => {
+  const removeTeamMember = vi.fn(async () => {});
+  const moveTeam = vi.fn(async () => {});
+  show(
+    acme(
+      [team("dev"), team("web", "dev"), team("ops")],
+      { dev: [], web: ["u/ann"], ops: [] },
+      { removeTeamMember, moveTeam },
+    ),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+  const rows = await screen.findByRole("list", { name: "Members" });
+  fireEvent.pointerDown(
+    await within(rows).findByRole("button", { name: "Actions for Ann" }),
+    { button: 0, pointerType: "mouse" },
+  );
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Remove from web" }),
+  );
+  const confirm = await screen.findByRole("dialog", {
+    name: "Remove Ann from web?",
+  });
+  expect(removeTeamMember).not.toHaveBeenCalled();
+  fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
+  await waitFor(() =>
+    expect(removeTeamMember).toHaveBeenCalledWith("o1", "web", "u/ann"),
+  );
+
+  fireEvent.pointerDown(
+    // The first of the two, one for a phone's bar and one beside the title.
+    screen.getAllByRole("button", { name: "Actions for dev" })[0],
+    { button: 0, pointerType: "mouse" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Move" }));
+  const dialog = await screen.findByRole("dialog", { name: "Move dev" });
+  fireEvent.change(within(dialog).getByRole("combobox"), {
+    target: { value: "team/ops" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Move" }));
+  await waitFor(() =>
+    expect(moveTeam).toHaveBeenCalledWith("o1", "dev", "team/ops"),
+  );
+});
+
+test("leaves what the account may not do where it is, and says why", async () => {
+  const deleteTeam = vi.fn(async () => {});
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["u/ann"] },
+      {
+        deleteTeam,
+        checkPermissions: async (_org, checks) =>
+          checks.map((check) => ({ ...check, decision: "deny" })),
+      },
+    ),
+  );
+  const make = await screen.findByRole("button", { name: "New team" });
+  await waitFor(() => expect(make.getAttribute("aria-disabled")).toBe("true"));
+  fireEvent.click(make);
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  fireEvent.contextMenu(await card("dev"));
+  const gone = await screen.findByRole("menuitem", { name: /^Delete/ });
+  expect(gone.getAttribute("aria-disabled")).toBe("true");
+  expect(gone.textContent).toContain("No permission");
+  fireEvent.click(gone);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(deleteTeam).not.toHaveBeenCalled();
+});
+
+test("keeps what one batch of checks refused when another is not answered", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  // Enough teams that their checks take two requests.
+  const teams = Array.from({ length: 11 }, (_, n) => team(`t${n}`));
+  let batches = 0;
+  show(
+    acme(
+      teams,
+      {},
+      {
+        checkPermissions: async (_org, checks) => {
+          if (batches++ > 0) throw new Error("no answer");
+          return checks.map((check) => ({ ...check, decision: "deny" }));
+        },
+      },
+    ),
+  );
+  const make = await screen.findByRole("button", { name: "New team" });
+  await waitFor(() => expect(make.getAttribute("aria-disabled")).toBe("true"));
+  expect(batches).toBe(2);
+});
+
+test("deletes a team once it is confirmed", async () => {
+  const deleteTeam = vi.fn(async () => {});
+  show(acme([team("dev")], { dev: [] }, { deleteTeam }));
+  fireEvent.contextMenu(await card("dev"));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  const dialog = await screen.findByRole("dialog", { name: "Delete dev?" });
+  expect(deleteTeam).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(deleteTeam).toHaveBeenCalledWith("o1", "dev"));
+});
+
+test("draws the teams where the people can’t be read, and reads again when asked", async () => {
+  let fails = true;
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["u/ann"] },
+      {
+        teams: async () => {
+          if (fails) throw new Error("no answer");
+          return [team("dev")];
+        },
+        members: async () => {
+          throw new Error("refused");
+        },
+      },
+    ),
+  );
+  const again = await screen.findByRole("button", { name: "Try again" });
+  fails = false;
+  fireEvent.click(again);
+  await card("dev");
+  expect(screen.getByText("Couldn’t read the people.")).toBeDefined();
+});
+
+test("drops what an organization answers after another was chosen", async () => {
+  let answer: (teams: Team[]) => void = () => {};
+  const core = acme(
+    [],
+    {},
+    {
+      teams: (org) =>
+        org === "o1"
+          ? new Promise<Team[]>((resolve) => {
+              answer = resolve;
+            })
+          : Promise.resolve([team("new")]),
+      teamMembers: async () => [],
+    },
+  );
+  const teams = (org: string) => (
+    <Teams
+      core={core}
+      org={org}
+      part="dashboard"
+      show={() => {}}
+      showMember={() => {}}
+    >
+      {null}
+    </Teams>
+  );
+  const { rerender } = render(teams("o1"));
+  rerender(teams("o2"));
+  expect(await card("new")).toBeDefined();
+
+  await act(async () => answer([team("old")]));
+  expect(screen.queryByRole("heading", { level: 2, name: "old" })).toBeNull();
+});
+
+test("asks for the members of no more than eight teams at once", async () => {
+  const waiting: (() => void)[] = [];
+  let most = 0;
+  const found = vi.fn();
+  const read = readMembers(
+    Array.from({ length: 20 }, (_, i) => team(`t${i}`)),
+    () =>
+      new Promise<string[]>((resolve) => {
+        waiting.push(() => resolve([]));
+        most = Math.max(most, waiting.length);
+      }),
+    found,
+    () => false,
+  );
+  while (found.mock.calls.length < 20) {
+    await act(async () => waiting.shift()?.());
+  }
+  await read;
+  expect(most).toBe(8);
+});
+
+test("keeps what was unfolded and searched after a team is opened and left", async () => {
+  const under = team("web", "eng");
+  const many = [
+    team("eng"),
+    under,
+    ...Array.from({ length: 25 }, (_, i) => team(`t${i}`)),
+  ];
+  show(acme(many, {}), "teams");
+  const list = () => screen.getByRole("list", { name: "Teams" });
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Teams under eng" }),
+  );
+  fireEvent.click(within(list()).getByRole("button", { name: "web" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Teams" }));
+
+  expect(within(list()).getByRole("button", { name: "web" })).toBeDefined();
+
+  const find = () => screen.getByRole("searchbox", { name: "Find a team" });
+  fireEvent.change(find(), { target: { value: "web" } });
+  fireEvent.click(within(list()).getByRole("button", { name: "web" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Teams" }));
+
+  expect((find() as HTMLInputElement).value).toBe("web");
+  expect(within(list()).getByRole("button", { name: "web" })).toBeDefined();
+});
+
+test("offers no view to choose where there is no team, and still lists who is there", async () => {
+  show(acme([], {}), "dashboard");
+
+  expect(await screen.findByRole("button", { name: "New team" })).toBeDefined();
+  expect(screen.queryByRole("tab")).toBeNull();
+  expect(screen.getByRole("region", { name: "In no team" })).toBeDefined();
+});

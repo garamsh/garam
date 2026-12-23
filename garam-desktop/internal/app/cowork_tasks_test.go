@@ -2,8 +2,10 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -40,15 +42,34 @@ func (everyChat) ReadsChat(context.Context, string, string) (bool, error) { retu
 type orgTasks struct {
 	app.OrgTasks
 	list    document.TaskList
+	orgs    []document.OrgRead
 	notices []document.TaskNotice
 	err     error
 	read    []string
+	mu      sync.Mutex
+	only    []string
 }
 
-func (o *orgTasks) MyOrgTasks(context.Context) (document.TaskList, error) { return o.list, o.err }
+// asked notes the organization a list was read for.
+func (o *orgTasks) asked(only string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.only = append(o.only, only)
+}
 
-func (o *orgTasks) MyOrgNotices(context.Context) ([]document.TaskNotice, error) {
-	return o.notices, o.err
+func (o *orgTasks) MyOrgTasks(_ context.Context, only string) (document.TaskList, error) {
+	o.asked(only)
+	return o.list, o.err
+}
+
+func (o *orgTasks) MyOrgDoneTasks(_ context.Context, only string) (document.TaskList, error) {
+	o.asked(only)
+	return o.list, o.err
+}
+
+func (o *orgTasks) MyOrgNotices(_ context.Context, only string) (document.TaskNoticeList, error) {
+	o.asked(only)
+	return document.TaskNoticeList{Notices: o.notices, Orgs: o.orgs}, o.err
 }
 
 func (o *orgTasks) ReadOrgNotice(_ context.Context, id string) error {
@@ -229,4 +250,45 @@ func TestCoworkTaskService_ALockedCoworkLeavesTheOrganizationsListed(t *testing.
 	heldComments, err := held.HeldComments(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, heldComments)
+}
+
+func TestCoworkTaskService_ReadsOneOrganizationAlone(t *testing.T) {
+	orgs := &orgTasks{
+		list:    document.TaskList{Tasks: []document.Task{{Page: "a", Org: "acme"}}, Counts: document.TaskCounts{Yours: 1}},
+		notices: []document.TaskNotice{{ID: "n1", Org: "acme"}},
+	}
+	s := app.NewCoworkTaskService(ownTasks(t), orgs)
+
+	got, err := s.OfOrg(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"acme", "acme", "acme"}, orgs.only)
+	require.Len(t, got.Tasks.Tasks, 1)
+	assert.Equal(t, 1, got.Tasks.Counts.Yours)
+	require.Len(t, got.Notices.Notices, 1)
+	assert.True(t, got.Notices.Notices[0].FromServer)
+}
+
+func TestCoworkTaskService_AnOrganizationReadAloneThatFailsSaysSo(t *testing.T) {
+	s := app.NewCoworkTaskService(nil, &orgTasks{err: errors.New("down")})
+
+	_, err := s.OfOrg(t.Context(), "acme")
+
+	assert.Error(t, err)
+}
+
+func TestCoworkTaskService_SaysHowEachOrganizationWent(t *testing.T) {
+	reads := []document.OrgRead{{Org: "acme", Name: "Acme", State: "slow"}}
+	s := app.NewCoworkTaskService(nil, &orgTasks{list: document.TaskList{Orgs: reads}, orgs: reads})
+
+	inbox, err := s.Inbox(t.Context())
+	require.NoError(t, err)
+	done, err := s.Done(t.Context())
+	require.NoError(t, err)
+	notices, err := s.Notices(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, reads, inbox.Orgs)
+	assert.Equal(t, reads, done.Orgs)
+	assert.Equal(t, reads, notices.Orgs)
 }

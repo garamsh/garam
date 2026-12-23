@@ -29,6 +29,20 @@ export function Answer(space: string, page: string, question: string, d: documen
 }
 
 /**
+ * AnswerErrand keeps the person's answer to what their bot asked.
+ */
+export function AnswerErrand(errand: string, question: string, d: document$0.ErrandAnswerDraft): $CancellablePromise<document$0.Task> {
+    return $Call.ByID(576926305, errand, question, d);
+}
+
+/**
+ * AssignErrand has a bot of the person's do an organization's task.
+ */
+export function AssignErrand(space: string, page: string, d: document$0.TaskErrandDraft): $CancellablePromise<document$0.Task> {
+    return $Call.ByID(128074234, space, page, d);
+}
+
+/**
  * Create makes a task.
  */
 export function Create(space: string, d: document$0.TaskDraft): $CancellablePromise<document$0.Task> {
@@ -41,6 +55,13 @@ export function Create(space: string, d: document$0.TaskDraft): $CancellableProm
  */
 export function Done(): $CancellablePromise<$models.TaskInbox> {
     return $Call.ByID(3177415587);
+}
+
+/**
+ * ErrandBots answers the person's personal bots, to give a task to.
+ */
+export function ErrandBots(): $CancellablePromise<document$0.ErrandBot[] | null> {
+    return $Call.ByID(3437692497);
 }
 
 /**
@@ -74,6 +95,15 @@ export function Notices(): $CancellablePromise<$models.TaskNoticeInbox> {
 }
 
 /**
+ * OfOrg reads one organization's tasks and notices alone, which "Try
+ * again" reads where the lists of every organization lack it
+ * (ADR-0398 decision 7). The personal Cowork adds nothing.
+ */
+export function OfOrg(org: string): $CancellablePromise<$models.OrgInbox> {
+    return $Call.ByID(270015408, org);
+}
+
+/**
  * PageTasks answers the tasks the body of the page draws a line for.
  */
 export function PageTasks(space: string, page: string): $CancellablePromise<document$0.Task[] | null> {
@@ -93,6 +123,20 @@ export function Questions(space: string, page: string): $CancellablePromise<docu
  */
 export function ReadNotice(fromServer: boolean, id: string): $CancellablePromise<void> {
     return $Call.ByID(3468828595, fromServer, id);
+}
+
+/**
+ * ReleaseErrand takes an organization's task back from the person's bot.
+ */
+export function ReleaseErrand(space: string, page: string): $CancellablePromise<void> {
+    return $Call.ByID(238522300, space, page);
+}
+
+/**
+ * RestartErrand has the person's bot start again on a stopped errand.
+ */
+export function RestartErrand(errand: string, run: number): $CancellablePromise<document$0.Task> {
+    return $Call.ByID(578032106, errand, run);
 }
 
 /**

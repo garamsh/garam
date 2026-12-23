@@ -1,8 +1,9 @@
 import { BOT_STATUS } from "@garam/design/lib/bot-status";
 import { Button } from "@garam/design/ui/button";
 import { BotIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile, ClusterProfile, RegistrationProfile } from "./BotProfile";
 import { OfferForm, RegistrationCard, stateWord } from "./BotRegistration";
 import { type BotRow, BotTable } from "./BotTable";
@@ -33,6 +34,11 @@ type OrgBotsProps = {
   paused: (done: Undoable) => void;
   // Opens the chat with a bot, by the id it is chatted with by.
   chat: (bot: string) => void;
+  // A bot to show, by its GRN: a new object each time.
+  opened?: { id: string };
+  // The bot asked for is shown, and is not to be shown again when the
+  // list is next opened.
+  onOpened?: () => void;
 };
 
 // An organization's Bots (ADR-0365): the bots of this PC, each with its
@@ -58,9 +64,12 @@ function Bots({
   botsChanged,
   paused,
   chat,
+  opened,
+  onOpened,
 }: OrgBotsProps) {
   const t = useT();
   const format = useFormat();
+  const words = useAIWords(core);
   const read = useCallback(async () => {
     // What the organization last answered, then what is there to read.
     await core.refreshRegistrations().catch(() => {});
@@ -82,6 +91,8 @@ function Bots({
   }, [core, org.id]);
   const placed = useRead(readPlaced);
   const [chosen, setChosen] = useState<string>();
+  // The bot asked for by another screen, chosen once it is read.
+  const answered = useRef<{ id: string }>(undefined);
   // The bot whose profile offers it to the organization.
   const [registering, setRegistering] = useState<string>();
   const here = (data ?? []).filter(
@@ -110,6 +121,7 @@ function Bots({
         avatar: bot.name,
         word: t(`state.${kind}`),
         dot: <Dot kind={kind} />,
+        ai: words(declaredAI(bot)),
         bot,
       };
     }),
@@ -119,6 +131,7 @@ function Bots({
       avatar: r.slug,
       word: t(stateWord(r.state)),
       dot: <Dot kind="notReady" />,
+      ai: words(r.ai),
     })),
     ...(placed.data ?? []).map(({ bot, state }): BotRow => ({
       id: bot.grn,
@@ -131,9 +144,27 @@ function Bots({
           className={`size-2.5 shrink-0 rounded-full ${state === "notChecked" ? TONE_DOT.neutral : TONE_DOT[BOT_STATUS[state].tone]}`}
         />
       ),
+      ai: words(bot.ai),
       where: bot.instanceName,
     })),
   ];
+  useEffect(() => {
+    if (!opened || answered.current === opened) return;
+    const slug = opened.id.split("/").pop();
+    const registration = data?.find(
+      (r) => r.organization === org.id && r.slug === slug,
+    );
+    const id = placed.data?.some(({ bot }) => bot.grn === opened.id)
+      ? opened.id
+      : registration &&
+        (bots?.some((bot) => bot.name === registration.bot)
+          ? registration.bot
+          : registration.id);
+    if (!id) return;
+    answered.current = opened;
+    setChosen(id);
+    onOpened?.();
+  }, [opened, onOpened, data, placed.data, bots, org.id]);
   const close = () => setChosen(undefined);
   const profile = () => {
     const bot = bots?.find((one) => one.name === chosen);
@@ -157,6 +188,7 @@ function Bots({
               core={core}
               org={org}
               registration={registration}
+              here
               changed={done}
             />
           ) : registering === bot.name ? (
@@ -193,6 +225,8 @@ function Bots({
           name={request.name}
           avatar={request.slug}
           state={t(stateWord(request.state))}
+          ai={words(request.ai)}
+          toldAt={request.ai.engine ? request.aiToldAt : undefined}
           close={close}
         >
           {request.bot && (
@@ -204,6 +238,7 @@ function Bots({
             core={core}
             org={org}
             registration={request}
+            here={false}
             changed={done}
           />
         </RegistrationProfile>

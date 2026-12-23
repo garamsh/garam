@@ -12,6 +12,10 @@ import {
   CoworkTaskService,
   CoworkUnsentService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type {
+  TaskInbox as InboxTaskList,
+  TaskNoticeInbox as NoticeList,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 
 // The tasks of both kinds of space (ADR-0377) as the core answers them,
@@ -40,6 +44,21 @@ export interface TaskCalls {
     page: string,
     question: string,
   ) => Promise<document.Task>;
+  // An organization's task given to one of the person's own bots, taken
+  // back, and the bots it can be given to (ADR-0398).
+  assignErrand: (
+    space: string,
+    page: string,
+    draft: document.TaskErrandDraft,
+  ) => Promise<document.Task>;
+  releaseErrand: (space: string, page: string) => Promise<void>;
+  errandBots: () => Promise<document.ErrandBot[]>;
+  answerErrand: (
+    errand: string,
+    question: string,
+    draft: document.ErrandAnswerDraft,
+  ) => Promise<document.Task>;
+  restartErrand: (errand: string, run: number) => Promise<document.Task>;
   drafts: (space: string, page: string) => Promise<TaskDraft[]>;
   keepDraft: (space: string, draft: TaskDraft) => Promise<void>;
   dropDraft: (space: string, id: string) => Promise<void>;
@@ -52,6 +71,8 @@ export interface TaskCalls {
   done: () => Promise<InboxTasks>;
   // The personal tasks made from a message of a chat.
   fromChat: () => Promise<document.Task[]>;
+  // One organization's part of the lists of the Inbox, read alone.
+  ofOrg: (org: string) => Promise<OrgInbox>;
   notices: () => Promise<InboxNotices>;
   readNotice: (fromServer: boolean, id: string) => Promise<void>;
   // The pages made from each message of an organization's chats.
@@ -65,12 +86,33 @@ export interface InboxTasks {
   tasks: document.Task[];
   counts: document.TaskCounts;
   orgsUnread: boolean;
+  // How each organization went, where garam says.
+  orgs?: document.OrgRead[];
 }
 
 export interface InboxNotices {
   notices: document.TaskNotice[];
   orgsUnread: boolean;
+  orgs?: document.OrgRead[];
 }
+
+export interface OrgInbox {
+  tasks: InboxTasks;
+  done: InboxTasks;
+  notices: InboxNotices;
+}
+
+const tasksOf = (list: InboxTaskList): InboxTasks => ({
+  ...list,
+  tasks: list.tasks ?? [],
+  orgs: list.orgs ?? [],
+});
+
+const noticesOf = (list: NoticeList): InboxNotices => ({
+  ...list,
+  notices: list.notices ?? [],
+  orgs: list.orgs ?? [],
+});
 
 // Each call is the binding's own promise, or one chained on it: a call
 // that waited too long is then cancelled in the core too.
@@ -86,6 +128,13 @@ export const taskCalls: TaskCalls = {
     CoworkTaskService.Answer(space, page, question, draft),
   withdraw: (space, page, question) =>
     CoworkTaskService.Withdraw(space, page, question),
+  assignErrand: (space, page, draft) =>
+    CoworkTaskService.AssignErrand(space, page, draft),
+  releaseErrand: (space, page) => CoworkTaskService.ReleaseErrand(space, page),
+  errandBots: () => CoworkTaskService.ErrandBots().then((bots) => bots ?? []),
+  answerErrand: (errand, question, draft) =>
+    CoworkTaskService.AnswerErrand(errand, question, draft),
+  restartErrand: (errand, run) => CoworkTaskService.RestartErrand(errand, run),
   drafts: (space, page) =>
     CoworkUnsentService.Drafts(space, page).then((all) => all ?? []),
   keepDraft: (space, draft) => CoworkUnsentService.KeepDraft(space, draft),
@@ -94,18 +143,17 @@ export const taskCalls: TaskCalls = {
   keepReply: (space, key, text) =>
     CoworkUnsentService.KeepReply(space, key, text),
   dropReply: (space, key) => CoworkUnsentService.DropReply(space, key),
-  inbox: async () => {
-    const list = await CoworkTaskService.Inbox();
-    return { ...list, tasks: list.tasks ?? [] };
-  },
-  done: async () => {
-    const list = await CoworkTaskService.Done();
-    return { ...list, tasks: list.tasks ?? [] };
-  },
+  inbox: async () => tasksOf(await CoworkTaskService.Inbox()),
+  done: async () => tasksOf(await CoworkTaskService.Done()),
   fromChat: async () => (await CoworkTaskService.FromChat()) ?? [],
-  notices: async () => {
-    const list = await CoworkTaskService.Notices();
-    return { ...list, notices: list.notices ?? [] };
+  notices: async () => noticesOf(await CoworkTaskService.Notices()),
+  ofOrg: async (org) => {
+    const read = await CoworkTaskService.OfOrg(org);
+    return {
+      tasks: tasksOf(read.tasks),
+      done: tasksOf(read.done),
+      notices: noticesOf(read.notices),
+    };
   },
   readNotice: (fromServer, id) => CoworkTaskService.ReadNotice(fromServer, id),
   cards: (space) =>
@@ -146,7 +194,11 @@ const cancel = (work: Promise<unknown>) => {
 export const answeredInTime = <T>(work: Promise<T>): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(Object.assign(new Error("no answer in time"), { status: 0 }));
+      // Coded, so the screen says it in its own language.
+      const unanswered = new Error("no answer in time", {
+        cause: { code: "app.unanswered" },
+      });
+      reject(Object.assign(unanswered, { status: 0 }));
       cancel(work);
     }, TASK_WAIT);
     work.then(
@@ -226,7 +278,7 @@ export const TASK_CHANGED = "garam:task-changed";
 
 // Raised whatever the call answered, since one that went unanswered may
 // have been done.
-const telling = <T>(work: Promise<T>): Promise<T> =>
+export const telling = <T>(work: Promise<T>): Promise<T> =>
   work.finally(() => window.dispatchEvent(new Event(TASK_CHANGED)));
 
 // The shared screens' task port over one space. `open` shows a task's

@@ -657,3 +657,13 @@ describe("a title written in the table", () => {
     expect(a.setTitle).toHaveBeenCalledWith("a", "하늘");
   });
 });
+
+it("offers to move and trash only the rows the person may write", () => {
+  const a = actions({
+    move: vi.fn(),
+    trash: vi.fn(),
+    mayWrite: (page) => page.id === "a",
+  });
+  show({ a });
+  expect(screen.getAllByRole("button", { name: /^row\.more/ })).toHaveLength(1);
+});

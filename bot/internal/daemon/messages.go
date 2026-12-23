@@ -103,11 +103,26 @@ func (s *service) forgetEnvironmentLocked(name, id string) {
 func (s *service) Message(name, id string) (v1alpha1.Message, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, record, err := s.recordLocked(name, id)
+	records, record, err := s.recordLocked(name, id)
 	if err != nil {
 		return v1alpha1.Message{}, err
 	}
-	return message(record), nil
+	m := message(record)
+	if bot, ok := s.botLocked(name); ok && record.Outcome == "" && !s.runsLocked(records, name, id) {
+		m.Reason = s.waitReasonLocked(bot)
+	}
+	return m, nil
+}
+
+// runsLocked reports whether the task of the Bot's message runs now: it is the one in hand, the guard let
+// it run, and its workspace was not stopped over its login since. s.mu is held.
+func (s *service) runsLocked(records *bot.MessageRecords, name, id string) bool {
+	if s.activity[name].message() != id || !s.ranOn[name].letRun {
+		return false
+	}
+	stopped, _, err := records.CutShort(id)
+
+	return err == nil && !stopped
 }
 
 func (s *service) TakeMessage(name, id string) error {
@@ -132,6 +147,13 @@ func (s *service) TakeMessage(name, id string) error {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	return nil
+}
+
+// LoginStops keeps that the Bot's workspace is about to be stopped over its engine's login, so that a
+// task it cuts short after a tool call is not run again (bot ADR 0109). It is called with any lock held,
+// and the workspace is stopped whatever comes of it.
+func LoginStops(stateDir, name string) error {
+	return bot.NewMessageRecords(filepath.Join(MessagesDir(stateDir), name)).LoginStops()
 }
 
 // recordsLocked is the message records of the Bot name. s.mu is held.
@@ -177,6 +199,9 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 		m.Outcome = v1alpha1.OutcomeCancelled
 	default:
 		m.Outcome = v1alpha1.OutcomeFailed
+		if r.LoginEnded {
+			m.Reason = v1alpha1.ReasonSignInLost
+		}
 	}
 	if r.DoneAt != nil {
 		done := r.DoneAt.Truncate(time.Second)

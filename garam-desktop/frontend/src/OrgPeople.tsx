@@ -1,6 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useState } from "react";
 
+import { declaredAI, useAIWords } from "./botAI";
 import { ChatButton, PlaceTag } from "./BotProfile";
 import { useFormat, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
@@ -29,6 +30,7 @@ export function OrgPeople({
   manage,
   changed,
   opened,
+  onOpened,
   chat,
 }: {
   core: Core;
@@ -42,11 +44,13 @@ export function OrgPeople({
   changed: () => void;
   // A member to show, as the search found them: a new object each time.
   opened?: { id: string };
+  onOpened?: () => void;
   // Opens the chat with a bot in Chat (ADR-0365).
   chat: (bot: string) => void;
 }) {
   const t = useT();
   const { date } = useFormat();
+  const words = useAIWords(core);
   const { data, failure } = useRead(
     useCallback(() => core.members(org.id), [core, org.id]),
   );
@@ -59,8 +63,10 @@ export function OrgPeople({
   );
   const [selected, setSelected] = useState<string>();
   useEffect(() => {
-    if (opened) setSelected(opened.id);
-  }, [opened]);
+    if (!opened) return;
+    setSelected(opened.id);
+    onOpened?.();
+  }, [opened, onOpened]);
   const [filter, setFilter] = useState<"all" | "people" | "bots">("all");
   // The bots of this organization that work on this PC; the bots of
   // other people are not listed by any route the app can read.
@@ -69,6 +75,9 @@ export function OrgPeople({
     (r) =>
       r.organization === org.id && r.state === RegistrationState.StateActive,
   );
+  // What this PC says of its own bots now: a registration holds what
+  // the organization was last told, by whichever PC holds the bot.
+  const own = useRead(core.listBots);
   // The bots the organization placed on its clusters (ADR-0303),
   // listed with the bots of this PC and not apart (ADR-0365).
   const placed = useRead(
@@ -79,6 +88,7 @@ export function OrgPeople({
   const shownPlaced = filter === "people" ? [] : (placed.data ?? []);
   const chosen = people.find((m) => m.id === selected);
   const chosenBot = shownBots.find((r) => r.id === selected);
+  const ownBot = own.data?.bots?.find((b) => b.name === chosenBot?.bot);
   const chosenPlaced = shownPlaced.find((b) => b.grn === selected);
   const shown = chosen ?? chosenBot ?? chosenPlaced;
   return (
@@ -204,6 +214,10 @@ export function OrgPeople({
           <section className="flex max-w-xl flex-col gap-3">
             <h1 className="text-xl font-bold">{chosenPlaced.name}</h1>
             <dl className="divide-y rounded-xl border bg-card text-sm">
+              <div className="flex justify-between gap-3 px-4 py-3">
+                <dt className="font-semibold">{t("bots.ai")}</dt>
+                <dd>{words(chosenPlaced.ai)}</dd>
+              </div>
               <div className="flex items-center justify-between gap-3 px-4 py-3">
                 <dt className="font-semibold">{t("bots.where")}</dt>
                 <dd>
@@ -220,13 +234,23 @@ export function OrgPeople({
             <h1 className="text-xl font-bold">{chosenBot.name}</h1>
             <dl className="divide-y rounded-xl border bg-card text-sm">
               <div className="flex justify-between gap-3 px-4 py-3">
-                <dt className="font-semibold">{t("orgBots.isolation")}</dt>
+                <dt className="font-semibold">{t("bots.ai")}</dt>
                 <dd>
-                  {chosenBot.isolation === "isolated"
-                    ? t("orgBots.isolated")
-                    : t("orgBots.onThisPc")}
+                  {!own.data && !own.failure
+                    ? ""
+                    : words(ownBot ? declaredAI(ownBot) : chosenBot.ai)}
                 </dd>
               </div>
+              {ownBot && (
+                <div className="flex justify-between gap-3 px-4 py-3">
+                  <dt className="font-semibold">{t("orgBots.isolation")}</dt>
+                  <dd>
+                    {chosenBot.isolation === "isolated"
+                      ? t("orgBots.isolated")
+                      : t("orgBots.onThisPc")}
+                  </dd>
+                </div>
+              )}
             </dl>
           </section>
         ) : chosen ? (

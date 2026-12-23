@@ -211,7 +211,7 @@ func egressRouteDefinition() *apiextv1.CustomResourceDefinition {
 			Group: sandboxGroup,
 			Scope: apiextv1.ClusterScoped,
 			Names: apiextv1.CustomResourceDefinitionNames{Kind: "EgressRoute", ListKind: "EgressRouteList",
-				Plural: "egressroutes", Singular: "egressroute"},
+				Plural: egressRoutes, Singular: "egressroute"},
 			Versions: []apiextv1.CustomResourceDefinitionVersion{{Name: "v1alpha1", Served: true, Storage: true,
 				Subresources: &apiextv1.CustomResourceSubresources{Status: &apiextv1.CustomResourceSubresourceStatus{}},
 				Schema: &apiextv1.CustomResourceValidation{OpenAPIV3Schema: &apiextv1.JSONSchemaProps{

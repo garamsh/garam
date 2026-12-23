@@ -20,6 +20,8 @@ export type BotRow = {
   // How it is: the word, and the dot drawn before it.
   word: string;
   dot: ReactNode;
+  // The company and model it runs on, in words.
+  ai: string;
   // The cluster it runs on; absent for this PC.
   where?: string;
   // What else is said of the bot beside its name.
@@ -28,10 +30,10 @@ export type BotRow = {
   bot?: Bot;
 };
 
-// The Bots screen (ADR-0365): every bot at once, how each is and where
-// it runs, with several chosen to start or pause together. A bot is
-// opened in its profile, which children draw beside the list; there is
-// no chat here. The list also folds out under the menu's row.
+// The Bots screen (ADR-0365): every bot at once, how each is, which AI
+// runs it and where, with several chosen to start or pause together. A
+// bot is opened in its profile, which children draw beside the list;
+// there is no chat here. The list also folds out under the menu's row.
 export function BotTable({
   title,
   rows,
@@ -245,6 +247,7 @@ export function BotTable({
               </th>
               <th className="px-3 font-medium">{t("bots.name")}</th>
               <th className="px-3 font-medium">{t("bots.state")}</th>
+              <th className="px-3 font-medium">{t("bots.ai")}</th>
               <th className="px-3 font-medium">{t("bots.where")}</th>
             </tr>
           </thead>
@@ -253,7 +256,7 @@ export function BotTable({
               {group.label && (
                 <tr className="border-b">
                   <th
-                    colSpan={4}
+                    colSpan={5}
                     scope="colgroup"
                     className="px-3 pt-4 pb-1 text-left text-caption font-medium text-muted-foreground"
                   >
@@ -295,11 +298,12 @@ export function BotTable({
                     )}
                   </td>
                   <td className="px-3">
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-center gap-1.5 whitespace-nowrap">
                       {row.dot}
                       {row.word}
                     </span>
                   </td>
+                  <td className="px-3 text-muted-foreground">{row.ai}</td>
                   <td className="px-3">
                     <PlaceTag where={row.where} />
                   </td>

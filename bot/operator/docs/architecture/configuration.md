@@ -60,6 +60,7 @@ How this project's binaries are configured, and which repository owns each value
 | `--workload-jwks-file` | the SPIFFE trust domain's JWK Set, registered as the identity's keys. Required with `--workload-proof=spiffe` | none |
 | `--trust-configmap` | The ConfigMap in the release namespace the serving certificates are published to, under `ca.crt`. It must exist: the chart creates it empty, and the connector never creates it | `garam-connector-trust` |
 | `--bot-token-certificate-secret` | The Secret in the release namespace the serving certificate and its key are kept in, under `tls.crt` and `tls.key`, so a restart serves the certificate it had (ADR 0124). It must exist: the chart creates it empty, and the connector never creates it. Empty, a restart makes a new certificate | none; the chart sets `garam-connector-bot-token` |
+| `--key-pins-secrets` | The Secrets in the release namespace the keys that credentials and workload instances are pinned to are kept in, comma-separated and divided by Bot, so a restart takes the credentials issued before it (ADR 0131). Each must exist: the chart creates it empty, and the connector never creates it. Without it the connector does not start | none; the chart sets `garam-connector-key-pins-0` to `-15` |
 
 ### The tool proxy
 

@@ -95,10 +95,13 @@ type Repository interface {
 	// Started keeps that the bot's worker began the task id at at, and
 	// leaves the first start of one it began before.
 	Started(ctx context.Context, id string, at time.Time) error
-	// Finish ends the task id in state and keeps reply, where there is
+	// Reason keeps why the task id waits, empty for one that waits for
+	// nothing the daemon names.
+	Reason(ctx context.Context, id, reason string) error
+	// Finish ends the task id in state for reason and keeps reply, where there is
 	// one, in one step. It reports false, and keeps nothing, for a task
 	// that had ended.
-	Finish(ctx context.Context, id string, state TaskState, reply *Message) (bool, error)
+	Finish(ctx context.Context, id string, state TaskState, reason string, reply *Message) (bool, error)
 	// Untaken answers the ended tasks whose result the daemon may hold.
 	Untaken(ctx context.Context) ([]Task, error)
 	// Taken records that the daemon holds the task id no longer.

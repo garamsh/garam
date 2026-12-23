@@ -27,6 +27,9 @@ func run(args []string) error {
 	if len(cfg.entrypoint) == 0 {
 		return errors.New("run: no command")
 	}
+	if err := checkNoLinks(cfg.noLinks); err != nil {
+		return fmt.Errorf("run: %w", err)
+	}
 	if cfg.landlock {
 		if err := confine(cfg.writable, cfg.egress, cfg.socketDirs); err != nil {
 			return fmt.Errorf("run: confine: %w", err)

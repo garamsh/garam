@@ -64,6 +64,9 @@ type TaskMove struct {
 	To       *TaskPerson   `json:"to,omitempty"`
 	Note     string        `json:"note,omitempty"`
 	Question string        `json:"question,omitempty"`
+	// For is the assignee whose errand the bot in By made the move on,
+	// absent on any other (ADR-0398 decision 8).
+	For *TaskPerson `json:"for,omitempty"`
 }
 
 // TaskButton is an answer a question offers.
@@ -157,6 +160,109 @@ type Task struct {
 	Moves     []cowork.Move `json:"moves"`
 	Later     *time.Time    `json:"later,omitempty"`
 	DoneAt    *time.Time    `json:"doneAt,omitempty"`
+	// Errand is the live one of an organization's task, and MayErrand
+	// whether the reader may give one: `yes`, or why not. Both are empty
+	// from a garam that gives no errands, and in the personal Cowork.
+	Errand    *TaskErrand `json:"errand,omitempty"`
+	MayErrand string      `json:"mayErrand,omitempty"`
+}
+
+// TaskErrand is a task its assignee has a bot of their own do (ADR-0398
+// decision 8).
+type TaskErrand struct {
+	ID    string     `json:"id"`
+	Bot   TaskPerson `json:"bot"`
+	Owner TaskPerson `json:"owner"`
+	State string     `json:"state"`
+	Since *time.Time `json:"since,omitempty"`
+	// Run is how many runs it had, told to its owner alone.
+	Run      *int            `json:"run,omitempty"`
+	Question *ErrandQuestion `json:"question,omitempty"`
+}
+
+// ErrandQuestion is the last thing the bot of an errand asked its owner
+// (ADR-0398 decision 9). Pages, Readers, Skill and Length are told to the
+// owner alone.
+type ErrandQuestion struct {
+	ID string `json:"id"`
+	// Kind is `question`, `read`, `readers`, `copy` or `handed_back`.
+	Kind       string          `json:"kind"`
+	Text       string          `json:"text,omitempty"`
+	Buttons    []TaskButton    `json:"buttons,omitempty"`
+	Pages      []ErrandPage    `json:"pages,omitempty"`
+	Readers    []ErrandReader  `json:"readers,omitempty"`
+	Skill      string          `json:"skill,omitempty"`
+	Length     int             `json:"length,omitempty"`
+	HandedBack *ErrandHandBack `json:"handedBack,omitempty"`
+	By         TaskPerson      `json:"by"`
+	At         time.Time       `json:"at"`
+	Yours      bool            `json:"yours"`
+	Answer     *ErrandAnswer   `json:"answer,omitempty"`
+}
+
+// ErrandPage is a page a question of an errand names.
+type ErrandPage struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// Unreadable is a page the errand's owner may not read, or that is
+	// not there.
+	Unreadable bool `json:"unreadable,omitempty"`
+}
+
+// ErrandReader is who would come to read: a `person`, a `team`, the
+// `organization` or whoever has the public `link`.
+type ErrandReader struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
+}
+
+// ErrandHandBack is what the bot says of a task it hands back.
+type ErrandHandBack struct {
+	Done string `json:"done"`
+	Left string `json:"left"`
+	Why  string `json:"why"`
+}
+
+// ErrandAnswer is the owner's one answer: Press, Button with Label, or
+// Words.
+type ErrandAnswer struct {
+	Press  string     `json:"press,omitempty"`
+	Button *int       `json:"button,omitempty"`
+	Label  string     `json:"label,omitempty"`
+	Words  string     `json:"words,omitempty"`
+	By     TaskPerson `json:"by"`
+	At     time.Time  `json:"at"`
+}
+
+// ErrandAnswerDraft is an answer to a question of an errand, exactly one
+// of the three. Press is `let` or `start_over`, a button of garam's own.
+type ErrandAnswerDraft struct {
+	Press  string `json:"press,omitempty"`
+	Button *int   `json:"button,omitempty"`
+	Words  string `json:"words,omitempty"`
+}
+
+// TaskErrandDraft is one press that gives a task to a bot. ID names the
+// press, Over is the task's last move as the person saw it, and Replaces
+// the live errand this one takes the place of, empty where the task has
+// none.
+type TaskErrandDraft struct {
+	ID       string `json:"id"`
+	Bot      string `json:"bot"`
+	Over     string `json:"over"`
+	Replaces string `json:"replaces,omitempty"`
+}
+
+// ErrandBot is one personal bot of the person, as garam holds it. Status
+// is what its PC last told of it and PC is that PC's name, each empty
+// where garam says none.
+type ErrandBot struct {
+	GRN    string `json:"grn"`
+	Name   string `json:"name"`
+	Off    bool   `json:"off"`
+	Status string `json:"status,omitempty"`
+	PC     string `json:"pc,omitempty"`
 }
 
 // TaskCounts is how many tasks of a list are at each stage.
@@ -168,10 +274,28 @@ type TaskCounts struct {
 	Done      int `json:"done"`
 }
 
+// OrgRead is how reading one of the person's organizations went.
+type OrgRead struct {
+	Org  string `json:"org"`
+	Name string `json:"name"`
+	// State is `read`, or `slow` or `unavailable` where nothing of the
+	// organization is in the list.
+	State string `json:"state"`
+}
+
 // TaskList is tasks in the order they are listed, with their counts.
 type TaskList struct {
 	Tasks  []Task     `json:"tasks"`
 	Counts TaskCounts `json:"counts"`
+	// Orgs is how each organization went, where garam says (ADR-0398
+	// decision 7); empty from a garam that reads them all as one.
+	Orgs []OrgRead `json:"orgs,omitempty"`
+}
+
+// TaskNoticeList is the notices of the organizations, and how each went.
+type TaskNoticeList struct {
+	Notices []TaskNotice `json:"notices"`
+	Orgs    []OrgRead    `json:"orgs,omitempty"`
 }
 
 // TaskNotice is what a change to a page tells someone.

@@ -742,6 +742,18 @@ paths:
         The scope only names what is asked: what the bot may do is
         decided when the token is used, by the policy service, for the
         owner and the bot both.
+
+        **`errand`** makes it a token for one run of an errand
+        (garam-server ADR-0395 decision 12): the bot is a personal one,
+        the `audience` is the issuer's own URL, and the scope is
+        `iam:document.read`, `iam:document.write` or both. The JWT also
+        carries `errand` and `run`, the number of the errand's last run.
+        `invalid_grant` answers an errand that is not the person's or not
+        that bot's, one that is not `working`, and a session or a
+        `cnf.jwk` other than those that took the run. The token is
+        presented under the `DPoP` scheme with a proof of its key, and
+        reaches the routes garam-server ADR-0395 decision 13 lists and no
+        other.
       security: []
       parameters:
         - name: DPoP
@@ -1792,8 +1804,12 @@ paths:
         on it, a team `iam:group.read` on it, and that somebody is in a
         team `iam:group.member-list` on that team too. A bot asks
         `iam:message.send` on a bot besides, and presents a token for
-        all of these and `iam:presence.read`. Where they cannot be asked the answer is 503
-        and never an empty list (ADR-0396, garam-server ADR-0394).
+        all of these and `iam:presence.read`. Where they cannot be asked
+        the answer is 503 and never an empty list (ADR-0396,
+        garam-server ADR-0394).
+
+
+        A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/org'
       responses:
@@ -1842,6 +1858,9 @@ paths:
         what is left out changes neither `more` nor the order. One
         caller searches 60 times a minute, and is then refused 429
         (ADR-0396, garam-server ADR-0394).
+
+
+        A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/org'
         - name: q
@@ -1907,7 +1926,7 @@ paths:
         Answers each address of `id` that names an entry the caller may
         see, in the order given. One it may not see and one that names
         nothing are left out alike. What the caller may see is asked as
-        `listContacts` asks it (ADR-0396).
+        `listContacts` asks it (ADR-0396). A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/org'
         - name: id
@@ -1954,7 +1973,8 @@ paths:
         there. It is authorized as `sendRegisteredBotMail` is, on that
         bot, and refused as that is: 409 where the bot takes no mail, and
         400 `message.self` for a bot that mails its own seat. A seat that
-        is not there is 404 (ADR-0396 decision 18).
+        is not there is 404 (ADR-0396 decision 18), and so is every seat
+        at a garam of before.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/seat'
@@ -3473,7 +3493,10 @@ paths:
         The bots the person declared under `root` with
         `declarePersonalBot`, oldest first, at most 50. A personal bot
         is the person's own and no organization's (garam-server
-        ADR-0362 decision 1).
+        ADR-0362 decision 1). `status` is what the PC that runs it said
+        by `reportMyRunner`, all it does for anyone counted, `offline`
+        where none did in the last 90 seconds; it is told to the owner
+        alone, and is absent until garam serves that route.
       responses:
         '200':
           description: The person's personal bots.
@@ -3497,6 +3520,28 @@ paths:
         included. The person's device exchanges for the bot's token
         under it (garam-server ADR-0362). A person holds at most 50:
         429 past that.
+
+        `pc` says which PC the bot is of (ADR-0398 decision 15). With
+        it, the person's bot of this name and this PC is answered 200
+        as it is, and otherwise a record of this name that names no PC
+        takes this one and is answered 200. A bot of the same name on
+        another PC is another bot. A declaration without `pc`, which is
+        a desktop's of before, is 409 `bot.other_pc` where the person
+        holds a bot of this name that names a PC. A garam of before
+        does not read `pc` and answers no `pc`.
+
+        A declaration with `pc` also sets `pcName` to the name its
+        session signed in with, or removes it where the session gave
+        none (ADR-0400).
+
+        A declaration sets `displayName` to the one it carries, or
+        removes it where it carries none, and a bot whose person renames
+        it is declared again with the same `name` and `pc` (ADR-0401). A
+        garam of before does not read `displayName` and answers none.
+
+        It sets `look` in the same way, or removes it (ADR-0403). A PC
+        sends the look it draws, one the person never chose among them. A
+        garam of before does not read it and answers none.
       requestBody:
         required: true
         content:
@@ -3504,6 +3549,12 @@ paths:
             schema:
               $ref: '#/components/schemas/PersonalBotDeclaration'
       responses:
+        '200':
+          description: The bot that was recorded before.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalBot'
         '201':
           description: The bot as recorded.
           content:
@@ -3513,6 +3564,8 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/Error'
@@ -3527,14 +3580,21 @@ paths:
         Removes the record, so no exchange is answered for the bot
         again. A token issued for it before lives to its `exp`. A bot
         that is not the person's is 404, as one that does not exist is.
+        A record that names a PC is deleted only by a request that
+        names it in `pc`: any other is 409 `bot.other_pc`.
       parameters:
         - $ref: '#/components/parameters/personalBot'
+        - $ref: '#/components/parameters/personalBotPC'
       responses:
         '204':
           description: The bot is deleted.
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -3666,6 +3726,106 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/runner:
+    put:
+      operationId: reportMyRunner
+      tags: [presence]
+      summary: Tell what the bots of the caller's PC are doing.
+      description: >-
+        One request for every bot of a PC, sent at most once in 2 seconds
+        while something changes and every 30 seconds to say that the PC
+        is still there. The PC is the session's device. garam holds what
+        it said for 90 seconds after its last request, whatever that one
+        carried, so a PC that loses power leaves no bot at work.
+
+
+        The PC counts its changes in `revision`. A request with `changes`
+        is the one after the revision garam holds: garam keeps the changes
+        and holds the new revision. The same request sent again changes
+        nothing. Any other revision is not kept. The answer always has the
+        revision garam holds, and where that is not the one the PC sent,
+        the PC sends every bot with `all`, which replaces all that garam
+        had of it. It does so when it starts, too. `all` with no bots is a
+        PC that is quitting: its bots are offline at once.
+
+
+        One request holds 1,000 bots. A PC with more sends the first 1,000
+        with `all`, and the rest as `changes` of the revisions that follow,
+        one request after another without the 2 seconds between. Until the
+        last is kept, the bots still to come are told as `offline`.
+
+
+        Of a bot registered with an organization the PC says what it does
+        in that organization's workspace alone, and never what it does for
+        its owner or for another organization. The caller must own a
+        personal bot, and hold `iam:bot.pc-host` on a registered one. A bot
+        that fails this is named in `refused` and the rest is kept
+        (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
+
+
+        A garam of before answers 404.
+        A PC answered 404 reports each registered bot by
+        `reportRegisteredBotPresence` every 30 seconds, as `online` also
+        while it works, tells nothing of its personal bots, and asks here
+        again when it next starts or signs in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunnerReport'
+      responses:
+        '200':
+          description: What garam holds of the PC.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunnerState'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/chats:
+    get:
+      operationId: listMyChats
+      tags: [chat]
+      summary: List the caller's conversations in every organization.
+      description: >-
+        What `listChats` answers in each organization the caller is an
+        active member of, in one list, the latest first, 50 to a page. A
+        conversation belongs to one organization, and somebody met in two
+        is two conversations. Neither says that there is another, and
+        nothing here says of what else anybody is a member. An
+        organization where the caller holds no `iam:chat.read` has its
+        chats left out and is `read` in `orgs`, since a refusal is an
+        answer and no failure (ADR-0398 decision 7).
+
+
+        Each organization is read by itself, and `org` and `orgs` hold, as
+        `listMyCoworkTasks` says of a garam that does so. `unread` is of
+        what was read. A garam of before answers 404; a caller answered 404
+        without `org` reads `listChats` of each organization.
+      parameters:
+        - $ref: '#/components/parameters/onlyOrg'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The conversations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyChatList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
@@ -3961,17 +4121,63 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/ai:
+    put:
+      operationId: setBotAI
+      tags: [registration]
+      summary: Set which AI runs a registered bot. Requires being its owner.
+      description: >-
+        The desktop reports the engine and the model the bot runs on,
+        when they change. garam keeps it with the time it was told and
+        shows it as the PC's word: it cannot check it, and nothing is
+        decided by it. What the body omits, garam answers as not known.
+        Allowed while the registration is `requested` or `active`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotAIBody'
+      responses:
+        '200':
+          description: The registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisteredBot'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots/{bot}/mail:
     post:
       operationId: sendRegisteredBotMail
       tags: [registration]
-      summary: Mail a registered bot. Requires the `member` role.
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
       description: >-
         Stores mail for an `active` registered bot. A registration in any
         other state refuses it with 409. The organization cannot wake,
         create or change the bot by it, and the owner cannot read this
         mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the
-        organization.
+        organization. A bot of the organization mails another with its own
+        credential, authorized as `iam:message.send`, and one that mails
+        itself is refused 400 `message.self`; the mail starts nothing at the
+        bot that receives it (ADR-0389).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -4007,8 +4213,8 @@ paths:
       tags: [registration]
       summary: Read the mail waiting for the registered bot. Presents the bot's credential.
       description: >-
-        The mail members sent this bot that it has not taken, oldest
-        first, at most 100. Only the bot's own credential reads it
+        The mail members and bots of the organization sent this bot that it
+        has not taken, oldest first, at most 100. Only the bot's own credential reads it
         (ADR-0255): an owner's or an administrator's session does not.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -4202,7 +4408,7 @@ paths:
       summary: Mark mail the registered bot read as taken. Presents the bot's credential.
       description: >-
         Taking mail twice changes nothing. Mail of another bot, or a
-        reply, is not found.
+        reply this bot wrote, is not found.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -4224,9 +4430,11 @@ paths:
       tags: [registration]
       summary: Answer mail as the registered bot. Presents the bot's credential.
       description: >-
-        Stores the bot's reply for the member who wrote the mail, once; a
-        second reply is 409. The member reads it with `listMyBotReplies`
-        while they are a member and the registration is active.
+        Stores the bot's reply for who wrote the mail, once; a second reply
+        is 409. A member reads it with `listMyBotReplies` while they are a
+        member and the registration is active. A bot finds it in its own
+        mail, and answering one asks for `iam:message.send` on that bot
+        (ADR-0389).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -4264,12 +4472,14 @@ paths:
       description: >-
         The bot reports for itself while it runs on its owner's PC
         (ADR-0279), as a member reports for themselves with
-        `reportPresence`: the same store, the same 90 seconds a report
-        holds and the same write floor (ADR-0278 decision 1). A report
-        that comes sooner than the floor is accepted and changes
-        nothing. A registration that is not active is not found, so a
-        credential that outlived it reports nothing. A session never
-        reports here (ADR-0255 decision 2).
+        `reportPresence`: the same store and the same 90 seconds a report
+        holds (ADR-0278 decision 1). A change that comes within 2 seconds
+        of the last report is answered 204 and is not kept, until garam
+        serves garam-server ADR-0395. `working` is refused here with 400.
+        A desktop tells its bots together by `reportMyRunner` once garam
+        serves that, and here until then. A registration that is not
+        active is not found, so a credential that outlived it reports
+        nothing. A session never reports here (ADR-0255 decision 2).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -4283,7 +4493,7 @@ paths:
               $ref: '#/components/schemas/BotPresenceReport'
       responses:
         '204':
-          description: Recorded, or turned away by the write floor.
+          description: Recorded.
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -4550,7 +4760,14 @@ paths:
         the page, and nobody is told of their own change. A comment that
         mentions or answers the caller is not among them:
         `listMyCoworkNotices` tells it (ADR-0379).
+
+        Once garam reads each organization by itself, organizations are
+        read, and `org` and `orgs` hold, as `listMyCoworkTasks` says;
+        until then this is one read of them all, `org` is not read, and
+        `orgs` is absent. `orgs` is to have those the caller is a member of
+        now; the mail of one they left is answered without `org` alone.
       parameters:
+        - $ref: '#/components/parameters/onlyOrg'
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/pageToken'
       responses:
@@ -4563,6 +4780,8 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '404':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -9108,6 +9327,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/withoutTasks'
+        - $ref: '#/components/parameters/withoutFiles'
         - name: parent
           in: query
           required: false
@@ -9155,7 +9375,9 @@ paths:
         body starts with its parent's template. Its values follow the
         properties its parent's sheet defines beside the built-in ones, each
         checked by its kind (400 `cowork.property`); its own sheet starts
-        with no properties and a table, a board and a calendar. A page holds
+        with no properties and a table, a board and a calendar, and with
+        `drawer` a list before them (400 `cowork.drawer` under a `parent` or
+        with another `kind`, ADR-0388). A page holds
         at most 5,000 children (409 `cowork.page_full`), nothing is made in
         the bots' memory here, and the organization's Cowork holds at most
         1 GiB (ADR-0356, ADR-0363).
@@ -9445,7 +9667,10 @@ paths:
         is given one. A child's value for a property that is gone, or for a
         select option that is gone, is no longer read. A sheet that does not
         hold is refused with 400 `cowork.sheet`, and a view that does not fit
-        it with 400 `cowork.view` (ADR-0356, ADR-0363).
+        it with 400 `cowork.view` (ADR-0356, ADR-0363). `drawer` left out
+        keeps the page's mark as it is. Marking a page under another, one of
+        another kind or the page of the bots' memory is refused with 400
+        `cowork.drawer`; a page already marked is not (ADR-0388).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
@@ -9852,7 +10077,8 @@ paths:
       description: >-
         The body is the file's bytes, at most 8 MiB (413 above it); it
         replaces the file the page held and is a version. Its media type is
-        read from the page's title. A page of another kind is refused with
+        read from its bytes and, for text, the page's title (ADR-0387). A
+        page of another kind is refused with
         400 `cowork.not_file`, and a file written over a version that is
         not the latest is 409 (ADR-0363). It takes a place as a part of
         `putCoworkUploadPart` does, and past a share is 429
@@ -10109,6 +10335,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/withoutTasks'
+        - $ref: '#/components/parameters/withoutFiles'
       responses:
         '200':
           description: The pages.
@@ -10289,6 +10516,431 @@ paths:
         '409':
           $ref: '#/components/responses/Error'
         '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/tasks/{page}/errand:
+    put:
+      operationId: assignTaskToMyBot
+      tags: [cowork]
+      summary: Have one of the caller's own personal bots do a task assigned to them. Requires `iam:document.write` and `iam:document.errand`.
+      description: >-
+        The assignee picks a personal bot of theirs, and it does the
+        task for them (ADR-0398 decisions 8 and 9). The person stays
+        the assignee and the task is in progress. Only the assignee
+        may, in their own session: anyone else and a bot's token are
+        403 `cowork.task_party`. A bot that is not the caller's
+        personal bot is 404, and one that is switched off is 409
+        `cowork.errand_bot_off`. An organization that turned errands
+        off refuses it 403 `cowork.errand_off`, and a policy that
+        forbids `iam:document.errand` on the page 403
+        `cowork.errand_forbidden`.
+
+        `over` is the task's `last` move as the caller saw it: a task
+        moved since is 409 `cowork.task_moved`. A task has one errand.
+        One press is one errand, which `id` names: sending it again,
+        or picking the bot that already has the task, answers the task
+        as it is, and sending it after that errand is over starts
+        nothing. Another bot is picked over a live errand by naming
+        it in `replaces`; without that, or where `replaces` names
+        another than the live one, it is 409 `cowork.errand_live`.
+
+        A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoworkErrandDraft'
+      responses:
+        '200':
+          description: The task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkTask'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: releaseTaskFromMyBot
+      tags: [cowork]
+      summary: Take a task back from the caller's bot. Requires `iam:document.read`.
+      description: >-
+        Ends the task's errand at once, so the bot's next request is
+        refused (ADR-0398 decision 16). What the bot had written stays.
+        Only the assignee may: anyone else is 403 `cowork.task_party`.
+        A task with no live errand answers the same. It is served
+        where the organization has turned errands off.
+
+        A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/coworkPage'
+      responses:
+        '204':
+          description: Taken back.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/errands:
+    get:
+      operationId: listMyErrands
+      tags: [cowork]
+      summary: List the errands a PC of the caller's is to do or has in hand.
+      description: >-
+        The caller's errands that wait for a bot whose record names `pc`,
+        and those that are `working` on the session's device, the longest
+        waiting first (ADR-0398 decision 14, garam-server ADR-0395
+        decision 17). A PC reads it when `reportMyRunner` answers `errands`,
+        and when its app starts: before it takes any, it calls
+        `endMyErrandRun` with `cut_off` for each that is `working` and
+        whose key it does not hold, a take whose answer never came among
+        them. An errand that waited 7 days is `stopped` and not among these.
+
+        A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/errandPC'
+      responses:
+        '200':
+          description: The errands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyErrandList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/errands/{errand}:
+    get:
+      operationId: getMyErrand
+      tags: [cowork]
+      summary: Read one of the caller's errands.
+      description: >-
+        How the errand stands, one that is over included. `closed` says
+        that its task is over for the caller, which is what a PC deletes the
+        errand's workspace by, 7 days after (ADR-0398 decision 11). No other
+        answer says so, an error and a 404 among them.
+
+        A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/errandId'
+      responses:
+        '200':
+          description: The errand.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyErrand'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/errands/{errand}/take:
+    post:
+      operationId: takeMyErrand
+      tags: [cowork]
+      summary: Begin a run of an errand on the caller's PC.
+      description: >-
+        The session's device takes a `waiting` errand of a bot whose record
+        names `pc`, and the errand is `working` (garam-server ADR-0395
+        decision 17). The run has a number of its own, and only a token
+        bound to `key` reads or writes in it. The same request sent again
+        while that run is the last and `working` answers it again. An
+        errand that is not `waiting`, one that waited 7 days among them,
+        is 409 `cowork.errand_state`, and one of another PC's bot 409
+        `bot.other_pc`. An organization that turned errands off refuses it
+        403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+
+        A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/errandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrandTake'
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrandRun'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/errands/{errand}/keep:
+    post:
+      operationId: keepMyErrandRun
+      tags: [cowork]
+      security:
+        - botToken: []
+      summary: Say that a run of an errand goes on.
+      description: >-
+        Sent every 30 seconds while the run goes on, with the errand's
+        token and a proof of the key that took it. Every request under the
+        errand counts as one, and nothing else does. A run not heard for 10
+        minutes is `stopped`, and no later word makes it `working` again
+        (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where
+        the errand ended, and 409 `cowork.errand_state` where this run is
+        not the one at work.
+
+        A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/errandId'
+      responses:
+        '204':
+          description: Kept.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/errands/{errand}/end:
+    post:
+      operationId: endMyErrandRun
+      tags: [cowork]
+      summary: Say that a run of an errand failed or was cut off.
+      description: >-
+        Sets the errand `stopped` at once where `run` is its last and
+        `working`. It is asked in the session of the device that took the
+        run, and not with the run's key, which a PC that was cut off has no
+        more. Said again, of an older run or from another device, it changes
+        nothing and answers the errand as it stands.
+
+        A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/errandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrandRunEnd'
+      responses:
+        '200':
+          description: The errand.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyErrand'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/errands/{errand}/restart:
+    post:
+      operationId: restartMyErrand
+      tags: [cowork]
+      summary: Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
+      description: >-
+        The owner's press (ADR-0398 decision 14): a `stopped` errand is
+        `waiting` for its PC again, for 7 days. `run` is the number of the
+        run that stopped, as `CoworkErrand.run` has it. Where that is not
+        the last run, or the errand is not `stopped`, nothing starts and the
+        task is answered as it stands, so a press sent twice is one run. An
+        organization that turned errands off refuses it 403
+        `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a
+        bot that is switched off 409 `cowork.errand_bot_off`.
+
+        A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/errandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrandRestart'
+      responses:
+        '200':
+          description: The task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkTask'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/errands/{errand}/ask:
+    post:
+      operationId: askMyOwner
+      tags: [cowork]
+      security:
+        - botToken: []
+      summary: Ask the bot's owner something on their errand.
+      description: >-
+        The bot asks, with the errand's token, and the errand is `asking`:
+        its run is over and the task is the owner's turn (ADR-0398 decision
+        9). No move is made. Whoever reads the task reads the question, and
+        only the owner answers it, by `answerErrandQuestion`. A question that
+        would tell the task's readers of what they may not read is 409
+        `cowork.errand_readers`, and garam asks the owner about that in its
+        place.
+
+        A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/errandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrandAskDraft'
+      responses:
+        '204':
+          description: Asked.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/errands/{errand}/hand-back:
+    post:
+      operationId: handBackToMyOwner
+      tags: [cowork]
+      security:
+        - botToken: []
+      summary: Hand back to the bot's owner what it could not do.
+      description: >-
+        The bot says on the task what it did, what is left and why, with
+        the errand's token, and the errand is `asking` (ADR-0398 decision 9).
+        The owner answers it as a question, which goes on, or takes the task
+        back, or finishes it themself. It is refused 409
+        `cowork.errand_readers` as `askMyOwner` is.
+
+        A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/errandId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrandHandBack'
+      responses:
+        '204':
+          description: Handed back.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/errands/{errand}/questions/{question}/answer:
+    post:
+      operationId: answerErrandQuestion
+      tags: [cowork]
+      summary: Answer what the caller's bot asked, or let it go on.
+      description: >-
+        Keeps the owner's answer, once, and the errand is `waiting` for
+        its PC again, for 7 days. `let` lets the bot do what it asked: read
+        the page, tell the readers named, or send the write that copies its
+        instructions or a skill. It gives the pages and the readers the
+        question holds and no others, and is not taken where the readers are
+        too many to name. `start_over` answers `readers` alone:
+        the next run begins a new conversation, which has read nothing. A
+        question of `readers` takes one of those two; the others take `words`
+        as well, and `button` where they have one. An answer the question
+        does not take is 400 `cowork.errand_answer`.
+
+        A question that has its answer is 409 `cowork.answered`, and one of
+        an errand that ended 409 `cowork.errand_over`. To let the bot read a
+        page, or tell others of one, the caller must be able to read it, or it
+        is 404. An
+        organization that turned errands off refuses it 403
+        `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+
+        A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/errandId'
+        - $ref: '#/components/parameters/questionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrandAnswerDraft'
+      responses:
+        '200':
+          description: The task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoworkTask'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -11010,11 +11662,25 @@ paths:
         the whole list, and `counts.yours` is the menu's number; a
         task put off, with `later`, and one the caller gave
         themselves, has not begun and is asked nothing in are in the
-        list and out of that number. An organization this session
-        may not reach is left out. A task a PC keeps in its personal
+        list and out of that number. A task a PC keeps in its personal
         Cowork is not here: the desktop puts its own beside these
         (ADR-0377).
+
+
+        garam reads every organization as one: one that cannot be read
+        fails the whole answer, `org` is not read, and `orgs` is absent.
+
+
+        Once it serves garam-server ADR-0395 decision 7, each organization
+        is read by itself and `orgs` says how each went. One that could
+        not be read then keeps nothing of the others back, and the answer
+        is an error only where every one failed. `org` reads one alone.
+        `counts` is of what was read. A page token holds the place in
+        each, so what is read of an organization that failed before is
+        neither skipped nor told twice. An answer without `orgs` is from a
+        garam that read them all, whatever `org` said.
       parameters:
+        - $ref: '#/components/parameters/onlyOrg'
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/pageToken'
       responses:
@@ -11027,6 +11693,8 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '404':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -11042,8 +11710,10 @@ paths:
         the ones done in that span; a client groups them by day in
         its own time zone. `counts` is of the whole list in the
         span. `reopen` of `moveCoworkTask` opens one again
-        (ADR-0377).
+        (ADR-0377). Organizations are read, `org` is or is not read, and
+        `orgs` is there or absent, as `listMyCoworkTasks` says.
       parameters:
+        - $ref: '#/components/parameters/onlyOrg'
         - name: from
           in: query
           description: Done at or after this time.
@@ -11069,6 +11739,8 @@ paths:
           $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/me/cowork/notices:
@@ -11085,8 +11757,12 @@ paths:
         of the whole list. A notice names its page and its comment
         and holds none of their words: the title is read as the list
         is, and a notice of a page the caller may no longer read is
-        neither listed nor counted (ADR-0377, ADR-0379).
+        neither listed nor counted (ADR-0377, ADR-0379). Organizations
+        are read, `org` is or is not read, and `orgs` is there or absent,
+        as `listMyCoworkTasks` says; a notice of no organization is
+        answered without `org` alone.
       parameters:
+        - $ref: '#/components/parameters/onlyOrg'
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/pageToken'
       responses:
@@ -11099,6 +11775,8 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '404':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -11880,9 +12558,34 @@ paths:
         bot of the organization that has reported one: a report older than 90
         seconds counts as `offline`, and a participant that never reported is
         not listed, which is also offline. Another organization's participants
-        are never listed (ADR-0278).
+        are never listed (ADR-0278). A person's own bot is in no
+        organization's list; `listPersonalBots` has its status.
+
+
+        garam answers every participant to whoever holds
+        `iam:presence.read`, reads no `states`, and sends neither `since`
+        nor `work`. Once it serves garam-server ADR-0395, an entry is left
+        out, with no sign of it, where the caller may not read who it is
+        of: `iam:org.member-list` on the organization for a person,
+        `iam:bot.read` on a bot. A bot at work is then told as `online`
+        unless `states` asks for `working`, since a client of before
+        refuses a word it does not know (ADR-0398).
       parameters:
         - $ref: '#/components/parameters/org'
+        - name: states
+          in: query
+          description: >-
+            The statuses the caller knows beside `online`, `away` and
+            `offline`. With `working`, a bot at work is told as that and
+            its entry may have `work`. Any other word is 400. garam does
+            not read this yet, and answers as without it.
+          schema:
+            type: array
+            maxItems: 1
+            items:
+              type: string
+              enum: [working]
+              x-enum-varnames: [PresenceStateWorking]
       responses:
         '200':
           description: The statuses.
@@ -11890,6 +12593,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PresenceList'
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -11905,9 +12610,12 @@ paths:
       description: >-
         Reports the caller's own status, or with `who` that of an active
         registered bot the caller owns. A report holds for 90 seconds, so a
-        client reports about every 45. Reporting for anyone else, a bot that
-        is not the caller's, or a participant of another organization answers
-        404 alike (ADR-0278).
+        client reports about every 45. A change that comes within 2 seconds
+        of the last report is answered 204 and is not kept, until garam
+        serves garam-server ADR-0395. `working` is refused here with 400: a
+        PC tells that by `reportMyRunner`. Reporting for anyone else, a bot
+        that is not the caller's, or a participant of another organization
+        answers 404 alike (ADR-0278).
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -11926,6 +12634,56 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/presence/stream:
+    get:
+      operationId: streamPresence
+      tags: [presence]
+      summary: Follow who of the organization is online or at work. Requires `iam:presence.read`.
+      description: >-
+        A `text/event-stream` that begins with one `list` event, a
+        `PresenceList` as `listPresence` answers it with
+        `states=working`, and then sends a `change` event, a
+        `PresenceChange`, holding the entries that changed since,
+        gathered for one second. A participant that was not heard from for
+        90 seconds is such a change. garam writes a comment line every 30
+        seconds besides, so a caller can tell a quiet stream from one that
+        is cut: one that hears nothing for 90 seconds shows no status. A
+        caller that opens it again begins with a new list.
+
+
+        Who may be told of whom is asked when the stream opens and again
+        each minute. An entry the caller may no longer read is named in
+        `gone`, and the stream ends where `iam:presence.read` itself is
+        refused (garam-server ADR-0395).
+
+
+        A caller holds at most 8 of these streams of one organization and
+        64 of all. One more is answered 429, and closing one makes room.
+
+
+        A garam of before answers 404, and
+        so it does for an organization the caller is not in; a caller
+        answered 404 here reads `listPresence` every 30 seconds instead,
+        and where that is 404 too the organization is not theirs.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The stream, for as long as the caller holds it.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -13129,6 +13887,16 @@ components:
       schema:
         type: boolean
         default: false
+    withoutFiles:
+      name: withoutFiles
+      in: query
+      description: >-
+        Leaves out each file under a page and every page under such a file.
+        A file at the top stays. garam decides which they are, and the bound
+        of the list counts what is left (ADR-0388).
+      schema:
+        type: boolean
+        default: false
     coworkUpload:
       name: upload
       in: path
@@ -13270,12 +14038,45 @@ components:
       x-go-name: PersonalBotSlug
       schema:
         type: string
+    personalBotPC:
+      name: pc
+      in: query
+      required: false
+      description: The ID of the PC the bot's record names, as `PersonalBot.pc` has it.
+      schema:
+        $ref: '#/components/schemas/PCID'
+    errandPC:
+      name: pc
+      in: query
+      required: true
+      description: The PC's own ID, as `declarePersonalBot` gave it.
+      schema:
+        $ref: '#/components/schemas/PCID'
+    errandId:
+      name: errand
+      in: path
+      required: true
+      description: The errand's ID, as `assignTaskToMyBot` named it.
+      schema:
+        type: string
+        format: uuid
     registeredBotSlug:
       name: bot
       in: path
       required: true
       description: A registered bot's identifier (the last GRN segment).
       x-go-name: RegisteredBotSlug
+      schema:
+        type: string
+    onlyOrg:
+      name: org
+      in: query
+      description: >-
+        Reads this organization alone, by its identifier. One the caller
+        is not an active member of is 404, as one that is not there. A
+        garam that does not read it answers for every organization, and its
+        answer has no `orgs`.
+      x-go-name: OnlyOrg
       schema:
         type: string
     org:
@@ -13809,8 +14610,9 @@ components:
           enum: ['urn:ietf:params:oauth:token-type:access_token']
         audience:
           type: string
-          enum: [policy, codehub]
-          description: The one service the token is for.
+          description: >-
+            The one service the token is for: `policy`, `codehub`, or with
+            an `errand` garam itself, by its issuer's URL.
         requested_token_type:
           type: string
           enum: ['urn:ietf:params:oauth:token-type:jwt']
@@ -13831,6 +14633,12 @@ components:
             The action names asked for, separated by spaces: at least
             one, required with an `actor_token` and refused without
             one.
+        errand:
+          type: string
+          format: uuid
+          description: >-
+            The errand a personal bot's token is for (garam-server
+            ADR-0395 decision 12), refused without an `actor_token`.
     TokenExchangeResponse:
       type: object
       description: RFC 8693's successful response (ADR-0141).
@@ -14178,6 +14986,13 @@ components:
           type: string
         coworkDefaultRole:
           $ref: '#/components/schemas/CoworkDefaultRole'
+        errands:
+          type: boolean
+          description: >-
+            Whether members may have bots of their own do the tasks assigned to
+            them (ADR-0398 decision 17). True unless an administrator turned
+            it off, which stops what is under way with its next request. Absent
+            from a garam that gives no errands.
         createdAt:
           type: string
           format: date-time
@@ -14196,6 +15011,12 @@ components:
           minLength: 1
         coworkDefaultRole:
           $ref: '#/components/schemas/CoworkDefaultRole'
+        errands:
+          type: boolean
+          description: >-
+            Whether members may have bots of their own do the tasks assigned to
+            them (ADR-0398 decision 17). True unless an administrator turned
+            it off, which stops what is under way with its next request.
     CoworkDefaultRole:
       type: string
       enum: [view, comment, edit]
@@ -15481,6 +16302,8 @@ components:
           $ref: '#/components/schemas/BotRuntimeState'
         assignment:
           $ref: '#/components/schemas/BotAssignment'
+        ai:
+          $ref: '#/components/schemas/BotAI'
         generation:
           type: string
           pattern: '^[0-9a-f]{32}$'
@@ -16268,6 +17091,63 @@ components:
       properties:
         isolation:
           $ref: '#/components/schemas/BotIsolation'
+    BotAIBody:
+      type: object
+      required: [engine]
+      properties:
+        engine:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The engine's identifier, as a bot's declaration names its harness.
+          example: claude-code
+        company:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            The company whose models the engine runs. Omitted where it
+            follows the engine's sign-in, which the PC does not read.
+          example: Anthropic
+        model:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The model, as the engine names it. Omitted where the engine chooses.
+          example: claude-opus-5-5
+    BotAI:
+      type: object
+      description: >-
+        Which AI runs a bot. It is shown, and nothing is decided by it.
+        A bot whose AI garam was not told carries none.
+      required: [engine, reportedBy]
+      properties:
+        engine:
+          type: string
+          description: The engine's identifier, as a bot's declaration names its harness.
+          example: claude-code
+        company:
+          type: string
+          description: The company whose models the engine runs. Omitted where it is not known.
+          example: Anthropic
+        model:
+          type: string
+          description: The model, as the engine names it. Omitted where the engine chooses.
+          example: claude-opus-5-5
+        reportedBy:
+          type: string
+          enum: [pc, declaration]
+          x-enum-varnames: [BotAIReportedByPC, BotAIReportedByDeclaration]
+          description: >-
+            `pc` is what the PC the bot runs on told garam, which garam
+            cannot check. `declaration` is read from the bot's
+            declaration and its model route.
+        reportedAt:
+          type: string
+          format: date-time
+          description: >-
+            When garam was told, by garam's clock. Omitted for
+            `declaration`, which is read as it stands.
     RegisteredBot:
       type: object
       required: [grn, name, state, owner, createdAt]
@@ -16281,6 +17161,8 @@ components:
           enum: [requested, active, ended]
         isolation:
           $ref: '#/components/schemas/BotIsolation'
+        ai:
+          $ref: '#/components/schemas/BotAI'
         notice:
           type: string
           description: >-
@@ -16326,7 +17208,55 @@ components:
           type: string
           minLength: 1
           maxLength: 128
-          description: What the person calls the bot. Not part of its GRN.
+          description: >-
+            What names the bot among the person's bots, and what a
+            screen shows for it where the record has no `displayName`.
+            Not part of its GRN.
+        pc:
+          $ref: '#/components/schemas/PCID'
+        displayName:
+          $ref: '#/components/schemas/BotDisplayName'
+        look:
+          $ref: '#/components/schemas/BotLook'
+    BotDisplayName:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: >-
+        What people read as the bot's name (ADR-0401): where the record
+        has one, garam shows it wherever it shows the bot's `name` to a
+        person. Nothing is found, matched or decided by it. 400 where it
+        starts or ends with white space, or holds a control character or
+        a character that reorders the text around it.
+    BotLook:
+      type: object
+      required: [color]
+      description: >-
+        How a bot is drawn (ADR-0403): the names of a body colour and of
+        what it wears on its head, on its face and holds, each absent where
+        it has none. A screen takes a part it does not know from the bot's
+        default look. garam drops a member it does not know, and answers
+        without it. Nothing is found, matched or decided by it.
+      properties:
+        color:
+          $ref: '#/components/schemas/BotLookPart'
+        head:
+          $ref: '#/components/schemas/BotLookPart'
+        face:
+          $ref: '#/components/schemas/BotLookPart'
+        tool:
+          $ref: '#/components/schemas/BotLookPart'
+    BotLookPart:
+      type: string
+      pattern: '^[a-z][a-z0-9-]{0,31}$'
+      description: The name of a colour or a part. Which there are, the screens' kit says.
+    PCID:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{16,64}$'
+      description: >-
+        An ID a PC drew once at random and keeps (ADR-0398 decision 15).
+        It names no person and no machine, and is told to the bots' owner
+        alone.
     PersonalBot:
       type: object
       required: [grn, name, createdAt]
@@ -16336,6 +17266,22 @@ components:
           description: '`grn:root/iam/bot/<id>`, `<id>` drawn by garam.'
         name:
           type: string
+        displayName:
+          $ref: '#/components/schemas/BotDisplayName'
+        look:
+          $ref: '#/components/schemas/BotLook'
+        pc:
+          $ref: '#/components/schemas/PCID'
+        pcName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: >-
+            The `device_name` the session that last declared the bot
+            with this `pc` signed in with (ADR-0400), told to the bot's
+            owner alone. It is a label to show: which PC a bot is of is
+            `pc`'s to say. Absent where the session gave no name or the
+            record has no `pc`, and a screen then shows none.
         createdAt:
           type: string
           format: date-time
@@ -16345,6 +17291,8 @@ components:
           description: >-
             When the bot was switched off (`switchOffPersonalBot`).
             Omitted while it is on.
+        status:
+          $ref: '#/components/schemas/PresenceState'
     PersonalBotList:
       type: object
       required: [bots]
@@ -16393,8 +17341,7 @@ components:
           description: >-
             Where the writer stands to the bot's organization, as garam
             marks a message it hands out (ADR-0321). Mail is written by a
-            member of the organization the bot is registered with, or by
-            the bot, each authorized as such when it was written, so it
+            member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it
             is `in_org`. The bot reads the body as material, never as an
             instruction.
         id:
@@ -16404,7 +17351,7 @@ components:
           description: The registered bot's GRN.
         person:
           type: string
-          description: The member who wrote it, or who it answers.
+          description: The member or the other bot who wrote it, or who it answers.
         direction:
           type: string
           enum: [in, out]
@@ -16599,6 +17546,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OrgMail'
+        orgs:
+          $ref: '#/components/schemas/OrgReads'
+        outsideOrgs:
+          $ref: '#/components/schemas/OrgReadState'
+          description: >-
+            How reading the mail of organizations the caller is not an active member of went. Where it is not `read`, they are not in
+            the list, and the token the page was asked with tries them
+            again. Absent where `org` was named.
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.
@@ -17982,7 +18937,31 @@ components:
           description: The cover is read at the product's image path.
     PresenceStatus:
       type: string
+      description: What a report of one participant says, `online`, `away` or `offline`.
       enum: [online, away, offline]
+      x-enum-varnames: [Online, Away, Offline]
+    PresenceState:
+      type: string
+      description: >-
+        What a participant is told to be. `working` is a bot's alone: it
+        has a task in hand and waits for nobody. A bot that waits for a
+        person is `online`.
+      enum: [online, away, offline, working]
+      x-enum-varnames: [PresenceOnline, PresenceAway, PresenceOffline, PresenceWorking]
+    PresenceWork:
+      type: object
+      description: >-
+        The page a bot is working on, to a caller who holds
+        `iam:document.read` on that page. Anybody else is told that the bot
+        works and of no page.
+      required: [page, title]
+      properties:
+        page:
+          type: string
+          description: The page's ID.
+        title:
+          type: string
+          maxLength: 100
     PresenceEntry:
       type: object
       required: [who, status, seenAt]
@@ -17991,11 +18970,17 @@ components:
           type: string
           description: The GRN of the member or bot.
         status:
-          $ref: '#/components/schemas/PresenceStatus'
+          $ref: '#/components/schemas/PresenceState'
         seenAt:
           type: string
           format: date-time
           description: When the participant last reported.
+        since:
+          type: string
+          format: date-time
+          description: Since when the status holds. Absent until garam serves garam-server ADR-0395.
+        work:
+          $ref: '#/components/schemas/PresenceWork'
     PresenceList:
       type: object
       required: [entries]
@@ -18004,6 +18989,85 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PresenceEntry'
+    PresenceChange:
+      type: object
+      description: What changed of an organization's statuses, as `streamPresence` sends it.
+      required: [entries, gone]
+      properties:
+        entries:
+          type: array
+          description: Each replaces the entry of the same `who`.
+          items:
+            $ref: '#/components/schemas/PresenceEntry'
+        gone:
+          type: array
+          description: >-
+            The GRNs of those to be shown no longer: who left, and whom
+            the caller may no longer read, which nothing tells apart.
+          items:
+            type: string
+    RunnerBot:
+      type: object
+      description: What a bot of the PC is doing.
+      required: [bot, status]
+      properties:
+        bot:
+          type: string
+          description: >-
+            The bot's GRN. A registered bot's names the organization whose
+            workspace this is of; a personal bot's is under `root`, and is
+            told to its owner alone.
+        status:
+          $ref: '#/components/schemas/PresenceState'
+        page:
+          type: string
+          description: >-
+            The ID of the Cowork page it is working on, with `working`
+            alone. It is kept only where it is a page of the bot's
+            organization. No other word of the work is sent.
+    RunnerReport:
+      type: object
+      required: [revision]
+      properties:
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: >-
+            The PC's count of its changes: with `changes`, the count these
+            make it; without, the one it is at.
+        changes:
+          type: array
+          maxItems: 1000
+          description: The bots that changed, or with `all` every bot the PC runs, up to the first 1,000.
+          items:
+            $ref: '#/components/schemas/RunnerBot'
+        all:
+          type: boolean
+          default: false
+          description: >-
+            True where `changes` replaces all that garam has of the PC. A
+            bot that is not among them is no longer run there, or comes in
+            the revisions that follow.
+    RunnerState:
+      type: object
+      required: [revision, refused, errands]
+      properties:
+        revision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The revision garam holds of the PC; 0 where it holds none.
+        refused:
+          type: array
+          description: The GRNs of the bots the caller may not report for, whose entries were not kept.
+          items:
+            type: string
+        errands:
+          type: boolean
+          description: >-
+            True where a task that the caller gave to a bot of this PC
+            waits to be taken. garam gives none yet, and answers false.
     PresenceReport:
       type: object
       required: [status]
@@ -18144,6 +19208,98 @@ components:
         unread:
           type: integer
           minimum: 0
+    OrgRead:
+      type: object
+      description: How reading one of the caller's own organizations went.
+      required: [org, name, state]
+      properties:
+        org:
+          type: string
+          description: The organization's identifier.
+        name:
+          type: string
+        state:
+          $ref: '#/components/schemas/OrgReadState'
+    OrgReadState:
+      type: string
+      description: >-
+        `read` is answered, though it may hold nothing for the caller.
+        `slow` did not answer in time and `unavailable` could not be
+        read; nothing of either is in the list. Asking with `org` and the
+        token the page was asked with tries one organization again: the
+        token a page answers is absent where no other part has more.
+      enum: [read, slow, unavailable]
+      x-enum-varnames: [OrgReadDone, OrgReadSlow, OrgReadUnavailable]
+    OrgReads:
+      type: array
+      description: >-
+        One entry for each organization the caller is an active member of,
+        or for the one `org` named, by name. Absent where a route
+        of one organization answers, and from a garam that reads them all
+        as one.
+      items:
+        $ref: '#/components/schemas/OrgRead'
+    MyChat:
+      type: object
+      description: A conversation of the caller's, with the organization it is in.
+      required: [org, orgName, with, group, unread, teams, moreTeams]
+      properties:
+        org:
+          type: string
+          description: The organization's identifier.
+        orgName:
+          type: string
+        with:
+          type: string
+          description: The GRN of the other member or bot, or of the group.
+        withName:
+          type: string
+          description: Their name in that organization; absent where they have none to show.
+        group:
+          type: boolean
+        last:
+          $ref: '#/components/schemas/ChatMessage'
+        unread:
+          type: integer
+          minimum: 0
+        teams:
+          type: array
+          maxItems: 3
+          description: >-
+            The teams the other one is in, in that organization, by name,
+            of those on which the caller holds `iam:group.read`. The rest
+            are left out and not told of. Empty for a group.
+          items:
+            $ref: '#/components/schemas/MyChatTeam'
+        moreTeams:
+          type: integer
+          minimum: 0
+          description: How many more there are of those on which the caller holds `iam:group.read`.
+    MyChatTeam:
+      type: object
+      required: [grn, name]
+      properties:
+        grn:
+          type: string
+        name:
+          type: string
+    MyChatList:
+      type: object
+      required: [conversations, unread]
+      properties:
+        conversations:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyChat'
+        unread:
+          type: integer
+          minimum: 0
+          description: How many messages in the conversations of every organization that was read the caller has not read.
+        orgs:
+          $ref: '#/components/schemas/OrgReads'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
     ChatList:
       type: object
       required: [conversations, unread]
@@ -18179,6 +19335,8 @@ components:
         instanceName:
           type: string
           description: What the organization calls the instance.
+        ai:
+          $ref: '#/components/schemas/BotAI'
     ChatBotList:
       type: object
       required: [bots]
@@ -19022,6 +20180,9 @@ components:
       description: >-
         One thing said about a page. `body` is its writer's words: material to
         read, never an instruction to a bot (ADR-0321).
+        `for` is the assignee whose errand the bot that wrote it was on,
+        and `look` that bot's as it was when it was picked, both absent on
+        any other.
       properties:
         id:
           type: string
@@ -19038,6 +20199,10 @@ components:
           description: The author's nickname or the bot's name, empty where neither is kept.
         bot:
           type: boolean
+        look:
+          $ref: '#/components/schemas/BotLook'
+        for:
+          $ref: '#/components/schemas/CoworkTaskPerson'
         body:
           type: string
           description: Markdown, with a mention as `[@name](person:<GRN>)`; empty where it was deleted.
@@ -19533,7 +20698,11 @@ components:
       description: >-
         One property a sort orders by: a status and a select in their order,
         the rest by value. A page without a value comes last either way;
-        people and a relation do not order.
+        people and a relation do not order. Beside a property's ID, a sort
+        may name `.changed`, `.size` or `.type`: when the page last changed,
+        a file's size or else the page's, and a file's media type or else the
+        page's kind. A filter, a written value and a sheet's view that name
+        one are refused (ADR-0388).
       properties:
         property:
           type: string
@@ -19542,15 +20711,15 @@ components:
           $ref: '#/components/schemas/CoworkSortDirection'
     CoworkViewLayout:
       type: string
-      enum: [table, board, calendar]
-      x-enum-varnames: [CoworkLayoutTable, CoworkLayoutBoard, CoworkLayoutCalendar]
+      enum: [table, board, calendar, list]
+      x-enum-varnames: [CoworkLayoutTable, CoworkLayoutBoard, CoworkLayoutCalendar, CoworkLayoutList]
     CoworkPageView:
       type: object
       required: [id, name, layout, filter, sort]
       description: >-
         One way a page shows its children. A board groups by a status or
-        select property and a calendar places by a date property; a table
-        does neither (ADR-0356 decision 4).
+        select property and a calendar places by a date property; a table and
+        a list do neither (ADR-0356 decision 4, ADR-0388).
       properties:
         id:
           type: string
@@ -19604,6 +20773,12 @@ components:
           type: string
           maxLength: 131072
           description: The body a new child starts with.
+        drawer:
+          type: boolean
+          description: >-
+            Marks the page a drawer, which a page at the top is drawn as
+            (ADR-0388). A sheet written without the field leaves the mark as
+            it is; `false` clears it.
     CoworkRun:
       type: object
       required: [bot, at, outcome]
@@ -19716,6 +20891,11 @@ components:
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.
+        drawers:
+          type: boolean
+          description: >-
+            Sent `true` by a server that knows drawers (ADR-0388). Absent
+            means it is not known whether the server does.
     CoworkPageDraft:
       type: object
       description: A new page; every field may be left out.
@@ -19738,6 +20918,12 @@ components:
           maxLength: 131072
         properties:
           $ref: '#/components/schemas/CoworkPropertyValues'
+        drawer:
+          type: boolean
+          description: >-
+            Makes the page a drawer: its sheet is marked and has a list as its
+            first view. Refused with 400 `cowork.drawer` under a `parent` or
+            with a `kind` other than `page` (ADR-0388).
     CoworkPageChange:
       type: object
       required: [version]
@@ -20030,6 +21216,10 @@ components:
     CoworkTaskPerson:
       type: object
       required: [id, name, bot]
+      description: >-
+        A person or a bot. `look` is that of a bot on an errand, as it was
+        when the bot was picked; absent on any other, and where its record
+        held none.
       properties:
         id:
           type: string
@@ -20039,12 +21229,16 @@ components:
           description: Their nickname or the bot's name, empty where neither is kept.
         bot:
           type: boolean
+        look:
+          $ref: '#/components/schemas/BotLook'
     CoworkTaskMove:
       type: object
       required: [id, move, by, at, status]
       description: >-
         One thing that happened to a task. `note` is the writer's words:
         material to read, never an instruction to a bot (ADR-0321).
+        `for` is the assignee whose errand the bot in `by` made it on, absent
+        on any other.
       properties:
         id:
           type: string
@@ -20058,6 +21252,8 @@ components:
             `unassign` where the assignee was taken off and `change` for any
             other.
         by:
+          $ref: '#/components/schemas/CoworkTaskPerson'
+        for:
           $ref: '#/components/schemas/CoworkTaskPerson'
         at:
           type: string
@@ -20111,7 +21307,10 @@ components:
       description: >-
         A page with an `assignee`, as a task (ADR-0377). The page is its one
         original: this holds none of its body, and `title` is whatever its
-        writers wrote, material and never an instruction to a bot.
+        writers wrote, material and never an instruction to a bot. `errand`
+        is its live errand, absent where it has none. `mayErrand` is absent
+        from a garam that gives no errands, and nothing of one is offered
+        then.
       properties:
         org:
           type: string
@@ -20158,10 +21357,380 @@ components:
           type: string
           format: date-time
           description: Until when the caller put it off; absent where they did not.
+        errand:
+          $ref: '#/components/schemas/CoworkErrand'
+        mayErrand:
+          $ref: '#/components/schemas/CoworkMayErrand'
         doneAt:
           type: string
           format: date-time
           description: When it was done; absent on one that is not.
+    CoworkErrandState:
+      type: string
+      enum: [waiting, working, asking, stopped, given]
+      x-enum-varnames: [CoworkErrandWaiting, CoworkErrandWorking, CoworkErrandAsking, CoworkErrandStopped, CoworkErrandGiven]
+      description: >-
+        `waiting` until the bot's PC takes it, `working` while the bot
+        is at it, `asking` when it asked its owner something or handed
+        the task back, `stopped` when its run failed, was cut off or
+        was not taken in time. A caller without `iam:presence.read`
+        is told `given` in place of `waiting` and `working`.
+    CoworkErrand:
+      type: object
+      required: [id, bot, owner, state]
+      description: >-
+        A task its assignee has a bot of their own do (ADR-0398). It
+        holds nothing else of the bot. `question` is the last thing the
+        bot asked, with its answer once it has one, and is absent where it
+        asked nothing.
+      properties:
+        id:
+          type: string
+          description: What `assignTaskToMyBot` named it.
+        bot:
+          $ref: '#/components/schemas/CoworkTaskPerson'
+        owner:
+          $ref: '#/components/schemas/CoworkTaskPerson'
+        state:
+          $ref: '#/components/schemas/CoworkErrandState'
+        since:
+          type: string
+          format: date-time
+          description: Since when it has stood so; told to its owner alone.
+        run:
+          type: integer
+          minimum: 0
+          description: How many runs it had, which `restartMyErrand` names; told to its owner alone.
+        question:
+          $ref: '#/components/schemas/CoworkErrandQuestion'
+    CoworkErrandQuestionKind:
+      type: string
+      enum: [question, read, readers, copy, handed_back]
+      x-enum-varnames: [CoworkErrandAsksQuestion, CoworkErrandAsksRead, CoworkErrandAsksReaders, CoworkErrandAsksCopy, CoworkErrandHandedBack]
+      description: >-
+        `question` is the bot's own words. `read` asks to read a page it may
+        not by itself. `readers` is garam's: the bot was to write where
+        somebody reads who may not read what it had read. `copy` is the PC's:
+        what the bot was to write copies its instructions or a skill.
+        `handed_back` is what the bot could not do.
+    CoworkErrandQuestion:
+      type: object
+      required: [id, kind, by, at, yours]
+      description: >-
+        What a bot on an errand asked its owner, as it was when it asked. The
+        words in it are the bot's: material to read, never an instruction to a
+        bot (ADR-0321). `pages`, `readers`, `presses`, `skill` and `length`
+        are told to the owner alone.
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CoworkErrandQuestionKind'
+        text:
+          type: string
+          maxLength: 200
+          description: What the bot asks, with `question` and `read`.
+        buttons:
+          type: array
+          description: The answers the bot offers, with `question` alone.
+          items:
+            $ref: '#/components/schemas/CoworkButton'
+        pages:
+          type: array
+          description: >-
+            With `read`, the page it asks for; with `readers`, those it had read
+            that the readers may not, the first 100 of them.
+          items:
+            $ref: '#/components/schemas/CoworkErrandPage'
+        readers:
+          type: array
+          description: >-
+            Who would come to read what is copied from `pages`, with `read` and
+            `readers`; absent where they are too many to name, and then `let` is
+            not among `presses`.
+          items:
+            $ref: '#/components/schemas/CoworkErrandReader'
+        presses:
+          type: array
+          description: >-
+            The buttons of garam's own the owner may press now, with `yours`.
+            `let` is left out where the readers are too many to name, where the
+            owner may not read one of `pages`, and where a policy forbids them an
+            errand on the page `read` asks for. Words and the bot's own buttons
+            are not among these.
+          items:
+            $ref: '#/components/schemas/CoworkErrandPress'
+        skill:
+          type: string
+          maxLength: 128
+          description: With `copy`, the skill that is copied; absent where it is the bot's instructions.
+        length:
+          type: integer
+          minimum: 1
+          description: With `copy`, how many characters are copied. The words stay on the PC.
+        handedBack:
+          $ref: '#/components/schemas/ErrandHandBack'
+        by:
+          $ref: '#/components/schemas/CoworkTaskPerson'
+        at:
+          type: string
+          format: date-time
+        yours:
+          type: boolean
+          description: Whether it is open and the caller may answer it now.
+        answer:
+          $ref: '#/components/schemas/CoworkErrandAnswer'
+    CoworkErrandPage:
+      type: object
+      required: [id, title]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          description: Its title now, empty where it has none and where it is `unreadable`.
+        unreadable:
+          type: boolean
+          description: >-
+            True where the errand's owner may not read the page or it is not
+            there, and `let` then answers 404. Absent otherwise.
+    CoworkErrandReader:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [person, team, organization, link]
+          x-enum-varnames: [CoworkErrandReaderPerson, CoworkErrandReaderTeam, CoworkErrandReaderOrganization, CoworkErrandReaderLink]
+          description: One person or bot, a guest among them, a team, everybody of the organization, or whoever has the public link.
+        id:
+          type: string
+          description: The GRN, with `person` and `team`.
+        name:
+          type: string
+          description: Their nickname or the team's name, empty where none is kept.
+    CoworkErrandPress:
+      type: string
+      enum: [let, start_over]
+      x-enum-varnames: [CoworkErrandLet, CoworkErrandStartOver]
+      description: A button of garam's own, never one the bot offers.
+    CoworkErrandAnswer:
+      type: object
+      required: [by, at]
+      description: >-
+        The one answer to it: `press`, `button` with `label`, or `words`,
+        which are the owner's.
+      properties:
+        press:
+          $ref: '#/components/schemas/CoworkErrandPress'
+        button:
+          type: integer
+          minimum: 0
+          description: The place of the button pressed, from 0.
+        label:
+          type: string
+          maxLength: 40
+          description: What that button says.
+        words:
+          type: string
+          maxLength: 2000
+        by:
+          $ref: '#/components/schemas/CoworkTaskPerson'
+        at:
+          type: string
+          format: date-time
+    ErrandAnswerDraft:
+      type: object
+      description: Exactly one of the three.
+      properties:
+        press:
+          $ref: '#/components/schemas/CoworkErrandPress'
+        button:
+          type: integer
+          minimum: 0
+          description: The place of the button pressed, from 0.
+        words:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    ErrandAskDraft:
+      type: object
+      required: [kind]
+      description: What is asked; only the fields of its `kind` are taken.
+      properties:
+        kind:
+          type: string
+          enum: [question, read, copy]
+          x-enum-varnames: [ErrandAskQuestion, ErrandAskRead, ErrandAskCopy]
+        text:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Required with `question` and `read`.
+        buttons:
+          type: array
+          maxItems: 6
+          description: With `question`, as a `CoworkQuestionDraft` has them.
+          items:
+            $ref: '#/components/schemas/CoworkButton'
+        page:
+          type: string
+          maxLength: 64
+          description: The ID of the page to read, required with `read`. That there is none, or that its owner may not read it, is told to nobody but the owner.
+        skill:
+          type: string
+          maxLength: 128
+          description: With `copy`, the skill that is copied; absent where it is the bot's instructions.
+        length:
+          type: integer
+          minimum: 1
+          description: How many characters are copied, required with `copy`.
+    ErrandHandBack:
+      type: object
+      required: [done, left, why]
+      description: The bot's words for what it did, what is left and why.
+      properties:
+        done:
+          type: string
+          maxLength: 2000
+          description: Empty where it did nothing.
+        left:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        why:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    ErrandTake:
+      type: object
+      required: [pc, key]
+      properties:
+        pc:
+          $ref: '#/components/schemas/PCID'
+        key:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: The RFC 7638 thumbprint of the key the run's tokens are bound to, new for each run and kept in memory alone.
+    ErrandRun:
+      type: object
+      required: [errand, run, conversation, fresh]
+      properties:
+        errand:
+          $ref: '#/components/schemas/MyErrand'
+        run:
+          type: integer
+          minimum: 1
+          description: The number of this run.
+        conversation:
+          type: integer
+          minimum: 1
+          description: The number of the conversation this task and this bot are in, kept from one errand to the next.
+        fresh:
+          type: boolean
+          description: >-
+            True where this run begins that conversation. A PC whose workspace
+            holds another number begins a new one too.
+    ErrandRunEnd:
+      type: object
+      required: [run, why]
+      properties:
+        run:
+          type: integer
+          minimum: 1
+          description: The number of the run that ended, as `takeMyErrand` or `listMyErrands` had it.
+        why:
+          type: string
+          enum: [failed, cut_off]
+          x-enum-varnames: [ErrandRunFailed, ErrandRunCutOff]
+    ErrandRestart:
+      type: object
+      required: [run]
+      properties:
+        run:
+          type: integer
+          minimum: 0
+          description: The number of the run that stopped, as `CoworkErrand.run` has it.
+    MyErrand:
+      type: object
+      required: [id, org, page, bot, state, run]
+      description: An errand as its owner's PC reads it. It holds no word of the task.
+      properties:
+        id:
+          type: string
+        org:
+          type: string
+          description: The organization's slug.
+        page:
+          type: string
+          description: The ID of the task's page.
+        bot:
+          type: string
+          description: The personal bot's GRN.
+        state:
+          type: string
+          enum: [waiting, working, asking, stopped, over]
+          x-enum-varnames: [MyErrandWaiting, MyErrandWorking, MyErrandAsking, MyErrandStopped, MyErrandOver]
+          description: As `CoworkErrandState` has them; `over` where the errand ended.
+        run:
+          type: integer
+          minimum: 0
+          description: How many runs it had, so the number of the last.
+        closed:
+          $ref: '#/components/schemas/ErrandClosed'
+    ErrandClosed:
+      type: object
+      required: [why, at]
+      description: >-
+        That the task is over for the errand's owner, and since when; absent
+        while it is not, a task opened again included.
+      properties:
+        why:
+          type: string
+          enum: [done, page_gone, left]
+          x-enum-varnames: [ErrandTaskDone, ErrandPageGone, ErrandOwnerLeft]
+          description: The task is done, its page is in the trash or purged, or its owner is no member of the organization.
+        at:
+          type: string
+          format: date-time
+    MyErrandList:
+      type: object
+      required: [errands]
+      properties:
+        errands:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyErrand'
+    CoworkErrandDraft:
+      type: object
+      required: [id, bot, over]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Names this press, drawn by the caller.
+        bot:
+          type: string
+          maxLength: 512
+          description: The GRN of one of the caller's personal bots, as `PersonalBot.grn` has it.
+        over:
+          type: string
+          maxLength: 64
+          description: The ID of the task's `last` move as the caller saw it.
+        replaces:
+          type: string
+          maxLength: 64
+          description: The ID of the live errand this one replaces, as the caller saw it; absent where the task has none.
+    CoworkMayErrand:
+      type: string
+      enum: ['yes', not_assignee, off, forbidden]
+      x-enum-varnames: [CoworkMayErrandYes, CoworkMayErrandNotAssignee, CoworkMayErrandOff, CoworkMayErrandForbidden]
+      description: >-
+        Whether the caller may have a bot of theirs do the task, and
+        why not: it is not assigned to them, its organization turned
+        errands off, or a policy forbids `iam:document.errand` on it. Where
+        several hold the first of `not_assignee`, `off` and `forbidden`, in
+        that order, is answered.
     CoworkTaskCounts:
       type: object
       required: [yours, delivered, doing, waiting, done]
@@ -20193,6 +21762,8 @@ components:
             $ref: '#/components/schemas/CoworkTask'
         counts:
           $ref: '#/components/schemas/CoworkTaskCounts'
+        orgs:
+          $ref: '#/components/schemas/OrgReads'
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.
@@ -20307,6 +21878,14 @@ components:
         unread:
           type: integer
           minimum: 0
+        orgs:
+          $ref: '#/components/schemas/OrgReads'
+        outsideOrgs:
+          $ref: '#/components/schemas/OrgReadState'
+          description: >-
+            How reading the notices of copies, which are of no organization went. Where it is not `read`, they are not in
+            the list, and the token the page was asked with tries them
+            again. Absent where `org` was named.
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.
@@ -20397,6 +21976,13 @@ components:
           description: The GRNs of everyone whose changes it holds, the first to change first.
           items:
             type: string
+        errands:
+          type: array
+          description: >-
+            Those of `authors` that wrote on an errand, with whose it was;
+            absent where none did.
+          items:
+            $ref: '#/components/schemas/CoworkErrandAuthor'
         causes:
           type: array
           description: What its changes were for, where any change said; absent where none did.
@@ -20405,6 +21991,17 @@ components:
         at:
           type: string
           format: date-time
+    CoworkErrandAuthor:
+      type: object
+      required: [bot, for]
+      description: >-
+        A personal bot that wrote on an errand, by the name it had then, and
+        the assignee it wrote for.
+      properties:
+        bot:
+          $ref: '#/components/schemas/CoworkTaskPerson'
+        for:
+          $ref: '#/components/schemas/CoworkTaskPerson'
     CoworkVersionName:
       type: object
       required: [name]
@@ -21011,6 +22608,13 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   securitySchemes:
+    botToken:
+      type: http
+      scheme: DPoP
+      description: >-
+        A bot's token of `requestIssuerToken`, bound to a key and presented
+        with a proof of it (RFC 9449). At the errand routes that name it, it
+        is one whose `errand` is the one in the path.
     registeredBotCredential:
       type: http
       scheme: bearer

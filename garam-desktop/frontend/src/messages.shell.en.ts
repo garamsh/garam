@@ -88,7 +88,6 @@ export const shellEn = {
   "error.connector.sign_in_again":
     "This connector needs signing in again: its server refused the token, or this PC holds none.",
 
-  "conversation.idle": "Idle",
   "conversation.profile": "Profile",
   "conversation.sendFailed": "Couldn’t send: {reason}",
   "conversation.readFailed": "Couldn’t read the conversation: {reason}",
@@ -252,6 +251,10 @@ export const shellEn = {
   "error.cowork.not_file": "Only a file item keeps a file.",
   "error.cowork.file_size": "A file is at most {mib} MiB.",
   "error.cowork.no_file": "This file item has no file yet.",
+  "error.cowork.files_full": "There is not enough room for this file.",
+  "error.cowork.upload_unknown": "That upload is gone. Send the file again.",
+  "error.cowork.upload_incomplete": "The file was not sent in full.",
+  "error.cowork.upload_part": "What was sent does not fit the file.",
   "error.cowork.not_room": "Only a chat room holds talk and meetings.",
   "error.cowork.room_message": "A message says something, in at most 32 KiB.",
   "error.cowork.room_member":

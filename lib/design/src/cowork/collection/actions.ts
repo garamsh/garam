@@ -1,5 +1,12 @@
 import type { Days } from "../port/port";
-import type { Kind, Page, PropDef, Value, ViewType } from "../port/model";
+import type {
+  Kind,
+  Page,
+  PropDef,
+  Value,
+  ViewSort,
+  ViewType,
+} from "../port/model";
 
 // What a collection does to the pages around it: each call is one
 // change the app keeps through its port.
@@ -36,6 +43,21 @@ export interface CollectionActions {
   setColumns: (keys: string[]) => void;
   // Hands a page to a bot, which then writes in it.
   handTo: (id: string, bot: string) => void;
+  // Asks where a page goes, and takes it there. Absent where the app
+  // moves none from a list, as `trash` where it deletes none.
+  move?: (id: string) => void;
+  trash?: (id: string) => void;
+  // Whether the person may write one page of the list, which may be
+  // less than the page listing it; every one where the app does not
+  // say.
+  mayWrite?: (page: Page) => boolean;
+  // What a drawer's list has beside (ADR-0388 decision 5): a file sent
+  // into it was made; its order picked; the pages after those shown
+  // asked for, where there are more; and a search inside it.
+  kept?: () => void;
+  sortBy?: (sort: ViewSort) => void;
+  showMore?: () => void;
+  find?: () => void;
 }
 
 export interface Drag {
@@ -57,4 +79,10 @@ export interface ViewProps {
   create: (values?: Record<string, Value>) => void;
   drag: Drag | null;
   setDrag: (d: Drag | null) => void;
+  // The list is in another order than the one people drag it into, so
+  // no row is dragged.
+  sorted: boolean;
+  // Whether the view ends in its own "New page", which a drawer's does
+  // not.
+  ends: boolean;
 }

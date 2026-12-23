@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
@@ -14,12 +15,12 @@ const AccountHarness = "codex"
 // defaultAccount is the account every engine has, the engine's own login, which stays (ACCT-4).
 const defaultAccount = "default"
 
-// seedAccounts gives the reference place the default account and one more of AccountHarness, in
-// that order.
+// seedAccounts gives the reference place the default account and one more of AccountHarness, which
+// needs a sign-in, in that order.
 func seedAccounts() []v1alpha1.Account {
 	return []v1alpha1.Account{
 		{ID: defaultAccount, Label: "Owner", Kind: "subscription", State: "ready"},
-		{ID: "second", Label: "Second", Kind: "subscription", State: "ready"},
+		{ID: "second", Label: "Second", Kind: "subscription", State: "expired", SignIn: v1alpha1.SignInNeeded},
 	}
 }
 
@@ -41,6 +42,30 @@ func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 	if s.accountsLocked(w, r) {
 		s.answerAccounts(w)
+	}
+}
+
+// listLoginChanges answers the changes that led to seedAccounts: another account's login was put in the
+// place of the second's (ACCT-7).
+func (s *Server) listLoginChanges(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.accountsLocked(w, r) {
+		return
+	}
+	signedIn := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	answer(w, http.StatusOK, v1alpha1.List[v1alpha1.LoginChange]{Items: []v1alpha1.LoginChange{
+		{Account: "second", Change: v1alpha1.LoginChangeSignedIn, At: signedIn},
+		{Account: "second", Change: v1alpha1.LoginChangeReplaced, At: signedIn.Add(time.Hour), Since: &signedIn, Bots: []string{"ada", "kai"}},
+	}})
+}
+
+// listLeftRecords answers one folder that records stayed in (ACCT-8).
+func (s *Server) listLeftRecords(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.accountsLocked(w, r) {
+		answer(w, http.StatusOK, v1alpha1.List[v1alpha1.LeftRecords]{Items: []v1alpha1.LeftRecords{{Folder: "/home/owner/.codex", Unknown: 3}}})
 	}
 }
 

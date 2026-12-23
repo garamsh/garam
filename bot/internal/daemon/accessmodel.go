@@ -5,9 +5,25 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
+
+// keyWait is why a Bot waits for its model key: a reason of MSG-12.
+type keyWait string
+
+// Error implements error.
+func (k keyWait) Error() string {
+	switch k {
+	case v1alpha1.ReasonModelKeyMissing:
+		return "the value of the model key the bot was given is not in the owner's keyring"
+	case v1alpha1.ReasonModelKeyRefused:
+		return "the model key the bot was given names no model, or the bot may not use it now"
+	default:
+		return "the desktop has not listed the bots' model keys yet"
+	}
+}
 
 // modelKeyLife is how long a Bot's client keeps the placeholder of its model key before it asks
 // again (TOK-1): the owner may take the key back or give another meanwhile.
@@ -21,18 +37,18 @@ var harnessModels = map[string]string{
 	"codex":       "openai",
 }
 
-// gatewayProvider answers the model API of the model keys the PC's egress gateway takes for c's
-// Bot, and false where it takes none: the provider the harness names, except opencode, whose model
+// gatewayProvider answers the model API of the model keys the PC's egress gateway takes for a Bot of
+// the harness and model, and false where it takes none: the provider the harness names, except opencode, whose model
 // names the provider it reaches, provider/model (MODEL-1), taken where the provider is one of the
 // two the desktop gives model keys for.
-func gatewayProvider(c caller) (string, bool) {
-	if provider, ok := harnessModels[c.bot.Harness]; ok {
+func gatewayProvider(harness, model string) (string, bool) {
+	if provider, ok := harnessModels[harness]; ok {
 		return provider, true
 	}
-	if c.bot.Harness != "opencode" {
+	if harness != "opencode" {
 		return "", false
 	}
-	provider, _, ok := strings.Cut(c.bot.Model, "/")
+	provider, _, ok := strings.Cut(model, "/")
 	return provider, ok && (provider == "anthropic" || provider == "openai")
 }
 
@@ -44,22 +60,78 @@ func gatewayModel(c caller, t target) (egresssocket.Model, bool, error) {
 	if t.provider == nil || t.provider.EgressGateway == "" || c.bot.Subscription {
 		return egresssocket.Model{}, false, nil
 	}
-	provider, ok := gatewayProvider(c)
+
+	if t.provider.Logins == nil {
+		return listedModelKey(t.provider.EgressGateway, c.name, c.bot.Harness, c.bot.Model)
+	}
+
+	return modelKeyOf(t.provider.EgressGateway, c.name, c.bot.Harness, c.bot.Model)
+}
+
+// modelKeyOf is listedModelKey, which answers that there is none only where it is known that the Bot
+// name was given none: it does not run on the owner's login in place of a key they gave it. It is a
+// keyWait where the desktop lists the Bot's key as one it has no use of, or has not listed every
+// Bot's yet.
+func modelKeyOf(dir, name, harness, model string) (egresssocket.Model, bool, error) {
+	provider, ok := gatewayProvider(harness, model)
 	if !ok {
 		return egresssocket.Model{}, false, nil
 	}
-	models, err := egresssocket.ReadModels(t.provider.EgressGateway, c.name)
+	// The mark is read before the list: a key given between the two takes the mark back, lists the key
+	// and marks again, and a list read first would then be the old one under the new mark.
+	listed, err := egresssocket.ModelsListed(dir)
 	if err != nil {
 		return egresssocket.Model{}, false, fmt.Errorf("the egress gateway's model keys: %w", err)
 	}
-	i := slices.IndexFunc(models, func(m egresssocket.Model) bool {
-		return m.Provider == provider && m.Secret != "" && m.Placeholder != ""
-	})
-	if i < 0 {
-		return egresssocket.Model{}, false, nil
+	models, err := egresssocket.ReadModels(dir, name)
+	if err != nil {
+		return egresssocket.Model{}, false, fmt.Errorf("the egress gateway's model keys: %w", err)
+	}
+	if m, ok := usableModel(models, provider); ok {
+		return m, true, nil
+	}
+	for _, m := range models {
+		switch {
+		case m.Provider != provider || m.Missing == "":
+		case m.Missing == egresssocket.MissingValue:
+			return egresssocket.Model{}, false, keyWait(v1alpha1.ReasonModelKeyMissing)
+		default:
+			return egresssocket.Model{}, false, keyWait(v1alpha1.ReasonModelKeyRefused)
+		}
+	}
+	if !listed {
+		return egresssocket.Model{}, false, keyWait(v1alpha1.ReasonModelKeysUnlisted)
 	}
 
-	return models[i], true, nil
+	return egresssocket.Model{}, false, nil
+}
+
+// listedModelKey answers the first model key of the harness's model API that the gateway of dir puts in for
+// the Bot name, and false where there is none.
+func listedModelKey(dir, name, harness, model string) (egresssocket.Model, bool, error) {
+	provider, ok := gatewayProvider(harness, model)
+	if !ok {
+		return egresssocket.Model{}, false, nil
+	}
+	models, err := egresssocket.ReadModels(dir, name)
+	if err != nil {
+		return egresssocket.Model{}, false, fmt.Errorf("the egress gateway's model keys: %w", err)
+	}
+	m, ok := usableModel(models, provider)
+
+	return m, ok, nil
+}
+
+// usableModel is the first of models that the gateway puts in for the provider's model API.
+func usableModel(models []egresssocket.Model, provider string) (egresssocket.Model, bool) {
+	i := slices.IndexFunc(models, func(m egresssocket.Model) bool {
+		return m.Provider == provider && m.Missing == "" && m.Secret != "" && m.Placeholder != ""
+	})
+	if i < 0 {
+		return egresssocket.Model{}, false
+	}
+
+	return models[i], true
 }
 
 // modelOf is the model WS-1 names for the Bot of c: the gateway's LLM listener for its model key, and

@@ -50,6 +50,13 @@ export interface Bot {
      */
     "revision": string;
     "role": string;
+
+    /**
+     * Harness is the engine the Bot declares, and Model its model, empty
+     * where the engine chooses.
+     */
+    "harness": string;
+    "model": string;
     "stopped": boolean;
 
     /**
@@ -302,6 +309,12 @@ export interface Isolation {
      */
     "gaps": Gap[] | null;
 }
+
+/**
+ * LeftRecords is a folder that records of runs before the login folders
+ * stayed in (ACCT-8).
+ */
+export type LeftRecords = v1alpha1$0.LeftRecords;
 
 /**
  * Login is the harness's login at the place, read through

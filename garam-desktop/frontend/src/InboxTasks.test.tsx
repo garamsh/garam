@@ -21,6 +21,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// The menu that gives a task to a bot asks the window's width, which
+// jsdom has none of.
+vi.stubGlobal("matchMedia", () => ({
+  matches: false,
+  addEventListener() {},
+  removeEventListener() {},
+}));
+
 const bot = { id: "ada", name: "Ada", bot: true };
 const me = { id: "owner", name: "Sam", bot: false };
 
@@ -67,10 +75,12 @@ const show = (
   over: Partial<TaskCalls>,
   openCowork: (space: string, page: string) => void = () => {},
   space = fakeCowork([coworkNode("Plan", NodeType.NodePage)]),
+  comments?: CoworkCore["comments"],
 ) => {
   const cowork: CoworkCore = {
     coworkSpace: () => space,
     tasks: calls(over),
+    comments,
   };
   return render(
     <Inbox core={stubCore({})} cowork={cowork} openCowork={openCowork} />,
@@ -486,4 +496,251 @@ test("says a locked keyring keeps the personal tasks out of the Inbox", async ()
   expect(
     await screen.findByText("Unlock this PC's keyring to use your Cowork."),
   ).toBeDefined();
+});
+
+const sam = { id: "p-sam", name: "Sam", bot: false };
+const ben = { id: "p-ben", name: "Ben", bot: false };
+const listed = (tasks: document.Task[]) => async () => ({
+  tasks,
+  counts,
+  orgsUnread: false,
+});
+
+test.each(["delivered", "doing", "waiting"])(
+  "names who has a task the person gave while it is %s",
+  async (stage) => {
+    show({
+      inbox: listed([
+        task({ stage: stage as never, assignee: bot, requestedBy: me }),
+      ]),
+    });
+
+    const row = await rowOf(/Pick a day/);
+
+    expect(row.textContent).toContain("Ada");
+    expect(row.textContent).not.toContain("Sam");
+  },
+);
+
+test.each(["doing", "waiting"])(
+  "names who gave the person a task while it is %s",
+  async (stage) => {
+    show({
+      inbox: listed([
+        task({ stage: stage as never, assignee: me, requestedBy: bot }),
+      ]),
+    });
+
+    const row = await rowOf(/Pick a day/);
+
+    expect(row.textContent).toContain("Ada");
+    expect(row.textContent).not.toContain("Sam");
+  },
+);
+
+test("never names the person on a task that is theirs alone", async () => {
+  show({
+    inbox: listed([
+      task({ stage: "doing" as never, assignee: me, requestedBy: me }),
+    ]),
+    questions: async () => [],
+  });
+
+  const row = await rowOf(/Pick a day/);
+  fireEvent.click(row);
+  const pane = await screen.findByRole("region", { name: "Opened" });
+  await within(pane).findByRole("heading", { level: 2 });
+
+  expect(row.textContent).not.toContain("Sam");
+  expect(pane.textContent).not.toContain("Sam");
+});
+
+test("knows the person in an organization by the people of its Cowork", async () => {
+  const space = fakeCowork([coworkNode("Plan", NodeType.NodePage)]);
+  space.people = async () => [{ ...sam, you: true }];
+  show(
+    {
+      inbox: listed([
+        task({
+          org: "acme",
+          orgName: "Acme",
+          stage: "doing" as never,
+          assignee: sam,
+          requestedBy: ben,
+        }),
+      ]),
+    },
+    undefined,
+    space,
+  );
+
+  const row = await rowOf(/Pick a day/);
+
+  await waitFor(() => expect(row.textContent).toContain("Ben"));
+  expect(row.textContent).not.toContain("Sam");
+});
+
+test("names whoever asks the question that makes a task the person's turn", async () => {
+  show({
+    inbox: listed([
+      task({
+        requestedBy: me,
+        assignee: bot,
+        last: { id: "m2", move: "ask", by: ben, at: "2026-12-22T09:00:00Z" },
+      } as never),
+    ]),
+    questions: async () => [question({ by: ben })],
+  });
+
+  const row = await rowOf(/Pick a day/);
+  expect(row.textContent).toContain("Ben");
+  fireEvent.click(row);
+
+  expect(
+    await screen.findByRole("textbox", { name: "Reply to Ben" }),
+  ).toBeDefined();
+});
+
+// The latest move is then the person's own, which says nothing of whom
+// the task waits for: an answer to one question of two, or a change
+// made while a question is open.
+test.each(["answer", "change"])(
+  "names who has a task in review whose latest move is the person's %s",
+  async (move) => {
+    show({
+      inbox: listed([
+        task({
+          status: "review",
+          requestedBy: me,
+          assignee: bot,
+          last: { id: "m3", move, by: me, at: "2026-12-22T09:00:00Z" },
+        } as never),
+      ]),
+    });
+
+    const row = await rowOf(/Pick a day/);
+
+    expect(row.textContent).toContain("Ada");
+    expect(row.textContent).not.toContain("Sam");
+  },
+);
+
+test("keeps the box of a comment being written when a question comes", async () => {
+  let asked = false;
+  const space = fakeCowork([]);
+  // The box is for someone who may comment on the task's page.
+  space.pages.get = async () =>
+    ({
+      id: "p",
+      kind: "page",
+      version: 1,
+      parent: "",
+      title: "Pick a day",
+      body: "",
+      order: 1,
+      editor: "owner",
+      changedAt: "2026-12-22T09:00:00Z",
+      role: "edit",
+    }) as never;
+  const comments = {
+    list: async () => ({ threads: [], comments: [], version: 1, revision: 0 }),
+    add: vi.fn(),
+    change: vi.fn(),
+    remove: vi.fn(),
+    setAside: vi.fn(),
+  } as unknown as CoworkCore["comments"];
+  const answer = vi.fn(async () => ({ task: task({}) }));
+  const calls = {
+    inbox: async () => ({
+      tasks: [
+        task({
+          stage: (asked ? "yours" : "doing") as never,
+          assignee: bot,
+          requestedBy: me,
+          questions: asked ? 1 : 0,
+        }),
+      ],
+      counts,
+      orgsUnread: false,
+    }),
+    questions: async () => (asked ? [question()] : []),
+    answer,
+  };
+  show(calls, undefined, space, comments);
+
+  fireEvent.click(await rowOf(/Pick a day/));
+  const box = await screen.findByRole("textbox", { name: "Reply to Ada" });
+  box.textContent = "Not before noon";
+  fireEvent.input(box);
+  asked = true;
+  const own = await screen.findByRole(
+    "textbox",
+    { name: "Answer in your own words" },
+    { timeout: 4000 },
+  );
+
+  expect(box.isConnected).toBe(true);
+  expect(box.textContent).toBe("Not before noon");
+  expect((own as HTMLTextAreaElement).value).toBe("");
+  expect(answer).not.toHaveBeenCalled();
+});
+
+// An errand on a task of an organization, seen by the person who.
+const errandShown = async (
+  who: typeof sam,
+  over: Partial<document.TaskErrand>,
+) => {
+  const space = fakeCowork([coworkNode("Plan", NodeType.NodePage)]);
+  space.people = async () => [{ ...who, you: true }];
+  show(
+    {
+      inbox: listed([
+        task({
+          org: "acme",
+          orgName: "Acme",
+          assignee: who,
+          requestedBy: ben,
+          mayErrand: "yes",
+          errand: {
+            id: "e1",
+            bot: { id: "grn:loa", name: "loa", bot: true },
+            owner: sam,
+            state: "working",
+            ...over,
+          } as unknown as document.TaskErrand,
+        }),
+      ]),
+      questions: async () => [],
+      errandBots: async () => [],
+    },
+    undefined,
+    space,
+  );
+  fireEvent.click(await rowOf(/Pick a day/));
+  return screen.findByRole("region", { name: "Opened" });
+};
+
+test("shows the errand of another as theirs in the task opened", async () => {
+  const pane = await errandShown(ben, {});
+
+  await waitFor(() => expect(pane.textContent).toContain("Sam’s loa"));
+});
+
+test("takes the words for a bot that asks in the box at the foot", async () => {
+  const pane = await errandShown(sam, {
+    state: "asking",
+    question: {
+      id: "q1",
+      kind: "decision",
+      text: "Which day?",
+      buttons: [{ label: "Friday", kind: "default" }],
+      by: bot,
+      at: "2026-12-22T09:00:00Z",
+      yours: true,
+    },
+  } as never);
+
+  const box = await within(pane).findByRole("textbox", { name: /loa/ });
+  // Outside what scrolls, where the foot's box stands.
+  expect(box.closest(".overflow-y-auto")).toBeNull();
 });

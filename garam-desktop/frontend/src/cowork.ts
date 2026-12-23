@@ -1,3 +1,5 @@
+import type { FilePort } from "@garam/design/cowork/files/port";
+
 import {
   ClosingService,
   CoworkPageService,
@@ -17,6 +19,7 @@ import { type TaskCalls, taskCalls } from "./tasks";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type { Sheet } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import { Kind } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
+import { filePort } from "./coworkFiles";
 
 // The types of what the Cowork takes and answers are generated from the
 // core's Go types (make -C garam-desktop gen); these are the page's
@@ -139,9 +142,18 @@ export interface CoworkSpace {
 }
 
 // The page family of one space (ADR-0363), as the core answers it.
+// A key a page's children are ordered by, as the core takes it.
+export interface SortKey {
+  property: string;
+  direction: "ascending" | "descending";
+}
+
 export interface CoworkPages {
-  // Every page outside the trash, or those in it, without bodies.
-  list: (trashed: boolean) => Promise<StoredPage[]>;
+  // Every page outside the trash, or those in it, without bodies, and
+  // whether the space is known to keep drawers.
+  list: (
+    trashed: boolean,
+  ) => Promise<{ pages: StoredPage[]; drawers: boolean }>;
   get: (id: string) => Promise<StoredPage>;
   create: (parent: string, after: string) => Promise<StoredPage>;
   // A null title or body is left as it is.
@@ -163,7 +175,12 @@ export interface CoworkPages {
   nameVersion: (id: string, version: number, name: string) => Promise<void>;
   revert: (id: string, version: number, under: boolean) => Promise<StoredPage>;
   takeBack: (id: string, who: string, since: number) => Promise<StoredPage>;
-  queryView: (id: string, layout: string) => Promise<StoredPage[]>;
+  createDrawer: (after: string) => Promise<StoredPage>;
+  queryView: (
+    id: string,
+    layout: string,
+    sort?: SortKey,
+  ) => Promise<StoredPage[]>;
   // Tells of what others and bots write to a page until the returned
   // function is called.
   watch: (id: string, changed: () => void) => () => void;
@@ -176,11 +193,15 @@ export interface CoworkPages {
 
 // The page calls every space answers the same way.
 const pagesOf = (space: string) => ({
-  list: async (trashed: boolean) =>
-    (await CoworkPageService.Pages(space, trashed)) ?? [],
+  list: async (trashed: boolean) => {
+    const listed = await CoworkPageService.Pages(space, trashed);
+    return { pages: listed.pages ?? [], drawers: listed.drawers };
+  },
   get: (id: string) => CoworkPageService.Page(space, id),
   create: async (parent: string, after: string) =>
     await CoworkPageService.Create(space, parent, after),
+  createDrawer: async (after: string) =>
+    await CoworkPageService.CreateDrawer(space, after),
   change: async (
     id: string,
     edit: { title: string | null; body: string | null; version: number },
@@ -201,11 +222,12 @@ const pagesOf = (space: string) => ({
     await CoworkPageService.Revert(space, id, version, under),
   takeBack: async (id: string, who: string, since: number) =>
     await CoworkPageService.TakeBack(space, id, who, since),
-  queryView: async (id: string, layout: string) =>
+  queryView: async (id: string, layout: string, sort?: SortKey) =>
     (await CoworkPageService.QueryView(
       space,
       id,
       layout as Parameters<typeof CoworkPageService.QueryView>[2],
+      (sort ?? null) as Parameters<typeof CoworkPageService.QueryView>[3],
     )) ?? [],
 });
 
@@ -414,12 +436,15 @@ export type ClosingCore = typeof closingCore;
 export const coworkCore: CoworkCore = {
   coworkSpace: (space: string): CoworkSpace =>
     space === "" ? personal : organization(space),
+  files: filePort,
   tasks: taskCalls,
   comments: commentCalls,
 };
 
 export interface CoworkCore {
   coworkSpace: (space: string) => CoworkSpace;
+  // The files of a space; absent, the screens draw and take none.
+  files?: (space: string) => FilePort;
   // The tasks of the spaces; absent, the screens draw and offer none.
   tasks?: TaskCalls;
   comments?: CommentCalls;

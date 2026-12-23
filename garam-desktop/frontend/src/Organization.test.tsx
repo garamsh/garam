@@ -368,14 +368,8 @@ test("opens joining an organization, on a page of its own, from the list of orga
   expect(screen.queryByRole("heading", { name: "Advanced" })).toBeNull();
 });
 
-test("lists six sections, the rest under Advanced, and opens AI accounts with the Claude login", async () => {
-  show("ai", {
-    login: async () =>
-      ({
-        state: "read",
-        login: { state: "loggedIn", account: "sam@example.com" },
-      }) as never,
-  });
+test("lists seven sections, the rest under Advanced, and opens AI accounts", async () => {
+  show("ai");
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "AI accounts" }),
@@ -386,12 +380,9 @@ test("lists six sections, the rest under Advanced, and opens AI accounts with th
     "Notifications",
     "Look and language",
     "Connectors",
+    "Groups on this PC",
     "Advanced",
   ]);
-  expect(
-    await screen.findByText("Signed in as sam@example.com."),
-  ).toBeDefined();
-  expect(screen.getByRole("button", { name: "Sign in again" })).toBeDefined();
 });
 
 test("offers a locked keyring its unlock in place of the sign-in", async () => {

@@ -42,6 +42,10 @@ type Session interface {
 	// task at a time and starts the next only once Run has returned. ctx ends when the caller stops
 	// the task or deletes the session, and Run then returns once the harness has stopped.
 	Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string)
+	// Forget removes what the workspace holds of the conversation name: the harness's records of it,
+	// the adapter's and its worktree (CONV-3). A conversation it holds nothing of is no error. The
+	// Server calls it as it calls Run, never while a task runs, and only for a session with a home.
+	Forget(ctx context.Context, conversation string) error
 	// Close ends the session, after its last Run has returned, and releases what it holds.
 	Close()
 }
@@ -112,6 +116,8 @@ func (a *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.stopTask(w, p[1], p[3])
 	case len(p) == 3 && p[0] == "sessions" && p[2] == "events" && r.Method == http.MethodGet:
 		a.events(w, r, p[1])
+	case len(p) == 5 && p[0] == "sessions" && p[2] == "conversations" && p[4] == "forget" && r.Method == http.MethodPost:
+		a.forget(w, r, p[1], p[3])
 	default:
 		refuse(w, http.StatusNotFound, v1alpha1.CodeNotFound, "no operation at "+r.Method+" "+r.URL.Path)
 	}
@@ -218,6 +224,11 @@ func (a *Server) postTask(w http.ResponseWriter, r *http.Request, id string) {
 			return
 		}
 	}
+	if s.spec.Home == nil && task.Conversation != "" {
+		// Without a home the session is one conversation, which a name would be mixed into.
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, "a task names a conversation and the session has no home")
+		return
+	}
 	if earlier, ok := s.tasks[task.ID]; ok {
 		if !earlier.Same(task) {
 			refuse(w, http.StatusConflict, v1alpha1.CodeConflict, "task "+task.ID+" holds another body")
@@ -241,6 +252,44 @@ func (a *Server) postTask(w http.ResponseWriter, r *http.Request, id string) {
 	s.last = make(chan struct{})
 	go a.run(ctx, s, task, previous, s.last)
 	w.WriteHeader(http.StatusAccepted)
+}
+
+// forget removes a conversation (CONV-3), in the order of the session's tasks: a task given while it
+// runs starts once it is done. It is refused while a task runs, which may be the conversation's own.
+func (a *Server) forget(w http.ResponseWriter, r *http.Request, id, conversation string) {
+	if err := v1alpha1.CheckConversation(conversation); err != nil {
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, err.Error())
+		return
+	}
+	a.mu.Lock()
+	s := a.find(w, id)
+	if s == nil {
+		a.mu.Unlock()
+		return
+	}
+	if s.running != "" {
+		refuse(w, http.StatusConflict, v1alpha1.CodeBusy, "task "+s.running+" runs")
+		a.mu.Unlock()
+		return
+	}
+	previous, done := s.last, make(chan struct{})
+	s.last = done
+	a.mu.Unlock()
+	defer close(done)
+	if previous != nil {
+		<-previous
+	}
+	if s.spec.Home == nil {
+		// No task of the session named a conversation, and it has no home that could hold one.
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if err := s.harness.Forget(r.Context(), conversation); err != nil {
+		a.cfg.Log.Error("a conversation could not be forgotten", "error", err)
+		refuse(w, http.StatusInternalServerError, v1alpha1.CodeInternal, "the conversation could not be forgotten: "+err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *Server) stopTask(w http.ResponseWriter, id, task string) {

@@ -40,7 +40,11 @@ function account(kept: string) {
 test("Korean says every word English does", () => {
   expect(Object.keys(ko).sort()).toEqual(Object.keys(en).sort());
   for (const [word, text] of Object.entries(ko)) {
-    const holes = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
+    // A particle follows the word before it, which English has none of.
+    const holes = (s: string) =>
+      (s.match(/\{\w+\}/g) ?? [])
+        .filter((hole) => !["{ga}", "{eul}", "{wa}"].includes(hole))
+        .sort();
     expect(holes(text), word).toEqual(holes(en[word as keyof typeof en]));
   }
 });
@@ -58,7 +62,7 @@ test("a word takes the values it names and leaves the rest as written", () => {
   expect(translate("en", "shell.closeTab", { name: "Chat" })).toBe(
     "Close Chat",
   );
-  expect(translate("en", "shell.menu", {})).toBe("{name} menu");
+  expect(translate("en", "shell.home", {})).toBe("{name} home");
 });
 
 test("what is not a language is the system's", () => {

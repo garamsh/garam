@@ -156,7 +156,7 @@ test("Computers says so where the organization holds none, and what failed", asy
   show("computers", "admin");
   expect(
     await screen.findByText(
-      "No cluster yet. Register one on the organization’s Places page on garam.sh.",
+      "No cluster yet. Register one under Bot clusters in the organization’s Connectors on garam.sh.",
     ),
   ).toBeDefined();
   expect(screen.getByText("The organization has no bot.")).toBeDefined();
@@ -186,14 +186,12 @@ test("Admin opens the sections an administrator manages", async () => {
   );
 
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Acme" }),
+    await screen.findByRole("heading", { level: 1, name: "Overview" }),
   ).toBeDefined();
+  expect(screen.getByRole("button", { name: "Invite a member" })).toBeDefined();
   expect(screen.getByRole("button", { name: /^People/ })).toBeDefined();
-  expect(
-    screen.getByRole("button", { name: /^Bots and clusters./ }),
-  ).toBeDefined();
   // No bot is here, so the card says so by its 0 alone.
-  await screen.findByRole("button", { name: /^Bots and clusters0$/ });
+  await screen.findByRole("button", { name: /^Bots0$/ });
   expect(screen.queryByText("0 on this PC")).toBeNull();
   // Nothing waits and nothing happened, so neither part shows.
   expect(screen.queryByText("Needs you")).toBeNull();

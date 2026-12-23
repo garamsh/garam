@@ -104,11 +104,27 @@ type WorkspaceProvider struct {
 	// its workspace from it, so that the place's network reaches a Bot only where the Bot declares
 	// egress. Nil, every Bot's workspace is Provider's.
 	Isolated workspace.Provider
+	// Unsandboxed is set where the provider's workspaces run with no sandbox, which a Bot that requires
+	// one has none of (OBJ-10).
+	Unsandboxed bool
 	// EgressGateway is the folder of the PC's egress gateway the provider's workspaces reach (package
 	// egresssocket, bot ADR 0096), empty where they reach none. A Bot the gateway puts a model key in
 	// for, of its harness's model API, reaches its model at the gateway's LLM listener with the key's
 	// placeholder, rather than by the owner's login (WS-1, TOK-1).
 	EgressGateway string
+	// Logins is set where the provider's workspaces run on login folders (bot ADR 0109): each is then
+	// made with the name of the account it runs on, or with none, and does not run before Logins says it
+	// may.
+	Logins *LoginMoves
+	// Guard is set with Logins, and says which login a Bot may run on now.
+	Guard *LoginGuard
+}
+
+// forget is called once the provider deleted the workspace name.
+func (p *WorkspaceProvider) forget(name workspace.Name) {
+	if p.Logins != nil {
+		p.Logins.Forget(name)
+	}
 }
 
 // AccessOptions configure interface 7's server.

@@ -23,7 +23,9 @@ import (
 
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
 	"github.com/garamsh/garam/bot/operator/internal/egressroute"
+	"github.com/garamsh/garam/bot/operator/internal/keypins"
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
 	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
@@ -45,6 +47,9 @@ type workspaceOptions struct {
 	podToolProxyURL   string
 	podEgress         string
 	maxDials          int
+	// harnessContext is what every place's workspaces are told of how much their harness sends its
+	// model (bot ADR 0111).
+	harnessContext string
 	// sandboxNamespace is the agent-sandbox place's one namespace, apart from namespace, its Sandboxes
 	// running under sandboxRuntimeClass and ending with sandboxStopGrace; sandboxEgressLLMURL and
 	// sandboxToolProxyURL are its workspaces' model gateway and tool proxy (bot ADR 0095). With
@@ -130,6 +135,10 @@ func (o *workspaceOptions) register(fs *flag.FlagSet) {
 		"PEM file of the roots the node agents' serving certificates chain to. Set with "+
 			"--agent-sandbox-node-api-credential-file.")
 	fs.IntVar(&o.maxDials, "max-dials", workspaceaccess.DefaultMaxDials, "The most dials open in all (DIAL-3).")
+	fs.StringVar(&o.harnessContext, "bot-harness-context", harnesscontext.Search,
+		"How much a Claude Code Bot's workspace has its harness send its model (bot ADR 0111): search, its short "+
+			"prompt with tool search; upfront, its short prompt with every tool in every request, for a model route "+
+			"that refuses tool search; full, the harness as it is by itself.")
 	fs.StringVar(&o.toolCredentialFile, "tool-proxy-credential-file", "",
 		"File of the connector's projected ServiceAccount token of the audience "+interface8.Audience+", with which "+
 			"the Pod place's tool issuer obtains its Bots' tool tokens from the chart's tool proxy. Set with "+
@@ -173,6 +182,7 @@ type workspaceEnv struct {
 	bots       workspaceaccess.Bots
 	liveBots   workspaceaccess.LiveBots
 	pods       workspaceaccess.Pods
+	pins       keypins.Stores
 	// pluginStatus writes the Bots' plugin states (bot ADR 0098).
 	pluginStatus workspaceaccess.PluginStatusWriter
 	// routes reads the cluster's model routes, which the agent-sandbox place binds (operator ADR 0120).
@@ -212,6 +222,11 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 		return nil, errors.New("with --workspace-namespace, --workspace-helper-image, --pod-egress-llm-url and " +
 			"--pod-tool-proxy-url are all required")
 	}
+	switch o.harnessContext {
+	case "", harnesscontext.Search, harnesscontext.Upfront, harnesscontext.Full:
+	default:
+		return nil, fmt.Errorf("--bot-harness-context %q is none of search, upfront and full", o.harnessContext)
+	}
 	images, err := agentImages(o.agentImages)
 	if err != nil {
 		return nil, err
@@ -244,7 +259,8 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 	return workspaceaccess.NewService(workspaceaccess.Config{
 		Release: env.release, Namespaces: env.namespaces, Audience: o.audience, Origins: origins,
 		PlaceAudiences: placeAudiences(o, env),
-		Keys:           env.keys, Pods: env.pods, Bots: env.bots, LiveBots: env.liveBots, Places: places, Images: images,
+		Keys:           env.keys, Pods: env.pods, Bots: env.bots, LiveBots: env.liveBots, Pins: env.pins,
+		Places: places, Images: images,
 		MaxDials: o.maxDials, Log: env.log, PluginStatus: env.pluginStatus, Principal: env.principal,
 	})
 }
@@ -311,6 +327,11 @@ func placesOf(
 	if tools != nil {
 		podPlace.Tools, podPlace.Controllers = tools, env.controllers
 	}
+	harnessContext := o.harnessContext
+	if harnessContext == harnesscontext.Full {
+		harnessContext = ""
+	}
+	podPlace.HarnessContext = harnessContext
 	places := map[string]workspaceaccess.Place{"pod": podPlace}
 	if sandboxes == nil {
 		if o.sandboxEgressLLMURL != "" || o.sandboxToolProxyURL != "" {
@@ -325,7 +346,7 @@ func placesOf(
 	issuer := egressroute.Issuer{Routes: env.routes, Connections: env.routes}
 	sandboxPlace := workspaceaccess.Place{
 		Provider: sandboxes, ModelURL: o.sandboxEgressLLMURL, ToolProxyURL: o.sandboxToolProxyURL,
-		Model: issuer, Services: issuer, Announced: env.announced,
+		Model: issuer, Services: issuer, Announced: env.announced, HarnessContext: harnessContext,
 	}
 	// The chart's tool proxy issues for the place only where it is the place's own tool proxy: a credential
 	// of its audience is not sent to a proxy the chart does not run (ADR 0125).

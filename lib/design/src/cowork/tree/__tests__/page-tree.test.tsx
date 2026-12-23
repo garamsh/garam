@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -9,7 +9,10 @@ import {
   mount,
 } from "../../../testing/cowork";
 import type { Role } from "../../port/model";
+import { held, memoryFiles, refusal } from "../../../testing/files";
+import { sendToDrawer } from "../../files/drawer-uploads";
 import { PageTree } from "../page-tree";
+import { countUnder } from "../tree";
 
 const pages = byId(
   makePage("a", { title: "Alpha", share: [{ who: "minji", role: "edit" }] }),
@@ -155,6 +158,7 @@ describe("the tree of pages", () => {
       parent: null,
       before: "a",
       changesAccess: false,
+      drawerNested: false,
     });
     fireEvent.keyDown(row(/Beta/), { key: "ArrowRight", altKey: true });
     expect(move).toHaveBeenLastCalledWith({
@@ -162,6 +166,7 @@ describe("the tree of pages", () => {
       parent: "a",
       before: null,
       changesAccess: true,
+      drawerNested: false,
     });
   });
 
@@ -233,5 +238,176 @@ describe("the tree of pages", () => {
     const { container } =
       (tree({ current: "a1" }), { container: document.body });
     expectTouchSized(container);
+  });
+});
+
+describe("drawers in the tree", () => {
+  const held = byId(
+    makePage("p", { title: "Plain" }),
+    makePage("d", { title: "", drawer: true }),
+    makePage("f", { title: "Photo" }),
+    makePage("under", { parent: "p", title: "Under" }),
+  );
+  function drawers(role: Role = "edit") {
+    const calls = { newDrawer: vi.fn(), drawer: vi.fn(), move: vi.fn() };
+    mount(
+      <PageTree
+        pages={held}
+        current="under"
+        roleOn={() => role}
+        rules={{ owner: "me", orgDefault: "view" }}
+        onOpen={() => {}}
+        onNewPage={() => {}}
+        onMove={calls.move}
+        onNewDrawer={calls.newDrawer}
+        onDrawer={calls.drawer}
+        mayBeDrawer={(page) => page.id !== "f"}
+      />,
+    );
+    return calls;
+  }
+  const menu = async (name: RegExp) => {
+    fireEvent.keyDown(row(name), { key: "F10", shiftKey: true });
+    return screen.findByRole("menu");
+  };
+
+  it("makes a drawer by the button beside the heading", async () => {
+    const calls = drawers();
+    await userEvent.click(screen.getByRole("button", { name: "newDrawer" }));
+    expect(calls.newDrawer).toHaveBeenCalled();
+    expect(row(/untitledDrawer/)).toBeInTheDocument();
+  });
+
+  it("has no heading where the app makes none", () => {
+    tree();
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+
+  it("turns a top page into a drawer and back from the keyboard", async () => {
+    const calls = drawers();
+    let open = await menu(/Plain/);
+    await userEvent.click(within(open).getByText("makeDrawer"));
+    expect(calls.drawer).toHaveBeenLastCalledWith("p", true);
+    open = await menu(/untitledDrawer/);
+    await userEvent.click(within(open).getByText("makePage"));
+    expect(calls.drawer).toHaveBeenLastCalledWith("d", false);
+  });
+
+  it.each([/Under/, /Photo/])("offers %s no drawer", async (name) => {
+    drawers();
+    const open = await menu(name);
+    expect(within(open).queryByText("makeDrawer")).toBeNull();
+  });
+
+  it("says a drawer moved under a page is nested", () => {
+    const calls = drawers();
+    fireEvent.keyDown(row(/untitledDrawer/), {
+      key: "ArrowRight",
+      altKey: true,
+    });
+    expect(calls.move).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "d", parent: "p", drawerNested: true }),
+    );
+  });
+});
+
+it("takes files on a drawer's row alone", () => {
+  const onFiles = vi.fn();
+  mount(
+    <PageTree
+      pages={byId(
+        makePage("p", { title: "Plain" }),
+        makePage("d", { title: "Drawer", drawer: true }),
+      )}
+      current={null}
+      roleOn={() => "edit"}
+      rules={{ owner: "me", orgDefault: "view" }}
+      onOpen={() => {}}
+      onNewPage={() => {}}
+      onMove={() => {}}
+      onFiles={onFiles}
+    />,
+  );
+  const file = new File(["a"], "a");
+  const dataTransfer = { types: ["Files"], items: [], files: [file] };
+  fireEvent.drop(screen.getByText("Plain"), { dataTransfer });
+  expect(onFiles).not.toHaveBeenCalled();
+  fireEvent.drop(screen.getByText("Drawer"), { dataTransfer });
+  expect(onFiles).toHaveBeenCalledWith("d", [file], false);
+});
+
+it("says on a closed drawer's row that a file of it was not sent", async () => {
+  const { port } = memoryFiles();
+  const made = held();
+  port.finishUpload = async () => {
+    await made.promise;
+    throw refusal("cowork.files_full");
+  };
+  mount(
+    <PageTree
+      pages={byId(makePage("d", { title: "Drawer", drawer: true }))}
+      current={null}
+      roleOn={() => "edit"}
+      rules={{ owner: "me", orgDefault: "view" }}
+      onOpen={() => {}}
+      onNewPage={() => {}}
+      onMove={() => {}}
+    />,
+    { files: port },
+  );
+  act(() => sendToDrawer({ files: port }, "d", [new File(["abc"], "a")]));
+  expect(screen.getByRole("img", { name: "tree.sending" })).toBeVisible();
+  await act(async () => made.release());
+  expect(
+    await screen.findByRole("img", { name: "tree.notSent" }),
+  ).toBeVisible();
+});
+
+describe("trashing from a row's menu", () => {
+  const trashing = (role: Role) => {
+    const trash = vi.fn();
+    mount(
+      <PageTree
+        pages={pages}
+        current="b"
+        roleOn={() => role}
+        rules={{ owner: "me", orgDefault: "view" }}
+        onOpen={() => {}}
+        onNewPage={() => {}}
+        onMove={() => {}}
+        onTrash={trash}
+      />,
+    );
+    return trash;
+  };
+
+  it("offers the trash and hands over the row's page", async () => {
+    const trash = trashing("edit");
+    const user = userEvent.setup();
+    await user.click(
+      within(row(/Beta/)).getByRole("button", { name: /pageMenu/ }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: /toTrash/ }));
+    expect(trash).toHaveBeenCalledWith("b");
+  });
+
+  it("offers nothing to someone who only reads", () => {
+    trashing("view");
+    expect(
+      within(row(/Beta/)).queryByRole("button", { name: /pageMenu/ }),
+    ).toBeNull();
+  });
+});
+
+describe("counting what goes with a page", () => {
+  it("counts every page under it that is not in the trash", () => {
+    const deep = byId(
+      makePage("a"),
+      makePage("b", { parent: "a" }),
+      makePage("c", { parent: "b" }),
+      makePage("d", { parent: "a", trashed: true }),
+    );
+    expect(countUnder(deep, "a")).toBe(2);
+    expect(countUnder(deep, "c")).toBe(0);
   });
 });

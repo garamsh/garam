@@ -23,6 +23,17 @@ export interface Account {
      * RestUntil is when a resting account is usable again.
      */
     "restUntil"?: string | null;
+
+    /**
+     * SignIn is SignInNeeded or SignInMayBeNeeded, and absent where the person is asked for nothing
+     * (ACCT-6). Since 0.28.0.
+     */
+    "signIn"?: string;
+
+    /**
+     * WaitingBots are the Bots that wait for that sign-in, sorted (ACCT-6). Since 0.28.0.
+     */
+    "waitingBots"?: string[] | null;
 }
 
 /**
@@ -55,6 +66,32 @@ export interface FinishedTask {
     "finishedAt": string;
     "outcome": string;
     "links"?: Link[] | null;
+}
+
+/**
+ * LeftRecords is a folder that an engine's records of runs before the login folders stayed in (ACCT-8).
+ * Since 0.28.0.
+ */
+export interface LeftRecords {
+    "folder": string;
+
+    /**
+     * Account is the account whose folder it was, absent for the person's own.
+     */
+    "account"?: string;
+
+    /**
+     * Unknown counts the records of no one Bot, and Unread what could not be read.
+     */
+    "unknown"?: number;
+    "unread"?: number;
+
+    /**
+     * LeftBehind, EngineNotes and NotCopied say what else stayed there.
+     */
+    "leftBehind"?: boolean;
+    "engineNotes"?: boolean;
+    "notCopied"?: string[] | null;
 }
 
 /**

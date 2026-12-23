@@ -213,6 +213,37 @@ type Account struct {
 	State string `json:"state"`
 	// RestUntil is when a resting account is usable again.
 	RestUntil *time.Time `json:"restUntil,omitempty"`
+	// SignIn is SignInNeeded or SignInMayBeNeeded, and absent where the person is asked for nothing
+	// (ACCT-6). Since 0.28.0.
+	SignIn string `json:"signIn,omitempty"`
+	// WaitingBots are the Bots that wait for that sign-in, sorted (ACCT-6). Since 0.28.0.
+	WaitingBots []string `json:"waitingBots,omitempty"`
+}
+
+// LoginChange is a change of an account's login that the daemon saw (ACCT-7). Since 0.28.0.
+type LoginChange struct {
+	Account string    `json:"account"`
+	Change  string    `json:"change"`
+	At      time.Time `json:"at"`
+	// Since is when the login was last seen as it was, absent where it was not.
+	Since *time.Time `json:"since,omitempty"`
+	// Bots ran on the login between Since and At, each of which could have made the change.
+	Bots []string `json:"bots,omitempty"`
+}
+
+// LeftRecords is a folder that an engine's records of runs before the login folders stayed in (ACCT-8).
+// Since 0.28.0.
+type LeftRecords struct {
+	Folder string `json:"folder"`
+	// Account is the account whose folder it was, absent for the person's own.
+	Account string `json:"account,omitempty"`
+	// Unknown counts the records of no one Bot, and Unread what could not be read.
+	Unknown int `json:"unknown,omitempty"`
+	Unread  int `json:"unread,omitempty"`
+	// LeftBehind, EngineNotes and NotCopied say what else stayed there.
+	LeftBehind  bool     `json:"leftBehind,omitempty"`
+	EngineNotes bool     `json:"engineNotes,omitempty"`
+	NotCopied   []string `json:"notCopied,omitempty"`
 }
 
 // AccountOrder is the body that sets the place's order of an engine's accounts (ACCT-2). Since 0.10.0.
@@ -336,6 +367,9 @@ type Message struct {
 	// StartedAt is when the Bot's host first began the message's task (MSG-11). Since 0.13.0.
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 	DoneAt    *time.Time `json:"doneAt,omitempty"`
+	// Reason is why the message waits, or why its task failed, where its engine's login is why (MSG-12).
+	// Since 0.28.0.
+	Reason string `json:"reason,omitempty"`
 }
 
 // Tool is one MCP tool a Bot's controller-mode entry offers (TOOLS-1).

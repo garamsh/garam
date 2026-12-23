@@ -274,6 +274,27 @@ func TestNew_StartsAgainTheWorkspacesThatWereRunning(t *testing.T) {
 	waitPhase(t, second, "stopped", v1alpha1.PhaseStopped)
 }
 
+// TestNew_StartsNoUnsandboxedWorkspaceByItself holds that a restart in developer mode leaves a
+// workspace of before stopped until its caller, which knows whether the Bot requires a sandbox, asks.
+func TestNew_StartsNoUnsandboxedWorkspaceByItself(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	first := newTestProvider(t, cfg)
+	running(t, first, "kept", v1alpha1.Spec{})
+	_ = first.Close()
+
+	cfg.Unsandboxed = true
+	second := newTestProvider(t, cfg)
+	ws, err := second.Get(t.Context(), "kept")
+	if err != nil || ws.Status.Phase != v1alpha1.PhaseStopped {
+		t.Fatalf("after the restart in developer mode: %+v, %v, want it stopped", ws.Status, err)
+	}
+	if _, err := second.Start(t.Context(), "kept"); err != nil {
+		t.Fatal(err)
+	}
+	waitPhase(t, second, "kept", v1alpha1.PhaseRunning)
+}
+
 // TestUnsandboxed_RunsOnTheHostAsItIs holds developer mode: the workspace sees the host's files, its
 // own folder is still at DataPath, it reaches any destination through its proxy, and it takes no
 // egress rule, which it does not enforce.
@@ -481,8 +502,8 @@ func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 	}
 	cfg.EgressGateway = gateway
 	p := newTestProvider(t, cfg)
-	running(t, p, "alpha", v1alpha1.Spec{Labels: map[string]string{labelBotName: "alpha"}})
-	running(t, p, "beta", v1alpha1.Spec{Labels: map[string]string{labelBotName: "beta"}})
+	running(t, p, "alpha", v1alpha1.Spec{Labels: map[string]string{LabelBotName: "alpha"}})
+	running(t, p, "beta", v1alpha1.Spec{Labels: map[string]string{LabelBotName: "beta"}})
 
 	for name, path := range map[string]string{
 		"beta's proxy socket":   egresssocket.Proxy(gateway, "beta"),

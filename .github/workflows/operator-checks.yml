@@ -1,11 +1,14 @@
 name: operator checks
 
-# The operator's checks, under bot/operator (ADR-0218). Unlike
-# garam-bot's operator-checks.yml, which ran only on the dev -> main
-# promotion (operator ADR 0028), this is called from bot-ci.yml for a pull request that
-# touches operator/, api/ or this file, because bot/ is one domain
-# with its own checks and garam's ci.yml never selects it
-# (tooling/ci/affected.sh).
+# The operator's checks and its e2e suite, under bot/operator
+# (ADR-0218). Unlike garam-bot's operator-checks.yml, which ran only on
+# the dev -> main promotion (operator ADR 0028), this is called from
+# bot-ci.yml for a pull request that touches operator/, api/ or this
+# file, because bot/ is one domain with its own checks and garam's
+# ci.yml never selects it (tooling/ci/affected.sh). garam-bot also ran
+# the e2e suite once per promotion; here both run per pull request, as
+# the other bot checks do, in one job so the runner is set up and the Go
+# cache restored once.
 on:
   workflow_call:
 
@@ -67,3 +70,14 @@ jobs:
             git status --porcelain
             exit 1
           fi
+
+      # `make test-e2e` installs kind itself, at the version the
+      # Makefile pins, so this job holds no kind version of its own.
+      # helm/kind-action would put that version and the cluster back
+      # here, where a contributor's command cannot reach either. It runs
+      # after the tree is read, because it regenerates and reformats,
+      # and it runs when the check set failed, so that one run reports
+      # both.
+      - name: Run the e2e tests
+        if: ${{ !cancelled() }}
+        run: make test-e2e

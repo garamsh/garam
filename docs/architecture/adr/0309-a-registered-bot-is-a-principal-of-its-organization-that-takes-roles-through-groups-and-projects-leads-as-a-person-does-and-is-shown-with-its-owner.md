@@ -1,6 +1,8 @@
 # ADR 0309: A registered bot is a principal of its organization that takes roles through groups and projects, leads as a person does, and is shown with its owner
 
-> Status: accepted
+> Status: accepted;
+> a member's leaving ends their registrations and keeps the seat, by
+> [ADR-0394](./0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
 > Date: 2026-12-14
 
 Drafted for #2769, under #2460 and #2481. It completes decision 2 of

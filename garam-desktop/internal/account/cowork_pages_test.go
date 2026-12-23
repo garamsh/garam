@@ -10,21 +10,58 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-func TestOrgPages_WalksEveryLevelAndLeavesTheReservedOut(t *testing.T) {
-	api := &coworkAPI{}
-	c := api.client(t)
-
-	pages, err := c.OrgPages(t.Context(), "acme", false)
-
-	require.NoError(t, err)
+func titled(pages []document.CoworkPage) []string {
 	got := []string{}
 	for _, p := range pages {
 		got = append(got, p.Parent+"/"+p.Title)
 	}
-	assert.Equal(t, []string{"/Plans", "/Notes", "a/Q1"}, got)
+	return got
+}
+
+func TestOrgPages_ReadsTheTreeAndLeavesTheReservedAndWhatIsUnderItOut(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	list, err := c.OrgPages(t.Context(), "acme", false)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"/Plans", "/Notes", "a/Q1"}, titled(list.Pages))
+	assert.Equal(t, "edit", list.Pages[0].Role)
+	assert.Nil(t, list.Pages[0].Body, "a list asked for no bodies")
+	assert.True(t, list.Drawers)
+}
+
+func TestOrgPages_WalksEveryLevelOfAServerWithoutTheTree(t *testing.T) {
+	api := &coworkAPI{noTree: true}
+	c := api.client(t)
+
+	list, err := c.OrgPages(t.Context(), "acme", false)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"/Plans", "/Notes", "a/Q1"}, titled(list.Pages))
+	pages := list.Pages
 	assert.Equal(t, []int{1, 2, 1}, []int{pages[0].Order, pages[1].Order, pages[2].Order})
-	assert.Equal(t, "edit", pages[0].Role)
-	assert.Nil(t, pages[0].Body, "a list asked for no bodies")
+	assert.False(t, list.Drawers, "a server that says nothing is not known to keep drawers")
+}
+
+func TestOrgPageChildren_ReadsThoseOfOnePageAlone(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	pages, err := c.OrgPageChildren(t.Context(), "acme", "a")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a/Q1"}, titled(pages))
+}
+
+func TestOrgPageChildren_ReadsTheTopWithoutAParent(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	pages, err := c.OrgPageChildren(t.Context(), "acme", "")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"/Plans", "/Notes"}, titled(pages))
 }
 
 func TestOrgChangePage_NamesTheVersionItWritesOver(t *testing.T) {

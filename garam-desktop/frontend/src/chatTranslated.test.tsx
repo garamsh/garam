@@ -3,7 +3,9 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { ChatList } from "./ChatList";
 import { NewChat } from "./NewChat";
-import { LanguageProvider } from "./i18n";
+import { LanguageProvider, translate } from "./i18n";
+import { message } from "./message";
+import { answeredInTime, TASK_WAIT } from "./tasks";
 import { PauseDialog } from "./PauseDialog";
 import { RestartDialog } from "./RestartDialog";
 import { Transcript } from "./Transcript";
@@ -38,6 +40,7 @@ test("the chat list is in Korean", () => {
       unread={new Map([["b", 3]])}
       choose={vi.fn()}
       reading={false}
+      rows={new Map()}
     />,
   );
 
@@ -113,4 +116,17 @@ test("a request for a grant is in Korean", () => {
   ).toBeTruthy();
   expect(screen.getByRole("button", { name: "허용" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "거부" })).toBeTruthy();
+});
+
+test("a call the core never answers is said in Korean", async () => {
+  vi.useFakeTimers();
+  const said = answeredInTime(new Promise<never>(() => {})).catch(
+    (error: unknown) =>
+      message(error, (word, values) => translate("ko", word, values)),
+  );
+
+  await vi.advanceTimersByTimeAsync(TASK_WAIT);
+
+  expect(await said).toBe("제때 답이 없습니다");
+  vi.useRealTimers();
 });

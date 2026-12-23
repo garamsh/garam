@@ -8,8 +8,8 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
-// labelBotName is the label that names the Bot a workspace is of.
-const labelBotName = "bot.garam.sh/bot-name"
+// LabelBotName is the label that names the Bot a workspace is of.
+const LabelBotName = "bot.garam.sh/bot-name"
 
 // LabelAccount is the label of a claude-code workspace's spec that names the Claude account the
 // daemon chose for it: a folder of Config.ClaudeAccounts, or DefaultAccount for Config.LoginDir (bot
@@ -26,6 +26,16 @@ func (p *Provider) SwitchAccount(ctx context.Context, bot, id string) (int, erro
 	return p.switchClaude(ctx, bot, id)
 }
 
+// loginStops tells the caller that the workspace, where it runs, is stopped over its login.
+func (p *Provider) loginStops(name v1alpha1.Name, bot string) {
+	p.mu.Lock()
+	runs := p.live[name] != nil
+	p.mu.Unlock()
+	if runs && bot != "" && p.cfg.LoginStops != nil {
+		p.cfg.LoginStops(bot)
+	}
+}
+
 // claudeSwitchGrace is how long a Claude workspace gets to end its work before its sandbox is killed
 // when the daemon moves it to another account's folder.
 const claudeSwitchGrace = 10 * time.Second
@@ -39,7 +49,11 @@ func (p *Provider) switchClaude(ctx context.Context, bot, id string) (int, error
 	if !p.claudeFolders() {
 		return 0, nil
 	}
-	if _, err := p.claudeAccountFolder(id); err != nil {
+	folder := p.claudeAccountFolder
+	if p.cfg.Logins != "" {
+		folder = func(id string) (string, error) { return p.accountFolder(ClaudeHarness, id) }
+	}
+	if _, err := folder(id); err != nil {
 		return 0, err
 	}
 	p.mu.Lock()
@@ -76,10 +90,15 @@ func (p *Provider) moveClaude(ctx context.Context, name v1alpha1.Name, bot, id s
 		return false, err
 	}
 	have := rec.Spec.Labels[LabelAccount]
+	if have == "" && p.cfg.Logins != "" {
+		// It runs on no login, and is given none here.
+		p.mu.Unlock()
+		return false, nil
+	}
 	if have == "" {
 		have = DefaultAccount
 	}
-	if p.engine(rec.Spec) != nil || rec.Spec.Labels[labelBotName] != bot || have == id {
+	if p.engine(rec.Spec) != nil || rec.Spec.Labels[LabelBotName] != bot || have == id {
 		p.mu.Unlock()
 		return false, nil
 	}
@@ -94,6 +113,7 @@ func (p *Provider) moveClaude(ctx context.Context, name v1alpha1.Name, bot, id s
 	if err != nil {
 		return false, err
 	}
+	p.loginStops(name, bot)
 	if _, err := p.Stop(ctx, name, claudeSwitchGrace); err != nil {
 		return false, err
 	}

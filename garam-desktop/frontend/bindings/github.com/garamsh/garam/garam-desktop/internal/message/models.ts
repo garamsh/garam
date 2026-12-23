@@ -127,6 +127,13 @@ export interface Entry {
      * wakes nobody.
      */
     "task": TaskState;
+
+    /**
+     * Reason is why the task waits or failed, in the word of the bot's
+     * daemon, ReasonSignInNeeded or ReasonSignInLost among them. A
+     * reader takes one it does not know for none.
+     */
+    "reason"?: string;
 }
 
 /**

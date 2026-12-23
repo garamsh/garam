@@ -31,6 +31,8 @@ const own = (name: string, over: Partial<Bot> = {}) =>
     origin: "file",
     revision: "",
     role: "",
+    harness: "claude-code",
+    model: "",
     stopped: false,
     stopping: false,
     available: {
@@ -116,21 +118,30 @@ const open = async (name: string) => {
   });
 };
 
-test("lists this PC's bots, the requests and the cluster's bots of this organization alone in one list, each with where it runs", async () => {
+test("lists this PC's bots, the requests and the cluster's bots of this organization alone in one list, each with its AI and where it runs", async () => {
   const core = stubCore({
     registrations: async () => [
       registrationOf({ id: "b", name: "Scribe" }),
       registrationOf({ id: "c", name: "Other", organization: "o2" }),
     ],
-    chatBots: async () => [placed("c", "Cleo")],
+    chatBots: async () => [
+      {
+        ...placed("c", "Cleo"),
+        ai: { engine: "codex", company: "OpenAI", model: "gpt-9" },
+      },
+    ],
     chatBotAvailability: ready,
   });
   show(core, { bots: [own("painter")] });
 
   await screen.findByRole("row", { name: /Cleo/ });
-  expect(row(/painter/).textContent).toBe("painterReadyThis PC");
-  expect(row(/Scribe/).textContent).toBe("ScribeWaitingThis PC");
-  expect(row(/Cleo/).textContent).toBe("CleoWorkingOrg cluster");
+  expect(row(/painter/).textContent).toBe(
+    "painterReadyAnthropic · Claude Code’s ownPersonal PC",
+  );
+  expect(row(/Scribe/).textContent).toBe("ScribeWaitingNot knownPersonal PC");
+  expect(row(/Cleo/).textContent).toBe(
+    "CleoWorkingOpenAI · gpt-9Organization cluster",
+  );
   expect(screen.queryByText("Other")).toBeNull();
   // No chat is held here.
   expect(screen.queryByRole("textbox")).toBeNull();
@@ -350,9 +361,15 @@ test("says the state of each bot on a cluster in the console's words", async () 
   show(core);
 
   await screen.findByRole("row", { name: /Cleo/ });
-  expect(row(/Cleo/).textContent).toBe("CleoWorkingOrg cluster");
-  expect(row(/Eli/).textContent).toBe("EliPlace offlineOrg cluster");
-  expect(row(/Dot/).textContent).toBe("DotNot checkedOrg cluster");
+  expect(row(/Cleo/).textContent).toBe(
+    "CleoWorkingNot knownOrganization cluster",
+  );
+  expect(row(/Eli/).textContent).toBe(
+    "EliPlace offlineNot knownOrganization cluster",
+  );
+  expect(row(/Dot/).textContent).toBe(
+    "DotNot checkedNot knownOrganization cluster",
+  );
   expect(screen.queryByText("No bots yet.")).toBeNull();
 });
 
@@ -365,7 +382,9 @@ test("a bot on a cluster opens in its profile, whose Chat goes to Chat", async (
   show(core, { chat });
 
   const profile = await open("Eli");
-  expect(within(profile).getByTitle("lab-1").textContent).toBe("Org cluster");
+  expect(within(profile).getByTitle("lab-1").textContent).toBe(
+    "Organization cluster",
+  );
   expect(screen.queryByRole("textbox")).toBeNull();
   fireEvent.click(within(profile).getByRole("button", { name: "Chat" }));
 
@@ -499,4 +518,61 @@ test("says each state of a bot on a cluster in the word the console shows it wit
   for (const [state, { label }] of Object.entries(BOT_STATUS)) {
     expect(orgEn[`orgBots.state.${state}` as keyof typeof orgEn]).toBe(label);
   }
+});
+
+test("a registered bot that is not on this PC says the AI garam answered, and when it was told", async () => {
+  const core = stubCore({
+    registrations: async () => [
+      registrationOf({
+        id: "b",
+        name: "Scribe",
+        bot: "scribe",
+        state: RegistrationState.StateActive,
+        ai: { engine: "codex", company: "OpenAI", model: "gpt-9" },
+        aiToldAt: "2026-12-23T09:00:00Z",
+      }),
+    ],
+  });
+  show(core, { bots: [] });
+
+  await screen.findByRole("row", { name: /Scribe/ });
+  expect(row(/Scribe/).textContent).toContain("OpenAI · gpt-9");
+  const profile = await open("Scribe");
+  expect(await within(profile).findByText("OpenAI · gpt-9")).toBeDefined();
+  expect(
+    within(profile).getByText(/^As the PC reports · told .*2026/),
+  ).toBeDefined();
+  expect(within(profile).queryByText("On this PC")).toBeNull();
+  // Control: the profile of one this PC holds says where it runs.
+  cleanup();
+  show(core, { bots: [own("scribe")] });
+  expect(
+    await within(await open("scribe")).findByText("On this PC"),
+  ).toBeDefined();
+});
+
+test("chooses the bot another screen asked for, once, and says it did", async () => {
+  const onOpened = vi.fn();
+  const core = stubCore({
+    chatBots: async () => [placed("d1", "indexer")],
+    chatBotAvailability: ready,
+  });
+  render(
+    <OrgBots
+      core={core}
+      org={org}
+      offering={false}
+      setOffering={() => {}}
+      botsChanged={() => {}}
+      paused={() => {}}
+      chat={() => {}}
+      opened={{ id: "grn:o1/iam/bot/d1" }}
+      onOpened={onOpened}
+    />,
+  );
+
+  expect(
+    await screen.findByRole("complementary", { name: "Profile of indexer" }),
+  ).toBeDefined();
+  expect(onOpened).toHaveBeenCalledTimes(1);
 });

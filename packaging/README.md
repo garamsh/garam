@@ -26,11 +26,11 @@ connector's `garam-connector`, which no release builds any more
   and Fedora containers that run no systemd, and checks that the bundle
   replaces them and writes its files.
 - None of these is part of `make ci`: `.github/workflows/ci.yml`'s
-  `bundle-package` job runs them on every push to `dev`, on every
+  `packages` job runs them, through `make packages-check`, on every
   promotion and on a pull request that changes more than documents and
-  tests (ADR-0392). A pull request
-  uploads nothing; a release tag
-  uploads the three to the release storage (ADR-0231).
+  tests, and `dev-packages.yml` on every push to `dev` (ADR-0392). A
+  pull request uploads nothing; a release tag uploads the three to the
+  release storage (ADR-0231).
 
 ## Install
 
@@ -53,7 +53,8 @@ package cannot say this itself; the download page and this file are
 where it is said.
 
 A PC registered to one of the repositories the release publishes
-(ADR-0376) takes new releases with its system update. Each command
+(ADR-0376) takes new releases with its system update, and no
+pre-release above the highest release (ADR-0399). Each command
 registers and installs:
 
 - Debian and Ubuntu:
@@ -122,6 +123,16 @@ It carries the daemon's files as `garam-bot-daemon` does: the
 `claude-code` adapter, which every Bot of the class `standard` starts
 in the host sandbox (ADR-0220), and both WorkspaceClasses, `standard`
 and `container`. It recommends bubblewrap, which that sandbox needs.
+
+It also recommends Noto's CJK fonts (`fonts-noto-cjk`,
+`google-noto-sans-cjk-fonts`, and `noto-fonts-cjk` as an Arch
+optdepend). The app carries no CJK font, so a PDF that embeds none of
+its Chinese, Japanese or Korean letters is drawn with the computer's.
+
+It recommends, too, the GStreamer plugins the app's web view plays a
+video with: `gstreamer1.0-plugins-good` and `gstreamer1.0-libav`,
+`gstreamer1-plugins-good` and `gstreamer1-plugin-libav`, and
+`gst-plugins-good` and `gst-libav` as Arch optdepends.
 
 An upgrade from a release that ran the daemon as the system account
 `garam-bot` leaves that account and its state in

@@ -91,13 +91,14 @@ export function InboxDoneLabel({
 }
 
 // An organization's initial and name. It gives way before what stands
-// beside it, keeping its initial and a few letters.
-export function OrgBadge({ name }: { name: string }) {
+// beside it, keeping its initial and a few letters. `tint` is the
+// organization's own (`orgColor`), where its ID is known.
+export function OrgBadge({ name, tint }: { name: string; tint?: string }) {
   return (
     <span className="flex min-w-16 shrink-999 items-center gap-1.25 text-muted-foreground">
       <span
         aria-hidden
-        className="flex size-3.5 shrink-0 items-center justify-center rounded-sm bg-foreground/13 text-badge font-semibold text-foreground/90 uppercase"
+        className={`flex size-3.5 shrink-0 items-center justify-center rounded-sm text-badge font-semibold uppercase ${tint ?? "bg-foreground/13 text-foreground/90"}`}
       >
         {[...name][0]}
       </span>

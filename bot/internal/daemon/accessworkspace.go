@@ -40,6 +40,9 @@ type target struct {
 	provider *WorkspaceProvider
 }
 
+// noSandbox is why a Bot that requires a sandbox does not run at a place in developer mode.
+const noSandbox = "the bot runs in a sandbox alone, and this PC is in developer mode, which runs its workspace with none"
+
 func unsupported(reason string) error {
 	return refuse(http.StatusUnprocessableEntity, access.CodeUnsupported, reason)
 }
@@ -61,6 +64,9 @@ func (s *accessServer) targetOf(c caller) (target, error) {
 	provider, ok := s.providers[class.Provider]
 	if !ok {
 		return target{}, unsupported(fmt.Sprintf("the daemon runs no %q provider", class.Provider))
+	}
+	if provider.Unsandboxed && c.bot.SandboxRequired {
+		return target{}, waiting(noSandbox)
 	}
 	return target{
 		name:  workspaceName(c.place.Place().ID, c.name, c.bot.UID, c.attachment, provider.Isolated != nil && !c.bot.Egress),
@@ -123,16 +129,17 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 		if c.bot.Harness != "claude-code" {
 			spec.Labels[labelHarness] = c.bot.Harness
 		}
-		// The engine account the workspace's login is seeded from (bot ADR 0070). A Bot whose accounts
-		// all rest or were refused has no workspace until one resumes.
-		account, err := c.place.EngineAccount(c.name)
-		switch {
-		case errors.Is(err, ErrAuthExhausted):
-			return waiting(account.Message)
-		case err != nil:
+		account, err := s.loginAccount(c, t)
+		if err != nil {
 			return err
-		case account.ID != "":
-			spec.Labels[hostworkspace.LabelAccount] = account.ID
+		}
+		if account != "" {
+			spec.Labels[hostworkspace.LabelAccount] = account
+		}
+		if t.provider.Logins != nil {
+			if why := t.provider.Logins.Ready(t.name, c.name, c.bot.Harness, account); why != "" {
+				return waiting(why)
+			}
 		}
 	}
 	if s.tools != nil && caps.Sockets {
@@ -181,6 +188,7 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 			if err = provider.Delete(ctx, t.name); err != nil {
 				return providerError(err)
 			}
+			t.provider.forget(t.name)
 			if len(spec.SocketDirs) > 0 && !slices.Equal(held.Spec.SocketDirs, spec.SocketDirs) {
 				s.log.Warn("a workspace made without the tool socket directory is made again, and its data is deleted",
 					"bot", c.name, "workspace", t.name, "provider", t.provider.Name)
@@ -215,6 +223,42 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 		return providerError(err)
 	}
 	return s.writeWorkspace(w, c, t, ws)
+}
+
+// loginAccount is the engine account the Bot's workspace runs on (bot ADR 0070), empty for none. A Bot
+// whose accounts all rest or were refused waits, and has no workspace until one resumes. Where the
+// workspaces run on login folders a Bot on a model key has none, and one of an engine that keeps its
+// login among its conversations has the person's own (bot ADR 0109).
+func (s *accessServer) loginAccount(c caller, t target) (string, error) {
+	if t.provider.Logins != nil {
+		_, key, err := gatewayModel(c, t)
+		if err != nil {
+			var wait keyWait
+			if errors.As(err, &wait) {
+				return "", waiting(wait.Error())
+			}
+			s.log.Warn("a Bot's model keys could not be read", "bot", c.name, "error", err)
+			return "", waiting("the bot's model keys cannot be read")
+		}
+		if key {
+			c.place.LeaveEngineAccount(c.name)
+			return "", nil
+		}
+		if c.bot.APIKey {
+			// It declares a key, so it is given no login in its place.
+			c.place.LeaveEngineAccount(c.name)
+			return "", waiting("the place holds no model key for the bot, which declares that it runs on one")
+		}
+		if t.provider.Logins.OwnLogin(c.bot.Harness) {
+			return hostworkspace.DefaultAccount, nil
+		}
+	}
+	account, err := c.place.EngineAccount(c.name)
+	if errors.Is(err, ErrAuthExhausted) {
+		return "", waiting(account.Message)
+	}
+
+	return account.ID, err
 }
 
 // remakeHeld judges the workspace the provider holds against the spec the Bot now declares and

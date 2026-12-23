@@ -9,6 +9,7 @@ import * as BotStatusService from "./botstatusservice.js";
 import * as ClosingService from "./closingservice.js";
 import * as ConnectorService from "./connectorservice.js";
 import * as CoworkCommentService from "./coworkcommentservice.js";
+import * as CoworkFileService from "./coworkfileservice.js";
 import * as CoworkPageService from "./coworkpageservice.js";
 import * as CoworkRoomService from "./coworkroomservice.js";
 import * as CoworkService from "./coworkservice.js";
@@ -38,6 +39,7 @@ import * as ScreenService from "./screenservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as ShopService from "./shopservice.js";
+import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
 export {
     AccountService,
@@ -48,6 +50,7 @@ export {
     ClosingService,
     ConnectorService,
     CoworkCommentService,
+    CoworkFileService,
     CoworkPageService,
     CoworkRoomService,
     CoworkService,
@@ -77,6 +80,7 @@ export {
     SecretService,
     SettingsService,
     ShopService,
+    TeamService,
     UpdateService
 };
 
@@ -113,6 +117,7 @@ export type {
     MemoryView,
     MixedOrganizations,
     Offer,
+    OrgInbox,
     OrgKeys,
     OrganizationDecisions,
     PersonalBotSwitch,

@@ -1,348 +1,745 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@garam/design/ui/alert-dialog";
+import { Badge } from "@garam/design/ui/badge";
 import { Button } from "@garam/design/ui/button";
-import { Input } from "@garam/design/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@garam/design/ui/dropdown-menu";
+import { EllipsisIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
 import { useCallback, useContext, useEffect, useState } from "react";
 
-import { AccountSignIn, NEW_ACCOUNT } from "./AccountSignIn";
+import { ClaudeInstall } from "./ClaudeInstall";
 import { ClaudeLogin } from "./ClaudeLogin";
+import { EngineLogo } from "./EngineLogo";
 import { useFormat, useT } from "./i18n";
 import { codeOf, message } from "./message";
-import type { AccountsAnswer, Core, EngineAccount } from "./place";
+import type { Word } from "./messages.en";
+import type { Core } from "./place";
 import { PlaceStateContext } from "./PlaceState";
+import {
+  ACCOUNTS_EVERY,
+  ENGINES,
+  needsSignIn,
+  NEW_ACCOUNT,
+  type ShownAccount,
+  type UsageLimit,
+  useAccounts,
+} from "./signIns";
+import { SIGN_IN, SignInButton, SignInStep } from "./SignIns";
 
-// The engines the panel shows: Claude Code, whose further accounts are
-// folders the person signs in to (ADR 0077), and Codex and opencode,
-// which run on the PC's one login of their own (ADR 0099).
-const HARNESSES = ["claude-code", "codex", "opencode"];
-
-// The engine whose accounts the app signs in itself, over the daemon's
-// session; the others are signed in with the engine's own command.
-const SIGNED_IN_HERE = "claude-code";
-
-// The codes of a daemon this account cannot use at all, which the
-// Claude login above the engines already says once.
+// The codes of a daemon this account cannot use at all.
 const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
 
-// The AI accounts of Settings: this PC's Claude login and, under it,
-// the engines' accounts, read again when the login is.
-export function AiSettings({ core }: { core: Core }) {
-  const [checks, setChecks] = useState(0);
-  return (
-    <>
-      <ClaudeLogin
-        core={core}
-        waiting={false}
-        always
-        checked={() => setChecks((n) => n + 1)}
-      />
-      <AiAccounts key={checks} core={core} />
-    </>
-  );
+// The engine the app adds further accounts of (ACCT-5), and the ones it
+// can sign in; the others take the engine's own command.
+const ADDS = "claude-code";
+const SIGNS_IN = ["claude-code", "codex"];
+
+const WINDOWS: Record<UsageLimit["window"], Word> = {
+  fiveHour: "aiAccounts.fiveHour",
+  week: "aiAccounts.week",
+};
+
+interface LoginRead {
+  forbidden: boolean;
+  notInstalled: boolean;
 }
 
-// The accounts of every engine the place keeps accounts for, in the
-// place's order, which the person changes here: the order a Bot moves
-// along when an account reaches its limit or is refused. No account
-// carries a credential, so the page holds none.
+// The AI accounts of Settings: a card for each engine this PC keeps
+// accounts of, and a row for each account. No account carries a
+// credential, so the page holds none.
 export function AiAccounts({ core }: { core: Core }) {
-  const [names, setNames] = useState<Record<string, string>>({});
+  const t = useT();
+  const place = useContext(PlaceStateContext);
+  const { engines, refresh } = useAccounts();
+  const [login, setLogin] = useState<LoginRead>();
+  // Read once, so the switch and every card's order say the same.
+  const { auto, setAuto } = useAuto(core);
   const [commands, setCommands] = useState<Record<string, string>>({});
-  useEffect(() => {
-    void core.engines().then((engines) => {
-      setNames(Object.fromEntries(engines.map((e) => [e.id, e.name])));
-      setCommands(
-        Object.fromEntries(engines.map((e) => [e.id, e.signIn.command])),
-      );
-    });
+
+  const readLogin = useCallback(() => {
+    void core.login().then(
+      (answer) =>
+        setLogin({
+          forbidden: answer.state === "forbidden",
+          notInstalled: answer.login?.state === "notInstalled",
+        }),
+      (error: unknown) => console.error(error),
+    );
   }, [core]);
+  useEffect(() => {
+    readLogin();
+    refresh();
+  }, [readLogin, refresh, place]);
+  useEffect(() => {
+    void core
+      .engines()
+      .then(
+        (all) =>
+          setCommands(
+            Object.fromEntries(all.map((e) => [e.id, e.signIn.command])),
+          ),
+        console.error,
+      );
+  }, [core]);
+
+  if (login?.forbidden) {
+    return <p className="text-sm">{t("aiAccounts.forbidden")}</p>;
+  }
+  const read = ENGINES.flatMap((engine) => {
+    const answer = engines[engine.harness]?.answer;
+    return answer?.state === "read"
+      ? [{ ...engine, accounts: (answer.accounts ?? []) as ShownAccount[] }]
+      : [];
+  });
+  const state = (harness: string) => engines[harness]?.answer?.state;
+  // An engine whose first read failed keeps its card.
+  const unread = ENGINES.filter(
+    ({ harness }) =>
+      !engines[harness]?.answer && engines[harness]?.failure !== undefined,
+  );
+  // Where the daemon keeps no Claude accounts, the PC's one Claude
+  // login is signed in as before.
+  const alone = state(ADDS) === "daemonOlder" || state(ADDS) === "none";
+  // Where no engine was read at all, one line says it for all of them.
+  const failure = ENGINES.map((e) => engines[e.harness]?.failure).find(Boolean);
+  if (read.length === 0 && failure) {
+    return (
+      <div role="alert" className="flex items-center gap-3">
+        <p className="text-sm">
+          {PLACE_REFUSED.includes(codeOf(failure)?.code ?? "")
+            ? message(failure, t)
+            : t("aiAccounts.loadFailed")}
+        </p>
+        <Button variant="outline" size="sm" onClick={refresh}>
+          {t("aiAccounts.retry")}
+        </Button>
+      </div>
+    );
+  }
   return (
-    <div className="flex flex-col gap-6">
-      {HARNESSES.map((harness) => (
-        <Engine
-          key={harness}
-          core={core}
-          harness={harness}
-          name={names[harness] ?? harness}
-          command={commands[harness] ?? ""}
-        />
-      ))}
+    <div className="flex flex-col gap-4">
+      {core.accountSwitching &&
+        read.some((engine) => engine.accounts.length > 1) && (
+          <AutoSwitch
+            auto={auto}
+            setAuto={setAuto}
+            codexSeveral={read.some(
+              (e) => e.harness === "codex" && e.accounts.length > 1,
+            )}
+          />
+        )}
+      {alone && (
+        <ClaudeLogin core={core} waiting={false} always checked={readLogin} />
+      )}
+      {ENGINES.map((engine) => {
+        const shown = read.find((one) => one.harness === engine.harness);
+        if (shown) {
+          return (
+            <Engine
+              key={engine.harness}
+              core={core}
+              auto={auto}
+              {...shown}
+              command={commands[engine.harness] ?? ""}
+              notInstalled={engine.harness === ADDS && !!login?.notInstalled}
+              onCheck={readLogin}
+            />
+          );
+        }
+        return unread.includes(engine) ? (
+          <Unread key={engine.harness} {...engine} retry={refresh} />
+        ) : null;
+      })}
+      <Records core={core} />
     </div>
   );
 }
 
-function Engine({
-  core,
+// The card of an engine whose accounts could not be read.
+function Unread({
   harness,
   name,
-  command,
+  retry,
 }: {
-  core: Core;
   harness: string;
   name: string;
-  // What the owner runs to sign the engine in, where the app does not.
-  command: string;
+  retry: () => void;
 }) {
   const t = useT();
-  const place = useContext(PlaceStateContext);
-  const [answer, setAnswer] = useState<AccountsAnswer>();
-  const [failure, setFailure] = useState<string>();
-  // The daemon could not be used at all on the last call.
-  const [refused, setRefused] = useState(false);
-
-  // Whether a change is on its way: a second one waits for it, so each
-  // order is built from the list the daemon last answered.
-  const [busy, setBusy] = useState(false);
-  // The account the open sign-in is for: "new" or an account's id.
-  const [signing, setSigning] = useState<string>();
-  // Whether the PC has no Claude Code to sign in with, which the Claude
-  // login above the engines says.
-  const [notInstalled, setNotInstalled] = useState(false);
-  useEffect(() => {
-    if (harness !== SIGNED_IN_HERE) return;
-    void core.login().then(
-      (next) => setNotInstalled(next.login?.state === "notInstalled"),
-      () => setNotInstalled(false),
-    );
-  }, [core, harness, place]);
-
-  // Runs a call and answers why the daemon refused it, if it did.
-  const run = useCallback(
-    (call: () => Promise<AccountsAnswer>): Promise<string | undefined> => {
-      setBusy(true);
-      return call()
-        .then(
-          (next) => {
-            setAnswer(next);
-            setFailure(undefined);
-            setRefused(false);
-            return undefined;
-          },
-          (error: unknown) => {
-            setFailure(message(error, t));
-            setRefused(PLACE_REFUSED.includes(codeOf(error)?.code ?? ""));
-            return message(error, t);
-          },
-        )
-        .finally(() => setBusy(false));
-    },
-    [t],
-  );
-  useEffect(() => {
-    void run(() => core.listAccounts(harness));
-  }, [core, harness, run, place]);
-
-  const signedIn = useCallback(
-    () => void run(() => core.listAccounts(harness)),
-    [core, harness, run],
-  );
-
-  const accounts = answer?.state === "read" ? (answer.accounts ?? []) : [];
-  // A place that keeps none for the engine, or a daemon too old, shows
-  // nothing for it.
-  if (answer && answer.state !== "read") return null;
-  if ((!answer && !failure) || refused || notInstalled) return null;
-
-  const move = (from: number, by: number) => {
-    const ids = accounts.map((a) => a.id);
-    ids.splice(from + by, 0, ...ids.splice(from, 1));
-    void run(() => core.orderAccounts(harness, ids));
-  };
   return (
-    <section aria-label={name} className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">{name}</h2>
-      {accounts.length > 1 && (
-        <p className="text-xs text-muted-foreground">{t("aiAccounts.order")}</p>
-      )}
-      {failure && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
-      <ul className="flex flex-col gap-2">
-        {accounts.map((account, i) => (
-          <Row
-            key={account.id}
-            account={account}
-            busy={busy}
-            first={i === 0}
-            last={i === accounts.length - 1}
-            up={() => move(i, -1)}
-            down={() => move(i, 1)}
-            rename={(label) =>
-              run(() => core.renameAccount(harness, account.id, label))
-            }
-            remove={() => run(() => core.removeAccount(harness, account.id))}
-            signIn={
-              harness === SIGNED_IN_HERE
-                ? () => setSigning(account.id)
-                : undefined
-            }
-          />
-        ))}
-      </ul>
-      {harness !== SIGNED_IN_HERE ? (
-        <p className="text-sm text-muted-foreground">
-          {t("aiAccounts.command", { command, engine: harness })}
-        </p>
-      ) : signing === undefined ? (
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start"
-          onClick={() => setSigning(NEW_ACCOUNT)}
-        >
-          {t("aiAccounts.add")}
+    <section
+      aria-label={name}
+      className="flex flex-col rounded-2xl border bg-card"
+    >
+      <div className="flex min-h-15 items-center gap-3 px-5">
+        <EngineLogo harness={harness} />
+        <h2 className="flex-1 text-base font-title">{name}</h2>
+      </div>
+      <div role="alert" className="flex items-center gap-3 px-5 pb-4">
+        <p className="text-sm text-destructive">{t("aiAccounts.loadFailed")}</p>
+        <Button variant="outline" size="sm" onClick={retry}>
+          {t("aiAccounts.retry")}
         </Button>
-      ) : (
-        <AccountSignIn
-          key={signing}
-          core={core}
-          harness={harness}
-          account={signing}
-          onSignedIn={signedIn}
-          onClose={() => setSigning(undefined)}
-        />
-      )}
+      </div>
     </section>
   );
 }
 
-function Row({
-  account,
-  busy,
-  first,
-  last,
-  up,
-  down,
-  rename,
-  remove,
-  signIn,
+// Whether the person has been asked about moving on by itself, which is
+// asked once on this PC.
+const ASKED = "garam-desktop:account-auto-switch-asked";
+
+function asked() {
+  try {
+    return localStorage.getItem(ASKED) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function AutoSwitch({
+  auto,
+  setAuto,
+  codexSeveral,
 }: {
-  account: EngineAccount;
+  // Absent until the place has answered, or where it has no switch.
+  auto?: boolean;
+  setAuto: (on: boolean) => void;
+  codexSeveral: boolean;
+}) {
+  const t = useT();
+  const [asking, setAsking] = useState(false);
+  if (auto === undefined) return null;
+  const turnOn = () => {
+    try {
+      localStorage.setItem(ASKED, "1");
+    } catch {
+      // Without storage the person is asked again.
+    }
+    setAsking(false);
+    setAuto(true);
+  };
+  return (
+    <div className="flex min-h-15 items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-2">
+      <span className="text-name font-semibold">{t("aiAccounts.auto")}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={auto}
+        aria-label={t("aiAccounts.auto")}
+        className="inline-flex h-5.5 w-9.5 shrink-0 items-center rounded-full bg-muted-foreground/30 p-0.75 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-checked:bg-primary aria-checked:justify-end"
+        onClick={() => {
+          if (auto) setAuto(false);
+          else if (asked()) setAuto(true);
+          else setAsking(true);
+        }}
+      >
+        <span className="size-4 rounded-full bg-background shadow-sm" />
+      </button>
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("aiAccounts.auto")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("aiAccounts.autoAsk")}
+              {codexSeveral && ` ${t("aiAccounts.openaiTerms")}`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("aiAccounts.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={turnOn}>
+              {t("aiAccounts.turnOn")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+// The place's own setting of moving on by itself, where it has one.
+function useAuto(core: Core) {
+  const [auto, set] = useState<boolean>();
+  const switching = core.accountSwitching;
+  useEffect(() => {
+    void switching?.auto().then(set, console.error);
+  }, [switching]);
+  const setAuto = (on: boolean) =>
+    void switching?.setAuto(on).then(() => set(on), console.error);
+  return { auto, setAuto };
+}
+
+function Engine({
+  core,
+  auto,
+  harness,
+  name,
+  accounts,
+  command,
+  notInstalled,
+  onCheck,
+}: {
+  core: Core;
+  auto?: boolean;
+  harness: string;
+  name: string;
+  accounts: ShownAccount[];
+  // What the owner runs to sign the engine in, where the app does not.
+  command: string;
+  notInstalled: boolean;
+  onCheck: () => void;
+}) {
+  const t = useT();
+  const { engines, signing, signIn, change } = useAccounts();
+  const [dragged, setDragged] = useState<number>();
+  const [removing, setRemoving] = useState<ShownAccount>();
+  const changeFailed = engines[harness]?.changeFailed;
+  // An order on its way to the daemon, which the next one waits for.
+  const [moving, setMoving] = useState(false);
+  const signsIn = SIGNS_IN.includes(harness);
+  const adds = harness === ADDS;
+  // An engine with no login at all shows the button that makes one.
+  const none = accounts.every((account) => account.state === "missing");
+
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= accounts.length || from === to) return;
+    const ids = accounts.map((a) => a.id);
+    ids.splice(to, 0, ...ids.splice(from, 1));
+    setMoving(true);
+    void change(harness, () => core.orderAccounts(harness, ids)).finally(() =>
+      setMoving(false),
+    );
+  };
+  const switching = core.accountSwitching;
+  return (
+    <section
+      aria-label={name}
+      className="flex flex-col rounded-2xl border bg-card"
+    >
+      <div className="flex min-h-15 items-center gap-3 px-5">
+        <EngineLogo harness={harness} />
+        <h2 className="flex-1 text-base font-title">{name}</h2>
+        {notInstalled ? null : none ? (
+          signsIn && (
+            <SignInButton
+              harness={harness}
+              account={accounts[0]?.id ?? NEW_ACCOUNT}
+              className={SIGN_IN}
+            />
+          )
+        ) : adds ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="-mr-1 text-muted-foreground"
+            aria-label={t("aiAccounts.add")}
+            title={t("aiAccounts.add")}
+            onClick={() => signIn(harness, NEW_ACCOUNT)}
+          >
+            <PlusIcon className="size-4.75" />
+          </Button>
+        ) : null}
+      </div>
+      {notInstalled ? (
+        <div className="px-5 pb-4">
+          <ClaudeInstall
+            openLink={core.openLink}
+            about={t("claude.notInstalled")}
+            onCheck={onCheck}
+          />
+        </div>
+      ) : none ? (
+        signsIn ? (
+          <SignInStep
+            harness={harness}
+            account={accounts[0]?.id ?? ""}
+            className="px-5 pb-4"
+          />
+        ) : (
+          <p className="px-5 pb-4 text-sm text-muted-foreground">
+            {t("aiAccounts.command", { command })}
+          </p>
+        )
+      ) : (
+        <ul className="flex flex-col">
+          {accounts.map((account, i) => (
+            <Row
+              key={account.id}
+              harness={harness}
+              account={account}
+              signsIn={signsIn}
+              command={command}
+              // Order matters only where the accounts follow one
+              // another, which they do by themselves where the place
+              // has no switch for it. The handle is the switch's.
+              order={
+                (!switching || auto) && accounts.length > 1
+                  ? {
+                      busy: moving,
+                      up: i > 0 ? () => move(i, i - 1) : undefined,
+                      down:
+                        i < accounts.length - 1
+                          ? () => move(i, i + 1)
+                          : undefined,
+                      handle: auto
+                        ? {
+                            drag: () => setDragged(i),
+                            drop: () => {
+                              if (dragged !== undefined) move(dragged, i);
+                              setDragged(undefined);
+                            },
+                            // A drag given up lands nowhere.
+                            end: () => setDragged(undefined),
+                          }
+                        : undefined,
+                    }
+                  : undefined
+              }
+              use={
+                switching?.use && accounts.length > 1 && !account.inUse
+                  ? () =>
+                      void change(harness, () =>
+                        switching.use!(harness, account.id),
+                      )
+                  : undefined
+              }
+              // The daemon removes every account but the engine's own.
+              remove={
+                account.id === "default"
+                  ? undefined
+                  : () => setRemoving(account)
+              }
+            />
+          ))}
+        </ul>
+      )}
+      {signing[harness]?.account === NEW_ACCOUNT && (
+        <div className="mx-5 flex flex-col gap-1 border-t py-3">
+          <p className="text-xs text-muted-foreground">
+            {t("aiAccounts.risk")}
+          </p>
+          <SignInStep harness={harness} account={NEW_ACCOUNT} />
+        </div>
+      )}
+      {changeFailed && (
+        <p role="alert" className="px-5 pb-4 text-sm text-destructive">
+          {t("aiAccounts.changeFailed")}
+        </p>
+      )}
+      <AlertDialog
+        open={!!removing}
+        onOpenChange={(open) => !open && setRemoving(undefined)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("aiAccounts.removeTitle", { account: removing?.label ?? "" })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("aiAccounts.removeWarning")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("aiAccounts.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                const id = removing!.id;
+                setRemoving(undefined);
+                void change(harness, () => core.removeAccount(harness, id));
+              }}
+            >
+              {t("aiAccounts.remove")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}
+
+interface Order {
   busy: boolean;
-  first: boolean;
-  last: boolean;
-  up: () => void;
-  down: () => void;
-  rename: (label: string) => Promise<string | undefined>;
-  // Set where the app signs the engine's accounts in.
-  signIn?: () => void;
-  remove: () => Promise<string | undefined>;
+  up?: () => void;
+  down?: () => void;
+  handle?: { drag: () => void; drop: () => void; end: () => void };
+}
+
+function Row({
+  harness,
+  account,
+  signsIn,
+  command,
+  order,
+  use,
+  remove,
+}: {
+  harness: string;
+  account: ShownAccount;
+  signsIn: boolean;
+  command: string;
+  order?: Order;
+  use?: () => void;
+  remove?: () => void;
 }) {
   const t = useT();
   const format = useFormat();
-  const [label, setLabel] = useState<string>();
-  const [removing, setRemoving] = useState(false);
-  // Why the daemon refused the new name.
-  const [refusal, setRefusal] = useState<string>();
-  const state =
-    account.state === "resting" && account.restUntil
-      ? t("aiAccounts.resting", {
-          time: format.time(account.restUntil, {
-            hour: "2-digit",
-            minute: "2-digit",
-            hourCycle: "h23",
-          }),
-        })
-      : account.state === "expired"
-        ? t("aiAccounts.expired")
-        : account.state === "missing"
-          ? t("aiAccounts.missing")
-          : t("aiAccounts.ready");
+  const { signIn } = useAccounts();
+  const [menu, setMenu] = useState(false);
+  const needed = needsSignIn(account);
+  const clock = (at: string) =>
+    format.time(at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const again = signsIn ? () => signIn(harness, account.id) : undefined;
+  const hasMenu = !!(again || remove || order);
   return (
-    <li className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2">
-      {label === undefined ? (
-        <span className="font-medium">{account.label}</span>
-      ) : (
-        <form
-          className="flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void rename(label).then((refused) => {
-              setRefusal(refused);
-              if (refused === undefined) setLabel(undefined);
-            });
-          }}
-        >
-          <Input
-            aria-label={t("aiAccounts.label")}
-            value={label}
-            maxLength={128}
-            onChange={(event) => setLabel(event.target.value)}
-          />
-          <Button
-            type="submit"
-            size="sm"
-            disabled={busy || label.trim() === ""}
+    <li
+      className="mr-5 ml-3.5 flex min-h-19 flex-col justify-center border-t"
+      onDragOver={order?.handle && ((event) => event.preventDefault())}
+      onDrop={order?.handle?.drop}
+      onContextMenu={(event) => {
+        // A field keeps its own menu, which pastes.
+        const field = (event.target as Element).closest("input, textarea");
+        if (!hasMenu || field) return;
+        event.preventDefault();
+        setMenu(true);
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 py-2">
+        {order?.handle && (
+          <button
+            type="button"
+            draggable
+            onDragStart={order.handle.drag}
+            onDragEnd={order.handle.end}
+            aria-label={t("aiAccounts.move", { account: account.label })}
+            className="cursor-grab rounded-sm text-muted-foreground opacity-55 outline-none focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50"
+            onKeyDown={(event) => {
+              const step =
+                event.key === "ArrowUp"
+                  ? order.up
+                  : event.key === "ArrowDown"
+                    ? order.down
+                    : undefined;
+              if (!step) return;
+              event.preventDefault();
+              step();
+            }}
           >
-            {t("aiAccounts.save")}
-          </Button>
-          {refusal && (
-            <span role="alert" className="text-sm text-destructive">
-              {refusal}
+            <GripVerticalIcon className="size-4" />
+          </button>
+        )}
+        <div className="flex min-w-40 flex-1 flex-wrap items-center gap-2.5">
+          <span className="min-w-0 truncate text-sm font-choice">
+            {account.label}
+          </span>
+          {account.kind === "apiKey" && (
+            <span className="text-xs text-muted-foreground">
+              {t("aiAccounts.apiKey")}
             </span>
           )}
-        </form>
-      )}
-      <span className="text-sm text-muted-foreground">
-        {account.kind === "apiKey"
-          ? t("aiAccounts.apiKey")
-          : t("aiAccounts.subscription")}
-        {" · "}
-        {state}
-      </span>
-      <span className="ml-auto flex gap-1">
-        <Button variant="ghost" size="sm" disabled={busy || first} onClick={up}>
-          {t("aiAccounts.up")}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={busy || last}
-          onClick={down}
-        >
-          {t("aiAccounts.down")}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setLabel(account.label)}
-        >
-          {t("aiAccounts.rename")}
-        </Button>
-        {signIn &&
-          (account.state === "expired" || account.state === "missing") && (
-            <Button variant="outline" size="sm" onClick={signIn}>
-              {account.state === "missing"
-                ? t("claude.signIn")
-                : t("aiAccounts.signInAgain")}
-            </Button>
+          {account.inUse && (
+            <Badge className="h-5.5 rounded-lg text-caption font-semibold">
+              {t("aiAccounts.inUse")}
+            </Badge>
           )}
-        {account.id !== "default" &&
-          (removing ? (
-            <>
-              <span className="text-sm">{t("aiAccounts.removeWarning")}</span>
+          {/* Where the usage is known it says when the account is back. */}
+          {!account.usage &&
+            account.state === "resting" &&
+            account.restUntil && (
+              <span className="text-xs text-destructive">
+                {t("aiAccounts.resets", { time: clock(account.restUntil) })}
+              </span>
+            )}
+        </div>
+        {account.usage && (
+          <div className="flex w-59 flex-col gap-1.75">
+            {account.usage.map((limit) => (
+              <Usage
+                key={limit.window}
+                account={account.label}
+                limit={limit}
+                clock={clock}
+              />
+            ))}
+          </div>
+        )}
+        {/* Together, so a narrow window keeps them at the row's end. */}
+        <div className="ml-auto flex items-center gap-3.5">
+          <span className="flex min-w-18 justify-end">
+            {needed && signsIn && (
+              <SignInButton
+                harness={harness}
+                account={account.id}
+                className={SIGN_IN}
+              />
+            )}
+            {use && !needed && (
               <Button
-                variant="destructive"
-                size="sm"
-                disabled={busy}
-                onClick={() => void remove()}
+                variant="outline"
+                className="h-8.5 w-18 rounded-row border-edge text-table font-semibold dark:border-edge dark:bg-transparent"
+                onClick={use}
               >
-                {t("aiAccounts.confirmRemove")}
+                {t("aiAccounts.use")}
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setRemoving(false)}
-              >
-                {t("aiAccounts.cancel")}
-              </Button>
-            </>
-          ) : (
-            <Button variant="ghost" size="sm" onClick={() => setRemoving(true)}>
-              {t("aiAccounts.remove")}
-            </Button>
-          ))}
-      </span>
+            )}
+          </span>
+          <span className="flex w-6 justify-end">
+            {hasMenu && (
+              <DropdownMenu open={menu} onOpenChange={setMenu}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="text-muted-foreground"
+                    aria-label={t("aiAccounts.more", {
+                      account: account.label,
+                    })}
+                  >
+                    <EllipsisIcon className="size-4.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-auto">
+                  {again && (
+                    <DropdownMenuItem onSelect={again}>
+                      {t("aiAccounts.signInAgain")}
+                    </DropdownMenuItem>
+                  )}
+                  {order?.up && (
+                    <DropdownMenuItem disabled={order.busy} onSelect={order.up}>
+                      {t("aiAccounts.up")}
+                    </DropdownMenuItem>
+                  )}
+                  {order?.down && (
+                    <DropdownMenuItem
+                      disabled={order.busy}
+                      onSelect={order.down}
+                    >
+                      {t("aiAccounts.down")}
+                    </DropdownMenuItem>
+                  )}
+                  {remove && (
+                    <DropdownMenuItem variant="destructive" onSelect={remove}>
+                      {t("aiAccounts.remove")}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </span>
+        </div>
+      </div>
+      {needed && !signsIn && (
+        <p className="pb-3 text-sm text-muted-foreground">
+          {t("aiAccounts.command", { command })}
+        </p>
+      )}
+      <SignInStep harness={harness} account={account.id} className="pb-3" />
     </li>
+  );
+}
+
+// One limit's bar. A share the engine did not say has none.
+function Usage({
+  account,
+  limit,
+  clock,
+}: {
+  account: string;
+  limit: UsageLimit;
+  clock: (at: string) => string;
+}) {
+  const t = useT();
+  // Read from state, as a render must not read the clock itself.
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const every = setInterval(() => setNow(Date.now()), ACCOUNTS_EVERY);
+    return () => clearInterval(every);
+  }, []);
+  // A limit past its reset says nothing of now.
+  if (limit.resetsAt && Date.parse(limit.resetsAt) <= now) return null;
+  const percent = limit.limited ? 100 : limit.percent;
+  if (percent === undefined) return null;
+  const name = t(WINDOWS[limit.window]);
+  return (
+    <div
+      className="flex items-center gap-3 text-xs leading-normal text-muted-foreground"
+      title={t("aiAccounts.asOf", { time: clock(limit.asOf) })}
+    >
+      <span className="w-10.5 shrink-0">{name}</span>
+      <div
+        role="meter"
+        aria-label={`${account} ${name}`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="h-1.25 flex-1 overflow-hidden rounded-full bg-muted"
+      >
+        <div
+          className={limit.limited ? "h-full bg-destructive" : "h-full bg-ok"}
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+      <span
+        className={`w-18.5 shrink-0 text-right whitespace-nowrap tabular-nums ${limit.limited ? "text-destructive" : "text-foreground"}`}
+      >
+        {limit.limited && limit.resetsAt
+          ? t("aiAccounts.resets", { time: clock(limit.resetsAt) })
+          : `${Math.round(percent)}%`}
+      </span>
+    </div>
+  );
+}
+
+// The records of earlier runs the daemon could not move (ACCT-8): a
+// button that opens their folders, shown only where there are some.
+function Records({ core }: { core: Core }) {
+  const t = useT();
+  const [left, setLeft] = useState<string[]>([]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    void Promise.all(
+      ENGINES.map(async ({ harness }) =>
+        (await core.leftRecords(harness))?.length ? [harness] : [],
+      ),
+    ).then((all) => setLeft(all.flat()), console.error);
+  }, [core]);
+  if (left.length === 0) return null;
+  const open = () => {
+    setFailed(false);
+    for (const harness of left) {
+      void core.openLeftRecords(harness).catch((error: unknown) => {
+        console.error(error);
+        setFailed(true);
+      });
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-x-3">
+      <Button
+        variant="link"
+        size="sm"
+        className="px-0 text-muted-foreground"
+        onClick={open}
+      >
+        {t("aiAccounts.openRecords")}
+      </Button>
+      {failed && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("aiAccounts.openRecordsFailed")}
+        </p>
+      )}
+    </div>
   );
 }

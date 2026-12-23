@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { type HubCore, OWNER } from "./hub";
+import { botChats } from "./orgChats";
+import { unreadOrg } from "./orgReads";
 import type { Core } from "./place";
 import { answeredInTime, TASK_CHANGED, type TaskCalls } from "./tasks";
 
@@ -50,11 +52,14 @@ export function useWaitingCount(
 export function useYoursCount(
   calls: TaskCalls | undefined,
   shown: string | undefined,
+  // Told whether an organization's tasks are missing from the count.
+  partial?: (missing: boolean) => void,
 ) {
-  const read = useCallback(
-    async () => (await answeredInTime(calls!.inbox())).counts.yours,
-    [calls],
-  );
+  const read = useCallback(async () => {
+    const list = await answeredInTime(calls!.inbox());
+    partial?.(list.orgsUnread || !!list.orgs?.some(unreadOrg));
+    return list.counts.yours;
+  }, [calls, partial]);
   return useMenuCount(calls && read, shown);
 }
 
@@ -77,20 +82,52 @@ export function useHeldCount(
 // Sent as an open chat is read, so the mark beside Chat is read again.
 export const CHAT_READ = "garam:chat-read";
 
-// How many chats the owner has not read, among the bots named or among
-// all of them.
+// How many chat messages the owner has not read, in the chats the list
+// of them opens: with this PC's bots and with the bots on the clusters of
+// the organizations, whose ids orgs joins with spaces. An organization
+// that does not answer adds nothing.
 export function useUnreadChats(
-  core: Pick<HubCore, "conversations">,
-  among: ReadonlySet<string> | undefined,
+  core: Pick<
+    HubCore,
+    "conversations" | "orgChats" | "participants" | "chatBots"
+  >,
   shown: string | undefined,
+  orgs: string,
 ) {
-  const read = useCallback(
-    async () =>
-      (await answeredInTime(core.conversations(OWNER)))
-        .filter((one) => !among || among.has(one.with))
-        .reduce((sum, one) => sum + one.unread, 0),
-    [core, among],
-  );
+  // The bots each organization last answered, counted by while it is
+  // asked again, so one that does not answer holds no count back.
+  const offered = useRef(new Map<string, string[]>());
+  const read = useCallback(async () => {
+    const ids = orgs ? orgs.split(" ") : [];
+    const [here, there, participants, placed] = await Promise.all([
+      answeredInTime(core.conversations(OWNER)),
+      orgs
+        ? answeredInTime(core.orgChats(ids)).catch(() => undefined)
+        : undefined,
+      answeredInTime(core.participants()),
+      Promise.all(
+        ids.map((org) => {
+          const known = offered.current.get(org);
+          const asked = answeredInTime(core.chatBots(org)).then(
+            (bots) => bots.map((one) => one.grn),
+            () => offered.current.get(org) ?? [],
+          );
+          const kept = asked.then((grns) => {
+            offered.current.set(org, grns);
+            return grns;
+          });
+          return known ?? kept;
+        }),
+      ),
+    ]);
+    const opens = new Set([
+      ...participants.filter((one) => one.kind === "bot").map((one) => one.id),
+      ...placed.flat(),
+    ]);
+    return [...here, ...botChats(there)]
+      .filter((one) => opens.has(one.with))
+      .reduce((sum, one) => sum + one.unread, 0);
+  }, [core, orgs]);
   return useMenuCount(read, shown, CHAT_READ);
 }
 

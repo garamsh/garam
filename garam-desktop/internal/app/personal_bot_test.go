@@ -13,6 +13,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/lib/errorx"
@@ -24,6 +25,11 @@ type noRegistrations struct{ registeredbot.Service }
 
 func (noRegistrations) List(context.Context) ([]registeredbot.Registration, error) { return nil, nil }
 
+// noNames is a hub that keeps no name of a bot.
+type noNames struct{}
+
+func (noNames) List(context.Context) ([]participant.Participant, error) { return nil, nil }
+
 // garamBots is garam's record of the person's personal bots.
 type garamBots struct {
 	held map[string]string
@@ -32,16 +38,12 @@ type garamBots struct {
 	serial int
 }
 
-func (g *garamBots) PersonalBotGRNs(context.Context) (map[string]string, error) {
-	if g.down != nil {
-		return nil, g.down
-	}
-	return g.held, nil
-}
-
-func (g *garamBots) DeclarePersonalBot(_ context.Context, name string) (string, error) {
+func (g *garamBots) DeclarePersonalBot(_ context.Context, name, _ string) (string, error) {
 	if g.down != nil {
 		return "", g.down
+	}
+	if held, ok := g.held[name]; ok {
+		return held, nil
 	}
 	g.serial++
 	g.held[name] = fmt.Sprintf("grn:root/iam/bot/%s-%d", name, g.serial)
@@ -54,10 +56,16 @@ func (g *garamBots) PersonalBots(context.Context) ([]account.PersonalBot, error)
 	}
 	var bots []account.PersonalBot
 	for name, grn := range g.held {
-		bots = append(bots, account.PersonalBot{Name: name, GRN: grn})
+		bots = append(bots, account.PersonalBot{Name: name, GRN: grn, PC: "this-pc"})
 	}
 	return bots, nil
 }
+
+func (g *garamBots) PersonalBotRecords(ctx context.Context) ([]account.PersonalBot, error) {
+	return g.PersonalBots(ctx)
+}
+
+func (g *garamBots) ReadsNoPC() bool { return false }
 
 func (g *garamBots) DeletePersonalBot(_ context.Context, grn string) error {
 	if g.down != nil {
@@ -82,7 +90,7 @@ func (g *garamBots) ExchangeForBot(context.Context, string, json.RawMessage, str
 func TestBotForms_DeclareTheBotToGaramAsItIsMadeAndDeleteTheDeclarationWithIt(t *testing.T) {
 	serveReference(t)
 	garam := &garamBots{held: map[string]string{}}
-	service := app.NewPlaceService(place.New(nil), app.NewPersonalBotService(place.New(nil), noRegistrations{}, garam, nil))
+	service := app.NewPlaceService(place.New(nil), app.NewPersonalBotService(place.New(nil), noNames{}, noRegistrations{}, garam, nil))
 	form := place.Settings{
 		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
@@ -120,7 +128,7 @@ func TestBotForms_ADeleteWhileSignedOutIsKeptAndANewBotOfTheNameGetsAGRNOfItsOwn
 	serveReference(t)
 	garam := &garamBots{held: map[string]string{}}
 	removals := app.OpenPersonalRemovals(filepath.Join(t.TempDir(), "removals.json"))
-	personal := app.NewPersonalBotService(place.New(nil), noRegistrations{}, garam, removals)
+	personal := app.NewPersonalBotService(place.New(nil), noNames{}, noRegistrations{}, garam, removals)
 	service := app.NewPlaceService(place.New(nil), personal)
 	form := place.Settings{
 		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},

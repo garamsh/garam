@@ -22,6 +22,20 @@ const clusterHelper = "grn:acme/iam/bot/decl-helper"
 // the one bot of acme the person may chat with.
 type platformChat struct {
 	said []account.ChatMessage
+	// asked is the organization each list of chats was read for, ""
+	// for every one, and read is what was marked read.
+	asked []string
+	read  []string
+}
+
+func (p *platformChat) MyOrgChats(_ context.Context, only string, _ []string) (account.OrgChats, error) {
+	p.asked = append(p.asked, only)
+	return account.OrgChats{Chats: []account.OrgChat{{Org: "acme", With: clusterHelper}}}, nil
+}
+
+func (p *platformChat) ReadChat(_ context.Context, org, with, upTo string) error {
+	p.read = append(p.read, org+" "+with+" "+upTo)
+	return nil
 }
 
 func (p *platformChat) ChatBots(_ context.Context, org string) ([]account.ChatBot, error) {
@@ -119,4 +133,26 @@ func TestMessageService_SendsAClusterBotsMessageAgainAsAReplyToIt(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, "report", again.Body)
 	assert.Equal(t, first.ID, again.RepliedTo)
+}
+
+func TestOrgChats_ReadsEveryOrganizationOrOne(t *testing.T) {
+	chat := &platformChat{}
+	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chat)
+
+	_, err := s.OrgChats(t.Context(), []string{"acme"})
+	require.NoError(t, err)
+	_, err = s.ChatsOfOrg(t.Context(), "acme")
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"", "acme"}, chat.asked)
+}
+
+func TestReadOrgChat_MarksAClusterBotsChatInItsOrganization(t *testing.T) {
+	chat := &platformChat{}
+	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chat)
+
+	require.NoError(t, s.ReadOrgChat(t.Context(), clusterHelper, "m1"))
+	assert.Error(t, s.ReadOrgChat(t.Context(), "helper", "m1"))
+
+	assert.Equal(t, []string{"acme " + clusterHelper + " m1"}, chat.read)
 }

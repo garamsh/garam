@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
@@ -69,13 +70,15 @@ type Bot struct {
 type Client struct {
 	session *session.Session
 	flow    Flow
-	// limit is how long one call about a page's sharing or comments may
-	// take; zero is callLimit.
+	// limit is how long one call about a page's sharing or comments, or
+	// one organization's chats, may take; zero is each one's own.
 	limit time.Duration
+	// readsNoPC is what RegisteredBots.ReadsNoPC answers.
+	readsNoPC atomic.Bool
 }
 
-// callLimit bounds a call about a page's sharing or comments, which
-// other work on the page waits for.
+// callLimit bounds a call that other work waits for: about a page's
+// sharing or comments, and about what a bot may use.
 const callLimit = 30 * time.Second
 
 // bounded is ctx for one such call. A server that does not answer in
@@ -86,6 +89,10 @@ func (c *Client) bounded(ctx context.Context) (context.Context, context.CancelFu
 
 // New is a client calling with s.
 func New(s *session.Session) *Client { return &Client{session: s} }
+
+// Close ends the client's refreshes of its session before the app exits,
+// waiting for one under way (session.Session.Close).
+func (c *Client) Close() { c.session.Close() }
 
 // Person is who is signed in.
 type Person struct {
@@ -459,6 +466,8 @@ func (c *Client) BotUsage(ctx context.Context, org string) (BotUsage, error) {
 // Identity answers who is signed in as the GRN the platform names the
 // person by, which stays the same for the person across sign-ins.
 func (c *Client) Identity(ctx context.Context) (string, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return "", err
@@ -491,6 +500,8 @@ type BotDecision struct {
 // (ADR-0248). The answers come in the order asked. A bot org holds no
 // declaration of is errorx.KindNotFound.
 func (c *Client) CheckBot(ctx context.Context, org, bot string, checks []BotCheck) ([]BotDecision, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return nil, err
@@ -684,6 +695,9 @@ func (r refused) Error() string     { return r.err.Error() }
 func (r refused) Kind() errorx.Kind { return r.err.Kind() }
 func (r refused) Unwrap() error     { return r.err }
 
+// codeUnsupported is the code of a route the server does not have.
+const codeUnsupported = "server.unsupported"
+
 // refusal reads a refusal the API answered, an RFC 9457 problem, into
 // an error carrying its kind and its detail.
 func refusal(resp *http.Response, body []byte) error {
@@ -693,7 +707,7 @@ func refusal(resp *http.Response, body []byte) error {
 		// read: it was reached, so it is not the outage the others are.
 		if resp.StatusCode == http.StatusNotFound {
 			return refused{
-				err: errorx.NewWithCode(errorx.KindUnknown, "server.unsupported",
+				err: errorx.NewWithCode(errorx.KindUnknown, codeUnsupported,
 					"the server does not have this yet", nil),
 				status: resp.StatusCode,
 			}

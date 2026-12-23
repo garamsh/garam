@@ -162,12 +162,7 @@ type egressProxy struct {
 }
 
 // startEgress serves the proxy on a Unix socket at path.
-func startEgress(path string, rules egressRules, log *slog.Logger) (*egressProxy, error) {
-	return startEgressVia(path, rules, log, hostnet.Net{})
-}
-
-// startEgressVia serves the proxy as startEgress does, reaching the outside through network.
-func startEgressVia(path string, rules egressRules, log *slog.Logger, network hostnet.Net) (*egressProxy, error) {
+func startEgress(path string, rules egressRules, log *slog.Logger, network hostnet.Net) (*egressProxy, error) {
 	listener, err := net.Listen("unix", path)
 	if err != nil {
 		return nil, err

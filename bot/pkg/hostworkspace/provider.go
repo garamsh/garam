@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/hostnet"
 )
 
 // maxSocketPath is the longest Unix socket path the kernel takes, less its terminating zero.
@@ -71,6 +72,16 @@ type Config struct {
 	// label names in LoginDir's place; a switch changes
 	// the label the next start reads.
 	ClaudeAccounts string
+	// Logins, where set, is the folder of the engine accounts' login folders, one for each account at
+	// <harness>/<account>, and turns the place to them (bot ADR 0109): a workspace sees its engine
+	// folder and HOME, its own alone, and the login folder of the account its LabelAccount label
+	// names. A workspace whose label names none has no login, and LoginDir and ClaudeAccounts are
+	// not bound. New refuses it with ErrFollowsLinks on a host that cannot keep the logins safe from
+	// a workspace's links. Empty, a workspace's engine folder is the person's own.
+	Logins string
+	// LoginStops, where set, is told of each Bot whose running workspace is about to be stopped because
+	// its account was signed in to anew, lost its login or gave way to another.
+	LoginStops func(bot string)
 	// Engines are the other harnesses' adapters, by the harness a spec's HarnessLabel names, each
 	// with the person's login folder for that engine where there is one (bot ADR 0099). A spec with no label is
 	// claude-code's, which Entrypoint and LoginDir serve.
@@ -91,11 +102,31 @@ type Provider struct {
 	// commandPath is where a workspace's commands are looked for on the host, workspacePath where
 	// it is empty: a test names folders of its own.
 	commandPath string
+	// network is how the egress proxies reach the outside, the system's where zero.
+	network hostnet.Net
 
 	// mu guards live and every record's file: a call reads and writes a workspace's record and its
 	// processes while it holds mu, and waits for a process with mu released.
 	mu   sync.Mutex
 	live map[v1alpha1.Name]*process
+	// admitLogin is AdmitLogins's, guarded by mu.
+	admitLogin func(harness, account, bot string) error
+	// closed is set once Close ended the workspaces: a start that was making folders ready then ends.
+	closed bool
+	// starts is held by the one call that makes, starts or deletes a workspace, by its name, and
+	// accounts is read-held while a workspace of a login starts and held while a sign-in takes the
+	// login's place, by harness and account. A lock of starts is taken before one of accounts, and
+	// both before mu.
+	starts, accounts locks
+}
+
+// locks are locks by a key, each made when it is first asked for.
+type locks struct{ held sync.Map }
+
+func (l *locks) of(key string) *sync.RWMutex {
+	lock, _ := l.held.LoadOrStore(key, new(sync.RWMutex))
+
+	return lock.(*sync.RWMutex) //nolint:forcetypeassert // the map holds nothing else
 }
 
 var _ v1alpha1.Provider = (*Provider)(nil)
@@ -122,6 +153,12 @@ func New(cfg Config) (*Provider, error) {
 	}
 	if cfg.ClaudeAccounts != "" && (!filepath.IsAbs(cfg.ClaudeAccounts) || filepath.Clean(cfg.ClaudeAccounts) != cfg.ClaudeAccounts || cfg.ClaudeAccounts == "/" || cfg.LoginDir != "" && (cfg.ClaudeAccounts == cfg.LoginDir || strings.HasPrefix(cfg.ClaudeAccounts, cfg.LoginDir+"/"))) {
 		return nil, fmt.Errorf("hostworkspace: the Claude accounts folder %q is not a clean absolute path outside the login folder", cfg.ClaudeAccounts)
+	}
+	if cfg.Logins != "" && (!filepath.IsAbs(cfg.Logins) || filepath.Clean(cfg.Logins) != cfg.Logins || cfg.Logins == "/") {
+		return nil, fmt.Errorf("hostworkspace: the logins folder %q is not a clean absolute path below the root", cfg.Logins)
+	}
+	if err := cfg.checkLogins(); err != nil {
+		return nil, err
 	}
 	if err := cfg.checkEgressGateway(); err != nil {
 		return nil, err
@@ -157,6 +194,11 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.Unsandboxed {
 		p.log.Warn("developer mode: workspaces run on the host with no sandbox, its files and network open to them")
 	}
+	if cfg.Logins != "" {
+		if err := p.checkFollowsNoLink(); err != nil {
+			return nil, err
+		}
+	}
 	if err := p.resume(); err != nil {
 		return nil, err
 	}
@@ -168,6 +210,7 @@ func New(cfg Config) (*Provider, error) {
 // those recorded as running.
 func (p *Provider) Close() error {
 	p.mu.Lock()
+	p.closed = true
 	procs := make([]*process, 0, len(p.live))
 	for _, proc := range p.live {
 		procs = append(procs, proc)
@@ -199,14 +242,14 @@ func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) 
 
 // otherPrincipalsPath answers the folder of the host that holds what belongs to more than one bot, or
 // to a bot other than the one that asks: the state folder with every workspace's data, the runtime
-// folder with their sockets, the Claude accounts' folder and the egress gateway's folder with every
+// folder with their sockets, the engine accounts' folders and the egress gateway's folder with every
 // Bot's proxy and LLM sockets, its control socket and the desktop's token broker. It answers it
 // where path is that folder, holds it or lies in it, since a bind of such a path shows a workspace
 // what another bot keeps. Both are compared as written and as the host resolves them, since a bind
 // follows a link at its source.
 func (c Config) otherPrincipalsPath(path string) (string, bool) {
 	paths := []string{path, resolve(path)}
-	for _, dir := range []string{c.StateDir, c.RuntimeDir, c.ClaudeAccounts, c.EgressGateway} {
+	for _, dir := range []string{c.StateDir, c.RuntimeDir, c.ClaudeAccounts, c.Logins, c.EgressGateway} {
 		if dir == "" {
 			continue
 		}
@@ -220,6 +263,32 @@ func (c Config) otherPrincipalsPath(path string) (string, bool) {
 	}
 
 	return "", false
+}
+
+// checkLogins refuses a logins folder that holds or lies in another folder of the place or of the
+// person's: a start removes everything but the login from an account's login folder.
+func (c Config) checkLogins() error {
+	if c.Logins == "" {
+		return nil
+	}
+	others := []string{c.StateDir, c.RuntimeDir, c.LoginDir, c.ClaudeAccounts, c.EgressGateway}
+	for _, e := range c.Engines {
+		others = append(others, e.LoginDir)
+	}
+	for _, dir := range others {
+		if dir == "" {
+			continue
+		}
+		for _, d := range []string{dir, resolve(dir)} {
+			for _, l := range []string{c.Logins, resolve(c.Logins)} {
+				if within(l, d) || within(d, l) {
+					return fmt.Errorf("hostworkspace: the logins folder %q holds or lies in %q, and everything but the logins is removed from it", c.Logins, dir)
+				}
+			}
+		}
+	}
+
+	return nil
 }
 
 // checkEgressGateway refuses an egress gateway's folder that is not a clean absolute path below the
@@ -241,7 +310,7 @@ func (c Config) checkEgressGateway() error {
 		return nil
 	}
 	bound := slices.Clone(systemPaths)
-	bound = append(bound, c.LoginDir, c.ClaudeAccounts)
+	bound = append(bound, c.LoginDir, c.ClaudeAccounts, c.Logins)
 	for _, e := range c.Engines {
 		bound = append(bound, e.LoginDir)
 	}

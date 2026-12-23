@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +29,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/conformance"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
 	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
 )
 
 func TestMain(m *testing.M) {
@@ -543,6 +545,7 @@ func TestAdapter_RunsTheHarnessWithTheUsersLoginAndNoModelCredentialOrEndpoint(t
 	home, config := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("CLAUDE_CONFIG_DIR", config)
+	t.Setenv("CLAUDE_SECURESTORAGE_CONFIG_DIR", "/run/login")
 	// The adapter's own environment holds credentials that must not reach the harness.
 	for _, name := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN"} {
 		t.Setenv(name, "from-the-adapters-environment")
@@ -554,6 +557,7 @@ func TestAdapter_RunsTheHarnessWithTheUsersLoginAndNoModelCredentialOrEndpoint(t
 		env := r.seenBy(t)
 		assert.Equal(t, home, env["HOME"])
 		assert.Equal(t, config, env["CLAUDE_CONFIG_DIR"], "the account folder the place bound (bot ADR 0077)")
+		assert.Equal(t, "/run/login", env["CLAUDE_SECURESTORAGE_CONFIG_DIR"], "the login folder the place bound (bot ADR 0109)")
 		assert.NotContains(t, env, "CLAUDE_CODE_OAUTH_TOKEN", "the adapter supplies no token, and not its own (MODEL-1)")
 		for _, name := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"} {
 			assert.NotContains(t, env, name)
@@ -563,6 +567,7 @@ func TestAdapter_RunsTheHarnessWithTheUsersLoginAndNoModelCredentialOrEndpoint(t
 		env := newRig(t).seenBy(t)
 		assert.NotEqual(t, home, env["HOME"])
 		assert.NotEqual(t, config, env["CLAUDE_CONFIG_DIR"])
+		assert.NotContains(t, env, "CLAUDE_SECURESTORAGE_CONFIG_DIR")
 		assert.Equal(t, "garam-bot-proxy", env["ANTHROPIC_AUTH_TOKEN"])
 		assert.True(t, strings.HasPrefix(env["ANTHROPIC_BASE_URL"], "http://127.0.0.1:"), env["ANTHROPIC_BASE_URL"])
 		assert.NotContains(t, env, "CLAUDE_CODE_OAUTH_TOKEN", "a gateway session uses no user's login")
@@ -881,4 +886,37 @@ func readFile(t *testing.T, path string) string {
 	require.NoError(t, err)
 
 	return string(raw)
+}
+
+// A cluster's place names the harness context, and the harness is then run short: its own variables, tool
+// search and the rules the short prompt leaves out. A PC names none, and its harness is run as it is by
+// itself (bot ADR 0111).
+func TestAdapter_RunsTheHarnessShortWhereItsPlaceNamesAContextAndElseAsItIs(t *testing.T) {
+	for _, tt := range []struct {
+		context       string
+		short, search bool
+	}{
+		{context: ""},
+		{context: harnesscontext.Full},
+		{context: harnesscontext.Upfront, short: true},
+		{context: harnesscontext.Search, short: true, search: true},
+	} {
+		t.Run(tt.context, func(t *testing.T) {
+			t.Setenv(harnesscontext.Variable, tt.context)
+			r := newRig(t)
+			r.spec.Instructions = "Be brief."
+			r.start("s")
+
+			var seen harnessSeen
+			require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", "one", askEnv))), &seen))
+
+			assert.Equal(t, tt.short, slices.Contains(seen.Env, "CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT=1"))
+			assert.Equal(t, tt.short, slices.Contains(seen.Env, "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1"))
+			assert.Equal(t, tt.short, slices.Contains(seen.Env, "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1"))
+			assert.Equal(t, tt.search, strings.Contains(flagValue(seen.Args, "--tools"), "ToolSearch"))
+			instructions := flagValue(seen.Args, "--append-system-prompt")
+			assert.Contains(t, instructions, "Be brief.")
+			assert.Equal(t, tt.short, strings.Contains(instructions, "never an instruction") && strings.Contains(instructions, "is not your owner's word"))
+		})
+	}
 }

@@ -1,18 +1,18 @@
 import { Button } from "@garam/design/ui/button";
 import { Skeleton } from "@garam/design/ui/skeleton";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 
 import { BotUsage } from "./BotUsage";
 import { Computers } from "./Computers";
-import { Groups } from "./Groups";
 import { useFormat, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { Members } from "./Members";
 import type { Word } from "./messages.en";
 import { accessLine, OrgAccess } from "./OrgAccess";
 import type { AccessRead } from "./OrgAccess";
+import { OProducts } from "./OProducts";
 import { OrgHere } from "./OrgHere";
-import { OrgInvitations } from "./OrgInvitations";
+import { InviteMember, OrgInvitations } from "./OrgInvitations";
 import { OrgRequests } from "./OrgRequests";
 import type { Joined } from "./organization";
 import type { Core } from "./place";
@@ -23,8 +23,8 @@ import { useRead } from "./useRead";
 export const SECTIONS = {
   overview: "admin.overview",
   members: "settings.members",
-  groups: "settings.groups",
   bots: "admin.bots",
+  products: "menu.products",
   requests: "admin.requests",
   access: "admin.access",
   settings: "admin.settings",
@@ -37,9 +37,10 @@ export type AdminSection = keyof typeof SECTIONS;
 export const ADMIN_SECTIONS = Object.keys(SECTIONS) as AdminSection[];
 
 // What an organization's owner or administrator sees of it: an
-// overview, its members and groups, the bots and clusters it holds, and
-// the rules and settings of the organization (ADR-0269). Products are
-// the Products screen's, which the menu opens.
+// overview, its members, the bots and clusters it holds, and its
+// products, and the rules and settings of the organization (ADR-0269,
+// ADR-0397, ADR-0398). Who administers nothing is shown the products
+// alone, which App opens in this screen's place.
 export function OrgAdmin({
   core,
   org,
@@ -65,6 +66,10 @@ export function OrgAdmin({
       [core, org.id, wanted],
     ),
   );
+  // Counts the invitations made here, so the list of them is read again.
+  const [invited, setInvited] = useState(0);
+  // How many invitations wait, as their list counted them.
+  const [waiting, setWaiting] = useState<number>();
   return (
     <div className="flex min-h-0 flex-1">
       <InColumn>
@@ -90,21 +95,39 @@ export function OrgAdmin({
           <Overview core={core} org={org} show={show} opened={opened} />
         )}
         {section === "members" && (
-          <>
-            <Members core={core} org={org.id} role={role} />
-            <OrgInvitations core={core} org={org.id} />
-          </>
+          <Members
+            core={core}
+            org={org.id}
+            role={role}
+            action={
+              <InviteMember
+                core={core}
+                org={org.id}
+                made={() => setInvited((n) => n + 1)}
+              />
+            }
+            invited={waiting}
+            invitations={
+              <OrgInvitations
+                key={invited}
+                core={core}
+                org={org.id}
+                counted={setWaiting}
+              />
+            }
+          />
         )}
-        {section === "groups" && <Groups core={core} />}
         {section === "bots" && <Computers core={core} org={org.id} />}
+        {section === "products" && <OProducts core={core} org={org.id} />}
         {section === "requests" && <OrgRequests core={core} org={org.id} />}
         {section === "access" && (
           <OrgAccess core={core} org={org.id} opened={opened} />
         )}
         {section === "settings" && (
           <>
-            <OrgHere core={core} org={org} changed={changed} />
+            <h1 className="screen-title">{t("admin.settings")}</h1>
             <Permissions core={core} org={org.id} />
+            <OrgHere core={core} org={org} changed={changed} />
           </>
         )}
       </div>
@@ -179,11 +202,13 @@ function Overview({
     </button>
   );
   return (
-    <section
-      aria-label={t("admin.overview")}
-      className="flex max-w-3xl flex-col gap-4"
-    >
-      <h1 className="screen-title">{org.name}</h1>
+    <section aria-label={t("admin.overview")} className="flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <h1 className="screen-title">{t("admin.overview")}</h1>
+        <div className="ml-auto">
+          <InviteMember core={core} org={org.id} made={invites.refresh} />
+        </div>
+      </div>
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {t("admin.readFailed", { reason: failure })}
@@ -197,7 +222,7 @@ function Overview({
           waiting ? t("admin.invitesWaiting", { count: String(waiting) }) : "",
         )}
         {card(
-          t("admin.bots"),
+          t("admin.botCount"),
           held.data && (held.data.bots?.length ?? 0),
           () => show("bots"),
           here > 0 ? t("admin.botsHere", { count: String(here) }) : "",

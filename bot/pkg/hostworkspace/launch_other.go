@@ -3,7 +3,9 @@
 package hostworkspace
 
 import (
+	"context"
 	"errors"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
@@ -14,6 +16,62 @@ func supported() error {
 	return errors.New("hostworkspace: the host sandbox runs on Linux alone")
 }
 
+func (p *Provider) layOut(v1alpha1.Name, v1alpha1.Spec) (func(), error) {
+	return func() {}, supported()
+}
+
 func (p *Provider) launch(v1alpha1.Name, v1alpha1.Spec) (*process, error) {
 	return nil, supported()
+}
+
+func (p *Provider) checkFollowsNoLink() error { return supported() }
+
+// LoginFile refuses: the host sandbox runs on Linux alone.
+func (p *Provider) LoginFile(context.Context, string, string) (LoginFile, error) {
+	return LoginFile{}, supported()
+}
+
+// RunEngine refuses: the host sandbox runs on Linux alone.
+func (p *Provider) RunEngine(context.Context, EngineCommand) (int, error) { return 0, supported() }
+
+// TryLogin refuses: the host sandbox runs on Linux alone.
+func (p *Provider) TryLogin(context.Context, EngineCommand, []byte) (int, error) {
+	return 0, supported()
+}
+
+// DropSignIns refuses: the host sandbox runs on Linux alone.
+func (p *Provider) DropSignIns(context.Context, string, func(account string) bool) error {
+	return supported()
+}
+
+// SignIn refuses: the host sandbox runs on Linux alone.
+func (p *Provider) SignIn(context.Context, EngineCommand, ...*Provider) (int, error) {
+	return 0, supported()
+}
+
+// StopAccount refuses: the host sandbox runs on Linux alone.
+func (p *Provider) StopAccount(context.Context, string, string, time.Duration) error {
+	return supported()
+}
+
+// ErrShown and ErrLeftBehind are SetAside's answers on Linux.
+var (
+	ErrShown      = errors.New("a workspace still runs on the folder")
+	ErrLeftBehind = errors.New("the folder was set aside before")
+)
+
+// Shown refuses: the host sandbox runs on Linux alone.
+func Shown(string, string) error { return supported() }
+
+// SetAside refuses: the host sandbox runs on Linux alone.
+func (p *Provider) SetAside(context.Context, string, string, string) error { return supported() }
+
+// Records refuses: the host sandbox runs on Linux alone.
+func (p *Provider) Records(context.Context, string, string) ([]Record, int, error) {
+	return nil, 0, supported()
+}
+
+// CopyRecords refuses: the host sandbox runs on Linux alone.
+func (p *Provider) CopyRecords(context.Context, v1alpha1.Name, string, string, []string) (files, unread int, err error) {
+	return 0, 0, supported()
 }

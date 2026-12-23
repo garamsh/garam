@@ -23,6 +23,12 @@ import (
 type Chat struct {
 	Sender string
 	Body   string
+	// Conversation is garam's name of the conversation the turn is of, one for a person and a bot, and
+	// empty where garam names none: the turn is then a conversation of its own. It is garam's alone to
+	// choose: nothing of the turn's sender or text, or of the bot, is read for it (ADR 0110).
+	Conversation string
+	// Continued is whether the bot answered a turn of the conversation before this one.
+	Continued bool
 }
 
 func (c Chat) input() []agent.Input {
@@ -80,6 +86,8 @@ type chatDelivery struct {
 		Sender      string `json:"sender"`
 		Body        string `json:"body"`
 		Traceparent string `json:"traceparent"`
+		ContextID   string `json:"contextId"`
+		Continued   bool   `json:"continued"`
 	} `json:"turn"`
 }
 
@@ -134,7 +142,12 @@ func (c *ChatSource) poll(ctx context.Context) (Message, bool, error) {
 		c.mu.Lock()
 		c.held[id] = heldTurn{cursor: d.Cursor, turn: d.Turn.ID}
 		c.mu.Unlock()
-		return Message{ID: id, Content: Chat{Sender: d.Turn.Sender, Body: d.Turn.Body}, Trace: d.Turn.Traceparent}, true, nil
+		turn := Chat{Sender: d.Turn.Sender, Body: d.Turn.Body}
+		// A name the adapter would refuse is none, so the person is answered all the same.
+		if agent.CheckConversation(d.Turn.ContextID) == nil {
+			turn.Conversation, turn.Continued = d.Turn.ContextID, d.Turn.Continued
+		}
+		return Message{ID: id, Content: turn, Trace: d.Turn.Traceparent}, true, nil
 	case http.StatusNoContent:
 		return Message{}, false, nil
 	case http.StatusConflict:
@@ -160,6 +173,9 @@ func (c *ChatSource) Answer(ctx context.Context, m Message, outcome agent.Outcom
 	text := strings.TrimSpace(said)
 	if text == "" {
 		text = "The task ended " + string(taskOutcome(outcome)) + " without an answer."
+	}
+	if turn, ok := m.Content.(Chat); ok && m.renewed && turn.Continued {
+		text = NoticeRenewed + "\n\n" + text
 	}
 	if len(text) > MaxChatAnswer {
 		text = cutUTF8(text, MaxChatAnswer)
@@ -190,6 +206,9 @@ func (c *ChatSource) Answer(ctx context.Context, m Message, outcome agent.Outcom
 	return last
 }
 
+// NoticeRenewed is the line before the answer of a turn whose conversation could not be continued.
+const NoticeRenewed = "This is a new conversation: the earlier one could not be continued, so I do not remember what was said in it."
+
 // The bounds of an answer.
 const (
 	// MaxChatAnswer is the longest answer garam's chat keeps, 32 KiB; a longer one is cut there.
@@ -219,30 +238,59 @@ func (c *ChatSource) Done(_ context.Context, m Message, _ agent.Outcome) error {
 	return nil
 }
 
-// call makes one request of the bot's chat at route under its address, with the bot's token and a
-// proof of it, and answers garam's status and body.
+// call makes one request of the bot's chat at route under its address, with the bot's token, and answers
+// garam's status and body.
 func (c *ChatSource) call(ctx context.Context, route, query string, payload []byte) (int, []byte, error) {
-	token := c.cfg.Identity.Token()
-	if token == "" {
-		return 0, nil, errors.New("the bot holds no controller token to reach its chat with")
-	}
-	client, err := c.client()
+	got, err := c.cfg.request(ctx, c.client, http.MethodPost, route, query, payload)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, fmt.Errorf("reach the chat: %w", err)
+	}
+	if got.status == http.StatusUnauthorized {
+		c.cfg.Identity.Refused(got.token)
+	}
+	if got.status == http.StatusTooManyRequests {
+		if seconds, err := strconv.Atoi(got.header.Get(headerRetryAfter)); err == nil && seconds > 0 {
+			return 0, nil, &RetryLater{After: time.Duration(seconds) * time.Second}
+		}
+	}
+	return got.status, got.body, nil
+}
+
+// garamAnswer is garam's answer to a request, and the token the request carried.
+type garamAnswer struct {
+	token  string
+	status int
+	header http.Header
+	body   []byte
+}
+
+// errNoControllerToken is a request made before the first token, or after one expired or was refused.
+var errNoControllerToken = errors.New("the bot holds no controller token")
+
+// request makes one request of the bot at route under its address, with the bot's token and a proof of
+// it. Its error names no URL, so no cursor.
+func (cfg MailboxConfig) request(ctx context.Context, clientOf func() (*http.Client, error), method, route, query string, payload []byte) (garamAnswer, error) {
+	token := cfg.Identity.Token()
+	if token == "" {
+		return garamAnswer{}, errNoControllerToken
+	}
+	client, err := clientOf()
+	if err != nil {
+		return garamAnswer{}, err
 	}
 	// The address is one segment, as the mailbox's is.
-	path := "/bots/" + url.PathEscape(c.cfg.Address) + route
-	proof, err := c.cfg.Identity.Proof(http.MethodPost, c.cfg.Origin+path, token)
+	path := "/bots/" + url.PathEscape(cfg.Address) + route
+	proof, err := cfg.Identity.Proof(method, cfg.Origin+path, token)
 	if err != nil {
-		return 0, nil, err
+		return garamAnswer{}, err
 	}
 	var reader io.Reader
 	if payload != nil {
 		reader = bytes.NewReader(payload)
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(c.cfg.URL, "/")+path+query, reader)
+	request, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(cfg.URL, "/")+path+query, reader)
 	if err != nil {
-		return 0, nil, err
+		return garamAnswer{}, err
 	}
 	request.Header.Set("Authorization", "DPoP "+token)
 	request.Header.Set(headerProof, proof)
@@ -251,27 +299,18 @@ func (c *ChatSource) call(ctx context.Context, route, query string, payload []by
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		// The error names no URL, so no cursor.
 		var failed *url.Error
 		if errors.As(err, &failed) {
 			err = failed.Err
 		}
-		return 0, nil, fmt.Errorf("reach the chat: %w", err)
+		return garamAnswer{}, err
 	}
 	defer func() { _ = response.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxDelivery))
 	if err != nil {
-		return 0, nil, fmt.Errorf("read the chat's answer: %w", err)
+		return garamAnswer{}, fmt.Errorf("read the answer: %w", err)
 	}
-	if response.StatusCode == http.StatusUnauthorized {
-		c.cfg.Identity.Refused(token)
-	}
-	if response.StatusCode == http.StatusTooManyRequests {
-		if seconds, err := strconv.Atoi(response.Header.Get(headerRetryAfter)); err == nil && seconds > 0 {
-			return 0, nil, &RetryLater{After: time.Duration(seconds) * time.Second}
-		}
-	}
-	return response.StatusCode, body, nil
+	return garamAnswer{token: token, status: response.StatusCode, header: response.Header, body: body}, nil
 }
 
 // chatRefusal is garam's refusal of a chat call, which names the status and the code and nothing of the

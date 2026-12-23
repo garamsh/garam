@@ -7,6 +7,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
 )
 
 // The labels each workspace carries where its provider keeps labels (ADR 0099 decision 5), which the
@@ -62,19 +63,25 @@ func digest(s string) string {
 // loopback names alone, which the workspace reaches directly and the proxy cannot (the adapter's own
 // listener for its harness is one). No other name is in it, since a name the workspace reaches
 // directly it cannot reach at all.
-func specOf(image string, class Class, place Place, caps workspace.Capabilities) workspace.Spec {
+func specOf(image, harness string, class Class, place Place, caps workspace.Capabilities) workspace.Spec {
 	spec := workspace.Spec{
 		Image:     image,
 		Resources: class.Resources,
 		Ports:     []uint16{agent.Port},
 		Egress:    slices.Clone(place.Egress),
 	}
+	env := map[string]string{}
+	// Another harness reads no context, so its workspace is not replaced for one.
+	if place.HarnessContext != "" && harness == harnesscontext.Harness {
+		env[harnesscontext.Variable] = place.HarnessContext
+	}
 	if caps.GatewayHosts && place.GatewayProxyURL != "" {
 		spec.GatewayHosts = slices.Clone(place.GatewayHosts)
-		spec.Env = map[string]string{
-			"HTTPS_PROXY": place.GatewayProxyURL, "https_proxy": place.GatewayProxyURL,
-			"NO_PROXY": loopbackNames, "no_proxy": loopbackNames,
-		}
+		env["HTTPS_PROXY"], env["https_proxy"] = place.GatewayProxyURL, place.GatewayProxyURL
+		env["NO_PROXY"], env["no_proxy"] = loopbackNames, loopbackNames
+	}
+	if len(env) > 0 {
+		spec.Env = env
 	}
 
 	return spec

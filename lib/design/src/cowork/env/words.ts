@@ -97,6 +97,19 @@ export type Word =
   | "moveIn"
   | "moveOut"
   | "moveChangesAccess"
+  | "newDrawer"
+  | "makeDrawer"
+  | "makePage"
+  | "untitledDrawer"
+  | "moved.access"
+  | "moved.manager"
+  | "moved.nested"
+  | `drawer.${"empty" | "addFiles" | "writeAbout" | "find" | "noFolders"}`
+  | `drawer.${"shareNote" | "showMore" | "new"}`
+  | `drawer.sort.${"order" | "title" | "changed" | "type" | "size"}`
+  | `drawer.way.${"asc" | "desc"}`
+  | `tree.${"sending" | "notSent"}`
+  | `row.${"more" | "move" | "moveTo" | "top"}`
   | "viewAs"
   | "makeDefaultView"
   | `view.${"list" | "table" | "board" | "calendar"}`
@@ -109,6 +122,10 @@ export type Word =
   | "emptyLine"
   | "typeSlash"
   | "noFiles"
+  | `file.${"open" | "download" | "notDownloaded" | "startOnly" | "replace"}`
+  | `file.${"pdfPage" | "noOutside" | "reload"}`
+  | `file.${"sending" | "progress" | "left" | "cancel" | "retry"}`
+  | `file.${"notSent" | "notCancelled" | "denied" | "tooLarge" | "full" | "returning" | "onPC"}`
   | "lineMenu"
   | "dragToMove"
   | "turnInto"
@@ -127,5 +144,6 @@ export type Word =
   | "lineUnit"
   | "undo"
   | "historyNone"
+  | "errand.wrote"
   | `history.${"new" | "changed" | "gone" | "restored" | "for" | "fold" | "unfold" | "working" | "name" | "namePlaceholder" | "restoreTree" | "revertAuthor" | "restoredToast" | "revertedToast"}`
   | "restoreVersion";

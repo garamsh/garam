@@ -42,6 +42,10 @@ type layout struct {
 	egress  string // the egress proxy's socket folder, empty when the workspace sends nothing out
 	control string // the helper's socket
 	empty   string // the empty file and folder a missing configuration entry is bound from
+	// The workspace's own folders, beside its data and not in it (bot ADR 0109).
+	home     string // at homePath
+	engine   string // at the engine's login folder below homePath
+	settings string // the files of AccountLogin.Settings
 }
 
 func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
@@ -52,6 +56,10 @@ func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
 		run:     filepath.Join(dir, "scratch", "run"),
 		control: p.cfg.controlSocket(name),
 		empty:   filepath.Join(dir, "scratch", "empty"),
+
+		home:     filepath.Join(dir, "home"),
+		engine:   filepath.Join(dir, "engine"),
+		settings: filepath.Join(dir, "scratch", "settings"),
 	}
 	if egress {
 		l.egress = p.cfg.egressDir(name)
@@ -75,7 +83,7 @@ func (p *Provider) gatewayBot(spec v1alpha1.Spec) string {
 		return ""
 	}
 
-	return spec.Labels[labelBotName]
+	return spec.Labels[LabelBotName]
 }
 
 // reachesLogin reports whether a workspace of spec runs on the person's login for its engine, and so
@@ -138,7 +146,7 @@ const claudeCommandVariable = "CLAUDE_COMMAND"
 // workspace started after Claude Code updated itself runs the new file, and one that runs keeps the
 // file it was bound. Nothing is bound where the person has no such command.
 func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
-	if p.cfg.ClaudeCommand == "" || p.engine(spec) != nil || p.onCommandPath("claude") {
+	if p.cfg.ClaudeCommand == "" || p.engine(spec) != nil || p.onCommandPath("claude") != "" {
 		return nil
 	}
 	file, err := filepath.EvalSymlinks(p.cfg.ClaudeCommand)
@@ -157,20 +165,46 @@ func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
 	return nil
 }
 
-// onCommandPath reports whether the host's paths a workspace looks its commands up on hold an
-// executable file of that name.
-func (p *Provider) onCommandPath(name string) bool {
+// ClaudeProgram is the file a claude-code workspace runs Claude Code from, its links followed, and
+// ErrNoProgram where it has none.
+func (p *Provider) ClaudeProgram() (string, fs.FileInfo, error) {
+	path := p.onCommandPath("claude")
+	if path == "" {
+		path = p.cfg.ClaudeCommand
+	}
+	if path == "" {
+		return "", nil, ErrNoProgram
+	}
+	file, err := filepath.EvalSymlinks(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil, ErrNoProgram
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	info, err := os.Stat(file)
+
+	return file, info, err
+}
+
+// ErrNoProgram is an engine whose own program this PC does not hold.
+var ErrNoProgram = errors.New("the engine's program is not on this PC")
+
+// onCommandPath is the executable file of that name on the host's paths a workspace looks its commands
+// up on, empty where they hold none.
+func (p *Provider) onCommandPath(name string) string {
 	path := p.commandPath
 	if path == "" {
 		path = workspacePath
 	}
 	for _, dir := range filepath.SplitList(path) {
-		if info, err := os.Stat(filepath.Join(dir, name)); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 {
-			return true
+		file := filepath.Join(dir, name)
+		if info, err := os.Stat(file); err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0 {
+			return file
 		}
 	}
 
-	return false
+	return ""
 }
 
 // loginMounts binds the engine's login folder read-write at its path below the workspace's HOME,
@@ -188,6 +222,9 @@ func (p *Provider) loginMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) err
 			return err
 		}
 		s.binds = append(s.binds, binds...)
+	}
+	if p.cfg.Logins != "" {
+		return p.ownMounts(s, spec, l)
 	}
 	dir, err := p.loginFolder(spec)
 	if err != nil || dir == "" || profile.Login == "" {
@@ -210,6 +247,9 @@ func (p *Provider) loginMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) err
 // its engine: for claude-code the account folder its LabelAccount label names (bot ADR 0077), and
 // for another engine its Engine.LoginDir.
 func (p *Provider) loginFolder(spec v1alpha1.Spec) (string, error) {
+	if p.cfg.Logins != "" {
+		return p.namedLogin(spec)
+	}
 	if e := p.engine(spec); e != nil {
 		return e.LoginDir, nil
 	}
@@ -268,6 +308,9 @@ type Engine struct {
 	// names below their home, bound read-write into each workspace of the harness (bot ADR 0099).
 	// Empty, a workspace has no login of the person's.
 	LoginDir string
+	// Command is the engine's own program and the arguments it always takes, for a sign-in
+	// (Provider.RunEngine). Empty, the program of the harness's name on the workspace's PATH.
+	Command []string
 }
 
 // engine is the other harness's adapter the spec names, nil for claude-code's.

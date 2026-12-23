@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
 	"github.com/garamsh/garam/bot/operator/internal/bottasks"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
@@ -142,14 +144,17 @@ func TestTaskTools_TellTheBotWhoItIsAsTheServersInstructions(t *testing.T) {
 	require.NoError(t, err)
 	initialize := func() string {
 		answer := asked(t, tasks, interface8.ControllerPath+bottasks.Tool, token.Token,
-			`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`)
+			`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",`+
+				`"capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`)
 		require.Equal(t, http.StatusOK, answer.Code, answer.Body.String())
 		return answer.Body.String()
 	}
 
 	said := initialize()
 
-	for _, value := range []string{brokerBot, "release manager", "Acme", "the bot cluster seoul", "list_tasks", "no tool that makes a new bot"} {
+	for _, value := range []string{
+		brokerBot, "release manager", "Acme", "the bot cluster seoul", "list_tasks", "no tool that makes a new bot",
+	} {
 		assert.Contains(t, said, value)
 	}
 	assert.NotContains(t, said, "garam.invalid", "no address of the server")
@@ -169,7 +174,11 @@ func TestTaskTools_TakeATokenOfTheBotAtTheRelayedPathAndSurviveARestart(t *testi
 
 	answer := listed(t, tasks, path, token.Token)
 	require.Equal(t, http.StatusOK, answer.Code, answer.Body.String())
-	assert.Contains(t, answer.Body.String(), "list_tasks")
+	for _, name := range []string{"list_tasks", "send_mail", "edit_node", "comment_on_page"} {
+		assert.Contains(t, answer.Body.String(), `"name":"`+name+`"`)
+	}
+	assert.ElementsMatch(t, harnesscontext.AlwaysLoaded, alwaysLoaded(t, answer.Body.String()),
+		"the tools a harness that searches is sent all the same (bot ADR 0111)")
 	for _, other := range []string{"/", interface8.ControllerPath + "mail", interface8.ToolsPath + bottasks.Tool} {
 		assert.Equal(t, http.StatusNotFound, listed(t, tasks, other, token.Token).Code, other)
 	}
@@ -184,6 +193,32 @@ func TestTaskTools_TakeATokenOfTheBotAtTheRelayedPathAndSurviveARestart(t *testi
 	delete(declarations.applied, brokerBot)
 	assert.Equal(t, http.StatusForbidden, listed(t, restarted, path, again.Token).Code,
 		"a token left of a Bot removed is refused at once")
+}
+
+// alwaysLoaded are the names of a tools/list answer's tools that ask to be sent with every request.
+func alwaysLoaded(t *testing.T, answer string) []string {
+	t.Helper()
+	var body struct {
+		Result struct {
+			Tools []struct {
+				Name string         `json:"name"`
+				Meta map[string]any `json:"_meta"`
+			} `json:"tools"`
+		} `json:"result"`
+	}
+	for line := range strings.Lines(answer) {
+		if data := strings.TrimPrefix(strings.TrimSpace(line), "data: "); strings.HasPrefix(data, "{") {
+			require.NoError(t, json.Unmarshal([]byte(data), &body))
+		}
+	}
+	require.NotEmpty(t, body.Result.Tools, answer)
+	var names []string
+	for _, tool := range body.Result.Tools {
+		if tool.Meta["anthropic/alwaysLoad"] == true {
+			names = append(names, tool.Name)
+		}
+	}
+	return names
 }
 
 // A Bot served nothing for want of the declarations is unread for the whole of its renewal, the tokens

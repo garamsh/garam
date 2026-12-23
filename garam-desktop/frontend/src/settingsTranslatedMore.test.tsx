@@ -144,8 +144,7 @@ test("Bot-to-bot limits is in Korean", async () => {
 test("the Claude login is in Korean", async () => {
   korean(
     <ClaudeLogin
-      always
-      waiting={false}
+      waiting
       core={
         {
           login: async () => ({ state: "read", login: { state: "missing" } }),
@@ -159,6 +158,7 @@ test("the Claude login is in Korean", async () => {
 });
 
 const settingsCore = {
+  secrets: async () => [],
   readBot: async () => ({
     owner: "cluster",
     origin: "",

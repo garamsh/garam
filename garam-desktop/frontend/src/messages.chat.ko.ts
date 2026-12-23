@@ -9,7 +9,6 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "chat.bots": "봇",
   "chat.chats": "채팅",
   "chat.working": "작업 중",
-  "chat.orgNone": "이 PC에는 아직 {organization}의 봇이 없습니다.",
   "chat.unread": "읽지 않은 메시지 {count}개",
   "chat.to": "받는 이",
   "chat.nameBot": "봇 이름",
@@ -26,7 +25,8 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
     "{name} 봇은 작업 공간이 없습니다. 이 PC의 샌드박스가 막혀 있습니다. 고급에서 이유를 확인하세요.",
   "chat.tryAgain": "다시 시도",
   "chat.missing": "{name} 봇이 더 이상 없습니다.",
-  "chat.clusterFailed": "조직 클러스터의 봇을 읽지 못했습니다: {reason}",
+  "chat.clusterFailed":
+    "{organization} 클러스터의 봇을 읽지 못했습니다: {reason}",
   "chat.whereFailed": "봇이 실행되는 위치를 읽지 못했습니다: {reason}",
   "chat.enginesFailed": "사용할 수 있는 엔진을 읽지 못했습니다: {reason}",
   "chat.workingFailed": "작업 중인 봇을 읽지 못했습니다: {reason}",

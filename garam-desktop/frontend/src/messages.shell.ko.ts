@@ -87,7 +87,6 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.connector.sign_in_again":
     "이 커넥터는 다시 로그인해야 합니다. 서버가 토큰을 거부했거나 이 PC에 토큰이 없습니다.",
 
-  "conversation.idle": "대기 중",
   "conversation.profile": "프로필",
   "conversation.sendFailed": "보내지 못했습니다: {reason}",
   "conversation.readFailed": "대화를 읽지 못했습니다: {reason}",
@@ -245,6 +244,11 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.cowork.not_file": "파일 항목만 파일을 둡니다.",
   "error.cowork.file_size": "파일은 {mib} MiB까지입니다.",
   "error.cowork.no_file": "이 파일 항목에는 아직 파일이 없습니다.",
+  "error.cowork.files_full": "남은 공간이 모자라 파일을 둘 수 없습니다.",
+  "error.cowork.upload_unknown":
+    "보내던 파일이 없어졌습니다. 다시 보내 주세요.",
+  "error.cowork.upload_incomplete": "파일을 다 보내지 못했습니다.",
+  "error.cowork.upload_part": "보낸 조각이 파일과 맞지 않습니다.",
   "error.cowork.not_room": "채팅방에서만 이야기하고 회의할 수 있습니다.",
   "error.cowork.room_message":
     "메시지는 비어 있지 않고 32 KiB 이하여야 합니다.",

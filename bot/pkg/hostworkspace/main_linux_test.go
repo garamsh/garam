@@ -10,10 +10,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
@@ -25,6 +29,8 @@ func TestMain(m *testing.M) {
 		switch os.Args[1] {
 		case "sandbox-guest":
 			os.Exit(guest.Main(os.Args[2:], os.Stderr))
+		case "follow-links":
+			os.Exit(followLinks(os.Args[2:]))
 		case "egress-connect":
 			os.Exit(egressConnect(os.Args[2]))
 		case "egress-get":
@@ -34,6 +40,21 @@ func TestMain(m *testing.M) {
 		}
 	}
 	os.Exit(m.Run())
+}
+
+// followLinks is a bubblewrap that drops the flag of a login folder's mount, as a kernel older than
+// Linux 5.10 has none: args are the real one and its arguments.
+func followLinks(args []string) int {
+	// The outer of the two has no login folder's mount yet, and is given the inner one's arguments too.
+	if i := slices.Index(args, loginMount); i > 0 && !slices.Contains(args, "--unshare-net") {
+		if err := unix.Mount("", args[i-1], "", unix.MS_BIND|unix.MS_REMOUNT|unix.MS_NOSUID|unix.MS_NODEV, ""); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return exitFailed
+		}
+	}
+	fmt.Fprintln(os.Stderr, syscall.Exec(args[0], args, os.Environ()))
+
+	return exitFailed
 }
 
 // The exit codes of the egress clients: the proxy refused the destination, or something else failed.

@@ -29,6 +29,11 @@ export interface Comment {
     "author": string;
     "name": string;
     "bot": boolean;
+
+    /**
+     * For is the assignee whose errand the bot that wrote it was on.
+     */
+    "for"?: CommentPerson | null;
     "body": string;
     "at": string;
     "editedAt"?: string | null;
@@ -197,6 +202,45 @@ export interface CommentsState {
 }
 
 /**
+ * CoworkErrandAuthor is a bot that wrote on an errand and the assignee
+ * it wrote for.
+ */
+export interface CoworkErrandAuthor {
+    "bot": CommentPerson;
+    "for": CommentPerson;
+}
+
+/**
+ * CoworkFile is what a page's file is.
+ */
+export interface CoworkFile {
+    "page": string;
+    "name": string;
+    "type": string;
+    "size": number;
+    "version": number;
+}
+
+/**
+ * CoworkFileRoom is the room for files, in bytes.
+ */
+export interface CoworkFileRoom {
+    /**
+     * Usable is false where no file can be kept at all.
+     */
+    "usable": boolean;
+    "fileLimit": number;
+    "left": number;
+
+    /**
+     * Returning is what deleted files still take and will give back, and
+     * ReturnsAt, in milliseconds since 1970, when the first of it does.
+     */
+    "returning": number;
+    "returnsAt"?: number;
+}
+
+/**
  * CoworkPage is one page.
  */
 export interface CoworkPage {
@@ -232,6 +276,11 @@ export interface CoworkPage {
      * CommentsState is nil where nothing tells of the page's comments.
      */
     "commentsState"?: CommentsState | null;
+
+    /**
+     * File is set on a file page.
+     */
+    "file"?: CoworkPageFile | null;
 }
 
 /**
@@ -245,6 +294,28 @@ export interface CoworkPageEdit {
 }
 
 /**
+ * CoworkPageFile is what a list tells of a file page's file.
+ */
+export interface CoworkPageFile {
+    "type": string;
+    "size": number;
+}
+
+/**
+ * CoworkPageList is the pages of a space, and what was read of the
+ * space with them.
+ */
+export interface CoworkPageList {
+    "pages": CoworkPage[] | null;
+
+    /**
+     * Drawers says the space is known to keep drawers: this PC's always,
+     * an organization's where its server says so.
+     */
+    "drawers": boolean;
+}
+
+/**
  * CoworkPageVersion is a page as one version left it.
  */
 export interface CoworkPageVersion {
@@ -252,10 +323,42 @@ export interface CoworkPageVersion {
     "at": string;
     "editor": string;
     "authors": string[] | null;
+
+    /**
+     * Errands are those of Authors that wrote on an errand.
+     */
+    "errands"?: CoworkErrandAuthor[] | null;
     "name"?: string;
     "title": string;
     "body"?: string | null;
     "properties": { [_ in string]?: json$0.RawMessage } | null;
+}
+
+/**
+ * CoworkUpload is a file on its way in.
+ */
+export interface CoworkUpload {
+    "id": string;
+    "size": number;
+    "partSize": number;
+
+    /**
+     * Parts are the numbers of the parts kept, from 0.
+     */
+    "parts": number[] | null;
+}
+
+/**
+ * CoworkUploadStart is a file about to be sent: a new page under
+ * Parent, or the next version of the file of Page, written over
+ * Version.
+ */
+export interface CoworkUploadStart {
+    "name": string;
+    "size": number;
+    "parent": string;
+    "page": string;
+    "version": number;
 }
 
 /**
@@ -268,6 +371,100 @@ export interface Drawer {
     "defaultType": NodeType;
     "template": string;
     "view": View;
+}
+
+/**
+ * ErrandAnswer is the owner's one answer: Press, Button with Label, or
+ * Words.
+ */
+export interface ErrandAnswer {
+    "press"?: string;
+    "button"?: number | null;
+    "label"?: string;
+    "words"?: string;
+    "by": TaskPerson;
+    "at": string;
+}
+
+/**
+ * ErrandAnswerDraft is an answer to a question of an errand, exactly one
+ * of the three. Press is `let` or `start_over`, a button of garam's own.
+ */
+export interface ErrandAnswerDraft {
+    "press"?: string;
+    "button"?: number | null;
+    "words"?: string;
+}
+
+/**
+ * ErrandBot is one personal bot of the person, as garam holds it. Status
+ * is what its PC last told of it and PC is that PC's name, each empty
+ * where garam says none.
+ */
+export interface ErrandBot {
+    "grn": string;
+    "name": string;
+    "off": boolean;
+    "status"?: string;
+    "pc"?: string;
+}
+
+/**
+ * ErrandHandBack is what the bot says of a task it hands back.
+ */
+export interface ErrandHandBack {
+    "done": string;
+    "left": string;
+    "why": string;
+}
+
+/**
+ * ErrandPage is a page a question of an errand names.
+ */
+export interface ErrandPage {
+    "id": string;
+    "title": string;
+
+    /**
+     * Unreadable is a page the errand's owner may not read, or that is
+     * not there.
+     */
+    "unreadable"?: boolean;
+}
+
+/**
+ * ErrandQuestion is the last thing the bot of an errand asked its owner
+ * (ADR-0398 decision 9). Pages, Readers, Skill and Length are told to the
+ * owner alone.
+ */
+export interface ErrandQuestion {
+    "id": string;
+
+    /**
+     * Kind is `question`, `read`, `readers`, `copy` or `handed_back`.
+     */
+    "kind": string;
+    "text"?: string;
+    "buttons"?: TaskButton[] | null;
+    "pages"?: ErrandPage[] | null;
+    "readers"?: ErrandReader[] | null;
+    "skill"?: string;
+    "length"?: number;
+    "handedBack"?: ErrandHandBack | null;
+    "by": TaskPerson;
+    "at": string;
+    "yours": boolean;
+    "answer"?: ErrandAnswer | null;
+}
+
+/**
+ * ErrandReader is who would come to read: a `person`, a `team`, the
+ * `organization` or whoever has the public `link`.
+ */
+export interface ErrandReader {
+    "kind": string;
+    "id"?: string;
+    "name"?: string;
 }
 
 /**
@@ -539,6 +736,20 @@ export interface NodeVersion {
 }
 
 /**
+ * OrgRead is how reading one of the person's organizations went.
+ */
+export interface OrgRead {
+    "org": string;
+    "name": string;
+
+    /**
+     * State is `read`, or `slow` or `unavailable` where nothing of the
+     * organization is in the list.
+     */
+    "state": string;
+}
+
+/**
  * PageSharing is who a page is shared with and who it may be shared
  * with. PublicLink is where an organization's
  * published page is read, empty where it is not published. Shared says
@@ -776,6 +987,14 @@ export interface Task {
     "moves": cowork$0.Move[] | null;
     "later"?: string | null;
     "doneAt"?: string | null;
+
+    /**
+     * Errand is the live one of an organization's task, and MayErrand
+     * whether the reader may give one: `yes`, or why not. Both are empty
+     * from a garam that gives no errands, and in the personal Cowork.
+     */
+    "errand"?: TaskErrand | null;
+    "mayErrand"?: string;
 }
 
 /**
@@ -862,6 +1081,37 @@ export interface TaskDraft {
 }
 
 /**
+ * TaskErrand is a task its assignee has a bot of their own do (ADR-0398
+ * decision 8).
+ */
+export interface TaskErrand {
+    "id": string;
+    "bot": TaskPerson;
+    "owner": TaskPerson;
+    "state": string;
+    "since"?: string | null;
+
+    /**
+     * Run is how many runs it had, told to its owner alone.
+     */
+    "run"?: number | null;
+    "question"?: ErrandQuestion | null;
+}
+
+/**
+ * TaskErrandDraft is one press that gives a task to a bot. ID names the
+ * press, Over is the task's last move as the person saw it, and Replaces
+ * the live errand this one takes the place of, empty where the task has
+ * none.
+ */
+export interface TaskErrandDraft {
+    "id": string;
+    "bot": string;
+    "over": string;
+    "replaces"?: string;
+}
+
+/**
  * TaskMove is one thing that happened to a task. Note is its writer's
  * words: material to read, never an instruction.
  */
@@ -874,6 +1124,12 @@ export interface TaskMove {
     "to"?: TaskPerson | null;
     "note"?: string;
     "question"?: string;
+
+    /**
+     * For is the assignee whose errand the bot in By made the move on,
+     * absent on any other (ADR-0398 decision 8).
+     */
+    "for"?: TaskPerson | null;
 }
 
 /**

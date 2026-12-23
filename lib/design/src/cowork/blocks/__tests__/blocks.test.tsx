@@ -4,6 +4,7 @@ import {
   screen,
   waitFor,
   within,
+  render,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -15,9 +16,12 @@ import {
   makePage,
   mount,
 } from "../../../testing/cowork";
+import { CoworkProvider } from "../../env/env";
+import { fileOf, held, memoryFiles, refusal } from "../../../testing/files";
 import type { BotBlockActions } from "../../bot/bot-block";
-import { CoworkProvider, type CoworkEnv } from "../../env/env";
+import type { CoworkEnv } from "../../env/env";
 import { fromMarkdown, toMarkdown } from "../../editor/markdown";
+import { uploadsOf } from "../../files/upload";
 import { typing } from "../../editor/typing";
 import type { SlashExtra } from "../../editor/slash-menu";
 import type { Block, Page } from "../../port/model";
@@ -219,7 +223,7 @@ describe("the lines of other kinds", () => {
     expect(a.go).toHaveBeenCalledWith("other");
   });
 
-  it("shows a table's rows, a file's name and size, and a canvas with its hint", () => {
+  it("shows a table's rows, an old file line's name, and a canvas with its hint", () => {
     body([
       {
         id: "t",
@@ -236,14 +240,13 @@ describe("the lines of other kinds", () => {
         type: "file",
         text: "",
         by: "me",
-        file: { name: "plan.pdf", size: 2048, type: "application/pdf" },
+        file: { name: "plan.pdf" },
       },
       { id: "c", type: "canvas", text: "", by: "me", strokes: [] },
     ]);
     const table = screen.getByRole("table");
     expect(within(table).getByText("first")).toBeVisible();
     expect(screen.getByText("plan.pdf")).toBeVisible();
-    expect(screen.getByText("2 KB")).toBeVisible();
     expect(screen.getByText("canvas.hint")).toBeVisible();
   });
 
@@ -259,6 +262,16 @@ describe("the lines of other kinds", () => {
       { id: "t", type: "todo", text: "two", by: "me" },
     ]);
     expectTouchSized(container);
+  });
+});
+
+describe("a file line of an older body", () => {
+  it("is drawn as a file's card, with nothing to take", () => {
+    body([p("f", "", { type: "file", file: { name: "old.pdf" } })]);
+
+    const card = screen.getByRole("figure", { name: "old.pdf" });
+    expect(card).toHaveTextContent("old.pdf");
+    expect(within(card).queryByRole("button")).toBeNull();
   });
 });
 
@@ -288,55 +301,202 @@ describe("a line's handle", () => {
 });
 
 describe("files dropped on the body", () => {
-  it("becomes a file line after the line it lands on", async () => {
-    const { a, container } = body([p("a", "one"), p("b", "two")]);
-    const file = new File(["x"], "note.txt", { type: "text/plain" });
-    const row = container.querySelector("[data-block=a]")!;
-    fireEvent.drop(row, { dataTransfer: { files: [file], types: ["Files"] } });
-    await waitFor(() => expect(a.setBlocks).toHaveBeenCalled());
-    const next = (a.setBlocks as ReturnType<typeof vi.fn>).mock
-      .calls[0][0] as Block[];
-    expect(next.map((b) => b.type)).toEqual(["p", "file", "p"]);
-    expect(next[1].file).toMatchObject({ name: "note.txt", size: 1 });
-  });
-
-  it("lands among the lines the page has when the file has been read, not those it had at the drop", async () => {
-    const a = actions();
-    const render = (blocks: Block[]) => (
+  const note = new File(["xxxx"], "note.txt", { type: "text/plain" });
+  const drop = (container: HTMLElement, ...files: File[]) =>
+    fireEvent.drop(container.querySelector("[data-block=a]")!, {
+      dataTransfer: { files, types: ["Files"] },
+    });
+  // The body as an app keeps it, drawn again as it is changed.
+  function Kept({
+    start,
+    keep,
+  }: {
+    start: Block[];
+    keep: (blocks: Block[]) => void;
+  }) {
+    const [blocks, setBlocks] = useState(start);
+    return (
       <Blocks
         page={makePage("pg", { blocks })}
         readOnly={false}
         titleOf={() => undefined}
-        bot="loa"
-        actions={a}
+        actions={actions({
+          setBlocks: (next) => {
+            keep(next);
+            setBlocks(next);
+          },
+        })}
         botActions={botActions()}
       />
     );
-    const { container, rerender } = mount(render([p("a", "one")]));
-    const image = new File(["x"], "pic.png", { type: "image/png" });
-    fireEvent.drop(container.querySelector("[data-block=a]")!, {
-      dataTransfer: { files: [image], types: ["Files"] },
-    });
-    // The page gains a line while the picture is still being read.
-    rerender(
-      <CoworkProvider env={env}>
-        {render([p("a", "one"), p("c", "later")])}
-      </CoworkProvider>,
+  }
+  const written = (keep: ReturnType<typeof vi.fn>) =>
+    toMarkdown(keep.mock.lastCall![0] as Block[], () => "");
+
+  it("asks a named file again once the page is brought back", async () => {
+    const { port, pages } = memoryFiles();
+    pages.set("f1", fileOf({ name: "before.txt" }));
+    const at = (stamp: number) => (
+      <CoworkProvider env={{ ...env, files: port }}>
+        <Blocks
+          page={makePage("pg", {
+            blocks: [p("a", "before.txt", { type: "page", ref: "f1" })],
+          })}
+          readOnly={false}
+          titleOf={() => undefined}
+          actions={actions()}
+          botActions={botActions()}
+          stamp={stamp}
+        />
+      </CoworkProvider>
     );
-    await waitFor(() => expect(a.setBlocks).toHaveBeenCalled());
-    const next = (a.setBlocks as ReturnType<typeof vi.fn>).mock
-      .calls[0][0] as Block[];
-    expect(next.map((b) => b.id)).toContain("c");
-    expect(next.map((b) => b.type)).toEqual(["p", "file", "p"]);
+    const { rerender } = render(at(0));
+    await screen.findByRole("button", {
+      name: "file.download name=before.txt",
+    });
+    pages.set("f1", fileOf({ name: "after.txt" }));
+    rerender(at(1));
+    expect(
+      await screen.findByRole("button", {
+        name: "file.download name=after.txt",
+      }),
+    ).toBeVisible();
+  });
+
+  it("shows one on its way here alone, and writes it once it is kept", async () => {
+    const files = memoryFiles();
+    const gate = held();
+    const put = files.port.putPart;
+    files.port.putPart = async (...args) => {
+      await gate.promise;
+      await put(...args);
+    };
+    const keep = vi.fn();
+    const { container } = mount(
+      <Kept start={[p("a", "one"), p("b", "two")]} keep={keep} />,
+      { files: files.port },
+    );
+    drop(container, note);
+    const sending = await screen.findByRole("group", {
+      name: "file.sending name=note.txt",
+    });
+    expect(keep).not.toHaveBeenCalled();
+    expectTouchSized(sending);
+    await act(async () => gate.release());
+    await waitFor(() => expect(keep).toHaveBeenCalled());
+    expect(written(keep)).toBe("one\n[note.txt](node:page-u1)\ntwo");
+    expect(screen.queryByRole("group", { name: /file\.sending/ })).toBeNull();
+    expect(
+      await screen.findByRole("button", {
+        name: "file.download name=note.txt",
+      }),
+    ).toBeVisible();
+  });
+
+  it("asks for files from the / menu and writes them after that line", async () => {
+    const { port } = memoryFiles();
+    const keep = vi.fn();
+    const { container } = mount(
+      <Kept start={[p("a", ""), p("b", "two")]} keep={keep} />,
+      { files: port },
+    );
+    const chooser =
+      container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const opened = vi.spyOn(chooser, "click");
+    const el = line();
+    el.focus();
+    el.textContent = "/";
+    caretAt(el, 1);
+    fireEvent.input(el);
+    await userEvent.click(
+      await screen.findByRole("option", { name: "block.file" }),
+    );
+    expect(opened).toHaveBeenCalled();
+    fireEvent.change(chooser, { target: { files: [note] } });
+    await waitFor(() =>
+      expect(written(keep)).toBe("[note.txt](node:page-u1)\ntwo"),
+    );
+  });
+
+  it("writes several in the order they were chosen", async () => {
+    const { port } = memoryFiles();
+    const keep = vi.fn();
+    const { container } = mount(
+      <Kept start={[p("a", "one"), p("b", "two")]} keep={keep} />,
+      { files: port },
+    );
+    drop(
+      container,
+      note,
+      new File(["y"], "two.txt"),
+      new File(["z"], "three.txt"),
+    );
+    await waitFor(() => expect(keep).toHaveBeenCalledTimes(3));
+    expect(written(keep)).toBe(
+      "one\n[note.txt](node:page-u1)\n[two.txt](node:page-u2)\n[three.txt](node:page-u3)\ntwo",
+    );
+  });
+
+  it("writes those kept while the person was away as they come back", async () => {
+    const { port } = memoryFiles();
+    const keep = vi.fn();
+    const start = [p("a", "one"), p("b", "two")];
+    const away = mount(<Kept start={start} keep={keep} />, { files: port });
+    drop(away.container, note, new File(["y"], "two.txt"));
+    away.unmount();
+    await waitFor(() =>
+      expect(
+        uploadsOf(port)
+          .list()
+          .map((s) => s.state),
+      ).toEqual(["done", "done"]),
+    );
+    expect(keep).not.toHaveBeenCalled();
+    mount(<Kept start={start} keep={keep} />, { files: port });
+    await waitFor(() => expect(keep).toHaveBeenCalled());
+    expect(written(keep)).toBe(
+      "one\n[note.txt](node:page-u1)\n[two.txt](node:page-u2)\ntwo",
+    );
+    expect(uploadsOf(port).list()).toEqual([]);
+  });
+
+  it("takes the place of the empty line it was put on", async () => {
+    const { port } = memoryFiles();
+    const keep = vi.fn();
+    const { container } = mount(<Kept start={[p("a", "")]} keep={keep} />, {
+      files: port,
+    });
+    drop(container, note);
+    await waitFor(() => expect(keep).toHaveBeenCalled());
+    expect(written(keep)).toBe("[note.txt](node:page-u1)");
+  });
+
+  it("shows why one was not taken, and what deleted files will give back", async () => {
+    const { port } = memoryFiles();
+    port.startUpload = async () => {
+      throw refusal("cowork.files_full", { left: 2048, returning: 1 });
+    };
+    const { a, container } = body([p("a", "one")], { env: { files: port } });
+    drop(container, note);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "file.full left=2 KB file.returning",
+    );
+    expect(screen.getByRole("button", { name: "file.retry" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "file.cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(a.setBlocks).not.toHaveBeenCalled();
   });
 
   it("takes none where the page is read-only", () => {
-    const { a, container } = body([p("a", "one")], { readOnly: true });
-    const file = new File(["x"], "note.txt", { type: "text/plain" });
-    fireEvent.drop(container.querySelector("[data-block=a]")!, {
-      dataTransfer: { files: [file], types: ["Files"] },
+    const { port } = memoryFiles();
+    const start = vi.spyOn(port, "startUpload");
+    const { container } = body([p("a", "one")], {
+      readOnly: true,
+      env: { files: port },
     });
-    expect(a.setBlocks).not.toHaveBeenCalled();
+    drop(container, note);
+    expect(screen.queryByRole("group", { name: /file\.sending/ })).toBeNull();
+    expect(start).not.toHaveBeenCalled();
   });
 });
 
@@ -467,10 +627,9 @@ describe("a bot's line", () => {
 
 describe("an app that cannot keep a file", () => {
   const file = new File(["x"], "note.txt", { type: "text/plain" });
-  const omit = { omit: ["canvas", "file"] as Block["type"][] };
 
   it("takes none that is dropped, and does not let the browser open it", () => {
-    const { a, container } = body([p("a", "one")], { env: omit });
+    const { a, container } = body([p("a", "one")]);
     const row = container.querySelector("[data-block=a]")!;
     const kept = fireEvent.drop(row, {
       dataTransfer: { files: [file], types: ["Files"] },
@@ -481,7 +640,7 @@ describe("an app that cannot keep a file", () => {
   });
 
   it("lets the drop be told, which a refused drag never is", () => {
-    const { container } = body([p("a", "one")], { env: omit });
+    const { container } = body([p("a", "one")]);
     const dataTransfer = { types: ["Files"], dropEffect: "" };
     fireEvent.dragOver(container.querySelector("[data-block=a]")!, {
       dataTransfer,
@@ -492,7 +651,7 @@ describe("an app that cannot keep a file", () => {
   it("says so for a file pasted alone, and stops saying it", () => {
     vi.useFakeTimers();
     try {
-      const { a } = body([p("a", "one")], { env: omit });
+      const { a } = body([p("a", "one")]);
       fireEvent.paste(line(), {
         clipboardData: { files: [file], getData: () => "" },
       });
@@ -517,7 +676,6 @@ describe("an app that cannot keep a file", () => {
           botActions={botActions()}
         />
       </div>,
-      omit,
     );
     const kept = fireEvent.drop(screen.getByText("beside"), {
       dataTransfer: { files: [file], types: ["Files"] },
@@ -529,7 +687,7 @@ describe("an app that cannot keep a file", () => {
   it("takes the words pasted beside a file, and not the file", () => {
     const exec = vi.fn(() => true);
     document.execCommand = exec as unknown as typeof document.execCommand;
-    const { a } = body([p("a", "one")], { env: omit });
+    const { a } = body([p("a", "one")]);
     fireEvent.paste(line(), {
       clipboardData: { files: [file], getData: () => "words" },
     });

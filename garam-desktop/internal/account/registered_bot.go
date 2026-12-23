@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -18,6 +19,9 @@ import (
 // garam-server ADR-0374).
 type RegisteredBots struct {
 	Client *Client
+	// PC is the ID this PC drew, which garam's record of a personal bot
+	// names (ADR-0398 decision 15). Only the personal bots read it.
+	PC string
 }
 
 var _ registeredbot.Platform = RegisteredBots{}
@@ -136,17 +140,42 @@ func (p RegisteredBots) SetIsolation(ctx context.Context, org, slug, isolation s
 	return nil
 }
 
+// SetAI implements registeredbot.Platform.
+func (p RegisteredBots) SetAI(ctx context.Context, org, slug string, ai registeredbot.AI) (time.Time, error) {
+	api, err := p.Client.session.SignedIn(ctx)
+	if err != nil {
+		return time.Time{}, err
+	}
+	resp, err := api.SetBotAIWithResponse(ctx, org, slug, platformsdk.BotAIBody{
+		Engine: ai.Engine, Company: optional(ai.Company), Model: optional(ai.Model),
+	})
+	if err != nil {
+		return time.Time{}, errorx.Wrap(err, "tell the organization which AI the bot runs on", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		err := refusal(resp.HTTPResponse, resp.Body)
+		if code, _, ok := errorx.CodeOf(err); ok && code == codeUnsupported {
+			return time.Time{}, registeredbot.ErrUntold
+		}
+		return time.Time{}, err
+	}
+	if resp.JSON200.Ai == nil || resp.JSON200.Ai.ReportedAt == nil {
+		return time.Time{}, errorx.New(errorx.KindUnavailable, "the API answered the registration without its AI")
+	}
+	return *resp.JSON200.Ai.ReportedAt, nil
+}
+
 // bot is a client presenting the delegated token of the registered bot
 // org's slug for the actions scope names, which garam checks the route
 // against (garam-server ADR-0374 decision 8). The token is the
 // session's to ask for and keep (session.BotAPI), so the PC holds no
 // credential of the bot's own.
 func (p RegisteredBots) bot(ctx context.Context, org, slug string, scope ...string) (*platformsdk.ClientWithResponses, error) {
-	return p.Client.session.BotAPI(ctx, botGRN(org, slug), scope)
+	return p.Client.session.BotAPI(ctx, RegisteredBotGRN(org, slug), scope)
 }
 
-// botGRN is the GRN garam holds the registered bot by.
-func botGRN(org, slug string) string { return grn.New(org, "bot", slug).String() }
+// RegisteredBotGRN is the GRN garam holds the registered bot by.
+func RegisteredBotGRN(org, slug string) string { return grn.New(org, "bot", slug).String() }
 
 // Mail implements registeredbot.Platform.
 func (p RegisteredBots) Mail(ctx context.Context, org, slug string) ([]registeredbot.Mail, error) {
@@ -266,6 +295,10 @@ func remote(b platformsdk.RegisteredBot) (registeredbot.Remote, error) {
 	}
 	if b.Soul != nil {
 		r.SOUL = *b.Soul
+	}
+	if b.Ai != nil && b.Ai.ReportedAt != nil {
+		r.AI = registeredbot.AI{Engine: b.Ai.Engine, Company: text(b.Ai.Company), Model: text(b.Ai.Model)}
+		r.AIToldAt = *b.Ai.ReportedAt
 	}
 	return r, nil
 }

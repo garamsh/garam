@@ -9,28 +9,54 @@ include ../tooling/make/test-images.mk
 
 # `make -C garam-desktop package VERSION=<semver>` builds the .deb, the
 # .rpm, the Arch package and the AppImage into packaging/out/dist/
-# (ADR-0202 §8). It is no part of `ci`: the desktop-package job of
-# .github/workflows/ci.yml runs it. Nothing uploads what it builds:
-# distribution waits for the owner's decision.
+# (ADR-0202 §8). It is no part of `ci`: the root's `packages-check`,
+# which the packages job of .github/workflows/ci.yml runs, takes its
+# steps one by one. Nothing uploads what it builds: distribution waits
+# for the owner's decision.
 
 .PHONY: ci system-deps format lint vet-cross test build gen check-gen package package-deps test-package-arch
+.PHONY: package-build package-linux package-appimage install-rpm install-arch
 
 ci: system-deps format lint test build check-gen
 
+# The last two lines of packages are what the fileserve scenario runs
+# the web view with: a virtual display, a session bus of its own and the
+# decoders of the videos it plays.
+#
 # The packages Wails v3.1.0 links on Linux by default: GTK 4,
 # WebKitGTK 6.0 and libsoup 3 (build tag gtk3 selects GTK 3 and
 # WebKitGTK 4.1 instead, which the app does not use). On a runner the
-# gate installs what is missing; elsewhere it names it.
-SYSTEM_PACKAGES := build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev
+# gate installs what is missing. Elsewhere it names it, and stops only
+# where the core cannot be built: without the scenario's packages that
+# scenario skips.
+SYSTEM_PACKAGES := build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev \
+	xvfb dbus-daemon \
+	gstreamer1.0-plugins-good gstreamer1.0-libav
 PKG_CONFIG_MODULES := gtk4 webkitgtk-6.0 libsoup-3.0
+TEST_COMMANDS := Xvfb dbus-run-session
+TEST_PLUGINS := isomp4 matroska vpx
+# Any one of these decodes the scenario's H.264.
+H264_PLUGINS := libav openh264 nvcodec va
 
 system-deps:
-	@if pkg-config --exists $(PKG_CONFIG_MODULES); then \
-		echo 'system-deps: $(PKG_CONFIG_MODULES) found'; \
+	@missing=''; \
+	for c in $(TEST_COMMANDS); do command -v $$c >/dev/null || missing="$$missing $$c"; done; \
+	for p in $(TEST_PLUGINS); do \
+		find /usr/lib /usr/lib64 -path "*/gstreamer-1.0/libgst$$p.so" 2>/dev/null | grep -q . || missing="$$missing libgst$$p.so"; \
+	done; \
+	h264=''; for p in $(H264_PLUGINS); do \
+		find /usr/lib /usr/lib64 -path "*/gstreamer-1.0/libgst$$p.so" 2>/dev/null | grep -q . && h264=found; \
+	done; \
+	test -n "$$h264" || missing="$$missing an-H.264-decoder"; \
+	pkg-config --exists $(PKG_CONFIG_MODULES) || missing="$$missing $(PKG_CONFIG_MODULES)"; \
+	if test -z "$$missing"; then \
+		echo 'system-deps: all found'; \
 	elif test -n "$$CI"; then \
 		$(REPO_ROOT)/tooling/ci/apt-install.sh $(SYSTEM_PACKAGES) && echo 'system-deps: installed $(SYSTEM_PACKAGES)'; \
+	elif pkg-config --exists $(PKG_CONFIG_MODULES); then \
+		echo "system-deps: missing$$missing — the web view scenario skips; install $(SYSTEM_PACKAGES)"; \
 	else \
-		echo 'system-deps: pkg-config finds none of $(PKG_CONFIG_MODULES) — install $(SYSTEM_PACKAGES)'; exit 1; \
+		echo "system-deps: missing$$missing — install $(SYSTEM_PACKAGES)"; exit 1; \
 	fi
 
 format:
@@ -89,7 +115,6 @@ VERSION ?= 0.0.0-dev
 OUT := packaging/out
 DIST := $(OUT)/dist
 APPIMAGE := $(DIST)/garam-desktop-x86_64.AppImage
-APPDIR := $(OUT)/appimage/garam-desktop-x86_64.AppDir
 
 # No bot proposes a bump of nfpm, linuxdeploy or the AppImage runtime
 # and no scheduled review is named, so they are the PM's to move. The
@@ -110,10 +135,11 @@ UPDATE_INFORMATION := gh-releases-zsync|garamsh|garam|latest|garam-desktop-x86_6
 # pixbuf loaders and GLib schemas.
 PACKAGE_PACKAGES := rpm file libarchive-tools librsvg2-dev libglib2.0-bin
 
-package-deps: system-deps
+package-deps:
 	@if test -n "$$CI"; then \
-		$(REPO_ROOT)/tooling/ci/apt-install.sh $(PACKAGE_PACKAGES) && echo 'package-deps: installed $(PACKAGE_PACKAGES)'; \
+		$(REPO_ROOT)/tooling/ci/apt-install.sh $(SYSTEM_PACKAGES) $(PACKAGE_PACKAGES) && echo 'package-deps: installed $(SYSTEM_PACKAGES) $(PACKAGE_PACKAGES)'; \
 	else \
+		$(MAKE) --no-print-directory system-deps && \
 		echo 'package-deps: needs $(PACKAGE_PACKAGES), not checked outside CI'; \
 	fi
 
@@ -125,54 +151,71 @@ fetch = curl -fsSL -o '$(3)' '$(1)' && echo '$(2)  $(3)' | sha256sum -c - && chm
 # the egress gateway the app runs (garam-bot ADR 0096 decision 5), is
 # built from the release go.mod names as a tool, the one whose
 # egressapi and sealed modules the app links, as that release builds
-# its own: static, trimmed, with no VCS stamp.
-package: package-deps
-	rm -rf $(OUT)
-	mkdir -p $(DIST) $(OUT)/appimage
-	@$(MAKE) --no-print-directory -C frontend install build
+# its own: static, trimmed, with no VCS stamp. The `garam` bundle takes
+# both binaries from here (the root's `package-files`).
+package-build: package-deps
+	mkdir -p $(OUT)
+	@$(MAKE) --no-print-directory -C frontend install
+	@$(MAKE) --no-print-directory -C frontend build
 	go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -X github.com/garamsh/garam/garam-desktop/internal/app.Version=$(VERSION)' -o $(OUT)/garam-desktop ./cmd/garam-desktop
 	CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false -ldflags='-s -w' -o $(OUT)/sluice github.com/garamsh/sluice/cmd/sluice
 	cp packaging/garam-desktop.svg $(OUT)/garam-desktop.svg
+
+# The steps of `package` after the build. Each works on what
+# `package-build` left, so none builds it again. package-linux empties
+# the packages' folder and goes first; the others can run side by side.
+package: package-build
+	@$(MAKE) --no-print-directory package-linux
+	@$(MAKE) --no-print-directory package-appimage
+	@if test -n "$$CI"; then $(MAKE) --no-print-directory install-rpm; fi
+	@echo 'package: $(VERSION)' && ls -l $(DIST)
+
+# Each artifact is read back: its metadata, and the files it holds. On a
+# runner the .deb is installed, and ldd then names no library as
+# missing.
+package-linux:
+	rm -rf $(DIST)
+	mkdir -p $(DIST)
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager deb --target '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager rpm --target '$(DIST)/garam-desktop-$(VERSION).x86_64.rpm'
 	VERSION='$(VERSION)' $(NFPM) package --config packaging/nfpm.yaml --packager archlinux --target '$(DIST)/garam-desktop-$(VERSION)-x86_64.pkg.tar.zst'
-	$(call fetch,$(LINUXDEPLOY_URL),$(LINUXDEPLOY_SHA256),$(OUT)/appimage/linuxdeploy-x86_64.AppImage)
-	$(call fetch,$(RUNTIME_URL),$(RUNTIME_SHA256),$(OUT)/appimage/runtime-x86_64)
-	LDAI_RUNTIME_FILE='$(CURDIR)/$(OUT)/appimage/runtime-x86_64' LDAI_UPDATE_INFORMATION='$(UPDATE_INFORMATION)' \
-		$(WAILS3) generate appimage -binary $(OUT)/garam-desktop -icon $(OUT)/garam-desktop.svg \
-		-desktopfile packaging/garam-desktop.desktop -outputdir $(DIST) -builddir $(OUT)/appimage
-	@# wails3 lays the AppDir out from the app's binary alone, and leaves
-	@# it in the build folder: sluice is put in it, and the AppImage and
-	@# its .zsync are packed again from it as wails3's last step packs
-	@# them, with the same linuxdeploy, runtime and update information.
-	install -D -m 0755 $(OUT)/sluice $(APPDIR)/usr/lib/garam/sluice
-	cd $(OUT)/appimage && OUTPUT=garam-desktop-x86_64.AppImage NO_STRIP=1 \
-		LDAI_RUNTIME_FILE='$(CURDIR)/$(OUT)/appimage/runtime-x86_64' LDAI_UPDATE_INFORMATION='$(UPDATE_INFORMATION)' \
-		./linuxdeploy-x86_64.AppImage --appimage-extract-and-run --appdir garam-desktop-x86_64.AppDir --output appimage
-	mv $(OUT)/appimage/garam-desktop-x86_64.AppImage $(APPIMAGE)
-	cp $(OUT)/appimage/garam-desktop-x86_64.AppImage.zsync $(DIST)/
-	@# Each artifact is read back: its metadata, and the files it holds.
 	dpkg-deb --info '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
 	dpkg-deb --contents '$(DIST)/garam-desktop_$(VERSION)_amd64.deb'
 	rpm -qp --info --requires --list '$(DIST)/garam-desktop-$(VERSION).x86_64.rpm'
 	bsdtar -xOf '$(DIST)/garam-desktop-$(VERSION)-x86_64.pkg.tar.zst' .PKGINFO
 	bsdtar -tf '$(DIST)/garam-desktop-$(VERSION)-x86_64.pkg.tar.zst'
-	test "$$($(APPIMAGE) --appimage-updateinformation)" = '$(UPDATE_INFORMATION)'
-	cd $(OUT)/appimage && ../dist/garam-desktop-x86_64.AppImage --appimage-extract >/dev/null && \
-		test -x squashfs-root/usr/bin/garam-desktop && test -x squashfs-root/usr/lib/garam/sluice && \
-		find squashfs-root -name WebKitNetworkProcess | grep .
-	@# Each is installed, and ldd then names no library as missing.
 	@if test -n "$$CI"; then \
 		sudo apt-get install -y -qq './$(DIST)/garam-desktop_$(VERSION)_amd64.deb' && \
 		libs="$$(ldd /usr/bin/garam-desktop)" && ! echo "$$libs" | grep 'not found' && \
 		echo 'package: the .deb installs'; \
 	fi
-	@if test -n "$$CI"; then \
-		docker run --rm -v '$(CURDIR)/$(DIST):/dist:ro' $(FEDORA_TEST_IMAGE) sh -ec \
-			'dnf install -y -q $(DNF_NET) /dist/garam-desktop-$(VERSION).x86_64.rpm; libs="$$(ldd /usr/bin/garam-desktop)"; ! echo "$$libs" | grep "not found"' && \
-		echo 'package: the .rpm installs on $(FEDORA_TEST_IMAGE)'; \
-	fi
-	@echo 'package: $(VERSION)' && ls -l $(DIST)
+
+package-appimage:
+	rm -rf $(OUT)/appimage
+	mkdir -p $(OUT)/appimage
+	$(call fetch,$(LINUXDEPLOY_URL),$(LINUXDEPLOY_SHA256),$(OUT)/appimage/linuxdeploy-pinned-x86_64.AppImage)
+	$(call fetch,$(RUNTIME_URL),$(RUNTIME_SHA256),$(OUT)/appimage/runtime-x86_64)
+	@# wails3 lays the AppDir out from the app's binary alone and then
+	@# runs the linuxdeploy it finds in the build folder, so the one it
+	@# finds there is a wrapper that puts sluice in the AppDir before the
+	@# pack. The AppImage is then deployed and packed once.
+	install -m 0755 packaging/linuxdeploy.sh $(OUT)/appimage/linuxdeploy-x86_64.AppImage
+	SLUICE='$(CURDIR)/$(OUT)/sluice' \
+		LDAI_RUNTIME_FILE='$(CURDIR)/$(OUT)/appimage/runtime-x86_64' LDAI_UPDATE_INFORMATION='$(UPDATE_INFORMATION)' \
+		$(WAILS3) generate appimage -binary $(OUT)/garam-desktop -icon $(OUT)/garam-desktop.svg \
+		-desktopfile packaging/garam-desktop.desktop -outputdir $(DIST) -builddir $(OUT)/appimage
+	cp $(OUT)/appimage/garam-desktop-x86_64.AppImage.zsync $(DIST)/
+	test "$$($(APPIMAGE) --appimage-updateinformation)" = '$(UPDATE_INFORMATION)'
+	cd $(OUT)/appimage && ../dist/garam-desktop-x86_64.AppImage --appimage-extract >/dev/null && \
+		test -x squashfs-root/usr/bin/garam-desktop && test -x squashfs-root/usr/lib/garam/sluice && \
+		find squashfs-root -name WebKitNetworkProcess | grep .
+
+# Installs the .rpm in a Fedora container; ldd then names no library as
+# missing.
+install-rpm:
+	docker run --rm -v '$(CURDIR)/$(DIST):/dist:ro' $(FEDORA_TEST_IMAGE) sh -ec \
+		'dnf install -y -q $(DNF_NET) /dist/garam-desktop-$(VERSION).x86_64.rpm; libs="$$(ldd /usr/bin/garam-desktop)"; ! echo "$$libs" | grep "not found"'
+	@echo 'package: the .rpm installs on $(FEDORA_TEST_IMAGE)'
 
 # Installs the Arch package in an unprivileged container that runs no
 # systemd and runs packaging/test/install-arch.sh there. A privileged
@@ -180,6 +223,9 @@ package: package-deps
 # 2026-12-08), and neither is needed to install with pacman and read
 # the files and the desktop entry. It is not part of `make ci` either.
 test-package-arch: package
+	@$(MAKE) --no-print-directory install-arch
+
+install-arch:
 	@package=$$(cd $(DIST) && ls *.pkg.tar.zst); \
 	docker run --rm \
 		-v '$(CURDIR)/$(DIST):/packages:ro' -v '$(CURDIR)/packaging/test:/test:ro' \

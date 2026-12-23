@@ -103,9 +103,11 @@ export interface Block {
   rows?: string[][];
   // A canvas: what was drawn on it, one SVG path a stroke.
   strokes?: string[];
-  // A file dropped on the page. An image small enough keeps its
-  // picture here; the platform keeps a file's bytes as the file node.
-  file?: { name: string; size: number; type: string; data?: string };
+  // A file line of an older body, which holds no bytes: only its name
+  // is drawn. A file kept now is a page line (ADR-0387 decision 1).
+  // onPC is a file that stays on the page owner's PC, which a shared
+  // page's copy names and does not hold.
+  file?: { name: string; onPC?: boolean };
   // The bot writing this line now: the server's few-minute mark that
   // keeps a second bot off it. A person sees it and is not stopped.
   writing?: string;
@@ -121,6 +123,14 @@ export interface Grant {
   // A person's, a bot's or a team's ID: one rule for each.
   who: string;
   role: Role;
+}
+
+// The order a drawer's list is in (ADR-0388 decision 7): the one people
+// dragged it into, or by a fact of each page. The choice is the
+// person's and is never written in the sheet.
+export interface ViewSort {
+  by: "order" | "title" | "changed" | "type" | "size";
+  desc?: boolean;
 }
 
 export interface Page {
@@ -149,6 +159,12 @@ export interface Page {
   by: string;
   at: number;
   trashed?: boolean;
+  // A drawer (ADR-0388), which the app sets as `IsDrawer` of lib/cowork
+  // rules: the sheet marks the page and it is at the top. No screen
+  // works it out again.
+  drawer?: boolean;
+  // The file a file page holds.
+  file?: { type: string; size: number };
   // Who may do what here. Absent, the page takes its parent's grants.
   share?: Grant[];
   // Set where this page narrows what the organization's members get:
@@ -173,6 +189,8 @@ export interface Version {
   authors: string[];
   // The work the change was for: a bot's task, or a restore.
   cause?: string;
+  // Those of `authors` that wrote on an errand, with whose it was.
+  errands?: { bot: Party; for: Party }[];
   // A name someone gave this version.
   tag?: string;
   // Where a bot's task starts and ends: the history shows the versions
@@ -351,6 +369,8 @@ export interface Comment {
   // The conversation it is in, by its first comment's ID.
   thread: string;
   by: Party;
+  // The assignee whose errand the bot that wrote it was on.
+  for?: Party;
   // Markdown, with a mention as `[@name](person:<id>)`; empty where it
   // was deleted.
   body: string;

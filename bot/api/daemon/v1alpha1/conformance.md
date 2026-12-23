@@ -119,6 +119,9 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/logins/a-restart-drops-the-session-and-keeps-the-login` | LOGIN-9 |
 | `server/logins/are-the-place-owners-alone` | T-5: the place names its login uids, a peer that is not one of them is refused, and its state and its watch carry no login |
 | `server/accounts/lists-the-accounts-in-the-places-order` | ACCT-1: the members, `default`, no credential, a harness with none refused |
+| `server/accounts/says-which-need-a-sign-in-and-who-waits` | ACCT-6: `signIn` with a state that is no usable one, and `waitingBots` sorted, of Bots the place holds, and absent where no sign-in is asked for |
+| `server/accounts/lists-the-changes-of-the-logins` | ACCT-7: the oldest first, each of a known kind, `since` not after `at`, at most 500, a harness with none refused |
+| `server/accounts/lists-the-folders-records-stayed-in` | ACCT-8: whole paths, something said of each, a harness with none refused |
 | `server/accounts/sets-the-order-of-each-account-once` | ACCT-2: a taken order, one that leaves out, repeats or invents an account, and that a refusal changes none |
 | `server/accounts/renames-an-account` | ACCT-3: a label, an empty one, a line break, one too long, an account that is none |
 | `server/accounts/refuses-to-remove-what-stays` | ACCT-4's refusals: `default`, an account that is none |
@@ -142,6 +145,8 @@ What the suite does not hold, and why:
 - WATCH-6 is held only as far as the tests wait. WATCH-7's 429 past the daemon's bound is not held: the bound is the daemon's own, and a daemon with none passes.
 - The 60 seconds LOGIN-4 and LOGIN-6 hold an answer, LOGIN-7's disk and log, and LOGIN-8's 10 minutes, are not waited out or seen at a socket. LOGIN-4's rule that the daemon reads, copies and verifies nothing the engine's login writes, and sets no credential in an environment, binds the daemon's runs of Claude Code, which its own tests hold (`TestDaemon_OpensNoEnginesCredentialFile_ADR0097`, `internal/daemon/logins_test.go`, `internal/daemon/loginrun`); the suite holds what a client sees of it, LOGIN-2's `unknown`. LOGIN-8's ending of the engine's run, and DMN-8, are held by the daemon's own tests too.
 - ACT-9 to ACT-12 need a host whose harness runs a subagent, which the reference daemon's fixture host does not: they are held by the daemon's own tests (`internal/daemon/activity_test.go`, `TestItems_*`), and the reference daemon answers no `items`, as ACT-9 lets a daemon whose host reports none.
+- ACCT-6's Bots that wait and MSG-12's reasons need a place of login folders and an engine whose login ends, and are held by the daemon's own tests (`internal/daemon/loginvalues_internal_test.go`, `internal/bot/driver_records_test.go`).
+- OBJ-10 needs a place in developer mode and LOGIN-2's `unsupported` an engine of another version, and are held by the daemon's own tests (`internal/daemon/accessworkspace_internal_test.go`, `internal/daemon/folderlogin_internal_test.go`, `pkg/hostworkspace/enginelogin_linux_test.go`).
 - ACCT-5's session that signs an account in needs an engine's own device sign-in, and is held by the daemon's own tests (`internal/daemon/loginrun`, `internal/daemon/accountlogin_internal_test.go`).
 - ACCT-4's removal of an account that is held changes the accounts the tests after it read, so it is held by the daemon's own tests (`internal/daemon/accountsvc_internal_test.go`). The daemon's choice of account, its rest at a usage limit and its expiry at a refusal need an engine that fails, and are held there too.
 - CRED-4 binds the server that verifies a credential, not the daemon. VER-3 to VER-5 bind the client.

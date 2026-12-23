@@ -36,9 +36,9 @@ info:
     garam's signature on a message with (ADR-0101), which anyone may
     read. `exchangeClientAssertion` is authenticated by the client
     assertion in its body (ADR-0102).
-    `pollBotMailbox` and `ackBotMailbox` are authenticated by a
-    bot's token bound to its process's key, under `botDPoP`
-    (ADR-0191). Every other operation
+    `pollBotMailbox`, `ackBotMailbox` and, of a bot garam declared,
+    `reportBotPresence` are authenticated by a bot's token bound to its
+    process's key, under `botDPoP` (ADR-0191). Every other operation
     requires a token. Every caller verifies garam against the
     garam server root, which it holds before it calls: the listener
     presents that root's leaf to everyone (ADR-0040), and a caller that
@@ -624,21 +624,33 @@ paths:
       operationId: reportBotPresence
       tags: [bot]
       security:
+        - botDPoP: []
         - machineToken: []
         - machineBearer: []
           executionHeader: []
         - machineToken: []
         - machineBearer: []
-      summary: Report whether a bot is online, away or offline.
+      summary: Report whether a bot is online, at work, away or offline.
       description: >-
         The bot's own report that it is here (ADR-0280), as a member
         reports for themselves and a registered bot for itself: the same
-        store the organization's People reads, the same 90 seconds a
-        report holds and the same write floor (ADR-0278 decision 1). A
-        report that comes sooner than the floor is accepted and changes
-        nothing, and a bot that stops reporting reads offline once
-        90 seconds pass, which is the difference from `reportRuntimeState`
-        whose last report stands until another replaces it.
+        store the organization's screens read and the same 90 seconds a
+        report holds (ADR-0278 decision 1). A bot that stops reporting
+        reads offline once 90 seconds pass, which is the difference from
+        `reportRuntimeState` whose last report stands until another
+        replaces it.
+
+        A bot reports every 30 seconds, and between them when it takes up
+        work and when it lays it down (garam-server ADR-0395 decision 3).
+        garam does not serve that part yet: it answers `working` with 400,
+        reads no `page`, and answers 204 to a change that comes within 2
+        seconds of the last report without keeping it. A bot whose
+        `working` is answered 400 reports `online` in its place, at once
+        and until its process starts again.
+
+        One report is of one bot. A process that hosts several sends one
+        for each, by that bot's own credential and at its own epoch, since
+        no credential speaks for two.
 
         The caller reports for the bot it authenticates as and is
         refused every other one. The report carries the epoch and is
@@ -648,6 +660,16 @@ paths:
         `failed_precondition`, a missing execution token 401, one that is
         not current 403, and a bot access token outside the bot's lineage,
         epoch or dates 409.
+
+        A bot garam declared and placed holds neither of those, and
+        reports with its bot token under `botDPoP`, delegated or not, as
+        it sends a message (garam-server ADR-0374): the token names the
+        bot, the report carries no epoch, and none is read. It asks no
+        permission of its own, so a bot that is live says it is here
+        whatever it may send. Another bot's presence is 404, as a bot
+        that is not there is, a deleted one among them; a token that is
+        expired or comes without its proof is 401. garam does not serve
+        this yet, and a garam of before answers such a report 401.
       parameters:
         - $ref: '#/components/parameters/bot'
       requestBody:
@@ -658,7 +680,7 @@ paths:
               $ref: '#/components/schemas/BotPresenceReport'
       responses:
         '204':
-          description: Recorded, or turned away by the write floor.
+          description: Received.
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -2386,15 +2408,29 @@ components:
       description: >-
         One bot's account of whether it is here, at the epoch its
         assignment is on.
-      required: [epoch, status]
+      required: [status]
       properties:
         epoch:
           type: integer
           minimum: 1
-          description: The epoch the reporter believes the assignment is on, as in `RuntimeStateReport`.
+          description: >-
+            The epoch the reporter believes the assignment is on, as in
+            `RuntimeStateReport`. Required of a report under
+            `machineToken` or `machineBearer`, and not read under
+            `botDPoP`.
         status:
           type: string
-          enum: [online, away, offline]
+          enum: [online, away, offline, working]
+          x-enum-varnames: [Online, Away, Offline, BotPresenceWorking]
+          description: >-
+            `working` is a bot that has a turn or a run in hand and waits
+            for no person; one that waits is `online`.
+        page:
+          type: string
+          description: >-
+            The ID of the Cowork page it is working on, with `working`
+            alone. It is kept only where it is a page of the bot's
+            organization, and told only to who may read it.
     TokenExchange:
       type: object
       description: >-
@@ -2996,6 +3032,23 @@ components:
           description: >-
             The W3C traceparent of the request the message was posted
             in, where that request was traced.
+        contextId:
+          type: string
+          minLength: 16
+          maxLength: 128
+          pattern: "^[A-Za-z0-9_-]+$"
+          description: >-
+            garam's name of the conversation the turn is of, which the bot's
+            process continues: one for a person and a bot, drawn at random,
+            and another after the chat is deleted. It is neither derived from
+            nor shown to the person or the bot, and is no credential. Absent
+            where garam names none, and each turn is then a conversation of
+            its own.
+        continued:
+          type: boolean
+          description: >-
+            Whether the bot answered an earlier turn of the conversation, so
+            a process that holds nothing of it tells the person. Absent, false.
     BotChatReplySubmission:
       type: object
       required: [body]
@@ -3646,8 +3699,9 @@ components:
         A bot's token, which the bot token exchange answered, as
         `Authorization: DPoP <token>`, with a `DPoP` header carrying a
         proof signed by the key the token is bound to (RFC 9449,
-        ADR-0191). `pollBotMailbox` and `ackBotMailbox` alone accept
-        it, and refuse it sent as `Bearer`. garam stores only its hash.
+        ADR-0191). `pollBotMailbox`, `ackBotMailbox` and
+        `reportBotPresence` alone accept it, and refuse it sent as
+        `Bearer`. garam stores only its hash.
     operationHeader:
       type: apiKey
       in: header

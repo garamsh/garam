@@ -1,8 +1,11 @@
 import {
+  ArchiveIcon,
   ChevronRightIcon,
   FileTextIcon,
   MoreHorizontalIcon,
   PlusIcon,
+  TriangleAlertIcon,
+  UploadIcon,
   UsersIcon,
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useState } from "react";
@@ -10,13 +13,15 @@ import { type ComponentType, type ReactNode, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "../../ui/dropdown-menu";
 import { cn } from "../../lib/utils";
+import { droppedFiles } from "../files/drawer-uploads";
+import { useUploads } from "../files/upload";
 import { reveal } from "../env/design";
 import { useDesign, useEnv, useT } from "../env/env";
+import { MenuEntries } from "../page/menu-entries";
+import { trashEntry } from "../page/more";
 import type { Page, Role } from "../port/model";
 import {
   canEdit,
@@ -38,6 +43,8 @@ export interface TreeMove {
   parent: string | null;
   before: string | null;
   changesAccess: boolean;
+  // A drawer went under a page, where it is drawn as a page (ADR-0388).
+  drawerNested: boolean;
 }
 
 // Cowork's tree of pages (ADR-0362): a page dragged onto another's
@@ -55,6 +62,12 @@ export function PageTree({
   onOpen,
   onNewPage,
   onMove,
+  onNewDrawer,
+  onDrawer,
+  mayBeDrawer = () => true,
+  onTrash,
+  mayTrash,
+  onFiles,
   iconOf = () => FileTextIcon,
 }: {
   pages: Pages;
@@ -67,12 +80,28 @@ export function PageTree({
   onOpen: (id: string) => void;
   onNewPage: (parent: string) => void;
   onMove: (move: TreeMove) => void;
+  // Where the app makes drawers, the tree has a heading with their
+  // button, and a top row's menu makes a page a drawer or back.
+  onNewDrawer?: () => void;
+  onDrawer?: (id: string, on: boolean) => void;
+  // Whether a top page may be marked: a page's kind is the app's to
+  // know, and a file, a canvas or a room is no drawer.
+  mayBeDrawer?: (page: Page) => boolean;
+  // Where given, a row's menu puts its page in the trash, with the pages
+  // inside it; the app says so, with the way back.
+  onTrash?: (id: string) => void;
+  // Whether this person may: whoever may edit the page, unless the app
+  // knows better.
+  mayTrash?: (page: Page) => boolean;
+  // Files let go on a drawer's row, and whether a folder, which is not
+  // taken, was among them.
+  onFiles?: (id: string, files: File[], folder: boolean) => void;
   // The icon a row's kind has elsewhere in the app: a room, a file and a
   // canvas are pages of the tree too.
   iconOf?: (page: Page) => ComponentType<{ className?: string }>;
 }) {
   const { t } = useT();
-  const { people, teams } = useEnv();
+  const { people, teams, files } = useEnv();
   const design = useDesign();
   const [dragging, setDragging] = useState<string | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
@@ -86,6 +115,7 @@ export function PageTree({
       id,
       parent,
       before,
+      drawerNested: !!pages[id]?.drawer && parent !== null,
       changesAccess: moveChangesAccess(
         pages,
         id,
@@ -106,6 +136,16 @@ export function PageTree({
     requestAnimationFrame(() =>
       document.querySelector<HTMLElement>(`[data-tree-row="${p.id}"]`)?.focus(),
     );
+  };
+
+  // The row the focus goes to once its own page has left the tree.
+  const [after] = useState(() => new Map<string, string>());
+  const trash = (p: Page, run: (id: string) => void) => {
+    const siblings = childrenOf(pages, p.parent);
+    const at = siblings.findIndex((x) => x.id === p.id);
+    const next = (siblings[at + 1] ?? siblings[at - 1])?.id ?? p.parent;
+    if (next) after.set(p.id, next);
+    run(p.id);
   };
 
   const finish = () => {
@@ -133,6 +173,16 @@ export function PageTree({
     return false;
   };
 
+  // What is on its way into each drawer, and what could not be sent:
+  // the lines themselves stand on the drawer's own page.
+  const sendings = useUploads(files).filter((s) => s.drawer);
+  const sendingInto = (id: string) => {
+    const into = sendings.filter((s) => s.host === id && s.state !== "done");
+    if (into.some((s) => s.state === "failed" || s.state === "cancelFailed"))
+      return "notSent";
+    return into.length ? "sending" : null;
+  };
+
   const tops = childrenOf(pages, null);
   // The row Tab lands on: the page open where its row is in sight.
   const inSight = (id: string | null): boolean => {
@@ -149,7 +199,11 @@ export function PageTree({
     const unfolded = shownOpen(p);
     const mark = drop?.id === p.id ? drop.where : null;
     const editable = canEdit(roleOn(p));
-    const Icon = iconOf(p);
+    const trashable = !!onTrash && (mayTrash ? mayTrash(p) : editable);
+    const controls = editable || trashable;
+    const Icon = p.drawer ? ArchiveIcon : iconOf(p);
+    const takesFiles = !!p.drawer && !!onFiles && editable;
+    const into = p.drawer ? sendingInto(p.id) : null;
     return (
       // A tree owns items and groups, so the list item says nothing.
       <li key={p.id} role="none">
@@ -160,6 +214,11 @@ export function PageTree({
             setDragging(p.id);
           }}
           onDragOver={(e) => {
+            if (takesFiles && e.dataTransfer.types.includes("Files")) {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "copy";
+              return;
+            }
             if (!dragging || dragging === p.id) return;
             e.preventDefault();
             const box = e.currentTarget.getBoundingClientRect();
@@ -168,7 +227,13 @@ export function PageTree({
             if (drop?.id !== p.id || drop.where !== where)
               setDrop({ id: p.id, where });
           }}
-          onDrop={finish}
+          onDrop={(e) => {
+            if (!takesFiles || !e.dataTransfer.types.includes("Files"))
+              return finish();
+            e.preventDefault();
+            const dropped = droppedFiles(e.dataTransfer);
+            onFiles(p.id, dropped.files, dropped.folder);
+          }}
           onDragEnd={() => {
             setDragging(null);
             setDrop(null);
@@ -202,7 +267,7 @@ export function PageTree({
             const at = rows.indexOf(e.currentTarget);
             const focusRow = (el?: HTMLElement | null) => el?.focus();
             if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
-              if (!editable) return;
+              if (!controls) return;
               setMenuFor(p.id);
             } else if (e.altKey && e.key.startsWith("Arrow")) {
               if (!editable) return;
@@ -264,40 +329,54 @@ export function PageTree({
               !p.title && "text-muted-foreground",
             )}
           >
-            {p.title || t("untitled")}
+            {p.title || t(p.drawer ? "untitledDrawer" : "untitled")}
           </span>
+          {into && (
+            <span
+              role="img"
+              aria-label={t(`tree.${into}`)}
+              title={t(`tree.${into}`)}
+              className={
+                into === "notSent"
+                  ? "text-destructive"
+                  : "text-muted-foreground"
+              }
+            >
+              {into === "notSent" ? (
+                <TriangleAlertIcon className="size-3.5" />
+              ) : (
+                <UploadIcon className="size-3.5" />
+              )}
+            </span>
+          )}
           {p.share && (
             <span title={t("shareChanged")} className="text-muted-foreground">
               <UsersIcon className="size-3.5" />
             </span>
           )}
-          {editable && (
-            // The row's controls take no width until it is pointed at or
-            // holds the focus, so the name has the whole row.
-            <span
-              className={cn(
-                "-ml-1 flex shrink-0 overflow-hidden",
-                design.chrome === "hover" &&
-                  "w-0 group-focus-within/item:w-auto group-hover/item:w-auto has-data-[state=open]:w-auto touch:w-auto",
+          {controls && (
+            // Their place is kept, so a name does not move as the row is
+            // pointed at.
+            <span className="-ml-1 flex shrink-0 justify-end">
+              {editable && (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={t("block.subpage")}
+                  title={t("block.subpage")}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOpen((o) => ({ ...o, [p.id]: true }));
+                    onNewPage(p.id);
+                  }}
+                  className={cn(
+                    "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
+                    reveal(design, "item"),
+                  )}
+                >
+                  <PlusIcon className="size-3.5" />
+                </button>
               )}
-            >
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label={t("block.subpage")}
-                title={t("block.subpage")}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setOpen((o) => ({ ...o, [p.id]: true }));
-                  onNewPage(p.id);
-                }}
-                className={cn(
-                  "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted touch:size-11",
-                  reveal(design, "item"),
-                )}
-              >
-                <PlusIcon className="size-3.5" />
-              </button>
               <DropdownMenu
                 open={menuFor === p.id}
                 onOpenChange={(on) => setMenuFor(on ? p.id : null)}
@@ -317,26 +396,51 @@ export function PageTree({
                 <DropdownMenuContent
                   align="start"
                   className="w-auto min-w-52"
+                  // A click on a line is the menu's, not the row's.
+                  onClick={(e) => e.stopPropagation()}
                   onCloseAutoFocus={(e) => {
                     e.preventDefault();
+                    const row = after.get(p.id) ?? p.id;
+                    after.delete(p.id);
                     document
-                      .querySelector<HTMLElement>(`[data-tree-row="${p.id}"]`)
+                      .querySelector<HTMLElement>(`[data-tree-row="${row}"]`)
                       ?.focus();
                   }}
                 >
-                  {(
-                    [
-                      ["up", "moveUp", "Alt ↑"],
-                      ["down", "moveDown", "Alt ↓"],
-                      ["in", "moveIn", "Alt →"],
-                      ["out", "moveOut", "Alt ←"],
-                    ] as const
-                  ).map(([how, word, key]) => (
-                    <DropdownMenuItem key={how} onSelect={() => place(p, how)}>
-                      {t(word)}
-                      <DropdownMenuShortcut>{key}</DropdownMenuShortcut>
-                    </DropdownMenuItem>
-                  ))}
+                  <MenuEntries
+                    entries={[
+                      ...(editable
+                        ? (
+                            [
+                              ["up", "moveUp", "Alt ↑"],
+                              ["down", "moveDown", "Alt ↓"],
+                              ["in", "moveIn", "Alt →"],
+                              ["out", "moveOut", "Alt ←"],
+                            ] as const
+                          ).map(([how, word, shortcut]) => ({
+                            id: how,
+                            label: t(word),
+                            shortcut,
+                            run: () => place(p, how),
+                          }))
+                        : []),
+                      ...(editable &&
+                      onDrawer &&
+                      p.parent === null &&
+                      (p.drawer || mayBeDrawer(p))
+                        ? [
+                            {
+                              id: "drawer",
+                              label: t(p.drawer ? "makePage" : "makeDrawer"),
+                              run: () => onDrawer(p.id, !p.drawer),
+                            },
+                          ]
+                        : []),
+                      ...(trashable
+                        ? [trashEntry(t, () => trash(p, onTrash))]
+                        : []),
+                    ]}
+                  />
                 </DropdownMenuContent>
               </DropdownMenu>
             </span>
@@ -349,7 +453,7 @@ export function PageTree({
     );
   };
 
-  return (
+  const rows = (
     <ul
       role="tree"
       aria-label={t("pages")}
@@ -357,5 +461,29 @@ export function PageTree({
     >
       {tops.map((p) => row(p, 1))}
     </ul>
+  );
+  // The tree keeps its place as the head line comes, which an app
+  // learns of after it drew the rows.
+  return (
+    <>
+      {onNewDrawer && (
+        <div className="group/head flex items-center justify-between pr-1 pl-2">
+          <h2 className="text-xs text-muted-foreground">{t("pages")}</h2>
+          <button
+            type="button"
+            aria-label={t("newDrawer")}
+            title={t("newDrawer")}
+            onClick={onNewDrawer}
+            className={cn(
+              "flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none touch:size-11",
+              reveal(design, "head"),
+            )}
+          >
+            <ArchiveIcon aria-hidden className="size-3.5" />
+          </button>
+        </div>
+      )}
+      {rows}
+    </>
   );
 }

@@ -24,7 +24,7 @@ func personalService(i *identity, bots ...place.Bot) *PersonalBotService {
 
 func personalServiceOver(i *identity, local localBots, removed *PersonalRemovals) *PersonalBotService {
 	regs := registrationList{regs: []registeredbot.Registration{{Bot: "ann-local"}}}
-	return &PersonalBotService{personal: personalBots{bots: local, registered: regs, account: i, log: slog.New(slog.DiscardHandler), removed: removed}, removed: removed}
+	return &PersonalBotService{personal: personalBots{bots: local, typed: hubNames{}, registered: regs, account: i, log: slog.New(slog.DiscardHandler), removed: removed}, removed: removed}
 }
 
 // madeLocal is a place whose bots come and go.
@@ -131,24 +131,48 @@ func TestPersonalBotService_DeclaresABotGaramHoldsNoneForBeforeSwitchingItAndRef
 	assert.Equal(t, []string{"late"}, i.declared)
 }
 
-func TestPersonalBotService_SwitchesNeitherOfTwoBotsHeldUnderOneName(t *testing.T) {
-	i := &twin{identity: identity{held: map[string]string{}}}
-	s := personalService(&i.identity, place.Bot{Name: "pat"})
-	s.personal.account = i
+func TestPersonalBotService_DeletesEveryRecordOfTheNameThatIsThisPCsOrNobodysWithTheBot(t *testing.T) {
+	i := &identity{held: map[string]string{"pat": "grn:root/iam/bot/p1"}, serial: 1,
+		second: []account.PersonalBot{{Name: "pat", GRN: "grn:root/iam/bot/p2"}, {Name: "kim", GRN: "grn:root/iam/bot/k1"}}}
+	s := personalService(i, place.Bot{Name: "pat"})
 
-	_, err := s.SetOn(t.Context(), "pat", false)
+	s.made(t.Context(), "pat")
 
-	assert.ErrorIs(t, err, errAmbiguous)
-	assert.Empty(t, i.off)
-	s.deleted(t.Context(), "pat")
-	assert.Empty(t, i.removed, "neither is deleted with the one that was")
+	assert.Equal(t, []string{"grn:root/iam/bot/p1", "grn:root/iam/bot/p2"}, i.removed, "neither is left for the new bot to be given")
+	assert.Equal(t, "grn:root/iam/bot/pat-2", i.held["pat"])
+	assert.Empty(t, s.removed.names())
 }
 
-// twin is garam holding two bots called pat.
-type twin struct{ identity }
+func TestPersonalBotService_DeletesNoneOfSeveralWhereGaramDoesNotSayWhichPCEachIsOf(t *testing.T) {
+	i := &identity{held: map[string]string{"pat": "grn:root/iam/bot/p1", "kim": "grn:root/iam/bot/k1"}, readsNoPC: true,
+		second: []account.PersonalBot{{Name: "pat", GRN: "grn:root/iam/bot/p2"}}}
+	s := personalService(i)
 
-func (twin) PersonalBots(context.Context) ([]account.PersonalBot, error) {
-	return []account.PersonalBot{{Name: "pat", GRN: "grn:root/iam/bot/p1"}, {Name: "pat", GRN: "grn:root/iam/bot/p2"}}, nil
+	s.deleted(t.Context(), "pat")
+	s.deleted(t.Context(), "kim")
+
+	assert.Equal(t, []string{"grn:root/iam/bot/k1"}, i.removed, "one of the two may be another PC's bot, and kim's is the only one")
+	assert.Equal(t, []string{"pat"}, s.removed.names())
+
+	i.readsNoPC = false
+	s.Retry(t.Context())
+	assert.Equal(t, []string{"grn:root/iam/bot/k1", "grn:root/iam/bot/p1", "grn:root/iam/bot/p2"}, i.removed)
+	assert.Empty(t, s.removed.names())
+}
+
+func TestPersonalBotService_DeclaresNoNewBotWhileTheRecordOfTheOldOneOfTheNameIsKept(t *testing.T) {
+	i := &identity{held: map[string]string{"pat": "grn:root/iam/bot/p1"}, serial: 1, keeps: errors.New("garam.sh did not answer")}
+	s := personalService(i, place.Bot{Name: "pat"}, place.Bot{Name: "kim"})
+
+	s.made(t.Context(), "pat")
+	s.Retry(t.Context())
+	require.NoError(t, s.personal.Declare(t.Context()))
+
+	assert.Equal(t, []string{"kim"}, i.declared, "declared, pat would be given the old bot's GRN and its grants")
+	i.keeps = nil
+	s.Retry(t.Context())
+	assert.Equal(t, []string{"grn:root/iam/bot/p1"}, i.removed)
+	assert.Equal(t, "grn:root/iam/bot/pat-3", i.held["pat"])
 }
 
 func TestPersonalBotService_KeepsADeletionMadeSignedOutAndDeletesItAtTheNextSignInBeforeTheNewBotOfTheNameIsDeclared(t *testing.T) {
@@ -167,7 +191,7 @@ func TestPersonalBotService_KeepsADeletionMadeSignedOutAndDeletesItAtTheNextSign
 	trouble, err := s.Trouble(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, PersonalBotTrouble{Undeclared: []string{}, Undeleted: []string{}}, trouble, "signed out knows nothing of garam; the live name is not told as a gone bot")
-	bound, err := personalBots{bots: local, registered: registrationList{}, account: i, log: slog.New(slog.DiscardHandler), removed: removed}.PersonalBots(t.Context())
+	bound, err := personalBots{bots: local, typed: hubNames{}, registered: registrationList{}, account: i, log: slog.New(slog.DiscardHandler), removed: removed}.PersonalBots(t.Context())
 	assert.Error(t, err)
 	assert.Empty(t, bound)
 
@@ -182,6 +206,16 @@ func TestPersonalBotService_KeepsADeletionMadeSignedOutAndDeletesItAtTheNextSign
 }
 
 func removedPath(r *PersonalRemovals) string { return r.path }
+
+func TestPersonalBotService_DeclaresEveryBotAgainAfterASignInSoTheRecordTakesTheSessionsName(t *testing.T) {
+	i := &identity{held: map[string]string{"pat": "grn:root/iam/bot/p1"}}
+	s := personalService(i, place.Bot{Name: "pat"}, place.Bot{Name: "ann-local"})
+
+	s.Retry(t.Context())
+
+	assert.Equal(t, []string{"pat"}, i.declared, "a registered bot is the organization's")
+	assert.Equal(t, "grn:root/iam/bot/p1", i.held["pat"])
+}
 
 func TestPersonalBotService_ShowsADeletionThatFailedAndTheBotsNotDeclared(t *testing.T) {
 	i := &identity{held: map[string]string{"gone": "grn:root/iam/bot/g1"}}

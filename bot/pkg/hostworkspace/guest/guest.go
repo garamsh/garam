@@ -3,7 +3,8 @@
 //
 // "net" runs first, as root of a user namespace of its own that owns a network namespace with no
 // interface but loopback. It brings loopback up, lets an unprivileged process bind a port below
-// 1024 in that namespace, as a container's does, and replaces itself with the bubblewrap that builds
+// 1024 in that namespace, as a container's does, has the kernel follow no link in the login folder the
+// workspace shares with others, and replaces itself with the bubblewrap that builds
 // the workspace's mounts and maps the daemon's account back as its only user.
 //
 // "serve" runs inside that bubblewrap. It confines itself with Landlock, so that it and everything it
@@ -16,6 +17,12 @@
 // "run" takes serve's place in the sandbox hostworkspace.Sandbox.Check builds, which holds no
 // workspace and sends nothing out: it confines itself the same way and runs one command on its own
 // standard streams, ending with the command's exit code.
+//
+// "prepare", "set-aside", "records" and "copy-records" are no stages but commands the run stage runs,
+// each on folders a Bot could have written in, in a sandbox that shows those folders alone: they ready
+// a workspace's folders and the login it runs on (PrepareRequest), take everything but the login out of
+// an account's folder (SetAsideRequest), and find and copy the records an engine kept of its runs
+// (RecordsRequest, CopyRequest).
 package guest
 
 import (
@@ -37,7 +44,7 @@ const ListenFD = 3
 // Main runs the stage args name and returns the process's exit code.
 func Main(args []string, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: sandbox-guest net -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...] | run [flags] -- <command>...")
+		fmt.Fprintln(stderr, "usage: sandbox-guest net [flags] -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...] | run [flags] -- <command>... | prepare | set-aside | records | copy-records")
 		return 2
 	}
 	var err error
@@ -48,6 +55,8 @@ func Main(args []string, stderr io.Writer) int {
 		err = serve(args[1:])
 	case "run":
 		err = run(args[1:])
+	case "prepare", "set-aside", "records", "copy-records":
+		err = folders(args[0], os.Stdin, os.Stdout)
 	default:
 		err = fmt.Errorf("unknown stage %q", args[0])
 	}

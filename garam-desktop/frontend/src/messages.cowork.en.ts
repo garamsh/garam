@@ -54,9 +54,9 @@ export const coworkEn = {
   "cowork.purgeAsk": "Delete {name} for good?",
   "cowork.purgeDetail":
     "It and what it holds are deleted with their history. This cannot be undone.",
-  "cowork.fileOf": "{type}, {size}",
   "cowork.noFile": "No file yet",
   "cowork.readFailed": "Couldn’t read the Cowork: {reason}",
+  "cowork.noDrawers": "This organization’s server does not know drawers yet",
   "cowork.writeFailed": "Couldn’t change the Cowork: {reason}",
   "cowork.type.drawer": "Drawer",
   "cowork.type.page": "Page",
@@ -158,6 +158,9 @@ export const coworkEn = {
   "cowork.newCanvas": "New canvas",
   "cowork.copyOf": "{name} (copy)",
   "cowork.movedToTrash": "Moved “{name}” to trash.",
+  "cowork.movedToTrashWithOne": "Moved “{name}” and 1 page inside it to trash.",
+  "cowork.movedToTrashWith":
+    "Moved “{name}” and {count} pages inside it to trash.",
   "cowork.unlock": "Unlock keyring",
   "cowork.stillLocked":
     "The keyring did not open. Check that this PC has a keyring, then try again.",

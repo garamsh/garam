@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -32,8 +33,10 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
+	"github.com/garamsh/garam/garam-desktop/internal/fileserve"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/presence"
 	secretkeyring "github.com/garamsh/garam/garam-desktop/internal/secret/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -93,17 +96,46 @@ func main() {
 	}
 	shareSync := app.NewCoworkShareSync(shares)
 	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
-	chats := app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks)
+	chats := app.WithSecretGrants(app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks), hub.Secrets)
 	// The page's offers, and the ones the owner sends from the Inbox at a
 	// bot's ask, go through one service (ADR-0335).
 	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))
 	hub.Applications.Through(registeredBots)
-	personalBots := app.NewPersonalBotService(local, hub.Registered, account.RegisteredBots{Client: signedIn}, hub.PersonalRemovals)
+	pc, err := store.PC(context.Background(), db)
+	if err != nil {
+		log.Fatal(err)
+	}
+	garam := account.RegisteredBots{Client: signedIn, PC: pc}
+	personalBots := app.NewPersonalBotService(local, hub.Participants, hub.Registered, garam, hub.PersonalRemovals)
 	// What a start missed is taken up now, and what a sign-in comes
 	// after, by the account service below.
 	go personalBots.Retry(context.Background())
+	// The files of Cowork are served beside the app's own assets, and a
+	// document framed from there reaches nothing of the app.
+	files, err := fileserve.Listen(fileserve.AppOrigin(runtime.GOOS), time.Now)
+	if err != nil {
+		log.Fatal(err)
+	}
 	unsent := cowork.Unsent()
-	hooks := app.AccountHooks{SignedIn: personalBots.Retry, Known: unsent.KeepFor}
+	reporter := presence.NewService(local, app.NewPresenceRoster(hub.Registered, garam, hub.PersonalRemovals),
+		app.NewPresenceWork(hub.Messages, hub.HeldTasks), app.NewPresenceRunner(garam), hub.Registered, place.ClockSleep, time.Now)
+	accountChanged := make(chan struct{}, 1)
+	changed := func() {
+		select {
+		case accountChanged <- struct{}{}:
+		default:
+		}
+	}
+	hooks := app.AccountHooks{SignedIn: func(ctx context.Context) {
+		reporter.Again()
+		changed()
+		// It asks garam once for each bot, which the sign-in does not
+		// wait for.
+		go personalBots.Retry(ctx)
+	}, Known: unsent.KeepFor, SignedOut: func() {
+		files.EndOrganizations()
+		changed()
+	}}
 	if hub.Apps != nil {
 		hooks.Disconnected = hub.Apps.Unbind
 	}
@@ -123,7 +155,7 @@ func main() {
 			return app.MoveDocuments(ctx, hub.Documents, cowork)
 		}), ask)
 	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() })
-	wails = application.New(application.Options{
+	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
 		// sign-in's code is one: the app never logs at debug (LOGIN-7).
@@ -140,7 +172,9 @@ func main() {
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
-			app.Bound(app.NewEngineAccountService(local)),
+			app.Bound(app.NewEngineAccountService(local, func(folder string) error {
+				return wails.Env.OpenFileManager(folder, false)
+			})),
 			app.Bound(app.NewMemoryService(local)),
 			app.Bound(app.NewScreenService(local, func(event string, data any) {
 				wails.Event.Emit(event, data)
@@ -153,15 +187,20 @@ func main() {
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
-			app.Bound(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage}),
+			app.Bound(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases))),
 			app.Bound(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
-				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps}),
+				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter}),
 			app.Bound(&repair{participants: hub.Participants}),
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
 			app.Bound(app.NewDocumentService(hub.Documents)),
 			app.Bound(coworkNodes),
+			app.Bound(app.NewCoworkFileService(cowork,
+				func(org string) app.FileSpace { return signedIn.OrgFiles(org) }, files, coworkNodes,
+				func(name string) (string, error) {
+					return wails.Dialog.SaveFile().SetFilename(name).PromptForSingleSelection()
+				})),
 			app.Bound(pages),
 			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn)),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
@@ -179,6 +218,7 @@ func main() {
 			app.Bound(registeredBots),
 			app.Bound(personalBots),
 			app.Bound(app.NewOrganizationService(hub.Organizations, hub.Decisions, hub.Registered)),
+			app.Bound(app.NewTeamService(app.AccountTeams{Client: signedIn})),
 			app.Bound(app.NewOrgMailService(signedIn)),
 			app.Bound(app.NewOrgKeyService(signedIn)),
 			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
@@ -193,8 +233,19 @@ func main() {
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),
 		},
-	})
+	}
+	// An upload nothing has been sent to for a day goes.
+	go func() {
+		for range time.Tick(time.Hour) {
+			if err := cowork.SweepUploads(context.Background()); err != nil {
+				slog.Warn("abandoned uploads were not cleared", "error", err)
+			}
+		}
+	}()
+	handKey := fileserve.Shut(&options, files.Origin())
+	wails = application.New(options)
 	window = wails.Window.NewWithOptions(windowOptions())
+	handKey(window)
 	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if closing.Hold() {
 			e.Cancel()
@@ -217,6 +268,11 @@ func main() {
 		})
 	}
 	err = wails.Run()
+	// Work with no end of its own may be refreshing the session still.
+	signedIn.Close()
+	if closeErr := files.Close(); closeErr != nil {
+		log.Print(closeErr)
+	}
 	if closeErr := db.Close(); closeErr != nil {
 		log.Print(closeErr)
 	}
@@ -271,6 +327,10 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err
 	}
+	pc, err := store.PC(ctx, db)
+	if err != nil {
+		return nil, app.Hub{}, nil, "", errors.Join(err, db.Close())
+	}
 	// The start asks for a locked keyring once. Dismissed, it is asked
 	// again by a step of the person's own alone, and what needs it
 	// meanwhile is refused as locked.
@@ -289,7 +349,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
-		Registered: account.RegisteredBots{Client: signedIn}, Notify: notify.opened, NotifyEnded: notify.ended,
+		Registered: account.RegisteredBots{Client: signedIn, PC: pc}, Notify: notify.opened, NotifyEnded: notify.ended,
 		Isolation: app.IsolationOf(local), Egress: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,
 		EgressDir: egresssocket.DefaultDir(), TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),

@@ -38,6 +38,23 @@ type CoworkPage struct {
 	Role string `json:"role"`
 	// CommentsState is nil where nothing tells of the page's comments.
 	CommentsState *CommentsState `json:"commentsState,omitempty"`
+	// File is set on a file page.
+	File *CoworkPageFile `json:"file,omitempty"`
+}
+
+// CoworkPageList is the pages of a space, and what was read of the
+// space with them.
+type CoworkPageList struct {
+	Pages []CoworkPage `json:"pages"`
+	// Drawers says the space is known to keep drawers: this PC's always,
+	// an organization's where its server says so.
+	Drawers bool `json:"drawers"`
+}
+
+// CoworkPageFile is what a list tells of a file page's file.
+type CoworkPageFile struct {
+	Type string `json:"type"`
+	Size int64  `json:"size"`
 }
 
 // CoworkPageEdit is a change of a page's title, its body or both, over
@@ -48,12 +65,21 @@ type CoworkPageEdit struct {
 	Version int     `json:"version"`
 }
 
+// CoworkErrandAuthor is a bot that wrote on an errand and the assignee
+// it wrote for.
+type CoworkErrandAuthor struct {
+	Bot CommentPerson `json:"bot"`
+	For CommentPerson `json:"for"`
+}
+
 // CoworkPageVersion is a page as one version left it.
 type CoworkPageVersion struct {
-	Version    int                        `json:"version"`
-	At         time.Time                  `json:"at"`
-	Editor     string                     `json:"editor"`
-	Authors    []string                   `json:"authors"`
+	Version int       `json:"version"`
+	At      time.Time `json:"at"`
+	Editor  string    `json:"editor"`
+	Authors []string  `json:"authors"`
+	// Errands are those of Authors that wrote on an errand.
+	Errands    []CoworkErrandAuthor       `json:"errands,omitempty"`
 	Name       string                     `json:"name,omitempty"`
 	Title      string                     `json:"title"`
 	Body       *string                    `json:"body,omitempty"`

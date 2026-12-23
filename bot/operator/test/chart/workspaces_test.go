@@ -59,7 +59,7 @@ const sandboxRuntimeClass = "test-runtime-class"
 
 // workspaceFlags are the connector's flags of interface 7 (cmd/connector/workspaces.go).
 var workspaceFlags = []string{
-	"--workspace-", "--agent-image", "--max-dials", "--pod-", "--agent-sandbox-",
+	"--workspace-", "--agent-image", "--max-dials", "--bot-harness-context", "--pod-", "--agent-sandbox-",
 	"--tool-proxy-", "--api-audience",
 }
 
@@ -127,6 +127,7 @@ func TestChart_ServesTheBotsWorkspacesOnlyWhereANamespaceIsSet(t *testing.T) {
 		"--agent-image=claude-code=" + agentImage,
 		"--workspace-helper-image=" + helperImage,
 		"--max-dials=256",
+		"--bot-harness-context=search",
 		"--pod-workspace-enforces-egress=true",
 		"--pod-egress-llm-url=https://gateway.example",
 		"--pod-tool-proxy-url=https://tools.example",
@@ -177,7 +178,7 @@ func TestChart_GrantsTheConnectorThePodProvidersRightsInTheWorkspaceNamespaceAlo
 		// none of the provider's other rights there: no exec, port-forward or Pod creation that reaches
 		// a bot's process.
 		for _, r := range rights(role.Rules) {
-			if want[r] && r != (right{"", "pods", readVerbs[0]}) {
+			if want[r] && r != (right{"", resourcePods, readVerbs[0]}) {
 				t.Errorf("Role %s grants the Pod provider's %+v outside the workspace namespace", key, r)
 			}
 		}
@@ -324,6 +325,22 @@ func TestChart_GivesTheConnectorTheAgentSandboxPlaceAndItsRightsInItsNamespaceAl
 		if object.GetNamespace() == sandboxNamespace && object.GetKind() != kindRole && object.GetKind() != "RoleBinding" {
 			t.Errorf("%s %s rendered in the agent-sandbox namespace", object.GetKind(), object.GetName())
 		}
+	}
+}
+
+// The gateway names a workspace by its Pod's UID, so a connector that takes its events lists the Pods of
+// the agent-sandbox namespace too.
+func TestChart_ListsTheSandboxesPodsWhereTheConnectorTakesUsageEvents(t *testing.T) {
+	listPods := rbacv1.PolicyRule{APIGroups: []string{""}, Resources: []string{resourcePods}, Verbs: []string{verbList}}
+	rules := func(args []string) []rbacv1.PolicyRule {
+		return named[rbacv1.Role](
+			t, render(t, args...), kindRole, sandboxNamespace, releaseName+"-connector-agent-sandbox").Rules
+	}
+	without := rules(sandboxWorkspaceValues)
+	with := rules(append(slices.Clone(sandboxWorkspaceValues), `--set-json=connector.usage.senders=`+
+		`[{"namespace":"egress-gateway","serviceAccount":"sluice","podLabels":{"app":"sluice"}}]`))
+	if want := append(slices.Clone(without), listPods); !reflect.DeepEqual(with, want) {
+		t.Errorf("with a usage sender the agent-sandbox Role grants %+v, want %+v", with, want)
 	}
 }
 

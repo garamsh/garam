@@ -132,21 +132,21 @@ conformance-server: ## Run conformance.md's server suite against the reference s
 	exit $$status
 
 # The client suite against cmd/connector, every placeholder of conformance.md's command line given,
-# and the identity Secret the connector chart creates empty (ADR 0091). Its tests run in parallel, so
+# and the Secrets the connector chart creates empty (ADR 0091, ADR 0131). Its tests run in parallel, so
 # client/reports/at-least-every-5m's real five minutes overlap the rest. It starts envtest and one
 # connector per test, so it is a heavy job.
 CONFORMANCE_CONNECTOR ?= $(LOCALBIN)/connector
 CONFORMANCE_CLIENT ?= $(CONFORMANCE_CONNECTOR) --garam-url={base-url} --garam-root-file={trust-file} \
 	--registration-token-file={token-file} --release-namespace={release-namespace} --release-name={release-name} \
 	--watch-namespaces={watch-namespaces} --rotation-period={rotation-period} --report-only={report-only} \
-	--bot-token-address={listen-address}
+	--bot-token-address={listen-address} --key-pins-secrets=garam-connector-key-pins-0
 .PHONY: conformance-client
 conformance-client: setup-envtest ## Run conformance.md's client suite against cmd/connector.
 	go build -o "$(CONFORMANCE_CONNECTOR)" ./cmd/connector
 	@log=$$(mktemp); status=0; \
 	cd $(CONFORMANCE_MODULE) || exit 1; \
 	KUBEBUILDER_ASSETS="$$("$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" \
-	CONFORMANCE_CLIENT='$(CONFORMANCE_CLIENT)' CONFORMANCE_CLIENT_SECRETS=garam-connector-identity \
+	CONFORMANCE_CLIENT='$(CONFORMANCE_CLIENT)' CONFORMANCE_CLIENT_SECRETS=garam-connector-identity,garam-connector-key-pins-0 \
 		go test -tags=conformance $(CONFORMANCE_DIR)/client/ -v -count=1 -parallel 12 -timeout 20m 2>&1 | tee "$$log" || status=$$?; \
 	echo "conformance-client: every test of conformance.md's client suite, against cmd/connector:" \
 		"$$(grep -c '^    --- PASS' "$$log") passed, $$(grep -c '^    --- FAIL' "$$log") failed," \
@@ -413,7 +413,7 @@ CHART_PACKAGE_DIR ?= $(LOCALBIN)/chart
 
 .PHONY: chart-package
 chart-package: helm ## Package the connector chart under CHART_VERSION into bin/chart, and push nothing.
-	@test -n "$(CHART_VERSION)" || { echo "chart-package: CHART_VERSION is empty; pass the release version: make chart-package CHART_VERSION=0.1.0-dev.N"; exit 1; }
+	@test -n "$(CHART_VERSION)" || { echo "chart-package: CHART_VERSION is empty; pass the release version: make chart-package CHART_VERSION=0.1.N-dev.M"; exit 1; }
 	rm -rf "$(CHART_PACKAGE_DIR)"
 	mkdir -p "$(CHART_PACKAGE_DIR)"
 	"$(HELM)" package $(CHART) --version "$(CHART_VERSION)" --app-version "$(CHART_VERSION)" --destination "$(CHART_PACKAGE_DIR)"
@@ -504,14 +504,14 @@ build-images: ## Build the manager's, the connector's and the tool proxy's image
 	BUILDX_NO_DEFAULT_ATTESTATIONS=1 $(CONTAINER_TOOL) build --platform=$(IMAGE_PLATFORM) --build-arg REVISION="$(REVISION)" -f build/tool-proxy.Dockerfile -t garam-bot/operator-tool-proxy:$(REVISION) ..
 
 # Refuses IMAGE_REF where ADR 0078's tag rule forbids its push: under
-# garam/bot/operator-<image>, a release version tag (0.1.0-dev.N, 0.1.0-rc.N or 0.1.0, ADR 0081)
+# garam/bot/operator-<image>, a release version tag (0.1.N, 0.1.N-dev.M or 0.1.N-rc.M, ADR 0130)
 # outside operator-release.yml's run for that version, and any tag but those or the 12-hex commit
 # hash (#401). Under garam/charts/garam-connector it refuses everything but a release version in its
 # release run (ADR 0118). Every target that pushes runs it
 # first, and so does operator-release.yml. It stops mistakes, not a determined pusher, since a
 # local shell can export GITHUB_WORKFLOW_REF; IAM stops the rest.
 .PHONY: verify-image-ref
-verify-image-ref: ## Refuse an IMAGE_REF under garam/bot/operator-<image> unless it is the 12-hex commit hash, or a release version (0.1.0-dev.N, 0.1.0-rc.N, 0.1.0) in its release run; under garam/charts/garam-connector, unless it is the latter.
+verify-image-ref: ## Refuse an IMAGE_REF under garam/bot/operator-<image> unless it is the 12-hex commit hash, or a release version (0.1.N, 0.1.N-dev.M, 0.1.N-rc.M) in its release run; under garam/charts/garam-connector, unless it is the latter.
 	go run ./hack/imageref "$(IMAGE_REF)"
 
 # Departs from the scaffold, and a regeneration restores the scaffold's form: it

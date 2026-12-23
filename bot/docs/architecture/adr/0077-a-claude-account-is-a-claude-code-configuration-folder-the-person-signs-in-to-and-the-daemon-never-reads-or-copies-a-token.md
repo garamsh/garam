@@ -1,6 +1,6 @@
 # ADR 0077: A Claude account is a Claude Code configuration folder the person signs in to, and the daemon never reads or copies a token
 
-> Status: accepted; supersedes ADR 0073 and ADR 0076 in part
+> Status: accepted; supersedes ADR 0073 and ADR 0076 in part; what an account's folder holds and the default account changed by [ADR 0109](./0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md), once a daemon turns it on
 > Date: 2026-12-12
 
 Decided for #2734, part of #2343; the decision is the latest one on #2715 (sauce, 2026-12-12). Decision 6 records the #2715 decision on secret labels for both trees; platform ADR 0247 carries the same status line.

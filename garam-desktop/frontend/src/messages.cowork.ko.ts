@@ -56,9 +56,9 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.purgeAsk": "{name}을(를) 영구히 지울까요?",
   "cowork.purgeDetail":
     "이 항목과 담긴 것이 기록과 함께 지워집니다. 되돌릴 수 없습니다.",
-  "cowork.fileOf": "{type}, {size}",
   "cowork.noFile": "아직 파일이 없어요",
   "cowork.readFailed": "Cowork를 읽지 못했어요: {reason}",
+  "cowork.noDrawers": "이 조직의 서버는 아직 서랍을 몰라요",
   "cowork.writeFailed": "Cowork를 바꾸지 못했어요: {reason}",
   "cowork.type.drawer": "서랍",
   "cowork.type.page": "페이지",
@@ -160,6 +160,10 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.newCanvas": "새 캔버스",
   "cowork.copyOf": "{name} (사본)",
   "cowork.movedToTrash": "“{name}”을(를) 휴지통으로 옮겼습니다.",
+  "cowork.movedToTrashWithOne":
+    "“{name}”과(와) 하위 페이지 1개를 휴지통으로 옮겼습니다.",
+  "cowork.movedToTrashWith":
+    "“{name}”과(와) 하위 페이지 {count}개를 휴지통으로 옮겼습니다.",
   "cowork.unlock": "키링 잠금 해제",
   "cowork.stillLocked":
     "키링이 열리지 않았습니다. 이 PC에 키링이 있는지 확인하고 다시 눌러 주세요.",

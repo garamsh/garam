@@ -1,6 +1,7 @@
 import type { Core } from "./place";
 import { stubAdministration } from "./stubAdministration";
 import { stubShop } from "./stubShop";
+import { stubTeams } from "./stubTeams";
 
 // This PC joined no organization and an account that has none to join,
 // for a test to override.
@@ -8,6 +9,7 @@ export const stubOrganization: Pick<
   Core,
   | keyof typeof stubAdministration
   | keyof typeof stubShop
+  | keyof typeof stubTeams
   | "organizations"
   | "joinOrganization"
   | "chooseOrganization"
@@ -22,6 +24,7 @@ export const stubOrganization: Pick<
 > = {
   ...stubAdministration,
   ...stubShop,
+  ...stubTeams,
   organizations: async () => ({
     current: "",
     joined: [],

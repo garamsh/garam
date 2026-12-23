@@ -3,6 +3,7 @@ package secret
 import (
 	"context"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -38,6 +39,9 @@ type Service interface {
 	// Give gives a bot the secret id, which it then holds a stand-in of.
 	// A secret of KindOther is ErrNoRoute.
 	Give(ctx context.Context, id, bot string) error
+	// Granting runs grant, a step that may grant a bot the secret id some
+	// other way than Give, and brings the gateway in step as Give does.
+	Granting(ctx context.Context, id string, grant func(context.Context) error) error
 	// TakeBack takes the secret id back from a bot.
 	TakeBack(ctx context.Context, id, bot string) error
 	// Bindings answers, by bot, what each bot's workspace binds where
@@ -54,8 +58,21 @@ type Service interface {
 
 	// SyncGateway brings the gateway in step with the hub: every HTTP
 	// secret in it with its sites and the value the keyring holds, and
-	// no other.
+	// no other. It answers why each secret it left out is, with every
+	// other one set.
 	SyncGateway(ctx context.Context) error
+	// ForgetDecisions forgets what the bots were allowed by their
+	// organizations' decisions, those asked for now included, as at a
+	// sign-in and a sign-out. The next SyncGateway, which GatewayBehind
+	// then answers for, takes their copies out until they are allowed
+	// anew.
+	ForgetDecisions()
+	// GatewayBehind reports whether another SyncGateway may give a bot
+	// what the last did not, for a reason other than the keyring: the
+	// last failed, the gateway did not answer, or a check did not allow a
+	// bot a secret it was given, as one without its organization's
+	// decision does not.
+	GatewayBehind() bool
 	// GatewayWaits reports whether the last SyncGateway is waiting for
 	// a locked keyring to be unlocked.
 	GatewayWaits() bool
@@ -67,11 +84,43 @@ type service struct {
 	grants     Grants
 	requests   Requests
 	gateway    Gateway
+	// step holds one change of the secrets, their values and grants, with
+	// the sync after it, at a time, so that no sync marks as listed what
+	// another step changes.
+	step sync.Mutex
+	// answers are what the permission check last said of each use, ended
+	// the turn each was last taken back at, under its secret alone for
+	// every bot's, and turn counts the asks and the ends. step guards them.
+	answers map[use]answer
+	ended   map[use]int
+	turn    int
+	// forgotten is the turn the organizations' decisions were last
+	// forgotten at. step guards it.
+	forgotten int
+	// governed are the bots an organization decided for when their uses
+	// were last asked about. step guards it.
+	governed map[string]bool
+	// given are the uses whose copy the gateway may hold: those of the
+	// last table it was given, less those it dropped since. step guards it.
+	given map[use]bool
+	// askLimit is askLimit.
+	askLimit time.Duration
+	// listed says that the last sync listed every bot's model keys, and
+	// none was given since. step guards it.
+	listed bool
+	// unset are the secrets the gateway did not take at the last sync.
+	unset atomic.Pointer[LeftOut]
+	// behind is what GatewayBehind answers.
+	behind atomic.Bool
 	// waits is set while a locked keyring holds the gateway back.
 	waits atomic.Bool
 	// allowed says whether a bot granted a secret may use it now, the
 	// organization's decision included; nil allows every bot granted it.
-	allowed func(ctx context.Context, bot, id string) (bool, error)
+	allowed func(ctx context.Context, bot, id string) (bool, time.Time, error)
+	// decides says whether an organization decides for bot too; nil says
+	// that none does.
+	decides func(ctx context.Context, bot string) (bool, error)
+	now     func() time.Time
 	client  *http.Client
 	// usage is the model usage the LLM gateway reported, nil where the
 	// hub reads none.
@@ -88,7 +137,8 @@ func NewService(
 ) Service {
 	s := &service{
 		repository: repository, keyring: keyring, grants: grants, requests: requests,
-		gateway: noGateway{},
+		gateway: noGateway{}, answers: map[use]answer{}, ended: map[use]int{},
+		governed: map[string]bool{}, given: map[use]bool{}, askLimit: askLimit, now: time.Now,
 		client: &http.Client{
 			Transport: transport,
 			Timeout:   sendTimeout,

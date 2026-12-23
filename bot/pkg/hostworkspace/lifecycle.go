@@ -40,15 +40,20 @@ func (pr *process) alive() bool {
 }
 
 // kill ends the sandbox's outer process group; each stage dies with its parent, and the PID
-// namespace with its first process, so nothing of the workspace outlives it.
+// namespace with its first process, so nothing of the workspace outlives it. A run that has ended is
+// not signalled: its number may be another's now, and one that never started has the number 0, which
+// names the provider's own group.
 func (pr *process) kill() {
 	pr.ending.Store(true)
+	if !pr.alive() {
+		return
+	}
 	_ = syscall.Kill(-pr.pid, syscall.SIGKILL)
 	<-pr.done
 }
 
 // Create records the workspace and starts it (LIFE-1, LIFE-2).
-func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.Spec) (v1alpha1.Workspace, bool, error) {
+func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1.Spec) (v1alpha1.Workspace, bool, error) {
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
@@ -80,14 +85,32 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: the host sandbox has no adapter for the harness %q", v1alpha1.ErrUnsupported, harness)
 		}
 	}
+	start := p.starts.of(string(name))
+	start.Lock()
+	defer start.Unlock()
+	made, err := p.record(name, spec)
+	if err != nil {
+		return v1alpha1.Workspace{}, false, err
+	}
+	if err := p.run(name, false); err != nil {
+		return v1alpha1.Workspace{}, false, err
+	}
+	ws, err := p.Get(ctx, name)
+
+	return ws, made, err
+}
+
+// record records the workspace of spec, new or in place of another, and ends the run of a spec it
+// replaces. It answers whether the workspace is new.
+func (p *Provider) record(name v1alpha1.Name, spec v1alpha1.Spec) (bool, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	rec, err := p.cfg.load(name)
 	switch {
 	case err == nil && v1alpha1.SameSpec(rec.Spec, spec):
-		return p.workspaceLocked(name, rec), false, nil
+		return false, nil
 	case err == nil && !v1alpha1.SameData(rec.Spec, spec):
-		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: workspace %s holds another data volume: %s", v1alpha1.ErrConflict, name, v1alpha1.DataDifference(rec.Spec, spec))
+		return false, fmt.Errorf("%w: workspace %s holds another data volume: %s", v1alpha1.ErrConflict, name, v1alpha1.DataDifference(rec.Spec, spec))
 	case err == nil:
 		// The workload is replaced and the workspace's folder kept (LIFE-7): its sandbox ends, and one
 		// of the new spec starts where the workspace is meant to run.
@@ -96,27 +119,16 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 			delete(p.live, name)
 		}
 		rec.Spec = spec
-		if err := p.cfg.save(name, rec); err != nil {
-			return v1alpha1.Workspace{}, false, err
-		}
-		if rec.Running {
-			p.launchLocked(name, rec.Spec)
-		}
 
-		return p.workspaceLocked(name, rec), false, nil
+		return false, p.cfg.save(name, rec)
 	case !errors.Is(err, v1alpha1.ErrNotFound):
-		return v1alpha1.Workspace{}, false, err
+		return false, err
 	}
 	if err := os.MkdirAll(filepath.Join(p.cfg.dir(name), "data"), 0o700); err != nil {
-		return v1alpha1.Workspace{}, false, err
+		return false, err
 	}
-	rec = record{Spec: spec, Running: true}
-	if err := p.cfg.save(name, rec); err != nil {
-		return v1alpha1.Workspace{}, false, err
-	}
-	p.launchLocked(name, rec.Spec)
 
-	return p.workspaceLocked(name, rec), true, nil
+	return true, p.cfg.save(name, record{Spec: spec, Running: true})
 }
 
 // Get answers the workspace as last learned (LIFE-2, LIFE-5).
@@ -157,39 +169,127 @@ func (p *Provider) List(context.Context) ([]v1alpha1.Workspace, error) {
 // Start sets the workspace to run and starts it when it does not (LIFE-3). A workspace still
 // stopping is started once it has stopped.
 func (p *Provider) Start(ctx context.Context, name v1alpha1.Name) (v1alpha1.Workspace, error) {
-	for {
-		p.mu.Lock()
-		rec, err := p.cfg.load(name)
-		if err != nil {
-			p.mu.Unlock()
-			return v1alpha1.Workspace{}, err
-		}
-		if !rec.Running {
-			rec.Running = true
-			if err := p.cfg.save(name, rec); err != nil {
-				p.mu.Unlock()
-				return v1alpha1.Workspace{}, err
-			}
-		}
-		proc := p.live[name]
-		if proc == nil || !proc.alive() {
-			p.launchLocked(name, rec.Spec)
-			ws := p.workspaceLocked(name, rec)
-			p.mu.Unlock()
-			return ws, nil
-		}
-		if !proc.ending.Load() {
-			ws := p.workspaceLocked(name, rec)
-			p.mu.Unlock()
-			return ws, nil
-		}
-		p.mu.Unlock()
+	start := p.starts.of(string(name))
+	start.Lock()
+	defer start.Unlock()
+	p.mu.Lock()
+	_, err := p.cfg.load(name)
+	proc := p.live[name]
+	p.mu.Unlock()
+	if err != nil {
+		return v1alpha1.Workspace{}, err
+	}
+	if proc != nil && proc.ending.Load() {
 		select {
 		case <-proc.done:
 		case <-ctx.Done():
 			return v1alpha1.Workspace{}, ctx.Err()
 		}
 	}
+	if err := p.run(name, true); err != nil {
+		return v1alpha1.Workspace{}, err
+	}
+
+	return p.Get(ctx, name)
+}
+
+// run starts the workspace where its record says it runs and it does not, and with want set first
+// records that it is to run. A failure to start is the workspace's failure, which a read answers, not
+// the caller's. The caller holds the workspace's lock of p.starts, and p.mu is released while its
+// folders are made ready: a workspace stopped, or moved to another account, meanwhile is not started
+// on what it was.
+func (p *Provider) run(name v1alpha1.Name, want bool) error {
+	for {
+		spec, ok, err := p.toRun(name, want)
+		if err != nil || !ok {
+			return err
+		}
+		done, err := p.runOn(name, spec, want)
+		if err != nil || done {
+			return err
+		}
+		want = false
+	}
+}
+
+// toRun is the spec of the workspace where it is to run and does not.
+func (p *Provider) toRun(name v1alpha1.Name, want bool) (v1alpha1.Spec, bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	rec, err := p.cfg.load(name)
+	if err != nil {
+		return v1alpha1.Spec{}, false, err
+	}
+	if want && !rec.Running {
+		rec.Running = true
+		if err := p.cfg.save(name, rec); err != nil {
+			return v1alpha1.Spec{}, false, err
+		}
+	}
+	if proc := p.live[name]; proc != nil && proc.alive() {
+		return v1alpha1.Spec{}, false, nil
+	}
+
+	return rec.Spec, rec.Running, nil
+}
+
+// runOn starts the workspace of spec, and answers false where its record is no longer of spec. No
+// sign-in changes the account's login folder meanwhile.
+func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (bool, error) {
+	account := p.accounts.of(harnessOf(spec) + "/" + spec.Labels[LabelAccount])
+	account.RLock()
+	defer account.RUnlock()
+	p.mu.Lock()
+	rec, err := p.cfg.load(name)
+	if err == nil && want && !rec.Running {
+		// A sign-in that this start waited for stopped every workspace of the account.
+		rec.Running = true
+		err = p.cfg.save(name, rec)
+	}
+	// The run that ended is not this one's state.
+	delete(p.live, name)
+	p.mu.Unlock()
+	if err != nil {
+		return false, err
+	}
+	release, ready := p.layOut(name, spec)
+	started := false
+	defer func() {
+		if !started {
+			release()
+		}
+	}()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	rec, err = p.cfg.load(name)
+	switch {
+	case err != nil:
+		return false, err
+	case p.closed:
+		return false, errors.New("the provider is closed")
+	case !rec.Running:
+		return true, nil
+	case !v1alpha1.SameSpec(rec.Spec, spec):
+		return false, nil
+	}
+	var proc *process
+	if ready == nil {
+		proc, ready = p.launch(name, spec)
+	}
+	if ready != nil {
+		p.log.Error("the workspace's sandbox did not start", "workspace", name, "error", ready)
+		proc = &process{done: make(chan struct{}), err: ready}
+		close(proc.done)
+	} else {
+		started = true
+		go func() {
+			<-proc.done
+			release()
+		}()
+	}
+	p.live[name] = proc
+
+	return true, nil
 }
 
 // Stop sets the workspace to stop and asks its helper to end every process it started, SIGTERM
@@ -240,6 +340,9 @@ func (p *Provider) Delete(_ context.Context, name v1alpha1.Name) error {
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {
 		return err
 	}
+	start := p.starts.of(string(name))
+	start.Lock()
+	defer start.Unlock()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if proc := p.live[name]; proc != nil {
@@ -275,38 +378,39 @@ func (p *Provider) workspaceLocked(name v1alpha1.Name, rec record) v1alpha1.Work
 	return ws
 }
 
-// resume starts every workspace recorded as running, as a provider made anew finds them.
+// resume starts every workspace recorded as running, as a provider made anew finds them. A place of
+// engine accounts' login folders starts none by itself: its caller first sees that the login is there
+// and is the account's, and starts each (bot ADR 0109), so each is recorded as stopped. So does one of
+// workspaces with no sandbox, whose caller first sees that the workspace's Bot requires none.
 func (p *Provider) resume() error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
 	names, err := p.cfg.names()
 	if err != nil {
 		return fmt.Errorf("hostworkspace: %w", err)
 	}
 	for _, name := range names {
-		rec, err := p.cfg.load(name)
-		if err != nil {
-			p.log.Warn("a workspace's record cannot be read", "workspace", name, "error", err)
-			continue
+		start := func() error { return p.run(name, false) }
+		if p.cfg.Logins != "" || p.cfg.Unsandboxed {
+			start = func() error { return p.recordStopped(name) }
 		}
-		if rec.Running {
-			p.launchLocked(name, rec.Spec)
+		if err := start(); err != nil {
+			p.log.Warn("a workspace's record cannot be read", "workspace", name, "error", err)
 		}
 	}
 
 	return nil
 }
 
-// launchLocked starts the workspace's sandbox. A failure to start is the workspace's failure, which
-// a read answers, not the caller's. p.mu is held.
-func (p *Provider) launchLocked(name v1alpha1.Name, spec v1alpha1.Spec) {
-	proc, err := p.launch(name, spec)
-	if err != nil {
-		p.log.Error("the workspace's sandbox did not start", "workspace", name, "error", err)
-		proc = &process{done: make(chan struct{}), err: err}
-		close(proc.done)
+// recordStopped records the workspace as one that is not to run.
+func (p *Provider) recordStopped(name v1alpha1.Name) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	rec, err := p.cfg.load(name)
+	if err != nil || !rec.Running {
+		return err
 	}
-	p.live[name] = proc
+	rec.Running = false
+
+	return p.cfg.save(name, rec)
 }
 
 // running returns the workspace's spec and process when it runs, ErrNotRunning when it does not

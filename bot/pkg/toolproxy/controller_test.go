@@ -78,7 +78,7 @@ type controllerRig struct {
 	server *httptest.Server
 }
 
-func newControllerRig(t *testing.T) *controllerRig {
+func newControllerRig(t *testing.T, alwaysLoaded ...string) *controllerRig {
 	t.Helper()
 	sink := &memorySink{
 		bot: toolproxy.Bot{Name: "ada", UID: "uid-ada"},
@@ -92,7 +92,7 @@ func newControllerRig(t *testing.T) *controllerRig {
 			InputSchema: json.RawMessage(`{"type":"object"}`),
 		}},
 	}
-	mode, err := toolproxy.NewController(toolproxy.ControllerConfig{Sink: sink, SigningKey: newKey(t)})
+	mode, err := toolproxy.NewController(toolproxy.ControllerConfig{Sink: sink, SigningKey: newKey(t), AlwaysLoaded: alwaysLoaded})
 	require.NoError(t, err)
 	server := httptest.NewServer(mode.Surface())
 	t.Cleanup(server.Close)
@@ -233,6 +233,22 @@ func TestController_ListsTheSinksToolsAndHandsACallToItAsTheTokensBot(t *testing
 	assert.Equal(t, g.sink.bot, taken[0].bot, "the bot is the token's, never the request's")
 	assert.Equal(t, "hub", taken[0].tool)
 	assert.JSONEq(t, `{"text":"hi"}`, string(taken[0].arguments))
+}
+
+// A tool named as always loaded carries the _meta Claude Code reads, and no other does.
+func TestController_AsksForTheAlwaysLoadedToolsToBeSentWithEveryRequest(t *testing.T) {
+	g := newControllerRig(t, "echo")
+	token, _, err := g.mode.Issue(t.Context(), g.sink.bot, "hub")
+	require.NoError(t, err)
+	session, err := g.connect(t, "hub", token)
+	require.NoError(t, err)
+
+	listed, err := session.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+
+	require.Len(t, listed.Tools, 2)
+	assert.Equal(t, true, listed.Tools[0].Meta["anthropic/alwaysLoad"])
+	assert.NotContains(t, listed.Tools[1].Meta, "anthropic/alwaysLoad")
 }
 
 func TestController_AnswersAToolAbsentFromTheListAsMCPAnswersAnUnknownTool(t *testing.T) {

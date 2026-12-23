@@ -27,6 +27,12 @@ func TestFileType_TellsASignedFileByItsBytesWhateverItIsCalled(t *testing.T) {
 	assert.Equal(t, cowork.MediaMP3, cowork.FileType("a", []byte("\xff\xfb\x90\x64")), "an MP3 without a tag")
 }
 
+func TestFileType_TellsAWebMAsGStreamerWritesIt(t *testing.T) {
+	head := "\x1a\x45\xdf\xa3\x01\x00\x00\x00\x00\x00\x00\x10\x42\x82\x85webm\x00"
+
+	assert.Equal(t, cowork.MediaWebM, cowork.FileType("clip", []byte(head)))
+}
+
 func TestFileType_PicksATextFormatByName(t *testing.T) {
 	for name, want := range map[string]cowork.MediaType{
 		"a.html":     cowork.MediaHTML,

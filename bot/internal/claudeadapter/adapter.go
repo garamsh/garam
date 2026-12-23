@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/agenthome"
@@ -180,17 +179,30 @@ func (s *session) Close() {
 
 // Run runs one `claude -p` on the task and returns how it ended.
 func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string) {
-	end := s.runClaude(ctx, task, emit)
+	if s.spec.Home != nil {
+		if task.Conversation != "" {
+			return s.runConversation(ctx, task, emit)
+		}
+		// Each task is a conversation of its own, in the worktree it works in (HOME-2).
+		end := s.runClaude(ctx, task, uuid(), false, emit)
+
+		return end.Outcome, end.Reason
+	}
+	if !s.resumable {
+		// A conversation that never finished a turn has nothing to continue, and the harness
+		// refuses an identifier it has begun.
+		s.claude = uuid()
+	}
+	end := s.runClaude(ctx, task, s.claude, s.resumable, emit)
 	s.resumable = s.resumable || end.Seen
 
 	return end.Outcome, end.Reason
 }
 
-// runClaude runs one `claude -p` on the task and returns how it ended.
-func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) outcome {
-	resume, claudeID := s.resumable, s.claude
-	// Under a home each task is a conversation of its own, in the worktree it works in, and a
-	// conversation in another worktree cannot be continued (HOME-2).
+// runClaude runs one `claude -p` on the task, in the harness's conversation claudeID, which it
+// continues where resume is set, and returns how it ended. The harness's own notices of a task
+// that names a conversation are held in what it returns.
+func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, claudeID string, resume bool, emit func(v1alpha1.Event)) outcome {
 	var home agenthome.Task
 	var homeArgs []string
 	if s.spec.Home != nil {
@@ -201,23 +213,20 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 		}
 		folder := agenthome.ConfigFolder{Dir: s.homeConfigDir(), Harness: Harness, InPrompt: []string{"CLAUDE.md"}}
 		var err error
-		home, err = agenthome.Prepare(s.cfg.DefaultDir, folder, s.spec.Home, task.ID)
+		if task.Conversation != "" {
+			home, err = agenthome.PrepareConversation(s.cfg.DefaultDir, folder, s.spec.Home, task.ID, s.conversation(task.Conversation))
+		} else {
+			home, err = agenthome.Prepare(s.cfg.DefaultDir, folder, s.spec.Home, task.ID)
+		}
 		if err != nil {
 			return failed("the home cannot be made ready: " + err.Error())
 		}
-		resume = false
 		if err := os.MkdirAll(s.homeDir(), 0o700); err != nil {
 			return failed("the home cannot be made ready: " + err.Error())
 		}
 		if homeArgs, err = s.homeArgs(); err != nil {
 			return failed("the home cannot be made ready: " + err.Error())
 		}
-	}
-	if !resume {
-		// A conversation that never finished a turn has nothing to continue, and the harness
-		// refuses an identifier it has begun.
-		s.claude = uuid()
-		claudeID = s.claude
 	}
 
 	args := []string{"-p", "--output-format", "stream-json", "--verbose"}
@@ -243,6 +252,9 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 		// worktree under the home's root, so the root is one of them.
 		args = append(args, "--add-dir", s.cfg.DefaultDir)
 	}
+	if lean() {
+		instructions = strings.TrimSpace(instructions + "\n\n" + leanRules)
+	}
 	if instructions != "" {
 		args = append(args, "--append-system-prompt", instructions)
 	}
@@ -256,15 +268,23 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	if err != nil {
 		return failed("the harness cannot start: " + err.Error())
 	}
-	cmd.WaitDelay = 5 * time.Second
+	run := group(cmd, out)
 	if err := cmd.Start(); err != nil {
 		return failed("the harness cannot start: " + err.Error())
 	}
-	end := readStream(out, s.cfg.Log.With("task", task.ID), emit)
+	end := readStream(out, s.cfg.Log.With("task", task.ID), task.Conversation != "", emit)
 	werr := cmd.Wait()
+	close(run.ended)
+	if ctx.Err() != nil || !end.Seen {
+		// A harness that did not end by itself may have left a command running, which would write in the
+		// worktree beside the conversation's next turn.
+		run.kill()
+	}
 	if end.Seen {
 		return end
 	}
+	end.Silent, end.Killed = true, bySignal(werr)
+	end.Outcome = v1alpha1.OutcomeFailed
 	reason := "the harness ended without a result"
 	if werr != nil {
 		reason += ": " + werr.Error()
@@ -272,8 +292,9 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, emit
 	if t := stderr.String(); t != "" {
 		reason += ": " + t
 	}
+	end.Reason = reason
 
-	return failed(reason)
+	return end
 }
 
 // configDir is the harness's configuration folder through the gateway, which CLAUDE_CONFIG_DIR
@@ -326,11 +347,14 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 		"DISABLE_AUTOUPDATER=1",
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
 	)
+	if lean() {
+		env = append(env, leanEnv...)
+	}
 	if s.spec.Model.UserLogin {
-		// The harness finds its login in the configuration folder CLAUDE_CONFIG_DIR names, which the
-		// place bound for it (bot ADR 0077). The adapter reads no file of it and gives the harness
+		// The harness finds its login in the folder the place bound for it, apart from its configuration
+		// folder where loginDirVariable names one (bot ADR 0109). The adapter reads no file of it and gives the harness
 		// no token (MODEL-1).
-		for _, name := range []string{"HOME", "CLAUDE_CONFIG_DIR", "USER", "LOGNAME"} {
+		for _, name := range []string{"HOME", "CLAUDE_CONFIG_DIR", loginDirVariable, "USER", "LOGNAME"} {
 			if value := os.Getenv(name); value != "" {
 				env = append(env, name+"="+value)
 			}

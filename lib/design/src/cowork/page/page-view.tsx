@@ -1,5 +1,6 @@
 import { EyeIcon } from "lucide-react";
 import {
+  type DragEvent,
   type ReactNode,
   type RefObject,
   useEffect,
@@ -13,6 +14,7 @@ import { type PageDoor, usePageComments } from "../comments/use-page-comments";
 import { holdFocus } from "../editor/caret";
 import { Editable } from "../editor/editable";
 import { VIEWS } from "../editor/keys";
+import { listed } from "../collection/listed";
 import { reveal } from "../env/design";
 import { ago, Face, useDesign, useEnv, useName, useT } from "../env/env";
 import { AddProp } from "../props/add-prop";
@@ -45,6 +47,7 @@ import {
   type BuiltinTemplate,
   templateLines,
 } from "./builtin-templates";
+import { droppedFiles, sendToDrawer } from "../files/drawer-uploads";
 import { type SaveState, PageHeader } from "./header";
 import { MarkdownView } from "./markdown-view";
 import { type MoreItem, moreItems } from "./more";
@@ -141,6 +144,7 @@ export function PageView({
   footer,
   moreExtra,
   restrictable,
+  shareable = true,
   shareNote,
   sharesUnread,
   comments: door,
@@ -185,6 +189,8 @@ export function PageView({
   moreExtra?: MoreItem[];
   // False where the app cannot narrow who a page reaches.
   restrictable?: boolean;
+  // False where this kind of page is shared with nobody.
+  shareable?: boolean;
   // What the app says sharing does, in the Share dialog.
   shareNote?: string;
   // Present where the page's grants could not be read; see ShareDialog.
@@ -195,7 +201,8 @@ export function PageView({
   comments?: PageDoor;
 }) {
   const { t } = useT();
-  const { viewer } = useEnv();
+  const env = useEnv();
+  const { viewer } = env;
   const design = useDesign();
   const name = useName();
   const [sharing, setSharing] = useState(false);
@@ -229,7 +236,11 @@ export function PageView({
     go: actions.go,
   });
   const children = childrenOf(pages, page.id);
-  const gathers = children.length > 0 || page.collection;
+  // A drawer always shows what it holds, though that be nothing.
+  const gathers =
+    !!page.drawer ||
+    listed(children, page.blocks).length > 0 ||
+    page.collection;
   // A page with an assignee is a task, whose status shows whatever it is.
   const isTask = hasValue(page.values.assignee);
   const shownProps = sheet.filter(
@@ -248,6 +259,23 @@ export function PageView({
     seen[0].type === "p" &&
     seen[0].text === "" &&
     !gathers;
+  // A drawer without words offers to write some, and shows a reader
+  // none (ADR-0388 decision 5).
+  const [writing, setWriting] = useState<string>();
+  const offersWords =
+    !!page.drawer &&
+    !preview &&
+    writing !== page.id &&
+    seen.length === 1 &&
+    seen[0].type === "p" &&
+    seen[0].text === "";
+  // Files let go anywhere on a drawer become its pages, whatever line
+  // they land on: caught before the lines are asked. Where they are not
+  // taken they are held all the same, or the browser opens them.
+  const takesDrop = !!page.drawer && !readOnly && !!env.files;
+  const [folder, setFolder] = useState<string>();
+  const dragged = (e: DragEvent) =>
+    !!page.drawer && e.dataTransfer.types.includes("Files");
   const access = grantsOf(pages, page);
   const visitors = here.filter(
     (who, i, all) => who !== viewer && all.indexOf(who) === i,
@@ -425,9 +453,46 @@ export function PageView({
     for (const ms of [0, 60, 200, 450]) setTimeout(claim, ms);
   };
 
-  const lines = body(preview ? preview.blocks : page.blocks, readOnly);
+  const lines = !offersWords ? (
+    body(preview ? preview.blocks : page.blocks, readOnly)
+  ) : readOnly ? null : (
+    <button
+      type="button"
+      onClick={() => {
+        setWriting(page.id);
+        requestAnimationFrame(() =>
+          document
+            .querySelector<HTMLElement>(
+              "article [role=textbox][aria-multiline=true]",
+            )
+            ?.focus(),
+        );
+      }}
+      className="flex h-8 items-center rounded px-1.5 text-sm text-muted-foreground hover:bg-muted touch:h-11"
+    >
+      {t("drawer.writeAbout")}
+    </button>
+  );
   return (
-    <div data-page-area className="group/page flex min-h-full flex-col">
+    <div
+      data-page-area
+      className="group/page flex min-h-full flex-col"
+      onDragOverCapture={(e) => {
+        if (!dragged(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = takesDrop ? "copy" : "none";
+      }}
+      onDropCapture={(e) => {
+        if (!dragged(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!takesDrop) return;
+        const dropped = droppedFiles(e.dataTransfer);
+        setFolder(dropped.folder ? page.id : undefined);
+        sendToDrawer(env, page.id, dropped.files);
+      }}
+    >
       <PageHeader
         page={page}
         trail={ancestors(pages, page)}
@@ -442,7 +507,7 @@ export function PageView({
         chatButton={comments?.bubbleRef}
         // Unread grants say nothing of whom the page reaches.
         shareLabel={sharesUnread ? "" : shareSummary(t, access)}
-        openShare={() => setSharing(true)}
+        openShare={shareable ? () => setSharing(true) : undefined}
         shareButton={shareButton}
         more={more}
         canTrash={!readOnly}
@@ -490,7 +555,7 @@ export function PageView({
             readOnly={readOnly}
             html={preview ? preview.title : page.title}
             label={t("title")}
-            placeholder={t("untitled")}
+            placeholder={t(page.drawer ? "untitledDrawer" : "untitled")}
             onChange={actions.setTitle}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -590,6 +655,11 @@ export function PageView({
 
         <div className="mt-6">{comments ? comments.over(lines) : lines}</div>
         {footer}
+        {folder === page.id && (
+          <p role="status" className="py-1 text-sm text-muted-foreground">
+            {t("drawer.noFolders")}
+          </p>
+        )}
 
         {blank && !readOnly && !unstarted && (
           <Templates

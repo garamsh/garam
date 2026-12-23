@@ -608,18 +608,18 @@ func TestServe_ServesTheKeyItObtainedATokenForAgainWhileTheCredentialLives(t *te
 func TestServe_ARestartedContainerPinsAKeyOfItsOwnAndAReadCredentialServesIt(t *testing.T) {
 	s := start(t)
 	s.place(watched, mira, "decl-mira")
-	running := func(container string) {
-		s.pods.set(watched, workloadPod(mira),
-			bottoken.Pod{UID: podUID(mira), ServiceAccount: mira, BotUID: botUID(mira), Container: container}, true)
+	running := func(container string, restarts int32) {
+		s.pods.set(watched, workloadPod(mira), bottoken.Pod{UID: podUID(mira), ServiceAccount: mira,
+			BotUID: botUID(mira), Container: container, Restarts: restarts}, true)
 	}
-	running("containerd://one")
+	running("containerd://one", 0)
 	credential := s.api.credentialFor(t, watched, mira)
 	before := newProcess(t)
 	require.Equal(t, http.StatusOK, s.obtain(t, credential, before).status)
 
 	// The container restarts in the same Pod: its process makes a new key, and the Pod's credential file is
 	// the same until the kubelet renews it.
-	running("containerd://two")
+	running("containerd://two", 1)
 	after := newProcess(t)
 	restarted := s.obtain(t, credential, after)
 	require.Equal(t, http.StatusOK, restarted.status, restarted.body)
@@ -627,6 +627,13 @@ func TestServe_ARestartedContainerPinsAKeyOfItsOwnAndAReadCredentialServesIt(t *
 	assert.Equal(t, after.thumbprint(), s.mint.boundTo(token))
 
 	// A credential read from before the restart cannot take the new process's pin back.
+	assert.Equal(t, http.StatusUnauthorized, s.call(t, credential, before.proof(t, s.url, s.nonce(t))).status)
+
+	// Nor can another key take it by the earlier container's ID, read late.
+	running("containerd://one", 0)
+	assert.Equal(t, http.StatusUnauthorized, s.call(t, credential, before.proof(t, s.url, s.nonce(t))).status)
+	assert.Equal(t, http.StatusOK, s.obtain(t, credential, after).status, "the later container's key is served")
+	running("containerd://two", 1)
 	assert.Equal(t, http.StatusUnauthorized, s.call(t, credential, before.proof(t, s.url, s.nonce(t))).status)
 
 	// The kubelet's next credential is bound to the new key's process as the first does.
@@ -664,24 +671,24 @@ func TestServe_AContainerThatIsNotRunningDoesNotReleaseThePin(t *testing.T) {
 func TestServe_APinMadeWithNoContainerAdoptsTheFirstOneItsKeyIsSeenIn(t *testing.T) {
 	s := start(t)
 	s.place(watched, mira, "decl-mira")
-	pod := func(container string) {
-		s.pods.set(watched, workloadPod(mira),
-			bottoken.Pod{UID: podUID(mira), ServiceAccount: mira, BotUID: botUID(mira), Container: container}, true)
+	pod := func(container string, restarts int32) {
+		s.pods.set(watched, workloadPod(mira), bottoken.Pod{UID: podUID(mira), ServiceAccount: mira,
+			BotUID: botUID(mira), Container: container, Restarts: restarts}, true)
 	}
-	pod("")
+	pod("", 0)
 	credential := s.api.credentialFor(t, watched, mira)
 	process, thief := newProcess(t), newProcess(t)
 	require.Equal(t, http.StatusOK, s.obtain(t, credential, process).status)
 	assert.Equal(t, http.StatusUnauthorized, s.call(t, credential, thief.proof(t, s.url, s.nonce(t))).status,
 		"a pin with no container holds against another key")
 
-	pod("containerd://one")
+	pod("containerd://one", 0)
 	assert.Equal(t, http.StatusUnauthorized, s.call(t, credential, thief.proof(t, s.url, s.nonce(t))).status,
 		"another key does not take the pin by a container ID appearing")
 	require.Equal(t, http.StatusOK, s.obtain(t, credential, process).status, "the same key adopts the ID")
 	assert.Equal(t, http.StatusUnauthorized, s.call(t, credential, thief.proof(t, s.url, s.nonce(t))).status)
 
-	pod("containerd://two")
+	pod("containerd://two", 1)
 	assert.Equal(t, http.StatusOK, s.obtain(t, credential, thief).status, "a restart, which an ID other than the adopted one says")
 }
 
@@ -703,7 +710,7 @@ func TestServe_RefusesTheCredentialOfAPodBeingDeleted(t *testing.T) {
 	assert.Equal(t, "invalid_credential", refused.code())
 }
 
-// A restart of the connector forgets every pin, so a credential read before it is refused rather than
+// A restart of a connector that keeps no pins forgets them, so a credential read before it is refused rather than
 // taken by a second key, and the kubelet's next credential, which the same process presents under its own
 // key, is served again: the token is unavailable between the two.
 func TestServe_AfterTheConnectorRestartsTheOldCredentialIsRefusedAndTheKubeletsNewOneRecovers(t *testing.T) {

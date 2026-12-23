@@ -40,6 +40,9 @@ type Service interface {
 	// sender: the owner from none, a bot from the task it has in hand.
 	// Else it answers ErrNoTask.
 	InHand(ctx context.Context, who, task string) error
+	// InHandOf answers the message of bot's task in hand, and whether
+	// it has one.
+	InHandOf(ctx context.Context, bot string) (Message, bool, error)
 	// OwnersChat says whether the task bot acts from, which it has in
 	// hand, is a chat the owner wrote it themselves (Draft.Own): one the
 	// hub sent as the owner, an automation's firing or a meeting's start,
@@ -214,6 +217,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	m := s.message(d.Kind, sender.ID, recipient.ID, d.Body, d.RepliedTo)
 	m.Uploads, m.Automation = uploads, d.Automation
 	m.Own = d.Own && sender.ID == participant.OwnerID
+	m.ForOrganization = d.ForOrganization && sender.ID == participant.OwnerID
 	for _, u := range uploads {
 		m.Files = append(m.Files, FileInfo{Name: u.Name, Type: u.Type, Size: int64(len(u.Data))})
 	}
@@ -266,6 +270,7 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 	return Draft{
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Again: d.Again,
+		ForOrganization: first.ForOrganization,
 	}, nil
 }
 
@@ -313,6 +318,12 @@ func (s *service) InHand(ctx context.Context, who, task string) error {
 	}
 	_, err := s.inHand(ctx, who, task, "act")
 	return err
+}
+
+// InHandOf implements Service.
+func (s *service) InHandOf(ctx context.Context, bot string) (Message, bool, error) {
+	running, ok, err := s.repository.Running(ctx, bot)
+	return running.Message, ok, err
 }
 
 // OwnersChat implements Service.

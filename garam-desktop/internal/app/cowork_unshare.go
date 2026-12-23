@@ -87,7 +87,7 @@ func (s *CoworkShareService) bringHome(ctx context.Context, id string, state doc
 		if err != nil {
 			return err
 		}
-		if err := s.own.BringHome(ctx, id, c.Body, threads); err != nil {
+		if err := s.own.BringHome(ctx, id, inward(c.Body), threads); err != nil {
 			return err
 		}
 		err = s.copies.DeleteSharedCopy(ctx, id, &revision)

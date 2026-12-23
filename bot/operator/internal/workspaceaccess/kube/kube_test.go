@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"testing"
+	"time"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -49,6 +50,9 @@ func controller(apiVersion, kind string, uid types.UID) []metav1.OwnerReference 
 	return []metav1.OwnerReference{{APIVersion: apiVersion, Kind: kind, Name: mira, UID: uid, Controller: &yes}}
 }
 
+// startedAt is when the runtime container of botPod started.
+var startedAt = time.Unix(1_800_000_000, 0)
+
 // botPod is mira's Pod, controlled by mira's StatefulSet, its runtime container running.
 func botPod() *corev1.Pod {
 	return &corev1.Pod{
@@ -57,7 +61,8 @@ func botPod() *corev1.Pod {
 		Spec:            corev1.PodSpec{ServiceAccountName: mira},
 		Status: corev1.PodStatus{ContainerStatuses: []corev1.ContainerStatus{
 			{Name: "init", ContainerID: "containerd://other", State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}}},
-			{Name: kube.RuntimeContainer, ContainerID: runtimeID, State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}}},
+			{Name: kube.RuntimeContainer, ContainerID: runtimeID, RestartCount: 2,
+				State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{StartedAt: metav1.NewTime(startedAt)}}},
 		}},
 	}
 }
@@ -109,9 +114,11 @@ func TestPods_ReadsTheRunningContainerAndTheBotControllingTheStatefulSet(t *test
 
 			require.NoError(t, err)
 			require.True(t, exists)
-			assert.Equal(t, workspaceaccess.Pod{
-				UID: "pod-uid", ServiceAccount: mira, BotUID: tt.botUID, Container: tt.container,
-			}, read)
+			want := workspaceaccess.Pod{UID: "pod-uid", ServiceAccount: mira, BotUID: tt.botUID, Container: tt.container}
+			if tt.container != "" {
+				want.Started, want.Restarts = startedAt, 2
+			}
+			assert.Equal(t, want, read)
 		})
 	}
 }

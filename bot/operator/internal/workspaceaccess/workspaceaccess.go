@@ -8,6 +8,7 @@ import (
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/keypins"
 )
 
 // Bot names a Bot by its namespace and name, which are also its ServiceAccount's.
@@ -69,6 +70,14 @@ type Pod struct {
 	// Container is the containerID of the Pod's runtime container while that container runs, and
 	// empty otherwise: a Pod whose runtime container does not run is no running instance (CRED-2).
 	Container string
+	// Started is when that container started, and Restarts how often the Pod's has restarted.
+	Started  time.Time
+	Restarts int32
+}
+
+// run is the Pod's runtime container as a pin names it.
+func (p Pod) run() keypins.Container {
+	return keypins.Container{ID: p.Container, Started: p.Started.UTC(), Restarts: p.Restarts}
 }
 
 // The refusals a call answers, each mapped to interface 7's status and code in one place (handler.go).

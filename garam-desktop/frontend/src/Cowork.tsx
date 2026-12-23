@@ -1,5 +1,6 @@
 import { CoworkProvider, type CoworkEnv } from "@garam/design/cowork/env/env";
 import type { Word as CoworkWord } from "@garam/design/cowork/env/words";
+import type { FilePort } from "@garam/design/cowork/files/port";
 import { Palette } from "@garam/design/cowork/palette/palette";
 import {
   discard,
@@ -10,8 +11,12 @@ import {
   type Stranded,
   stranded,
 } from "@garam/design/cowork/page/use-page";
-import type { Page } from "@garam/design/cowork/port/model";
+import type { Page, Role } from "@garam/design/cowork/port/model";
 import { PageTree } from "@garam/design/cowork/tree/page-tree";
+import { movedNotice } from "@garam/design/cowork/tree/moved";
+import { childrenOf, countUnder } from "@garam/design/cowork/tree/tree";
+import { sendToDrawer } from "@garam/design/cowork/files/drawer-uploads";
+import { useUploads } from "@garam/design/cowork/files/upload";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -28,7 +33,12 @@ import { AgendaCards } from "./CoworkAgenda";
 import { Trash } from "./CoworkDesk";
 import { follows, type OfferViews, PageScreen } from "./CoworkPageScreen";
 import { kindIcon, TypePicker } from "./CoworkPicker";
-import { coworkPort, type Port, withoutTasks } from "./coworkPort";
+import {
+  coworkPort,
+  type Port,
+  withoutFiles,
+  withoutTasks,
+} from "./coworkPort";
 import { useLanguage, useT } from "./i18n";
 import { InColumn } from "./ListColumn";
 import { RowsLoading } from "./Loading";
@@ -52,6 +62,8 @@ interface Kept {
   // and no account's.
   account: string;
   port: Port;
+  // One for the space's life: the uploads under way are kept by it.
+  files?: FilePort;
   place: Place;
   opened?: CoworkOpening;
   // The person as the space names them, and the titles its lines name
@@ -82,6 +94,7 @@ const keptFor = (core: CoworkCore, space: string, account: string): Kept => {
       () => made.viewer,
       (id) => made.pages[id]?.title ?? "",
     ),
+    files: core.files?.(space),
     place: { at: "home" },
     viewer: "",
     pages: {},
@@ -343,9 +356,20 @@ function SpaceCowork({
   // The choice of a page to link, while it is being made.
   const [palette, setPalette] = useState<{
     pick: (picked: string | { title: string }) => void;
+    allow?: (page: Page) => boolean;
+    top?: () => void;
+  }>();
+  // What a move changed, and how to take it back where it can be.
+  const [moved, setMoved] = useState<{
+    name: string;
+    says: string;
+    back?: () => void;
   }>();
   // The page just made, whose title takes the focus.
   const [made, setMade] = useState<string>();
+  // Whether the space keeps drawers: nothing that makes one is drawn
+  // until it is known to.
+  const [drawers, setDrawers] = useState(false);
   // The + is open, at the drawer's default type or the one asked for.
   const [adding, setAdding] = useState<{ type?: NodeType }>();
   const [gone, setGone] = useState<Undoable>();
@@ -353,9 +377,14 @@ function SpaceCowork({
 
   const load = useCallback(() => {
     port.all().then(
-      (list) => setPages(Object.fromEntries(list.map((p) => [p.id, p]))),
-      (error: unknown) =>
-        setFailure(t("cowork.readFailed", { reason: message(error, t) })),
+      (list) => {
+        setPages(Object.fromEntries(list.map((p) => [p.id, p])));
+        setDrawers(port.drawers());
+      },
+      (error: unknown) => {
+        setDrawers(false);
+        setFailure(t("cowork.readFailed", { reason: message(error, t) }));
+      },
     );
   }, [port]);
   const changed = () => {
@@ -366,6 +395,18 @@ function SpaceCowork({
     myTodos.refresh();
   };
   useEffect(load, [load]);
+  // A file sent into a drawer is a new page, and the drawer may not be
+  // the one open. The pages are read once, when nothing is on its way
+  // any more: a finished file keeps its line until the order of its
+  // batch is mended.
+  const sending = useUploads(keptFor(core, space, owner).files).some(
+    (s) => s.drawer && s.state !== "failed" && s.state !== "cancelFailed",
+  );
+  const sent = useRef(sending);
+  useEffect(() => {
+    if (sent.current && !sending) changed();
+    sent.current = sending;
+  });
   // The person's own Cowork says when a bot or another screen writes it.
   useEffect(
     () =>
@@ -421,8 +462,90 @@ function SpaceCowork({
           go(page.id);
         }),
     );
-  const openPalette = (pick: (picked: string | { title: string }) => void) =>
-    setPalette({ pick });
+  const openPalette = (
+    pick: (picked: string | { title: string }) => void,
+    narrow?: { allow?: (page: Page) => boolean; top?: () => void },
+  ) => setPalette({ pick, ...narrow });
+
+  // The grants a place goes by: its own, or the nearest above it that
+  // has any.
+  const reach = async (at: string | null) => {
+    for (let id = at; id; id = pages[id]?.parent ?? null) {
+      const grants = await port.listShares(id);
+      if (grants.length)
+        return JSON.stringify(grants.map((g) => [g.who, g.role]).sort());
+    }
+    return "[]";
+  };
+  // Whether a move changes who reaches a page. One with grants of its
+  // own keeps them, and where the grants cannot be read nothing is
+  // said.
+  const reaches = async (
+    id: string,
+    from: string | null,
+    to: string | null,
+  ) => {
+    try {
+      if ((await port.listShares(id)).length) return false;
+      return (await reach(from)) !== (await reach(to));
+    } catch {
+      return false;
+    }
+  };
+  const moveAndSay = (
+    id: string,
+    parent: string | null,
+    before: string | null,
+  ) => {
+    const from = pages[id]?.parent ?? null;
+    const row = childrenOf(pages, from);
+    const after = row[row.findIndex((p) => p.id === id) - 1]?.id;
+    const drawerNested = !!pages[id]?.drawer && parent !== null;
+    void write(
+      (async () => {
+        const changesAccess =
+          from !== parent && (await reaches(id, from, parent));
+        await port.movePage(
+          id,
+          parent,
+          follows(pages, parent, id, before) || undefined,
+        );
+        const notice = movedNotice(
+          env.t,
+          { changesAccess, drawerNested },
+          (port.stored(id)?.role as Role) || null,
+          parent ? pages[parent]?.title || t("cowork.untitled") : title,
+        );
+        if (notice) {
+          setGone(undefined);
+          setMoved({
+            name: id,
+            says: notice.text,
+            back: notice.undo
+              ? () => void write(port.movePage(id, from, after))
+              : undefined,
+          });
+        }
+      })(),
+    );
+  };
+  // A server that knows no drawers leaves a page behind, and is said
+  // so.
+  const drawerRefused = (error: unknown) => {
+    if ((error as { code?: string }).code !== "cowork.drawer_unknown")
+      throw error;
+    changed();
+    setFailure(t("cowork.noDrawers"));
+  };
+  const newDrawer = () => {
+    const last = childrenOf(pages, null).at(-1)?.id;
+    return write(
+      port.createPage(null, last, { drawer: true }).then((page) => {
+        setMade(page.id);
+        go(page.id);
+      }, drawerRefused),
+    );
+  };
 
   const nodes = tree.data ?? [];
   const current = place.at === "page" ? place.id : null;
@@ -430,10 +553,38 @@ function SpaceCowork({
   const pinned = (pins.data ?? []).flatMap((id) =>
     pages[id] ? [pages[id]] : [],
   );
+  // Said as a page goes to the trash, with the way back and how many
+  // pages inside went with it.
+  const sayTrashed = (id: string, title: string) => {
+    const count = countUnder(pages, id);
+    const name = title || t("cowork.untitled");
+    setMoved(undefined);
+    setGone({
+      name: id,
+      says: count
+        ? count === 1
+          ? t("cowork.movedToTrashWithOne", { name })
+          : t("cowork.movedToTrashWith", { name, count: String(count) })
+        : t("cowork.movedToTrash", { name }),
+    });
+  };
+  // From the tree: a page that would not open goes from here too.
+  const trashFromTree = (id: string) => {
+    const parent = pages[id]?.parent ?? null;
+    let at = current;
+    while (at && at !== id) at = pages[at]?.parent ?? null;
+    return write(
+      port.trashPage(id).then(() => {
+        sayTrashed(id, pages[id]?.title ?? "");
+        // The page open went with it.
+        if (at === id) go(parent);
+      }),
+    );
+  };
   // The tree and the choice of a page to link leave out tasks and what
   // is under them.
   const plain = Object.fromEntries(
-    withoutTasks(Object.values(pages)).map((p) => [p.id, p]),
+    withoutFiles(withoutTasks(Object.values(pages))).map((p) => [p.id, p]),
   );
   // The node TypePicker makes a room, a schedule or a to-do in.
   const into = currentNode?.path ?? "";
@@ -492,11 +643,12 @@ function SpaceCowork({
     signedIn: { person: owner || OWNER, org: space },
     tasks,
     comments,
+    files: keptFor(core, space, owner).files,
     people: [...named.values()],
     teams: [],
     find: port,
     titleOf: (id) => pages[id]?.title,
-    omit: ["canvas", "file"],
+    omit: ["canvas"],
     // A copy of a personal page is shared to comment or edit alone; an
     // organization's page takes all four roles.
     ...(space === "" && { shareRoles: ["comment", "edit"] }),
@@ -545,15 +697,23 @@ function SpaceCowork({
             onOpen={go}
             onNewPage={(parent) => void newPage(parent)}
             iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
-            onMove={({ id, parent, before }) =>
-              void write(
-                port.movePage(
-                  id,
-                  parent,
-                  follows(pages, parent, id, before) || undefined,
-                ),
-              )
+            onMove={(to) => moveAndSay(to.id, to.parent, to.before)}
+            onTrash={(id) => void trashFromTree(id)}
+            onNewDrawer={drawers ? () => void newDrawer() : undefined}
+            onDrawer={
+              drawers
+                ? (id, on) =>
+                    port.setDrawer &&
+                    void write(port.setDrawer(id, on).catch(drawerRefused))
+                : undefined
             }
+            // What the core marks: a page of that kind, not a file, a
+            // room or a canvas.
+            mayBeDrawer={(p) => port.stored(p.id)?.kind === "page"}
+            onFiles={(id, files, folder) => {
+              if (folder) setFailure(env.t("drawer.noFolders"));
+              sendToDrawer(env, id, files);
+            }}
           />
         </nav>
       </InColumn>
@@ -600,15 +760,9 @@ function SpaceCowork({
             go={show}
             guard={(leave) => (leaving.current = leave)}
             changed={changed}
-            trashed={(id, name) =>
-              setGone({
-                name: id,
-                says: t("cowork.movedToTrash", {
-                  name: name || t("cowork.untitled"),
-                }),
-              })
-            }
+            trashed={sayTrashed}
             pickPage={openPalette}
+            move={(id, parent) => moveAndSay(id, parent, null)}
             offerViews={offerViews}
             focusTitle={made === place.id}
             titleFocused={() => setMade(undefined)}
@@ -663,6 +817,8 @@ function SpaceCowork({
         go={go}
         pick={(picked) => palette?.pick(picked)}
         commands={[]}
+        allow={palette?.allow}
+        top={palette?.top}
       />
       {adding && (
         <TypePicker
@@ -702,6 +858,19 @@ function SpaceCowork({
             void write(port.restorePage(id).then(() => go(id)));
           }}
           dismiss={() => setGone(undefined)}
+        />
+      )}
+      {moved && (
+        <Toast
+          done={moved}
+          undo={
+            moved.back &&
+            (() => {
+              setMoved(undefined);
+              moved.back!();
+            })
+          }
+          dismiss={() => setMoved(undefined)}
         />
       )}
     </CoworkProvider>

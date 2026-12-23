@@ -18,6 +18,7 @@ import (
 
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 
 	"github.com/garamsh/garam/bot/operator/internal/bottasks"
@@ -104,6 +105,7 @@ func (t *taskTools) bind(cfg bottasks.Config, log *slog.Logger) error {
 	}
 	controller, err := toolproxy.NewController(toolproxy.ControllerConfig{
 		Sink: service, SigningKey: key, TokenLife: toolTokenLife, Warming: toolWarming, Now: cfg.Now, Log: log,
+		AlwaysLoaded: harnesscontext.AlwaysLoaded,
 	})
 	if err != nil {
 		return err

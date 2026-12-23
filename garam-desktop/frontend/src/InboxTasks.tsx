@@ -13,15 +13,19 @@ import { type Refusal, refusalOf } from "@garam/design/cowork/port/port";
 import { QuestionCard } from "@garam/design/cowork/task/question";
 import { StageIcon } from "@garam/design/cowork/task/stage";
 import { TaskFrame } from "@garam/design/cowork/task/task-frame";
+import { particles } from "@garam/design/cowork/errand/josa";
 import { beginningOf, TaskReply } from "@garam/design/cowork/task/task-window";
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useState } from "react";
 
+import { ownBot } from "./ownBot";
 import { sentWhen } from "./sentWhen";
+import { OWNER } from "./hub";
 import type { CoworkCore } from "./cowork";
 import { useFormat, useT } from "./i18n";
 import { Avatar, Row } from "./InboxRow";
 import { RowsLoading } from "./Loading";
+import { TaskErrand } from "./TaskErrand";
 import type { Word } from "./messages.en";
 import {
   answeredInTime,
@@ -30,6 +34,7 @@ import {
   type TaskCalls,
 } from "./tasks";
 import type * as document from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import type { Participant } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import { usePolled } from "./usePolled";
 import { useTaskScreenEnv } from "./useTaskScreenEnv";
 
@@ -38,9 +43,43 @@ export const taskKey = (task: document.Task) =>
 
 const nothingRead = async () => undefined;
 
+// Who the person is in each organization named, by its id; one not read
+// yet is left out. In the personal space they are OWNER.
+function useViewers(cowork: CoworkCore | undefined, orgs: string) {
+  const [viewers, setViewers] = useState<ReadonlyMap<string, string>>(
+    () => new Map([["", OWNER]]),
+  );
+  useEffect(() => {
+    if (!cowork || !orgs) return;
+    let current = true;
+    for (const org of orgs.split(" "))
+      cowork
+        .coworkSpace(org)
+        .people()
+        .then(
+          (all) => {
+            const you = all.find((one) => one.you);
+            if (current && you)
+              setViewers((was) => new Map(was).set(org, you.id));
+          },
+          // Its rows name nobody where the name could be the person's.
+          () => {},
+        );
+    return () => {
+      current = false;
+    };
+  }, [cowork, orgs]);
+  return viewers;
+}
+
 // The tasks that name the person, in every space: the open ones, and
 // the done ones once they are asked for. Without tasks, none are read.
-export function useInboxTasks(calls: TaskCalls | undefined) {
+export function useInboxTasks(
+  calls: TaskCalls | undefined,
+  cowork: CoworkCore | undefined,
+  // Tasks listed besides those read here, whose readers are named too.
+  also: readonly document.Task[] = [],
+) {
   const [doneOpen, setDoneOpen] = useState(false);
   const read = useCallback(
     (): Promise<InboxTasks | undefined> =>
@@ -58,7 +97,21 @@ export function useInboxTasks(calls: TaskCalls | undefined) {
     open.refresh();
     done.refresh();
   }, [open.refresh, done.refresh]);
-  return { open, done, doneOpen, setDoneOpen, refresh };
+  const viewers = useViewers(
+    cowork,
+    [
+      ...new Set(
+        [
+          ...(open.data?.tasks ?? []),
+          ...(done.data?.tasks ?? []),
+          ...also,
+        ].flatMap((one) => (one.org ? [one.org] : [])),
+      ),
+    ]
+      .sort()
+      .join(" "),
+  );
+  return { open, done, doneOpen, setDoneOpen, refresh, viewers };
 }
 
 type Tasks = ReturnType<typeof useInboxTasks>;
@@ -70,9 +123,41 @@ export function useSpaceName() {
     of.org ? of.orgName || of.org : t("shell.you");
 }
 
-// Who it waits for, and otherwise who asked for it.
-const partyOf = (task: document.Task) =>
-  task.stage === "waiting" ? (task.next ?? task.assignee) : task.requestedBy;
+// Whom a task is with, as the person `me` is told: whoever asks or
+// hands it back where that made it their turn, whoever has it where it
+// waits in review on them after another move, whoever gave it where it
+// was given to them, and whoever has it where they gave it. It is never
+// the person: none for a task that is theirs alone, or before `me` is
+// known.
+function partyOf(task: document.Task, me: string | undefined) {
+  if (task.stage === "yours") {
+    // The latest move names the other side only where it put the
+    // question: an answer or a change may be the person's own.
+    const asked = task.last.move === "ask" || task.last.move === "return";
+    const other = asked
+      ? task.last.by
+      : task.status === "review"
+        ? task.assignee
+        : task.requestedBy.id === task.assignee.id
+          ? undefined
+          : task.requestedBy;
+    return other && other.id !== me ? other : undefined;
+  }
+  // A task not taken up that were the person's would be their turn.
+  if (task.stage === "delivered") return task.assignee;
+  if (!me) return undefined;
+  const other = task.assignee.id === me ? task.requestedBy : task.assignee;
+  if (other.id !== me) return other;
+  const next = task.stage === "waiting" ? task.next : undefined;
+  return next && next.id !== me ? next : undefined;
+}
+
+const ROW_STATES: ReadonlySet<string> = new Set([
+  "waiting",
+  "working",
+  "asking",
+  "stopped",
+]);
 
 // The open tasks under the stage each is at, in the order the core
 // answers them, and the done ones folded at the end.
@@ -80,8 +165,11 @@ export function TaskRows({
   tasks,
   current,
   open,
+  participants,
 }: {
-  tasks: Tasks;
+  participants: readonly Participant[];
+  // narrowed says the list is one organization's.
+  tasks: Tasks & { narrowed?: boolean };
   current?: string;
   open: (key: string, byPointer: boolean) => void;
 }) {
@@ -92,23 +180,46 @@ export function TaskRows({
   const done = tasks.doneOpen ? tasks.done.data?.tasks : undefined;
 
   const row = (task: document.Task, at: string | undefined, state: string) => {
-    const who = partyOf(task);
-    const name = who.name || t("inbox.unknownSender");
+    const who = partyOf(task, tasks.viewers.get(task.org ?? ""));
+    const name = who && (who.name || t("inbox.unknownSender"));
     return (
       <li key={taskKey(task)}>
         <Row
           current={current === taskKey(task)}
           open={(byPointer) => open(taskKey(task), byPointer)}
-          avatar={<Avatar id={who.id} bot={who.bot} name={name} />}
+          avatar={
+            <Avatar
+              id={who?.id ?? ""}
+              bot={!!who?.bot}
+              name={name ?? spaceName(task)}
+            />
+          }
           title={task.title || t("inbox.untitled")}
           sender={name}
           organization={spaceName(task)}
+          org={task.org}
           reason={state}
           sentAt={at}
           when={at && sentWhen(at, new Date(), format)}
         />
       </li>
     );
+  };
+
+  // What a bot of the person's is at on a task says more than its stage.
+  // Another's bot, and a newer server's state, are told by the stage.
+  const errandWord = ({ errand, org }: document.Task) => {
+    if (!errand || !ROW_STATES.has(errand.state)) return undefined;
+    if (errand.owner.id !== tasks.viewers.get(org ?? "")) return undefined;
+    const state =
+      errand.question?.kind === "handed_back" && errand.state === "asking"
+        ? "handed_back"
+        : errand.state;
+    const name = ownBot(participants, errand.bot.name)?.name ?? errand.bot.name;
+    return t(`errand.row.${state}` as "errand.row.asking", {
+      name,
+      ga: particles(name).ga,
+    });
   };
 
   const stages = [...new Set((list?.tasks ?? []).map((one) => one.stage))];
@@ -144,7 +255,11 @@ export function TaskRows({
               />
               <ul aria-label={word} className="flex flex-col">
                 {of.map((one) =>
-                  row(one, one.last.id ? one.last.at : undefined, word),
+                  row(
+                    one,
+                    one.last.id ? one.last.at : undefined,
+                    errandWord(one) ?? word,
+                  ),
                 )}
               </ul>
             </li>
@@ -163,9 +278,12 @@ export function TaskRows({
           action={
             tasks.doneOpen
               ? t("inbox.hideDone")
-              : list?.counts.done
-                ? t("inbox.showDone", { n: list.counts.done })
-                : undefined
+              : tasks.narrowed
+                ? // Only every organization's done tasks are counted.
+                  t("inbox.show")
+                : list?.counts.done
+                  ? t("inbox.showDone", { n: list.counts.done })
+                  : undefined
           }
         />
       </button>
@@ -240,9 +358,19 @@ export function TaskPane({
   openCowork,
   openLink,
   changed,
+  participants,
+  newBot,
+  openChat,
+  viewer,
 }: {
+  // Who the person is in the task's space; absent until that is read.
+  viewer?: string;
   core: CoworkCore & { tasks: TaskCalls };
   task: document.Task;
+  participants: readonly Participant[];
+  newBot: () => void;
+  // Opens a bot's own chat, by its participant's ID.
+  openChat?: (participant: string) => void;
   // Who is signed in; an organization's unsent words are kept by them.
   account?: string;
   openCowork?: (space: string, page: string, comment?: string) => void;
@@ -262,6 +390,7 @@ export function TaskPane({
   const tasks = env.tasks;
   const { shown, read, failed } = useQuestions(core.tasks, task);
   const [replyAt, setReplyAt] = useState<HTMLDivElement | null>(null);
+  const [errandAt, setErrandAt] = useState<HTMLDivElement | null>(null);
   // What the page begins with, read again as the task moves.
   const [beginning, setBeginning] = useState("");
   const port = tasks?.port;
@@ -294,26 +423,50 @@ export function TaskPane({
     }
   };
   const problem = refused ?? failed;
-  const who = partyOf(task);
-  const name = who.name || t("inbox.unknownSender");
   const organization = spaceName(task);
   // The open question that waits for this person, whose answer the box
   // at the foot takes.
   const mine = shown.find(
     (q) => q.yours && !q.answer && q.withdrawnAt === undefined,
   );
-  const replyTo = t("cowork.task.task.replyTo" as Word, { name });
+  // The bot of an errand that waits for this person's words.
+  const botAsks =
+    task.errand?.state === "asking" &&
+    task.errand.question?.yours &&
+    task.errand.question.kind !== "readers"
+      ? task.errand.question
+      : undefined;
+  const who = mine?.by ?? partyOf(task, env.viewer || undefined);
+  const name = who ? who.name || t("inbox.unknownSender") : organization;
+  const replyTo = who && t("cowork.task.task.replyTo" as Word, { name });
+  // Whether the box at the foot holds a comment being written, and the
+  // question that came while it did: the box stays the comment's, and
+  // that question takes its answer under its own buttons.
+  const [writing, setWriting] = useState(false);
+  const [keptFor, setKeptFor] = useState<string>();
+  const waits = mine?.id ?? botAsks?.id;
+  if (writing && waits && keptFor !== waits) setKeptFor(waits);
+  const answersBelow = !!waits && !writing && keptFor !== waits;
 
   return (
     <CoworkProvider env={env}>
       <div className="flex min-h-0 flex-1 flex-col">
         <InboxDetailHead
-          avatar={<Avatar id={who.id} bot={who.bot} name={name} size="head" />}
+          avatar={
+            <Avatar
+              id={who?.id ?? ""}
+              bot={!!who?.bot}
+              name={name}
+              size="head"
+            />
+          }
           name={name}
           affiliation={
             organization !== name && <OrgBadge name={organization} />
           }
         >
+          {/* The button that gives the task to a bot stands here. */}
+          <div ref={setErrandAt} className="contents" />
           {openCowork && (
             <Button
               variant="outline"
@@ -361,14 +514,25 @@ export function TaskPane({
                   // Another question that waits for them takes its
                   // words under its own buttons.
                   answerIn={
-                    question.id === mine?.id
-                      ? { place: replyAt, label: replyTo }
+                    answersBelow && question.id === mine?.id
+                      ? { place: replyAt, label: replyTo ?? "" }
                       : undefined
                   }
                 />
               ))}
             </TaskFrame>
           </div>
+          <TaskErrand
+            calls={core.tasks}
+            task={task}
+            participants={participants}
+            viewer={viewer}
+            newBot={newBot}
+            changed={changed}
+            buttonAt={errandAt}
+            openChat={openChat}
+            answerIn={answersBelow && !mine && botAsks ? replyAt : undefined}
+          />
           {problem && (
             <p role="alert" className="mt-3 text-xs text-destructive">
               {t(`cowork.task.task.failed.${problem}` as Word)}
@@ -376,10 +540,17 @@ export function TaskPane({
           )}
         </div>
         <div className="shrink-0 px-8 pb-7 max-md:px-4">
-          {mine ? (
+          {answersBelow ? (
             <div ref={setReplyAt} />
           ) : (
-            read && <TaskReply page={task.page} label={replyTo} tall />
+            read && (
+              <TaskReply
+                page={task.page}
+                label={replyTo}
+                tall
+                holds={setWriting}
+              />
+            )
           )}
         </div>
       </div>

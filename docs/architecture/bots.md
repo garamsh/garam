@@ -44,6 +44,11 @@ How garam-server stores, wakes and judges these is garam-server's
   is held for it until such a person confirms it. For a bot on a cluster
   garam keeps the switches, asks of the owner and the bot, and records
   each change (garam-server ADR-0392); the tools are its connector's.
+- **Decided, not built: every bot shows which AI runs it and where**
+  ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md) decision 19):
+  the company and the model, and a personal PC or an organization's
+  cluster. A cluster's is read from the declaration; a PC's is what the
+  PC reports, and says so.
 - **Decided, not built: a bot has contacts and finds the rest**
   ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)):
   by itself it sees the members of its teams and the addresses of the
@@ -53,6 +58,19 @@ How garam-server stores, wakes and judges these is garam-server's
   above it, or the organization's administrators. A member's bot is
   written to at its seat's address, which outlives the bot. garam-server
   ADR-0394 decides what is shown and keeps the mail.
+- **Decided, not built: a person has a personal bot of theirs do a task
+  of an organization**
+  ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
+  The person stays the assignee and picks the bot, which starts at once
+  or when its PC is on. It acts within what the person may do, on that
+  task alone, until it is done or let go of. The organization sees its
+  name and its owner on what it wrote. It keeps its role, instructions
+  and skills and uses no memory. An organization can refuse this in its
+  settings or by a policy.
+- **Decided, not built: a bot is online, working or offline**, by what
+  runs it: a PC for its bots, a process for a cluster's. That tells a
+  change and a sign of life, and without the sign the bot is offline
+  after 90 seconds (ADR-0398 decisions 4 to 6, garam-server ADR-0395).
 - **No plan and no limit counted in bot run time**
   ([ADR-0326](./adr/0326-garam-has-no-plan-or-limit-counted-in-bot-run-time.md)).
   No bot-hour is counted and no run-time limit, plan's cap or machine
@@ -195,12 +213,18 @@ How garam-server stores, wakes and judges these is garam-server's
   below, served as the controller-mode tool `hub` to every bot a
   connected cluster's connector applied, declared or not
   ([ADR-0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)).
+  The same entry serves it `send_mail`, `send_chat`, `list_inbox` and
+  `read_mail`, the twelve tools of the Cowork and its memory, and those
+  for comments and notices, with the names, schemas and words a
+  registered bot of a PC has, all from `bot/api/hubtool`
+  ([ADR-0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)).
+  Mail to a bot goes by the registered bots' mail and starts nothing.
   A declared tool of that name with its own server is not reached there,
   and no Pod is replaced for it: a running bot takes it up when its
-  Pod is next made. Its connector
-  serves them with a delegated token bound to the connector's key, and
-  the workspace holds a ten-minute tool token the place's tool proxy
-  relays; it is bound by IAM and thirty sends an hour, with no hold
+  Pod is next made. Its connector serves them with a delegated token
+  bound to the connector's key, and the workspace holds a ten-minute
+  tool token the place's tool proxy relays; it is bound by IAM and by
+  thirty an hour of all that reaches someone, with no hold
   ([ADR-0383](./adr/0383-a-bot-declared-on-a-cluster-works-tasks-through-its-places-connector-which-holds-its-garam-token-and-gives-the-workspace-a-tool-token.md)).
   garam's rule that admits such a bot is not built (garam-server#166).
 - **Every bot is told who it is** as the instructions of its `hub` MCP

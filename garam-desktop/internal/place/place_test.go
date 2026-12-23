@@ -87,7 +87,7 @@ func addBot(t *testing.T, daemon *reference.Server, name, role string) {
 
 // idle is a started Bot with no task.
 func idle(name, role string) place.Bot {
-	return place.Bot{Name: name, Role: role, Activity: v1alpha1.Activity{Finished: []v1alpha1.FinishedTask{}}}
+	return place.Bot{Name: name, Role: role, Harness: "claude-code", Activity: v1alpha1.Activity{Finished: []v1alpha1.FinishedTask{}}}
 }
 
 // The first scaffold's test: the place's Bots, listed from the

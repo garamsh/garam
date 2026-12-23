@@ -3,7 +3,7 @@ package v1alpha1
 import "encoding/json"
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.12.0"
+const SpecRelease = "0.13.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -171,6 +171,11 @@ type TaskRequest struct {
 	// Model is the model the harness runs this task on, in place of the session's model.name, in the
 	// harness's own words (WMODEL-1). Empty, the task runs on the session's. Added in release 0.8.0.
 	Model string `json:"model,omitempty"`
+	// Conversation names the conversation the task is the next turn of, under a session with a home
+	// (CONV-1). Tasks of one name continue one conversation in one worktree, and a task of another
+	// name, or of none, never sees it. Empty, the task is a new conversation (HOME-2). A caller names
+	// nothing a sender or the bot chose. Added in release 0.13.0.
+	Conversation string `json:"conversation,omitempty"`
 }
 
 // The bounds of a task's environment (ENV-1).
@@ -199,6 +204,10 @@ const (
 	EventToolCall EventType = "toolCall"
 	// EventToolResult is the result of a call: Result.
 	EventToolResult EventType = "toolResult"
+	// EventConversationStarted says a task that names a conversation runs as its first turn, as the
+	// adapter held no record of it or the harness could not continue it (CONV-2). It comes before
+	// what the harness said. Since 0.13.0.
+	EventConversationStarted EventType = "conversationStarted"
 	// EventTaskDone is the task's end, its last event: Outcome and Reason (EVT-2).
 	EventTaskDone EventType = "taskDone"
 )

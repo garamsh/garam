@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.27.0"
+const SpecRelease = "0.29.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -103,11 +103,17 @@ const (
 	ScreenConnector  = "screen-browser"
 )
 
+// SandboxAnnotation is the annotation of a Bot's declaration that says, by any value but "false", that
+// the Bot has no workspace a provider runs with no sandbox (OBJ-10). Since 0.29.0.
+const SandboxAnnotation = "bot.garam.sh/sandbox-required"
+
 // ConditionAvailable is a Bot's condition that STA-2 of interface 1 sets, and ReasonStopped the reason
-// a stopped Bot carries (STOP-3).
+// a stopped Bot carries (STOP-3). ReasonSandboxRequired is that of a Bot whose workspace would run with
+// no sandbox (OBJ-10), since 0.29.0.
 const (
-	ConditionAvailable = "Available"
-	ReasonStopped      = "Stopped"
+	ConditionAvailable    = "Available"
+	ReasonStopped         = "Stopped"
+	ReasonSandboxRequired = "SandboxRequired"
 )
 
 // A finished task's outcomes (ACT-4). The enumeration is open (VER-5).
@@ -204,8 +210,37 @@ const (
 	LoginUnknown  = "unknown"
 	// LoginNotInstalled is a place where the engine's own command is not found. Since 0.26.0.
 	LoginNotInstalled = "notInstalled"
+	// LoginUnsupported is an engine whose installed version takes no login the place keeps for it.
+	// Since 0.29.0.
+	LoginUnsupported = "unsupported"
 	// AccountMissing is an account whose engine reports no login in it (ACCT-1). Since 0.26.0.
 	AccountMissing = "missing"
+)
+
+// What the person is asked about an account's login (ACCT-6). The enumeration is open (VER-5). Since
+// 0.28.0.
+const (
+	SignInNeeded      = "needed"
+	SignInMayBeNeeded = "mayBeNeeded"
+)
+
+// The kinds of a login's change (ACCT-7). The enumeration is open (VER-5). Since 0.28.0.
+const (
+	LoginChangeSignedIn = "signedIn"
+	LoginChangeRenewed  = "renewed"
+	LoginChangeGone     = "gone"
+	LoginChangeReplaced = "replaced"
+)
+
+// The reasons of a message (MSG-12). The enumeration is open (VER-5). Since 0.28.0.
+const (
+	ReasonSignInNeeded = "signInNeeded"
+	ReasonSignInLost   = "signInLost"
+	// ReasonModelKeysUnlisted, ReasonModelKeyMissing and ReasonModelKeyRefused are those of a Bot that
+	// waits for its model key. Since 0.29.0.
+	ReasonModelKeysUnlisted = "modelKeysUnlisted"
+	ReasonModelKeyMissing   = "modelKeyMissing"
+	ReasonModelKeyRefused   = "modelKeyRefused"
 )
 
 // The auth kinds of a Bot (OBJ-9). The enumeration is open (VER-5).

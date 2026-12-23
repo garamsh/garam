@@ -1776,7 +1776,7 @@ export interface paths {
         };
         /**
          * List the replies registered bots sent the signed-in person.
-         * @description Newest first, at most 100 to a page.
+         * @description Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
          */
         get: operations["listMyBotReplies"];
         put?: never;
@@ -1818,7 +1818,7 @@ export interface paths {
         };
         /**
          * List what teams answered the signed-in person.
-         * @description Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+         * @description Newest first, at most 100 to a page, while the person is a member of the team's organization and not suspended there. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
          */
         get: operations["listMyTeamReplies"];
         put?: never;

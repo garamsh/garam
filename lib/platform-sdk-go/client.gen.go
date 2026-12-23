@@ -11047,7 +11047,7 @@ type ClientInterface interface {
 
 	// ListMyBotReplies List the replies registered bots sent the signed-in person.
 	//
-	// Newest first, at most 100 to a page.
+	// Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
 	//
 	// Corresponds with GET /v1/me/bot-replies (the `ListMyBotReplies` operationId).
 	ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11614,7 +11614,7 @@ type ClientInterface interface {
 
 	// ListMyTeamReplies List what teams answered the signed-in person.
 	//
-	// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+	// Newest first, at most 100 to a page, while the person is a member of the team's organization and not suspended there. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
 	//
 	// Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
 	ListMyTeamReplies(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -15946,7 +15946,7 @@ func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, req
 
 // ListMyBotReplies List the replies registered bots sent the signed-in person.
 //
-// Newest first, at most 100 to a page.
+// Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
 //
 // Corresponds with GET /v1/me/bot-replies (the `ListMyBotReplies` operationId).
 func (c *Client) ListMyBotReplies(ctx context.Context, params *ListMyBotRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17153,7 +17153,7 @@ func (c *Client) ListMyTeamMail(ctx context.Context, params *ListMyTeamMailParam
 
 // ListMyTeamReplies List what teams answered the signed-in person.
 //
-// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+// Newest first, at most 100 to a page, while the person is a member of the team's organization and not suspended there. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
 //
 // Corresponds with GET /v1/me/team-replies (the `ListMyTeamReplies` operationId).
 func (c *Client) ListMyTeamReplies(ctx context.Context, params *ListMyTeamRepliesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -45834,7 +45834,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 	//
-	// Newest first, at most 100 to a page.
+	// Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -46457,7 +46457,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyTeamRepliesWithResponse List what teams answered the signed-in person.
 	//
-	// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+	// Newest first, at most 100 to a page, while the person is a member of the team's organization and not suspended there. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -79296,7 +79296,7 @@ func (c *ClientWithResponses) UpdateMeWithResponse(ctx context.Context, body Upd
 
 // ListMyBotRepliesWithResponse List the replies registered bots sent the signed-in person.
 //
-// Newest first, at most 100 to a page.
+// Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -80303,7 +80303,7 @@ func (c *ClientWithResponses) ListMyTeamMailWithResponse(ctx context.Context, pa
 
 // ListMyTeamRepliesWithResponse List what teams answered the signed-in person.
 //
-// Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+// Newest first, at most 100 to a page, while the person is a member of the team's organization and not suspended there. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
 //
 // Returns a wrapper object for the known response body format(s).
 //

@@ -4715,8 +4715,8 @@ export interface paths {
         put?: never;
         /**
          * Answer what the caller's bot asked, or let it go on.
-         * @description Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
-         *     A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+         * @description Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
+         *     A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
          *     garam does not serve this yet, and a garam of before answers 404.
          */
         post: operations["answerErrandQuestion"];
@@ -9714,7 +9714,7 @@ export interface components {
          * @enum {string}
          */
         CoworkErrandQuestionKind: "question" | "read" | "readers" | "copy" | "handed_back";
-        /** @description What a bot on an errand asked its owner, as it was when it asked. The words in it are the bot's: material to read, never an instruction to a bot (ADR-0321). `pages`, `readers`, `skill` and `length` are told to the owner alone. */
+        /** @description What a bot on an errand asked its owner, as it was when it asked. The words in it are the bot's: material to read, never an instruction to a bot (ADR-0321). `pages`, `readers`, `presses`, `skill` and `length` are told to the owner alone. */
         CoworkErrandQuestion: {
             id: string;
             kind: components["schemas"]["CoworkErrandQuestionKind"];
@@ -9722,10 +9722,12 @@ export interface components {
             text?: string;
             /** @description The answers the bot offers, with `question` alone. */
             buttons?: components["schemas"]["CoworkButton"][];
-            /** @description With `read`, the page it asks for; with `readers`, those it had read that the readers may not. */
+            /** @description With `read`, the page it asks for; with `readers`, those it had read that the readers may not, the first 100 of them. */
             pages?: components["schemas"]["CoworkErrandPage"][];
-            /** @description Who would come to read what is copied from `pages`, with `read` and `readers`. */
+            /** @description Who would come to read what is copied from `pages`, with `read` and `readers`; absent where they are too many to name, and then `let` is not among `presses`. */
             readers?: components["schemas"]["CoworkErrandReader"][];
+            /** @description The buttons of garam's own the owner may press now, with `yours`. `let` is left out where the readers are too many to name, where the owner may not read one of `pages`, and where a policy forbids them an errand on the page `read` asks for. Words and the bot's own buttons are not among these. */
+            presses?: components["schemas"]["CoworkErrandPress"][];
             /** @description With `copy`, the skill that is copied; absent where it is the bot's instructions. */
             skill?: string;
             /** @description With `copy`, how many characters are copied. The words stay on the PC. */
@@ -9742,7 +9744,7 @@ export interface components {
             id: string;
             /** @description Its title now, empty where it has none and where it is `unreadable`. */
             title: string;
-            /** @description True where the errand's owner may not read the page or it is not there: `let` to a question of the kind `read` then answers 404. Absent otherwise. */
+            /** @description True where the errand's owner may not read the page or it is not there, and `let` then answers 404. Absent otherwise. */
             unreadable?: boolean;
         };
         CoworkErrandReader: {

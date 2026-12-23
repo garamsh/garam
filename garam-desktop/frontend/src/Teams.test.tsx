@@ -634,7 +634,7 @@ test("writes a task from a team’s page for who receives the team’s mail", as
         title: "Fix the retry",
         status: "todo",
         stage: "yours",
-        assignee: { id: "u/bo", name: "Bo", bot: false },
+        assignee: { id: "u/bo", name: "Bo", bot: false, you: false },
         requestedBy: { id: "u/ann", name: "Ann", bot: false },
         last: {
           id: "m1",
@@ -663,7 +663,7 @@ test("writes a task from a team’s page for who receives the team’s mail", as
           ...fakeCowork([]),
           people: async () => [
             { id: "u/ann", name: "Ann", bot: false, you: true },
-            { id: "u/bo", name: "Bo", bot: false },
+            { id: "u/bo", name: "Bo", bot: false, you: false },
           ],
         }),
       },

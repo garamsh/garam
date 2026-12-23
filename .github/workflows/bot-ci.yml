@@ -7,11 +7,11 @@ name: bot-ci
 # both, because garam's modules require it and ci.yml selects them.
 #
 # One workflow holds every bot/ check, so one job, `bot-ok`, can gate
-# them: the operator's checks and e2e suite are the reusable workflows
-# operator-checks.yml and operator-test-e2e.yml, called from here. A
-# workflow-level path filter would start nothing for a change outside
-# bot/ and leave a required check pending, so this one runs on every pull
-# request and `changes` decides what it runs, the way ci.yml does.
+# them: the operator's checks and e2e suite are the reusable workflow
+# operator-checks.yml, called from here. A workflow-level path filter
+# would start nothing for a change outside bot/ and leave a required
+# check pending, so this one runs on every pull request and `changes`
+# decides what it runs, the way ci.yml does.
 on:
   pull_request:
     branches: [main, dev, "goal/**"]
@@ -39,7 +39,7 @@ jobs:
   # whose first parent is the base (ci.yml's `changes` states why).
   # `bot` is any file under bot/ or this workflow; `operator` is what
   # the operator's own checks read: its tree, bot/api it requires, and
-  # the workflows that define them.
+  # the workflow that defines them.
   changes:
     runs-on: ubuntu-24.04
     defaults:
@@ -60,7 +60,7 @@ jobs:
             case $f in
             .github/workflows/bot-ci.yml) bot=true operator=true ;;
             .github/actions/restore-cache/* | tooling/ci/cache-key.sh) bot=true operator=true ;;
-            .github/workflows/operator-checks.yml | .github/workflows/operator-test-e2e.yml | bot/operator/* | bot/api/*) bot=true operator=true ;;
+            .github/workflows/operator-checks.yml | bot/operator/* | bot/api/*) bot=true operator=true ;;
             bot/*) bot=true ;;
             esac
           done <<EOF
@@ -185,11 +185,6 @@ jobs:
     if: needs.changes.outputs.operator == 'true'
     uses: ./.github/workflows/operator-checks.yml
 
-  operator-e2e:
-    needs: changes
-    if: needs.changes.outputs.operator == 'true'
-    uses: ./.github/workflows/operator-test-e2e.yml
-
   # The one check branch protection can require for bot/: it passes when
   # every job above passed or was skipped because the change did not
   # touch what it checks, and fails on a failure or a cancellation. A
@@ -201,10 +196,10 @@ jobs:
   # this one waits for that.
   bot-ok:
     if: ${{ !cancelled() }}
-    needs: [changes, ci, docker, engines-privileged, operator-checks, operator-e2e]
+    needs: [changes, ci, docker, engines-privileged, operator-checks]
     runs-on: ubuntu-24.04
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ needs.changes.outputs.bot != 'true' && 'ci,docker,engines-privileged,' || '' }}${{ needs.changes.outputs.operator != 'true' && 'operator-checks,operator-e2e' || '' }}
+          allowed-skips: ${{ needs.changes.outputs.bot != 'true' && 'ci,docker,engines-privileged,' || '' }}${{ needs.changes.outputs.operator != 'true' && 'operator-checks' || '' }}
           jobs: ${{ toJSON(needs) }}

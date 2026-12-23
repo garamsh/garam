@@ -10,13 +10,13 @@
 package session
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sync"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -89,7 +89,7 @@ const vaultName = "credentials"
 
 // vaultLock serializes the updates of the Vault-backed Stores in a
 // process that name no LockPath.
-var vaultLock sync.Mutex
+var vaultLock = make(chan struct{}, 1)
 
 // Store reads and writes the credentials file at its path under an
 // exclusive lock on a file beside it, so two processes refreshing at
@@ -110,14 +110,20 @@ type Store struct {
 // Update runs change on the file's contents under the lock and writes
 // what it leaves when it answers true.
 func (s Store) Update(change func(*File) (bool, error)) error {
+	return s.UpdateContext(context.Background(), change)
+}
+
+// UpdateContext is Update that stops waiting for the lock where ctx
+// ends. Once it has the lock it goes on to the end.
+func (s Store) UpdateContext(ctx context.Context, change func(*File) (bool, error)) error {
 	if s.Vault != nil {
-		return s.updateVault(change)
+		return s.updateVault(ctx, change)
 	}
 	dir := filepath.Dir(s.Path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return errorx.Wrap(err, "credentials directory")
 	}
-	unlock, err := lockPath(s.Path + ".lock")
+	unlock, err := lockPath(ctx, s.Path+".lock")
 	if err != nil {
 		return err
 	}
@@ -133,9 +139,14 @@ func (s Store) Update(change func(*File) (bool, error)) error {
 	return s.write(file)
 }
 
+// lockWait is how long a held lock is waited for before it is tried
+// again.
+const lockWait = 20 * time.Millisecond
+
 // lockPath takes the exclusive lock on the file at path, made 0600 where
-// absent, and answers what releases it.
-func lockPath(path string) (func(), error) {
+// absent, and answers what releases it. It waits for one held until ctx
+// ends.
+func lockPath(ctx context.Context, path string) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, errorx.Wrap(err, "credentials lock")
 	}
@@ -143,22 +154,42 @@ func lockPath(path string) (func(), error) {
 	if err != nil {
 		return nil, errorx.Wrap(err, "credentials lock")
 	}
-	if err := lockExclusive(lock); err != nil {
-		_ = lock.Close()
-		return nil, errorx.Wrap(err, "credentials lock")
+	for {
+		held, err := tryLock(lock)
+		if err != nil {
+			_ = lock.Close()
+			return nil, errorx.Wrap(err, "credentials lock")
+		}
+		if held {
+			return func() { _ = lock.Close() }, nil
+		}
+		select {
+		case <-ctx.Done():
+			_ = lock.Close()
+			return nil, waited(ctx)
+		case <-time.After(lockWait):
+		}
 	}
-	return func() { _ = lock.Close() }, nil
+}
+
+// waited is a lock that was not had before ctx ended.
+func waited(ctx context.Context) error {
+	return errorx.Wrap(ctx.Err(), "wait for the credentials lock", errorx.KindUnavailable)
 }
 
 // updateVault is Update over the Vault: the file's JSON is the value
 // held under vaultName, and a file left holding no endpoint is
 // forgotten.
-func (s Store) updateVault(change func(*File) (bool, error)) error {
+func (s Store) updateVault(ctx context.Context, change func(*File) (bool, error)) error {
 	if s.LockPath == "" {
-		vaultLock.Lock()
-		defer vaultLock.Unlock()
+		select {
+		case vaultLock <- struct{}{}:
+			defer func() { <-vaultLock }()
+		case <-ctx.Done():
+			return waited(ctx)
+		}
 	} else {
-		unlock, err := lockPath(s.LockPath)
+		unlock, err := lockPath(ctx, s.LockPath)
 		if err != nil {
 			return err
 		}

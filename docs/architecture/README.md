@@ -269,8 +269,8 @@ workflows that build and test them (ADR-0334).
   `dev`. `.github/workflows/release.yml` triggers on a
   `v*` tag (ADR-0039); `bot-release.yml` on a `bot/v*` tag and
   `operator-release.yml` on a `bot/operator/v*` tag.
-  `operator-checks.yml` and `operator-test-e2e.yml` run only when
-  another workflow calls them. `dev` is the default branch, and every
+  `operator-checks.yml` runs only when
+  another workflow calls it. `dev` is the default branch, and every
   pull request but the promotion pull request targets it
   (`docs/convention/git.md` §Promotion).
 - **A pull request runs the modules it can affect, and one check

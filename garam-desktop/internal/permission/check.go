@@ -3,6 +3,7 @@ package permission
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -11,42 +12,50 @@ import (
 func (s *service) Check(
 	ctx context.Context, principal string, action Action, resource string, about About,
 ) (Answer, error) {
+	answer, _, err := s.CheckUntil(ctx, principal, action, resource, about)
+	return answer, err
+}
+
+// CheckUntil implements Checker.
+func (s *service) CheckUntil(
+	ctx context.Context, principal string, action Action, resource string, about About,
+) (Answer, time.Time, error) {
 	answer, err := s.check(ctx, principal, action, resource, about)
 	if err != nil || answer == AnswerDeny || s.organizations == nil {
-		return answer, err
+		return answer, time.Time{}, err
 	}
-	denied, _, err := s.organizationDenies(ctx, principal, action, resource)
+	d, err := s.organizationDecides(ctx, principal, action, resource)
 	if err != nil {
-		return "", err
+		return "", time.Time{}, err
 	}
-	if denied {
-		return AnswerDeny, nil
+	if d.Covered && !d.Allow {
+		return AnswerDeny, time.Time{}, nil
 	}
-	return answer, nil
+	return answer, d.Until, nil
 }
 
 // Denial implements Checker.
 func (s *service) Denial(ctx context.Context, principal string, action Action, resource string) (string, error) {
-	_, reason, err := s.organizationDenies(ctx, principal, action, resource)
-	return reason, err
+	d, err := s.organizationDecides(ctx, principal, action, resource)
+	return d.Reason, err
 }
 
-// organizationDenies asks the organization the principal is registered with,
-// and answers whether one denies, with its reason.
-func (s *service) organizationDenies(ctx context.Context, principal string, action Action, resource string) (bool, string, error) {
+// organizationDecides asks the organization the principal is registered
+// with, and answers a Decision that covers nothing where there is none.
+func (s *service) organizationDecides(ctx context.Context, principal string, action Action, resource string) (orgpolicy.Decision, error) {
 	kind, ok := organizationAction(action)
 	if !ok || s.organizations == nil {
-		return false, "", nil
+		return orgpolicy.Decision{}, nil
 	}
 	from, err := s.participants.Resolve(ctx, principal)
 	if err != nil {
-		return false, "", fmt.Errorf("check %q: %w", principal, err)
+		return orgpolicy.Decision{}, fmt.Errorf("check %q: %w", principal, err)
 	}
 	d, err := s.organizations.Decide(ctx, from.ID, kind, resource)
 	if err != nil {
-		return false, "", fmt.Errorf("check the organization's decision on %q: %w", principal, err)
+		return orgpolicy.Decision{}, fmt.Errorf("check the organization's decision on %q: %w", principal, err)
 	}
-	return d.Covered && !d.Allow, d.Reason, nil
+	return d, nil
 }
 
 // organizationAction is the action an organization decides for action,

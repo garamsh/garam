@@ -1,6 +1,6 @@
 # ADR 0119: Take the egress gateway's LLM usage and limit events for the Bots the connector applied, and carry them in its reports until garam accepts one
 
-> Status: accepted; amends ADR-0091 decision 4
+> Status: accepted; amends ADR-0091 decision 4; superseded in part by ADR-0132
 > Date: 2026-12-18
 
 Decided for garamsh/garam#3103. The wire is REP-14 of

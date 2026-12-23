@@ -18,6 +18,7 @@ export type {
     Environment,
     GaramBot,
     Isolation,
+    LeftRecords,
     Login,
     ScreenSetting,
     Settings

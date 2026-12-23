@@ -39,6 +39,13 @@ func guardedPlaceOf(t *testing.T, e *loginEngine, p WorkspaceProvider) (*service
 	return s, g
 }
 
+// looksEach sets how often the guard asks again, which it may be reading.
+func looksEach(g *LoginGuard, d time.Duration) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.looks = d
+}
+
 func loginState(t *testing.T, s *service, state string) {
 	t.Helper()
 	require.Eventually(t, func() bool {
@@ -551,4 +558,91 @@ func TestSetLoginFolders_RemovesWhatASignInThatWasKilledLeftOfNoAccount(t *testi
 	require.NoError(t, err)
 	assert.Len(t, list, 3, "one that was signed in to is listed")
 	assert.Equal(t, []string{accounts.DefaultID, listed, signedIn}, e.left)
+}
+
+func TestFolderLogin_NoBotRunsOnAnEngineThatTakesNoLoginFolder_LOGIN2(t *testing.T) {
+	for state, why := range map[string]error{v1alpha1.LoginUnsupported: ErrLoginUnsupported, v1alpha1.LoginNotInstalled: ErrNoEngine} {
+		t.Run(state, func(t *testing.T) {
+			e := &loginEngine{}
+			s, g := guardedPlace(t, e)
+			loginState(t, s, v1alpha1.LoginMissing)
+			looksEach(g, 10*time.Millisecond)
+			e.set(func() { e.unfit = why })
+			g.look(hostworkspace.ClaudeHarness, accounts.DefaultID)
+			l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "")
+			require.NoError(t, err)
+			loginState(t, s, state)
+			// The look at the place's start may be under way still, with an answer of the engine before.
+			require.Eventually(t, func() bool { return checked(t, g, "ada") == why.Error() }, 5*time.Second, 5*time.Millisecond)
+			now := g.opts.Now()
+			g.opts.Now = func() time.Time { return now.Add(guardDoubts + time.Hour) }
+			assert.Equal(t, why.Error(), checked(t, g, "ada"))
+			assert.False(t, g.Doubted(hostworkspace.ClaudeHarness, accounts.DefaultID), "a sign-in would not help")
+
+			require.Equal(t, v1alpha1.SessionFailed, l.Session.State)
+			assert.Equal(t, why.Error(), l.Session.Message)
+			assert.Empty(t, e.signIns)
+			made, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, v1alpha1.NewAccount)
+			require.NoError(t, err)
+			require.Equal(t, v1alpha1.SessionFailed, made.Session.State)
+			all, err := s.Accounts(hostworkspace.ClaudeHarness)
+			require.NoError(t, err)
+			assert.Len(t, all, 1, "the account made for it is removed")
+
+			// The person installs a version that takes it: the guard sees it by itself.
+			e.set(func() { e.unfit = nil })
+			loginState(t, s, v1alpha1.LoginMissing)
+			require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+			assert.Empty(t, checked(t, g, "ada"))
+		})
+	}
+}
+
+// A login that was there is looked at again once the engine takes it, and is not refused meanwhile.
+func TestFolderLogin_ALoginOutlastsAnEngineThatTakesNone(t *testing.T) {
+	e := &loginEngine{}
+	s, g := guardedPlace(t, e)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	require.Empty(t, checked(t, g, "ada"))
+	looksEach(g, 10*time.Millisecond)
+	e.set(func() { e.unfit = ErrLoginUnsupported })
+	// The look at the place's start may be under way still, with an answer of the engine before.
+	require.Eventually(t, func() bool { return checked(t, g, "ada") == ErrLoginUnsupported.Error() }, 5*time.Second, 5*time.Millisecond)
+	loginState(t, s, v1alpha1.LoginUnsupported)
+	e.set(func() { e.unfit = nil })
+	loginState(t, s, v1alpha1.LoginLoggedIn)
+	// One whose Bots were stopped would need a sign-in.
+	assert.Empty(t, checked(t, g, "ada"))
+}
+
+// Two questions whether the engine takes a login folder may be under way at once.
+func TestLoginGuard_TheAnswerToTheLastQuestionWhetherItTakesALoginStands(t *testing.T) {
+	for name, tt := range map[string]struct{ before, after error }{
+		"it takes one no more": {nil, ErrLoginUnsupported},
+		"it takes one now":     {ErrLoginUnsupported, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := &loginEngine{unfit: tt.before}
+			g := openGuard(t, t.TempDir(), e)
+			g.looks = time.Hour
+			e.onTakes = func() {
+				e.set(func() { e.unfit, e.onTakes = tt.after, nil })
+				require.ErrorIs(t, g.takes(t.Context(), hostworkspace.ClaudeHarness, ""), tt.after)
+			}
+			require.ErrorIs(t, g.takes(t.Context(), hostworkspace.ClaudeHarness, "default"), tt.after)
+			assert.Equal(t, tt.after, g.unfitted(hostworkspace.ClaudeHarness))
+		})
+	}
+}
+
+// The person is told at the start, before a Bot asks for a login that was good.
+func TestFolderLogin_AsksAtTheStartWhetherTheEngineTakesALoginFolder(t *testing.T) {
+	e := &loginEngine{}
+	s, g := guardedPlace(t, e)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	require.Empty(t, checked(t, g, "ada"))
+	require.NoError(t, g.Close())
+	e.set(func() { e.unfit = ErrLoginUnsupported })
+	s.SetLoginFolders(&WorkspaceProvider{Guard: openGuard(t, s.opts.StateDir, e)})
+	loginState(t, s, v1alpha1.LoginUnsupported)
 }

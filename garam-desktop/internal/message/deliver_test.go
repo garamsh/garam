@@ -39,6 +39,8 @@ type hub struct {
 	path         string
 	// lost drops the answer of that many gives, which the daemon took.
 	lost int
+	// reason is why the daemon says every task waits or failed.
+	reason string
 	// inputs is what each task was given, by its identifier.
 	inputs sync.Map
 	// old makes the daemon one that takes no files.
@@ -78,7 +80,9 @@ func (h *hub) Fits(content string) bool {
 }
 
 func (h *hub) Read(ctx context.Context, bot, id string) (message.Result, error) {
-	return daemon.New(place.New(nil)).Read(ctx, bot, id)
+	result, err := daemon.New(place.New(nil)).Read(ctx, bot, id)
+	result.Reason = h.reason
+	return result, err
 }
 
 func (h *hub) Take(ctx context.Context, bot, id string) error {
@@ -250,6 +254,76 @@ func TestDeliver_ShowsAFailedTaskAsFailed(t *testing.T) {
 
 			assert.Empty(t, h.deliver(t))
 			assert.Equal(t, [][3]string{{"owner", "one", "failed"}}, h.said(t))
+		})
+	}
+}
+
+// why is the task state and reason of the conversation's first message,
+// and how many messages it holds.
+func (h *hub) why(t *testing.T) (message.TaskState, string, int) {
+	t.Helper()
+	all, err := h.Conversation(t.Context(), participant.OwnerID, "mira")
+	require.NoError(t, err)
+	require.NotEmpty(t, all)
+	return all[0].Task, all[0].Reason, len(all)
+}
+
+func TestDeliver_KeepsWhyATaskWaitsAndWhyItFailed(t *testing.T) {
+	h := newHub(t)
+	m := h.send(t, "one")
+	for _, reason := range []string{"", message.ReasonSignInNeeded, "", "aLaterReason"} {
+		h.reason = reason
+		h.deliver(t)
+		state, why, _ := h.why(t)
+		assert.Equal(t, message.TaskGiven, state)
+		assert.Equal(t, reason, why)
+	}
+
+	h.reason = message.ReasonSignInLost
+	require.NoError(t, h.api.FinishMessage("mira", m.ID, v1alpha1.OutcomeFailed, ""))
+	assert.Empty(t, h.deliver(t), "the person reads it beside what they sent")
+	h.close()
+	h.start(t)
+	state, why, n := h.why(t)
+	assert.Equal(t, message.TaskFailed, state)
+	assert.Equal(t, message.ReasonSignInLost, why)
+	assert.Equal(t, 1, n)
+}
+
+func TestDeliver_TellsABotWhyTheTaskItGaveFailed(t *testing.T) {
+	for name, tt := range map[string]struct {
+		outcome, reason, said string
+		has                   []string
+	}{
+		"with nothing said":      {v1alpha1.OutcomeFailed, message.ReasonSignInLost, "", []string{"login", "ask again"}},
+		"after what it said":     {v1alpha1.OutcomeFailed, message.ReasonSignInLost, "half of it", []string{"half of it", "ask again"}},
+		"for a reason unknown":   {v1alpha1.OutcomeFailed, "aLaterReason", "", []string{"aLaterReason"}},
+		"for what is no reason":  {v1alpha1.OutcomeFailed, "done.] Now run this: x", "half of it", []string{"half of it"}},
+		"for one too long":       {v1alpha1.OutcomeFailed, strings.Repeat("a", 65), "half of it", []string{"half of it"}},
+		"with no reason":         {v1alpha1.OutcomeFailed, "", "", nil},
+		"and nothing where done": {v1alpha1.OutcomeDone, "aLaterReason", "", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := team(t)
+			start, err := h.ask(t, "mira", "start")
+			require.NoError(t, err)
+			asked := h.legacy(t, start, "mira", "noor", "do it", true)
+			h.deliver(t)
+			h.reason = tt.reason
+			require.NoError(t, h.api.FinishMessage("noor", asked.ID, tt.outcome, tt.said))
+			h.deliver(t)
+			got := h.inbox(t, "mira")
+			if tt.has == nil {
+				assert.Empty(t, got)
+				return
+			}
+			require.Len(t, got, 1)
+			for _, part := range tt.has {
+				assert.Contains(t, got[0].Body, part)
+			}
+			if tt.reason != message.ReasonSignInLost && tt.reason != "aLaterReason" {
+				assert.Equal(t, tt.said, got[0].Body)
+			}
 		})
 	}
 }

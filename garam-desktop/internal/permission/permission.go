@@ -8,6 +8,7 @@ package permission
 
 import (
 	"context"
+	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -76,6 +77,10 @@ type Checker interface {
 	// recipient, for ActionToolCall a connector, for ActionSecretUse
 	// a secret and for ActionSiteReach a host. A group, as principal or recipient, is its lead.
 	Check(ctx context.Context, principal string, action Action, resource string, about About) (Answer, error)
+	// CheckUntil is Check, with when an AnswerAllow that rests on an
+	// organization's decision stands no longer unless it is checked again,
+	// and zero for an answer that rests on none.
+	CheckUntil(ctx context.Context, principal string, action Action, resource string, about About) (Answer, time.Time, error)
 	// Denial answers why the organization the principal is registered with
 	// denies action on resource, in words a person reads, and empty
 	// where none does. It is what a denied Check is reported with.

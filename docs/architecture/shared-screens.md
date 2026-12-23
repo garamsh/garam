@@ -31,8 +31,10 @@ console draw, and how one drawing serves both.
 |---|---|---|
 | Cowork | `cowork/` | a port and its words |
 | Teams | `teams/` | `TeamsPort` (`teams/port.ts`) and the words of `teams/words.ts` |
+| Menu | `menu/` | its rows, organizations and foot buttons as props, `MenuEnv` (`menu/env.tsx`) and the words of `menu/words.ts` |
 
-The inbox, chat, the menu and the bot screens are decided and not built:
+The menu takes rows and no port, as it reads and changes nothing
+itself. The inbox, chat and the bot screens are decided and not built:
 each app still draws its own.
 
 ## Rationale

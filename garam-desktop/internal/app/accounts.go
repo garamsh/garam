@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // EngineAccountService lists, orders, renames and removes the accounts
@@ -13,11 +14,13 @@ import (
 // account carries a credential: the daemon keeps every login (LOGIN-7).
 type EngineAccountService struct {
 	client *place.Client
+	reveal func(folder string) error
 }
 
-// NewEngineAccountService returns the service over client.
-func NewEngineAccountService(client *place.Client) *EngineAccountService {
-	return &EngineAccountService{client: client}
+// NewEngineAccountService returns the service over client. reveal opens
+// a folder of this computer in the system's file manager.
+func NewEngineAccountService(client *place.Client, reveal func(folder string) error) *EngineAccountService {
+	return &EngineAccountService{client: client, reveal: reveal}
 }
 
 // accountsWait bounds an accounts call.
@@ -71,6 +74,34 @@ func (s *EngineAccountService) Remove(ctx context.Context, harness, id string) (
 	return s.answer(ctx, func(ctx context.Context) ([]place.EngineAccount, error) {
 		return s.client.RemoveEngineAccount(ctx, harness, id)
 	})
+}
+
+// LeftRecords reads the folders that records of runs before the login
+// folders stayed in (ACCT-8), none where the place says of none.
+func (s *EngineAccountService) LeftRecords(ctx context.Context, harness string) ([]place.LeftRecords, error) {
+	ctx, cancel := context.WithTimeout(ctx, accountsWait)
+	defer cancel()
+	records, err := s.client.LeftRecords(ctx, harness)
+	if errors.Is(err, place.ErrUnsupported) || errors.Is(err, place.ErrNoAccounts) ||
+		errors.Is(err, place.ErrLoginForbidden) {
+		return nil, nil
+	}
+	return records, err
+}
+
+// OpenLeftRecords opens each folder that records of harness's earlier
+// runs stayed in. The page names no folder, so it can open these alone.
+func (s *EngineAccountService) OpenLeftRecords(ctx context.Context, harness string) error {
+	records, err := s.LeftRecords(ctx, harness)
+	if err != nil {
+		return err
+	}
+	for _, left := range records {
+		if err := s.reveal(left.Folder); err != nil {
+			return errorx.Wrap(err, "open the records' folder", errorx.KindInternal)
+		}
+	}
+	return nil
 }
 
 // answer makes call and reads a daemon too old, or a harness without

@@ -276,7 +276,9 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 	}
 	if sandbox {
 		opts.WorkspaceProviders[hostProvider] = hostImages()
-		opts.DeveloperMode = cfg.sandbox.developerMode
+		if cfg.sandbox.developerMode {
+			opts.UnsandboxedProvider = hostProvider
+		}
 	}
 	// A login is the place owner's, and the connector that reaches everything else is refused it
 	// (T-5, CLI-11).

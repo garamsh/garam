@@ -73,6 +73,8 @@ type keyring struct {
 	deletes []string
 	reads   int
 	locked  bool
+	// reading is called at the start of each read.
+	reading func()
 }
 
 func (k *keyring) Available(context.Context) error {
@@ -84,6 +86,9 @@ func (k *keyring) Available(context.Context) error {
 
 func (k *keyring) Get(_ context.Context, ref string) (secret.Value, error) {
 	k.reads++
+	if k.reading != nil {
+		k.reading()
+	}
 	if k.locked {
 		return "", secret.ErrKeyringLocked
 	}

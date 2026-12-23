@@ -52,3 +52,16 @@ func TestEngineAccounts_RefuseWhatThePlaceRefuses(t *testing.T) {
 	_, err = client.OrderEngineAccounts(t.Context(), harness, []string{"default"})
 	require.Error(t, err)
 }
+
+func TestLeftRecords_ReadsTheReferencePlaces(t *testing.T) {
+	serveOwned(t)
+	client := place.New(nil)
+
+	records, err := client.LeftRecords(t.Context(), reference.AccountHarness)
+	require.NoError(t, err)
+	require.Len(t, records, 1)
+	assert.Equal(t, 3, records[0].Unknown)
+
+	_, err = client.LeftRecords(t.Context(), "opencode")
+	require.ErrorIs(t, err, place.ErrNoAccounts)
+}

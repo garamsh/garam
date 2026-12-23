@@ -44,6 +44,8 @@ type AccessBot struct {
 	Subscription bool
 	// APIKey reports whether the Bot declares that it reaches its model by an API key.
 	APIKey bool
+	// SandboxRequired reports whether the Bot runs in no workspace without a sandbox (OBJ-10).
+	SandboxRequired bool
 	// WorkspaceStart is when someone answerable for the Bot last asked that a workspace its place
 	// stopped on its own run again, and zero where nobody did (interface 1 START-1).
 	WorkspaceStart time.Time
@@ -55,6 +57,14 @@ func (b AccessBot) attachment(name string) (declaration.WorkspaceAttachment, boo
 		return declaration.WorkspaceAttachment{}, false
 	}
 	return b.Attachments[i], true
+}
+
+// sandboxRequired reports whether the declaration keeps the Bot out of a workspace with no sandbox. A
+// value nobody defined keeps it out too.
+func sandboxRequired(bot *declaration.Bot) bool {
+	value, ok := bot.Annotations[v1alpha1.SandboxAnnotation]
+
+	return ok && value != "false"
 }
 
 func (s *service) AccessBot(name string) (AccessBot, bool, error) {
@@ -81,6 +91,7 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 		Attachments: slices.Clone(bot.Spec.Workspaces),
 		Egress:      len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
 		Subscription: bot.Spec.Agent.Auth == declaration.AuthSubscription, APIKey: bot.Spec.Agent.Auth == declaration.AuthAPIKey,
+		SandboxRequired: sandboxRequired(bot),
 	}
 	for _, c := range strings.Split(bot.Annotations[ForbidAnnotation], ",") {
 		if c = strings.TrimSpace(c); c != "" {

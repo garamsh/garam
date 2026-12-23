@@ -13,6 +13,7 @@ import { useT } from "./i18n";
 import { SlotTarget } from "./ListColumn";
 import type { Org } from "./OrgBadge";
 import { NESTS, UPPER } from "./shellMenu";
+import { useAccounts } from "./signIns";
 import { COMMANDS } from "./TabBar";
 
 // The desktop's column: the shared menu with this app's words, tabs and
@@ -80,6 +81,7 @@ export function SpaceMenu({
   settingsCurrent: boolean;
 }) {
   const t = useT();
+  const signInNeeded = useAccounts().waiting.size > 0;
   const setSlot = useContext(SlotTarget);
   const env = useMemo(() => ({ t }), [t]);
 
@@ -153,13 +155,23 @@ export function SpaceMenu({
         settings={
           <button
             type="button"
-            aria-label={t("shell.settings")}
-            title={t("shell.settings")}
+            aria-label={t(
+              signInNeeded ? "aiAccounts.settingsNeeded" : "shell.settings",
+            )}
+            title={t(
+              signInNeeded ? "aiAccounts.settingsNeeded" : "shell.settings",
+            )}
             aria-current={settingsCurrent || undefined}
             onClick={settings}
-            className={MENU_CORNER}
+            className={cn("relative", MENU_CORNER)}
           >
             <SettingsIcon aria-hidden className="size-4" />
+            {signInNeeded && (
+              <span
+                aria-hidden
+                className="absolute top-1 right-1 size-1.75 rounded-full bg-brand"
+              />
+            )}
           </button>
         }
       />

@@ -79,7 +79,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   held messages, grant requests, the applications to register a bot asks
   the owner to send (`register_applications`, ADR 0335), the task each
   chat to a bot becomes and the bot's reply, with its SQLite code in
-  `sqlite/` and its daemon code in `daemon/`. It answers the chat
+  `sqlite/` and its daemon code in `daemon/`. A task keeps the reason
+  the daemon gives for its waiting or its failure (interface 12
+  MSG-12), which the page reads on the chat's entry, and a bot that
+  asked is told it in the reply. It answers the chat
   between any two participants and every chat one takes part in, latest
   first, and the mail one exchanged, sent and received, its Inbox
   threads (ADR 0289). A bot has one chat with the owner (ADR 0265, which
@@ -432,14 +435,47 @@ The app around them is [desktop-app.md](./desktop-app.md).
   bot's harness's model API to interface 7, the listener's base URL
   and the stand-in as the model's key, unless the bot declares a
   subscription. A file of a bot the table no longer names is removed.
+  Once every bot's list of model keys is written, `Gateway` marks it
+  (`egresssocket.MarkModelsListed`): without the mark a daemon whose
+  bots run on login folders (bot ADR 0109) has a bot wait rather than
+  run on the owner's login. `internal/secret/` takes the mark back
+  before it keeps a grant of a model key, at the first sync of a run and
+  where a sync fails, and one lock holds the grant and its sync. A
+  bot's list also names a key it has no use of, with why. A gateway that
+  does not run is marked too where no bot was given a key; one that runs
+  and does not answer is a sync that failed.
+  The permission check, which can wait for garam, is asked before the
+  lock is taken, 16 uses at a time and 30 seconds a step in all, and a
+  sync under the lock takes what it last answered. One question of garam
+  ends after 10 seconds, and the check then answers from the decision
+  kept, which denies once it is older than `GARAM_DECISION_MAX_AGE`. The
+  bots no organization decides for are asked about and synced first. A
+  check with no answer in time leaves the last one standing until the
+  organization's decision it rests on is that old. An answer to a
+  question from before the secret was taken back is dropped, as are
+  those that rest on a decision at each sign-in, sign-out and leaving,
+  which take those copies out at the next sync. Taking a secret back asks
+  nothing: it takes that bot's copy out of the table the gateway was last
+  given, with the keyring locked too, as a sync a locked keyring holds
+  back does with each copy that is allowed no longer.
+  A sync the gateway did not take is tried again each minute, as is one
+  whose check denied a bot a secret it was given, and one a locked
+  keyring held back once it is unlocked. What each bot may use is asked
+  again every ten minutes, and after each sign-in and sign-out, once the
+  decisions kept for the last account are dropped. Each call of the
+  gateway ends after ten seconds.
   `internal/secret/` sets the
   table after an add, a change, a removal, a give and a take-back, so
   a take-back drops that bot's copy at once, answers a table the
   gateway refused as `gatewayRefused` with the hub's step kept, and
-  `SyncGateway` sets it at every start. A site that is an address is
-  refused before anything is sent; a secret of another kind is not
-  put; a model key kept from before a key had to name its models has
-  no copy, and `SyncGateway` answers `secret.ErrNoModels` naming it.
+  `SyncGateway` sets it at every start. The gateway takes a table whole
+  or not at all, so a copy it would refuse, as one for a site that is an
+  address, is left out and the rest is set. So is the copy of a bot
+  whose permission check fails, and of a model key kept from before a
+  key had to name its models (`secret.ErrNoModels`). `SyncGateway`
+  answers every secret left out with why, and a step answers its own
+  secret's alone. A model key left out is listed for its bot as one it
+  has no use of. A secret of another kind is not put.
   Where the app finds no gateway program, the hub asks nothing of a
   gateway.
 - The page's secrets screen, under Settings, lists each secret with its

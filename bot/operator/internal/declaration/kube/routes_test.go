@@ -70,18 +70,18 @@ func objectsAs(t *testing.T, name string, rules []rbacv1.PolicyRule) *kube.Objec
 func TestRoutes_ReadsEachRouteByNameAndNeverWhereItsKeyIsKept(t *testing.T) {
 	ctx := context.Background()
 	egressRoute(t, openai, map[string]any{hostsKey: []any{"api.openai.com"},
-		"llm":       llm(openai, "gpt-5"),
-		"secretRef": map[string]any{"name": "openai-admin-key", "key": "api-key"}},
+		llmKey:       llm(openai, "gpt-5"),
+		secretRefKey: map[string]any{nameField: "openai-admin-key", keyField: apiKeyKey}},
 		map[string]any{"conditions": []any{map[string]any{"type": readyType, "status": "False", "reason": "KeyMissing",
 			"message": "the Secret openai-admin-key holds no key api-key", "lastTransitionTime": "2026-12-18T00:00:00Z"}}})
 	egressRoute(t, anthropic, map[string]any{hostsKey: []any{"api.anthropic.com"},
-		"llm":       llm(anthropic, "claude-sonnet"),
-		"secretRef": map[string]any{"name": "anthropic-admin-key", "key": "api-key"}}, nil)
+		llmKey:       llm(anthropic, "claude-sonnet"),
+		secretRefKey: map[string]any{nameField: "anthropic-admin-key", keyField: apiKeyKey}}, nil)
 	egressRoute(t, "github", map[string]any{hostsKey: []any{"api.github.com"}, "connection": "github-app"},
 		map[string]any{"conditions": []any{map[string]any{"type": readyType, "status": "True", "reason": "Accepted",
 			"message": "", "lastTransitionTime": "2026-12-18T00:00:00Z"}}})
 	routes := func(verbs ...string) []rbacv1.PolicyRule {
-		return []rbacv1.PolicyRule{{APIGroups: []string{sandboxGroup}, Resources: []string{"egressroutes"}, Verbs: verbs}}
+		return []rbacv1.PolicyRule{{APIGroups: []string{sandboxGroup}, Resources: []string{egressRoutes}, Verbs: verbs}}
 	}
 	reader := objectsAs(t, "routes-read", routes(verbGet, verbList, verbWatch))
 	getter := objectsAs(t, "routes-get", routes(verbGet))
@@ -120,10 +120,10 @@ func TestRoutes_ReadsAnLLMRouteThatNamesABasePathKeyHeaderAndRemoteTools(t *test
 	spec["basePath"] = "/api"
 	spec["keyHeader"] = "authorization"
 	spec["remoteTools"] = "deny"
-	egressRoute(t, "relayed", map[string]any{hostsKey: []any{"models.example.com"}, "llm": spec,
-		"secretRef": map[string]any{"name": "relay-key", "key": "api-key"}}, nil)
+	egressRoute(t, "relayed", map[string]any{hostsKey: []any{"models.example.com"}, llmKey: spec,
+		secretRefKey: map[string]any{nameField: "relay-key", keyField: apiKeyKey}}, nil)
 	reader := objectsAs(t, "routes-llm-fields", []rbacv1.PolicyRule{{APIGroups: []string{sandboxGroup},
-		Resources: []string{"egressroutes"}, Verbs: []string{verbGet, verbList, verbWatch}}})
+		Resources: []string{egressRoutes}, Verbs: []string{verbGet, verbList, verbWatch}}})
 
 	var listed []connection.Route
 	require.Eventually(t, func() bool {

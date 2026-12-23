@@ -17,6 +17,8 @@ export interface Person {
   owner?: string;
   // Only a bot is ever at work.
   status?: BotStatus;
+  // The line they say of what they do.
+  about?: string;
   // What the person is on, of the tasks the viewer may read.
   doing?: string;
 }
@@ -28,6 +30,7 @@ interface Read {
   peopleUnread: boolean;
   presence: { who: string; status: string; doing?: string }[];
   doing: ReadonlyMap<string, string>;
+  abouts: ReadonlyMap<string, string>;
 }
 
 const STATUSES = ["online", "away", "offline", "working"] as const;
@@ -60,12 +63,19 @@ export function useTeams(port: TeamsPort, org: string) {
       port.doing ? or(port.doing(org), undefined) : undefined,
       port.botsPartly ? or(port.botsPartly(org), true) : false,
     ]).then(
-      ([teams, people, bots, presence, doing, partly]) => {
+      async ([teams, people, bots, presence, doing, partly]) => {
+        const ids = [...(people ?? []), ...(bots ?? [])].map(({ id }) => id);
+        // A line not read leaves the role in its place.
+        const abouts =
+          port.abouts && ids.length
+            ? await or(port.abouts(org, ids), undefined)
+            : undefined;
         if (!current) return;
         setData({
           teams,
           presence,
           doing: doing ?? new Map(),
+          abouts: abouts ?? new Map(),
           botsUnread: !bots || partly,
           peopleUnread: !people,
           people: [
@@ -130,6 +140,7 @@ export function useTeams(port: TeamsPort, org: string) {
         one.id,
         {
           ...one,
+          about: data?.abouts.get(one.id),
           status: STATUSES.find((s) => s === reported.get(one.id)?.status),
           doing: data?.doing.get(one.id) || reported.get(one.id)?.doing,
         },

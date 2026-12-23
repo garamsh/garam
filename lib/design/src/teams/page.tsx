@@ -12,7 +12,6 @@ import { ChevronLeftIcon } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 
 import { openMore } from "./context-menu";
-import { ActionButton } from "./denied";
 import { useEnv } from "./env";
 import type { TeamChange } from "./dialog";
 import { Faces } from "./faces";
@@ -51,7 +50,10 @@ export function TeamPage({
   // A message to this team was just sent.
   mailed: boolean;
 }) {
-  const { t, menu } = useEnv();
+  const { t, menu, giveTask: GiveTask } = useEnv();
+  // The button a task is being written from.
+  const [writing, setWriting] = useState<HTMLElement>();
+  const [given, setGiven] = useState(false);
   const [all, setAll] = useState(
     () => work.tree.under(team).findIndex((one) => one.id === back) >= SUBTEAMS,
   );
@@ -77,6 +79,12 @@ export function TeamPage({
         person.name.toLocaleLowerCase().includes(wanted),
     );
   const parent = work.tree.above(team).at(-1);
+  // A task from here is for who receives the team's mail, and for the
+  // first member where that is not told.
+  const to =
+    team.contact && held.has(team.contact)
+      ? team.contact
+      : ([...held.keys()][0] ?? "");
   return (
     <div className="flex flex-col gap-6 max-md:gap-5.5">
       {/* On a phone the way up is one bar, with the team's menu. */}
@@ -119,7 +127,10 @@ export function TeamPage({
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <div className="flex items-start gap-3 max-md:flex-wrap max-md:gap-x-2.5 max-md:gap-y-4">
+        <div
+          onContextMenu={openMore}
+          className="group/head flex items-start gap-3 max-md:flex-wrap max-md:gap-x-2.5 max-md:gap-y-4"
+        >
           <div className="flex min-w-0 flex-1 flex-col gap-2 max-md:basis-full">
             <h1
               ref={title}
@@ -130,16 +141,25 @@ export function TeamPage({
             </h1>
             {team.about && <p className="text-sm">{team.about}</p>}
           </div>
-          <ActionButton
-            variant="outline"
-            size="lg"
-            className="px-3.5 max-md:h-10 max-md:w-full"
-            holder="max-md:flex-1"
-            allowed={work.may("add", team)}
-            onClick={() => ask({ kind: "add", team })}
-          >
-            {t("team.add.action")}
-          </ActionButton>
+          {/* The mockup draws no menu here: it shows under the pointer
+              and to the keyboard, and a right click opens it. */}
+          <div className="opacity-0 group-hover/head:opacity-100 focus-within:opacity-100 has-data-[state=open]:opacity-100 touch:opacity-100 max-md:hidden">
+            <TeamMenu team={team} work={work} ask={ask} />
+          </div>
+          {GiveTask && (
+            <Button
+              variant="outline"
+              size="lg"
+              className="px-3.5 max-md:h-10 max-md:flex-1"
+              disabled={!to}
+              onClick={(event) => {
+                setGiven(false);
+                setWriting(event.currentTarget);
+              }}
+            >
+              {t("team.task.action")}
+            </Button>
+          )}
           <Button
             size="lg"
             className="bg-foreground px-3.5 text-background hover:bg-foreground/85 max-md:h-10 max-md:flex-1"
@@ -149,6 +169,20 @@ export function TeamPage({
           </Button>
         </div>
       </header>
+      {GiveTask && (
+        <GiveTask
+          team={team}
+          to={to}
+          on={writing}
+          close={() => setWriting(undefined)}
+          given={() => setGiven(true)}
+        />
+      )}
+      {given && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("team.task.given")}
+        </p>
+      )}
       {mailed && (
         <p role="status" className="text-sm text-muted-foreground">
           {t("team.mail.sent")}

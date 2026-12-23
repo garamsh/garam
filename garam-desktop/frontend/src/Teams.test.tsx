@@ -10,6 +10,8 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Core } from "./place";
+import { fakeCowork } from "./stubCowork";
+import { type TaskCalls, taskCalls } from "./tasks";
 import { stubCore } from "./stubCore";
 import { Teams, type TeamsPart } from "./Teams";
 import { readMembers } from "@garam/design/teams/tree";
@@ -54,11 +56,12 @@ const acme = (
     ...over,
   });
 
-function show(core: Core, part: TeamsPart = "dashboard") {
+function show(core: Core, part: TeamsPart = "dashboard", account?: string) {
   const showMember = vi.fn();
   render(
     <Teams
       core={core}
+      account={account}
       org="o1"
       part={part}
       show={() => {}}
@@ -594,4 +597,92 @@ test("keeps the views where there is no team, and lists who is there", async () 
   expect(await screen.findByRole("button", { name: "New team" })).toBeDefined();
   expect(screen.getByRole("tab", { name: "List" })).toBeDefined();
   expect(screen.getByRole("region", { name: "In no team" })).toBeDefined();
+});
+
+test("says of a member the line they wrote, and their role where they wrote none", async () => {
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["u/ann", "u/bo"] },
+      { abouts: async () => ({ "u/ann": "Sets the direction" }) },
+    ),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+
+  const rows = await screen.findByRole("list", { name: "Members" });
+  expect(await within(rows).findByText("Sets the direction")).toBeDefined();
+  expect(within(rows).getAllByText("Member")).toHaveLength(1);
+});
+
+test("writes a task from a team’s page for who receives the team’s mail", async () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const made = vi.fn<TaskCalls["create"]>(
+    async () =>
+      ({
+        page: "t1",
+        title: "Fix the retry",
+        status: "todo",
+        stage: "yours",
+        assignee: { id: "u/bo", name: "Bo", bot: false },
+        requestedBy: { id: "u/ann", name: "Ann", bot: false },
+        last: {
+          id: "m1",
+          move: "assign",
+          by: { id: "u/ann", name: "Ann", bot: false },
+          at: "2026-12-22T09:00:00Z",
+        },
+        questions: 0,
+        moves: [],
+      }) as never,
+  );
+  const calls: TaskCalls = {
+    ...taskCalls,
+    drafts: async () => [],
+    keepDraft: async () => {},
+    dropDraft: async () => {},
+    create: made,
+  };
+  show(
+    acme(
+      [{ ...team("dev"), contact: "u/bo" }],
+      { dev: ["u/ann", "u/bo"] },
+      {
+        tasks: calls,
+        coworkSpace: () => ({
+          ...fakeCowork([]),
+          people: async () => [
+            { id: "u/ann", name: "Ann", bot: false, you: true },
+            { id: "u/bo", name: "Bo", bot: false },
+          ],
+        }),
+      },
+    ),
+    "dashboard",
+    "u/ann",
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "dev" }));
+  await within(await screen.findByRole("list", { name: "Members" })).findByText(
+    "Bo",
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Give a task" }));
+  fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
+    target: { value: "Fix the retry" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  expect(await screen.findByText("The task was given.")).toBeDefined();
+  expect(made).toHaveBeenCalledOnce();
+  expect(JSON.stringify(made.mock.calls[0])).toContain('"assignee":"u/bo"');
 });

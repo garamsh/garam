@@ -164,6 +164,8 @@ export const orgEn = {
   "team.changeFailed": "Couldn’t change the team: {reason}",
   "team.cancel": "Cancel",
   "team.mail.action": "Message the team",
+  "team.task.action": "Give a task",
+  "team.task.given": "The task was given.",
   "team.mail.title": "Message to {name}",
   "team.mail.body": "Message",
   "team.mail.failed": "Not sent: {reason}",

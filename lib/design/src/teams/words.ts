@@ -16,6 +16,8 @@ export type Word =
   | "team.botsUnread"
   | "team.cancel"
   | "team.mail.action"
+  | "team.task.action"
+  | "team.task.given"
   | "team.mail.title"
   | "team.mail.body"
   | "team.mail.failed"

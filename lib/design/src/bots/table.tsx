@@ -64,14 +64,11 @@ function Name({
   choose?: (id: string) => void;
 }) {
   const style =
-    "inline-flex items-center gap-2.5 rounded-md py-1 text-left align-middle font-medium sm:mr-2 sm:pr-2";
+    "inline-flex max-w-full items-center gap-2.5 rounded-md py-1 text-left align-middle font-medium sm:mr-2 sm:pr-2";
   const inside = (
     <>
       {row.avatar}
-      <span
-        title={row.name}
-        className="line-clamp-2 min-w-24 wrap-anywhere sm:max-w-72"
-      >
+      <span title={row.name} className="min-w-0 truncate">
         {row.name}
       </span>
       {row.mark}
@@ -340,7 +337,7 @@ export function BotsTable({
                   </td>
                 )}
                 <td
-                  className={`px-2 sm:px-3 max-md:min-w-0 max-md:px-0 ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
+                  className={`px-2 sm:px-3 md:w-full md:max-w-0 md:whitespace-nowrap max-md:min-w-0 max-md:px-0 ${selection ? "max-md:basis-[calc(100%-2.5rem)]" : "max-md:basis-full"}`}
                 >
                   <Name row={row} chosen={chosen} choose={choose} />
                   {row.note && (
@@ -359,7 +356,9 @@ export function BotsTable({
                 </td>
                 {withAI && (
                   <td className="px-2 text-muted-foreground max-md:hidden sm:px-3">
-                    {row.ai}
+                    <div title={row.ai} className="max-w-52 truncate">
+                      {row.ai}
+                    </div>
                   </td>
                 )}
                 <td className="px-2 sm:px-3 max-md:mt-2 max-md:ml-3 max-md:min-w-0 max-md:px-0">

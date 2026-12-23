@@ -24,7 +24,7 @@ import { MessagesLoading } from "./Loading";
 import { message } from "./message";
 import { StarButton } from "./StarButton";
 import { DoneActivity, LiveActivity } from "./TaskActivity";
-import { SignInNeeded } from "./SignIns";
+import { SignInNeeded, UpdateNeeded } from "./SignIns";
 import { useAccounts } from "./accounts";
 import { Transcript } from "./Transcript";
 import { unanswered } from "./unanswered";
@@ -73,6 +73,7 @@ export function Conversation({
   unchosen = false,
   onWrote,
   notice,
+  signIn,
   files: attaches = true,
   cluster = false,
   limitEnds,
@@ -101,6 +102,11 @@ export function Conversation({
   sent: () => void;
   // What stops the other from answering, said above the message box.
   notice?: ReactNode;
+  // Opens where the other is signed in, given where it waits for that at
+  // a daemon that names no bot that waits; "none" where no sign-in would
+  // help it, as with no engine to sign in to, and "update" where the
+  // engine has to be updated first.
+  signIn?: "none" | "update" | (() => void);
   // Whether a message to the other may carry files; a bot on a cluster
   // takes none (ADR-0303).
   files?: boolean;
@@ -114,7 +120,12 @@ export function Conversation({
 }) {
   const t = useT();
   const accounts = useAccounts();
-  const signInWaiting = !cluster && accounts.waiting.has(other.id);
+  const elsewhere = typeof signIn === "function" ? signIn : undefined;
+  const old = signIn === "update";
+  const signInWaiting =
+    !cluster &&
+    signIn !== "none" &&
+    (accounts.waiting.has(other.id) || !!elsewhere || old);
   const read = useCallback(() => core.conversation(other.id), [core, other.id]);
   const readEvents = useCallback(
     () => core.conversationEvents(other.id),
@@ -354,7 +365,12 @@ export function Conversation({
               {t("conversation.waiting", { name: other.name })}
             </p>
           )}
-          {signInWaiting && <SignInNeeded bot={other.id} />}
+          {signInWaiting &&
+            (old ? (
+              <UpdateNeeded />
+            ) : (
+              <SignInNeeded bot={other.id} elsewhere={elsewhere} />
+            ))}
           <div ref={end} />
         </div>
       </div>

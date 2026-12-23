@@ -197,7 +197,7 @@ type LoginGuard struct {
 	cancel context.CancelFunc
 	work   sync.WaitGroup
 	// again, retry, looks and doubts are guardAgain, guardRetry, guardLooks and guardDoubted.
-	again, retry, looks, doubts time.Duration
+	again, retry, looks, doubts, held time.Duration
 	// expire marks an account whose login was refused. It is called with mu held, so that a refusal of the
 	// login before a sign-in is not marked after it.
 	expire func(harness, account string)
@@ -208,6 +208,9 @@ type LoginGuard struct {
 	// told is called with an engine of whose accounts there is news: a login was refused, or found good
 	// for the first time or its email learnt, or came into doubt or out of it. No lock is held.
 	told func(harness string)
+	// back is called with an engine that answered that a login is good, so a Bot that waited for the answer
+	// asks again.
+	back func(harness string)
 
 	mu   sync.Mutex
 	kept keptLogins
@@ -223,6 +226,8 @@ type LoginGuard struct {
 	// since their last sign-in, of which nothing is kept.
 	signIns map[string]int
 	removed map[string]bool
+	// goods counts how often each account's login was found good or signed in to.
+	goods map[string]int
 	// unfit are the engines that can run on no login folder now, each asked again by the guard.
 	unfit map[string]*unfitEngine
 	// fitAsked counts the questions whether an engine takes the place's logins, and fitKnown is the
@@ -251,6 +256,8 @@ type loginCheck struct {
 	of    *guardedLogin
 	why   string
 	again time.Time
+	// unanswered is set with why where that is for want of the engine's answer.
+	unanswered bool
 }
 
 // NewLoginGuard reads what the place knows of its logins.
@@ -261,7 +268,7 @@ func NewLoginGuard(opts LoginGuardOptions) (*LoginGuard, error) {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
-	g := &LoginGuard{opts: opts, expire: func(string, string) {}, named: func(_, _, _ string, _ LoginOwner) bool { return false }, told: func(string) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}, unanswered: map[string]missedAnswers{}, looking: map[string]bool{}, doubted: map[string]bool{}, signIns: map[string]int{}, removed: map[string]bool{}, unfit: map[string]*unfitEngine{}, fitKnown: map[string]int{}, again: guardAgain, retry: guardRetry, looks: guardLooks, doubts: guardDoubted}
+	g := &LoginGuard{opts: opts, expire: func(string, string) {}, named: func(_, _, _ string, _ LoginOwner) bool { return false }, told: func(string) {}, back: func(string) {}, checks: map[string]*loginCheck{}, signing: map[string]bool{}, unstopped: map[string]bool{}, unanswered: map[string]missedAnswers{}, looking: map[string]bool{}, doubted: map[string]bool{}, signIns: map[string]int{}, removed: map[string]bool{}, goods: map[string]int{}, unfit: map[string]*unfitEngine{}, fitKnown: map[string]int{}, again: guardAgain, retry: guardRetry, looks: guardLooks, doubts: guardDoubted, held: guardHeld}
 	raw, err := os.ReadFile(g.path())
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -550,36 +557,44 @@ func (g *LoginGuard) look(harness, account string) {
 // Check answers why the Bot does not run on the account's login now, and nothing where it may. It is
 // called before each start of a workspace and each piece of work.
 func (g *LoginGuard) Check(ctx context.Context, harness, account, botName string) string {
+	why, _ := g.checkFor(ctx, harness, account, botName)
+
+	return why
+}
+
+// checkFor is Check, and answers too whether the Bot waits for the login itself: for a sign-in, or for the
+// engine to say that it is good.
+func (g *LoginGuard) checkFor(ctx context.Context, harness, account, botName string) (why string, login bool) {
 	if why := g.opts.Held(harness, account); why != "" {
-		return why
+		return why, false
 	}
 	key := harness + "/" + account
-	timer := time.NewTimer(guardHeld)
+	timer := time.NewTimer(g.held)
 	defer timer.Stop()
 	for {
 		g.mu.Lock()
 		removed := g.removed[key]
 		g.mu.Unlock()
 		if removed {
-			return needsSignIn
+			return needsSignIn, true
 		}
 		c := g.ask(harness, account)
 		select {
 		case <-c.done:
 		case <-ctx.Done():
-			return beingAsked
+			return beingAsked, true
 		case <-timer.C:
-			return beingAsked
+			return beingAsked, true
 		}
 		g.mu.Lock()
 		// The answer may be of the login before a sign-in, and says nothing of the one there is now.
 		if l := g.kept.Logins[key]; l != nil && l == c.of && (c.why != "" || l.Owner != "" || l.Refused != "") {
-			why := c.why
+			why, login := c.why, c.unanswered || l.Refused != ""
 			if why == "" {
 				why = g.admitLocked(l, botName)
 			}
 			g.mu.Unlock()
-			return why
+			return why, login
 		}
 		if g.checks[key] == c {
 			// One that found no answer is kept for a while, and says nothing of this login.
@@ -587,6 +602,30 @@ func (g *LoginGuard) Check(ctx context.Context, harness, account, botName string
 		}
 		g.mu.Unlock()
 	}
+}
+
+// goodsOf is how often the account's login was found good or signed in to, none of a nil guard.
+func (g *LoginGuard) goodsOf(harness, account string) int {
+	if g == nil {
+		return 0
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	return g.goods[harness+"/"+account]
+}
+
+// asking reports whether the engine is still to say that the account's login is good, never of a nil guard.
+func (g *LoginGuard) asking(harness, account string) bool {
+	if g == nil {
+		return false
+	}
+	key := harness + "/" + account
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	_, unanswered := g.unanswered[key]
+
+	return unanswered || g.checks[key] != nil
 }
 
 // beingAsked is why a Bot waits while a check goes on.
@@ -605,8 +644,12 @@ func (g *LoginGuard) ask(harness, account string) *loginCheck {
 		g.work.Go(func() {
 			defer cancel()
 			of, why, unanswered := g.check(ctx, harness, account)
-			if g.answered(harness, account, c, of, why, unanswered) {
+			news, back := g.answered(harness, account, c, of, why, unanswered)
+			if news {
 				g.told(harness)
+			}
+			if back {
+				g.back(harness)
 			}
 		})
 	}
@@ -697,26 +740,29 @@ func (g *LoginGuard) confirm(harness, account string, signIns int) bool {
 }
 
 // answered ends the check c with its answer of the login of, and answers whether the login came into
-// doubt by it or out of it.
-func (g *LoginGuard) answered(harness, account string, c *loginCheck, of *guardedLogin, why string, unanswered bool) bool {
+// doubt by it or out of it, and whether it found the login good.
+func (g *LoginGuard) answered(harness, account string, c *loginCheck, of *guardedLogin, why string, unanswered bool) (news, back bool) {
 	key := harness + "/" + account
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	defer close(c.done)
-	c.of, c.why = of, why
+	c.of, c.why, c.unanswered = of, why, unanswered
 	if g.kept.Logins[key] != of {
 		// The account was signed in to or removed meanwhile, or its login came under suspicion.
 		if g.checks[key] == c {
 			delete(g.checks, key)
 		}
-		return false
+		return false, false
 	}
 	before := g.doubted[key]
 	if !unanswered {
 		delete(g.checks, key)
 		delete(g.unanswered, key)
 		delete(g.doubted, key)
-		return before
+		if why == "" {
+			g.goods[key]++
+		}
+		return before, why == ""
 	}
 	now := g.opts.Now()
 	c.again = now.Add(g.retry)
@@ -731,12 +777,12 @@ func (g *LoginGuard) answered(harness, account string, c *loginCheck, of *guarde
 		g.work.Go(func() { g.lookAgain(harness, account) })
 	}
 	if !before && now.Sub(missed.since) < guardDoubts {
-		return false
+		return false, false
 	}
 	c.why = notConfirmed + ": " + why
 	g.doubted[key] = true
 
-	return !before
+	return !before, false
 }
 
 // lookAgain asks of an account until the engine answers, though no Bot has work.
@@ -1061,6 +1107,7 @@ func (g *LoginGuard) signedInLocked(harness, account string) {
 	delete(g.unanswered, key)
 	delete(g.doubted, key)
 	g.signIns[key]++
+	g.goods[key]++
 	delete(g.removed, key)
 	g.kept.Logins[key] = &guardedLogin{Seen: g.opts.Now(), Unlisted: true, Fresh: true}
 	g.named(harness, account, "", LoginOwner{})

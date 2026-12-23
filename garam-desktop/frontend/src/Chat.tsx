@@ -19,6 +19,8 @@ import { type ChatRow, ChatList } from "./ChatList";
 import type { Whose } from "./ChatWhose";
 import { declaredAI, useAIWords } from "./botAI";
 import { Conversation } from "./Conversation";
+import { ADDS, useAccounts } from "./accounts";
+import { modelKey } from "./botModels";
 import { EmptyPane } from "./EmptyPane";
 import {
   type ChatBot,
@@ -26,6 +28,7 @@ import {
   Kind,
   OWNER,
   type Participant,
+  type Secret,
   type Sent,
 } from "./hub";
 import { MessagesLoading } from "./Loading";
@@ -298,29 +301,44 @@ export function Chat({
       (error) => setEnginesFailure(message(error)),
     );
   }, [core]);
-  // Whether this PC holds no Claude login its bots can answer with,
-  // read again as a chat opens and as the service comes and goes.
+  // Whether this PC has no Claude Code, one too old for the place's
+  // logins, or no Claude login at a daemon that does not name the bots
+  // that wait for one. The last two come with the owner's secrets, since a
+  // bot given a model key needs no login. A later read
+  // takes the place of one still on its way.
   const place = useContext(PlaceStateContext);
-  const [noClaude, setNoClaude] = useState<"login" | "install">();
-  const readClaude = useCallback(() => {
-    core.login().then(
-      (answer) => {
-        const state =
-          answer.state === LoginState.LoginRead ? answer.login?.state : "";
-        setNoClaude(
-          state === "notInstalled"
-            ? "install"
-            : state === "missing" ||
-                state === "expired" ||
-                answer.state === LoginState.LoginNone
-              ? "login"
-              : undefined,
-        );
-      },
-      () => setNoClaude(undefined),
-    );
+  const [noClaude, setNoClaude] = useState<
+    "install" | { keys: Secret[]; old: boolean }
+  >();
+  const claudeReads = useRef(0);
+  const claudeFollows = useRef(false);
+  const readClaude = useCallback(async () => {
+    const at = ++claudeReads.current;
+    const read = async () => {
+      const { state, login, waitingNamed } = await core.login();
+      if (at === claudeReads.current) claudeFollows.current = !!waitingNamed;
+      if (login?.state === "notInstalled") return "install";
+      const out =
+        !waitingNamed &&
+        (login?.state === "missing" || login?.state === "expired");
+      const old = login?.state === "unsupported";
+      if (state !== LoginState.LoginNone && !out && !old) return undefined;
+      return { keys: await core.secrets().catch(() => []), old };
+    };
+    const found = await read().catch(() => undefined);
+    if (at !== claudeReads.current) return;
+    if (found) claudeFollows.current = true;
+    setNoClaude(found);
   }, [core]);
-  useEffect(() => readClaude(), [readClaude, place, open?.id]);
+  // Read again as a chat opens and as the service comes and goes.
+  useEffect(() => void readClaude(), [readClaude, place, open?.id]);
+  // And with the accounts, which a sign-in changes. A daemon that does
+  // not name the bots that wait runs Claude Code for each read, so it is
+  // asked this often only while the chat says something of its answer.
+  const accounts = useAccounts().engines[ADDS]?.answer;
+  useEffect(() => {
+    if (claudeFollows.current) void readClaude();
+  }, [readClaude, accounts]);
   // Whether the service says the host sandbox, which gives a bot its
   // workspace, is not ready (ADR-0361); read as the Claude login is.
   const [noSandbox, setNoSandbox] = useState(false);
@@ -571,6 +589,11 @@ export function Chat({
       // A bot on a cluster: this PC neither runs it nor knows its task,
       // its settings, and its chat carries no files.
       const placed = onCluster.has(open.id);
+      const engine = open.harness || ADDS;
+      const claude =
+        open.kind === "bot" && !placed && signsHere.has(engine)
+          ? noClaude
+          : undefined;
       return (
         <Conversation
           key={open.id}
@@ -622,6 +645,15 @@ export function Chat({
               openLink,
             }
           }
+          signIn={
+            claude === "install"
+              ? "none"
+              : claude && !modelKey(engine, claude.keys, open.id)
+                ? claude.old
+                  ? "update"
+                  : signInToClaude
+                : undefined
+          }
           notice={
             placed ? undefined : open.kind === "bot" && noSandbox ? (
               <p
@@ -631,28 +663,15 @@ export function Chat({
                 {t("chat.noSandbox", { name: open.name })}
               </p>
             ) : (
-              open.kind === "bot" &&
-              noClaude &&
-              signsHere.has(open.harness || "claude-code") &&
-              (noClaude === "install" ? (
+              claude === "install" && (
                 <div className="rounded-lg border bg-muted/50 py-2 pr-2 pl-3">
                   <ClaudeInstall
                     openLink={openLink}
                     about={t("chat.noClaudeCode", { name: open.name })}
-                    onCheck={readClaude}
+                    onCheck={() => void readClaude()}
                   />
                 </div>
-              ) : (
-                <p
-                  role="status"
-                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-muted/50 py-2 pr-2 pl-3 text-sm"
-                >
-                  <span>{t("chat.noClaude", { name: open.name })}</span>
-                  <Button size="sm" onClick={signInToClaude}>
-                    {t("claude.signIn")}
-                  </Button>
-                </p>
-              ))
+              )
             )
           }
         />

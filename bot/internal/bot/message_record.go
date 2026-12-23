@@ -193,9 +193,10 @@ func (r *MessageRecords) Acted(id string) error { return r.note(actedFile, id) }
 
 // RunsOn records that the task of id is about to run on the engine account, where home is the one the Bot
 // would run on if no usage limit were reached. Where the Bot's last message ran on another and home is the
-// same, the Bot moved by itself, and the record says where to. The host is waiting to hear whether the task
+// same, the Bot moved by itself, and the record says where to, but for one that auto does not let go on
+// by itself: the person who turned that off brought it back. The host is waiting to hear whether the task
 // runs, so it writes no record meanwhile. An id with no record is left without one.
-func (r *MessageRecords) RunsOn(id, account, home string) error {
+func (r *MessageRecords) RunsOn(id, account, home string, auto bool) error {
 	record, err := r.Get(id)
 	if errors.Is(err, ErrNoMessage) {
 		return nil
@@ -211,7 +212,7 @@ func (r *MessageRecords) RunsOn(id, account, home string) error {
 	if string(last) == now {
 		return nil
 	}
-	if ran, of, ok := strings.Cut(string(last), "\n"); ok && of == home && ran != account && record.Outcome == "" {
+	if ran, of, ok := strings.Cut(string(last), "\n"); ok && auto && of == home && ran != account && record.Outcome == "" {
 		record.MovedTo = account
 		if err := r.replace(record); err != nil {
 			return fmt.Errorf("keep the account the message %s moved to: %w", id, err)

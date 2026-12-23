@@ -29,6 +29,7 @@ import type { Word } from "./messages.en";
 import type { Core } from "./place";
 import { PlaceStateContext } from "./PlaceState";
 import {
+  ADDS,
   ACCOUNTS_EVERY,
   ENGINES,
   needsSignIn,
@@ -44,9 +45,6 @@ import { SIGN_IN, SignInButton, SignInStep } from "./SignIns";
 
 // The codes of a daemon this account cannot use at all.
 const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
-
-// The engine the app adds further accounts of (ACCT-5).
-const ADDS = "claude-code";
 
 const WINDOWS: Record<UsageLimit["window"], Word> = {
   fiveHour: "aiAccounts.fiveHour",
@@ -67,7 +65,7 @@ export function AiAccounts({ core }: { core: Core }) {
   const { engines, refresh } = useAccounts();
   const [login, setLogin] = useState<LoginRead>();
   // Read once, so the switch and every card's order say the same.
-  const { auto, setAuto } = useAuto(core);
+  const { auto, setAuto, failed: autoFailed } = useAuto(core);
   const [commands, setCommands] = useState<Record<string, string>>({});
 
   const readLogin = useCallback(() => {
@@ -144,14 +142,13 @@ export function AiAccounts({ core }: { core: Core }) {
           <AutoSwitch
             auto={auto}
             setAuto={setAuto}
+            failed={autoFailed}
             codexSeveral={read.some(
               (e) => e.harness === "codex" && e.accounts.length > 1,
             )}
           />
         )}
-      {alone && (
-        <ClaudeLogin core={core} waiting={false} always checked={readLogin} />
-      )}
+      {alone && <ClaudeLogin core={core} always checked={readLogin} />}
       {ENGINES.map((engine) => {
         const shown = read.find((one) => one.harness === engine.harness);
         if (shown) {
@@ -221,11 +218,14 @@ function asked() {
 function AutoSwitch({
   auto,
   setAuto,
+  failed,
   codexSeveral,
 }: {
   // Absent until the place has answered, or where it has no switch.
   auto?: boolean;
   setAuto: (on: boolean) => void;
+  // The place did not take the last change, so the switch stands as it was.
+  failed: boolean;
   codexSeveral: boolean;
 }) {
   const t = useT();
@@ -242,7 +242,14 @@ function AutoSwitch({
   };
   return (
     <div className="flex min-h-15 items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-2">
-      <span className="text-name font-semibold">{t("aiAccounts.auto")}</span>
+      <div className="flex min-w-0 flex-col">
+        <span className="text-name font-semibold">{t("aiAccounts.auto")}</span>
+        {failed && (
+          <p role="alert" className="text-sm text-destructive">
+            {t("aiAccounts.changeFailed")}
+          </p>
+        )}
+      </div>
       <button
         type="button"
         role="switch"
@@ -285,9 +292,18 @@ function useAuto(core: Core) {
   useEffect(() => {
     void switching?.auto().then(set, console.error);
   }, [switching]);
-  const setAuto = (on: boolean) =>
-    void switching?.setAuto(on).then(() => set(on), console.error);
-  return { auto, setAuto };
+  const [failed, setFailed] = useState(false);
+  const setAuto = (on: boolean) => {
+    setFailed(false);
+    void switching?.setAuto(on).then(
+      () => set(on),
+      (error: unknown) => {
+        console.error(error);
+        setFailed(true);
+      },
+    );
+  };
+  return { auto, setAuto, failed };
 }
 
 function Engine({

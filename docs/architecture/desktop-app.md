@@ -738,12 +738,15 @@ A bot's profile shows, under its model, the account the bot runs on,
 where its engine has more than one. A bot whose own list
 (`spec.agent.accounts`) leaves the account in use out stays on its own;
 the row says so and offers to follow the account in use, which empties
-the list after the bot's current task.
+the list after the bot's current task. So does the row of a bot whose
+list names removed accounts alone, also where one account is left.
 
 The first message a bot handles on another account after a limit, and
 the first one back, say so in one line under them (interface 12's
 MSG-13, release 0.35.0). The hub keeps the account's name with the
-message's task. A switch the person made is not said.
+message's task, on this PC alone, and keeps it as a record of the run
+where the account is removed later. A switch the person made is not
+said.
 
 A card of an engine with no login holds only "Sign in". Elsewhere "+"
 adds a further account of Claude Code (the session's account `new`,
@@ -822,8 +825,13 @@ an account the daemon is not sure of (`mayBeNeeded`) is not asked for.
 The hub keeps the daemon's reason of a message with its task (MSG-12).
 A message says nothing under it while the chat shows that line; one that the login's
 end stopped partway says so and offers no "Send again", which could do
-a thing twice. A place with no login folders answers no waiting bot,
-and the screens are as without any of this.
+a thing twice. A daemon older than 0.33.0, or with no login store, names
+no waiting bot: there the chat of a bot with no model key of its own
+shows the same line where the place holds no Claude login, and "Sign in"
+opens Settings > AI accounts. Where Claude Code is not installed the
+chat says how to install it and shows no line. Where the daemon says it
+is too old for a sign-in (`unsupported`), the line asks for the update
+instead.
 
 ## Signing the bots in to Claude
 
@@ -837,21 +845,20 @@ sign-in makes never reaches the app: the daemon writes it to the
 place's login store (LOGIN-4, LOGIN-7, ADR 0058).
 
 - The state is the daemon's, from Claude Code's own status command
-  (LOGIN-2, interface 12 release 0.26.0). On `missing` and `expired`
-  the chat of a bot on this PC's login and these screens offer the
-  sign-in. On `notInstalled` they say Claude Code is not
-  installed, show its official installer's command and guide with a
-  "Check again" button, and offer no sign-in; the app installs nothing. The
-  screen of a PC's first bot shows the same, and so does the Claude card
-  of Settings > AI accounts.
-- The dashboard shows the step "Sign in to Claude for your bots" where
-  the login is anything but `loggedIn`, or where a Bot reports
-  `WaitingForGateway`, and a Bot's profile shows it where that Bot
-  does.
-- The card that makes a bot holds the same step. Signed in, it offers
-  this PC's login or a sign-in with another account, which replaces it:
-  the place holds one login for every bot. It does not create a bot
-  while the login is missing or expired.
+  (LOGIN-2, interface 12 release 0.26.0). On `missing` and `expired` the
+  chat of a bot on this PC's login, by its one line (§Sign-ins the bots
+  wait for), and these screens offer the sign-in. On `notInstalled` they
+  say Claude Code is not installed, show its official installer's
+  command and guide with a "Check again" button, and offer no sign-in;
+  the app installs nothing. The screen of a PC's first bot shows the
+  same, and so does the Claude card of Settings > AI accounts.
+- The step is in Settings > AI accounts, where the daemon keeps no
+  Claude accounts, and in the card that makes a bot. The list of bots
+  and a Bot's profile show none, since a chat and Settings do.
+- In the card that makes a bot, signed in, it offers this PC's login or
+  a sign-in with another account, which replaces it: the place holds one
+  login for every bot. It does not create a bot while the login is
+  missing or expired.
 - The step starts a session and opens the address the daemon answers in
   the system's browser, with a button to open it again. The person
   pastes the code the sign-in page shows, and the step shows the state
@@ -867,8 +874,7 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
 - A daemon older than 0.4.0, one started without a login store (a 404
   of the login) and one that serves the login to another account (403
   `login_forbidden`) are answered as states, not errors, and the step
-  says why it is unavailable where a Bot waits for it, and shows
-  nothing otherwise.
+  says why it is unavailable.
 - Its tests run garam-bot's reference daemon in the test's process,
   with this account as the place's owner, and use the reference's
   stand-in harness for the code.

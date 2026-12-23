@@ -46,6 +46,11 @@ func (s *service) SetLoginFolders(p *WorkspaceProvider) {
 
 		return news
 	}
+	guard.back = func(harness string) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.wakeLocked(harness)
+	}
 	guard.told = func(harness string) {
 		s.refreshFolderLogin(harness)
 		s.afterAccountChange(harness)
@@ -180,20 +185,18 @@ func (s *service) settleInUse(harness string, guard *LoginGuard) {
 }
 
 // heldBackLocked answers the account whose refused login the Bot waits for a sign-in to rather than run
-// on another, and none where it waits for none: it ran there and may have been what changed the login,
-// though it is to run on another account since, or the account is the first in its order that does not
-// rest. It waits for none the person had the Bots leave (accounts.Store.Use). s.mu is held.
+// on another, and none where it waits for none: it is the account the Bot runs on but for a usage limit, or
+// the Bot ran there and may have been what changed the login, though it is to run on another account since.
+// It waits for none the person had the Bots leave (accounts.Store.Use), and passes over one it never ran on.
+// s.mu is held.
 func (s *service) heldBackLocked(bot *declaration.Bot, order []accounts.Account) string {
 	if s.guard == nil {
 		return ""
 	}
 	refused := s.guard.Refused(bot.Spec.Agent.Harness)
-	for _, a := range order {
-		if _, ok := refused[a.ID]; ok {
-			return a.ID
-		}
-		if a.State == accounts.StateReady {
-			break
+	if len(order) > 0 {
+		if _, ok := refused[order[0].ID]; ok {
+			return order[0].ID
 		}
 	}
 	reach, err := s.opts.Accounts.Reach(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts)
@@ -265,7 +268,7 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 	harness := bot.Spec.Agent.Harness
 	signIns := guard.signInsTo(harness, account)
 	s.mu.Unlock()
-	why := s.loginWaits(ctx, name, account)
+	why, _ := s.loginWaits(ctx, name, account)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if why != "" {
@@ -276,6 +279,9 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 		return "the bot's account changed meanwhile"
 	}
 	if ran, ok := s.ranOn[name]; ok {
+		if err := s.opts.Accounts.Back(harness, account, bot.Spec.Agent.Accounts); err != nil {
+			s.log.Warn("that a Bot runs on an account again was not kept", "bot", name, "account", account, "error", err)
+		}
 		s.ranOn[name] = taskAccount{task: ran.task, account: account, model: taskModel(bot), signIns: signIns, letRun: true}
 		s.runsOnLocked(bot, account)
 	}
@@ -293,7 +299,7 @@ func (s *service) runsOnLocked(decl *declaration.Bot, account string) {
 	if err == nil {
 		var records *bot.MessageRecords
 		if records, err = s.recordsLocked(decl.Name); err == nil {
-			err = records.RunsOn(id, account, home)
+			err = records.RunsOn(id, account, home, s.opts.Accounts.Auto())
 		}
 	}
 	if err != nil {
@@ -302,29 +308,30 @@ func (s *service) runsOnLocked(decl *declaration.Bot, account string) {
 }
 
 // loginWaits answers why the Bot does not run on the account: its provider refused the login, or the
-// guard does not let it run.
-func (s *service) loginWaits(ctx context.Context, name, account string) string {
+// guard does not let it run. login is set where it waits for the login itself, for a sign-in or for the
+// engine to say that it is good, and not for another reason.
+func (s *service) loginWaits(ctx context.Context, name, account string) (why string, login bool) {
 	s.mu.Lock()
 	guard := s.guard
 	bot, ok := s.botLocked(name)
 	s.mu.Unlock()
 	if guard == nil || !ok {
-		return ""
+		return "", false
 	}
 	harness := bot.Spec.Agent.Harness
 	list, err := s.opts.Accounts.List(harness)
 	if err != nil {
-		return "the accounts of the engine cannot be read"
+		return "the accounts of the engine cannot be read", false
 	}
 	if slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == account && a.State == accounts.StateExpired }) {
-		return needsSignIn
+		return needsSignIn, true
 	}
 
-	if why := guard.Check(ctx, harness, account, name); why != "" {
-		return why
+	if why, login := guard.checkFor(ctx, harness, account, name); why != "" {
+		return why, login
 	}
 
-	return s.otherWaits(name, account)
+	return s.otherWaits(name, account), false
 }
 
 // otherWaits answers why the Bot does not run on the account though the login is good: it is to run on

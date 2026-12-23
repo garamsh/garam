@@ -87,6 +87,68 @@ func TestUseAccount_ABotThatWaitsForASignInGoesOnWhereThePersonSays_ACCT10(t *te
 	}
 }
 
+// The person has the Bots leave an account whose login is refused only as ada ends her task on it: nothing
+// was wrong with it when they chose, and the account they chose has no button to choose it again.
+func TestUseAccount_ABotWhoseLoginIsRefusedAsItLeavesGoesWhereThePersonSaid_ACCT10(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	s, g, _, second := twoAccounts(t)
+	startTask(t, s, "ada", "m1")
+	require.Empty(t, s.LoginWaits(t.Context(), "ada"))
+	require.NoError(t, s.UseAccount(harness, second))
+	require.Equal(t, accounts.DefaultID, usingOf(s, "ada"))
+
+	refusedByGuard(t, s, g, accounts.DefaultID)
+	require.NoError(t, s.ReportTask("instance-1", "ada", "t-m1", hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: "m1"}))
+	account, err := s.EngineAccount("ada")
+	require.NoError(t, err)
+	assert.Equal(t, second, account.ID)
+	assert.Empty(t, accountNow(t, s, accounts.DefaultID).WaitingBots)
+	assert.Equal(t, []string{"ada"}, accountNow(t, s, second).Bots)
+}
+
+// A limit brought ada back to the account she had left, and it is there that its login is refused.
+func TestSetAccountAuto_ABotBackOnAnAccountItLeftWaitsForItsSignIn_ACCT11(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	s, g, _, second := twoAccounts(t)
+	require.NoError(t, s.SetAccountAuto(true))
+	require.NoError(t, s.UseAccount(harness, second))
+	require.NoError(t, s.opts.Accounts.Rest(harness, second, time.Now().Add(time.Hour)))
+	account, err := s.EngineAccount("ada")
+	require.NoError(t, err)
+	require.Equal(t, accounts.DefaultID, account.ID)
+	startTask(t, s, "ada", "m1")
+	require.Empty(t, s.LoginWaits(t.Context(), "ada"))
+
+	refusedByGuard(t, s, g, accounts.DefaultID)
+	require.NoError(t, s.opts.Accounts.Rest(harness, second, time.Now().Add(20*time.Millisecond)))
+	require.Eventually(t, func() bool { return accountNow(t, s, second).State == string(accounts.StateReady) }, 5*time.Second, time.Millisecond)
+	require.NoError(t, s.ReportTask("instance-1", "ada", "t-m1", hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeDone, Message: "m1"}))
+	_, err = s.EngineAccount("ada")
+	require.ErrorIs(t, err, ErrAuthExhausted, "she may have been what changed it")
+	assert.Equal(t, []string{"ada"}, accountNow(t, s, accounts.DefaultID).WaitingBots)
+}
+
+func TestSetAccountAuto_ALimitPassesOverAnAccountThatLostItsLogin_ACCT11(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	s, _, e, second := twoAccounts(t)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
+	third := e.signIns[2].account
+	require.NoError(t, s.SetAccountAuto(true))
+	g := s.guard
+	g.mu.Lock()
+	l := *g.loginLocked(harness + "/" + second)
+	l.Refused = LoginGone
+	g.kept.Logins[harness+"/"+second] = &l
+	g.mu.Unlock()
+	require.NoError(t, s.opts.Accounts.Expire(harness, second))
+
+	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, time.Now().Add(time.Hour)))
+	account, err := s.EngineAccount("ada")
+	require.NoError(t, err)
+	assert.Equal(t, third, account.ID)
+	assert.Empty(t, accountNow(t, s, second).WaitingBots, "she never ran there")
+}
+
 func TestSetAccountAuto_ALimitMovesABotAndItsEndBringsItBack_ACCT11(t *testing.T) {
 	s, _, recorder, now, second := accountPlace(t)
 	_, err := s.EngineAccount("mira")
@@ -162,6 +224,12 @@ func TestMessage_NamesTheAccountTheBotWentOnToByItselfOnce_MSG13(t *testing.T) {
 	clock.Add(int64(2*time.Hour + time.Minute))
 	assert.Equal(t, home, gives("m4"), "and once on the way back")
 	assert.Empty(t, gives("m5"))
+
+	require.NoError(t, s.opts.Accounts.Rest(harness, accounts.DefaultID, now().Add(time.Hour)))
+	assert.Equal(t, "team", gives("m5b"))
+	require.NoError(t, s.SetAccountAuto(false))
+	clock.Add(int64(2 * time.Hour))
+	assert.Empty(t, gives("m5c"), "the person who turned it off brought the Bot back")
 
 	require.NoError(t, s.UseAccount(harness, second))
 	assert.Empty(t, gives("m6"), "a move the person made is not said")

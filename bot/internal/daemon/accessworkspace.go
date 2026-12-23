@@ -90,6 +90,7 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	if err := takesNoBody(r); err != nil {
 		return err
 	}
+	c.place.WorkspaceAsked(c.name)
 	t, err := s.targetOf(c)
 	if err != nil {
 		return err

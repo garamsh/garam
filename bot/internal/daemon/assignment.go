@@ -50,7 +50,7 @@ func (s *service) Assignment() (hosting.Assignment, <-chan struct{}) {
 		if o.kind != v1alpha1.KindBot || !s.assignedLocked(o.name) {
 			continue
 		}
-		assigned := hosting.AssignedBot{Bot: fileForm(o), Drain: s.stops[o.name] == stopPending}
+		assigned := hosting.AssignedBot{Bot: fileForm(o), Drain: s.stops[o.name] == stopPending, Wake: s.wakes[o.name]}
 		if b, bound := s.bindings[o.owner]; bound {
 			b.Origin, b.Revision = "", ""
 			assigned.Binding = encoded(b)
@@ -238,6 +238,8 @@ func (s *service) forgetLocked(name string) {
 	delete(s.botUIDs, name)
 	delete(s.egress, name)
 	delete(s.egressRemade, name)
+	delete(s.loginWaiters, name)
+	delete(s.wakes, name)
 	s.dropMessagesLocked(name)
 	s.pruneToolsLocked(name)
 }

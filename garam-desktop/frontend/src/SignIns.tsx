@@ -15,6 +15,7 @@ import { PlaceStateContext } from "./PlaceState";
 import {
   type Accounts,
   ACCOUNTS_EVERY,
+  ADDS,
   AccountsContext,
   type EngineAccounts,
   engineName,
@@ -460,27 +461,57 @@ export function SignInStep({
   );
 }
 
-// The one line a chat shows while its bot waits for a sign-in.
-export function SignInNeeded({ bot }: { bot: string }) {
+// What a chat shows in the sign-in's place while the Claude Code of this
+// PC is too old for one.
+export function UpdateNeeded() {
   const t = useT();
-  const one = useAccounts().waiting.get(bot);
-  if (!one) return null;
   return (
     <section
-      aria-label={t("aiAccounts.needed", { engine: engineName(one.harness) })}
+      aria-label={t("aiAccounts.old")}
+      className="flex w-full max-w-md flex-col gap-1 rounded-xl border bg-card px-4 py-3 text-sm"
+    >
+      <p className="font-semibold">{t("aiAccounts.old")}</p>
+      <p className="text-muted-foreground">{t("aiAccounts.oldHow")}</p>
+    </section>
+  );
+}
+
+// The one line a chat shows while its bot waits for a sign-in. Where the
+// daemon names no account it waits at, elsewhere opens the sign-in to
+// Claude.
+export function SignInNeeded({
+  bot,
+  elsewhere,
+}: {
+  bot: string;
+  elsewhere?: () => void;
+}) {
+  const t = useT();
+  const one = useAccounts().waiting.get(bot);
+  if (!one && !elsewhere) return null;
+  const engine = engineName(one?.harness ?? ADDS);
+  return (
+    <section
+      aria-label={t("aiAccounts.needed", { engine })}
       className="flex w-full max-w-md flex-col gap-2 rounded-xl border bg-card px-4 py-3"
     >
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-semibold">
-          {t("aiAccounts.needed", { engine: engineName(one.harness) })}
+          {t("aiAccounts.needed", { engine })}
         </p>
-        <SignInButton
-          harness={one.harness}
-          account={one.account}
-          className={SIGN_IN}
-        />
+        {one ? (
+          <SignInButton
+            harness={one.harness}
+            account={one.account}
+            className={SIGN_IN}
+          />
+        ) : (
+          <Button size="sm" className={SIGN_IN} onClick={elsewhere}>
+            {t("aiAccounts.signIn")}
+          </Button>
+        )}
       </div>
-      <SignInStep harness={one.harness} account={one.account} />
+      {one && <SignInStep harness={one.harness} account={one.account} />}
     </section>
   );
 }

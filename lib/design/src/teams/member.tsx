@@ -47,9 +47,11 @@ export function TeamMember({
           {person.bot ? t("orgPeople.bot") : role && t(role)}
         </span>
       </div>
-      <span className="min-w-0 flex-1 truncate text-sm">{person.doing}</span>
+      <span className="min-w-0 flex-1 truncate text-sm max-sm:empty:hidden">
+        {person.doing}
+      </span>
       {team !== undefined && (
-        <span className="w-28 truncate text-xs text-muted-foreground">
+        <span className="w-16 truncate text-xs text-muted-foreground sm:w-28">
           {team}
         </span>
       )}

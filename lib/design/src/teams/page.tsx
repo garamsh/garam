@@ -109,7 +109,7 @@ export function TeamPage({
           <h1
             ref={title}
             tabIndex={-1}
-            className="screen-title min-w-0 flex-1 break-words outline-none"
+            className="screen-title min-w-0 flex-1 break-words outline-none focus-visible:ring-0"
           >
             {team.name}
           </h1>
@@ -163,7 +163,7 @@ export function TeamPage({
       )}
       <section className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="flex-1 text-sm font-semibold">
+          <h2 className="flex-1 text-sm font-semibold whitespace-nowrap">
             {roll.state === "read"
               ? t("team.membersCount", { count: String(roll.members.length) })
               : t("team.members")}

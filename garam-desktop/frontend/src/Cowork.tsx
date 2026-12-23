@@ -351,6 +351,8 @@ function SpaceCowork({
   const notices = useRead(readNotices).data;
   const [place, setPlace] = useState<Place>(() => own.place);
   own.place = place;
+  // Where the screen was left, forgotten if that page is there no more.
+  const [left] = useState(() => own.place);
   const treeScroll = useHeldScroll({ org: space, screen: "coworkTree" });
   const pageScroll = useHeldScroll({
     org: space,
@@ -790,6 +792,9 @@ function SpaceCowork({
             pickPage={openPalette}
             move={(id, parent) => moveAndSay(id, parent, null)}
             offerViews={offerViews}
+            gone={() =>
+              setPlace((now) => (now === left ? { at: "home" } : now))
+            }
             focusTitle={made === place.id}
             titleFocused={() => setMade(undefined)}
             extras={MADE.map(([type, word, also]) => ({

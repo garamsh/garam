@@ -250,11 +250,21 @@ test("says when no order was received", async () => {
 });
 
 test("saves what the Store shows and switches it on", async () => {
-  const promoted = vi.fn(async (_org: string, _id: string, about) =>
-    product({ promotion: about }),
-  );
-  const published = vi.fn(async () => product({ published: true }));
-  show({ promoteProduct: promoted, publishProduct: published });
+  // What garam holds, which a read after a save answers.
+  let kept = product();
+  const promoted = vi.fn(async (_org: string, _id: string, about) => {
+    kept = { ...kept, promotion: about };
+    return kept;
+  });
+  const published = vi.fn(async () => {
+    kept = { ...kept, published: true };
+    return kept;
+  });
+  show({
+    orgProducts: async () => [kept],
+    promoteProduct: promoted,
+    publishProduct: published,
+  });
 
   fireEvent.click(await screen.findByRole("tab", { name: "About" }));
   fireEvent.change(screen.getByLabelText("Short intro"), {

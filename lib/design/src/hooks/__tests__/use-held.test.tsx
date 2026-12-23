@@ -1,7 +1,19 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 
-import { forgetHeld, HeldFor, useHeld, useHeldScroll } from "../use-held";
+import {
+  forgetHeld,
+  HeldFor,
+  useHeld,
+  useHeldAct,
+  useHeldScroll,
+} from "../use-held";
 
 afterEach(() => {
   cleanup();
@@ -132,4 +144,90 @@ test("leaves the box where the person moves it first", async () => {
   second.rerender(list(20));
   await Promise.resolve();
   expect(ul().scrollTop).toBe(0);
+});
+
+test("stops waiting for rows that are a while in coming", async () => {
+  vi.useFakeTimers();
+  scrollable();
+  const first = render(list(20));
+  scrollTo(150);
+  first.unmount();
+  const second = render(list(0));
+  vi.advanceTimersByTime(3000);
+  second.rerender(list(20));
+  await Promise.resolve();
+  expect(ul().scrollTop).toBe(0);
+  vi.useRealTimers();
+});
+
+test("is followed by every screen showing the same thing", () => {
+  render(
+    <HeldFor account="sam">
+      <Box />
+      <Box />
+    </HeldFor>,
+  );
+  const [one, other] = screen.getAllByRole<HTMLInputElement>("textbox");
+  fireEvent.change(one!, { target: { value: "half a line" } });
+  expect(other!.value).toBe("half a line");
+});
+
+const held = (account: string | undefined) => (
+  <HeldFor account={account}>
+    <Box />
+  </HeldFor>
+);
+
+test("moves what was written before the account was read to it", () => {
+  const view = render(held(undefined));
+  write("half a line");
+  view.rerender(held("sam"));
+  expect(box().value).toBe("half a line");
+  view.unmount();
+  shown("sam");
+  expect(box().value).toBe("half a line");
+});
+
+test("moves nothing to an account that follows another", () => {
+  const view = render(held("sam"));
+  write("sam's");
+  view.rerender(held(undefined));
+  write("nobody's");
+  view.rerender(held("kim"));
+  expect(box().value).toBe("");
+});
+
+function Sends({ send }: { send: () => Promise<void> }) {
+  const [{ busy, failure }, act] = useHeldAct({ org: "acme", screen: "send" });
+  return (
+    <>
+      <button disabled={busy} onClick={() => act(send, String)}>
+        send
+      </button>
+      {failure}
+    </>
+  );
+}
+
+test("shows an act as on its way, and how it failed, on coming back", async () => {
+  let fail: (error: string) => void = () => {};
+  const send = () =>
+    new Promise<void>((_, reject) => {
+      fail = reject;
+    });
+  const sends = () =>
+    render(
+      <HeldFor account="sam">
+        <Sends send={send} />
+      </HeldFor>,
+    );
+  const first = sends();
+  fireEvent.click(screen.getByRole("button"));
+  first.unmount();
+  sends();
+  const button = () => screen.getByRole<HTMLButtonElement>("button");
+  expect(button().disabled).toBe(true);
+  await act(async () => fail("no room"));
+  expect(button().disabled).toBe(false);
+  expect(screen.getByText("no room")).toBeDefined();
 });

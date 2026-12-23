@@ -26,7 +26,9 @@
    and what on it, so the web holds it the same way.
 3. **It is held in memory alone,** never on disk or in a log. What was
    written is dropped as it is sent or thrown away, and all of it as the
-   person signs out.
+   person signs out. Chosen files are not held, since the box that
+   chose them comes back empty. An act on its way is held, so a screen
+   come back to does not send it twice.
 4. **No screen is kept up for it.** A screen is taken down with the menu
    that showed it, so what the app holds does not grow with the screens
    visited.

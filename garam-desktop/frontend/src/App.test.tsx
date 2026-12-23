@@ -454,6 +454,17 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
       .getByRole("button", { name: /^Chat/, current: "page" })
       .hasAttribute("data-row"),
   ).toBe(true);
+  expect(
+    (await screen.findByText("Here is the plan"))
+      .closest("li")
+      ?.getAttribute("aria-current"),
+  ).toBe("true");
+  expect(
+    screen
+      .getByText("Plan the launch")
+      .closest("li")
+      ?.getAttribute("aria-current"),
+  ).toBeNull();
 });
 
 test("a registration that ended tells the owner the bot stays on this PC", async () => {

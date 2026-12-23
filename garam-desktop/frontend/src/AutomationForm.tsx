@@ -1,7 +1,11 @@
+import {
+  type HeldAbout,
+  useHeld,
+  useHeldAct,
+} from "@garam/design/hooks/use-held";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
-import { useState } from "react";
 
 import {
   type Automation,
@@ -35,6 +39,20 @@ const KINDS: [Schedule["every"], Word][] = [
 
 const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
 
+// What the form holds while it is away and until it is saved or given
+// up.
+interface Fields {
+  bot: string;
+  every: Schedule["every"];
+  interval: string;
+  at: string;
+  days: number[];
+  text: string;
+  outputs: string[];
+  tools: string;
+  everyTool: boolean;
+}
+
 // The form of a new automation, or of a change to one: its bot,
 // schedule and instruction, and what the task a firing gives may call,
 // nothing where nothing is ticked or named. A change keeps whether it is
@@ -42,11 +60,14 @@ const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
 // it, which its file holds; an automation from before allows every tool
 // until that is unticked.
 export function AutomationForm({
+  about,
   bots,
   editing,
   save,
   cancel,
 }: {
+  // What the form is held by.
+  about: HeldAbout;
   bots: Participant[];
   editing?: Automation;
   save: (draft: AutomationDraft) => Promise<unknown>;
@@ -54,21 +75,39 @@ export function AutomationForm({
 }) {
   const t = useT();
   const spec = editing?.spec;
-  const [bot, setBot] = useState(spec?.bot ?? bots[0]?.id ?? "");
-  const [every, setEvery] = useState<Schedule["every"]>(
-    spec?.schedule?.every ?? Every.EveryDay,
-  );
-  const [interval, setCount] = useState(
-    spec?.schedule?.interval ? String(spec.schedule.interval) : "",
-  );
-  const [at, setAt] = useState(spec?.schedule?.at || "09:00");
-  const [days, setDays] = useState<number[]>(spec?.schedule?.days ?? []);
-  const [text, setText] = useState(editing?.instruction ?? "");
-  const [outputs, setOutputs] = useState<string[]>(spec?.allow.outputs ?? []);
-  const [tools, setTools] = useState((spec?.allow.tools ?? []).join(", "));
-  const [everyTool, setEveryTool] = useState(spec?.allow.all ?? false);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  const first: Fields = {
+    bot: spec?.bot ?? bots[0]?.id ?? "",
+    every: spec?.schedule?.every ?? Every.EveryDay,
+    interval: spec?.schedule?.interval ? String(spec.schedule.interval) : "",
+    at: spec?.schedule?.at || "09:00",
+    days: spec?.schedule?.days ?? [],
+    text: editing?.instruction ?? "",
+    outputs: spec?.allow.outputs ?? [],
+    tools: (spec?.allow.tools ?? []).join(", "),
+    everyTool: spec?.allow.all ?? false,
+  };
+  const [fields, setFields, drop] = useHeld<Fields>(about, first);
+  const { every, interval, at, days, text, outputs, tools, everyTool } = fields;
+  // A bot no longer there is not kept chosen.
+  const bot =
+    fields.bot === first.bot || bots.some((one) => one.id === fields.bot)
+      ? fields.bot
+      : first.bot;
+  const change = <K extends keyof Fields>(
+    field: K,
+    next: Fields[K] | ((was: Fields[K]) => Fields[K]),
+  ) =>
+    setFields((was) => ({
+      ...was,
+      [field]:
+        typeof next === "function"
+          ? (next as (was: Fields[K]) => Fields[K])(was[field])
+          : next,
+    }));
+  const [{ busy = false, failure }, act] = useHeldAct({
+    ...about,
+    id: `${about.id}/save`,
+  });
 
   const byInterval = every === "minutes" || every === "hours";
   const whole = /^[1-9]\d*$/.test(interval);
@@ -80,8 +119,6 @@ export function AutomationForm({
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!complete) return;
-    setBusy(true);
-    setFailure(undefined);
     const schedule: Schedule = byInterval
       ? { every, interval: Number(interval), at: "", days: null }
       : { every, interval: 0, at, days: every === "weekly" ? days : null };
@@ -93,19 +130,20 @@ export function AutomationForm({
       outputs,
       all: everyTool,
     };
-    save({
-      spec: {
-        bot,
-        schedule,
-        on: spec?.on ?? true,
-        when: spec?.when ?? { scope: "org", senders: null, contains: null },
-        allow,
-      },
-      instruction: text,
-    }).catch((error) => {
-      setFailure(t("automations.saveFailed", { reason: message(error) }));
-      setBusy(false);
-    });
+    act(
+      () =>
+        save({
+          spec: {
+            bot,
+            schedule,
+            on: spec?.on ?? true,
+            when: spec?.when ?? { scope: "org", senders: null, contains: null },
+            allow,
+          },
+          instruction: text,
+        }).then(drop),
+      (error) => t("automations.saveFailed", { reason: message(error) }),
+    );
   };
 
   return (
@@ -119,7 +157,7 @@ export function AutomationForm({
           {t("automations.bot")}
           <select
             value={bot}
-            onChange={(event) => setBot(event.target.value)}
+            onChange={(event) => change("bot", event.target.value)}
             className={SELECT}
           >
             {bots.map(({ id, name }) => (
@@ -134,7 +172,7 @@ export function AutomationForm({
           <select
             value={every}
             onChange={(event) =>
-              setEvery(event.target.value as Schedule["every"])
+              change("every", event.target.value as Schedule["every"])
             }
             className={SELECT}
           >
@@ -155,7 +193,7 @@ export function AutomationForm({
               min={1}
               step={1}
               value={interval}
-              onChange={(event) => setCount(event.target.value)}
+              onChange={(event) => change("interval", event.target.value)}
               className="font-normal"
             />
           </label>
@@ -165,7 +203,7 @@ export function AutomationForm({
             <Input
               type="time"
               value={at}
-              onChange={(event) => setAt(event.target.value)}
+              onChange={(event) => change("at", event.target.value)}
               className="font-normal"
             />
           </label>
@@ -182,7 +220,7 @@ export function AutomationForm({
                     type="checkbox"
                     checked={days.includes(day)}
                     onChange={(event) =>
-                      setDays((now) =>
+                      change("days", (now) =>
                         event.target.checked
                           ? [...now, day]
                           : now.filter((one) => one !== day),
@@ -200,7 +238,7 @@ export function AutomationForm({
           {t("automations.text")}
           <Textarea
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => change("text", event.target.value)}
             placeholder={t("automations.textHint")}
             className="min-h-24 font-normal"
           />
@@ -217,7 +255,7 @@ export function AutomationForm({
               <input
                 type="checkbox"
                 checked={everyTool}
-                onChange={(event) => setEveryTool(event.target.checked)}
+                onChange={(event) => change("everyTool", event.target.checked)}
                 className="size-4 accent-primary"
               />
               {t("automations.everyTool")}
@@ -235,7 +273,7 @@ export function AutomationForm({
                       type="checkbox"
                       checked={outputs.includes(output)}
                       onChange={(event) =>
-                        setOutputs((now) =>
+                        change("outputs", (now) =>
                           event.target.checked
                             ? [...now, output]
                             : now.filter((one) => one !== output),
@@ -251,7 +289,7 @@ export function AutomationForm({
                 {t("automations.tools")}
                 <Input
                   value={tools}
-                  onChange={(event) => setTools(event.target.value)}
+                  onChange={(event) => change("tools", event.target.value)}
                   placeholder={t("automations.toolsHint")}
                   className="font-normal"
                 />
@@ -265,7 +303,14 @@ export function AutomationForm({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={cancel}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              drop();
+              cancel();
+            }}
+          >
             {t("automations.cancel")}
           </Button>
           <Button type="submit" disabled={!complete}>

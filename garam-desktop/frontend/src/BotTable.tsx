@@ -1,5 +1,5 @@
 import { Button } from "@garam/design/ui/button";
-import { useHeldScroll } from "@garam/design/hooks/use-held";
+import { type HeldAbout, useHeldScroll } from "@garam/design/hooks/use-held";
 import { PauseIcon, PlayIcon } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -40,6 +40,7 @@ export function BotTable({
   rows,
   chosen,
   choose,
+  held,
   core,
   changed,
   above,
@@ -50,6 +51,8 @@ export function BotTable({
   // The row whose profile is open.
   chosen?: string;
   choose: (id: string) => void;
+  // What the list's scroll is held by.
+  held: HeldAbout;
   core: Pick<Core, "start" | "stop">;
   // A bot was started or paused: the list is read again.
   changed: () => void;
@@ -57,7 +60,7 @@ export function BotTable({
   above?: ReactNode;
   children?: ReactNode;
 }) {
-  const scrolled = useHeldScroll({ org: "", screen: "botTable" });
+  const scrolled = useHeldScroll(held);
   const t = useT();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [working, setWorking] = useState(false);

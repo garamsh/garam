@@ -138,7 +138,7 @@ export function Members({
     { org, screen: "members", id: "kind" },
     "all",
   );
-  const [team, setTeam] = useHeld<string>(
+  const [heldTeam, setTeam] = useHeld<string>(
     { org, screen: "members", id: "team" },
     ANY,
   );
@@ -150,6 +150,11 @@ export function Members({
   const [joining, setJoining] = useState<{ id: string; name: string }>();
   const teams = useRead(useCallback(() => core.teams(org), [core, org]));
   const bots = useRead(useCallback(() => core.teamBots(org), [core, org]));
+  // A team no longer listed filters nothing.
+  const team =
+    teams.data && !teams.data.some((one) => one.id === heldTeam)
+      ? ANY
+      : heldTeam;
   // Who the team chosen holds.
   const held = useRead(
     useCallback(

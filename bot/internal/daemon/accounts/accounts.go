@@ -626,10 +626,9 @@ func (s *Store) Rest(harness, id string, until time.Time) error {
 func (s *Store) RestModel(harness, id, family, ran string, until time.Time) error {
 	return s.rest(harness, id, until, func(m *meta, until func(time.Time) time.Time) {
 		m.ModelRests = s.running(m.ModelRests)
-		at := until(m.ModelRests[family])
-		m.ModelRests[family] = at
-		if !isOf(ran, family) {
-			m.ModelRests[strings.ToLower(ran)] = at
+		m.ModelRests[family] = until(m.ModelRests[family])
+		if ran = strings.ToLower(ran); !isOf(ran, family) {
+			m.ModelRests[ran] = until(m.ModelRests[ran])
 		}
 	})
 }

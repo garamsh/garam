@@ -123,13 +123,21 @@ func TestRest_RefusesAResetThatIsNotInTheFuture(t *testing.T) {
 func TestRest_OfNoNamedResetShortensNone(t *testing.T) {
 	for name, rest := range map[string]func(*Store, time.Time) error{
 		"account": func(s *Store, until time.Time) error { return s.Rest("claude-code", DefaultID, until) },
-		"model":   func(s *Store, until time.Time) error { return s.RestModel("claude-code", DefaultID, "opus", "opus", until) },
+		"model": func(s *Store, until time.Time) error {
+			return s.RestModel("claude-code", DefaultID, "opus", "opus", until)
+		},
+		// A Bot that names no model met the limit on the engine's own.
+		"unnamed": func(s *Store, until time.Time) error { return s.RestModel("claude-code", DefaultID, "opus", "", until) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, now := aPlace(t)
 			resumes := func() time.Time {
 				t.Helper()
-				c, err := s.Choose("claude-code", nil, false, "opus")
+				model := "opus"
+				if name == "unnamed" {
+					model = ""
+				}
+				c, err := s.Choose("claude-code", nil, false, model)
 				require.NoError(t, err)
 				require.NotNil(t, c.ResumesAt)
 				return *c.ResumesAt

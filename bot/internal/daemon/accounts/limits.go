@@ -86,9 +86,9 @@ var (
 	durationIn   = regexp.MustCompile(`(?i)(?:try again|resets?) in ((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\s*(?:and\s*)?)+)`)
 	durationPart = regexp.MustCompile(`(?i)(\d+)\s*(days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b`)
 	// clockAt is "resets 3pm", "resets at 3:45 PM", "try again at 3:45 PM", with the day where it is not the
-	// next such time, "resets Dec 30, 9am", and the zone it is of where the engine names one: "resets 7:10pm
+	// next such time, "resets Dec 30, 9am" or "resets Jan 2, 2027, 9am", and the zone it is of where the engine names one: "resets 7:10pm
 	// (Asia/Seoul)".
-	clockAt = regexp.MustCompile(`(?i)(?:resets?|try again)(?: at| on)? (?:([a-z]{3,9}) (\d{1,2})(?:st|nd|rd|th)?,?(?: at)? )?(\d{1,2})(?::(\d{2}))?\s*([ap]m)(?: \(([A-Za-z0-9_+/-]{1,64})\))?`)
+	clockAt = regexp.MustCompile(`(?i)(?:resets?|try again)(?: at| on)? (?:([a-z]{3,9}) (\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?,?(?: at)? )?(\d{1,2})(?::(\d{2}))?\s*([ap]m)(?: \(([A-Za-z0-9_+/-]{1,64})\))?`)
 	// dateAt is "try again at Dec 14th, 2026 3:45 PM".
 	dateAt = regexp.MustCompile(`(?i)try again at ([A-Za-z]{3,9}) (\d{1,2})(?:st|nd|rd|th)?,? (\d{4}) (\d{1,2}):(\d{2})\s*([ap]m)`)
 )
@@ -166,21 +166,21 @@ func resetOf(text string, now time.Time) time.Time {
 		}
 	}
 	if m := clockAt.FindStringSubmatch(text); m != nil {
-		hour, _ := strconv.Atoi(m[3])
+		hour, _ := strconv.Atoi(m[4])
 		minute := 0
-		if m[4] != "" {
-			minute, _ = strconv.Atoi(m[4])
+		if m[5] != "" {
+			minute, _ = strconv.Atoi(m[5])
 		}
 		if hour >= 1 && hour <= 12 && minute < 60 {
 			hour %= 12
-			if strings.EqualFold(m[5], "pm") {
+			if strings.EqualFold(m[6], "pm") {
 				hour += 12
 			}
-			if zone, err := time.LoadLocation(m[6]); m[6] != "" && err == nil {
+			if zone, err := time.LoadLocation(m[7]); m[7] != "" && err == nil {
 				now = now.In(zone)
 			}
 			if m[1] != "" {
-				return onDay(now, m[1], m[2], hour, minute)
+				return onDay(now, m[1], m[2], m[3], hour, minute)
 			}
 			at := time.Date(now.Year(), now.Month(), now.Day(), hour, minute, 0, 0, now.Location())
 			if !at.After(now) {
@@ -193,15 +193,19 @@ func resetOf(text string, now time.Time) time.Time {
 	return time.Time{}
 }
 
-// onDay is the time on the day of the month, which a text names with no year: the next one, and the zero
-// time where that is no day a limit's window reaches, as a day that is past.
-func onDay(now time.Time, month, day string, hour, minute int) time.Time {
+// onDay is the time on the day of the month, the next one where the text names no year, and the zero time
+// where that is no day a limit's window reaches, as a day that is past.
+func onDay(now time.Time, month, day, year string, hour, minute int) time.Time {
 	first, err := time.Parse("Jan 2", strings.ToUpper(month[:1])+strings.ToLower(month[1:3])+" "+day)
 	if err != nil {
 		return time.Time{}
 	}
-	for _, year := range []int{now.Year(), now.Year() + 1} {
-		at := time.Date(year, first.Month(), first.Day(), hour, minute, 0, 0, now.Location())
+	years := []int{now.Year(), now.Year() + 1}
+	if named, err := strconv.Atoi(year); err == nil {
+		years = []int{named}
+	}
+	for _, y := range years {
+		at := time.Date(y, first.Month(), first.Day(), hour, minute, 0, 0, now.Location())
 		if at.After(now) && !at.After(now.Add(LongestWindow+24*time.Hour)) {
 			return at
 		}

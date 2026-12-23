@@ -531,15 +531,13 @@ test("a message that waits for a usage limit says when it goes on, with the day 
   at.setHours(23, 5, 0, 0);
 
   draw(at);
-  expect(
-    screen.getByText("Usage limit reached. Goes on at 23:05"),
-  ).toBeDefined();
+  expect(screen.getByText("Usage limit reached. Goes on: 23:05")).toBeDefined();
   cleanup();
   at.setDate(at.getDate() + 2);
   draw(at);
   const day = at.toLocaleDateString("en", { weekday: "long" });
   expect(
-    screen.getByText(`Usage limit reached. Goes on at ${day} 23:05`),
+    screen.getByText(`Usage limit reached. Goes on: ${day} 23:05`),
   ).toBeDefined();
 });
 

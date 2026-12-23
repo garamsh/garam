@@ -44,9 +44,13 @@ func TestClassify_ReadsEachEnginesUsageLimitAndItsReset(t *testing.T) {
 }
 
 func TestClassify_ReadsADayOfTheNextYear(t *testing.T) {
-	v := accounts.Classify("claude-code", "You've hit your weekly limit · resets Jan 2, 9am", time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC))
+	for _, day := range []string{"Jan 2, 9am", "Jan 2, 2027, 9am", "Jan 2, 2027 at 9am", "January 2nd 2027 9:00 AM"} {
+		v := accounts.Classify("claude-code", "You've hit your weekly limit · resets "+day, time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC))
 
-	assert.Equal(t, time.Date(2027, 1, 2, 9, 0, 0, 0, time.UTC), v.ResumesAt)
+		assert.Equal(t, time.Date(2027, 1, 2, 9, 0, 0, 0, time.UTC), v.ResumesAt, day)
+	}
+	v := accounts.Classify("claude-code", "You've hit your weekly limit · resets Jan 2, 2026, 9am", time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC))
+	assert.Zero(t, v.ResumesAt, "a day that is past")
 }
 
 func TestClassify_ReadsALoginItsProviderRefused(t *testing.T) {

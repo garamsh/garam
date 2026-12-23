@@ -105,7 +105,7 @@ export const en = {
   "transcript.noKey": "Waiting: this bot has no key yet",
   "transcript.engineUnanswered": "The AI is not answering. Checking again",
   "transcript.usageLimit": "Usage limit reached. Waiting for it to end",
-  "transcript.usageLimitUntil": "Usage limit reached. Goes on at {time}",
+  "transcript.usageLimitUntil": "Usage limit reached. Goes on: {time}",
   "claude.invalid": "The code is not one line of text. Check it and try again.",
   "newBot.accountLogin":
     "This bot works on this PC’s {engine} account. If you have not signed in yet, sign in under AI accounts in Settings.",

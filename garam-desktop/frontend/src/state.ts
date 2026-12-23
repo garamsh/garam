@@ -139,7 +139,7 @@ export function stateOf(
       return { kind: "notReady", sentence: t("state.signInNeeded") };
     }
     if (available.message.startsWith("auth not confirmed")) {
-      return { kind: "notReady", sentence: t("state.signInUnsure") };
+      return { kind: "notReady", sentence: t("transcript.engineUnanswered") };
     }
     return { kind: "notReady", sentence: available.message };
   }

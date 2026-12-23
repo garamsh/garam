@@ -117,9 +117,8 @@ export const botsEn = {
 
   "state.takesNoWork": "Taking no work",
   "state.since": "since {time}",
-  "state.usageLimit": "Usage limit reached. Back at {time}",
+  "state.usageLimit": "Usage limit reached. Goes on: {time}",
   "state.signInNeeded": "Sign in again under AI accounts in Settings",
-  "state.signInUnsure": "The AI is not answering. Checking again",
   "state.noWord": "No word from it since {time}",
   "state.noWordDuring": "No word from it since {time}, during {task}",
   "state.invalid": "Its setup is not valid",

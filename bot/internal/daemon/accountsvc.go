@@ -186,8 +186,9 @@ type taskAccount struct {
 	signIns int
 	// letRun is set once the guard let the task run, and no longer once the Bot was found to wait.
 	letRun bool
-	// refusedUntil is set while the engine's last word is that the account's requests are refused over a
-	// limit (interface 9's USAGE-1): when it is to be tried again.
+	// refused is set while the engine's last word is that the account's requests are refused over a limit
+	// (interface 9's USAGE-1), and refusedUntil is when it is to be tried again, zero where it said no time.
+	refused      bool
 	refusedUntil time.Time
 }
 
@@ -309,7 +310,7 @@ func (s *service) accountFailureLocked(decl *declaration.Bot, name, task, messag
 	}
 	f.account, f.model, f.tried = ran.account, ran.model, append(slices.Clone(record.Tried), ran.account)
 	f.verdict = accounts.Classify(f.harness, said, s.opts.Now())
-	if ran.refusedUntil.After(s.opts.Now()) && f.verdict.Cause != accounts.CauseUnauthorized {
+	if ran.refused && (ran.refusedUntil.IsZero() || ran.refusedUntil.After(s.opts.Now())) && f.verdict.Cause != accounts.CauseUnauthorized {
 		// What the provider answered is surer than the engine's words of it.
 		f.verdict = accounts.Verdict{Cause: accounts.CauseUsageLimit, ResumesAt: ran.refusedUntil}
 	}

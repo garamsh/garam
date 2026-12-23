@@ -776,11 +776,13 @@ export interface paths {
         };
         /**
          * List the caller's own contacts. Requires the `member` role, or is a bot of the organization's.
-         * @description What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, and for a bot the person who answers for it; a bot in no team is answered that person alone. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top.
+         * @description What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it.
          *
          *     At most 30 of each are answered. Whom the caller exchanged mail or tasks with in the last 30 days comes first, the latest first; then the team above, those beneath, those beside; then by name.
          *
-         *     What a policy keeps from the caller is left out with no sign of it, one of its own teams included. A person is asked `iam:org.member-list` on the organization, a bot `iam:bot.read` on it, a team `iam:group.read` on it, and that somebody is in a team `iam:group.member-list` on that team too. A bot asks `iam:message.send` on a bot besides, and presents a token for all of these and `iam:presence.read`. Where they cannot be asked the answer is 503 and never an empty list (ADR-0396, garam-server ADR-0394).
+         *     What a policy keeps from the caller is left out with no sign of it, one of its own teams included. The caller is authorized for each entry: for a person `iam:org.member-list` on the organization, for a bot `iam:bot.read` on that bot, for a team `iam:group.read` on that team, and for somebody being in a team `iam:group.member-list` on that team too. A caller that is a bot needs `iam:message.send` on each bot besides. A member's bot is authorized together with that member, so it sees nothing the member may not. Where garam cannot decide, the answer is 503 and never an empty list (ADR-0396, garam-server ADR-0394 and ADR-0409).
+         *
+         *     A bot's token carries all of these. `presence` takes `iam:presence.read` on the organization, and without it, in the token or by a policy, is left out of every entry while the rest is answered.
          *
          *     A garam of before answers 404.
          */
@@ -804,9 +806,9 @@ export interface paths {
          * Find a person, a bot or a team by name or by the work it does. Requires the `member` role, or is a bot of the organization's.
          * @description `q` is a name, or the work somebody is looked for to do. Given more than once, each is another wording of one thing, and an entry is as good as the best of them finds it: other words of one meaning, and the other of two languages, are found by asking in both. The best come first. What the organization wrote of a bot or a team and fits closely comes before what a member wrote of themself, and a name alone after both, except that the entry named best is always among those answered.
          *
-         *     `team` alone answers the members of that team and then the teams directly beneath it. With `q` it finds among the members of that team and of all beneath it, and those teams. One of the two is given, or the answer is 400 `contact.nothing_asked`. A team the caller may not read is 404, as one that is not there.
+         *     `team` alone answers the members of that team and then the teams directly beneath it. With `q` it finds among the members of that team and of all beneath it, and those teams. A team the caller may not read ends what is beneath, since what stands under it is at the top for that caller. One of the two is given, or the answer is 400 `contact.nothing_asked`. A team the caller may not read is 404, as one that is not there.
          *
-         *     What the caller may see is asked as `listContacts` asks it, and what is left out changes neither `more` nor the order. One caller searches 60 times a minute, and is then refused 429 (ADR-0396, garam-server ADR-0394).
+         *     What the caller may see is decided as for `listContacts`. An entry is matched, ordered and given its `match` by those of its teams alone that the caller may see it is in, so that nothing found tells of another team. What is left out changes neither `more` nor the order. One caller searches 60 times a minute, and is then refused 429 (ADR-0396, garam-server ADR-0394 and ADR-0409).
          *
          *     A garam of before answers 404.
          */
@@ -828,7 +830,7 @@ export interface paths {
         };
         /**
          * Read the contacts at addresses the caller holds. Requires the `member` role, or is a bot of the organization's.
-         * @description Answers each address of `id` that names an entry the caller may see, in the order given. One it may not see and one that names nothing are left out alike. What the caller may see is asked as `listContacts` asks it (ADR-0396). A garam of before answers 404.
+         * @description Answers each address of `id` that names an entry the caller may see, in the order given. One it may not see and one that names nothing are left out alike. What the caller may see is decided as for `listContacts` (ADR-0396). The GRN of a member's bot, which stands in mail it wrote, answers the seat that bot is in. A garam of before answers 404.
          */
         get: operations["lookupContacts"];
         put?: never;
@@ -850,7 +852,9 @@ export interface paths {
         put?: never;
         /**
          * Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
-         * @description A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. It is authorized as `sendRegisteredBotMail` is, on that bot, and refused as that is: 409 where the bot takes no mail, and 400 `message.self` for a bot that mails its own seat. A seat that is not there is 404 (ADR-0396 decision 18), and so is every seat at a garam of before.
+         * @description A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+         *
+         *     A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A seat the caller may not read is 404, as one that is not there, and as every seat at a garam of before. 403 is for a seat the caller may read and may not write to. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
          */
         post: operations["sendSeatMail"];
         delete?: never;
@@ -6674,13 +6678,13 @@ export interface components {
             filledBy?: components["schemas"]["ContactName"];
             /** @description True for a seat with no bot in it. */
             vacant?: boolean;
-            /** @description What this caller may send it now, which the send decides again. Empty where nothing: it is switched off or suspended. */
+            /** @description What this caller may send it now, which the send decides again. Empty where nothing: it is switched off or suspended, or it is a team and garam does not take mail for teams yet. */
             accepts: ("mail" | "chat")[];
             /** @description Who reads what is sent to it, on a team that takes mail. */
             receivedBy?: components["schemas"]["ContactReceiver"];
-            presence?: components["schemas"]["PresenceStatus"];
+            presence?: components["schemas"]["PresenceState"];
             /**
-             * @description How it fits `q`, in a search with one. `close` holds half of what was asked or more in `about` and its teams. `name` is called what was asked, which does not say that it does it: a name alone is never `close`. `loose` holds some of it.
+             * @description How it fits `q`, in a search with one. `close` holds half of what was asked or more in `about` and `teams`, as they are answered to this caller. `name` is called what was asked, which does not say that it does it: a name alone is never `close`. `loose` holds some of it.
              * @enum {string}
              */
             match?: "close" | "name" | "loose";
@@ -6692,8 +6696,8 @@ export interface components {
         ContactList: {
             own: components["schemas"]["Contact"][];
             teams: components["schemas"]["Contact"][];
-            /** @description Those the calling bot kept for itself. */
-            kept: components["schemas"]["Contact"][];
+            /** @description Those the calling bot kept for itself. Absent for a person, and where garam keeps none yet. */
+            kept?: components["schemas"]["Contact"][];
             /** @description True where the caller may see more of `own` than the 30. */
             moreOwn: boolean;
             /** @description True where the caller may see more of `teams` than the 30. */
@@ -6701,7 +6705,7 @@ export interface components {
         };
         ContactSearch: {
             found: components["schemas"]["Contact"][];
-            /** @description True where the caller may see another that fits. How many is not answered. */
+            /** @description True where the caller may see another that fits. How many is not answered. Of more than 1,000 that fit, garam looks at the best 1,000 for those the caller may see, and it is false where the only others are past them. */
             more: boolean;
         };
         ContactLookup: {
@@ -6711,7 +6715,7 @@ export interface components {
         ContactAt: {
             /** @description The address as it was asked for. */
             id: string;
-            contact?: components["schemas"]["Contact"];
+            contact: components["schemas"]["Contact"];
         };
         /**
          * @description A role a team can be given; `owner` is a person's alone.
@@ -7823,6 +7827,19 @@ export interface components {
             direction: "in" | "out";
             body: string;
             inReplyTo?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description Mail stored for the bot in a seat, or for the next one there. */
+        SeatMail: {
+            id: string;
+            /** @description The seat's address, as `sendSeatMail` took it. */
+            seat: string;
+            /** @description The GRN of the bot it was stored for. Absent where the seat has none in it. */
+            bot?: string;
+            /** @description True where the seat has no bot in it, and the mail waits for the next one. */
+            waiting: boolean;
+            body: string;
             /** Format: date-time */
             createdAt: string;
         };
@@ -10637,6 +10654,8 @@ export interface components {
         onlyOrg: string;
         /** @description Organization identifier (the last GRN segment). */
         org: string;
+        /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that, and as `online` without it (ADR-0398). Any other word is 400. */
+        presenceStates: "working"[];
         /** @description A seat's identifier (the last GRN segment). */
         seat: string;
         /** @description Group identifier (the last GRN segment). */
@@ -11996,7 +12015,10 @@ export interface operations {
     };
     listContacts: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that, and as `online` without it (ADR-0398). Any other word is 400. */
+                states?: components["parameters"]["presenceStates"];
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -12015,6 +12037,7 @@ export interface operations {
                     "application/json": components["schemas"]["ContactList"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -12032,6 +12055,8 @@ export interface operations {
                 team?: string;
                 /** @description How many to answer, from 1 to 30. Absent, 5 with `q` and 30 without. */
                 limit?: number;
+                /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that, and as `online` without it (ADR-0398). Any other word is 400. */
+                states?: components["parameters"]["presenceStates"];
             };
             header?: never;
             path: {
@@ -12062,8 +12087,10 @@ export interface operations {
     lookupContacts: {
         parameters: {
             query: {
-                /** @description One to fifty addresses, each a contact's `id`. */
+                /** @description One to fifty addresses, each a contact's `id` or the GRN of a member's bot, `grn:<org>/iam/bot/reg-<id>`. */
                 id: string[];
+                /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that, and as `online` without it (ADR-0398). Any other word is 400. */
+                states?: components["parameters"]["presenceStates"];
             };
             header?: never;
             path: {
@@ -12114,7 +12141,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BotMail"];
+                    "application/json": components["schemas"]["SeatMail"];
                 };
             };
             400: components["responses"]["Error"];

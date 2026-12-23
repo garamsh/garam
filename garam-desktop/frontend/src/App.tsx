@@ -989,6 +989,11 @@ function Screens({ core }: { core: Core }) {
                                 className="w-auto"
                               >
                                 <DropdownMenuItem
+                                  onSelect={() => askCowork("drawer")}
+                                >
+                                  {t("cowork.ui.newDrawer")}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
                                   onSelect={() => askCowork("home")}
                                 >
                                   {t("cowork.home")}

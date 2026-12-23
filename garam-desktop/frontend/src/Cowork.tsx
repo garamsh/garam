@@ -219,6 +219,7 @@ export type CoworkOpening =
         | "trash"
         | "page"
         | "top"
+        | "drawer"
         | NodeType.NodeChatRoom
         | NodeType.NodeSchedule
         | NodeType.NodeCanvas;
@@ -469,6 +470,8 @@ function SpaceCowork({
         return void newPage(current);
       case "top":
         return void newPage(null);
+      case "drawer":
+        return void newDrawer();
       default:
         setAdding({ type: opening.ask });
     }
@@ -771,7 +774,6 @@ function SpaceCowork({
             iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
             onMove={(to) => moveAndSay(to.id, to.parent, to.before)}
             onTrash={(id) => void trashFromTree(id)}
-            onNewDrawer={drawers ? () => void newDrawer() : undefined}
             onDrawer={
               drawers
                 ? (id, on) =>

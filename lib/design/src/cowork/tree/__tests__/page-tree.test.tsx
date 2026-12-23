@@ -249,7 +249,7 @@ describe("drawers in the tree", () => {
     makePage("under", { parent: "p", title: "Under" }),
   );
   function drawers(role: Role = "edit") {
-    const calls = { newDrawer: vi.fn(), drawer: vi.fn(), move: vi.fn() };
+    const calls = { drawer: vi.fn(), move: vi.fn() };
     mount(
       <PageTree
         pages={held}
@@ -259,7 +259,6 @@ describe("drawers in the tree", () => {
         onOpen={() => {}}
         onNewPage={() => {}}
         onMove={calls.move}
-        onNewDrawer={calls.newDrawer}
         onDrawer={calls.drawer}
         mayBeDrawer={(page) => page.id !== "f"}
       />,
@@ -271,16 +270,10 @@ describe("drawers in the tree", () => {
     return screen.findByRole("menu");
   };
 
-  it("makes a drawer by the button beside the heading", async () => {
-    const calls = drawers();
-    await userEvent.click(screen.getByRole("button", { name: "newDrawer" }));
-    expect(calls.newDrawer).toHaveBeenCalled();
-    expect(row(/untitledDrawer/)).toBeInTheDocument();
-  });
-
-  it("has no heading where the app makes none", () => {
-    tree();
+  it("has no heading over the pages", () => {
+    drawers();
     expect(screen.queryByRole("heading")).toBeNull();
+    expect(row(/untitledDrawer/)).toBeInTheDocument();
   });
 
   it("turns a top page into a drawer and back from the keyboard", async () => {

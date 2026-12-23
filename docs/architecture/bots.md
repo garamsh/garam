@@ -50,6 +50,19 @@ How garam-server stores, wakes and judges these is garam-server's
   read from the declaration; a PC's is what the PC reports, which no
   screen says
   ([ADR-0412](./adr/0412-a-screen-says-the-model-a-bot-runs-on-alone-and-not-that-its-pc-reported-it.md)).
+- **An organization keeps a seat for a member's bot**, in the contract
+  and not served yet
+  ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)):
+  the seat has a name, a job, teams and instructions, and either side
+  starts. `askForBotSeat` asks a member and `applyForBotSeat` offers a
+  bot, both sides agree to one version of the terms, and only the
+  member's `acceptBotSeat` on one PC puts a bot in it. A bot leaves and
+  the seat stays, with its address and tasks. The next one is given the
+  mail that waited while the seat was empty, and none that the last bot
+  received, and it has the rights an administrator confirms. The memory
+  of a bot is its owner's alone. Members write to the bot and do not
+  chat with it. The registration operations are deprecated for it and
+  answer until the apps with the seats' screens are out.
 - **Decided, not built: a bot has contacts and finds the rest**
   ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)):
   by itself it sees the members of its teams and the addresses of the
@@ -222,7 +235,12 @@ How garam-server stores, wakes and judges these is garam-server's
   registered bot of a PC has, all from `bot/api/hubtool`
   ([ADR-0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)).
   Mail to a bot goes by the registered bots' mail, or its seat's, and
-  starts nothing.
+  starts nothing. Mail to a team goes to its address, and the bot is
+  told where somebody outside that team may read it. `list_inbox` shows
+  beside the bot's own mail what waits for a team it receives for, and
+  who holds it; reading it takes nothing, and `send_mail` with `replyTo`
+  takes it and answers in the team's name. A team's answer is the bot's
+  own mail.
   A declared tool of that name with its own server is not reached there,
   and no Pod is replaced for it: a running bot takes it up when its
   Pod is next made. Its connector serves them with a delegated token

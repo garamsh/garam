@@ -131,6 +131,10 @@ type organization struct {
 	to      []hubtool.Addressee
 }
 
+func (*organization) TeamMail(context.Context, string) ([]hubtool.Mail, bool, error) {
+	return nil, false, nil
+}
+
 func (*organization) List(context.Context, string) (hubtool.ContactList, error) {
 	return hubtool.ContactList{Own: []hubtool.Contact{{ID: "grn:acme/iam/bot/refund", Kind: hubtool.ContactBot}}}, nil
 }
@@ -173,7 +177,8 @@ func overDesk(t *testing.T, d *desk) (*organization, func(name, arguments string
 	d.messages = &messages{}
 	o := &organization{}
 	s := bottool.NewService(d, crew{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil, onlyGuest,
-		bottool.WithContacts(o), bottool.WithChannels(func(context.Context, string) (string, error) { return "org:acme", nil }))
+		bottool.WithContacts(o), bottool.WithChannels(func(context.Context, string) (string, error) { return "org:acme", nil }),
+		bottool.WithRemotes(func(_ context.Context, bot, message string) (string, error) { return bot + "-" + message, nil }))
 	return o, func(name, arguments string) bottool.Answer {
 		return s.Call(t.Context(), bottool.Call{Bot: "guest", Task: "t1", Name: name, Arguments: json.RawMessage(arguments)})
 	}
@@ -220,6 +225,33 @@ func TestContacts_AnAnswerGoesToWhoWroteTheMail(t *testing.T) {
 	a := do(bottool.SendMail, `{"to":"org:acme","text":"yes","replyTo":"m1"}`)
 	assert.False(t, a.Failed, "whom the inbox says it is from: %s", a.Text)
 	assert.Len(t, d.drafts, 1)
+}
+
+// TestContacts_AnAnswerToATeamsAnswerGoesToTheTeamByGaram holds that it
+// is mail to the team over the id garam knows, whomever of the two the
+// bot names, and passes the check of what the bot writes on its own.
+func TestContacts_AnAnswerToATeamsAnswerGoesToTheTeamByGaram(t *testing.T) {
+	const team = "grn:acme/iam/group/refunds"
+	mail := func(line string) []message.Mail {
+		return []message.Mail{{Message: message.Message{ID: "m1", Sender: "org:acme", Recipient: "guest", Body: line + ":\nDone"}}}
+	}
+	for _, line := range []string{team, team + " (kim)"} {
+		d := &desk{inbox: mail(line)}
+		o, do := overDesk(t, d)
+		for _, to := range []string{team, "org:acme"} {
+			a := do(bottool.SendMail, `{"to":"`+to+`","text":"Thanks","replyTo":"m1"}`)
+			require.False(t, a.Failed, a.Text)
+		}
+		want := hubtool.Message{Kind: hubtool.KindMail, To: team, Text: "Thanks", ReplyTo: "guest-m1"}
+		assert.Equal(t, []hubtool.Message{want, want}, o.written)
+		assert.Equal(t, hubtool.Addressee{Slug: "refunds", Team: true}, o.to[0])
+		assert.Empty(t, d.drafts, "the carrier takes none of it")
+		assert.Len(t, d.reached, 2)
+
+		a := do(bottool.SendMail, `{"to":"grn:root/iam/user/kim","text":"Thanks","replyTo":"m1"}`)
+		assert.True(t, a.Failed)
+		assert.Contains(t, a.Text, "did not write mail")
+	}
 }
 
 func TestContacts_ARegisteredBotWritesToOneByGaram(t *testing.T) {

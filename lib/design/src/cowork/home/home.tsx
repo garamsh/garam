@@ -60,6 +60,7 @@ export function CoworkHome({
   words,
   locale,
   now,
+  timeZone,
   rows,
   schedule = [],
   todos = [],
@@ -73,6 +74,8 @@ export function CoworkHome({
   words: HomeWords;
   locale: string;
   now: Date;
+  /** Named where the screen is drawn away from the reader's clock. */
+  timeZone?: string;
   /** Undefined while they are read. */
   rows: HomeRow[] | undefined;
   schedule?: AgendaRow[];
@@ -156,7 +159,7 @@ export function CoworkHome({
                         </span>
                       )}
                       <span className="w-18 shrink-0 text-right text-[0.8125rem] whitespace-nowrap text-muted-foreground max-md:w-14.5">
-                        {edited(row.at, now, locale, words.justNow)}
+                        {edited(row.at, now, locale, words.justNow, timeZone)}
                       </span>
                     </>,
                   )}

@@ -51,6 +51,13 @@ describe("edited", () => {
     expect(edited(at.getTime(), now, "en", "just now")).toBe(said);
   });
 });
+it("counts days in the named time zone", () => {
+  // Both are 20 December in UTC; in Seoul the change was a day before.
+  const at = "2026-12-20T14:00:00Z";
+  const later = new Date("2026-12-20T16:00:00Z");
+  expect(edited(at, later, "en", "just now", "UTC")).toBe("2 hours ago");
+  expect(edited(at, later, "en", "just now", "Asia/Seoul")).toBe("yesterday");
+});
 
 describe("CoworkHome", () => {
   it("says there is no page and offers one in the middle alone", async () => {

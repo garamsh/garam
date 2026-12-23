@@ -1,18 +1,27 @@
 /**
  * How long ago a page was changed, in the reader's language: the minutes
  * or hours of the same day, then yesterday, the weekday within a week and
- * the date before that.
+ * the date before that. Days are those of `timeZone`, the reader's own
+ * where none is named, as a server drawing for them must name it.
  */
 export function edited(
   at: string | number,
   now: Date,
   locale: string,
   justNow: string,
+  timeZone?: string,
 ): string {
   const then = new Date(at);
-  const midnight = (d: Date) => new Date(d).setHours(0, 0, 0, 0);
-  // Rounded: a day a clock change shortened or lengthened is one day.
-  const days = Math.round((midnight(now) - midnight(then)) / 86_400_000);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  // "2026-12-24", which reads as that day's midnight in UTC.
+  const day = (d: Date) => Date.parse(parts.format(d));
+  const days = (day(now) - day(then)) / 86_400_000;
+  const year = (d: Date) => parts.format(d).slice(0, 4);
   const ago = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   if (days <= 0) {
     const minutes = Math.floor((now.getTime() - then.getTime()) / 60_000);
@@ -24,12 +33,12 @@ export function edited(
   return new Intl.DateTimeFormat(
     locale,
     days < 7
-      ? { weekday: "long" }
+      ? { weekday: "long", timeZone }
       : {
           month: "long",
           day: "numeric",
-          year:
-            then.getFullYear() === now.getFullYear() ? undefined : "numeric",
+          year: year(then) === year(now) ? undefined : "numeric",
+          timeZone,
         },
   ).format(then);
 }

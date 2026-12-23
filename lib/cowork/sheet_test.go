@@ -2,6 +2,7 @@ package cowork_test
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -307,4 +308,28 @@ func TestWithoutRemoved_DropsTheValuesOfThePagesOwnDefinitionsTakenAway(t *testi
 		"kept": []byte(`"a"`), "given": []byte(`"c"`), "other": []byte(`"d"`),
 	}, got)
 	assert.Len(t, values, 4, "what it was given stays as it was")
+}
+
+func TestMadeForOwn(t *testing.T) {
+	own := cowork.NewSheet()
+	own.Own = []cowork.Definition{{ID: "a", Name: "A", Kind: cowork.KindText}}
+	// As a screen sends a new sheet back: empty lists for none.
+	sentBack := own
+	sentBack.Views = slices.Clone(own.Views)
+	for i := range sentBack.Views {
+		sentBack.Views[i].Filter, sentBack.Views[i].Sort = []cowork.Condition{}, []cowork.SortKey{}
+	}
+	gives := own
+	gives.Properties = []cowork.Definition{{ID: "b", Name: "B", Kind: cowork.KindText}}
+	empty := cowork.NewSheet()
+	drawer := cowork.NewDrawer()
+	drawer.Own = own.Own
+
+	assert.True(t, cowork.MadeForOwn(false, nil, own), "a first sheet of its own properties")
+	assert.True(t, cowork.MadeForOwn(false, nil, sentBack))
+	assert.True(t, cowork.MadeForOwn(true, &own, empty), "with the property gone again")
+	assert.False(t, cowork.MadeForOwn(false, &empty, own), "a sheet the page already had")
+	assert.False(t, cowork.MadeForOwn(false, nil, empty), "a drawer with no property")
+	assert.False(t, cowork.MadeForOwn(true, &own, gives), "one that now gives a field")
+	assert.False(t, cowork.MadeForOwn(true, &own, drawer), "one now marked")
 }

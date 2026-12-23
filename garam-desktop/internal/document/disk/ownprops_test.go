@@ -84,7 +84,11 @@ func TestOwnProperties_ATaskOrAnEventGivenOneStaysWhatItIs(t *testing.T) {
 			n := create(t, s, draft)
 			p, err := s.Page(t.Context(), n.ID)
 			require.NoError(t, err)
+			// As the screen sends it: empty lists where a view has none.
 			sheet := p.Sheet
+			for i := range sheet.Views {
+				sheet.Views[i].Filter, sheet.Views[i].Sort = []cowork.Condition{}, []cowork.SortKey{}
+			}
 			sheet.Own = []cowork.Definition{{Name: "Venue", Kind: cowork.KindText}}
 			given, err := s.SetPageSheet(t.Context(), "owner", p.ID, sheet, p.Version)
 			require.NoError(t, err)

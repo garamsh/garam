@@ -421,12 +421,6 @@ func kindOf(t document.NodeType) cowork.PageKind {
 	return cowork.PageKindPage
 }
 
-// bare says whether a sheet says nothing of the pages under its page.
-func bare(s cowork.Sheet) bool {
-	views := len(s.Views) == 0 || same(s.Views, cowork.NewSheet().Views)
-	return len(s.Properties) == 0 && views && s.Template == "" && !s.Marked()
-}
-
 // typeOf is the type of node a page projects as: a page that has a
 // sheet, unless one made for its own properties, is a drawer, one with a
 // time a schedule and one with a status or someone accountable a to-do.

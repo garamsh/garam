@@ -351,9 +351,7 @@ func (s *Store) SetPageSheet(_ context.Context, editor, id string, sheet cowork.
 		return document.CoworkPage{}, err
 	}
 	p.Properties = cowork.WithoutRemoved(p.Properties, s.sheetOf(p.Parent), p.Sheet, &sheet)
-	// A first sheet that holds its own properties alone is marked so, and
-	// the mark goes once the sheet says something of the pages under it.
-	p.OwnSheet = bare(sheet) && (p.OwnSheet || p.Sheet == nil && len(sheet.Own) > 0)
+	p.OwnSheet = cowork.MadeForOwn(p.OwnSheet, p.Sheet, sheet)
 	p.Sheet = &sheet
 	return s.keepPage(editor, causeSheet, p)
 }

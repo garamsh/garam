@@ -148,6 +148,28 @@ func (s Sheet) AddList(cur *Sheet) Sheet {
 // Marked says the sheet marks its page a drawer.
 func (s Sheet) Marked() bool { return s.Drawer != nil && *s.Drawer }
 
+// bare says whether s says nothing of the pages under its page: no
+// property for them, the views a new sheet has, no template and no
+// drawer mark. A writer that sends a view back with an empty list where
+// there was none has changed nothing.
+func (s Sheet) bare() bool {
+	views := len(s.Views) == 0 || slices.EqualFunc(s.Views, NewSheet().Views, func(a, b View) bool {
+		return a.ID == b.ID && a.Name == b.Name && a.Layout == b.Layout && a.GroupBy == b.GroupBy && a.DateBy == b.DateBy &&
+			len(a.Filter) == 0 && len(a.Sort) == 0 && len(a.Hidden) == 0
+	})
+	return len(s.Properties) == 0 && views && s.Template == "" && !s.Marked()
+}
+
+// MadeForOwn says whether next, written over cur, is a sheet made for
+// properties of the page's own alone, which does not make the page a
+// drawer (ADR-0409). was is what was said of cur. The first sheet of a
+// page is so where that is all it holds, and it stays so until it says
+// something of the pages under it. It is never read off what a sheet
+// holds alone: a drawer with no property holds the same.
+func MadeForOwn(was bool, cur *Sheet, next Sheet) bool {
+	return next.bare() && (was || cur == nil && len(next.Own) > 0)
+}
+
 // Keep is s as written over cur: where s says nothing of the drawer
 // mark or of the page's own properties, cur's stay, so that a writer
 // that does not know a field cannot clear it. A nil cur is a page

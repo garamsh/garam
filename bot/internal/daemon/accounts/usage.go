@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -55,8 +56,29 @@ func (u Usage) holds(now time.Time) bool {
 // usageBook is what the engines said of the accounts of one harness.
 type usageBook struct {
 	said map[string][]Usage
-	// kept is false while the file does not say it.
-	kept bool
+	// written is what the file says, and kept is false while that is not enough of said.
+	written map[string][]Usage
+	kept    bool
+}
+
+// staleAfter is how much older the file may say a value is than it is. One with no reset is held by its
+// age, so a daemon started again would drop it early.
+const staleAfter = 10 * time.Minute
+
+// fresh reports whether the file says the values of the account, each no older than staleAfter.
+func (b *usageBook) fresh(id string) bool {
+	return sameUsage(b.written[id], b.said[id]) && !slices.ContainsFunc(b.said[id], func(u Usage) bool {
+		i := slices.IndexFunc(b.written[id], func(w Usage) bool { return w.Window == u.Window })
+		return u.AsOf.Sub(b.written[id][i].AsOf) > staleAfter
+	})
+}
+
+// sameUsage reports whether a and b say the same, whenever each was said.
+func sameUsage(a, b []Usage) bool {
+	return slices.EqualFunc(a, b, func(a, b Usage) bool {
+		a.AsOf, b.AsOf = time.Time{}, time.Time{}
+		return reflect.DeepEqual(a, b)
+	})
 }
 
 // usagePath is the file of what is known of the harness's accounts' usage. No account has a dot in its name.
@@ -73,6 +95,7 @@ func (s *Store) usageLocked(harness string) *usageBook {
 			b.said = map[string][]Usage{}
 		}
 	}
+	b.written = maps.Clone(b.said)
 	s.usage[harness] = b
 
 	return b
@@ -128,15 +151,11 @@ func (s *Store) Used(harness, id string, said []Usage) (news bool, err error) {
 			now = append(now, was[i])
 		}
 	}
-	news = !slices.EqualFunc(was, now, func(a, b Usage) bool {
-		a.AsOf, b.AsOf = time.Time{}, time.Time{}
-		return reflect.DeepEqual(a, b)
-	})
 	b := s.usageLocked(harness)
 	b.said[id] = now
-	b.kept = b.kept && !news
+	b.kept = b.kept && b.fresh(id)
 
-	return news, nil
+	return !sameUsage(was, now), nil
 }
 
 // forgetUsageLocked drops what was said of the account. s.mu is held.
@@ -160,6 +179,7 @@ func (s *Store) KeepUsage(harness string) error {
 		return nil
 	}
 	raw, err := json.Marshal(b.said)
+	said := maps.Clone(b.said)
 	b.kept = true
 	s.mu.Unlock()
 	if err == nil {
@@ -168,11 +188,13 @@ func (s *Store) KeepUsage(harness string) error {
 	if err == nil {
 		err = writeWhole(s.usagePath(harness), raw)
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if err != nil {
-		s.mu.Lock()
 		b.kept = false
-		s.mu.Unlock()
+		return err
 	}
+	b.written = said
 
-	return err
+	return nil
 }

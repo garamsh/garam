@@ -68,6 +68,12 @@ func TestReadStream_LiftsARefusalTheHarnessNoLongerSays(t *testing.T) {
 		"allowed, of one model":           {`"status":"allowed","rateLimitType":"seven_day_opus"`, false},
 		"going on past it, on credits":    {`"status":"rejected","isUsingOverage":true,"rateLimitType":"five_hour"`, false},
 		"refused over a limit of a model": {`"status":"rejected","resetsAt":1798400000,"rateLimitType":"seven_day_opus"`, true},
+		"so, with the account's own not reached": {
+			`"status":"rejected","rateLimitType":"seven_day_opus","unifiedWindows":{"five_hour":{"utilization":0.1,"status":"allowed"},"seven_day":{"utilization":0.2,"status":"allowed"}}`, false,
+		},
+		"so, with one of the account's own reached": {
+			`"status":"rejected","rateLimitType":"seven_day_opus","unifiedWindows":{"five_hour":{"utilization":1,"resetsAt":1798000000,"status":"rejected"},"seven_day":{"utilization":0.2,"status":"allowed"}}`, true,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var last *v1alpha1.Usage

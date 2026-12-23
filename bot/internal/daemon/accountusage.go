@@ -22,8 +22,8 @@ func (s *service) ReportUsage(instance, name, task string, said hosting.Usage) e
 	return nil
 }
 
-// usageReported notes the report in memory and answers the harness of whose accounts there is news, none
-// where there is none.
+// usageReported notes the report in memory and answers the harness of whose account it is, none where it
+// is of none.
 func (s *service) usageReported(instance, name, task string, said hosting.Usage) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -51,10 +51,9 @@ func (s *service) usageReported(instance, name, task string, said hosting.Usage)
 		s.log.Warn("what an engine said of its account's usage was not taken", "bot", name, "harness", harness, "account", ran.account, "error", err)
 		return "", nil
 	}
-	if !news {
-		return "", nil
+	if news {
+		s.changed(v1alpha1.ChangeLogin, harness)
 	}
-	s.changed(v1alpha1.ChangeLogin, harness)
 
 	return harness, nil
 }

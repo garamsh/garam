@@ -38,8 +38,8 @@ var usageWindows = []struct{ theirs, ours string }{
 }
 
 // usage is what the line says as the interface reports it, nil where it says nothing, last being what was
-// said before it. The account is refused where one of its own limits is what the line refuses over: a limit
-// of one model leaves the others, and what was said of the account stays.
+// said before it. The account is refused where one of its own limits is reached: a refusal over a limit of
+// one model leaves the others.
 func (r rateLimit) usage(last *v1alpha1.Usage) *v1alpha1.Usage {
 	out := &v1alpha1.Usage{Limits: []v1alpha1.UsageLimit{}}
 	refused := r.Status == rateLimitRejected && !r.Overage
@@ -67,14 +67,11 @@ func (r rateLimit) usage(last *v1alpha1.Usage) *v1alpha1.Usage {
 			}
 		}
 	}
-	wasRefused := last != nil && last.Refused
-	switch {
-	case out.Refused:
+	if out.Refused {
 		out.ResumesAt = resumes
-	case r.Status == rateLimitRejected && wasRefused && !r.Overage:
-		out.Refused, out.ResumesAt = true, last.ResumesAt
 	}
-	if len(out.Limits) == 0 && out.Refused == wasRefused {
+	// A line that names none of the account's own limits says of the account only that it is allowed again.
+	if len(out.Limits) == 0 && (refused || last == nil || !last.Refused) {
 		return nil
 	}
 

@@ -20,7 +20,7 @@ func TestClassify_ReadsEachEnginesUsageLimitAndItsReset(t *testing.T) {
 	}{
 		"claude epoch":      {"claude-code", "Claude AI usage limit reached|1797080400", time.Unix(1797080400, 0)},
 		"claude clock":      {"claude-code", "You've hit your limit · resets 3pm", time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)},
-		"claude clock past": {"claude-code", "5-hour limit reached ∙ resets 9am", time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)},
+		"claude clock past": {"claude-code", "Weekly limit reached ∙ resets 9am", time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)},
 		"claude session":    {"claude-code", "You've hit your session limit · resets 3pm", time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)},
 		"claude zone":       {"claude-code", "You've hit your 5-hour limit · resets 9:10pm (Asia/Seoul)", time.Date(2026, 12, 12, 12, 10, 0, 0, time.UTC)},
 		"claude zone past":  {"claude-code", "You've hit your weekly limit · resets 8pm (Asia/Seoul)", time.Date(2026, 12, 13, 11, 0, 0, 0, time.UTC)},

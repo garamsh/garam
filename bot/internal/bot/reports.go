@@ -209,7 +209,7 @@ func (m *member) Item(id, summary string, outcome TaskOutcome, steps []string) {
 }
 
 // Usage queues what the harness of the task in hand said of its account's usage limits. One still queued
-// last behind the one being sent is replaced by the newer one (USAGE-2).
+// last behind the one being sent is replaced by a newer one that names its limits too (USAGE-2).
 func (m *member) Usage(said agent.Usage) {
 	m.mu.Lock()
 	if m.noUsage || m.task == "" {
@@ -220,13 +220,20 @@ func (m *member) Usage(said agent.Usage) {
 	for _, l := range said.Limits {
 		next.usage.Limits = append(next.usage.Limits, hosting.UsageLimit(l))
 	}
-	if last := len(m.tasks) - 1; last >= 1 && m.tasks[last].usage != nil && m.tasks[last].id == m.task {
+	if last := len(m.tasks) - 1; last >= 1 && m.tasks[last].id == m.task && names(next.usage, m.tasks[last].usage) {
 		m.tasks[last] = next
 	} else {
 		m.tasks = append(m.tasks, next)
 	}
 	m.mu.Unlock()
 	signal(m.queued)
+}
+
+// names reports whether said names each limit that before does, false where before is none.
+func names(said, before *hosting.Usage) bool {
+	return before != nil && !slices.ContainsFunc(before.Limits, func(b hosting.UsageLimit) bool {
+		return !slices.ContainsFunc(said.Limits, func(l hosting.UsageLimit) bool { return l.Window == b.Window })
+	})
 }
 
 // sendAvailability sends the bot's availability on each change and again every reportAgain while it

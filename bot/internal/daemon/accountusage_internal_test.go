@@ -98,6 +98,8 @@ func TestAccountFailed_ARefusalTheEngineReportedRestsTheAccountNoLongerThanItsWi
 		"until the time it named":           {"Something went wrong", accounts.WindowWeek, true, 90 * time.Minute, accounts.StateResting, 90 * time.Minute},
 		"five hours at most":                {"Something went wrong", accounts.WindowFiveHour, true, 3000 * day, accounts.StateResting, 5 * time.Hour},
 		"a week at most":                    {"Something went wrong", accounts.WindowWeek, true, 3000 * day, accounts.StateResting, 7 * day},
+		"five hours at most in words":       {"You've hit your 5-hour limit. Try again in 900 days.", accounts.WindowWeek, false, 0, accounts.StateResting, 5 * time.Hour},
+		"none for one model's in words":     {"You've hit your Opus limit. Try again in 2 days.", accounts.WindowWeek, false, 0, accounts.StateReady, 0},
 		"a week at most in words":           {"You've hit your limit. Try again in 900 days.", accounts.WindowWeek, false, 0, accounts.StateResting, 7 * day},
 		"none for a limit that is not its":  {"Something went wrong", "opusWeek", true, time.Hour, accounts.StateReady, 0},
 		"none for one that is not reached":  {"Something went wrong", accounts.WindowWeek, false, time.Hour, accounts.StateReady, 0},
@@ -126,4 +128,21 @@ func TestAccountFailed_ARefusalTheEngineReportedRestsTheAccountNoLongerThanItsWi
 			}
 		})
 	}
+}
+
+// The engine was refused, and then says that no limit of the account's own is reached.
+func TestAccountFailed_ARefusalThatWasLiftedRestsNothing(t *testing.T) {
+	s, store, _, now, _ := accountPlace(t)
+	_, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+	startTask(t, s, "mira", "m1")
+	refused := used(accounts.WindowWeek, 100, now.Add(time.Hour))
+	refused.Limits[0].Limited, refused.Refused = true, true
+	require.NoError(t, s.ReportUsage("instance-1", "mira", "t-m1", refused))
+	require.NoError(t, s.ReportUsage("instance-1", "mira", "t-m1", used(accounts.WindowWeek, 20, now.Add(time.Hour))))
+	endTask(t, s, "mira", "m1", "Something went wrong")
+
+	list, err := store.List("claude-code")
+	require.NoError(t, err)
+	assert.Equal(t, accounts.StateReady, list[0].State)
 }

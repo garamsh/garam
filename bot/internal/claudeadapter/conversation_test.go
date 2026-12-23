@@ -169,6 +169,7 @@ func TestAdapter_AConversationIsKeptThroughARefusalThatSaysNothingOfIt(t *testin
 func TestAdapter_AConversationMalformedInItsHistoryStartsAnew(t *testing.T) {
 	for _, says := range []string{
 		"due to tool use concurrency issues.", "orphaned tool_result in conversation history.", "duplicate tool_use ID in conversation history.",
+		"messages.1.content.0: Invalid `signature` in `thinking` block",
 	} {
 		t.Run(says, func(t *testing.T) {
 			r := chatRig(t, t.TempDir())

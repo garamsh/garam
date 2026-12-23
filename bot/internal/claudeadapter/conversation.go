@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -79,6 +80,12 @@ var unusable = []string{
 	"API Error: 400 duplicate tool_use ID in conversation history",
 }
 
+// refusedThinking is what Claude Code says where the model API refuses the signature of an earlier
+// thinking block, as one made over another route to the model may be. Release 2.1.329 takes the blocks
+// out and asks again by itself, and leaves them out of the conversation's later turns, so it says this
+// only where that did not help.
+var refusedThinking = regexp.MustCompile("^API Error: 400 .*Invalid `signature` in `thinking` block")
+
 // unresumable is whether a run that continued a conversation failed for the conversation, and not for
 // the account, the model's service, the machine or the caller. A harness that ended with no word counts,
 // as one that dies reading its transcript does, unless a signal ended it.
@@ -90,7 +97,8 @@ func (o outcome) unresumable() bool {
 		return !o.Killed && !o.Answered
 	}
 
-	return slices.ContainsFunc(unusable, func(says string) bool { return strings.HasPrefix(o.Reason, says) })
+	return refusedThinking.MatchString(o.Reason) ||
+		slices.ContainsFunc(unusable, func(says string) bool { return strings.HasPrefix(o.Reason, says) })
 }
 
 // forgetTimeout bounds the harness's own removal of a conversation.

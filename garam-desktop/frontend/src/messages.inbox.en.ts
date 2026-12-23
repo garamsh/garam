@@ -25,6 +25,8 @@ export const inboxEn = {
   "inbox.openInCowork": "Open in Cowork",
   "inbox.reopen": "Reopen",
   "inbox.finish": "Mark done",
+  "inbox.later": "Later",
+  "inbox.resume": "Bring back",
   "inbox.yoursCount": "{count} waiting for you",
   "inbox.reasonCowork": "Cowork",
   "inbox.reasonMentioned": "Mention",

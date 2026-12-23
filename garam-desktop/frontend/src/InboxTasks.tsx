@@ -37,6 +37,9 @@ export const taskKey = (task: { org?: string; page: string }) =>
 
 const nothingRead = async () => undefined;
 
+// How long "later" puts a task off.
+const LATER_MS = 24 * 60 * 60 * 1000;
+
 // Who the person is in each organization named, by its id; one not read
 // yet is left out. In the personal space they are OWNER.
 function useViewers(cowork: CoworkCore | undefined, orgs: string) {
@@ -346,6 +349,26 @@ export function TaskPane({
       setMoving(false);
     }
   };
+  // Puts the task off for a day, or takes that back.
+  const putOff = async () => {
+    setMoving(true);
+    setRefused(undefined);
+    try {
+      await (task.later
+        ? core.tasks.resume(space, task.page)
+        : core.tasks.defer(
+            space,
+            task.page,
+            new Date(Date.now() + LATER_MS).toISOString(),
+          ));
+      changed();
+    } catch (error) {
+      setRefused(refusalOf(error));
+      changed();
+    } finally {
+      setMoving(false);
+    }
+  };
   const problem = refused ?? failed;
   const organization = spaceName(task);
   // The open question that waits for this person, whose answer the box
@@ -413,6 +436,16 @@ export function TaskPane({
               disabled: moving,
               run: () => void move(to),
             })),
+          ...(task.later || task.stage === "yours"
+            ? [
+                {
+                  key: "later",
+                  label: t(task.later ? "inbox.resume" : "inbox.later"),
+                  disabled: moving,
+                  run: () => void putOff(),
+                },
+              ]
+            : []),
         ]}
         beginning={beginning}
         stage={task.stage as Stage}

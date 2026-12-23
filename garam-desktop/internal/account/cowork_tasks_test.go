@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -109,6 +110,10 @@ func (a *tasksAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				"look": map[string]any{"color": "teal", "head": "cap"}},
 			map[string]any{"grn": "grn:root/iam/bot/2", "name": "sam", "createdAt": placedAt, "switchedOffAt": placedAt},
 		}})
+	case path == "/v1/orgs/acme/cowork/pages/p/task/later" && r.Method == http.MethodPut:
+		answer(http.StatusOK, apiTask("p"))
+	case path == "/v1/orgs/acme/cowork/pages/p/task/later" && r.Method == http.MethodDelete:
+		w.WriteHeader(http.StatusNoContent)
 	case path == "/v1/me/cowork/notices/read":
 		w.WriteHeader(http.StatusNoContent)
 	default:
@@ -148,6 +153,21 @@ func TestOrgTask_AServerWithoutTheRouteIsNotFound(t *testing.T) {
 	var refused *document.Refused
 	require.ErrorAs(t, err, &refused)
 	assert.Equal(t, http.StatusNotFound, refused.Status)
+}
+
+func TestOrgDeferTask_PutsItOffAndResumeTakesThatBack(t *testing.T) {
+	api := &tasksAPI{}
+	c := api.client(t)
+
+	deferred := c.OrgDeferTask(t.Context(), "acme", "p", time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC))
+	resumed := c.OrgResumeTask(t.Context(), "acme", "p")
+
+	require.NoError(t, deferred)
+	require.NoError(t, resumed)
+	require.Len(t, api.sent, 2)
+	assert.JSONEq(t, `{"until":"2026-12-24T09:00:00Z"}`,
+		strings.TrimPrefix(api.sent[0], "PUT /v1/orgs/acme/cowork/pages/p/task/later "))
+	assert.True(t, strings.HasPrefix(api.sent[1], "DELETE /v1/orgs/acme/cowork/pages/p/task/later"))
 }
 
 func TestOrgAnswer_AnswersTheTaskOrTheQuestionAsItStands(t *testing.T) {

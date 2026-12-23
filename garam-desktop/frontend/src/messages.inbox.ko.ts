@@ -27,6 +27,8 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.openInCowork": "Cowork에서 열기",
   "inbox.reopen": "다시 열기",
   "inbox.finish": "완료",
+  "inbox.later": "나중에",
+  "inbox.resume": "다시 보기",
   "inbox.yoursCount": "내 차례 {count}개",
   "inbox.reasonCowork": "Cowork",
   "inbox.reasonMentioned": "멘션",

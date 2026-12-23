@@ -115,7 +115,6 @@ VERSION ?= 0.0.0-dev
 OUT := packaging/out
 DIST := $(OUT)/dist
 APPIMAGE := $(DIST)/garam-desktop-x86_64.AppImage
-APPDIR := $(OUT)/appimage/garam-desktop-x86_64.AppDir
 
 # No bot proposes a bump of nfpm, linuxdeploy or the AppImage runtime
 # and no scheduled review is named, so they are the PM's to move. The
@@ -194,20 +193,17 @@ package-linux:
 package-appimage:
 	rm -rf $(OUT)/appimage
 	mkdir -p $(OUT)/appimage
-	$(call fetch,$(LINUXDEPLOY_URL),$(LINUXDEPLOY_SHA256),$(OUT)/appimage/linuxdeploy-x86_64.AppImage)
+	$(call fetch,$(LINUXDEPLOY_URL),$(LINUXDEPLOY_SHA256),$(OUT)/appimage/linuxdeploy-pinned-x86_64.AppImage)
 	$(call fetch,$(RUNTIME_URL),$(RUNTIME_SHA256),$(OUT)/appimage/runtime-x86_64)
-	LDAI_RUNTIME_FILE='$(CURDIR)/$(OUT)/appimage/runtime-x86_64' LDAI_UPDATE_INFORMATION='$(UPDATE_INFORMATION)' \
+	@# wails3 lays the AppDir out from the app's binary alone and then
+	@# runs the linuxdeploy it finds in the build folder, so the one it
+	@# finds there is a wrapper that puts sluice in the AppDir before the
+	@# pack. The AppImage is then deployed and packed once.
+	install -m 0755 packaging/linuxdeploy.sh $(OUT)/appimage/linuxdeploy-x86_64.AppImage
+	SLUICE='$(CURDIR)/$(OUT)/sluice' \
+		LDAI_RUNTIME_FILE='$(CURDIR)/$(OUT)/appimage/runtime-x86_64' LDAI_UPDATE_INFORMATION='$(UPDATE_INFORMATION)' \
 		$(WAILS3) generate appimage -binary $(OUT)/garam-desktop -icon $(OUT)/garam-desktop.svg \
 		-desktopfile packaging/garam-desktop.desktop -outputdir $(DIST) -builddir $(OUT)/appimage
-	@# wails3 lays the AppDir out from the app's binary alone, and leaves
-	@# it in the build folder: sluice is put in it, and the AppImage and
-	@# its .zsync are packed again from it as wails3's last step packs
-	@# them, with the same linuxdeploy, runtime and update information.
-	install -D -m 0755 $(OUT)/sluice $(APPDIR)/usr/lib/garam/sluice
-	cd $(OUT)/appimage && OUTPUT=garam-desktop-x86_64.AppImage NO_STRIP=1 \
-		LDAI_RUNTIME_FILE='$(CURDIR)/$(OUT)/appimage/runtime-x86_64' LDAI_UPDATE_INFORMATION='$(UPDATE_INFORMATION)' \
-		./linuxdeploy-x86_64.AppImage --appimage-extract-and-run --appdir garam-desktop-x86_64.AppDir --output appimage
-	mv $(OUT)/appimage/garam-desktop-x86_64.AppImage $(APPIMAGE)
 	cp $(OUT)/appimage/garam-desktop-x86_64.AppImage.zsync $(DIST)/
 	test "$$($(APPIMAGE) --appimage-updateinformation)" = '$(UPDATE_INFORMATION)'
 	cd $(OUT)/appimage && ../dist/garam-desktop-x86_64.AppImage --appimage-extract >/dev/null && \

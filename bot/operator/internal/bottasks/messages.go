@@ -117,7 +117,7 @@ func (m messages) writer(ctx context.Context, id string) (string, error) {
 	if who := m.as.service.writer(m.as.grn, id); who != "" {
 		return who, nil
 	}
-	received, err := m.TeamMail(ctx)
+	received, _, err := m.TeamMail(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -144,21 +144,21 @@ func (m messages) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 }
 
 // TeamMail implements hubtool.Messages. A garam of before a team's mail lists the bot's own alone.
-func (m messages) TeamMail(ctx context.Context) ([]hubtool.Mail, error) {
+func (m messages) TeamMail(ctx context.Context) ([]hubtool.Mail, bool, error) {
 	var out []hubtool.Mail
 	query := url.Values{"teamMail": {"true"}}
 	for range teamPages {
 		listed, err := m.list(ctx, query)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		out = append(out, hubtool.Received(listed.Mail)...)
 		if listed.Next == "" {
-			break
+			return out, false, nil
 		}
 		query.Set("pageToken", listed.Next)
 	}
-	return out, nil
+	return out, true, nil
 }
 
 type mailPage struct {

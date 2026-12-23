@@ -101,3 +101,11 @@ which bots are switched off, which the caller may not be able to see. An
 answer that followed it would tell them, and would allow by one minute
 what it refuses by the next. For the same reason the right is asked
 before anything is said of whether the contact named could receive.
+
+## Note, 2026-12-23: one who holds a piece is always told that they do
+
+A bot lists its mail with a token for `iam:message.send` alone, and who
+holds a piece is answered to those who may see that one. So the holder's
+own name is answered to them whatever their token carries. Without it a
+bot could not tell the piece it took from one another holds, and would
+pass its own by.

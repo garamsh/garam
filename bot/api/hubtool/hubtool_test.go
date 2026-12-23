@@ -119,6 +119,7 @@ func TestTools_AreEachServedOnceWithASchemaThatTakesNothingElse(t *testing.T) {
 type mailbox struct {
 	hubtool.Messages
 	received []hubtool.Mail
+	more     bool
 	err      error
 }
 
@@ -126,7 +127,9 @@ func (mailbox) Inbox(context.Context) ([]hubtool.Mail, error) {
 	return []hubtool.Mail{{ID: "own", From: "grn:acme/iam/user/kim", Body: "Now?"}}, nil
 }
 
-func (m mailbox) TeamMail(context.Context) ([]hubtool.Mail, error) { return m.received, m.err }
+func (m mailbox) TeamMail(context.Context) ([]hubtool.Mail, bool, error) {
+	return m.received, m.more, m.err
+}
 
 func TestCall_ListsTheBotsOwnMailWhereThatOfItsTeamsIsManyOrCannotBeRead(t *testing.T) {
 	list := func(m mailbox) (out struct {
@@ -151,6 +154,7 @@ func TestCall_ListsTheBotsOwnMailWhereThatOfItsTeamsIsManyOrCannotBeRead(t *test
 	all := list(mailbox{received: many[:50]})
 	assert.Len(t, all.TeamMail, 50)
 	assert.False(t, all.MoreTeamMail)
+	assert.True(t, list(mailbox{received: many[:1], more: true}).MoreTeamMail, "more than the place read")
 	all = list(mailbox{received: many})
 	assert.Len(t, all.TeamMail, 50)
 	assert.True(t, all.MoreTeamMail)

@@ -109,8 +109,10 @@ type Mail struct {
 	// Team is the address of the team whose answer it is, empty for mail
 	// of a person's or a bot's own.
 	Team string
-	Body string
-	At   time.Time
+	// Closed says that garam wrote it, since that team was deleted.
+	Closed bool
+	Body   string
+	At     time.Time
 	// Standing is where the person stands to the bot's organization, as
 	// garam marked the mail (ADR-0321).
 	Standing string

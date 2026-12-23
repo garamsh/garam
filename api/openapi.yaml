@@ -17844,7 +17844,9 @@ components:
           description: Present where it is mail of a team's.
         holder:
           $ref: '#/components/schemas/ContactName'
-          description: Who took a piece written to a team, as `TeamMail.holder`.
+          description: >-
+            Who took a piece written to a team, as `TeamMail.holder`. A bot
+            that holds it itself is named whatever its token carries.
         heldAt:
           type: string
           format: date-time
@@ -17939,7 +17941,8 @@ components:
           $ref: '#/components/schemas/ContactName'
           description: >-
             Who took it. Absent where nobody holds it, and with `heldAt`
-            where the reader may not see who does.
+            where the reader may not see who does. A reader who holds it is
+            always named, so one they are not named on is another's.
         heldAt:
           type: string
           format: date-time

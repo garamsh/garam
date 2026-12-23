@@ -3669,7 +3669,7 @@ type BotMail struct {
 	// HeldAt When a piece written to a team was taken. Absent where nobody holds it, and on any other mail.
 	HeldAt *time.Time `json:"heldAt,omitempty"`
 
-	// Holder Who took a piece written to a team, as `TeamMail.holder`.
+	// Holder Who took a piece written to a team, as `TeamMail.holder`. A bot that holds it itself is named whatever its token carries.
 	Holder    *ContactName `json:"holder,omitempty"`
 	Id        string       `json:"id"`
 	InReplyTo *string      `json:"inReplyTo,omitempty"`
@@ -8886,7 +8886,7 @@ type TeamMail struct {
 	// HeldAt When it was taken. Absent where nobody holds it.
 	HeldAt *time.Time `json:"heldAt,omitempty"`
 
-	// Holder Who took it. Absent where nobody holds it, and with `heldAt` where the reader may not see who does.
+	// Holder Who took it. Absent where nobody holds it, and with `heldAt` where the reader may not see who does. A reader who holds it is always named, so one they are not named on is another's.
 	Holder *ContactName `json:"holder,omitempty"`
 	Id     string       `json:"id"`
 

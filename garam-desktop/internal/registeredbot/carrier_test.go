@@ -68,19 +68,28 @@ func TestDeliver_KeepsWhoWroteEachMailAndTheTeamThatAnswers(t *testing.T) {
 	platform := &sending{mail: []registeredbot.Mail{
 		{ID: "m1", Person: "kim", Body: "Now?"},
 		{ID: "m2", Person: "kim", Team: team, Body: "Done"},
-		{ID: "m3", Person: "refunds", Team: team, Body: "The team is gone"},
+		{ID: "m3", Person: "refunds", Team: team, Closed: true, Body: "The team is gone"},
 	}}
 	hub := &inbox{}
 	service := registeredbot.NewService(repository, platform, hub, nil, time.Now)
 
 	require.NoError(t, service.Deliver(t.Context()))
 
-	assert.Equal(t, []string{"kim:\nNow?", team + " (kim):\nDone", team + ":\nThe team is gone"}, hub.bodies)
+	assert.Equal(t, []string{"kim:\nNow?", team + " (kim):\nDone", team + " [closed]:\nThe team is gone"}, hub.bodies)
 	assert.Equal(t, []string{"m1", "m2", "m3"}, platform.taken)
 	for i, want := range []string{"kim", team, team} {
 		writer, ok := registeredbot.WriterOf(hub.bodies[i])
 		assert.True(t, ok)
 		assert.Equal(t, want, writer)
+	}
+	for i, want := range []struct {
+		team       string
+		closed, ok bool
+	}{{}, {team, false, true}, {team, true, true}} {
+		got, closed, ok := registeredbot.TeamOf(hub.bodies[i])
+		assert.Equal(t, want.team, got)
+		assert.Equal(t, want.closed, closed)
+		assert.Equal(t, want.ok, ok)
 	}
 	_, ok := registeredbot.WriterOf("hi")
 	assert.False(t, ok)

@@ -163,8 +163,8 @@ type Messages interface {
 	// Inbox answers the bot's mail, the oldest first.
 	Inbox(ctx context.Context) ([]Mail, error)
 	// TeamMail answers what was written to the teams the bot receives for and nobody has answered, the oldest
-	// first. Reading one marks nothing: it is taken by answering it.
-	TeamMail(ctx context.Context) ([]Mail, error)
+	// first, and whether there may be more than it read. Reading one marks nothing: it is taken by answering it.
+	TeamMail(ctx context.Context) ([]Mail, bool, error)
 	MarkRead(ctx context.Context, id string) error
 }
 

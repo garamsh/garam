@@ -7995,7 +7995,7 @@ export interface components {
             direction: "in" | "out";
             /** @description Present where it is mail of a team's. */
             team?: components["schemas"]["BotMailTeam"];
-            /** @description Who took a piece written to a team, as `TeamMail.holder`. */
+            /** @description Who took a piece written to a team, as `TeamMail.holder`. A bot that holds it itself is named whatever its token carries. */
             holder?: components["schemas"]["ContactName"];
             /**
              * Format: date-time
@@ -8047,7 +8047,7 @@ export interface components {
             from: components["schemas"]["ContactName"];
             /** @description The answer of the team's it writes back on. */
             inReplyTo?: string;
-            /** @description Who took it. Absent where nobody holds it, and with `heldAt` where the reader may not see who does. */
+            /** @description Who took it. Absent where nobody holds it, and with `heldAt` where the reader may not see who does. A reader who holds it is always named, so one they are not named on is another's. */
             holder?: components["schemas"]["ContactName"];
             /**
              * Format: date-time

@@ -122,32 +122,32 @@ const teamPages = 10
 
 // TeamMail implements bottool.Contacts. A garam of before a team's mail
 // lists the bot's own alone.
-func (b BotContacts) TeamMail(ctx context.Context, bot string) ([]hubtool.Mail, error) {
+func (b BotContacts) TeamMail(ctx context.Context, bot string) ([]hubtool.Mail, bool, error) {
 	api, a, err := BotTasks(b).as(ctx, bot, actionMessageSend)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var out []hubtool.Mail
 	params := platformsdk.ListRegisteredBotMailParams{TeamMail: new(true)}
 	for range teamPages {
 		resp, err := api.ListRegisteredBotMailWithResponse(ctx, a.Organization, a.Slug, &params)
 		if err != nil {
-			return nil, errorx.Wrap(err, "list the mail of the bot's teams", errorx.KindUnavailable)
+			return nil, false, errorx.Wrap(err, "list the mail of the bot's teams", errorx.KindUnavailable)
 		}
 		if resp.JSON200 == nil {
-			return nil, garamRefused(resp.HTTPResponse, resp.Body)
+			return nil, false, garamRefused(resp.HTTPResponse, resp.Body)
 		}
 		var listed []hubtool.OrgMail
 		if err := convert(resp.JSON200.Mail, &listed); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		out = append(out, hubtool.Received(listed)...)
 		if resp.JSON200.NextPageToken == nil {
-			break
+			return out, false, nil
 		}
 		params.PageToken = resp.JSON200.NextPageToken
 	}
-	return out, nil
+	return out, true, nil
 }
 
 // Write implements bottool.Contacts.

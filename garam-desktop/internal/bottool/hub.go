@@ -162,7 +162,7 @@ func (m messagesAs) writeBack(ctx context.Context, d hubtool.Message) (hubtool.S
 // answerForTeam sends d, which answers what was written to a team the
 // bot receives for.
 func (m messagesAs) answerForTeam(ctx context.Context, d hubtool.Message) (hubtool.Sent, error) {
-	received, err := m.TeamMail(ctx)
+	received, _, err := m.TeamMail(ctx)
 	if err != nil {
 		return hubtool.Sent{}, err
 	}
@@ -181,9 +181,9 @@ func (m messagesAs) answerForTeam(ctx context.Context, d hubtool.Message) (hubto
 // TeamMail implements hubtool.Messages: garam keeps it until it is
 // answered, so it is read there each time and none is kept here. A bot
 // of the owner's receives for no team.
-func (m messagesAs) TeamMail(ctx context.Context) ([]hubtool.Mail, error) {
+func (m messagesAs) TeamMail(ctx context.Context) ([]hubtool.Mail, bool, error) {
 	if !m.limited || m.service.contacts == nil {
-		return nil, nil
+		return nil, false, nil
 	}
 	return m.service.contacts.TeamMail(ctx, m.call.Bot)
 }
@@ -196,9 +196,26 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 		out = append(out, hubtool.Mail{
 			ID: one.ID, From: one.Sender, Group: one.Group, ReplyTo: one.RepliedTo, Standing: string(one.Standing),
 			SentAt: one.SentAt, Read: one.Read, Body: one.Body, Owner: one.Sender == participant.OwnerID,
+			Team: m.teamOf(one),
 		})
 	}
 	return out, err
+}
+
+// teamOf is the team whose answer one is, nil where it is none's. Only
+// what an organization's participant brought names one.
+func (m messagesAs) teamOf(one message.Mail) *hubtool.MailTeam {
+	if !m.limited || !strings.HasPrefix(one.Sender, organizationPrefix) {
+		return nil
+	}
+	team, closed, ok := registeredbot.TeamOf(one.Body)
+	switch {
+	case !ok:
+		return nil
+	case closed:
+		return &hubtool.MailTeam{ID: team, State: hubtool.TeamMailClosed}
+	}
+	return &hubtool.MailTeam{ID: team, State: hubtool.TeamMailAnswer}
 }
 
 // MarkRead implements hubtool.Messages.

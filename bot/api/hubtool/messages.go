@@ -140,7 +140,7 @@ type inboxTeams struct {
 // teamsOf answers the mail of teams that the bot receives, what another holds last. The bot's own mail is
 // answered without it where it cannot be read.
 func teamsOf(ctx context.Context, messages Messages, unread bool) inboxTeams {
-	all, err := messages.TeamMail(ctx)
+	all, more, err := messages.TeamMail(ctx)
 	if err != nil {
 		return inboxTeams{Unread: "the mail of the teams you receive for could not be read now: " + err.Error()}
 	}
@@ -155,9 +155,8 @@ func teamsOf(ctx context.Context, messages Messages, unread bool) inboxTeams {
 	if !unread {
 		out.TeamMail = append(out.TeamMail, held.TeamMail...)
 	}
-	if out.More = len(out.TeamMail) > teamMailListed; out.More {
-		out.TeamMail = out.TeamMail[:teamMailListed]
-	}
+	out.More = more || len(out.TeamMail) > teamMailListed
+	out.TeamMail = out.TeamMail[:min(len(out.TeamMail), teamMailListed)]
 	return out
 }
 
@@ -180,7 +179,7 @@ func readMail(ctx context.Context, messages Messages, arguments json.RawMessage)
 		m.Read = true
 		return structured(wholeOf(m))
 	}
-	received, err := messages.TeamMail(ctx)
+	received, _, err := messages.TeamMail(ctx)
 	if err != nil {
 		return Answer{}, err
 	}

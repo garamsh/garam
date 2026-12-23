@@ -731,11 +731,12 @@ once the registered bot's record carries the value (#2779;
   somebody outside that team may read it. What waits for a team the bot
   receives for is read from garam at each `list_inbox` and `read_mail`
   and never kept on the PC, since the first who takes it holds it and
-  another may answer it meanwhile. It starts nothing, no automation
-  either, and is answered by garam. A team's answer to the bot comes to
-  this PC as its other mail does, with the team's address before who
-  wrote it on the first line; writing back to it goes by garam, to the
-  team.
+  another may answer it meanwhile. What waits so starts nothing, no
+  automation either, and is answered by garam. A team's answer to the
+  bot comes to this PC as its other mail does, with the team's address
+  before who wrote it on the first line, and may start an automation the
+  owner made as any other mail may. The bot is told which team it is of,
+  and writing back to it goes by garam, to the team.
 - **Decided, not built: a personal bot does a task its owner is the
   assignee of** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
   The owner's pick starts a chat of garam's fixed words and the task's

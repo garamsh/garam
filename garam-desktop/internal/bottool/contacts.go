@@ -21,8 +21,9 @@ type Contacts interface {
 	// Self answers how garam names bot.
 	Self(ctx context.Context, bot string) (string, error)
 	// TeamMail answers what was written to the teams bot receives for
-	// and nobody has answered, the oldest first.
-	TeamMail(ctx context.Context, bot string) ([]hubtool.Mail, error)
+	// and nobody has answered, the oldest first, and whether there may
+	// be more than it read.
+	TeamMail(ctx context.Context, bot string) ([]hubtool.Mail, bool, error)
 	// Write sends m to to, whom hubtool.AddresseeOf answers of it. Its
 	// ReplyTo is the id garam knows the mail by that it answers. It
 	// answers ErrUnsure where it cannot tell whether it was sent.

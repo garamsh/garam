@@ -131,7 +131,9 @@ type organization struct {
 	to      []hubtool.Addressee
 }
 
-func (*organization) TeamMail(context.Context, string) ([]hubtool.Mail, error) { return nil, nil }
+func (*organization) TeamMail(context.Context, string) ([]hubtool.Mail, bool, error) {
+	return nil, false, nil
+}
 
 func (*organization) List(context.Context, string) (hubtool.ContactList, error) {
 	return hubtool.ContactList{Own: []hubtool.Contact{{ID: "grn:acme/iam/bot/refund", Kind: hubtool.ContactBot}}}, nil

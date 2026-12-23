@@ -85,12 +85,18 @@ func (s *service) receive(ctx context.Context, r Registration, from string) erro
 	return nil
 }
 
+// closedMark follows the address of a team that was deleted, where the
+// person who answered stands otherwise.
+const closedMark = " [closed]"
+
 // written is the body the hub keeps of mail: who wrote it on the first
 // line, a team's address before the member who answered for it.
 func written(m Mail) string {
 	switch {
 	case m.Team == "":
 		return m.Person + ":\n" + m.Body
+	case m.Closed:
+		return m.Team + closedMark + ":\n" + m.Body
 	case strings.HasSuffix(m.Team, "/"+m.Person):
 		return m.Team + ":\n" + m.Body
 	}
@@ -106,6 +112,17 @@ func WriterOf(body string) (string, bool) {
 		line, _, _ = strings.Cut(line, " ")
 	}
 	return line, ok
+}
+
+// TeamOf answers the team whose answer the hub keeps as body, and
+// whether garam wrote it for one that was deleted. It is false of any
+// other mail.
+func TeamOf(body string) (team string, closed, ok bool) {
+	writer, ok := WriterOf(body)
+	if !ok || !strings.HasPrefix(writer, "grn:") {
+		return "", false, false
+	}
+	return writer, strings.HasPrefix(body, writer+closedMark+":\n"), true
 }
 
 // Remote implements Service.

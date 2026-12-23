@@ -20,9 +20,11 @@ const (
 	mailbox = "/v1/orgs/acme/registered-bots/keeper/mail"
 )
 
-// post is garam's mail as Bot sees it: what waits for the teams it receives for on two pages, and no mail of its
-// own.
+// post is garam's mail as Bot sees it: what waits for the teams it receives for on two pages, and two answers of
+// a team's as its own.
 type post struct {
+	// endless has every page name another.
+	endless bool
 	// receivedBy is whose contact receives mail to a team, nil for nobody garam names.
 	receivedBy any
 	// write, where set, answers each request that writes.
@@ -39,8 +41,14 @@ func (p *post) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var body json.RawMessage
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		p.mu.Lock()
-		p.wrote = append(p.wrote, taken{route: r.URL.Path, body: string(body)})
+		if !strings.HasSuffix(r.URL.Path, "/taking") {
+			p.wrote = append(p.wrote, taken{route: r.URL.Path, body: string(body)})
+		}
 		p.mu.Unlock()
+		if strings.HasSuffix(r.URL.Path, "/taking") {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if p.write != nil {
 			p.write(w, r)
 			return
@@ -65,7 +73,10 @@ func (p *post) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return out
 	}
-	page := object{"mail": []any{}}
+	answer := func(id, body string, byGaram bool) object {
+		return piece(id, body, object{"team": object{"id": refunds, "side": "from", "byGaram": byGaram}, "inReplyTo": "s1"})
+	}
+	page := object{"mail": []any{answer("a1", "Done", false), answer("a2", "It was deleted", true)}}
 	switch q := r.URL.Query(); {
 	case !strings.HasSuffix(r.URL.Path, "/mail"):
 		page = object{"notices": []any{}, "unread": 0}
@@ -80,6 +91,9 @@ func (p *post) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		page = object{"mail": []any{
 			piece("mine", "Mine?", object{"person": seat, "heldAt": now, "holder": object{"id": Bot, "name": "Keeper"}}),
 		}}
+	}
+	if p.endless && page["mail"] != nil {
+		page["nextPageToken"] = "more"
 	}
 	_ = json.NewEncoder(w).Encode(page)
 }
@@ -126,6 +140,12 @@ func RunTeamMail(t *testing.T, serve Serve) {
 	}
 	t.Run("in the inbox", func(t *testing.T) { runTeamInbox(t, serve) })
 	t.Run("answered", func(t *testing.T) { runTeamAnswers(t, serve) })
+	t.Run("the team's answer", func(t *testing.T) { runTeamsAnswer(t, serve) })
+	t.Run("more than is read", func(t *testing.T) {
+		text, err := serve(t, &post{endless: true}).Call(hubtool.ListInbox, `{}`)
+		require.NoError(t, err)
+		assert.Contains(t, text, `"moreTeamMail":true`)
+	})
 	for code, said := range map[string]string{
 		"mail.held":           "another has taken this mail and answers it, so nothing was sent: pass it by",
 		"mail.answered":       "this mail has its answer already, so nothing was sent",
@@ -166,8 +186,12 @@ func runTeamInbox(t *testing.T, serve Serve) {
 		require.NoError(t, json.Unmarshal([]byte(text), out))
 	}
 	states := func(arguments string) (out map[string]string, order []string) {
-		var inbox struct{ TeamMail []listed }
+		var inbox struct {
+			TeamMail     []listed
+			MoreTeamMail bool
+		}
 		call(hubtool.ListInbox, arguments, &inbox)
+		assert.False(t, inbox.MoreTeamMail)
 		out = map[string]string{}
 		for _, m := range inbox.TeamMail {
 			out[m.ID] = m.Team.State
@@ -220,4 +244,43 @@ func runTeamAnswers(t *testing.T, serve Serve) {
 			assert.JSONEq(t, `{"body":"yes"}`, took[0].body)
 		})
 	}
+}
+
+// runTeamsAnswer holds that a team's answer is among the bot's own mail and says so, and that what answers it
+// goes to the team as new mail over the one garam knows.
+func runTeamsAnswer(t *testing.T, serve Serve) {
+	g := &post{receivedBy: object{"id": refunds}}
+	call := func(tool, arguments string) (string, error) {
+		t.Helper()
+		subject := serve(t, g)
+		if subject.Carry != nil {
+			subject.Carry()
+		}
+		return subject.Call(tool, arguments)
+	}
+	text, err := call(hubtool.ListInbox, `{}`)
+	require.NoError(t, err)
+	var inbox struct{ Mail []listed }
+	require.NoError(t, json.Unmarshal([]byte(text), &inbox))
+	require.Len(t, inbox.Mail, 2)
+	for i, state := range []string{"answer", "closed"} {
+		assert.Equal(t, refunds, inbox.Mail[i].Team.ID)
+		assert.Equal(t, state, inbox.Mail[i].Team.State)
+	}
+	id := inbox.Mail[0].ID
+	text, err = call(hubtool.ReadMail, `{"id":"`+id+`"}`)
+	require.NoError(t, err)
+	var read listed
+	require.NoError(t, json.Unmarshal([]byte(text), &read))
+	assert.Equal(t, "answer", read.Team.State)
+	assert.Contains(t, read.Text, "Done")
+
+	_, err = call(hubtool.SendMail, `{"to":"`+lee+`","text":"Thanks","replyTo":"`+id+`"}`)
+	require.ErrorContains(t, err, "did not write mail")
+	_, err = call(hubtool.SendMail, `{"to":"`+refunds+`","text":"Thanks","replyTo":"`+id+`"}`)
+	require.NoError(t, err)
+	took := g.seen()
+	require.Len(t, took, 1)
+	assert.Equal(t, "/v1/orgs/acme/groups/refunds/mail", took[0].route)
+	assert.JSONEq(t, `{"body":"Thanks","inReplyTo":"a1"}`, took[0].body)
 }

@@ -126,6 +126,9 @@ export function Store({ core }: { core: StoreCore }) {
         )}
         {view.at === "order" && (
           <StoreOrder
+            // Another order starts afresh: nothing asked of one is
+            // answered about the next.
+            key={view.id}
             core={core}
             id={view.id}
             back={() => setView({ at: "window" })}

@@ -3,6 +3,7 @@ package account
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"net/http"
 	"time"
@@ -275,10 +276,11 @@ func (c *Client) StoreCover(ctx context.Context, id string) (string, error) {
 }
 
 // PlaceOrder places an order for the product in the name the draft
-// gives; the platform refuses a name the person may not order in.
+// gives; the platform refuses a name the person may not order in. Each
+// document has its own time to go up, and one that went up for an order
+// that was then not placed is attached to the next try rather than sent
+// again.
 func (c *Client) PlaceOrder(ctx context.Context, product string, draft OrderDraft) (Order, error) {
-	ctx, cancel := c.bounded(ctx)
-	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return Order{}, err
@@ -290,25 +292,49 @@ func (c *Client) PlaceOrder(ctx context.Context, product string, draft OrderDraf
 	if draft.For != "me" && draft.Subject != "" {
 		body.Subject = &draft.Subject
 	}
+	var kept []keptDocument
 	if len(draft.Files) > 0 {
 		ids := make([]string, 0, len(draft.Files))
 		for _, f := range draft.Files {
-			kept, err := c.uploadDocument(ctx, api, f)
+			one, err := c.document(ctx, api, f)
 			if err != nil {
+				c.unplaced.put(kept)
 				return Order{}, err
 			}
-			ids = append(ids, kept.ID)
+			kept = append(kept, one)
+			ids = append(ids, one.id)
 		}
 		body.Files = &ids
 	}
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	resp, err := api.PlaceOrderWithResponse(ctx, product, body)
 	if err != nil {
+		c.unplaced.put(kept)
 		return Order{}, errorx.Wrap(err, "place the order", errorx.KindUnavailable)
 	}
 	if resp.JSON201 == nil {
+		// A refusal may be of a document the platform no longer holds, so
+		// the next try uploads afresh.
+		if resp.StatusCode() >= http.StatusInternalServerError {
+			c.unplaced.put(kept)
+		}
 		return Order{}, refusal(resp.HTTPResponse, resp.Body)
 	}
 	return order(*resp.JSON201), nil
+}
+
+// document is the platform's copy of a document the person chose: the
+// one an earlier try left unplaced, or one uploaded now.
+func (c *Client) document(ctx context.Context, api *platformsdk.ClientWithResponses, f FileUpload) (keptDocument, error) {
+	key := documentKey{name: f.Name, sum: sha256.Sum256(f.Data)}
+	if id, ok := c.unplaced.take(key); ok {
+		return keptDocument{key, id}, nil
+	}
+	ctx, cancel := c.uploading(ctx)
+	defer cancel()
+	up, err := c.uploadDocument(ctx, api, f)
+	return keptDocument{key, up.ID}, err
 }
 
 // uploadDocument keeps one document the person chose for an order, to
@@ -420,6 +446,8 @@ func (c *Client) AskChanges(ctx context.Context, id, body string) error {
 
 // Withdraw withdraws one of the person's open orders.
 func (c *Client) Withdraw(ctx context.Context, id string) error {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return err

@@ -312,6 +312,30 @@ test("asks nothing about withdrawing as the order is come back to", async () => 
   forgetHeld();
 });
 
+test("asks about withdrawing only the order it was asked on", async () => {
+  show({
+    myOrders: async () => [
+      order({ state: "open" }),
+      order({ id: "o-2", title: "A bowl", state: "open" }),
+    ],
+    myOrder: async (id) =>
+      detail({
+        id,
+        title: id === "o-1" ? "Two mugs" : "A bowl",
+        state: "open",
+        deliveredAt: null,
+        result: "",
+      }),
+  });
+  fireEvent.click(await screen.findByText("Two mugs"));
+  fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
+
+  fireEvent.click(screen.getByText("A bowl"));
+
+  await screen.findByRole("heading", { name: "A bowl" });
+  expect(screen.queryByRole("group")).toBeNull();
+});
+
 test("offers nothing on a withdrawn order", async () => {
   const user = userEvent.setup();
   show({

@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
+import type { Word } from "./messages.en";
 import type { AccountsAnswer, EngineAccount, LoginSession } from "./place";
 
 // The engines the app shows accounts of, in the screen's order, by the
@@ -9,6 +10,10 @@ export const ENGINES = [
   { harness: "codex", name: "Codex" },
   { harness: "opencode", name: "opencode" },
 ];
+
+// The engines the app signs in under Settings' AI accounts; the others
+// take the engine's own command.
+export const SIGNS_IN = ["claude-code", "codex"];
 
 export const engineName = (harness: string) =>
   ENGINES.find((engine) => engine.harness === harness)?.name ?? harness;
@@ -75,6 +80,15 @@ export const needsSignIn = (account: EngineAccount) =>
   account.signIn
     ? account.signIn === "needed"
     : account.state === "expired" || account.state === "missing";
+
+// Why a sign-in failed, in the app's own words: the daemon's message is
+// for its log and names what the person cannot act on (LOGIN-3).
+export const failedSignIn = (session: LoginSession): Word =>
+  session.reason === "codeRefused"
+    ? "claude.codeRefused"
+    : session.reason === "timedOut"
+      ? "claude.timedOut"
+      : "claude.failed";
 
 export interface EngineAccounts {
   // Absent until the first answer.

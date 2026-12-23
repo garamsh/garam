@@ -134,6 +134,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "blocker.HarnessMismatch": "에이전트가 설정과 맞지 않습니다",
   "blocker.AdapterUnavailable": "에이전트를 사용할 수 없습니다",
   "blocker.AuthExhausted": "준비된 AI 계정이 없습니다",
+  "blocker.EngineOutdated":
+    "이 PC의 Claude Code가 오래되었습니다. 업데이트하면 봇이 다시 일합니다.",
   "blocker.Queued": "대기 중: 클러스터의 작업 공간 수 상한에 닿았습니다",
   "blocker.QueuedAt":
     "클러스터의 대기열에서 머신을 기다립니다: {waiting}개 중 {position}번째",

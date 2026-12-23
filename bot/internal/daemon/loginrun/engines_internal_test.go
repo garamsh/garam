@@ -1,12 +1,16 @@
 package loginrun
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/internal/daemon"
 )
@@ -47,6 +51,23 @@ func TestClaudeAnswer_KeepsABoundedPartOfWhatTheEngineWrites(t *testing.T) {
 	assert.ErrorIs(t, ask(strings.Repeat("\n", maxAnswer), ""), errUnnamed, "and nothing past the bound is kept")
 }
 
+func TestClaudeAnswer_KeepsAnOwnerThatWasNamedBeforeTheRunWasCutShort(t *testing.T) {
+	cut := errors.New("cut short")
+	ask := func(answer string) (daemon.LoginOwner, error) {
+		return claudeAnswer(func(stdout, _ io.Writer) error {
+			_, err := io.WriteString(stdout, answer)
+			return errors.Join(cut, err)
+		})
+	}
+	of, err := ask(`{"loggedIn":true,"authMethod":"claude.ai","email":"sam@example.com","orgId":"org"}`)
+	require.NoError(t, err)
+	assert.Equal(t, daemon.LoginOwner{ID: "sam@example.com\x00org", Email: "sam@example.com"}, of)
+	for _, answer := range []string{"", `{"loggedIn":true,"authMethod":"claude.ai"`, `{"loggedIn":true,"authMethod":"claude.ai"}`, `{"loggedIn":false}`} {
+		_, err := ask(answer)
+		assert.ErrorIs(t, err, cut, answer)
+	}
+}
+
 // The lines are those of Claude Code 2.1.354.
 func TestCodeAgain_IsWhatIsSaidOfTheCodeAlone(t *testing.T) {
 	for line, refused := range map[string]bool{
@@ -57,4 +78,28 @@ func TestCodeAgain_IsWhatIsSaidOfTheCodeAlone(t *testing.T) {
 	} {
 		assert.Equal(t, refused, codeAgain.MatchString(line), line)
 	}
+}
+
+// A login the engine left waits for what goes on on the account's, which is none of the engine's time.
+func TestEngineSignIn_WaitsForThePlaceApartFromTheEngine(t *testing.T) {
+	signIn := func() (run *engineSignIn, ended chan struct{}) {
+		run = &engineSignIn{left: make(chan struct{}), done: make(chan struct{})}
+		ended = make(chan struct{})
+		end := sync.OnceFunc(func() { close(ended); run.err = errors.New("ended"); close(run.done) })
+		run.cancel = end
+		return run, ended
+	}
+	run, _ := signIn()
+	close(run.left)
+	time.AfterFunc(50*time.Millisecond, func() { close(run.done) })
+	assert.NoError(t, run.wait(time.Millisecond, time.Minute), "the engine was in time")
+
+	run, ended := signIn()
+	assert.ErrorIs(t, run.wait(time.Millisecond, time.Minute), daemon.ErrSignInTimedOut)
+	<-ended
+
+	run, ended = signIn()
+	close(run.left)
+	assert.ErrorIs(t, run.wait(time.Minute, time.Millisecond), daemon.ErrSignInTimedOut)
+	<-ended
 }

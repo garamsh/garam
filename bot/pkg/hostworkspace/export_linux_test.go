@@ -108,11 +108,12 @@ func (p EnginePlace) SetRenews(renews time.Duration) {
 	p.own.renews = renews
 }
 
-// OnNamed has the stand-in run do before it answers whose a token is, the next time alone.
-func (p EnginePlace) OnNamed(do func()) {
-	p.own.mu.Lock()
-	defer p.own.mu.Unlock()
-	p.own.onNamed = do
+// LeaveLock leaves the lock Claude Code holds while it renews the account's login, dated so.
+func (p EnginePlace) LeaveLock(t *testing.T, dated time.Time) {
+	t.Helper()
+	lock := filepath.Join(p.cfg.Logins, p.harness, DefaultAccount, "login", ".oauth_refresh.lock")
+	require.NoError(t, os.Mkdir(lock, 0o700))
+	require.NoError(t, os.Chtimes(lock, dated, dated))
 }
 
 // ModelCalls is how often a model was called.

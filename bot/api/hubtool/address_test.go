@@ -26,7 +26,9 @@ func TestAddresseeOf(t *testing.T) {
 		"me":                         {m: hubtool.Message{Kind: hubtool.KindMail, To: "me"}, why: "someone else"},
 		"a seat of another's":        {m: hubtool.Message{Kind: hubtool.KindMail, To: "grn:other/iam/seat/1f"}, why: "of your organization"},
 		"a bot of another's":         {m: hubtool.Message{Kind: hubtool.KindMail, To: "grn:other/iam/bot/refund"}, why: "of your organization"},
-		"a team":                     {m: hubtool.Message{Kind: hubtool.KindMail, To: "grn:acme/iam/group/pay"}, why: "of your organization"},
+		"a team":                     {m: hubtool.Message{Kind: hubtool.KindMail, To: "grn:acme/iam/group/pay"}, want: hubtool.Addressee{Slug: "pay", Team: true}},
+		"a chat to a team":           {m: hubtool.Message{Kind: hubtool.KindChat, To: "grn:acme/iam/group/pay"}, why: "a team is mailed"},
+		"a team of another's":        {m: hubtool.Message{Kind: hubtool.KindMail, To: "grn:other/iam/group/pay"}, why: "of your organization"},
 		"a name garam does not give": {m: hubtool.Message{Kind: hubtool.KindMail, To: "refund"}, why: "of your organization"},
 	} {
 		t.Run(name, func(t *testing.T) {

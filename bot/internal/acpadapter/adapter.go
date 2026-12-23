@@ -31,6 +31,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/agenthome"
 	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/harnessproxy"
+	"github.com/garamsh/garam/bot/internal/loginrenewal"
 )
 
 // Config is what the bridge is made of.
@@ -573,11 +574,13 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 	select {
 	case <-done:
 	case <-ctx.Done():
+		until := time.Now().Add(loginrenewal.Limit)
+		loginrenewal.Wait(context.Background(), until)
 		_ = a.conn.notify("session/cancel", cancelParams{SessionID: a.id})
 		select {
 		case <-done:
 		case <-time.After(cancelGrace):
-			a.stop()
+			a.stopBy(until)
 			<-done
 		}
 		return v1alpha1.OutcomeStopped, "stopped by the caller"
@@ -760,7 +763,17 @@ func (a *agent) hasExited() bool {
 
 // stop closes the agent's input, which ends an ACP agent, and stops its process group where it has
 // not exited within cancelGrace.
-func (a *agent) stop() {
+//
+// An agent that is renewing its login ends once it has.
+func (a *agent) stop() { a.stopBy(time.Now().Add(loginrenewal.Limit)) }
+
+// stopBy is stop, which waits for a renewal until then at most.
+func (a *agent) stopBy(until time.Time) {
+	select {
+	case <-a.exited:
+	default:
+		loginrenewal.Wait(context.Background(), until)
+	}
 	_ = a.stdin.Close()
 	select {
 	case <-a.exited:

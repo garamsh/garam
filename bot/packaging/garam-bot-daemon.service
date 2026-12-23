@@ -2,8 +2,8 @@
 Description=garam-bot daemon
 Documentation=https://github.com/garamsh/garam/blob/dev/bot/docs/operations/daemon-linux.md
 
-# The signed-in person's own service (ADR 0100): it runs as them, so a Bot's engine runs on their own
-# login, and each Bot's host sandbox, not the daemon's account, keeps the rest of their home from it.
+# The signed-in person's own service (ADR 0100): it runs as them, and each Bot's host sandbox, not the
+# daemon's account, keeps their home and the logins of their own engines from the Bot (bot ADR 0109).
 # The desktop app enables and starts it with `systemctl --user enable --now`; nothing starts it for
 # every person who signs in.
 [Service]
@@ -17,6 +17,11 @@ EnvironmentFile=-%E/garam-bot/daemon.env
 ExecStart=/usr/bin/garam-bot daemon --declarations-dir=/etc/garam-bot/declarations --bindings-dir=/etc/garam-bot/bindings --developer-mode-file=/etc/garam-bot/developer-mode --state-dir=%S/garam-bot --api-socket=%t/garam-bot/api.sock $DAEMON_WORKSPACE_FLAGS $DAEMON_SANDBOX_FLAGS $DAEMON_EXTRA_FLAGS
 Restart=on-failure
 RestartSec=5
+# A stop first waits for an engine that is renewing its login, which would be lost with it: up to 40
+# seconds before the Bots are ended and as long after. The signal is the daemon's alone, which ends the
+# engines itself.
+KillMode=mixed
+TimeoutStopSec=120
 
 # $XDG_STATE_HOME/garam-bot and $XDG_RUNTIME_DIR/garam-bot, the person's alone.
 StateDirectory=garam-bot
@@ -27,7 +32,7 @@ UMask=0077
 
 # A user manager applies only the settings that need no privilege: the ones below are seccomp
 # filters and no_new_privs. ProtectSystem=, ProtectHome=, PrivateTmp= and the like would need a mount
-# namespace of their own, and ProtectHome= would hide the very login the daemon runs on.
+# namespace of their own, and ProtectHome= would hide the state folder the daemon keeps the Bots in.
 NoNewPrivileges=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 # The host sandbox makes a user, mount, PID, network, IPC, UTS and cgroup namespace for each

@@ -44,13 +44,15 @@ func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 	if s.signInWaitLocked(bot) != "" {
 		return v1alpha1.ReasonSignInNeeded
 	}
-	if s.stops[bot.Name] == stopDone || s.worksElsewhere(s.providerLocked(bot)) {
+	provider := s.providerLocked(bot)
+	if s.stops[bot.Name] == stopDone || s.worksElsewhere(provider) {
 		return ""
 	}
 	if s.waitsForEngineLocked(bot) {
 		return v1alpha1.ReasonEngineUnanswered
 	}
-	loginless := s.moves != nil && s.moves.LacksLogin(agent.Harness) && needsLogin(agent.Harness, agent.Model)
+	loginless := s.loginless && provider != "" || s.moves != nil && s.moves.LacksLogin(agent.Harness)
+	loginless = loginless && needsLogin(agent.Harness, agent.Model)
 	if s.modelKeys == "" || agent.Auth == declaration.AuthSubscription {
 		if loginless {
 			return v1alpha1.ReasonNoModelKey
@@ -67,6 +69,13 @@ func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 	}
 
 	return ""
+}
+
+// SetLoginless implements Service.
+func (s *service) SetLoginless(p *WorkspaceProvider) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loginProvider, s.loginless, s.modelKeys = p.Name, true, p.EgressGateway
 }
 
 // providerLocked is the provider of the Bot's workspace, and empty where the place holds no class of it.

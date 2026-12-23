@@ -199,7 +199,12 @@ func (p RegisteredBots) Mail(ctx context.Context, org, slug string) ([]registere
 		if err != nil {
 			return nil, err
 		}
-		all = append(all, registeredbot.Mail{ID: m.Id, Person: person, Body: m.Body, At: m.CreatedAt, Standing: string(m.Standing)})
+		mail := registeredbot.Mail{ID: m.Id, Person: person, Body: m.Body, At: m.CreatedAt, Standing: string(m.Standing)}
+		if m.Team != nil {
+			mail.Team = m.Team.Id
+			mail.Closed = m.Team.ByGaram != nil && *m.Team.ByGaram
+		}
+		all = append(all, mail)
 	}
 	return all, nil
 }

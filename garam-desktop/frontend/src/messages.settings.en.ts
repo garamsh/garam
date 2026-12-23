@@ -42,7 +42,6 @@ export const settingsEn = {
   "secrets.changeOptions": "Change models and limits",
   "secrets.editOptions": "Edit models and limits",
   "secrets.optionsFailed": "Couldn’t change the models and limits: {reason}",
-  "secrets.limitsNote": "Limits apply to isolated bots only.",
   "secrets.usage": "{bot}’s model usage",
   "secrets.usageLine":
     "{requests} requests, {input} tokens in, {output} tokens out, {refused} refused, since {since}",
@@ -231,7 +230,7 @@ export const settingsEn = {
   "claude.daemonOlder":
     "The garam bot service on this PC is too old to sign bots in to Claude. Update it, then come back.",
   "claude.none":
-    "The garam bot service on this PC can’t sign in from here. Run `claude auth login` in a terminal, then restart the service.",
+    "The garam bot service on this PC can’t sign in as it is. Update it, then sign in under AI accounts in Settings.",
   "claude.forbidden":
     "Only the PC account that runs the garam bot service can sign its bots in to Claude.",
   "claude.busy": "Another sign-in is running. Finish or cancel it first.",
@@ -259,6 +258,9 @@ export const settingsEn = {
   "claude.sessionStarting": "Starting the sign-in…",
   "claude.verifying": "Checking the code with Claude…",
   "claude.failed": "The sign-in failed. Start again.",
+  "claude.codeRefused":
+    "Claude didn’t take that code. Sign in again and paste the new one.",
+  "claude.timedOut": "The sign-in didn’t finish in time. Sign in again.",
   "claude.cancelled": "The sign-in was cancelled.",
   "claude.expiredSession":
     "The sign-in expired: no code came within 10 minutes.",
@@ -313,6 +315,8 @@ export const settingsEn = {
     "Changing the engine waits for this task to end, then restarts the bot.",
   "engine.askRestarts": "Changing the engine restarts the bot.",
   "engine.signInFirst": "Sign in to {engine} first, from a bot’s screen.",
+  "engine.signInSettings":
+    "Sign in to {engine} first, under AI accounts in Settings.",
   "engine.signInWith": "Sign in first with",
   "engine.onThisPc": " on this PC.",
   "workspace.hostSandbox": "OS sandbox",

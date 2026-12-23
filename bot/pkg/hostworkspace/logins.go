@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/loginrenewal"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -79,6 +80,9 @@ type EngineCommand struct {
 	// *os.File, which the command holds itself.
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
+	// Left is called by SignIn alone, once the engine ended and left a login, which then waits for what
+	// goes on on the account's: a command that may be renewing it, and its workspaces' end.
+	Left func()
 	// Place is called by SignIn alone, once the new login may have the account's place: it calls put,
 	// which gives it the place, or answers why it may not have it. Nil calls put.
 	Place func(put func() error) error
@@ -139,11 +143,11 @@ func (p *Provider) accountFolder(harness, account string) (string, error) {
 }
 
 // namedLogin is the host folder of the login the spec's LabelAccount label names, empty where it
-// names none (bot ADR 0109). For an engine with no account folders it is the person's own folder,
+// names none or the place keeps none (bot ADR 0109). For an engine with no account folders it is the person's own folder,
 // which DefaultAccount names.
 func (p *Provider) namedLogin(spec v1alpha1.Spec) (string, error) {
 	account := spec.Labels[LabelAccount]
-	if account == "" {
+	if account == "" || p.cfg.Logins == "" {
 		return "", nil
 	}
 	if profileOf(spec).Account != nil {
@@ -224,6 +228,11 @@ func (p *Provider) readyRequest(spec v1alpha1.Spec, l layout) (guest.PrepareRequ
 	return req, binds, nil
 }
 
+// renewing is what the egress proxy of an engine on the login folder login is told of its renewals.
+func (p *Provider) renewing(a AccountLogin, name v1alpha1.Name, login string) renewing {
+	return renewing{in: &p.renewals, host: a.RenewsAt, workspace: name, file: filepath.Join(login, a.Folder, a.File)}
+}
+
 // folder is the account's login folder as the guest helper readies it at path.
 func (a AccountLogin) folder(path string) *guest.LoginFolder {
 	return &guest.LoginFolder{Path: path, Folder: a.Folder, File: filepath.Join(a.Folder, a.File), Keep: a.Kept, LockFiles: a.LockFiles, Locks: a.Locks}
@@ -263,6 +272,9 @@ func (p *Provider) ownMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error
 	if login != "" {
 		s.login = login
 		s.env = append(s.env, profile.Account.environment())
+		if l.egress != "" {
+			s.env = append(s.env, map[string]string{loginrenewal.Variable: loginrenewal.URL})
+		}
 	}
 
 	return nil

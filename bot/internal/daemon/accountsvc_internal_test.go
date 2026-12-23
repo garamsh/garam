@@ -37,16 +37,14 @@ func (r *switchRecorder) seen() []string {
 	return append([]string(nil), r.moved...)
 }
 
-// accountPlace is a place whose Claude accounts are the PC's folder, the default, and one more,
+// accountPlace is a place whose Claude accounts are the default and one more,
 // "second", with a Bot "mira" on claude-code and its running host.
 func accountPlace(t *testing.T) (*service, *accounts.Store, *switchRecorder, *time.Time, string) {
 	t.Helper()
 	dir := t.TempDir()
 	now := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	login := filepath.Join(dir, "login")
-	require.NoError(t, os.MkdirAll(login, 0o700))
-	store := accounts.Open(clock).WithClaude(login, filepath.Join(dir, "claude"))
+	store := accounts.Open(clock).WithLogins(filepath.Join(dir, "accounts"), filepath.Join(dir, "logins"))
 	second, err := store.Create("Second")
 	require.NoError(t, err)
 
@@ -334,15 +332,12 @@ func TestAccountFailed_AHostAskingAboutAFailureThatIsNoAccountsIsToldNotToRun(t 
 	assert.Empty(t, recorder.seen())
 }
 
-// claudePlace is a place that keeps Claude accounts: the PC's own folder as the default and one more
-// folder, with a Bot "kai" on claude-code and its running host.
+// claudePlace is a place that keeps Claude accounts, the default and one more, with a Bot "kai" on claude-code and its running host.
 func claudePlace(t *testing.T) (*service, *accounts.Store, *switchRecorder, string) {
 	t.Helper()
 	dir := t.TempDir()
 	now := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
-	login := filepath.Join(dir, "login")
-	require.NoError(t, os.MkdirAll(login, 0o700))
-	store := accounts.Open(func() time.Time { return now }).WithClaude(login, filepath.Join(dir, "claude"))
+	store := accounts.Open(func() time.Time { return now }).WithLogins(filepath.Join(dir, "accounts"), filepath.Join(dir, "logins"))
 	second, err := store.Create("Second")
 	require.NoError(t, err)
 

@@ -5,6 +5,7 @@ package hostworkspace
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -48,6 +49,9 @@ func (p *Provider) DropSignIns(context.Context, string, func(account string) boo
 func (p *Provider) SignIn(context.Context, EngineCommand, ...*Provider) (int, error) {
 	return 0, supported()
 }
+
+// changeTime is no time: no engine runs here.
+func changeTime(fs.FileInfo) time.Time { return time.Time{} }
 
 // StopAccount refuses: the host sandbox runs on Linux alone.
 func (p *Provider) StopAccount(context.Context, string, string, time.Duration) error {

@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
@@ -130,7 +131,7 @@ func (s *Service) called(ctx context.Context, bot toolproxy.Bot, grn string) {
 }
 
 // wrote keeps who wrote each mail of listed, which bot was shown.
-func (s *Service) wrote(bot string, listed []mail) {
+func (s *Service) wrote(bot string, listed []hubtool.Mail) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	kept := s.shown[bot]
@@ -141,7 +142,7 @@ func (s *Service) wrote(bot string, listed []mail) {
 		if _, ok := kept.of[one.ID]; !ok {
 			kept.ids = append(kept.ids, one.ID)
 		}
-		kept.of[one.ID] = one.Person
+		kept.of[one.ID] = one.Writer()
 	}
 	for len(kept.ids) > maxWriters {
 		delete(kept.of, kept.ids[0])

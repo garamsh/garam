@@ -160,7 +160,10 @@ test("tells how the chosen engine signs in", async () => {
 
   await pick("codex");
 
-  expect(dialog().textContent).toContain("codex login");
+  expect(dialog().textContent).toContain(
+    "Sign in to Codex first, under AI accounts in Settings.",
+  );
+  expect(dialog().textContent).not.toContain("codex login");
 });
 
 test("tells to sign in to Claude Code where the place has no login", async () => {

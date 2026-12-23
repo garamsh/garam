@@ -488,19 +488,20 @@ test("adds another Claude account to this PC's login where the place keeps accou
   expect(startLogin).not.toHaveBeenCalled();
 });
 
-test("tells where a command engine's login comes from and how the daemon gets it", async () => {
+test("leads a Codex bot's owner to the AI accounts of Settings", async () => {
   const { core } = pc({ engines: async () => held("codex") });
   render(<App core={core} />);
   await card();
 
   expect(
-    await screen.findByText(
-      /This bot uses this PC’s own Codex login, as you use it yourself\. If you have not signed in yet, run “codex login” on this PC\./,
-    ),
+    await screen.findByText(/This bot works on this PC’s Codex account\./),
   ).toBeDefined();
   expect(
     screen.queryByRole("radio", { name: /Use this PC’s login/ }),
   ).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Open AI accounts" }));
+  await heading("AI accounts");
 });
 
 test("waits for a Claude sign-in where this PC has none", async () => {

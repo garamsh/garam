@@ -143,7 +143,7 @@ func (r *workspaceRun) Code(code string) error {
 		}
 		if time.Now().After(deadline) {
 			r.End()
-			return fmt.Errorf("%w: Claude Code did not report the workspace signed in after the code", ErrSignInTimedOut)
+			return fmt.Errorf("%w: Claude Code did not report the workspace signed in after the code; start a new sign-in", ErrSignInTimedOut)
 		}
 		select {
 		case <-ctx.Done():

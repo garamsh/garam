@@ -47,10 +47,6 @@ type Options struct {
 	// where its class's provider is among them and names an image, empty for the host's own tools,
 	// for its harness. Empty, the daemon links none and no Bot has a workspace.
 	WorkspaceProviders map[string]map[string]string
-	// ClaudeSigner runs Claude Code's own `claude auth login` in a Claude account's folder, which is
-	// how a session of the claude-code harness signs an account in (bot ADR 0077). Nil, a session of
-	// Claude answers an error: the place runs no Claude sign-in.
-	ClaudeSigner ClaudeSigner
 	// LoginOwners are the uids the place names as its login's (T-5). Empty, no peer reaches a login.
 	LoginOwners []int
 	// Accounts holds the accounts of the engines whose login the place keeps, in the engines' login

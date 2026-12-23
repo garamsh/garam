@@ -1,9 +1,12 @@
 package hostworkspace
 
 import (
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -469,8 +472,31 @@ func TestCopyRecords_TakesOnlyTheRecordsThatWereFoundAndWaitsForAStart(t *testin
 	require.NoError(t, <-done)
 }
 
-// TestSetAside_WaitsForTheWorkspacesOfBeforeOnTheFolder runs one as a place without login folders does,
-// by another provider, as a daemon that was not stopped well leaves one.
+// aWorkspaceOfBefore runs a process that sees the folder where an earlier daemon's workspace of Claude
+// Code saw its account's, and answers what ends it.
+func aWorkspaceOfBefore(t *testing.T, folder string) (end func()) {
+	t.Helper()
+	cmd := exec.Command("bwrap", "--unshare-user", "--unshare-pid", "--die-with-parent", "--ro-bind", "/usr", "/usr",
+		"--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
+		"--proc", "/proc", "--dev", "/dev", "--bind", folder, filepath.Join(homePath, Profiles[ClaudeHarness].Login),
+		"sh", "-c", "echo runs; exec sleep 600")
+	out, err := cmd.StdoutPipe()
+	require.NoError(t, err)
+	require.NoError(t, cmd.Start())
+	end = sync.OnceFunc(func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+	})
+	t.Cleanup(end)
+	said := make([]byte, 5)
+	_, err = io.ReadFull(out, said)
+	require.NoError(t, err)
+
+	return end
+}
+
+// TestSetAside_WaitsForTheWorkspacesOfBeforeOnTheFolder has one running, as a daemon that was not stopped
+// well leaves one.
 func TestSetAside_WaitsForTheWorkspacesOfBeforeOnTheFolder(t *testing.T) {
 	requireSandbox(t)
 	o := anOwner(t)
@@ -478,10 +504,7 @@ func TestSetAside_WaitsForTheWorkspacesOfBeforeOnTheFolder(t *testing.T) {
 	state := filepath.Dir(p.cfg.StateDir)
 	folder, aside := filepath.Join(state, "claude accounts", "0a1b"), filepath.Join(state, "set-aside", "0a1b")
 	aClaudeFolder(t, o, folder)
-	old := testConfig(t)
-	old.ClaudeAccounts = filepath.Dir(folder)
-	earlier := newTestProvider(t, old)
-	running(t, earlier, "w", engineSpec(ClaudeHarness, "0a1b"))
+	end := aWorkspaceOfBefore(t, folder)
 	before := filesOf(t, folder)
 
 	require.ErrorIs(t, p.SetAside(t.Context(), "0a1b", folder, aside), ErrShown)
@@ -504,9 +527,8 @@ func TestSetAside_WaitsForTheWorkspacesOfBeforeOnTheFolder(t *testing.T) {
 	require.ErrorIs(t, p.SetAside(t.Context(), "0a1b", folder, aside), ErrShown)
 	require.NoError(t, os.Rename(moving, folder))
 
-	_, err := earlier.Stop(t.Context(), "w", time.Second)
-	require.NoError(t, err)
-	waitPhase(t, earlier, "w", v1alpha1.PhaseStopped)
+	end()
+	require.Eventually(t, func() bool { return Shown(ClaudeHarness, folder) == nil }, 10*time.Second, 10*time.Millisecond)
 	require.NoError(t, p.SetAside(t.Context(), "0a1b", folder, aside))
 	assert.Equal(t, "one", filesOf(t, aside)["projects/-workspace-tasks-1/s.jsonl"])
 }

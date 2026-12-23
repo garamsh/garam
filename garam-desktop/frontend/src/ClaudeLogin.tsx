@@ -22,6 +22,7 @@ import {
   type LoginAnswer,
   type LoginSession,
 } from "./place";
+import { failedSignIn } from "./accounts";
 
 // How often a sign-in the daemon is still working on is read again.
 const FOLLOW_EVERY = 2_000;
@@ -364,7 +365,6 @@ function Status({ login }: { login: Login }) {
   return (
     <p role="status" className="text-sm">
       {sessionWords(t, session ?? undefined) ?? loginWords(t, login)}
-      {session?.message ? ` ${session.message}` : ""}
     </p>
   );
 }
@@ -379,7 +379,7 @@ function sessionWords(
     case "verifying":
       return t("claude.verifying");
     case "failed":
-      return t("claude.failed");
+      return t(failedSignIn(session));
     case "cancelled":
       return t("claude.cancelled");
     case "expired":

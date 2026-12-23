@@ -326,6 +326,32 @@ func (r *MessageRecords) stageFile(data []byte) (string, error) {
 	return staged.Name(), nil
 }
 
+// RanAfter reports whether the task of a message that began after at has run to its end. An adapter
+// starts a task's run only once every run before it has returned, so no run stopped before at is left.
+func (r *MessageRecords) RanAfter(at time.Time) (bool, error) {
+	files, err := os.ReadDir(r.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read the messages: %w", err)
+	}
+	for _, file := range files {
+		id, ok := strings.CutSuffix(file.Name(), ".json")
+		if !ok || strings.HasPrefix(id, ".") {
+			continue
+		}
+		// A record that cannot be read says nothing of its run.
+		record, err := r.Get(id)
+		if err == nil && record.StartedAt != nil && record.StartedAt.After(at) &&
+			(record.Outcome == agent.OutcomeCompleted || record.Outcome == agent.OutcomeFailed) {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
 // Runs are the identifiers the adapter may have been given a task of a held message under: each
 // message's own, and those of its runs again at another account.
 func (r *MessageRecords) Runs() ([]string, error) {

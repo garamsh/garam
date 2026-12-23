@@ -113,6 +113,11 @@ func TestTheDaemonsHostChildReadsItsAssignment(t *testing.T) {
 	require.Equal(t, http.StatusOK, status)
 	assert.Empty(t, env, "a message given no variables")
 	assert.NotContains(t, f.logs.String(), "granted-value", "the call's log holds no value")
+	_, _, err = svc.EndForgottenMessage("reviewer", "task-1")
+	require.NoError(t, err)
+	status, _, env = environment("task-1")
+	assert.Equal(t, http.StatusConflict, status, "a forgotten message is given to no adapter (ENV-4)")
+	assert.Empty(t, env)
 
 	status, _ = read(credential("garam-workspace"))
 	assert.Equal(t, http.StatusUnauthorized, status, "a credential for another interface")

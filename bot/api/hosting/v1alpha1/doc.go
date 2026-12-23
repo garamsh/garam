@@ -18,7 +18,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.7.0"
+const SpecRelease = "0.8.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
@@ -116,6 +116,8 @@ const (
 	CodeUnknownBot Code = "unknown_bot"
 	// CodeNoHome is a message's files for a bot that has no workspace to put them in (FILES-3).
 	CodeNoHome Code = "no_home"
+	// CodeMessageDone is the environment of a message whose task ended (ENV-4).
+	CodeMessageDone Code = "message_done"
 	// CodeNotFound is a call the protocol does not name.
 	CodeNotFound Code = "not_found"
 	// CodeTemporarilyUnavailable is a 429 past a limit, or a 503 the server cannot answer now.
@@ -125,7 +127,7 @@ const (
 // Codes is every code of Code, for a reader that checks an answer names one of them.
 var Codes = []Code{
 	CodeInvalid, CodeInvalidCredential, CodeInvalidDPoPProof, CodeInvalidKey, CodeUnknownHost,
-	CodeUnknownBot, CodeNoHome, CodeNotFound, CodeTemporarilyUnavailable,
+	CodeUnknownBot, CodeNoHome, CodeMessageDone, CodeNotFound, CodeTemporarilyUnavailable,
 }
 
 // ErrorBody is every refusal's body (T-3).

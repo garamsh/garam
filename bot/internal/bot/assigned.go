@@ -256,6 +256,9 @@ func (m messageEnvironments) Environment(ctx context.Context, message string) (m
 	if errors.As(err, &refused) && refused.status == http.StatusNotFound {
 		return nil, nil
 	}
+	if errors.As(err, &refused) && refused.code == hosting.CodeMessageDone {
+		return nil, ErrMessageDone
+	}
 	if err != nil {
 		return nil, err
 	}

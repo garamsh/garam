@@ -456,7 +456,7 @@ func (h *handler) deleteMessage(w http.ResponseWriter, r *http.Request) {
 // (MSG-13). The message is ended first, so that no task of it begins while its records go.
 func (h *handler) forgetMessage(w http.ResponseWriter, r *http.Request) {
 	name, id := r.PathValue("name"), r.PathValue("id")
-	runs, err := h.svc.EndForgottenMessage(name, id)
+	runs, mayRun, err := h.svc.EndForgottenMessage(name, id)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -467,7 +467,7 @@ func (h *handler) forgetMessage(w http.ResponseWriter, r *http.Request) {
 			h.fail(w, r, fmt.Errorf("%w: this place removes no task's records", ErrNotKept))
 			return
 		}
-		if kept, err = h.records.Forget(r.Context(), name, runs); err != nil {
+		if kept, err = h.records.Forget(r.Context(), name, runs, mayRun); err != nil {
 			h.fail(w, r, err)
 			return
 		}

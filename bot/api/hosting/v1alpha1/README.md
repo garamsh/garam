@@ -71,6 +71,7 @@ The normative specification of garam-bot's interface 9, hosting, at version `v1a
 | 403 | `unknown_bot` | A report, a task or a message's environment names a bot the place did not assign to the instance (REP-1, TASK-1, ENV-1, FILES-1) |
 | 404 | `not_found` | No such call |
 | 409 | `no_home` | The message has files and the bot has no workspace to put them in (FILES-3) |
+| 409 | `message_done` | The message whose environment is asked has ended (ENV-4) |
 | 429 | `temporarily_unavailable` | The instance's limit is reached: try again after `Retry-After` (LIMIT-1) |
 | 503 | `temporarily_unavailable` | The server cannot answer now: try again after `Retry-After` where it is given |
 
@@ -182,6 +183,8 @@ The Bot's owner may give a Bot a value its own code reads, such as an API key, a
 - **ENV-2.** The place MUST hold a message's variables in memory alone, from the message's being given until its task is done, the message is taken or the Bot is deleted, and answer them for that Bot's message alone. Neither side may write a value of them to a file, a log, a metric, an event, a status, a task report or a refusal: each MUST NOT. A place that restarts holds none, and answers `{}` for every message given before.
 - **ENV-3.** Before it gives the agent adapter a task of a message whose identifier it knows, the client MUST make this call, and MUST give the task exactly the variables answered as interface 2's `environment` (its ENV-1), each time it gives the task. It MUST give no task of the message while the call is answered 401, 429, 503 or another 5xx, or not answered, and MUST repeat it as AUTH-2 and REN-1 time it. A server of an earlier release answers 404, which the client reads as `{}`. It MUST hold the answer in memory only until the task is given, and MUST NOT give the variables to another task. An adapter whose release takes no `environment` is given no task of a message whose environment is not empty: the client ends the message rejected rather than run it without the variables.
 
+- **ENV-4.** Since 0.8.0, the place MUST answer 409 `message_done` for a message whose task has ended at the place, one its client forgot among them (interface 12's MSG-13), and the client MUST give the adapter no task of it and end it. The answer comes before any other refusal that would have the client ask again.
+
 ## A message's files
 
 A client of interface 12 may give a message files, each whole, that the Bot's task reads (interface 12's MSG-10, garam-bot ADR 0075). The place keeps them; the host's call has the place put them in the Bot's workspace, where its harness reads them.
@@ -238,6 +241,8 @@ A client of interface 12 may give a message files, each whole, that the Bot's ta
   - **A client of 0.6.0 at a server of 0.5.0** is answered 404 for an item and does not repeat it (ITEM-3): the Bot's activity holds no items, which is what that server keeps. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **Release 0.7.0** adds what a task's harness says of its account's usage limits (USAGE-1 to USAGE-3), a call (garam-bot ADR 0112).
   - **A client of 0.7.0 at a server of 0.6.0** is answered 404 for it and does not repeat it (USAGE-2). The daemon serves this interface and runs its client in one binary, so the two move together.
+- **Release 0.8.0** adds the code `message_done` (ENV-4), so that a message removed while its client holds it never runs (garam-bot ADR 0113).
+  - **A client of 0.7.0 at a server of 0.8.0** takes the refusal as a failure and asks again, so it gives the adapter no task of the message. The daemon serves this interface and runs its client in one binary, so the two move together.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the daemon and the cluster connector.
 

@@ -542,6 +542,10 @@ func TestMessageEnvironments_ReadsTheMessagesEnvironmentAndNoneFromAServerBefore
 	require.NoError(t, err, "a server before 0.4.0 answers 404, which is no environment (ENV-3)")
 	assert.Empty(t, env)
 
+	answer(http.StatusConflict, `{"error":"message_done"}`)
+	_, err = source.Environment(t.Context(), "task-1")
+	assert.ErrorIs(t, err, ErrMessageDone, "a message the place ended is given to no adapter (ENV-4)")
+
 	answer(http.StatusServiceUnavailable, `{"error":"internal"}`)
 	_, err = source.Environment(t.Context(), "task-1")
 	assert.Error(t, err, "a 5xx gives no task (ENV-3)")

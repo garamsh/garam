@@ -36,6 +36,7 @@ export type Word =
   | "empty"
   | "fromTemplate"
   | "templateFailed"
+  | `template.${"replace" | "replaceYes" | "keep"}`
   | "templateUnsaved"
   | `template.${"meeting" | "todo" | "project" | "weekly" | "decisions"}`
   | `template.meeting.${"who" | "agenda" | "todos"}`

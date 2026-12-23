@@ -54,7 +54,7 @@ function Name({
   const inside = (
     <>
       {row.avatar}
-      <span title={row.name} className="max-w-28 truncate sm:max-w-72">
+      <span title={row.name} className="max-w-20 truncate sm:max-w-72">
         {row.name}
       </span>
       {row.mark}
@@ -168,7 +168,7 @@ export function BotsTable({
               </th>
             )}
             {columns.map((column) => (
-              <th key={column} className="px-3 font-medium">
+              <th key={column} className="px-2 font-medium sm:px-3">
                 {t(column)}
               </th>
             ))}
@@ -193,7 +193,7 @@ export function BotsTable({
                 className={`h-13 border-b ${row.id === chosen ? "bg-muted/50" : ""}`}
               >
                 {selection && (
-                  <td className="px-3">
+                  <td className="px-2 sm:px-3">
                     {row.pickable && (
                       <input
                         type="checkbox"
@@ -205,7 +205,7 @@ export function BotsTable({
                     )}
                   </td>
                 )}
-                <td className="px-3">
+                <td className="px-2 sm:px-3">
                   <Name row={row} chosen={chosen} choose={choose} />
                   {row.note && (
                     <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 align-middle text-xs font-medium text-muted-foreground">
@@ -213,17 +213,19 @@ export function BotsTable({
                     </span>
                   )}
                 </td>
-                <td className="px-3">
+                <td className="px-2 sm:px-3">
                   <span className="flex items-center gap-1.5 whitespace-nowrap">
                     {row.dot}
                     {row.word}
                   </span>
                 </td>
                 {withAI && (
-                  <td className="px-3 text-muted-foreground">{row.ai}</td>
+                  <td className="px-2 text-muted-foreground sm:px-3">
+                    {row.ai}
+                  </td>
                 )}
-                <td className="px-3">
-                  <div className="flex max-w-28 sm:max-w-56">{row.place}</div>
+                <td className="px-2 sm:px-3">
+                  <div className="flex max-w-20 sm:max-w-56">{row.place}</div>
                 </td>
               </tr>
             ))}

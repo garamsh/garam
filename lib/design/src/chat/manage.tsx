@@ -98,8 +98,9 @@ export function ManagedChatRow({
   };
   if (selection) {
     const Mark = selection.picked ? CheckSquareIcon : SquareIcon;
+    // The tint is the item's, under the row, so the words stay legible.
     return (
-      <li className="relative">
+      <li className="relative rounded-md hover:bg-sidebar-accent/60 has-[[aria-checked=true]]:bg-sidebar-accent">
         <div inert>{children}</div>
         <button
           type="button"
@@ -107,7 +108,7 @@ export function ManagedChatRow({
           aria-checked={selection.picked}
           aria-label={name}
           onClick={selection.toggle}
-          className="absolute inset-0 flex items-center rounded-md pl-1 outline-none hover:bg-sidebar-accent/40 focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-checked:bg-sidebar-accent/60"
+          className="absolute inset-0 flex items-center rounded-md pl-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <Mark aria-hidden className="size-3.5 text-muted-foreground" />
         </button>

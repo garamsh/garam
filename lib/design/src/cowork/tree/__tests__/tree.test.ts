@@ -10,6 +10,7 @@ import {
   grantsOf,
   isWithin,
   moveChangesAccess,
+  narrowedAbove,
   type Pages,
   placement,
   roleOf,
@@ -202,5 +203,45 @@ describe("who may reach a page", () => {
       moveChangesAccess(moving, "c", "b", rules, ["me", "minji", "loa"]),
     ).toBe(true);
     expect(moveChangesAccess(moving, "c", null, rules, ["minji"])).toBe(false);
+  });
+});
+
+describe("a page under a narrowed one", () => {
+  const base = { title: "", order: 0 };
+  const rules = {
+    owner: "me",
+    orgDefault: "edit" as const,
+    teams: [],
+  };
+  const under = {
+    top: {
+      ...base,
+      id: "top",
+      parent: null,
+      restricted: true,
+      share: [{ who: "minji", role: "edit" }],
+    },
+    mid: { ...base, id: "mid", parent: "top" },
+    own: {
+      ...base,
+      id: "own",
+      parent: "mid",
+      share: [{ who: "loa", role: "edit" }],
+    },
+  } as unknown as Parameters<typeof narrowedAbove>[0];
+
+  it("is narrowed though it holds grants of its own", () => {
+    expect(narrowedAbove(under, under.own)).toBe("top");
+    expect(roleOf(under, under.own, "sena", rules)).toBeNull();
+    expect(roleOf(under, under.own, "loa", rules)).toBe("edit");
+  });
+
+  it("is reached by more once moved out from under it", () => {
+    expect(moveChangesAccess(under, "own", null, rules, ["sena"])).toBe(true);
+    // Told by the app, where the pages above were not read.
+    const told = {
+      own: { ...under.own, parent: "gone", restrictedBy: "top" },
+    };
+    expect(moveChangesAccess(told, "own", null, rules, ["sena"])).toBe(true);
   });
 });

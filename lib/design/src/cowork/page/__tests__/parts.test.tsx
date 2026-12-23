@@ -397,9 +397,11 @@ describe("a page read through the port", () => {
         result.current.share([{ who: "loa", role: "edit" }]),
       ).rejects.toThrow("refused");
     });
-    expect(port.setShares).toHaveBeenCalledWith("p", [
-      { who: "loa", role: "edit" },
-    ]);
+    expect(port.setShares).toHaveBeenCalledWith(
+      "p",
+      [{ who: "loa", role: "edit" }],
+      undefined,
+    );
     expect(result.current.shares).toEqual([{ who: "minji", role: "view" }]);
   });
 
@@ -432,6 +434,6 @@ describe("a page read through the port", () => {
       await result.current.share([]);
     });
     expect(result.current.shares).toEqual([]);
-    expect(port.setShares).toHaveBeenCalledWith("p", []);
+    expect(port.setShares).toHaveBeenCalledWith("p", [], undefined);
   });
 });

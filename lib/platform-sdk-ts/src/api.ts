@@ -9107,9 +9107,15 @@ export interface components {
             shares: components["schemas"]["CoworkShare"][];
             /** @description Whether only those listed reach the page and the pages under it. */
             listedOnly: boolean;
+            /** @description The ID of the nearest page above this one that only those listed reach, which narrows this page too. Absent where none does. */
+            listedAbove?: string;
             publication?: components["schemas"]["CoworkPublication"];
             /** @description Who it may be shared with. */
             recipients: components["schemas"]["CoworkRecipient"][];
+            /** @description The GRNs of the people who manage the page now, by their role in the organization or by a share, as many as the server asked about. Their names are those `shares` and `recipients` give. Answered only where the request asks for it. */
+            managers?: string[];
+            /** @description True where more might manage the page than the server asked about, so `managers` is not all of them. Absent otherwise. */
+            managersPartial?: boolean;
         };
         /** @description One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, and `look` that bot's as it was when it was picked, both absent on any other. */
         CoworkComment: {
@@ -9437,6 +9443,8 @@ export interface components {
             properties: components["schemas"]["CoworkPropertyValues"];
             sheet: components["schemas"]["CoworkSheet"];
             access: components["schemas"]["CoworkPageAccess"];
+            /** @description Whether the page itself is shared with anyone but the caller, a person, a bot or a team. Absent where it is not. */
+            shared?: boolean;
             commentsState?: components["schemas"]["CoworkCommentsState"];
             /**
              * Format: date-time
@@ -17837,7 +17845,10 @@ export interface operations {
     };
     getCoworkSharing: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Whether to answer `managers` too. The server asks who manages one person at a time, so a caller asks for it only to show it. */
+                managers?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */

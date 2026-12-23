@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/llmfake"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
 	"github.com/garamsh/garam/bot/internal/acpadapter"
+	"github.com/garamsh/garam/bot/internal/loginrenewal"
 )
 
 // gatewayConf names the file the fake profile writes the gateway's address in, as codex's and
@@ -555,6 +557,44 @@ func TestAdapter_DeleteStopsTheAgentAndRemovesTheSessionsFiles(t *testing.T) {
 	entries, err = os.ReadDir(r.state)
 	require.NoError(t, err)
 	assert.Empty(t, entries)
+}
+
+// TestAdapter_AStoppedTaskEndsOnceItsAgentRenewsNoLogin stands in for the workspace's egress proxy, which
+// sees that the agent renews its login (bot ADR 0109 decision 22).
+func TestAdapter_AStoppedTaskEndsOnceItsAgentRenewsNoLogin(t *testing.T) {
+	var renews atomic.Bool
+	var asked atomic.Int32
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		if renews.Load() {
+			w.WriteHeader(loginrenewal.Renewing)
+			return
+		}
+		w.WriteHeader(loginrenewal.Settled)
+	}))
+	defer proxy.Close()
+	t.Setenv(loginrenewal.Variable, proxy.URL)
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+	status, body := r.do(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{ID: "held", Input: []v1alpha1.Input{{Text: askHold}}})
+	require.Equal(t, http.StatusAccepted, status, string(body))
+	renews.Store(true)
+
+	status, _ = r.do(http.MethodPost, "sessions/s/tasks/held/stop", nil)
+
+	require.Equal(t, http.StatusAccepted, status)
+	require.Eventually(t, func() bool { return asked.Load() > 3 }, 10*time.Second, time.Millisecond, "the adapter waits")
+	// The next task begins once the agent is done with the stopped one.
+	status, body = r.do(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{ID: "next", Input: []v1alpha1.Input{{Text: "hello"}}})
+	require.Equal(t, http.StatusAccepted, status, string(body))
+	began := func() bool {
+		_, body := r.do(http.MethodGet, "sessions/s/events?wait=0&after=1", nil)
+		return bytes.Contains(body, []byte(`"task":"next"`))
+	}
+	require.Never(t, began, 300*time.Millisecond, 10*time.Millisecond)
+	renews.Store(false)
+	events := r.waitDone("s", "next")
+	assert.Equal(t, v1alpha1.OutcomeCompleted, events[len(events)-1].Outcome)
 }
 
 func TestVersion_IsTheVersionTheAgentAnswersInitializeWith(t *testing.T) {

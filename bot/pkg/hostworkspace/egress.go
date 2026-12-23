@@ -21,6 +21,7 @@ import (
 	"github.com/garamsh/garam/bot/api/publicaddr"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/hostnet"
+	"github.com/garamsh/garam/bot/internal/loginrenewal"
 )
 
 // errRefused is a destination the workspace's rules do not allow.
@@ -203,6 +204,8 @@ func (e *egressProxy) close() {
 
 func (e *egressProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
+	case r.URL.IsAbs() && r.URL.Host == loginrenewal.Host && e.rules.renewing.host != "":
+		w.WriteHeader(e.rules.renewing.answer())
 	case r.Method == http.MethodConnect:
 		e.connect(w, r)
 	case r.URL.IsAbs() && r.URL.Scheme == "http" && e.llm != nil && isLLMHost(r.URL.Host):

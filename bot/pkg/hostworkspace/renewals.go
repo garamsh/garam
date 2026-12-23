@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/loginrenewal"
 )
 
 const (
@@ -18,7 +19,8 @@ const (
 	renewalWrites = 2 * time.Second
 	// renewalSettles is how long a login file has to stay as it is to be written whole.
 	renewalSettles = 500 * time.Millisecond
-	// renewalWait bounds how long a workspace's stop waits for its engine's renewal.
+	// renewalWait bounds how long the end of a workspace waits for its engine's renewal, from when it was
+	// first asked for: a Bot that keeps connecting there holds its end no longer.
 	renewalWait = 40 * time.Second
 	renewalPoll = 50 * time.Millisecond
 )
@@ -47,6 +49,15 @@ type renewing struct {
 type renewal struct {
 	renewing
 	sent time.Time
+}
+
+// answer is what the workspace's adapter is told where it asks whether its engine renews its login.
+func (r renewing) answer() int {
+	if r.in.under(func(one *renewal) bool { return one.workspace == r.workspace }) {
+		return loginrenewal.Renewing
+	}
+
+	return loginrenewal.Settled
 }
 
 func (r renewing) begin() *renewal {
@@ -138,17 +149,11 @@ func (p *Provider) Renewed(ctx context.Context) {
 	_ = p.renewals.wait(ctx, func(*renewal) bool { return true })
 }
 
-// renewed is Renewed for the engine of one workspace, for renewalWait at most, and no longer once its run,
-// where one is given, is hurried. It answers an error where ctx ended first.
+// renewed returns once the engine of the workspace's run may not be renewing its login, or is to end though
+// it may: once the run is hurried, or renewalWait after its end was first asked for (process.ends). It
+// answers an error where ctx ended first.
 func (p *Provider) renewed(ctx context.Context, name v1alpha1.Name, run *process) error {
-	limit, cancel := context.WithTimeout(ctx, renewalWait)
-	defer cancel()
-	err := p.renewals.wait(limit, func(r *renewal) bool {
-		return r.workspace == name && (run == nil || !run.hurried.Load())
+	return p.renewals.wait(ctx, func(r *renewal) bool {
+		return r.workspace == name && run.alive() && !run.hurried.Load() && time.Since(run.asked) < p.renewalWait
 	})
-	if ctx.Err() == nil {
-		return nil
-	}
-
-	return err
 }

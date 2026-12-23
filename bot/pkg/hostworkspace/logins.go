@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/loginrenewal"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -271,6 +272,9 @@ func (p *Provider) ownMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error
 	if login != "" {
 		s.login = login
 		s.env = append(s.env, profile.Account.environment())
+		if l.egress != "" {
+			s.env = append(s.env, map[string]string{loginrenewal.Variable: loginrenewal.URL})
+		}
 	}
 
 	return nil

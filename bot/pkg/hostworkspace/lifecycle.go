@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -30,6 +31,17 @@ type process struct {
 	guest  *guestClient
 	// hurried is set once the run is to end whatever its engine does.
 	hurried atomic.Bool
+	// asked is when its end was first asked for, written once under the provider's lock (ends).
+	asked   time.Time
+	retired sync.Once
+}
+
+// ends notes that the run's end is asked for. The provider's lock is held.
+func (pr *process) ends() {
+	if pr.asked.IsZero() {
+		pr.asked = time.Now()
+	}
+	pr.ending.Store(true)
 }
 
 func (pr *process) alive() bool {
@@ -88,16 +100,19 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 		}
 	}
 	start := p.starts.of(string(name))
-	start.Lock()
-	defer start.Unlock()
-	if p.replaces(name, spec) {
-		if err := p.renewed(ctx, name, nil); err != nil {
-			return v1alpha1.Workspace{}, false, err
-		}
+	if err := lockIn(ctx, start); err != nil {
+		return v1alpha1.Workspace{}, false, err
 	}
-	made, err := p.record(name, spec)
+	defer start.Unlock()
+	made, replaced, err := p.record(name, spec)
 	if err != nil {
 		return v1alpha1.Workspace{}, false, err
+	}
+	if replaced != nil {
+		if err := p.renewed(ctx, name, replaced); err != nil {
+			return v1alpha1.Workspace{}, false, err
+		}
+		replaced.kill()
 	}
 	if err := p.run(name, false); err != nil {
 		return v1alpha1.Workspace{}, false, err
@@ -107,44 +122,67 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	return ws, made, err
 }
 
-// replaces reports whether record would end a run of the workspace.
-func (p *Provider) replaces(name v1alpha1.Name, spec v1alpha1.Spec) bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	rec, err := p.cfg.load(name)
+// lockIn takes the lock, which another call may hold for as long as an engine renews, unless ctx ends first.
+func lockIn(ctx context.Context, lock *sync.RWMutex) error {
+	for !lock.TryLock() {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(renewalPoll):
+		}
+	}
 
-	return err == nil && p.live[name] != nil && !v1alpha1.SameSpec(rec.Spec, spec)
+	return nil
 }
 
-// record records the workspace of spec, new or in place of another, and ends the run of a spec it
-// replaces. It answers whether the workspace is new.
-func (p *Provider) record(name v1alpha1.Name, spec v1alpha1.Spec) (bool, error) {
+// retireLocked has the run end once its engine is not renewing its login, whether or not the caller that
+// asks for it stays, and in any case by kill. p.mu is held.
+func (p *Provider) retireLocked(name v1alpha1.Name, run *process) {
+	run.ends()
+	run.retired.Do(func() {
+		go func() {
+			_ = p.renewed(context.Background(), name, run)
+			run.kill()
+		}()
+	})
+}
+
+// record records the workspace of spec, new or in place of another. It answers whether the workspace is
+// new, and the run of a spec that was replaced, now or by an earlier call, which ends without its caller:
+// whatever becomes of that caller, no start is on the replaced spec.
+func (p *Provider) record(name v1alpha1.Name, spec v1alpha1.Spec) (bool, *process, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	rec, err := p.cfg.load(name)
 	switch {
 	case err == nil && v1alpha1.SameSpec(rec.Spec, spec):
-		return false, nil
+		if proc := p.live[name]; proc != nil && rec.Running && proc.ending.Load() {
+			return false, proc, nil
+		}
+		return false, nil, nil
 	case err == nil && !v1alpha1.SameData(rec.Spec, spec):
-		return false, fmt.Errorf("%w: workspace %s holds another data volume: %s", v1alpha1.ErrConflict, name, v1alpha1.DataDifference(rec.Spec, spec))
+		return false, nil, fmt.Errorf("%w: workspace %s holds another data volume: %s", v1alpha1.ErrConflict, name, v1alpha1.DataDifference(rec.Spec, spec))
 	case err == nil:
 		// The workload is replaced and the workspace's folder kept (LIFE-7): its sandbox ends, and one
 		// of the new spec starts where the workspace is meant to run.
-		if proc := p.live[name]; proc != nil {
-			proc.kill()
-			delete(p.live, name)
-		}
 		rec.Spec = spec
+		if err := p.cfg.save(name, rec); err != nil {
+			return false, nil, err
+		}
+		proc := p.live[name]
+		if proc != nil {
+			p.retireLocked(name, proc)
+		}
 
-		return false, p.cfg.save(name, rec)
+		return false, proc, nil
 	case !errors.Is(err, v1alpha1.ErrNotFound):
-		return false, err
+		return false, nil, err
 	}
 	if err := os.MkdirAll(filepath.Join(p.cfg.dir(name), "data"), 0o700); err != nil {
-		return false, err
+		return false, nil, err
 	}
 
-	return true, p.cfg.save(name, record{Spec: spec, Running: true})
+	return true, nil, p.cfg.save(name, record{Spec: spec, Running: true})
 }
 
 // Get answers the workspace as last learned (LIFE-2, LIFE-5).
@@ -186,7 +224,9 @@ func (p *Provider) List(context.Context) ([]v1alpha1.Workspace, error) {
 // stopping is started once it has stopped.
 func (p *Provider) Start(ctx context.Context, name v1alpha1.Name) (v1alpha1.Workspace, error) {
 	start := p.starts.of(string(name))
-	start.Lock()
+	if err := lockIn(ctx, start); err != nil {
+		return v1alpha1.Workspace{}, err
+	}
 	defer start.Unlock()
 	p.mu.Lock()
 	_, err := p.cfg.load(name)
@@ -334,6 +374,10 @@ func (p *Provider) stop(name v1alpha1.Name, grace time.Duration, renewed bool) (
 	}
 	proc := p.live[name]
 	ws := p.workspaceLocked(name, rec)
+	asked := proc != nil && proc.ending.Load()
+	if proc != nil && proc.alive() {
+		proc.ends()
+	}
 	p.mu.Unlock()
 	if proc == nil || !proc.alive() {
 		return ws, nil
@@ -342,7 +386,7 @@ func (p *Provider) stop(name v1alpha1.Name, grace time.Duration, renewed bool) (
 		// A stop before this one may still wait for the engine.
 		proc.hurried.Store(true)
 	}
-	if !proc.ending.Swap(true) {
+	if !asked {
 		go func() {
 			_ = p.renewed(context.Background(), name, proc)
 			p.end(proc, grace)
@@ -368,23 +412,46 @@ func (p *Provider) end(proc *process, grace time.Duration) {
 	}
 }
 
-// Delete ends the workspace and removes its folder (LIFE-4). A name with no workspace is done.
+// Delete ends the workspace and removes its folder (LIFE-4). A name with no workspace is done. Where ctx
+// ends while the workspace's engine renews its login, both are done without the caller.
 func (p *Provider) Delete(ctx context.Context, name v1alpha1.Name) error {
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {
 		return err
 	}
 	start := p.starts.of(string(name))
-	start.Lock()
-	defer start.Unlock()
-	if err := p.renewed(ctx, name, nil); err != nil {
+	if err := lockIn(ctx, start); err != nil {
 		return err
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if proc := p.live[name]; proc != nil {
-		proc.kill()
-		delete(p.live, name)
+	proc := p.live[name]
+	if proc != nil {
+		p.retireLocked(name, proc)
 	}
+	p.mu.Unlock()
+	if proc != nil {
+		if err := p.renewed(ctx, name, proc); err != nil {
+			go func() {
+				defer start.Unlock()
+				<-proc.done
+				if err := p.remove(name); err != nil {
+					p.log.Warn("a workspace was not removed", "workspace", name, "error", err)
+				}
+			}()
+
+			return err
+		}
+		proc.kill()
+	}
+	defer start.Unlock()
+
+	return p.remove(name)
+}
+
+// remove removes the folder of a workspace whose run ended. The caller holds its lock of p.starts.
+func (p *Provider) remove(name v1alpha1.Name) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.live, name)
 	if err := os.RemoveAll(p.cfg.dir(name)); err != nil {
 		return fmt.Errorf("delete %s: %w", name, err)
 	}

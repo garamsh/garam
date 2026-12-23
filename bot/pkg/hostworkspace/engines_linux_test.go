@@ -578,7 +578,6 @@ func TestEngines_NothingThatEndsAWorkspaceLosesARenewal(t *testing.T) {
 				defer cancel()
 				p.Renewed(gone)
 				require.Error(t, gone.Err(), "the renewal is under way")
-				require.ErrorIs(t, p.Delete(gone, "one"), context.DeadlineExceeded, "its caller gave up")
 				now := time.Now()
 				end(t, p)
 				assert.Less(t, time.Since(now), 10*time.Second, "it waits for no more than the renewal")

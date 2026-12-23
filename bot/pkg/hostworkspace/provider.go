@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/hostnet"
@@ -115,7 +116,9 @@ type Provider struct {
 	// login's place, by harness and account. A lock of starts is taken before one of accounts, and
 	// both before mu.
 	starts, accounts locks
-	renewals         renewals
+	// renewalWait is the constant of its name, but for a test's.
+	renewalWait time.Duration
+	renewals    renewals
 }
 
 // locks are locks by a key, each made when it is first asked for.
@@ -201,7 +204,7 @@ func New(cfg Config) (*Provider, error) {
 			return nil, fmt.Errorf("hostworkspace: %w", err)
 		}
 	}
-	p := &Provider{cfg: cfg, bubblewrap: box, log: cfg.Logger, live: map[v1alpha1.Name]*process{}}
+	p := &Provider{cfg: cfg, bubblewrap: box, log: cfg.Logger, live: map[v1alpha1.Name]*process{}, renewalWait: renewalWait}
 	if cfg.Unsandboxed {
 		p.log.Warn("developer mode: workspaces run on the host with no sandbox, its files and network open to them")
 	}

@@ -3,11 +3,14 @@ package hostworkspace
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,7 +19,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/hostnet"
+	"github.com/garamsh/garam/bot/internal/loginrenewal"
 )
 
 // TestRenewals_KeepsNothingOfAConnectionThatEnded opens tunnels to where an engine renews its login, one of
@@ -78,15 +83,28 @@ func TestRenewals_KeepsNothingOfAConnectionThatEnded(t *testing.T) {
 		defer all.mu.Unlock()
 		return len(all.until)
 	}
+	asked := func() int {
+		client := http.Client{Transport: &http.Transport{
+			Proxy:             http.ProxyURL(&url.URL{Scheme: "http", Host: "proxy"}),
+			DialContext:       func(context.Context, string, string) (net.Conn, error) { return net.Dial("unix", sock) },
+			DisableKeepAlives: true,
+		}}
+		res, err := client.Get(loginrenewal.URL)
+		require.NoError(t, err)
+		require.NoError(t, res.Body.Close())
+		return res.StatusCode
+	}
 	under := func() bool { return all.under(func(r *renewal) bool { return r.workspace == "one" }) }
 
 	model := connect("model.example.com")
 	defer model.Close()
 	assert.Zero(t, kept(), "no login is renewed there")
+	assert.Equal(t, loginrenewal.Settled, asked())
 	conn := connect(host)
 	_, err = conn.Write([]byte("renew"))
 	require.NoError(t, err)
 	assert.True(t, under())
+	assert.Equal(t, loginrenewal.Renewing, asked(), "the workspace's own adapter is told")
 	time.Sleep(50 * time.Millisecond) // a file's times are kept to some milliseconds
 	require.NoError(t, os.WriteFile(file, []byte("after"), 0o600))
 	assert.True(t, under(), "it may not be written whole yet")
@@ -99,4 +117,92 @@ func TestRenewals_KeepsNothingOfAConnectionThatEnded(t *testing.T) {
 	refused := connect(host)
 	defer refused.Close()
 	require.Eventually(t, func() bool { return kept() == 0 }, time.Second, 10*time.Millisecond, "nothing was sent there")
+}
+
+// connectsOn is a workspace of a Claude Code Bot that opens one connection after another to where Claude Code
+// renews its login, as a Bot could to put its own end off, and answers the provider and the spec.
+func connectsOn(t *testing.T) (*Provider, v1alpha1.Spec) {
+	t.Helper()
+	requireSandbox(t)
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	p.renewalWait = 2 * time.Second
+	writeFiles(t, filepath.Join(p.cfg.Logins, ClaudeHarness, DefaultAccount), map[string]string{"login/.credentials.json": "{}"})
+	spec := engineSpec(ClaudeHarness, DefaultAccount)
+	spec.Env, spec.Resources = map[string]string{"RIGHTS": "old"}, resources
+	running(t, p, "one", spec)
+	const connect = `while :; do
+		exec 3<>/dev/tcp/127.0.0.1/3128
+		printf 'CONNECT platform.claude.com:443 HTTP/1.1\r\nHost: platform.claude.com:443\r\n\r\n' >&3
+		sleep 0.02
+	done`
+	go func() {
+		_, _ = p.Exec(context.Background(), "one", v1alpha1.ExecRequest{Command: []string{"bash", "-c", connect}, Timeout: time.Minute})
+	}()
+	require.Eventually(t, func() bool { return p.renewals.under(func(*renewal) bool { return true }) }, 10*time.Second, time.Millisecond)
+
+	return p, spec
+}
+
+// TestRenewals_ABotThatKeepsConnectingKeepsNoRunItsPlaceEnds holds that a run whose rights are taken away
+// ends in the time a renewal has, though the caller that took them away left before, and that nothing
+// starts with them again.
+func TestRenewals_ABotThatKeepsConnectingKeepsNoRunItsPlaceEnds(t *testing.T) {
+	left := func(t *testing.T) context.Context {
+		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+		t.Cleanup(cancel)
+		return ctx
+	}
+	runOf := func(p *Provider) *process {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		return p.live["one"]
+	}
+	ends := func(t *testing.T, run *process) {
+		t.Helper()
+		assert.True(t, run.alive(), "it waits for what may be a renewal")
+		select {
+		case <-run.done:
+		case <-time.After(4 * time.Second):
+			t.Fatal("the run goes on")
+		}
+	}
+	t.Run("another spec", func(t *testing.T) {
+		t.Parallel()
+		p, spec := connectsOn(t)
+		was := runOf(p)
+		spec.Env = map[string]string{"RIGHTS": "new"}
+		_, _, err := p.Create(left(t), "one", spec)
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+		_, _, err = p.running("one")
+		require.ErrorIs(t, err, v1alpha1.ErrNotRunning, "nothing more is run in it")
+		_, _, err = p.Create(left(t), "one", spec)
+		require.ErrorIs(t, err, context.DeadlineExceeded, "the next caller waits for the same end")
+		ends(t, was)
+		_, err = p.Start(t.Context(), "one")
+		require.NoError(t, err)
+		waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+		_, said := run(t, p, "one", "sh", "-c", "echo $RIGHTS")
+		assert.Equal(t, "new\n", said)
+	})
+	t.Run("a delete", func(t *testing.T) {
+		t.Parallel()
+		p, _ := connectsOn(t)
+		was := runOf(p)
+		require.ErrorIs(t, p.Delete(left(t), "one"), context.DeadlineExceeded)
+		_, err := p.Start(left(t), "one")
+		require.ErrorIs(t, err, context.DeadlineExceeded, "it is being removed")
+		ends(t, was)
+		require.Eventually(t, func() bool {
+			_, err := p.Get(t.Context(), "one")
+			return errors.Is(err, v1alpha1.ErrNotFound)
+		}, 5*time.Second, 10*time.Millisecond)
+	})
+	t.Run("a stop", func(t *testing.T) {
+		t.Parallel()
+		p, _ := connectsOn(t)
+		was := runOf(p)
+		_, err := p.Stop(left(t), "one", 0)
+		require.NoError(t, err)
+		ends(t, was)
+	})
 }

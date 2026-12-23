@@ -746,13 +746,13 @@ func (s *Store) orderedLocked(harness string, list []Account, wanted []string, m
 	}
 	use := s.inUseLocked(harness, list)
 	i := max(0, slices.IndexFunc(own, func(a Account) bool { return a.ID == use.Account }))
-	ordered := []Account{own[i].For(model)}
+	ordered, left := []Account{own[i].For(model)}, use.leftBy(own)
 	if !s.switchingLocked().Auto {
 		return ordered
 	}
 	for j, a := range own {
 		// A subscription's limit has no Bot spend money, and one whose login was refused was left.
-		if j == i || a.Kind != own[i].Kind || a.State == StateExpired && slices.Contains(use.Left, a.ID) {
+		if j == i || a.Kind != own[i].Kind || a.State == StateExpired && slices.Contains(left, a.ID) {
 			continue
 		}
 		ordered = append(ordered, a.For(model))

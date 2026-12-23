@@ -139,3 +139,18 @@ test("a bot kept to several accounts is not said to stay on one", async () => {
   ).toBeDefined();
   expect(screen.queryByText("This bot stays on this account")).toBeNull();
 });
+
+test("a bot whose list has an account by its earlier name is not said to have lost it", async () => {
+  await show([{ ...first, inUse: true, bots: ["mira"] }], ["earlier-name"]);
+  expect(screen.queryByText("AI account")).toBeNull();
+  cleanup();
+
+  await show([{ ...first, bots: ["mira"] }, second], ["earlier-name"]);
+  expect(
+    screen.queryByText("The account set for this bot was removed"),
+  ).toBeNull();
+  expect(screen.getByText("This bot stays on this account")).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: "Follow the account in use" }),
+  ).toBeDefined();
+});

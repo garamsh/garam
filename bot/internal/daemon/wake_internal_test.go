@@ -194,3 +194,25 @@ func TestUseAccount_WakesABotThatWaitedForTheLoginItLeaves_ASSIGN4(t *testing.T)
 	require.NoError(t, err)
 	assert.Equal(t, second, account.ID)
 }
+
+func TestUseAccount_WakesABotWhoseOldAccountWasBeingAskedAbout_ASSIGN4(t *testing.T) {
+	s, g, e, second := twoAccounts(t)
+	g.work.Wait() // the look at the start reads what is changed here
+	asked, let := slowAnswer(e, g)
+	defer let()
+	g.mu.Lock()
+	g.held = 300 * time.Millisecond
+	g.mu.Unlock()
+	refused := make(chan error, 1)
+	go func() {
+		_, err := s.EngineAccount("ada")
+		refused <- err
+	}()
+	<-asked
+
+	require.NoError(t, s.UseAccount(hostworkspace.ClaudeHarness, second))
+	assert.Zero(t, wakeOf(t, s, "ada"), "it is not refused yet")
+
+	require.ErrorIs(t, <-refused, ErrAuthExhausted)
+	assert.Equal(t, int64(1), wakeOf(t, s, "ada"))
+}

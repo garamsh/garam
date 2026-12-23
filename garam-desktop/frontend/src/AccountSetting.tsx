@@ -31,12 +31,16 @@ export function AccountSetting({ core, bot }: { core: Core; bot: Bot }) {
   const inUse = accounts.find((each) => each.inUse);
   const own = declared?.accounts ?? [];
   const held = accounts.filter((each) => own.includes(each.id));
-  // Every account the bot was kept to is removed, so it runs on none.
-  const gone = answer?.state === "read" && own.length > 0 && held.length === 0;
+  // Every account the bot was kept to is removed, so it runs on none. One
+  // that runs on an account has it by an earlier name in its list.
+  const gone =
+    answer?.state === "read" && own.length > 0 && held.length === 0 && !account;
   if (!declared) return null;
   if (!gone && (!account || !inUse || accounts.length < 2)) return null;
 
-  const kept = gone || (held.length > 0 && !held.some((each) => each.inUse));
+  const kept =
+    gone ||
+    (own.length > 0 && !account?.inUse && !held.some((each) => each.inUse));
   const follow = core.accountSwitching?.follow;
   const writable =
     declared.owner === OWN && declared.origin !== Origin.OriginFile;

@@ -2700,8 +2700,9 @@ paths:
         any more 409 `bot_seat.changed`.
 
 
-        A seat that is not `open` is 409 `bot_seat.state`. A `member` who
-        is none of the organization's, or is a bot, is 404
+        A caller without `iam:bot.register` is 403 before `member` is
+        looked at. A seat that is not `open` is 409 `bot_seat.state`. A
+        `member` who is none of the organization's, or is a bot, is 404
         `bot_seat.member_unknown`, and a suspended one 409
         `bot_seat.member_suspended`.
       parameters:
@@ -2950,7 +2951,8 @@ paths:
         same member, whose identifier the answer carries. The seat is
         `asked`: the member then chooses the AI and the PC and accepts.
         Terms that changed since `version` are 409 `bot_seat.changed`.
-        `rights` is as `askForBotSeat` has it.
+        `rights` is as `askForBotSeat` has it, and so are the codes where
+        the member left or was suspended since they applied.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/seatRequest'
@@ -3149,7 +3151,9 @@ paths:
         given yet, the oldest first, at most 100 to a page. It is
         answered to nobody else. `takeBackSeatMail` takes one back. A
         message leaves the list when a bot comes to the seat, and when
-        the seat is deleted.
+        the seat is deleted. A sender who may no longer see the seat
+        still reads their message here and takes it back, and learns by
+        it that the seat is empty, which is intended.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/pageSize'

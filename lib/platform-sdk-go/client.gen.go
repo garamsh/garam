@@ -15832,7 +15832,7 @@ type ClientInterface interface {
 
 	// ApproveBotSeatWithBody Approve an application. Requires `iam:bot.register`.
 	//
-	// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it.
+	// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15841,7 +15841,7 @@ type ClientInterface interface {
 
 	// ApproveBotSeat Approve an application. Requires `iam:bot.register`.
 	//
-	// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it.
+	// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15868,7 +15868,7 @@ type ClientInterface interface {
 
 	// ListMySeatMail List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
 	//
-	// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted.
+	// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted. A sender who may no longer see the seat still reads their message here and takes it back, and learns by it that the seat is empty, which is intended.
 	//
 	// Corresponds with GET /v1/orgs/{org}/seat-mail (the `ListMySeatMail` operationId).
 	ListMySeatMail(ctx context.Context, org Org, params *ListMySeatMailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -15879,7 +15879,7 @@ type ClientInterface interface {
 	//
 	// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 	//
-	// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+	// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15892,7 +15892,7 @@ type ClientInterface interface {
 	//
 	// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 	//
-	// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+	// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -25959,7 +25959,7 @@ func (c *Client) WithdrawBotSeatApplication(ctx context.Context, org Org, seatRe
 
 // ApproveBotSeatWithBody Approve an application. Requires `iam:bot.register`.
 //
-// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it.
+// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
 //
 // Takes any type of body and a specified content type.
 //
@@ -25978,7 +25978,7 @@ func (c *Client) ApproveBotSeatWithBody(ctx context.Context, org Org, seatReques
 
 // ApproveBotSeat Approve an application. Requires `iam:bot.register`.
 //
-// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it.
+// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -26035,7 +26035,7 @@ func (c *Client) DeclineBotSeatApplication(ctx context.Context, org Org, seatReq
 
 // ListMySeatMail List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
 //
-// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted.
+// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted. A sender who may no longer see the seat still reads their message here and takes it back, and learns by it that the seat is empty, which is intended.
 //
 // Corresponds with GET /v1/orgs/{org}/seat-mail (the `ListMySeatMail` operationId).
 func (c *Client) ListMySeatMail(ctx context.Context, org Org, params *ListMySeatMailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -26056,7 +26056,7 @@ func (c *Client) ListMySeatMail(ctx context.Context, org Org, params *ListMySeat
 //
 // `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 //
-// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -26079,7 +26079,7 @@ func (c *Client) AskForBotSeatWithBody(ctx context.Context, org Org, contentType
 //
 // `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 //
-// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -53842,7 +53842,7 @@ type ClientWithResponsesInterface interface {
 
 	// ApproveBotSeatWithBodyWithResponse Approve an application. Requires `iam:bot.register`.
 	//
-	// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it.
+	// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -53851,7 +53851,7 @@ type ClientWithResponsesInterface interface {
 
 	// ApproveBotSeatWithResponse Approve an application. Requires `iam:bot.register`.
 	//
-	// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it.
+	// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -53878,7 +53878,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMySeatMailWithResponse List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
 	//
-	// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted.
+	// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted. A sender who may no longer see the seat still reads their message here and takes it back, and learns by it that the seat is empty, which is intended.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -53891,7 +53891,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 	//
-	// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+	// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -53904,7 +53904,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 	//
-	// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+	// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -92760,7 +92760,7 @@ func (c *ClientWithResponses) WithdrawBotSeatApplicationWithResponse(ctx context
 
 // ApproveBotSeatWithBodyWithResponse Approve an application. Requires `iam:bot.register`.
 //
-// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it.
+// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -92775,7 +92775,7 @@ func (c *ClientWithResponses) ApproveBotSeatWithBodyWithResponse(ctx context.Con
 
 // ApproveBotSeatWithResponse Approve an application. Requires `iam:bot.register`.
 //
-// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it.
+// It ends the application and opens a request in its place for the same member, whose identifier the answer carries. The seat is `asked`: the member then chooses the AI and the PC and accepts. Terms that changed since `version` are 409 `bot_seat.changed`. `rights` is as `askForBotSeat` has it, and so are the codes where the member left or was suspended since they applied.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -92820,7 +92820,7 @@ func (c *ClientWithResponses) DeclineBotSeatApplicationWithResponse(ctx context.
 
 // ListMySeatMailWithResponse List the messages the caller sent that wait at empty seats. Requires membership, or is a bot of the organization's.
 //
-// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted.
+// What the caller itself sent by `sendSeatMail` and no bot has been given yet, the oldest first, at most 100 to a page. It is answered to nobody else. `takeBackSeatMail` takes one back. A message leaves the list when a bot comes to the seat, and when the seat is deleted. A sender who may no longer see the seat still reads their message here and takes it back, and learns by it that the seat is empty, which is intended.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -92839,7 +92839,7 @@ func (c *ClientWithResponses) ListMySeatMailWithResponse(ctx context.Context, or
 //
 // `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 //
-// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -92858,7 +92858,7 @@ func (c *ClientWithResponses) AskForBotSeatWithBodyWithResponse(ctx context.Cont
 //
 // `rights` confirms entries of `listBotSeatRights`, and the bot is given those and no other. One the caller may not give themself is 403 `bot_seat.right_refused`, and one that is not on the list any more 409 `bot_seat.changed`.
 //
-// A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
+// A caller without `iam:bot.register` is 403 before `member` is looked at. A seat that is not `open` is 409 `bot_seat.state`. A `member` who is none of the organization's, or is a bot, is 404 `bot_seat.member_unknown`, and a suspended one 409 `bot_seat.member_suspended`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

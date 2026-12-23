@@ -252,6 +252,10 @@ func (s *accessServer) loginAccount(c caller, t target) (string, error) {
 		if t.provider.Logins.OwnLogin(c.bot.Harness) {
 			return hostworkspace.DefaultAccount, nil
 		}
+		if t.provider.Logins.LacksLogin(c.bot.Harness) && needsLogin(c.bot.Harness, c.bot.Model) {
+			c.place.LeaveEngineAccount(c.name)
+			return "", waiting(noLogin)
+		}
 	}
 	account, err := c.place.EngineAccount(c.name)
 	if errors.Is(err, ErrAuthExhausted) {
@@ -260,6 +264,9 @@ func (s *accessServer) loginAccount(c caller, t target) (string, error) {
 
 	return account.ID, err
 }
+
+// noLogin is why a Bot waits whose workspace would have no login and no model key.
+const noLogin = "the place keeps no login for the bot, and it was given no model key"
 
 // remakeHeld judges the workspace the provider holds against the spec the Bot now declares and
 // answers whether spec asks for a workspace that differs from the one held, touching nothing. The

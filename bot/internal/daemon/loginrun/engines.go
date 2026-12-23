@@ -188,31 +188,53 @@ func (e *Engines) Owner(ctx context.Context, harness, account string, renew bool
 }
 
 // claudeRefused is what Claude Code (2.1.354) writes to its debug log where its provider refused the
-// access token or the renewal token. No other failure is written so.
+// access token or the renewal token. No other failure is written so. claudeOwnerScript looks for the same.
 var claudeRefused = regexp.MustCompile(`Failed to fetch oauth profile from OAuth token: .*status code 401|OAuth refresh failed \(expected\): .*status code 40[01]`)
 
-// claudeAsks is how often Claude Code is asked at most until it names the login's owner. On a busy PC
-// one answer in four named none without having asked the provider (2.1.354).
-const claudeAsks = 4
+// claudeOwnerScript has Claude Code, $0, say whose login it holds. `auth status` (2.1.354) asks its
+// provider and answers without waiting for it: it names the owner only where a session in the same
+// configuration folder was told before, and the folder of an engine command is new. So where it names
+// none, a session that is sent no message, and so asks no model, is kept open beside it, and `auth status`
+// is asked again until it names the owner or the provider refused the login. Asked first, it renews a login
+// whose access token ended, so that the session finds nothing to renew.
+const claudeOwnerScript = `
+trap 'cat /tmp/log >&2' EXIT
+status() { answer=$("$0" --debug-file /tmp/log auth status --json); }
+unnamed() {
+	case $answer in *'"loggedIn": true'*'"email": null'*) ;; *) return 1 ;; esac
+	! grep -qs 'Failed to fetch oauth profile from OAuth token: .*status code 401\|OAuth refresh failed (expected): .*status code 40[01]' /tmp/log
+}
+status
+if unnamed && mkfifo /tmp/ask; then
+	"$0" --debug-file /tmp/log -p --input-format stream-json --output-format stream-json --verbose \
+		--strict-mcp-config --tools "" --no-session-persistence </tmp/ask >/dev/null 2>&1 &
+	exec 3>/tmp/ask
+	echo '{"type":"control_request","request_id":"1","request":{"subtype":"initialize"}}' >&3
+	tries=0
+	while unnamed && [ $tries -lt 20 ] && kill -0 $! 2>/dev/null; do
+		tries=$((tries + 1))
+		sleep 0.5
+		status
+	done
+	# Ended while it renews the login, it waits two seconds and loses the renewed one. It holds this lock then.
+	tries=0
+	while [ $tries -lt 200 ] && [ -e "$CLAUDE_SECURESTORAGE_CONFIG_DIR/.oauth_refresh.lock" ]; do
+		tries=$((tries + 1))
+		sleep 0.1
+	done
+	exec 3>&-
+	wait $!
+fi
+printf '%s' "$answer"
+`
 
 // errUnnamed is an answer of Claude Code that names no owner and no refusal.
 var errUnnamed = errors.New("the provider did not tell Claude Code whose login it is")
 
 func (e *Engines) claudeOwner(ctx context.Context, account string) (string, error) {
-	for range claudeAsks - 1 {
-		if owner, err := e.askClaude(ctx, account); !errors.Is(err, errUnnamed) {
-			return owner, err
-		}
-	}
-
-	return e.askClaude(ctx, account)
-}
-
-func (e *Engines) askClaude(ctx context.Context, account string) (string, error) {
 	return claudeAnswer(func(stdout, stderr io.Writer) error {
 		_, err := e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{
-			Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: stdout, Stderr: stderr,
-			Args: []string{"--debug-file", "/dev/stderr", "auth", "status", "--json"},
+			Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: stdout, Stderr: stderr, Script: claudeOwnerScript,
 		})
 		return err
 	})
@@ -396,7 +418,7 @@ func (e *Engines) SignIn(ctx context.Context, harness, account string, hooks dae
 		return nil, errors.New("the engine's sign-in ended before it showed an address")
 	case <-timeout.C:
 		run.End()
-		return nil, errors.New("the engine's sign-in showed no address in time")
+		return nil, fmt.Errorf("%w: it showed no address", daemon.ErrSignInTimedOut)
 	case <-ctx.Done():
 		run.End()
 		return nil, ctx.Err()
@@ -411,8 +433,10 @@ func (e *Engines) SignIn(ctx context.Context, harness, account string, hooks dae
 // deviceCode is the code of a device sign-in, on a line of its own.
 var deviceCode = regexp.MustCompile(`^[A-Z0-9]{4}-[A-Z0-9]{4,6}$`)
 
-// codeAgain is what Claude Code says of a code it does not take, after which it waits for another.
-var codeAgain = regexp.MustCompile(`(?i)(doesn.t look like|invalid) [a-z ]*code`)
+// codeAgain is what Claude Code (2.1.354) says of a code it does not take: of one that is not whole,
+// after which it waits for another, and of one that is not of this sign-in or that its provider
+// refused, with which it ends.
+var codeAgain = regexp.MustCompile(`(?i)(doesn.t look like|invalid) [a-z ]*code|code wasn.t accepted`)
 
 // engineSignIn is one running sign-in of an engine. It keeps the address and the code of its output
 // alone.
@@ -507,9 +531,9 @@ func (r *engineSignIn) wait(limit time.Duration) error {
 	case r.err == nil:
 		return r.endErr
 	case refused:
-		return errors.New("the engine did not take the code")
+		return daemon.ErrCodeRefused
 	case late:
-		return errors.New("the engine's sign-in was not finished in time, or did not take the code")
+		return daemon.ErrSignInTimedOut
 	default:
 		return errors.New("the engine's sign-in did not complete")
 	}

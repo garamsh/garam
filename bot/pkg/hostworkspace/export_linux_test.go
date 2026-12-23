@@ -4,10 +4,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // EnginePlace is a place whose engine commands reach a stand-in for the engine's provider alone, for the
@@ -89,6 +92,75 @@ func (p EnginePlace) PutLogin(t *testing.T, is Tokens) {
 func (p EnginePlace) DropLogin(t *testing.T) {
 	t.Helper()
 	require.NoError(t, os.Remove(filepath.Join(p.cfg.Logins, p.harness, DefaultAccount, p.engine.file)))
+}
+
+// SetSlow has the stand-in take that long to name a token's owner.
+func (p EnginePlace) SetSlow(slow time.Duration) {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+	p.own.slow = slow
+}
+
+// SetRenews has the stand-in take that long to renew a login.
+func (p EnginePlace) SetRenews(renews time.Duration) {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+	p.own.renews = renews
+}
+
+// OnNamed has the stand-in run do before it answers whose a token is, the next time alone.
+func (p EnginePlace) OnNamed(do func()) {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+	p.own.onNamed = do
+}
+
+// ModelCalls is how often a model was called.
+func (p EnginePlace) ModelCalls() int {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+
+	return p.own.asked
+}
+
+// EndLogin has the access token of the account's login ended, whose renewal token is good. It answers
+// how many renewals the stand-in has made so far.
+func (p EnginePlace) EndLogin(t *testing.T) (renewed int) {
+	t.Helper()
+	file := filepath.Join(p.cfg.Logins, p.harness, DefaultAccount, p.engine.file)
+	raw, err := os.ReadFile(file)
+	require.NoError(t, err)
+	var login map[string]map[string]any
+	require.NoError(t, json.Unmarshal(raw, &login))
+	login["claudeAiOauth"]["expiresAt"] = 1000
+	raw, err = json.Marshal(login)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(file+".new", raw, 0o600))
+	require.NoError(t, os.Rename(file+".new", file))
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+
+	return p.own.renewed
+}
+
+// Renewals are how many renewals the stand-in has made and refused, and whether the account's login is
+// the last it made.
+func (p EnginePlace) Renewals(t *testing.T) (renewed, refused int, kept bool) {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(p.cfg.Logins, p.harness, DefaultAccount, p.engine.file))
+	require.NoError(t, err)
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+
+	return p.own.renewed, p.own.refused, strings.Contains(string(raw), `"`+p.own.renewal+`"`)
+}
+
+// Start starts a workspace of the account, and answers what runs one task of the engine in it.
+func (p EnginePlace) Start(t *testing.T, name v1alpha1.Name) func() error {
+	t.Helper()
+	running(t, p.Provider, name, engineSpec(p.harness, DefaultAccount))
+
+	return func() error { return p.engine.answers(t, p.Provider, name) }
 }
 
 // NewProgramPlace is a place of login folders whose Claude Code is the file program alone, and whose

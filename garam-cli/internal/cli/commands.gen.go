@@ -873,7 +873,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"org", "orgName", "with", "withName", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread", "moreTeams"},
+		Columns: []string{"org", "orgName", "with", "withName", "name", "archived", "gone", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread", "moreTeams"},
 		Rows:    "conversations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyChatsRequest(server, nil)
@@ -1030,7 +1030,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread"},
+		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread", "name", "archived", "gone", "withName"},
 		Rows:    "conversations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotChatsRequest(server, path[0], path[1], nil)
@@ -1834,10 +1834,35 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread"},
+		Columns: []string{"with", "group", "last.id", "last.kind", "last.sender", "last.recipient", "last.toGroup", "last.body", "last.repliedTo", "last.sentAt", "unread", "name", "archived", "gone", "withName"},
 		Rows:    "conversations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListChatsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "deleteChat", Method: "DELETE", Path: "/v1/orgs/{org}/chat",
+		Words: []string{"chat"}, Verb: "delete", Short: "Delete the caller's chat with a bot. Requires `iam:chat.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
+		},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteChatRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "setChatSettings", Method: "PATCH", Path: "/v1/orgs/{org}/chat/settings",
+		Words: []string{"chat", "settings"}, Verb: "set", Short: "Name or archive one of the caller's chats. Requires `iam:chat.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
+			{Name: "name", In: "body", Kind: "string", Required: false, Help: "Empty takes the name away."},
+			{Name: "archived", In: "body", Kind: "boolean", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetChatSettingsRequestWithBody(server, path[0], nil, contentType, body)
 		},
 	},
 	{

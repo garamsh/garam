@@ -1,5 +1,5 @@
 // Package bottool owns the tools the hub serves a bot: sending chat and
-// mail, reading its inbox, listing whom it can address, listing,
+// mail, reading its inbox, finding whom it can write to, listing,
 // reading, creating and changing documents, reading products and moving
 // their items along a process, as the registered bot itself (ADR-0219 decisions 8 to 10, 14, 15 and
 // 18), the tools of each connector the owner gave it (decisions 12
@@ -69,6 +69,7 @@ type Service interface {
 type Messages interface {
 	Send(ctx context.Context, d message.Draft) (message.Message, error)
 	Inbox(ctx context.Context, participant string) ([]message.Mail, error)
+	Exchanged(ctx context.Context, participant string) ([]message.Mail, error)
 	MarkRead(ctx context.Context, participant, id string) error
 	UseTool(ctx context.Context, bot, tool string) error
 	OwnersChat(ctx context.Context, bot, task string) (bool, error)
@@ -125,6 +126,9 @@ type service struct {
 	// channels answers whom a registered bot's mail goes to; nil answers
 	// nobody.
 	channels Channels
+	// contacts is whom the registered bots can write to; nil answers
+	// none.
+	contacts Contacts
 	// held keeps what a bot sends another in a task until the owner
 	// approves it; nil has the hub refuse it.
 	held *HeldTasks

@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { forgetHeld, HeldFor } from "@garam/design/hooks/use-held";
 import { afterEach, expect, test, vi } from "vitest";
 
 import {
@@ -37,7 +38,10 @@ import { stubHub } from "./stubHub";
 import { stubOrganization } from "./stubOrganization";
 import { stubRegisteredBots } from "./stubRegisteredBots";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  forgetHeld();
+});
 
 const who = (id: string, kind: Participant["kind"], name: string) => ({
   id,
@@ -261,6 +265,36 @@ test("writes a new message to a bot of this PC", async () => {
     expect(sendMail).toHaveBeenCalledWith("bo", "Lunch?", ""),
   );
   await waitFor(() => expect(setComposing).toHaveBeenCalledWith(false));
+});
+
+test("chooses nobody for the next message, once one is sent with the screen left", async () => {
+  let sent = () => {};
+  const sendMail = vi.fn(
+    () =>
+      new Promise<void>((done) => {
+        sent = done;
+      }),
+  );
+  const core = chatOf({ sendMail });
+  const screenOf = (shown: boolean) => (
+    <HeldFor account="sam">
+      {shown && <Inbox core={core} composing setComposing={() => {}} />}
+    </HeldFor>
+  );
+  const view = render(screenOf(true));
+  fireEvent.click(await screen.findByRole("button", { name: /^Bo/ }));
+  fireEvent.change(screen.getByLabelText("Message to Bo"), {
+    target: { value: "Lunch?" },
+  });
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+
+  view.rerender(screenOf(false));
+  await act(async () => sent());
+  view.rerender(screenOf(true));
+
+  const bo = await screen.findByRole("button", { name: /^Bo/ });
+  expect(bo.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("");
 });
 
 test("puts a new message away on Escape", async () => {

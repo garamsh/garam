@@ -26,6 +26,7 @@ import (
 // told. It allows a connector's call to the bots given it, and asks the
 // owner for any other.
 type messages struct {
+	exchanged []message.Mail
 	// kept guards what calls at once record.
 	kept   sync.Mutex
 	drafts []message.Draft
@@ -95,6 +96,10 @@ func (m *messages) Send(_ context.Context, d message.Draft) (message.Message, er
 }
 
 func (m *messages) Inbox(context.Context, string) ([]message.Mail, error) { return nil, nil }
+
+func (m *messages) Exchanged(context.Context, string) ([]message.Mail, error) {
+	return m.exchanged, nil
+}
 
 func (m *messages) MarkRead(context.Context, string, string) error { return nil }
 
@@ -171,7 +176,7 @@ func names(tools []bottool.Tool) []string {
 
 // hubTools is the names of the hub's own tools.
 var hubTools = append([]string{
-	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListParticipants,
+	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListContacts, bottool.FindContacts,
 	bottool.ListConnectors, bottool.AskForConnector, bottool.AskOwner, bottool.ApplyToRegister, bottool.ListSecrets, bottool.SendWithSecret,
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
 	bottool.SuggestChange, bottool.ListSuggestions, bottool.DecideSuggestion,
@@ -588,8 +593,8 @@ func TestCall_ARestrictedBotIsServedTheMessagingToolsAlone(t *testing.T) {
 		answer := s(limit(true, nil)).Call(t.Context(), call(served, `{}`))
 		assert.NotContains(t, answer.Text, "does not serve", served)
 	}
-	participantsList := s(limit(true, nil)).Call(t.Context(), call(bottool.ListParticipants, `{}`))
-	assert.True(t, participantsList.Failed, "the owner's bots' names are not served")
+	contacts := s(limit(true, nil)).Call(t.Context(), call(bottool.ListContacts, `{}`))
+	assert.True(t, contacts.Failed, "the owner's bots' names are not served")
 	free := s(limit(false, nil)).Call(t.Context(), call(bottool.ListDocuments, `{}`))
 	assert.False(t, free.Failed, free.Text)
 }
@@ -610,7 +615,7 @@ func TestLists_ARestrictedBotIsAdvertisedTheMessagingBoardAndCoworkTools(t *test
 		return all
 	}
 	assert.ElementsMatch(t, append([]string{
-		bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail,
+		bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListContacts, bottool.FindContacts,
 		bottool.ListProducts, bottool.ReadProduct, bottool.ListItems, bottool.ReadItem,
 		bottool.CreateItem, bottool.ChangeItem, bottool.HandOnItem, bottool.FinishItem,
 		bottool.PlaceOrder, bottool.ListOrders, bottool.ReadOrder, bottool.ListAppConnections,
@@ -649,7 +654,7 @@ func TestCall_ARestrictedBotsServedCallsAreTracedAndRefusedOnesAreNot(t *testing
 
 	assert.False(t, s.Call(t.Context(), withTask(bottool.ListInbox)).Failed)
 	assert.True(t, s.Call(t.Context(), withTask(bottool.ListDocuments)).Failed)
-	assert.True(t, s.Call(t.Context(), withTask(bottool.ListParticipants)).Failed)
+	assert.True(t, s.Call(t.Context(), withTask(bottool.ListConnectors)).Failed)
 
 	assert.Equal(t, [][3]string{{"mira", "task-1", bottool.ListInbox}}, recorded.used)
 }

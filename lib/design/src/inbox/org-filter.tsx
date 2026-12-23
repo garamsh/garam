@@ -68,14 +68,17 @@ export function OrgFilter({
       <div
         role="group"
         aria-label={words.label}
-        className="flex flex-wrap gap-1.5"
+        className="flex flex-wrap gap-1.5 max-md:pt-2.5 max-md:pb-1"
       >
         {[undefined, ...orgs].map((org) => (
           <Button
             key={org?.id ?? ""}
             size="sm"
             variant="ghost"
-            className={cn("min-w-0 gap-1.5 rounded-full px-2.75", chip)}
+            className={cn(
+              "min-w-0 gap-1.5 rounded-full px-2.75 max-md:h-9 max-md:px-3.5",
+              chip,
+            )}
             aria-pressed={only === org?.id}
             onClick={() => choose(org?.id)}
           >

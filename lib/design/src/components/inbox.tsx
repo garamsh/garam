@@ -1,10 +1,13 @@
-import { CircleCheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
+
+import { StageGlyph } from "../inbox/stage-glyph";
 
 // The parts of the Inbox the web and the desktop draw alike: the list
 // column and the head of what is open beside it. The words and the
 // behaviour are the app's.
 
+// The list column's name. On a phone it is the screen's one bar, with a
+// line across the column, which its host pads by 2.
 export function InboxHeading({
   title,
   as: Title = "h1",
@@ -18,7 +21,7 @@ export function InboxHeading({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 px-3">
+    <div className="flex min-h-14 shrink-0 items-center justify-between gap-3 px-3 max-md:-mx-2 max-md:min-h-13 max-md:border-b max-md:px-5">
       {lead}
       <Title className="min-w-0 flex-1 truncate text-lead leading-6 font-title">
         {title}
@@ -86,7 +89,7 @@ export function InboxDoneLabel({
   return (
     <>
       <span className="flex items-center gap-2">
-        <CircleCheckIcon aria-hidden className="size-3.75" />
+        <StageGlyph stage="done" />
         {label}
       </span>
       {action && <span>{action}</span>}

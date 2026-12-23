@@ -574,13 +574,10 @@ function InboxOf({
       .join(" "),
     ORG_REFRESH_MS,
   );
-  // One an organization that was read says nothing of is off. With no
-  // organization named, only what one of those read reported is said.
+  // Only what was reported is said: one nothing is known of has no
+  // status. With no organization named, any of those read may say it.
   const standingOf = (org: string | undefined, who: string) => {
-    if (org) {
-      const read = presence.get(org);
-      return read && (read.get(who) ?? "offline");
-    }
+    if (org) return presence.get(org)?.get(who);
     for (const read of presence.values()) {
       const said = read.get(who);
       if (said) return said;

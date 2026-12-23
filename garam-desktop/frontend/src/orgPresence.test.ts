@@ -23,3 +23,22 @@ test("forgets how an organization stands once it was not read for too long", asy
   await act(() => vi.advanceTimersByTimeAsync(31_000));
   expect(result.current.has("acme")).toBe(false);
 });
+
+test("forgets it too where another organization has been asked about since", async () => {
+  vi.useFakeTimers();
+  const presence = vi
+    .fn()
+    .mockResolvedValueOnce([{ who: "grn:acme/iam/bot/kai", status: "online" }])
+    .mockRejectedValue(new Error("down"));
+  const core = { presence };
+  const { result, rerender } = renderHook(
+    (orgs: string) => useOrgPresence(core, orgs, 30_000),
+    { initialProps: "acme" },
+  );
+
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  rerender("acme globex");
+  await act(() => vi.advanceTimersByTimeAsync(81_000));
+
+  expect(result.current.has("acme")).toBe(false);
+});

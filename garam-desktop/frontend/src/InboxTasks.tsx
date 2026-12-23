@@ -153,8 +153,12 @@ export function TaskRows({
   const errandWord = ({ errand, org }: document.Task) => {
     if (!errand || !ROW_STATES.has(errand.state)) return undefined;
     if (errand.owner.id !== tasks.viewers.get(org ?? "")) return undefined;
+    const state =
+      errand.question?.kind === "handed_back" && errand.state === "asking"
+        ? "handed_back"
+        : errand.state;
     const name = ownBot(participants, errand.bot.name)?.name ?? errand.bot.name;
-    return t(`errand.row.${errand.state}` as "errand.row.asking", {
+    return t(`errand.row.${state}` as "errand.row.asking", {
       name,
       ga: particles(name).ga,
     });

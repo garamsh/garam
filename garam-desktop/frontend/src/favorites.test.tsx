@@ -65,6 +65,7 @@ test("puts the starred bots in a group of their own above the others", () => {
       [{ kind: "bot", id: "b", name: "b" }],
       <BotTable
         title="Bots"
+        held={{ org: "", screen: "bots" }}
         rows={[row("a"), row("b")]}
         choose={() => {}}
         core={{

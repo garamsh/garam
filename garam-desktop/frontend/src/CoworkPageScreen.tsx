@@ -103,6 +103,8 @@ export interface PageScreenProps {
   // Offers the palette the way to show this page's pages another way,
   // while the person may change the page.
   offerViews?: OfferViews;
+  // Says that the page is there no more, or is not the person's to read.
+  gone?: () => void;
 }
 
 export type OfferViews = (show?: (view: ViewType) => void) => void;
@@ -147,6 +149,7 @@ export function PageScreen({
   focusTitle,
   titleFocused,
   offerViews,
+  gone,
 }: PageScreenProps) {
   const t = useT();
   const name = useName();
@@ -372,6 +375,11 @@ export function PageScreen({
     titleRef.current?.focus();
     titleFocused();
   }, [focusTitle, drawn]);
+
+  const status = (p.fault as { status?: number } | null)?.status;
+  useEffect(() => {
+    if (status === 403 || status === 404) gone?.();
+  }, [status]);
 
   if (p.fault)
     return (

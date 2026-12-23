@@ -86,6 +86,7 @@ export function BotList({
         rows={rows}
         chosen={selected}
         choose={open}
+        held={{ org: "", screen: "botList" }}
         core={core}
         changed={changed}
       >

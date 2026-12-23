@@ -73,18 +73,33 @@ type Client struct {
 	// limit is how long one call about a page's sharing or comments, or
 	// one organization's chats, may take; zero is each one's own.
 	limit time.Duration
+	// uploadLimit is how long one file's way up may take; zero is
+	// uploadLimit.
+	uploadLimit time.Duration
+	// unplaced holds the documents of orders that were not placed.
+	unplaced unplaced
 	// readsNoPC is what RegisteredBots.ReadsNoPC answers.
 	readsNoPC atomic.Bool
 }
 
 // callLimit bounds a call that other work waits for: about a page's
-// sharing or comments, and about what a bot may use.
+// sharing or comments, about what a bot may use, and sending what a
+// person wrote about an order.
 const callLimit = 30 * time.Second
 
 // bounded is ctx for one such call. A server that does not answer in
 // time is one that was not reached.
 func (c *Client) bounded(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ctx, cmp.Or(c.limit, callLimit))
+}
+
+// uploadLimit bounds one file's way up, which a slow line takes minutes
+// over at the sizes the platform keeps.
+const uploadLimit = 5 * time.Minute
+
+// uploading is ctx for one file's way up.
+func (c *Client) uploading(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, cmp.Or(c.uploadLimit, uploadLimit))
 }
 
 // New is a client calling with s.

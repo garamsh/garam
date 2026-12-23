@@ -6,7 +6,6 @@ import {
   discard,
   dropAll,
   holdsAny,
-  holdsUnkept,
   keepAll,
   type Stranded,
   stranded,
@@ -18,6 +17,7 @@ import { childrenOf, countUnder } from "@garam/design/cowork/tree/tree";
 import { sendToDrawer } from "@garam/design/cowork/files/drawer-uploads";
 import { useUploads } from "@garam/design/cowork/files/upload";
 import { forgetUnsent } from "@garam/design/cowork/window/unsent";
+import { forgetHeld, useHeldScroll } from "@garam/design/hooks/use-held";
 import { Button } from "@garam/design/ui/button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -55,8 +55,7 @@ type Place = { at: "home" } | { at: "page"; id: string } | { at: "trash" };
 
 // What a space's Cowork keeps while its screen is down: the port, which
 // holds what was written and not yet kept, the place shown, opened again
-// only while it holds such writing, and the node last opened from
-// outside.
+// as the screen comes back, and the node last opened from outside.
 interface Kept {
   // Whose it is, empty for the person's own space, which is this PC's
   // and no account's.
@@ -182,6 +181,7 @@ export const dropCowork = (core: CoworkCore) => {
   // on this PC by the core. One the core could not forget is shown to
   // nobody else: it is kept by the account that wrote it.
   forgetUnsent();
+  forgetHeld();
   void core.tasks?.forgetUnsent().catch(() => undefined);
   for (const [key, one] of keptOn(core))
     if (one.account !== "") {
@@ -349,12 +349,16 @@ function SpaceCowork({
   const myTodos = useRead(cowork.myTodos);
   const readNotices = useCallback(() => cowork.pages.notices(), [cowork]);
   const notices = useRead(readNotices).data;
-  const [place, setPlace] = useState<Place>(() =>
-    own.place.at === "page" && holdsUnkept(port, own.place.id)
-      ? own.place
-      : { at: "home" },
-  );
+  const [place, setPlace] = useState<Place>(() => own.place);
   own.place = place;
+  // Where the screen was left, forgotten if that page is there no more.
+  const [left] = useState(() => own.place);
+  const treeScroll = useHeldScroll({ org: space, screen: "coworkTree" });
+  const pageScroll = useHeldScroll({
+    org: space,
+    screen: "cowork",
+    id: place.at === "page" ? place.id : place.at,
+  });
   const [failure, setFailure] = useState<string>();
   // The choice of a page to link, while it is being made.
   const [palette, setPalette] = useState<{
@@ -679,6 +683,7 @@ function SpaceCowork({
         {/* Out to the column's edges: a tree row starts where the
           menu's own rows do. */}
         <nav
+          ref={treeScroll}
           aria-label={title}
           className="-ml-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-1"
         >
@@ -736,7 +741,11 @@ function SpaceCowork({
           />
         </nav>
       </InColumn>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div
+        // A page opened at a comment scrolls to that instead.
+        ref={openAt ? undefined : pageScroll}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+      >
         {notices?.damaged && (
           <p role="alert" className="truncate px-6 pt-2 text-xs text-danger">
             {t("cowork.damaged", { reason: notices.damaged })}
@@ -783,6 +792,9 @@ function SpaceCowork({
             pickPage={openPalette}
             move={(id, parent) => moveAndSay(id, parent, null)}
             offerViews={offerViews}
+            gone={() =>
+              setPlace((now) => (now === left ? { at: "home" } : now))
+            }
             focusTitle={made === place.id}
             titleFocused={() => setMade(undefined)}
             extras={MADE.map(([type, word, also]) => ({

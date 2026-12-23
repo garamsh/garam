@@ -1,4 +1,5 @@
 import { Button } from "@garam/design/ui/button";
+import { useHeldScroll } from "@garam/design/hooks/use-held";
 import { Skeleton } from "@garam/design/ui/skeleton";
 import { useCallback, useState } from "react";
 
@@ -67,6 +68,7 @@ export function OrgAdmin({
     ),
   );
   // Counts the invitations made here, so the list of them is read again.
+  const scrolled = useHeldScroll({ org: org.id, screen: "admin", id: section });
   const [invited, setInvited] = useState(0);
   // How many invitations wait, as their list counted them.
   const [waiting, setWaiting] = useState<number>();
@@ -90,7 +92,10 @@ export function OrgAdmin({
           ))}
         </nav>
       </InColumn>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
+      <div
+        ref={scrolled}
+        className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6"
+      >
         {section === "overview" && (
           <Overview core={core} org={org} show={show} opened={opened} />
         )}

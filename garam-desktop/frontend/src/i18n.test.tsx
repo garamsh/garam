@@ -58,9 +58,11 @@ test("the system's language is Korean only where the computer's is", () => {
 });
 
 test("a word takes the values it names and leaves the rest as written", () => {
-  expect(translate("ko", "shell.closeTab", { name: "채팅" })).toBe("채팅 닫기");
-  expect(translate("en", "shell.closeTab", { name: "Chat" })).toBe(
-    "Close Chat",
+  expect(translate("ko", "here.leaveMembership", { name: "채팅" })).toBe(
+    "채팅에서 탈퇴",
+  );
+  expect(translate("en", "here.leaveMembership", { name: "Chat" })).toBe(
+    "Leave Chat",
   );
   expect(translate("en", "shell.home", {})).toBe("{name} home");
 });

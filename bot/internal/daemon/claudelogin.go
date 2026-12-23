@@ -138,7 +138,7 @@ func (c *claudeAccountRun) Wait(verifying func()) error {
 		account = accounts.DefaultID
 	}
 	// A new sign-in lifts the refusal of the old login.
-	if err := c.store.Renewed(c.harness, account); err != nil {
+	if err := c.store.SignedIn(c.harness, account); err != nil {
 		c.s.log.Warn("a signed-in account was not marked ready", "harness", c.harness, "account", account, "error", err)
 	}
 	c.s.refreshClaudeLogin()

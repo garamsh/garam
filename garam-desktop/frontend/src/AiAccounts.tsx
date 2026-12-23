@@ -33,6 +33,7 @@ import {
   needsSignIn,
   NEW_ACCOUNT,
   type ShownAccount,
+  shownAccount,
   type UsageLimit,
   useAccounts,
 } from "./accounts";
@@ -100,7 +101,7 @@ export function AiAccounts({ core }: { core: Core }) {
   const read = ENGINES.flatMap((engine) => {
     const answer = engines[engine.harness]?.answer;
     return answer?.state === "read"
-      ? [{ ...engine, accounts: (answer.accounts ?? []) as ShownAccount[] }]
+      ? [{ ...engine, accounts: (answer.accounts ?? []).map(shownAccount) }]
       : [];
   });
   const state = (harness: string) => engines[harness]?.answer?.state;
@@ -554,8 +555,8 @@ function Row({
               {t("aiAccounts.inUse")}
             </Badge>
           )}
-          {/* Where the usage is known it says when the account is back. */}
-          {!account.usage &&
+          {/* A reached limit's own line says when the account is back. */}
+          {!account.usage?.some((limit) => limit.limited && limit.resetsAt) &&
             account.state === "resting" &&
             account.restUntil && (
               <span className="text-xs text-destructive">

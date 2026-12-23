@@ -34,11 +34,29 @@ export interface UsageLimit {
 
 // An account as the screen draws it. A daemon that answers neither
 // member shows neither part.
-export type ShownAccount = EngineAccount & {
+export type ShownAccount = Omit<EngineAccount, "usage"> & {
   // The account the engine's bots run on now.
   inUse?: boolean;
   usage?: UsageLimit[];
 };
+
+// An account as the screen draws it. A window a later daemon adds has
+// no name here, so its limit is not drawn.
+export const shownAccount = (account: EngineAccount): ShownAccount => ({
+  ...account,
+  usage: account.usage?.flatMap(({ window, percent, resetsAt, ...rest }) =>
+    window === "fiveHour" || window === "week"
+      ? [
+          {
+            ...rest,
+            window,
+            percent: percent ?? undefined,
+            resetsAt: resetsAt ?? undefined,
+          },
+        ]
+      : [],
+  ),
+});
 
 // What the screen asks of a place that moves bots between accounts. A
 // Core without it shows no switch of either kind.

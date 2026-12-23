@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	bottoken "github.com/garamsh/garam/bot/api/bot-token/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
@@ -284,6 +286,50 @@ func TestReports_SendsAnItemOfTheTaskInHandAndNoMoreItemsAfterA404(t *testing.T)
 	got := s.requests()
 	require.Len(t, got, 4, "ITEM-3: no item is sent after a 404")
 	assert.Equal(t, task.path, got[3].path, "the task's end is still sent")
+}
+
+func TestReports_SendsTheUsageOfTheTaskInHandInItsOrderAndNoMoreAfterA404(t *testing.T) {
+	s := startStandIn(t)
+	hold := make(chan struct{})
+	var unknown atomic.Bool
+	s.answer = func(w http.ResponseWriter, r *http.Request) {
+		if len(s.requests()) == 1 {
+			<-hold
+		}
+		if unknown.Load() && strings.HasSuffix(r.URL.Path, hosting.UsageSuffix) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+	member := newTestReports(t, s.client(t, &fakeClock{at: time.Now()})).member("mira")
+	said := func(percent float64) agent.Usage {
+		return agent.Usage{Limits: []agent.UsageLimit{{Window: agent.UsageWeek, Percent: &percent}}}
+	}
+	member.Usage(said(1))
+	member.TaskStarted("from Ada", "")
+	require.Eventually(t, func() bool { return len(s.requests()) == 1 }, 5*time.Second, time.Millisecond)
+	member.Usage(said(2))
+	member.Usage(said(3))
+	close(hold)
+	require.Eventually(t, func() bool { return len(s.requests()) == 2 }, 5*time.Second, time.Millisecond)
+	task, usage := s.requests()[0], s.requests()[1]
+	assert.Equal(t, task.path+hosting.UsageSuffix, usage.path, "USAGE-1: of the task in hand; none before it")
+	assert.JSONEq(t, `{"limits":[{"window":"week","percent":3}]}`, usage.body, "USAGE-2: the latest of those queued")
+
+	unknown.Store(true)
+	member.Usage(said(4))
+	require.Eventually(t, func() bool { return len(s.requests()) == 3 }, 5*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool {
+		member.mu.Lock()
+		defer member.mu.Unlock()
+		return member.noUsage
+	}, 5*time.Second, time.Millisecond)
+	member.Usage(said(5))
+	member.TaskEnded(TaskDone, nil)
+
+	require.Eventually(t, func() bool { return len(s.requests()) == 4 }, 5*time.Second, time.Millisecond)
+	assert.Equal(t, task.path, s.requests()[3].path, "no usage is sent after a 404, and the task's end is")
 }
 
 func TestReports_SendsABotsAvailabilityOnEachChangeAndAgainWithin30Seconds(t *testing.T) {

@@ -18,7 +18,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states (VER-1).
-const SpecRelease = "0.6.0"
+const SpecRelease = "0.7.0"
 
 // Version is the version of the protocol these names speak.
 const Version = "hosting/v1alpha1"
@@ -43,6 +43,8 @@ const (
 	FilesSuffix = "/files"
 	// ItemsSegment follows a task's path and is followed by an item's identifier (ITEM-1). Since 0.6.0.
 	ItemsSegment = "/items/"
+	// UsageSuffix follows a task's path (USAGE-1). Since 0.7.0.
+	UsageSuffix = "/usage"
 )
 
 // AttachmentsDir is the directory of the Bot's workspace a message's files are put in, a directory of
@@ -92,6 +94,8 @@ const (
 	// Since 0.6.0.
 	MaxItemSteps = daemon.MaxItemSteps
 	MaxStep      = daemon.MaxStep
+	// MaxUsageLimits is the most limits a usage report names (USAGE-1). Since 0.7.0.
+	MaxUsageLimits = daemon.MaxUsageLimits
 )
 
 // Code names a refusal (T-3).
@@ -218,7 +222,32 @@ type Item struct {
 	Steps []string `json:"steps,omitempty"`
 }
 
+// Usage is what a task's harness said of the usage limits of the account it runs on (USAGE-1), as
+// interface 2's USE-1 reports it. Since 0.7.0.
+type Usage struct {
+	// Limits are the limits it named, each window once.
+	Limits []UsageLimit `json:"limits"`
+	// Refused is true where the provider refuses the account's requests over a limit, and ResumesAt when
+	// it takes them again, where the harness named it.
+	Refused   bool       `json:"refused,omitempty"`
+	ResumesAt *time.Time `json:"resumesAt,omitempty"`
+}
+
+// UsageLimit is one of an account's usage limits.
+type UsageLimit struct {
+	// Window is what the limit counts over, fiveHour or week, an open enumeration.
+	Window string `json:"window"`
+	// Percent is how much of it is used, 0 to 100, absent where the harness named none.
+	Percent *float64 `json:"percent,omitempty"`
+	// Limited is true where the limit is reached.
+	Limited bool `json:"limited,omitempty"`
+	// ResetsAt is when the window begins anew, absent where the harness named none.
+	ResetsAt *time.Time `json:"resetsAt,omitempty"`
+}
+
 var (
+	// windowForm is the form of a usage limit's window.
+	windowForm = regexp.MustCompile(`^[a-z][A-Za-z0-9]{0,31}$`)
 	// taskIDForm is a DNS label.
 	taskIDForm  = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 	outcomeForm = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
@@ -271,6 +300,33 @@ func CheckItem(task, id string, it Item) error {
 		if !oneLine(step, MaxStep) {
 			return fmt.Errorf("a step is one line of 1 to %d characters", MaxStep)
 		}
+	}
+	return nil
+}
+
+// CheckUsage refuses a usage report, under its task's identifier, that USAGE-1 does not take.
+func CheckUsage(task string, u Usage) error {
+	switch {
+	case !taskIDForm.MatchString(task):
+		return fmt.Errorf("the task's identifier %q is not a DNS label", task)
+	case len(u.Limits) > MaxUsageLimits:
+		return fmt.Errorf("a report names at most %d limits", MaxUsageLimits)
+	case len(u.Limits) == 0 && !u.Refused:
+		return errors.New("a report names a limit or says that requests are refused")
+	case u.ResumesAt != nil && !u.Refused:
+		return errors.New("resumesAt is of requests that are refused")
+	}
+	seen := map[string]bool{}
+	for _, l := range u.Limits {
+		switch {
+		case !windowForm.MatchString(l.Window):
+			return fmt.Errorf("window %q is not a window", l.Window)
+		case seen[l.Window]:
+			return fmt.Errorf("window %q is named twice", l.Window)
+		case l.Percent != nil && (*l.Percent < 0 || *l.Percent > 100):
+			return errors.New("percent is not of 0 to 100")
+		}
+		seen[l.Window] = true
 	}
 	return nil
 }

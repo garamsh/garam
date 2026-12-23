@@ -24,6 +24,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"sigs.k8s.io/yaml"
 )
@@ -250,6 +251,12 @@ func (c *Checker) kind(where string, schema any, rt reflect.Type) {
 	if rt == reflect.TypeFor[json.RawMessage]() || rt.Kind() == reflect.Interface {
 		if _, typed := s["type"]; typed {
 			c.problem("%s: the Go type holds any JSON, and the schema says type %v", where, s["type"])
+		}
+		return
+	}
+	if rt == reflect.TypeFor[time.Time]() {
+		if s["type"] != "string" || s["format"] != "date-time" {
+			c.problem("%s: the Go type is a time, which JSON carries as RFC 3339, and the schema's type is %v of format %v", where, s["type"], s["format"])
 		}
 		return
 	}

@@ -1,9 +1,11 @@
 package v1alpha1_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
@@ -99,4 +101,32 @@ func TestCheckItem_ITEM1(t *testing.T) {
 		assert.Error(t, v1alpha1.CheckItem("t-1", bad.id, bad.item), label)
 	}
 	assert.Error(t, v1alpha1.CheckItem("T_1", "i-1", v1alpha1.Item{Summary: "Subagent"}), "a task that is no DNS label")
+}
+
+func TestCheckUsage_USAGE1(t *testing.T) {
+	part := func(of float64) *float64 { return &of }
+	at := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	for label, ok := range map[string]v1alpha1.Usage{
+		"both windows":     {Limits: []v1alpha1.UsageLimit{{Window: "fiveHour", Percent: part(0)}, {Window: "week", Percent: part(100), Limited: true, ResetsAt: &at}}},
+		"a refusal alone":  {Refused: true, ResumesAt: &at},
+		"a window to come": {Limits: []v1alpha1.UsageLimit{{Window: "month"}}},
+	} {
+		assert.NoError(t, v1alpha1.CheckUsage("t-1", ok), label)
+	}
+	many := v1alpha1.Usage{}
+	for i := range v1alpha1.MaxUsageLimits + 1 {
+		many.Limits = append(many.Limits, v1alpha1.UsageLimit{Window: fmt.Sprintf("w%d", i)})
+	}
+	for label, bad := range map[string]v1alpha1.Usage{
+		"nothing said":           {},
+		"too many limits":        many,
+		"a window of no form":    {Limits: []v1alpha1.UsageLimit{{Window: "Five hours"}}},
+		"a window named twice":   {Limits: []v1alpha1.UsageLimit{{Window: "week"}, {Window: "week"}}},
+		"less than none":         {Limits: []v1alpha1.UsageLimit{{Window: "week", Percent: part(-1)}}},
+		"more than all":          {Limits: []v1alpha1.UsageLimit{{Window: "week", Percent: part(100.5)}}},
+		"a resume of no refusal": {Limits: []v1alpha1.UsageLimit{{Window: "week"}}, ResumesAt: &at},
+	} {
+		assert.Error(t, v1alpha1.CheckUsage("t-1", bad), label)
+	}
+	assert.Error(t, v1alpha1.CheckUsage("T_1", v1alpha1.Usage{Refused: true}), "a task that is no DNS label")
 }

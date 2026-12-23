@@ -178,7 +178,10 @@ where a message is unread. The organizations' chats are read in one
 call, and each organization in turn where the platform has no list of
 them all; one that could not be read is named above the chat with a way
 to read it alone. An organization's chat with a person or a group is not
-listed, as the desktop opens none. A cluster bot's chat is marked read
+listed, as the desktop opens none. A chat is named, archived and
+deleted where it is kept
+([ADR-0413](./adr/0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)).
+A cluster bot's chat is marked read
 on the platform, up to its latest message. The mark is what a cluster
 bot last reported to its organization, and for this PC's bots what the
 place says of them; nothing is drawn where neither is known. The + on
@@ -493,17 +496,15 @@ reason. Each Bot shows one state, which `frontend/src/state.ts` picks
 from its stop flags, its activity and the daemon's `Available`
 condition. The page asks for the list again 5 seconds after each answer.
 
-Which AI runs a bot is its company and its model
-(`frontend/src/botAI.ts`, ADR-0394 decision 19), in the table, the
-profile, the organization's People and beside a chat's Send. A bot of
-this PC says what it declares to the place, and its company is the
-engine catalog's. Where an organization holds it, its profile adds "As
-the PC reports", with when the organization was told where it was told
-exactly that. Any other bot says what garam answers: a company garam
-leaves out reads "not known", and the catalog does not fill it in. A bot
-with no model set says the engine's own. Where a bot runs is
-"Personal PC" or "Organization cluster", in words that hold for whoever
-reads them. How it is isolated is said only where this PC holds it.
+Which AI runs a bot is said as its model alone
+(`frontend/src/botAI.ts`,
+[ADR-0412](./adr/0412-a-screen-says-the-model-a-bot-runs-on-alone-and-not-that-its-pc-reported-it.md)),
+in the table, the profile, the organization's People and beside a chat's
+Send. A bot of this PC says what it declares to the place and any other
+bot what garam answers. A bot with no model set says the engine's own.
+Where a bot runs is "This PC" or "Organization cluster", and nothing is
+said of where for one that neither this PC holds nor a cluster runs.
+How it is isolated is said only where this PC holds it.
 
 A row opens the Bot's profile: its state, its current task, and the
 tasks it finished in the daemon's last 24 hours with their outcomes and
@@ -1028,9 +1029,19 @@ keyring, and calls the connectors' servers itself.
   time where the server answers none or a tree at its bound, and the two
   controls that make a drawer are drawn only where the listing says the
   server knows drawers. The pages are read once more after files sent
-  into a drawer are all kept. The order picked for a list lasts while
-  the page is open. The palette offers no drawer command and no search
-  inside a drawer. The web does not build drawers yet.
+  into a drawer are all kept. The order picked for a list is kept on
+  this PC; a list picked as a page's view is written on its sheet. In
+  the Cowork the palette offers to make a drawer and to make the open
+  page one or a page again, and a drawer's find button opens it on the
+  pages below that one, matched by title or body: the core reads its
+  own, and an organization's server is asked under that page. No mark
+  is offered on a to-do, a schedule or a page in the trash
+  ([ADR-0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)).
+- A page under another is saved as that one's template, its markdown on
+  that page's sheet, in both spaces; an empty page there offers it before
+  the built-in ones. Saving over one asks first. A top page, a page in
+  the trash and one under a page the person may not change are offered
+  no saving.
 - A chat room at `a/b` keeps its members, messages and meetings as JSON
   lines in the file `a/b` beside its node file; its members are the
   person and the bots they run. The room screen draws the talk and,

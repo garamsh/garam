@@ -144,6 +144,9 @@ async function writeOrder(over: Parameters<typeof stubCore>[0] = {}) {
   fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
     target: { value: "Two mugs" },
   });
+  // Typed before the form is subscribed to what it holds, it is drawn
+  // only once it is, and until then the order cannot be sent.
+  await vi.waitFor(() => expect(button("Send order").disabled).toBe(false));
 }
 
 async function leaveAndReturnToStore() {

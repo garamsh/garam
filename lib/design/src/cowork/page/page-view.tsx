@@ -54,6 +54,7 @@ import { type SaveState, PageHeader } from "./header";
 import { MarkdownView } from "./markdown-view";
 import { type MoreItem, moreItems } from "./more";
 import { sameLines } from "./rebase";
+import { ReplaceTemplateDialog } from "./replace-template-dialog";
 import { Templates } from "./templates";
 import { NotSaved } from "./use-page";
 
@@ -184,7 +185,8 @@ export function PageView({
   // from, for when the history closes.
   openHistory?: (restoreFocus: () => void) => void;
   closePreview: () => void;
-  // Absent where the app keeps no templates.
+  // The templates the page above keeps, which saving one there writes
+  // over. Absent where the app keeps no templates.
   templates?: { id: string; name: string }[];
   titleRef: RefObject<HTMLDivElement | null>;
   actions: PageActions;
@@ -217,6 +219,8 @@ export function PageView({
   const name = useName();
   const [sharing, setSharing] = useState(false);
   const [markdown, setMarkdown] = useState(false);
+  // The page whose saving as a template waits for a yes.
+  const [replacing, setReplacing] = useState<string>();
   // Who manages a page, as the share window last read it.
   const [reached, setReached] = useState<{
     page: string;
@@ -366,7 +370,10 @@ export function PageView({
     {
       history: openHistory && showHistory,
       markdown: () => setMarkdown(true),
-      saveTemplate: actions.saveTemplate,
+      saveTemplate:
+        actions.saveTemplate &&
+        (() =>
+          templates?.length ? setReplacing(page.id) : actions.saveTemplate?.()),
       duplicate: actions.duplicate,
     },
     moreExtra,
@@ -455,11 +462,12 @@ export function PageView({
         actions.starts?.write(() => before);
       putBack?.();
     });
+  // The page's own come first: they were made for what is under it.
   const offered = [
+    ...(templates ?? []),
     ...(actions.starts
       ? BUILTIN_TEMPLATES.map((b) => ({ id: b.id, name: t(b.name) }))
       : []),
-    ...(templates ?? []),
   ];
 
   const latestMore = useRef(more);
@@ -762,6 +770,14 @@ export function PageView({
       )}
 
       {comments?.window}
+      <ReplaceTemplateDialog
+        name={replacing === page.id ? (templates?.[0]?.name ?? null) : null}
+        keep={() => setReplacing(undefined)}
+        replace={() => {
+          setReplacing(undefined);
+          actions.saveTemplate?.();
+        }}
+      />
       <ShareDialog
         page={page}
         pages={pages}

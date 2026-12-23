@@ -91,6 +91,32 @@ function CommandInput({
   )
 }
 
+// The field of a window that finds: one line with a rule under it.
+function CommandLineInput({
+  className,
+  ...props
+}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+  return (
+    <div
+      data-slot="command-input-wrapper"
+      className="flex items-center gap-3 border-b px-3"
+    >
+      <SearchIcon
+        aria-hidden
+        className="size-4.5 shrink-0 text-muted-foreground"
+      />
+      <CommandPrimitive.Input
+        data-slot="command-input"
+        className={cn(
+          "h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-0",
+          className
+        )}
+        {...props}
+      />
+    </div>
+  )
+}
+
 function CommandList({
   className,
   ...props
@@ -189,6 +215,7 @@ export {
   Command,
   CommandDialog,
   CommandInput,
+  CommandLineInput,
   CommandList,
   CommandEmpty,
   CommandGroup,

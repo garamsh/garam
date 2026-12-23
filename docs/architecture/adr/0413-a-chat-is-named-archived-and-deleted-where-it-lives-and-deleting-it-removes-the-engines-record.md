@@ -44,8 +44,10 @@ the records of the engine that answered, in the bot's workspace.
    that the conversation is forgotten. A turn of a forgotten name that
    the process already holds is dropped and not run, so that it writes
    no record again; the change that builds this is tested for it. A bot
-   that is off or out of reach forgets when it next runs. No workspace
-   image changes.
+   that is off or out of reach forgets when it next runs. The workspace
+   removes a session's files under `todos/` itself, which the engine's
+   purge leaves; that comes with a bot's next image, and nothing else
+   here needs one.
 7. **A turn a cluster bot is answering is not stopped, for now.** Its
    answer is refused, the tools it runs go on until it ends, and its
    records go with the forget that follows. Stopping it can be added
@@ -56,10 +58,11 @@ the records of the engine that answered, in the bot's workspace.
 9. **A PC bot's chat is forgotten through the daemon**, one message's
    run at a time: interface 12 gains the operation, decided in the bot's
    own ADR with the change that builds it. The desktop removes its words
-   and files only once the daemon says the records are gone, and keeps
-   the deletion pending where the workspace cannot be reached. Where the
-   engine keeps a record the daemon cannot remove, the screen says that
-   it stays rather than that the chat is deleted.
+   and files only once the daemon says the records are gone, the
+   session's files under `todos/` among them, and keeps the deletion
+   pending where the workspace cannot be reached. Where the engine keeps
+   a record the daemon cannot remove, the screen says that it stays
+   rather than that the chat is deleted.
 10. **A chat with a bot that is gone** is deleted by removing the words
     and files. Deleting a bot offers to delete the person's chat with
     it, chosen unless they say otherwise, and does so before the bot
@@ -89,8 +92,12 @@ answer keeps the words from coming back.
     leads to;
   - what database backups and the model's provider keep;
   - what the bot itself wrote in its work folders or its memory;
-  - what Claude Code 2.1.329's own purge leaves, a session's hook
-    environment and shell snapshots, which hold no transcript.
+  - a session's hook environment, which holds what a hook set, and shell
+    snapshots, which hold the shell's functions, aliases and `PATH` as
+    they were before any command of the conversation; Claude Code
+    2.1.329's purge removes neither, and neither holds its words;
+  - a session's `todos/` files in the workspace of a bot on an image
+    older than the one that removes them.
 - A deleted bot's volume goes only where its StorageClass's reclaim
   policy is Delete.
 - An organization chat's records stay in the workspace of a bot whose

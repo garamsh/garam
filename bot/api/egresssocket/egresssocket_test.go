@@ -81,3 +81,19 @@ func TestModels_AreWrittenAndRead(t *testing.T) {
 func TestLLMURL_IsTheListenersBaseURLForTheSecret(t *testing.T) {
 	assert.Equal(t, "http://egress/llm/gabc/", egresssocket.LLMURL("gabc"))
 }
+
+func TestModelsListed_IsWhatWasMarkedLast(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+	require.NoError(t, egresssocket.UnmarkModelsListed(dir))
+	for _, mark := range []bool{false, true, false} {
+		if mark {
+			require.NoError(t, egresssocket.MarkModelsListed(dir))
+		} else {
+			require.NoError(t, egresssocket.UnmarkModelsListed(dir))
+		}
+		listed, err := egresssocket.ModelsListed(dir)
+		require.NoError(t, err)
+		require.Equal(t, mark, listed)
+	}
+}

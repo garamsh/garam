@@ -4,9 +4,13 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,6 +80,14 @@ func serve(t *testing.T, dir string, key *ecdh.PrivateKey) *control {
 	return c
 }
 
+// setAll sets copies, all of which the gateway takes.
+func setAll(t *testing.T, g *egress.Gateway, copies []secret.Copy) {
+	t.Helper()
+	left, err := g.Set(t.Context(), copies)
+	require.NoError(t, err)
+	require.Empty(t, left)
+}
+
 func gatewayDir(t *testing.T) string {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "eg")
@@ -101,11 +113,11 @@ func TestSet_SealsEachCopyAndSetsEachBotsWorkspaceAndDestinations(t *testing.T) 
 	gh := secret.Binding{Secret: "github", Gateway: secret.GatewayName("github", "ann"), Placeholder: secret.StandIn("github", "ann"), Sites: []string{"api.github.com"}}
 	model := secret.Binding{Secret: "claude", Gateway: secret.GatewayName("claude", "ann"), Placeholder: secret.StandIn("claude", "ann"),
 		Sites: []string{"api.anthropic.com"}, Model: secret.ProviderAnthropic}
-	require.NoError(t, g.Set(t.Context(), []secret.Copy{
+	setAll(t, g, []secret.Copy{
 		{Bot: "ann", Binding: gh, Value: "ghp_value"},
 		{Bot: "ann", Binding: model, Value: "sk-ant", LLM: &secret.LLM{Provider: secret.ProviderAnthropic,
 			AllowedModels: []string{"claude-sonnet", "claude-opus"}, Limits: secret.Limits{TokensPerDay: 1000}}},
-	}))
+	})
 
 	require.Len(t, c.table.Workspaces, 1)
 	w := c.table.Workspaces[0]
@@ -157,8 +169,8 @@ func TestSet_RemovesTheCAOfABotTheGatewayHoldsNoneFor(t *testing.T) {
 	serve(t, dir, key)
 	require.NoError(t, egresssocket.WriteCA(dir, "ann", "an earlier CA"))
 
-	require.NoError(t, egress.New(dir).Set(t.Context(), []secret.Copy{{Bot: "ann", Value: "v",
-		Binding: secret.Binding{Gateway: "g1", Placeholder: "p1", Sites: []string{"api.github.com"}}}}))
+	setAll(t, egress.New(dir), []secret.Copy{{Bot: "ann", Value: "v",
+		Binding: secret.Binding{Gateway: "g1", Placeholder: "p1", Sites: []string{"api.github.com"}}}})
 
 	assert.NoFileExists(t, egresssocket.CAFile(dir, "ann"))
 	models, err := egresssocket.ReadModels(dir, "ann")
@@ -166,17 +178,57 @@ func TestSet_RemovesTheCAOfABotTheGatewayHoldsNoneFor(t *testing.T) {
 	assert.Empty(t, models, "a bot given no model key has none listed")
 }
 
-func TestSet_RefusesASiteThatIsAnAddressBeforeSendingAnything(t *testing.T) {
-	dir := gatewayDir(t)
-	key, err := ecdh.X25519().GenerateKey(rand.Reader)
-	require.NoError(t, err)
-	c := serve(t, dir, key)
+// The gateway takes a table whole or not at all, so what it would refuse
+// is left out and the rest is set.
+func TestSet_LeavesOutACopyTheGatewayWouldRefuseAndSetsTheRest(t *testing.T) {
+	http := func(id, value string, sites ...string) secret.Copy {
+		return secret.Copy{Bot: "ann", Value: secret.Value(value), Binding: secret.Binding{Secret: id,
+			Gateway: secret.GatewayName(id, "ann"), Placeholder: secret.StandIn(id, "ann"), Sites: sites}}
+	}
+	model := http("bad", strings.Repeat("v", egressapi.MaxValue+1), "api.anthropic.com")
+	model.LLM = &secret.LLM{Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-sonnet"}}
+	var many []secret.Copy
+	for i := range egressapi.MaxBindings {
+		many = append(many, http(fmt.Sprint("s", i), "v", "api.github.com"))
+	}
+	for name, tt := range map[string]struct {
+		copies []secret.Copy
+		err    error
+		models []egresssocket.Model
+	}{
+		"a site that is an address":         {[]secret.Copy{http("bad", "v", "10.0.0.1:8123")}, egress.ErrSite, nil},
+		"no site":                           {[]secret.Copy{http("bad", "v")}, egress.ErrRefused, nil},
+		"a value longer than it takes":      {[]secret.Copy{http("bad", strings.Repeat("v", egressapi.MaxValue+1), "a.example.com")}, egress.ErrRefused, nil},
+		"more secrets than it takes of one": {append(many, http("bad", "v", "api.github.com")), egress.ErrRefused, nil},
+		"a model key": {[]secret.Copy{model}, egress.ErrRefused,
+			[]egresssocket.Model{{Provider: "anthropic", Missing: egresssocket.MissingRefused}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := gatewayDir(t)
+			key, err := ecdh.X25519().GenerateKey(rand.Reader)
+			require.NoError(t, err)
+			c := serve(t, dir, key)
+			g := egress.New(dir)
+			good := http("good", "v", "api.github.com")
+			good.Bot = "bob"
 
-	err = egress.New(dir).Set(t.Context(), []secret.Copy{{Bot: "ann", Value: "v",
-		Binding: secret.Binding{Gateway: "g1", Placeholder: "p1", Sites: []string{"10.0.0.1"}}}})
+			left, err := g.Set(t.Context(), append(slices.Clone(tt.copies), good))
 
-	require.ErrorIs(t, err, egress.ErrSite)
-	assert.Empty(t, c.table.Workspaces)
+			require.NoError(t, err)
+			require.Len(t, left, 1)
+			require.ErrorIs(t, left["bad"], tt.err)
+			assert.NotContains(t, left["bad"].Error(), "10.0.0.1", "a site is the owner's, and this goes to the log")
+			assert.Len(t, c.table.Secrets, len(tt.copies), "all but the one left out")
+			assert.Equal(t, egresssocket.ID("bob"), c.table.Workspaces[len(c.table.Workspaces)-1].ID)
+			models, err := egresssocket.ReadModels(dir, "ann")
+			require.NoError(t, err)
+			assert.ElementsMatch(t, tt.models, models)
+			listed, err := egresssocket.ModelsListed(dir)
+			require.NoError(t, err)
+			assert.True(t, listed)
+			require.NoError(t, g.SetApps(t.Context(), nil), "the apps are set beside it")
+		})
+	}
 }
 
 func TestUsage_ReadsTheModelRecordsOfGaramsSecretsAndForgets(t *testing.T) {
@@ -224,7 +276,7 @@ func TestSetApps_BindsABrokerSecretToEachRegisteredBotsWorkspaceUnderItsSandbox(
 
 	gh := secret.Binding{Secret: "github", Gateway: secret.GatewayName("github", "ann"), Placeholder: secret.StandIn("github", "ann"),
 		Sites: []string{"api.github.com"}}
-	require.NoError(t, g.Set(t.Context(), []secret.Copy{{Bot: "ann", Binding: gh, Value: "ghp_value"}}))
+	setAll(t, g, []secret.Copy{{Bot: "ann", Binding: gh, Value: "ghp_value"}})
 
 	require.Len(t, c.table.Workspaces, 2)
 	ann, bea := c.table.Workspaces[0], c.table.Workspaces[1]
@@ -271,7 +323,7 @@ func TestSetApps_BindsAPersonalBotsServiceUnderItsGRNAsTheSandboxUid(t *testing.
 		Sites: []string{"api.github.com"}}
 	require.NoError(t, g.SetApps(t.Context(), []egress.App{pat}))
 
-	require.NoError(t, g.Set(t.Context(), []secret.Copy{{Bot: "pat", Binding: gh, Value: "ghp_value"}}))
+	setAll(t, g, []secret.Copy{{Bot: "pat", Binding: gh, Value: "ghp_value"}})
 
 	require.Len(t, c.table.Workspaces, 1)
 	w := c.table.Workspaces[0]
@@ -288,7 +340,7 @@ func TestSetApps_LeavesOutAnAppTheGatewayWouldRefuseAndKeepsTheRest(t *testing.T
 	require.NoError(t, err)
 	c := serve(t, dir, key)
 	g := egress.New(dir)
-	require.NoError(t, g.Set(t.Context(), nil))
+	setAll(t, g, nil)
 
 	require.NoError(t, g.SetApps(t.Context(), []egress.App{
 		{Bot: "ann", Registration: "REG1", Organization: "acme", Connection: "lan", Hosts: []string{"10.0.0.1"}},
@@ -299,4 +351,94 @@ func TestSetApps_LeavesOutAnAppTheGatewayWouldRefuseAndKeepsTheRest(t *testing.T
 	require.Len(t, c.table.Workspaces, 1)
 	assert.Equal(t, []egressapi.Binding{{Placeholder: "{{connection:mail}}",
 		Secret: egressapi.SecretRef{Caller: egress.Caller, Name: egress.AppSecretName("acme", "mail")}}}, c.table.Workspaces[0].Bindings)
+}
+
+func TestSet_MarksTheModelKeysListedOnceEveryListIsWritten(t *testing.T) {
+	dir := gatewayDir(t)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	serve(t, dir, key)
+	g := egress.New(dir)
+	listed := func() bool {
+		ok, err := egresssocket.ModelsListed(dir)
+		require.NoError(t, err)
+		return ok
+	}
+	require.False(t, listed())
+
+	setAll(t, g, nil)
+	assert.True(t, listed())
+
+	// A folder in the place of ann's list fails its write.
+	require.NoError(t, os.MkdirAll(filepath.Join(egresssocket.ModelsFile(dir, "ann"), "in-the-way"), 0o700))
+	_, err = g.Set(t.Context(), []secret.Copy{{Bot: "ann", Value: "v",
+		Binding: secret.Binding{Secret: "s", Gateway: "g", Placeholder: "p", Sites: []string{"api.github.com"}}}})
+	require.Error(t, err)
+	assert.False(t, listed(), "a list that was not written")
+}
+
+func TestHoldNoModelKeys_MarksThemListedWhereTheGatewayNeverRan(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "egress")
+	require.NoError(t, egress.New(dir).HoldNoModelKeys(t.Context()))
+	listed, err := egresssocket.ModelsListed(dir)
+	require.NoError(t, err)
+	assert.True(t, listed)
+	info, err := os.Stat(egresssocket.Sockets(dir))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+
+	require.NoError(t, egresssocket.WriteModels(dir, "ann", []egresssocket.Model{{Provider: "anthropic", Secret: "g", Placeholder: "p"}}))
+	require.NoError(t, egress.New(dir).HoldNoModelKeys(t.Context()))
+	models, err := egresssocket.ReadModels(dir, "ann")
+	require.NoError(t, err)
+	assert.Empty(t, models, "a key taken back while the gateway did not run")
+}
+
+// The apps are set apart from the secrets, and set no copy again that Set
+// or Drop left out of the table before it failed.
+func TestSetApps_PutsNoCopyBackThatWasTakenOut(t *testing.T) {
+	copyOf := func(bot string) secret.Copy {
+		return secret.Copy{Bot: bot, Value: "v", Binding: secret.Binding{Secret: "gh", Gateway: secret.GatewayName("gh", bot),
+			Placeholder: secret.StandIn("gh", bot), Sites: []string{"api.github.com"}}}
+	}
+	for name, takeOut := range map[string]func(*egress.Gateway) error{
+		"Set":  func(g *egress.Gateway) error { _, err := g.Set(t.Context(), []secret.Copy{copyOf("bob")}); return err },
+		"Drop": func(g *egress.Gateway) error { _, err := g.Drop(t.Context(), "gh", "ann"); return err },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := gatewayDir(t)
+			key, err := ecdh.X25519().GenerateKey(rand.Reader)
+			require.NoError(t, err)
+			c := serve(t, dir, key)
+			g := egress.New(dir)
+			setAll(t, g, []secret.Copy{copyOf("ann"), copyOf("bob")})
+			require.Len(t, c.table.Secrets, 2)
+
+			// A folder in the place of bob's CA fails its write.
+			require.NoError(t, os.MkdirAll(filepath.Join(egresssocket.CAFile(dir, "bob"), "in-the-way"), 0o700))
+			require.Error(t, takeOut(g))
+			require.NoError(t, os.RemoveAll(egresssocket.CAFile(dir, "bob")))
+			require.NoError(t, g.SetApps(t.Context(), nil))
+
+			require.Len(t, c.table.Secrets, 1)
+			assert.Equal(t, secret.GatewayName("gh", "bob"), c.table.Secrets[0].Name)
+		})
+	}
+}
+
+func TestReady_ASocketNobodyListensOnIsNoGateway(t *testing.T) {
+	dir := gatewayDir(t)
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: egresssocket.Control(dir), Net: "unix"})
+	require.NoError(t, err)
+	l.SetUnlinkOnClose(false)
+	require.NoError(t, l.Close())
+	g := egress.New(dir)
+
+	ready, err := g.Ready(t.Context())
+	require.NoError(t, err)
+	assert.False(t, ready)
+	_, err = g.Set(t.Context(), nil)
+	require.ErrorIs(t, err, egress.ErrUnreachable)
+	assert.NotContains(t, err.Error(), dir, "it goes to the log")
 }

@@ -79,7 +79,7 @@ func TestRecordedMessages_RecordsATasksResultWhereItIsKeptAsAReply(t *testing.T)
 	task.Sender, task.Recipient = "ada", "reg"
 	require.NoError(t, r.Add(t.Context(), task, "reg"))
 	reply := message.Message{ID: "r1", Kind: message.KindChat, Sender: "reg", Recipient: "ada", Body: "done", State: message.StateSent, Result: true, RepliedTo: "t1"}
-	finished, err := r.Finish(t.Context(), "t1", message.TaskDone, &reply)
+	finished, err := r.Finish(t.Context(), "t1", message.TaskDone, "", &reply)
 	require.NoError(t, err)
 	require.True(t, finished)
 	assert.Equal(t, []string{"chat:t1:ada>reg", "chat:r1:reg>ada"}, n.messages)

@@ -96,7 +96,7 @@ func main() {
 	}
 	shareSync := app.NewCoworkShareSync(shares)
 	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
-	chats := app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks)
+	chats := app.WithSecretGrants(app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks), hub.Secrets)
 	// The page's offers, and the ones the owner sends from the Inbox at a
 	// bot's ask, go through one service (ADR-0335).
 	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))
@@ -119,12 +119,23 @@ func main() {
 	unsent := cowork.Unsent()
 	reporter := presence.NewService(local, app.NewPresenceRoster(hub.Registered, garam, hub.PersonalRemovals),
 		app.NewPresenceWork(hub.Messages, hub.HeldTasks), app.NewPresenceRunner(garam), hub.Registered, place.ClockSleep, time.Now)
+	accountChanged := make(chan struct{}, 1)
+	changed := func() {
+		select {
+		case accountChanged <- struct{}{}:
+		default:
+		}
+	}
 	hooks := app.AccountHooks{SignedIn: func(ctx context.Context) {
 		reporter.Again()
+		changed()
 		// It asks garam once for each bot, which the sign-in does not
 		// wait for.
 		go personalBots.Retry(ctx)
-	}, Known: unsent.KeepFor, SignedOut: files.EndOrganizations}
+	}, Known: unsent.KeepFor, SignedOut: func() {
+		files.EndOrganizations()
+		changed()
+	}}
 	if hub.Apps != nil {
 		hooks.Disconnected = hub.Apps.Unbind
 	}
@@ -174,7 +185,7 @@ func main() {
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
-			app.Bound(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage}),
+			app.Bound(&gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases))),
 			app.Bound(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
@@ -255,6 +266,8 @@ func main() {
 		})
 	}
 	err = wails.Run()
+	// Work with no end of its own may be refreshing the session still.
+	signedIn.Close()
 	if closeErr := files.Close(); closeErr != nil {
 		log.Print(closeErr)
 	}

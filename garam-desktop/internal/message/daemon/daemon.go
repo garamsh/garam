@@ -66,6 +66,7 @@ func (b *Bots) Read(ctx context.Context, bot, id string) (message.Result, error)
 		Ended:  m.State == v1alpha1.MessageDone,
 		Failed: m.Outcome != v1alpha1.OutcomeDone,
 		Text:   m.Result,
+		Reason: m.Reason,
 	}
 	if m.StartedAt != nil {
 		result.Started = m.StartedAt.UTC()

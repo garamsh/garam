@@ -277,6 +277,8 @@ func (s *service) availableLocked(bot *declaration.Bot) metav1.Condition {
 	switch {
 	case s.stops[bot.Name] == stopDone:
 		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "stopped through the daemon's local API"
+	case s.lacksSandboxLocked(bot):
+		condition.Reason, condition.Message = v1alpha1.ReasonSandboxRequired, noSandbox
 	case s.hostEnded:
 		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "the host child stopped"
 		if s.hostReason != "" {
@@ -304,23 +306,36 @@ func (s *service) availableLocked(bot *declaration.Bot) metav1.Condition {
 // one the driver drives, is a template of the Bot lifetime whose class names a linked provider, which
 // has an image for the Bot's harness. s.mu is held.
 func (s *service) hasWorkspaceLocked(bot *declaration.Bot) bool {
+	_, ok := s.opts.WorkspaceProviders[s.providerOfLocked(bot)][bot.Spec.Agent.Harness]
+	return ok
+}
+
+// providerOfLocked is the provider the class of the Bot's first attachment names, linked or not, and
+// empty where the daemon serves no such attachment. s.mu is held.
+func (s *service) providerOfLocked(bot *declaration.Bot) string {
 	if len(bot.Spec.Workspaces) == 0 {
-		return false
+		return ""
 	}
 	template := bot.Spec.Workspaces[0].Template
 	if template == nil || template.Lifetime != declaration.LifetimeBot {
-		return false
+		return ""
 	}
 	o, ok := s.objects[v1alpha1.KindWorkspaceClass+"/"+template.Class]
 	if !ok {
-		return false
+		return ""
 	}
 	class, ok := o.value.(*declaration.WorkspaceClass)
 	if !ok {
-		return false
+		return ""
 	}
-	_, ok = s.opts.WorkspaceProviders[class.Spec.Provider][bot.Spec.Agent.Harness]
-	return ok
+
+	return class.Spec.Provider
+}
+
+// lacksSandboxLocked reports whether the Bot requires a sandbox and its provider runs its workspaces with
+// none. s.mu is held.
+func (s *service) lacksSandboxLocked(bot *declaration.Bot) bool {
+	return s.opts.UnsandboxedProvider != "" && sandboxRequired(bot) && s.providerOfLocked(bot) == s.opts.UnsandboxedProvider
 }
 
 // refreshLocked writes a Bot's status where its Available condition is no longer what it holds, so a

@@ -153,9 +153,10 @@ func (f *fixturePlace) start(ctx context.Context) error {
 	screens := daemon.WithScreens(f.screens)
 	memory := daemon.WithMemory(daemon.NewMemory(svc, []daemon.WorkspaceProvider{{Name: "container", Provider: f.homes}}))
 	records := daemon.WithRunRecords(daemon.NewRunRecords(svc, nil))
-	f.api = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid()}, f.logger, memory, screens, records)
-	f.denied = daemon.NewHandler(svc, func() []int { return nil }, nil, f.logger, memory, screens, records)
-	f.controller = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{fixtureControllerOwner()}, f.logger, memory, screens, records)
+	folders := daemon.WithFolders(daemon.NewFolders(svc, nil, nil, f.screens))
+	f.api = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid()}, f.logger, memory, screens, records, folders)
+	f.denied = daemon.NewHandler(svc, func() []int { return nil }, nil, f.logger, memory, screens, records, folders)
+	f.controller = daemon.NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{fixtureControllerOwner()}, f.logger, memory, screens, records, folders)
 	return nil
 }
 

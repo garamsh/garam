@@ -228,6 +228,10 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 		http.MethodGet: s.getMessage, http.MethodPut: s.putMessage, http.MethodDelete: s.deleteMessage,
 	})
 	route(p+"/objects/Bot/{name}/forget-messages", map[string]http.HandlerFunc{http.MethodPost: s.forgetMessages})
+	route(p+"/objects/Bot/{name}/folders", map[string]http.HandlerFunc{http.MethodGet: ownerFolders(owners, s.botFolders)})
+	route(p+"/objects/Bot/{name}/folders/remove", map[string]http.HandlerFunc{http.MethodPost: ownerFolders(owners, s.removeBotFolders)})
+	route(p+"/folders", map[string]http.HandlerFunc{http.MethodGet: ownerFolders(owners, s.leftFolders)})
+	route(p+"/folders/remove", map[string]http.HandlerFunc{http.MethodPost: ownerFolders(owners, s.removeLeftFolders)})
 	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: ownerMemory(owners, s.getMemory)})
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: ownerMemory(owners, s.changeMemory(true))})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: ownerMemory(owners, s.changeMemory(false))})

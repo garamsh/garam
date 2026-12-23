@@ -55,6 +55,10 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 		http.MethodGet: h.getMessage, http.MethodPut: h.putMessage, http.MethodDelete: h.deleteMessage,
 	})
 	route(p+"/objects/Bot/{name}/forget-messages", map[string]http.HandlerFunc{http.MethodPost: h.forgetMessages})
+	route(p+"/objects/Bot/{name}/folders", map[string]http.HandlerFunc{http.MethodGet: h.folderOwner(owners, h.botFolderList)})
+	route(p+"/objects/Bot/{name}/folders/remove", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.removeBotFolders)})
+	route(p+"/folders", map[string]http.HandlerFunc{http.MethodGet: h.folderOwner(owners, h.leftFolders)})
+	route(p+"/folders/remove", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.removeLeftFolders)})
 	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.editMemory)})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.forgetMemory)})
@@ -151,6 +155,8 @@ type handler struct {
 	log    *slog.Logger
 	// memory serves the Bots' memory, nil where the daemon links no workspace provider.
 	memory Memory
+	// folders serves the Bots' folders, nil where there is no workspace.
+	folders Folders
 	// records removes what the Bots' workspaces keep of a task, nil where there is no workspace.
 	records RunRecords
 	// screens holds the Bots' screen targets, nil where the daemon runs none.
@@ -277,6 +283,8 @@ var refusals = []refusal{
 	{ErrScreenNotHeld, http.StatusConflict, v1alpha1.ErrScreenNotHeld},
 	{ErrScreenStopped, http.StatusConflict, v1alpha1.ErrScreenStopped},
 	{ErrBotBusy, http.StatusConflict, v1alpha1.ErrBotBusy},
+	{ErrFoldersForbidden, http.StatusForbidden, v1alpha1.ErrFoldersForbidden},
+	{ErrTrashUnavailable, http.StatusConflict, v1alpha1.ErrTrashUnavailable},
 }
 
 // fail answers err with its status and code. A body past MaxBody is 413 (T-7), a failure of no

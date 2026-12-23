@@ -24,7 +24,7 @@ import (
 // The labels of a Bot's attachment's workspace, where the provider keeps labels.
 const (
 	labelBot        = "bot.garam.sh/bot-name"
-	labelBotUID     = "bot.garam.sh/bot-uid"
+	labelBotUID     = hostworkspace.LabelBotUID
 	labelHarness    = "bot.garam.sh/harness"
 	labelAttachment = "bot.garam.sh/attachment"
 )

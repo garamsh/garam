@@ -69,6 +69,8 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/messages/forgets-a-message` | MSG-13: a waiting message is forgotten and read no more, its identifier is not given again, forgetting it again or one never given answers the same, no identifier is 400, and an unknown Bot is 404 |
 | `server/messages/refuses-a-message-it-cannot-take` | MSG-1's 404 and its identifier and content rules |
 | `server/messages/keeps-across-a-restart-and-drops-with-the-bot` | MSG-6, MSG-8 |
+| `server/folders/are-the-place-owners-alone` | DIR-1 |
+| `server/folders/refuses-what-it-cannot-remove` | DIR-2's 404, DIR-3's 404, 409 and 204, DIR-6's request rule and 204 |
 | `server/memory/is-the-place-owners-alone` | MEM-4 |
 | `server/memory/refuses-what-it-cannot-read-or-change` | MEM-1's 404, MEM-2's file rule, MEM-5's and MEM-6's request rules |
 | `server/screen/is-the-place-owners-alone` | SCREEN-2 |
@@ -152,6 +154,7 @@ What the suite does not hold, and why:
 - ACCT-9's values come of an engine's words during a task, and are held by the daemon's own tests (`internal/daemon/accountusage_internal_test.go`).
 - ACCT-6's Bots that wait and MSG-12's reasons need a place of login folders and an engine whose login ends, and are held by the daemon's own tests (`internal/daemon/loginvalues_internal_test.go`, `internal/bot/driver_records_test.go`).
 - MSG-13's account needs an engine whose account reached its limit, and is held by the daemon's own tests (`internal/daemon/accountinuse_internal_test.go`).
+- DIR-4 and DIR-5 need folders on a PC, and are held by the daemon's own tests (`internal/daemon/folders_internal_test.go`, `pkg/hostworkspace/folders_linux_test.go`, `pkg/trash`).
 - LOGIN-3's `timedOut` is not waited out, and is held by the daemon's own tests (`internal/daemon/botsignin_internal_test.go`).
 - OBJ-10 needs a place in developer mode and LOGIN-2's `unsupported` an engine of another version, and are held by the daemon's own tests (`internal/daemon/accessworkspace_internal_test.go`, `internal/daemon/folderlogin_internal_test.go`, `pkg/hostworkspace/enginelogin_linux_test.go`).
 - ACCT-5's session that signs an account in needs an engine's own device sign-in, and is held by the daemon's own tests (`internal/daemon/loginrun`, `internal/daemon/accountlogin_internal_test.go`).

@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.35.0"
+const SpecRelease = "0.37.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -93,6 +93,8 @@ const (
 	ErrScreenNotHeld          = "screen_not_held"
 	ErrScreenStopped          = "screen_stopped"
 	ErrBotBusy                = "bot_busy"
+	ErrFoldersForbidden       = "folders_forbidden"
+	ErrTrashUnavailable       = "trash_unavailable"
 )
 
 // ForbidAnnotation is the annotation of a Bot's declaration that lists, comma separated, the connectors

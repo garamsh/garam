@@ -17,7 +17,7 @@ import {
   type LoginAnswer,
   LoginState,
 } from "./place";
-import type { ShownAccount } from "./signIns";
+import type { ShownAccount } from "./accounts";
 import { AccountsProvider, SignInNeeded } from "./SignIns";
 import { stubCore } from "./stubCore";
 import { Transcript } from "./Transcript";

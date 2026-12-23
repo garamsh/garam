@@ -38,7 +38,7 @@ import {
   type PageSharing,
   type Person,
   type Sheet,
-} from "./cowork";
+} from "./coworkCore";
 import { AskDialog } from "./CoworkAsk";
 import { CanvasBody } from "./CoworkDesk";
 import { ItemFields } from "./CoworkItem";

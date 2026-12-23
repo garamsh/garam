@@ -38,7 +38,7 @@ import { useRead } from "./useRead";
 import type { Word } from "./messages.en";
 import type { Member } from "./organization";
 import type { Core } from "./place";
-import type { Team } from "./teams";
+import type { Team } from "./teamCore";
 
 const ROLES: Record<string, Word> = {
   owner: "members.owner",

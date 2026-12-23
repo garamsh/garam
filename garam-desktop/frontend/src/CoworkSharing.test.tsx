@@ -11,7 +11,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { OrgCoworkService } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { ShareRole } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import { Cowork } from "./Cowork";
-import { coworkCore, NodeType, type PageSharing } from "./cowork";
+import { coworkCore, NodeType, type PageSharing } from "./coworkCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 
 afterEach(cleanup);
@@ -37,7 +37,7 @@ const held: PageSharing = {
 };
 
 // An organization's page whose sharing goes through the app's own calls,
-// as cowork.ts makes them.
+// as coworkCore.ts makes them.
 async function openShare() {
   const acme = coworkCore.coworkSpace("acme");
   const space = {

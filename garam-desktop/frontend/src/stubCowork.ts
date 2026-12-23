@@ -21,7 +21,7 @@ import {
   type StoredPage,
   type StoredVersion,
   TRASH,
-} from "./cowork";
+} from "./coworkCore";
 
 let made = 0;
 

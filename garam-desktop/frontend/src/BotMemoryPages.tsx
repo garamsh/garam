@@ -1,6 +1,11 @@
 import { useCallback, useState } from "react";
 
-import { type CoworkNode, type CoworkSpace, MEMORY, NodeType } from "./cowork";
+import {
+  type CoworkNode,
+  type CoworkSpace,
+  MEMORY,
+  NodeType,
+} from "./coworkCore";
 import { useT } from "./i18n";
 import { Markdown } from "./Markdown";
 import { message } from "./message";

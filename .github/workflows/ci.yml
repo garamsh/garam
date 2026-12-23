@@ -57,6 +57,7 @@ jobs:
           fetch-depth: 2
       - run: tooling/record-runner-image.sh
       - run: tooling/ci/bot-boundary.sh
+      - run: tooling/ci/case-names.sh
       - id: affected
         env:
           BASE: HEAD^1

@@ -6,7 +6,7 @@
 
 include make/go.mk
 
-.PHONY: ci lint test check-compose-ports check-bot-boundary
+.PHONY: ci lint test check-compose-ports check-bot-boundary check-case-names
 
 # Two more tool directives, pinned and moved on the terms go.mk states
 # and named beside them in `.github/dependabot.yml`. Neither writes
@@ -33,7 +33,7 @@ SHELL_SCRIPTS = $(shell cd $(REPO_ROOT) && { find . -maxdepth 1 -type f -name '*
 # pinned by full SHA (#848, #854, #858). shfmt runs as a POSIX parser
 # with output discarded: it fails a syntax error or a bashism the POSIX
 # grammar cannot hold, never a layout (#904).
-lint:
+lint: check-case-names
 	@echo 'lint: $(words $(WORKFLOW_FILES)) workflows (actionlint), $(words $(SHELL_SCRIPTS)) shell scripts (shfmt)'
 	@test -n '$(WORKFLOW_FILES)' && test -n '$(SHELL_SCRIPTS)' \
 		|| { echo 'lint: nothing to lint — .github/workflows or the shell sweep matched no input; the counts above name which'; exit 1; }
@@ -47,7 +47,8 @@ lint:
 # tooling/registry-config-test.sh (ADR-0232),
 # tooling/ci/affected-test.sh (#1661),
 # tooling/ci/apt-install-test.sh,
-# tooling/ci/bot-boundary-test.sh (ADR-0218) and
+# tooling/ci/bot-boundary-test.sh (ADR-0218),
+# tooling/ci/case-names-test.sh and
 # tooling/check-compose-ports-test.sh.
 test:
 	@cd $(REPO_ROOT) && tooling/release-version-test.sh
@@ -59,6 +60,7 @@ test:
 	@cd $(REPO_ROOT) && tooling/ci/affected-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/apt-install-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/bot-boundary-test.sh
+	@cd $(REPO_ROOT) && tooling/ci/case-names-test.sh
 	@cd $(REPO_ROOT) && tooling/check-compose-ports-test.sh
 
 # Every compose file git knows, a new one not yet committed included.
@@ -71,3 +73,9 @@ check-compose-ports:
 # bot/api from it. tooling/ci/bot-boundary.sh states how it reads.
 check-bot-boundary:
 	@cd $(REPO_ROOT) && tooling/ci/bot-boundary.sh
+
+# No two tracked paths differ in letter case alone, extensions aside:
+# macOS and Windows read them as one. ci.yml runs it on every pull
+# request, whichever modules the change selects.
+check-case-names:
+	@cd $(REPO_ROOT) && tooling/ci/case-names.sh

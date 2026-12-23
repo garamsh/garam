@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import type { CoworkCore } from "./cowork";
+import type { CoworkCore } from "./coworkCore";
 import { usePolled } from "./usePolled";
 
 const open = async () => ({ locked: "", damaged: "" });

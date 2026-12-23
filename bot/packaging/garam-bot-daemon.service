@@ -21,7 +21,7 @@ RestartSec=5
 # seconds before the Bots are ended and as long after. The signal is the daemon's alone, which ends the
 # engines itself.
 KillMode=mixed
-TimeoutStopSec=120
+TimeoutStopSec=150
 
 # $XDG_STATE_HOME/garam-bot and $XDG_RUNTIME_DIR/garam-bot, the person's alone.
 StateDirectory=garam-bot

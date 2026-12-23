@@ -45,6 +45,18 @@ export type ShownAccount = Omit<EngineAccount, "usage"> & {
   usage?: UsageLimit[];
 };
 
+// What the daemon calls the engine's own login until the engine named
+// its owner.
+const UNNAMED = "This PC's login";
+
+export const accountName = (
+  account: Pick<EngineAccount, "id" | "label">,
+  t: (word: Word) => string,
+) =>
+  account.id === "default" && account.label === UNNAMED
+    ? t("aiAccounts.ofPc")
+    : account.label;
+
 // An account as the screen draws it. A window a later daemon adds has
 // no name here, so its limit is not drawn.
 export const shownAccount = (account: EngineAccount): ShownAccount => ({

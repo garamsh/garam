@@ -2,6 +2,7 @@ package loginrun
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,19 +18,20 @@ import (
 	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 const (
-	// ownerTimeout bounds one question of whose a login is. It leaves claudeOwnerScript all it waits for: a
-	// question that is cut short may lose the login it renews.
+	// ownerTimeout is when one question of whose a login is is given up, as soon as the engine renews no login
+	// (hostworkspace.EngineCommand's Enough). It leaves claudeOwnerScript all it waits for.
 	ownerTimeout = 150 * time.Second
 	// codeTimeout is how long an engine may take to take a pasted code. Claude Code asks again for a code
 	// it does not take, and does not end.
 	codeTimeout = 90 * time.Second
 	// placeTimeout is how long the place may take to put the new login in its place: a question of whose
 	// the old one is goes on to its end, and then the account's workspaces end.
-	placeTimeout = ownerTimeout + 30*time.Second
+	placeTimeout = ownerTimeout + hostworkspace.EnoughWaits + 30*time.Second
 	// stopGrace is how long a workspace on a login that is not the account's gets to end.
 	stopGrace = 5 * time.Second
 )
@@ -39,6 +41,8 @@ const (
 type Engines struct {
 	// Provider keeps the place's workspaces, and Isolated those with no network where there is one.
 	Provider, Isolated *hostworkspace.Provider
+	// OwnerTimeout is ownerTimeout where it is zero.
+	OwnerTimeout time.Duration
 
 	mu sync.Mutex
 	// fits is the Claude Code that was last seen to take a login from a login folder.
@@ -181,15 +185,28 @@ func (e *Engines) DropSignIns(ctx context.Context, harness string, held func(acc
 }
 
 // Owner asks the engine whose login the account's is.
-func (e *Engines) Owner(ctx context.Context, harness, account string, renew bool) (daemon.LoginOwner, error) {
-	ctx, cancel := context.WithTimeout(ctx, ownerTimeout)
+func (e *Engines) Owner(ctx context.Context, harness, account string, ask daemon.OwnerQuestion) (daemon.LoginOwner, error) {
+	limit := cmp.Or(e.OwnerTimeout, ownerTimeout)
+	ctx, cancel := context.WithTimeout(ctx, limit+hostworkspace.EnoughWaits)
 	defer cancel()
+	late := newEnough()
+	defer time.AfterFunc(limit, late.said).Stop()
 	if harness == hostworkspace.ClaudeHarness {
-		return e.claudeOwner(ctx, account)
+		return e.claudeOwner(ctx, account, late)
 	}
 
-	return e.codexOwner(ctx, harness, account, renew)
+	return e.codexOwner(ctx, harness, account, ask, late)
 }
+
+// enough ends an engine's command once it renews no login (hostworkspace.EngineCommand).
+type enough struct {
+	once sync.Once
+	c    chan struct{}
+}
+
+func newEnough() *enough { return &enough{c: make(chan struct{})} }
+
+func (e *enough) said() { e.once.Do(func() { close(e.c) }) }
 
 // claudeRefused is what Claude Code (2.1.354) writes to its debug log where its provider refused the
 // access token or the renewal token. No other failure is written so. claudeOwnerScript looks for the same.
@@ -249,10 +266,10 @@ exit 0
 // errUnnamed is an answer of Claude Code that names no owner and no refusal.
 var errUnnamed = errors.New("the provider did not tell Claude Code whose login it is")
 
-func (e *Engines) claudeOwner(ctx context.Context, account string) (daemon.LoginOwner, error) {
+func (e *Engines) claudeOwner(ctx context.Context, account string, late *enough) (daemon.LoginOwner, error) {
 	return claudeAnswer(func(stdout, stderr io.Writer) error {
 		_, err := e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{
-			Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: stdout, Stderr: stderr, Script: claudeOwnerScript,
+			Harness: hostworkspace.ClaudeHarness, Account: account, Stdout: stdout, Stderr: stderr, Script: claudeOwnerScript, Enough: late.c,
 		})
 		return err
 	})
@@ -306,10 +323,20 @@ func askStatus(run func(stdout io.Writer) error) (claudeStatus, error) {
 	return status, nil
 }
 
-// codexOwner reads account/read of `codex app-server`. The user is of the identity token and the
-// workspace of the access token the runs send, so both make the owner; renewed first, the login is
-// that of its renewal token too.
-func (e *Engines) codexOwner(ctx context.Context, harness, account string, renew bool) (daemon.LoginOwner, error) {
+// usageTimeout is how long Codex may take to say how much of its limits is used, once it said whose the
+// login is. The Bot that waits for the owner waits for it too, and goes on without it.
+const usageTimeout = 10 * time.Second
+
+// The ids of what the app server of Codex is asked.
+const (
+	askAccount = 2
+	askUsage   = 3
+)
+
+// codexOwner reads account/read of `codex app-server`, and then account/rateLimits/read where the usage is
+// asked for. Either question may have Codex renew the login, and it may begin another renewal as it answers, so
+// it is ended only once none is under way, but for a login that ended.
+func (e *Engines) codexOwner(ctx context.Context, harness, account string, question daemon.OwnerQuestion, late *enough) (daemon.LoginOwner, error) {
 	in, ask, err := os.Pipe()
 	if err != nil {
 		return daemon.LoginOwner{}, err
@@ -318,18 +345,52 @@ func (e *Engines) codexOwner(ctx context.Context, harness, account string, renew
 	defer ask.Close()
 	if _, err := fmt.Fprintf(ask, `{"id":1,"method":"initialize","params":{"clientInfo":{"name":"garam","version":"1"}}}
 {"method":"initialized"}
-{"id":2,"method":"account/read","params":{"refreshToken":%t}}
-`, renew); err != nil {
+{"id":%d,"method":"account/read","params":{"refreshToken":%t}}
+`, askAccount, question.Renew); err != nil {
 		return daemon.LoginOwner{}, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	answer := &rpcAnswer{id: 2, got: cancel}
-	_, err = e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{Harness: harness, Account: account, Args: []string{"app-server"}, Stdin: in, Stdout: answer})
-	raw := answer.result()
+	answers := &rpcAnswers{lines: map[int][]byte{}}
+	answers.got = func(id int, line []byte) {
+		if id == askAccount {
+			_, err := codexAccount(line)
+			if errors.Is(err, daemon.ErrSignedOut) {
+				cancel()
+				return
+			}
+			if err == nil && question.Usage {
+				_, err = fmt.Fprintf(ask, `{"id":%d,"method":"account/rateLimits/read","params":{"excludeResetCreditDetails":true}}`+"\n", askUsage)
+				if err == nil {
+					time.AfterFunc(usageTimeout, late.said)
+					return
+				}
+			}
+		}
+		if id == askAccount || id == askUsage {
+			late.said()
+		}
+	}
+	_, err = e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{Harness: harness, Account: account, Args: []string{"app-server"}, Stdin: in, Stdout: answers, Enough: late.c})
+	raw := answers.of(askAccount)
 	if raw == nil {
 		return daemon.LoginOwner{}, errors.Join(errors.New("codex did not say whose login it runs on"), err)
 	}
+	owner, err := codexAccount(raw)
+	if err != nil {
+		return daemon.LoginOwner{}, err
+	}
+
+	return daemon.LoginOwner{ID: owner.user + "\x00" + owner.workspace, Email: owner.email, Usage: codexUsage(answers.of(askUsage), owner.workspace)}, nil
+}
+
+// codexLogin is what account/read says of a login.
+type codexLogin struct{ user, workspace, email string }
+
+// codexAccount reads the answer of account/read. The user is of the identity token and the workspace of
+// the access token the runs send, so both make the owner; renewed first, the login is that of its renewal
+// token too.
+func codexAccount(raw []byte) (codexLogin, error) {
 	var said struct {
 		Result *struct {
 			Account          json.RawMessage
@@ -338,68 +399,108 @@ func (e *Engines) codexOwner(ctx context.Context, harness, account string, renew
 		}
 		Error struct{ Message string }
 	}
-	err = json.Unmarshal(raw, &said)
+	err := json.Unmarshal(raw, &said)
 	if strings.Contains(said.Error.Message, "missing from routing discovery") {
 		// The login names a workspace that its tokens do not reach, so a run on it is refused too.
-		return daemon.LoginOwner{}, daemon.ErrSignedOut
+		return codexLogin{}, daemon.ErrSignedOut
 	}
 	if err != nil || said.Result == nil {
-		return daemon.LoginOwner{}, errors.New("codex answered that it could not tell whose login it runs on")
+		return codexLogin{}, errors.New("codex answered that it could not tell whose login it runs on")
 	}
 	r := said.Result
 	switch {
 	case len(r.Account) == 0 || string(r.Account) == "null":
-		return daemon.LoginOwner{}, daemon.ErrSignedOut
+		return codexLogin{}, daemon.ErrSignedOut
 	case r.UserID == "" || r.WorkspaceRouting.ChatgptAccountID == "":
-		return daemon.LoginOwner{}, errors.New("codex named no user or no workspace of its login")
+		return codexLogin{}, errors.New("codex named no user or no workspace of its login")
 	}
 
 	var known struct{ Email string }
 	_ = json.Unmarshal(r.Account, &known)
 
-	return daemon.LoginOwner{ID: r.UserID + "\x00" + r.WorkspaceRouting.ChatgptAccountID, Email: known.Email}, nil
+	return codexLogin{user: r.UserID, workspace: r.WorkspaceRouting.ChatgptAccountID, email: known.Email}, nil
+}
+
+// codexWindow is one usage limit of Codex 0.179.0, its reset a Unix time in seconds.
+type codexWindow struct {
+	UsedPercent        *float64
+	WindowDurationMins int64
+	ResetsAt           int64
+}
+
+// codexWindows are the limits that are kept, by how many minutes each counts over.
+var codexWindows = map[int64]string{5 * 60: accounts.WindowFiveHour, 7 * 24 * 60: accounts.WindowWeek}
+
+// codexUsage reads the answer of account/rateLimits/read, nothing where there is none, it is an error or it
+// is another workspace's. A limit over any other window is left out.
+func codexUsage(raw []byte, workspace string) []accounts.Usage {
+	var said struct {
+		Result struct {
+			AccountID  string
+			RateLimits struct{ Primary, Secondary *codexWindow }
+		}
+	}
+	if json.Unmarshal(raw, &said) != nil || said.Result.AccountID != "" && said.Result.AccountID != workspace {
+		return nil
+	}
+	var used []accounts.Usage
+	for _, w := range []*codexWindow{said.Result.RateLimits.Primary, said.Result.RateLimits.Secondary} {
+		if w == nil || w.UsedPercent == nil || *w.UsedPercent < 0 || codexWindows[w.WindowDurationMins] == "" {
+			continue
+		}
+		percent := min(*w.UsedPercent, 100)
+		u := accounts.Usage{Window: codexWindows[w.WindowDurationMins], Percent: &percent, Limited: percent == 100}
+		if w.ResetsAt > 0 {
+			at := time.Unix(w.ResetsAt, 0).UTC()
+			u.ResetsAt = &at
+		}
+		used = append(used, u)
+	}
+
+	return used
 }
 
 // maxAnswer bounds what is kept of an engine's answer.
 const maxAnswer = 1 << 20
 
-// rpcAnswer keeps the line of an app server's output that answers the call id, and calls got.
-type rpcAnswer struct {
-	id  int
-	got func()
+// rpcAnswers keeps the lines of an app server's output that answer a call, by its id, and calls got with
+// each.
+type rpcAnswers struct {
+	got func(id int, line []byte)
 
-	mu            sync.Mutex
-	pending, line []byte
+	mu      sync.Mutex
+	pending []byte
+	lines   map[int][]byte
 }
 
-func (a *rpcAnswer) Write(p []byte) (int, error) {
+func (a *rpcAnswers) Write(p []byte) (int, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.pending = append(a.pending, p...)
-	for a.line == nil {
+	for {
 		line, rest, ok := bytes.Cut(a.pending, []byte("\n"))
 		if !ok {
 			break
 		}
 		a.pending = rest
 		var head struct{ ID *int }
-		if json.Unmarshal(line, &head) == nil && head.ID != nil && *head.ID == a.id {
-			a.line = slices.Clone(line)
-			a.got()
+		if json.Unmarshal(line, &head) == nil && head.ID != nil && a.lines[*head.ID] == nil {
+			a.lines[*head.ID] = slices.Clone(line)
+			a.got(*head.ID, line)
 		}
 	}
-	if a.line != nil || len(a.pending) > maxAnswer {
+	if len(a.pending) > maxAnswer {
 		a.pending = nil
 	}
 
 	return len(p), nil
 }
 
-func (a *rpcAnswer) result() []byte {
+func (a *rpcAnswers) of(id int) []byte {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	return a.line
+	return a.lines[id]
 }
 
 // signInTimeout bounds how long a sign-in run may take to print its address. A person has the

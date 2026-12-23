@@ -101,11 +101,33 @@ func (p EnginePlace) SetSlow(slow time.Duration) {
 	p.own.slow = slow
 }
 
+// SetUsage has the stand-in take that long to say how much of the limits is used.
+func (p EnginePlace) SetUsage(usage time.Duration) {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+	p.own.usage = usage
+}
+
 // SetRenews has the stand-in take that long to renew a login.
 func (p EnginePlace) SetRenews(renews time.Duration) {
 	p.own.mu.Lock()
 	defer p.own.mu.Unlock()
 	p.own.renews = renews
+}
+
+// SetFails has the stand-in answer that many renewals more that it is not there.
+func (p EnginePlace) SetFails(renewals int) {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+	p.own.fails = renewals
+}
+
+// Fails is how many of SetFails' are left.
+func (p EnginePlace) Fails() int {
+	p.own.mu.Lock()
+	defer p.own.mu.Unlock()
+
+	return p.own.fails
 }
 
 // LeaveLock leaves the lock Claude Code holds while it renews the account's login, dated so.
@@ -142,9 +164,14 @@ func (p EnginePlace) EndLogin(t *testing.T) (renewed int) {
 	file := filepath.Join(p.cfg.Logins, p.harness, DefaultAccount, p.engine.file)
 	raw, err := os.ReadFile(file)
 	require.NoError(t, err)
-	var login map[string]map[string]any
+	var login map[string]any
 	require.NoError(t, json.Unmarshal(raw, &login))
-	login["claudeAiOauth"]["expiresAt"] = 1000
+	if p.harness == ClaudeHarness {
+		login["claudeAiOauth"].(map[string]any)["expiresAt"] = 1000
+	} else {
+		login["last_refresh"] = "2020-01-01T00:00:00Z"
+		login["tokens"].(map[string]any)["access_token"] = fakeToken(0, time.Unix(1000, 0))
+	}
 	raw, err = json.Marshal(login)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(file+".new", raw, 0o600))

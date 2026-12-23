@@ -854,3 +854,30 @@ func TestSetLoginFolders_ARefusedLoginWhoseSignInWasNotListedNeedsASignIn(t *tes
 	assert.Equal(t, v1alpha1.SignInNeeded, accountNow(t, s, accounts.DefaultID).SignIn)
 	assert.Empty(t, g.unlisted(hostworkspace.ClaudeHarness))
 }
+
+// The Bots of the account wait for each question.
+func TestFolderLogin_ACheckAsksForTheUsageOnceAndKeepsItWhereItAsksWhoseTheLoginIsAgain(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	e := &loginEngine{}
+	e.put("owner")
+	s, g := guardedPlace(t, e)
+	require.Empty(t, g.Check(t.Context(), harness, accounts.DefaultID, "ada"))
+	g.work.Wait()
+	percent := 42.0
+	e.put("owner")
+	e.set(func() {
+		e.asked, e.usages = 0, 0
+		e.usage = []accounts.Usage{{Window: accounts.WindowWeek, Percent: &percent}}
+		e.onAsk = func() { e.onAsk, e.file.Inode = nil, e.file.Inode+1 }
+	})
+	require.Empty(t, g.Check(t.Context(), harness, accounts.DefaultID, "ada"))
+	g.work.Wait()
+	e.set(func() {
+		assert.Equal(t, 2, e.asked)
+		assert.Equal(t, 1, e.usages)
+	})
+	list, err := s.Accounts(harness)
+	require.NoError(t, err)
+	require.Len(t, list[0].Usage, 1)
+	assert.Equal(t, percent, *list[0].Usage[0].Percent)
+}

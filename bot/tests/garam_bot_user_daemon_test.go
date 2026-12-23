@@ -52,7 +52,8 @@ func TestGaramBotDaemon_RunsAsThePersonInTheirOwnFolders(t *testing.T) {
 	var output bytes.Buffer
 	daemon := exec.Command(binary, "daemon", "--declarations-dir", declarations, "--bindings-dir", filepath.Join(directory, "bindings"),
 		"--sandbox-entrypoint", adapter, "--sandbox-acp-entrypoint", adapter)
-	daemon.Env = append(os.Environ(), "HOME="+home, "XDG_RUNTIME_DIR="+runtime, "XDG_STATE_HOME=", "GARAM_BOT_DAEMON_SOCKET=")
+	daemon.Env = append(os.Environ(), "HOME="+home, "XDG_RUNTIME_DIR="+runtime, "XDG_STATE_HOME=", "GARAM_BOT_DAEMON_SOCKET=",
+		"CLAUDE_CONFIG_DIR=", "CODEX_HOME=")
 	daemon.Stdout, daemon.Stderr = &output, &output
 	daemon.WaitDelay = 5 * time.Second
 	require.NoError(t, daemon.Start())

@@ -34,6 +34,7 @@ import {
   NEW_ACCOUNT,
   type ShownAccount,
   SIGNS_IN,
+  accountName,
   shownAccount,
   type UsageLimit,
   useAccounts,
@@ -102,7 +103,14 @@ export function AiAccounts({ core }: { core: Core }) {
   const read = ENGINES.flatMap((engine) => {
     const answer = engines[engine.harness]?.answer;
     return answer?.state === "read"
-      ? [{ ...engine, accounts: (answer.accounts ?? []).map(shownAccount) }]
+      ? [
+          {
+            ...engine,
+            accounts: (answer.accounts ?? []).map((account) =>
+              shownAccount({ ...account, label: accountName(account, t) }),
+            ),
+          },
+        ]
       : [];
   });
   const state = (harness: string) => engines[harness]?.answer?.state;

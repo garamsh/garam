@@ -48,6 +48,7 @@ export function NewChat({
             id: one.id,
             name: one.name,
             detail: one.role || where.get(one.id),
+            find: `${one.role} ${where.get(one.id) ?? ""}`,
           }))}
           words={{
             title: t("chat.new"),

@@ -8,9 +8,11 @@ import { Input } from "../ui/input";
 export interface NewChatBot {
   id: string;
   name: string;
-  // What stands at the row's end, such as where the bot runs. The
-  // search matches it as it does the name.
+  // What stands at the row's end, such as where the bot runs.
   detail?: string;
+  // What the search matches beside the name, where that is more than the
+  // row's end says.
+  find?: string;
 }
 
 /**
@@ -51,7 +53,7 @@ export function NewChatForm({
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string>();
   const found = bots.filter((one) =>
-    `${one.name} ${one.detail ?? ""}`
+    `${one.name} ${one.find ?? one.detail ?? ""}`
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );

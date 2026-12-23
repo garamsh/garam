@@ -17,7 +17,7 @@ const words = {
 };
 
 function show(
-  bots = [
+  bots: React.ComponentProps<typeof NewChatForm>["bots"] = [
     { id: "a", name: "Ada", detail: "Lab" },
     { id: "b", name: "Bo" },
   ],
@@ -60,6 +60,19 @@ describe("a new chat's form", () => {
     expect(screen.getAllByRole("radio")).toHaveLength(1);
     expect(startButton()).toBeDisabled();
     expect(start).not.toHaveBeenCalled();
+  });
+
+  it("finds a bot with a role by where it runs too", async () => {
+    show([
+      { id: "a", name: "Ada", detail: "Reviewer", find: "Reviewer Lab" },
+      { id: "b", name: "Bo" },
+    ]);
+    const search = screen.getByRole("textbox", { name: "To" });
+    for (const typed of ["ada", "review", "lab"]) {
+      await userEvent.clear(search);
+      await userEvent.type(search, typed);
+      expect(screen.getAllByRole("radio")).toHaveLength(1);
+    }
   });
 
   it("says there is no bot only where the app has words for it", () => {

@@ -8,6 +8,7 @@ import (
 	"net/url"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -19,6 +20,12 @@ const accountsSince = "0.10.0"
 // loginValuesSince is the release that added the Bots that wait for a
 // sign-in (ACCT-6) and the folders records stayed in (ACCT-8).
 const loginValuesSince = "0.28.0"
+
+// accountInUseSince is the release that added the account in use and
+// going on with another at a limit (ACCT-10, ACCT-11).
+const accountInUseSince = "0.34.0"
+
+const switchingPath = v1alpha1.Prefix + "/account-switching"
 
 // loginFoldersSince is the first release whose daemon runs each Bot on
 // the place's login folders. ACCT-6 is older, but a daemon of before
@@ -62,6 +69,64 @@ func (c *Client) RenameEngineAccount(ctx context.Context, harness, id, label str
 		return nil, errorx.Wrap(err, "write the label's request", errorx.KindInternal)
 	}
 	return c.accounts(ctx, http.MethodPut, accountsPath(harness)+"/"+url.PathEscape(id), http.StatusOK, body)
+}
+
+// UseEngineAccount has harness's Bots run on account id once the task
+// each has in hand ends (ACCT-10), and answers the accounts. A daemon
+// older than accountInUseSince is ErrUnsupported.
+func (c *Client) UseEngineAccount(ctx context.Context, harness, id string) ([]EngineAccount, error) {
+	if err := c.requires(ctx, accountInUseSince); err != nil {
+		return nil, err
+	}
+	body, err := json.Marshal(v1alpha1.AccountInUse{Account: id})
+	if err != nil {
+		return nil, errorx.Wrap(err, "write the account's request", errorx.KindInternal)
+	}
+	return c.accounts(ctx, http.MethodPut, accountsPath(harness)+"/in-use", http.StatusOK, body)
+}
+
+// AccountAuto reports whether a Bot goes on with another account at a
+// usage limit (ACCT-11). A daemon older than accountInUseSince is
+// ErrUnsupported.
+func (c *Client) AccountAuto(ctx context.Context) (bool, error) {
+	return c.accountAuto(ctx, http.MethodGet, nil)
+}
+
+// SetAccountAuto sets AccountAuto.
+func (c *Client) SetAccountAuto(ctx context.Context, on bool) error {
+	body, err := json.Marshal(v1alpha1.AccountSwitching{Auto: on})
+	if err != nil {
+		return errorx.Wrap(err, "write the switch's request", errorx.KindInternal)
+	}
+	_, err = c.accountAuto(ctx, http.MethodPut, body)
+	return err
+}
+
+func (c *Client) accountAuto(ctx context.Context, method string, body []byte) (bool, error) {
+	if err := c.requires(ctx, accountInUseSince); err != nil {
+		return false, err
+	}
+	a, err := sendBody(ctx, method, switchingPath, nil, nil, body)
+	if err != nil {
+		return false, err
+	}
+	if a.status != http.StatusOK {
+		return false, a.failure(method, switchingPath)
+	}
+	var switching v1alpha1.AccountSwitching
+	if err := json.Unmarshal(a.body, &switching); err != nil {
+		return false, fmt.Errorf("read the switch's answer: %w", err)
+	}
+	return switching.Auto, nil
+}
+
+// FollowAccountInUse has the Bot name run on the account in use by
+// emptying its own list of accounts, by edit. A Bot whose list is empty
+// is left alone, running.
+func (c *Client) FollowAccountInUse(ctx context.Context, name string) error {
+	return c.editUnless(ctx, name, nil,
+		func(bot Described) bool { return len(bot.object.Spec.Agent.Accounts) == 0 },
+		func(spec *declared.BotSpec) { spec.Agent.Accounts = nil })
 }
 
 // RemoveEngineAccount removes account id of harness and its login from

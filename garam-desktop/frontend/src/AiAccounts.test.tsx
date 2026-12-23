@@ -210,6 +210,31 @@ test("asks once before moving on by itself, then offers the order", async () => 
   expect(orderAccounts).toHaveBeenCalledWith("claude-code", ["b", "default"]);
 });
 
+test("a switch the place did not take stays as it was and says so", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const setAuto = vi
+    .fn(async () => {})
+    .mockRejectedValueOnce(new Error("the daemon is gone"));
+  await show(
+    core([account(), second], {
+      accountSwitching: { auto: async () => true, setAuto },
+    }),
+  );
+
+  const toggle = screen.getByRole("switch");
+  fireEvent.click(toggle);
+  await act(async () => {});
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Could not change it. Try again.",
+  );
+
+  fireEvent.click(toggle);
+  await act(async () => {});
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("an engine with no login shows only the button, which opens the browser", async () => {
   const openLink = vi.fn();
   const startAccountLogin = vi.fn(async () => pasting);
@@ -718,7 +743,7 @@ test("offers up and down where no switch exists, one order at a time", async () 
 
 test("offers no order while the switch is off", async () => {
   await show(
-    core([account(), second], {
+    core([account({ inUse: true }), second], {
       accountSwitching: { auto: async () => false, setAuto: vi.fn() },
     }),
   );

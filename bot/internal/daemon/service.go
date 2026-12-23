@@ -159,6 +159,12 @@ type Service interface {
 	LeftRecords(harness string) ([]v1alpha1.LeftRecords, error)
 	// SetAccountOrder sets the place's order of the harness's accounts (ACCT-2).
 	SetAccountOrder(harness string, ids []string) error
+	// UseAccount has the harness's Bots run on the account (ACCT-10).
+	UseAccount(harness, id string) error
+	// AccountAuto reports whether a Bot goes on with another account at a usage limit (ACCT-11).
+	AccountAuto() bool
+	// SetAccountAuto sets AccountAuto.
+	SetAccountAuto(on bool) error
 	// SetAccountLabel renames an account (ACCT-3).
 	SetAccountLabel(harness, id, label string) error
 	// RemoveAccount removes an account (ACCT-4).

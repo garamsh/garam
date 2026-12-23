@@ -43,8 +43,6 @@ export interface UsageLimit {
 // An account as the screen draws it. A daemon that answers neither
 // member shows neither part.
 export type ShownAccount = Omit<EngineAccount, "usage"> & {
-  // The account the engine's bots run on now.
-  inUse?: boolean;
   usage?: UsageLimit[];
 };
 
@@ -84,9 +82,12 @@ export interface AccountSwitching {
   // Has the engine's bots go on with the account once the answer each
   // is giving ends.
   use?(harness: string, account: string): Promise<AccountsAnswer>;
-  // Whether a reached limit moves on to the next account.
-  auto(): Promise<boolean>;
+  // Whether a reached limit moves on to the next account, and nothing
+  // where the place has no such switch.
+  auto(): Promise<boolean | undefined>;
   setAuto(on: boolean): Promise<void>;
+  // Has a bot kept to accounts of its own run on the one in use.
+  follow?(bot: string): Promise<void>;
 }
 
 // An account nothing runs on until the person signs in to it. One the

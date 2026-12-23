@@ -21,6 +21,22 @@ import * as place$0 from "../place/models.js";
 import * as $models from "./models.js";
 
 /**
+ * Auto answers whether a bot goes on with another account at a usage
+ * limit (ACCT-11), and nothing where the place has no such switch.
+ */
+export function Auto(): $CancellablePromise<boolean | null> {
+    return $Call.ByID(4070929531);
+}
+
+/**
+ * Follow has the bot run on the account in use, after its current task,
+ * whatever accounts it was kept to.
+ */
+export function Follow(bot: string): $CancellablePromise<void> {
+    return $Call.ByID(3323260937, bot);
+}
+
+/**
  * LeftRecords reads the folders that records of runs before the login
  * folders stayed in (ACCT-8), none where the place says of none.
  */
@@ -62,4 +78,18 @@ export function Remove(harness: string, id: string): $CancellablePromise<$models
  */
 export function Rename(harness: string, id: string, label: string): $CancellablePromise<$models.AccountsAnswer> {
     return $Call.ByID(776100494, harness, id, label);
+}
+
+/**
+ * SetAuto sets what Auto answers.
+ */
+export function SetAuto(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2663579267, on);
+}
+
+/**
+ * Use has harness's bots run on the account id (ACCT-10).
+ */
+export function Use(harness: string, id: string): $CancellablePromise<$models.AccountsAnswer> {
+    return $Call.ByID(2273661991, harness, id);
 }

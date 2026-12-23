@@ -1342,6 +1342,57 @@ test("takes the line of a daemon that names no waiting bot away with the account
 });
 
 test.each([
+  ["on the PC's login", [], true],
+  ["on a model key", [{ bot: "ada" }], false],
+])(
+  "asks to update a Claude Code too old for a sign-in to a bot %s",
+  async (_, uses, asks) => {
+    signedOut(
+      unsigned({ signIn: "needed", waitingBots: uses.length ? [] : ["ada"] }),
+      {
+        login: claudeLogin("unsupported"),
+        secrets: async () => [
+          {
+            id: "s",
+            name: "key",
+            kind: SecretKind.KindModel,
+            provider: SecretProvider.ProviderAnthropic,
+            allowedModels: ["m"],
+            uses,
+          } as Secret,
+        ],
+        conversation: async () => [entry({ task: TaskState.TaskPending })],
+      },
+    );
+
+    await screen.findByText(entry({}).body);
+    await act(async () => {});
+    expect(
+      screen.queryAllByRole("region", { name: "Claude Code needs an update" }),
+    ).toHaveLength(asks ? 1 : 0);
+    expect(screen.queryByRole("region", { name: signInLine })).toBeNull();
+    expect(screen.queryByRole("button", { name: /sign in/i })).toBeNull();
+  },
+);
+
+test.each([
+  ["a bot of the account in use", ["ada"], 1],
+  ["a bot that runs elsewhere", ["zoe"], 0],
+])("asks to update an old Claude Code to %s alone", async (_, bots, asks) => {
+  signedOut(unsigned({ state: "ready", inUse: true, bots }), {
+    login: claudeLogin("unsupported"),
+    conversation: async () => [entry({ task: TaskState.TaskPending })],
+  });
+
+  await screen.findByText(entry({}).body);
+  await act(async () => {});
+  expect(
+    screen.queryAllByRole("region", { name: "Claude Code needs an update" }),
+  ).toHaveLength(asks);
+  expect(screen.queryByRole("region", { name: signInLine })).toBeNull();
+});
+
+test.each([
   ["names no waiting bot", false, 0],
   ["names the bots that wait", true, 2],
 ])(

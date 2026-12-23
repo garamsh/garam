@@ -154,8 +154,9 @@ type Agent struct {
 	WorkerModel string `json:"workerModel,omitempty"`
 
 	// Accounts lists, in order, the ids of the AI accounts of the place the harness may use. Empty
-	// means every account of the place, in the place's order. The daemon uses the first that is
-	// usable and moves to the next where one reaches its usage limit (ACCT-1). Added in release 0.8.0.
+	// means every account of the place, in the place's order. The daemon uses the account the place
+	// has in use where the list is empty or names it, and else the first of the list (ACCT-1). Added in
+	// release 0.8.0.
 	// +optional
 	// +listType=atomic
 	// +kubebuilder:validation:MaxItems=16

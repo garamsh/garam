@@ -328,6 +328,17 @@ export const core = {
     await EngineAccountService.Rename(harness, id, label),
   removeAccount: async (harness: string, id: string) =>
     await EngineAccountService.Remove(harness, id),
+  // Where bots go on with another account: which one is in use, and
+  // whether a reached limit moves on by itself.
+  accountSwitching: {
+    use: async (harness: string, account: string) =>
+      await EngineAccountService.Use(harness, account),
+    auto: async () => (await EngineAccountService.Auto()) ?? undefined,
+    setAuto: async (on: boolean) => await EngineAccountService.SetAuto(on),
+    // Has a bot kept to accounts of its own run on the one in use, after
+    // its task in hand.
+    follow: async (bot: string) => await EngineAccountService.Follow(bot),
+  },
   // The folders that records of a harness's earlier runs stayed in;
   // none where the place says none.
   leftRecords: async (harness: string) =>
@@ -339,7 +350,7 @@ export const core = {
   openLink: (url: string) => void Browser.OpenURL(url),
 };
 
-export type Core = typeof core & {
-  // Absent while the place keeps no account in use for an engine.
+export type Core = Omit<typeof core, "accountSwitching"> & {
+  // Absent where the app moves no bot between accounts.
   accountSwitching?: AccountSwitching;
 };

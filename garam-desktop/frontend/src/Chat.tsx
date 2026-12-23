@@ -302,12 +302,15 @@ export function Chat({
       (error) => setEnginesFailure(message(error)),
     );
   }, [core]);
-  // Whether this PC has no Claude Code, or no Claude login at a daemon
-  // that does not name the bots that wait for one, with the owner's
-  // secrets, since a bot given a model key needs no login. A later read
+  // Whether this PC has no Claude Code, one too old for the place's
+  // logins, or no Claude login at a daemon that does not name the bots
+  // that wait for one. The last two come with the owner's secrets, since a
+  // bot given a model key needs no login. A later read
   // takes the place of one still on its way.
   const place = useContext(PlaceStateContext);
-  const [noClaude, setNoClaude] = useState<"install" | { keys: Secret[] }>();
+  const [noClaude, setNoClaude] = useState<
+    "install" | { keys: Secret[]; old: boolean }
+  >();
   const claudeReads = useRef(0);
   const claudeFollows = useRef(false);
   const readClaude = useCallback(async () => {
@@ -319,8 +322,9 @@ export function Chat({
       const out =
         !waitingNamed &&
         (login?.state === "missing" || login?.state === "expired");
-      if (state !== LoginState.LoginNone && !out) return undefined;
-      return { keys: await core.secrets().catch(() => []) };
+      const old = login?.state === "unsupported";
+      if (state !== LoginState.LoginNone && !out && !old) return undefined;
+      return { keys: await core.secrets().catch(() => []), old };
     };
     const found = await read().catch(() => undefined);
     if (at !== claudeReads.current) return;
@@ -695,6 +699,12 @@ export function Chat({
         open.kind === "bot" && !placed && signsHere.has(engine)
           ? noClaude
           : undefined;
+      // An old Claude Code holds up the bots on this PC's logins alone. A
+      // daemon that says which account is in use names those bots.
+      const listed = accounts?.accounts ?? [];
+      const onLogin =
+        !listed.some((each) => each.inUse) ||
+        listed.some((each) => each.bots?.includes(open.id));
       return (
         <Conversation
           key={open.id}
@@ -753,7 +763,11 @@ export function Chat({
             claude === "install"
               ? "none"
               : claude && !modelKey(engine, claude.keys, open.id)
-                ? signInToClaude
+                ? claude.old
+                  ? onLogin
+                    ? "update"
+                    : undefined
+                  : signInToClaude
                 : undefined
           }
           notice={

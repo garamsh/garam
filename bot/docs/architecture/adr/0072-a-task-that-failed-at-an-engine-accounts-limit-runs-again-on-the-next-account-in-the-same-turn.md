@@ -1,6 +1,6 @@
 # ADR 0072: A task that failed at an engine account's limit runs again on the next account in the same turn
 
-> Status: accepted; follows ADR 0070
+> Status: accepted; follows ADR 0070. Where the person does not have Bots go on with another account at a limit (ADR 0114), the message is held until the limit ends and runs then
 > Date: 2026-12-12
 
 ## Context

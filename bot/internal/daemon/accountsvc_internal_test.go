@@ -133,6 +133,7 @@ func TestEngineAccount_ChoosesTheFirstUsableAccountAndNoneForAnEngineThatIsNotKe
 
 func TestAccountFailed_AUsageLimitRestsTheAccountAndTheBotMovesToTheNext(t *testing.T) {
 	s, store, recorder, now, second := accountPlace(t)
+	require.NoError(t, s.SetAccountAuto(true))
 	_, err := s.EngineAccount("mira")
 	require.NoError(t, err)
 
@@ -165,8 +166,9 @@ func TestAccountFailed_AFailureThatIsNoLimitLeavesTheAccountsAlone(t *testing.T)
 	assert.Empty(t, recorder.seen())
 }
 
-func TestAccountFailed_ARefusedLoginExpiresTheAccountAndTheBotMovesOn(t *testing.T) {
+func TestAccountFailed_ARefusedLoginExpiresTheAccountAndTheBotStaysUntilThePersonChoosesAnother(t *testing.T) {
 	s, store, recorder, _, second := accountPlace(t)
+	require.NoError(t, s.SetAccountAuto(true))
 	_, err := s.EngineAccount("mira")
 	require.NoError(t, err)
 
@@ -175,7 +177,13 @@ func TestAccountFailed_ARefusedLoginExpiresTheAccountAndTheBotMovesOn(t *testing
 	list, err := store.List("claude-code")
 	require.NoError(t, err)
 	assert.Equal(t, accounts.StateExpired, list[0].State)
-	assert.Equal(t, []string{"mira=" + second}, recorder.seen())
+	assert.Empty(t, recorder.seen(), "a limit alone has a Bot go on with another account")
+	_, err = s.EngineAccount("mira")
+	require.ErrorIs(t, err, ErrAuthExhausted)
+	require.NoError(t, s.UseAccount("claude-code", second))
+	got, err := s.EngineAccount("mira")
+	require.NoError(t, err)
+	assert.Equal(t, second, got.ID)
 }
 
 func TestAccountFailed_ATaskIsChargedToTheAccountItStartedOnAndNotTheOneTheBotUsesNow(t *testing.T) {
@@ -294,6 +302,7 @@ func askTask(t *testing.T, s *service, name, id, said string) *bot.MessageRecord
 
 func TestAccountFailed_AHostAskingAboutAUsageLimitIsToldToRunTheMessageAgainOnTheNextAccountOnce(t *testing.T) {
 	s, _, _, _, second := accountPlace(t)
+	require.NoError(t, s.SetAccountAuto(true))
 	_, err := s.EngineAccount("mira")
 	require.NoError(t, err)
 	limit := "You've hit your usage limit. Try again in 2 hours."
@@ -366,6 +375,7 @@ func claudePlace(t *testing.T) (*service, *accounts.Store, *switchRecorder, stri
 
 func TestAccountFailed_AnExhaustedClaudeFolderEndsTheRunAndTheRetryStartsOnTheNextEnabledFolder(t *testing.T) {
 	s, store, recorder, second := claudePlace(t)
+	require.NoError(t, s.SetAccountAuto(true))
 	first, err := s.EngineAccount("kai")
 	require.NoError(t, err)
 	assert.Equal(t, accounts.DefaultID, first.ID, "the PC's own folder is first")

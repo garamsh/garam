@@ -131,6 +131,10 @@ func (s *service) ReportTask(instance, name, id string, body hosting.Task) error
 	}
 	if body.Outcome != "" {
 		delete(s.ranOn, name)
+		if bot, ok := s.botLocked(name); ok && s.accountEngine(bot.Spec.Agent.Harness) && !a.busy() {
+			// The person may have chosen another account meanwhile (bot ADR 0114).
+			s.moveBotLocked(bot)
+		}
 	}
 	if s.stops[name] == stopPending && !a.busy() {
 		s.completeStopLocked(name)

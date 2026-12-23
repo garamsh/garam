@@ -1,0 +1,216 @@
+package accounts
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+)
+
+// switching is what the person chose of which accounts the Bots run on, the place's one file of it.
+type switching struct {
+	// Auto has a Bot go on with the next account at a usage limit.
+	Auto bool `json:"auto,omitempty"`
+	// InUse is the account each harness's Bots run on.
+	InUse map[string]inUse `json:"inUse,omitempty"`
+}
+
+type inUse struct {
+	Account string `json:"account"`
+	// Left are the accounts the person had the Bots leave as they chose Account: none waits for a sign-in
+	// there, whether its login was refused by then or is refused only as a Bot ends its task on it. One
+	// that is signed in to, or that a Bot came back to at a usage limit, is none of them any more.
+	Left []string `json:"left,omitempty"`
+}
+
+// switchingFile is beside the folders of what is known of each harness's accounts.
+const switchingFile = "switching.json"
+
+// switchingLocked is what the person chose. A file that cannot be read is none. s.mu is held.
+func (s *Store) switchingLocked() switching {
+	out := switching{InUse: map[string]inUse{}}
+	if raw, err := os.ReadFile(filepath.Join(s.records, switchingFile)); err != nil || json.Unmarshal(raw, &out) != nil {
+		return switching{InUse: map[string]inUse{}}
+	}
+	if out.InUse == nil {
+		out.InUse = map[string]inUse{}
+	}
+
+	return out
+}
+
+func (s *Store) keepSwitching(c switching) error {
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(s.records, 0o700); err != nil {
+		return err
+	}
+
+	return writeWhole(filepath.Join(s.records, switchingFile), raw)
+}
+
+// inUseLocked is the account of list the harness's Bots run on: the one the person chose, and the first
+// where they chose none or removed it. s.mu is held.
+func (s *Store) inUseLocked(harness string, list []Account) inUse {
+	c := s.switchingLocked().InUse[harness]
+	if len(list) > 0 && !slices.ContainsFunc(list, func(a Account) bool { return a.ID == c.Account }) {
+		c.Account = list[0].ID
+	}
+
+	return c
+}
+
+// Settle has the first of the harness's accounts that was signed in to be the one in use, where the person
+// chose none the place holds. An account whose login ended since stays in use: only the person has the Bots
+// leave it. signedIn are the accounts that were signed in to.
+func (s *Store) Settle(harness string, signedIn []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return err
+	}
+	c := s.switchingLocked()
+	if slices.ContainsFunc(list, func(a Account) bool { return a.ID == c.InUse[harness].Account }) {
+		return nil
+	}
+	i := slices.IndexFunc(list, func(a Account) bool { return slices.Contains(signedIn, a.ID) })
+	if i < 0 {
+		return nil
+	}
+	c.InUse[harness] = inUse{Account: list[i].ID, Left: c.InUse[harness].Left}
+
+	return s.keepSwitching(c)
+}
+
+// InUse is the account the harness's Bots run on, but for one whose own list has it not.
+func (s *Store) InUse(harness string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return "", err
+	}
+
+	return s.inUseLocked(harness, list).Account, nil
+}
+
+// Use has the harness's Bots run on the account and leave each other one, those that wait for a sign-in there
+// too.
+func (s *Store) Use(harness, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(list, func(a Account) bool { return a.ID == id })
+	if i < 0 {
+		return ErrNotFound
+	}
+	if list[i].State == StateExpired {
+		return fmt.Errorf("%w: the account needs a sign-in first", ErrInvalid)
+	}
+	if list[i].Kind != KindSubscription {
+		return fmt.Errorf("%w: a bot runs on a paid key where its own list allows it alone", ErrInvalid)
+	}
+	var left []string
+	for _, a := range list {
+		if a.ID != id {
+			left = append(left, a.ID)
+		}
+	}
+	c := s.switchingLocked()
+	c.InUse[harness] = inUse{Account: id, Left: left}
+
+	return s.keepSwitching(c)
+}
+
+// Auto reports whether a Bot goes on with the next account at a usage limit. It does not until the person
+// says so.
+func (s *Store) Auto() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.switchingLocked().Auto
+}
+
+// SetAuto sets Auto.
+func (s *Store) SetAuto(on bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c := s.switchingLocked()
+	c.Auto = on
+
+	return s.keepSwitching(c)
+}
+
+// unleaveLocked has the account be none the Bots left. s.mu is held.
+func (s *Store) unleaveLocked(harness, id string) error {
+	c := s.switchingLocked()
+	use := c.InUse[harness]
+	i := slices.Index(use.Left, id)
+	if i < 0 {
+		return nil
+	}
+	use.Left = slices.Delete(use.Left, i, i+1)
+	c.InUse[harness] = use
+
+	return s.keepSwitching(c)
+}
+
+// Back notes that a Bot with the list wanted runs on the account though the person had the Bots leave it, as
+// at a usage limit of the one in use: a refusal of its login after it holds the Bots there anew. A Bot whose
+// own list keeps it from the account in use left none.
+func (s *Store) Back(harness, id string, wanted []string) error {
+	follows, err := s.Follows(harness, wanted)
+	if err != nil || !follows {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.unleaveLocked(harness, id)
+}
+
+// Reach are the accounts a Bot may have come to: those of its own list, or all where that is empty, but for
+// the ones the person had it leave.
+func (s *Store) Reach(harness string, wanted []string) ([]Account, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return nil, err
+	}
+	own := s.ownLocked(harness, list, wanted)
+	left := s.inUseLocked(harness, list).leftBy(own)
+
+	return slices.DeleteFunc(own, func(a Account) bool { return slices.Contains(left, a.ID) }), nil
+}
+
+// leftBy are the accounts the person had a Bot leave that has the accounts own: Left where one of those is
+// in use, and none where the Bot's own list keeps it from the account in use, so that no switch moved it.
+func (u inUse) leftBy(own []Account) []string {
+	if !slices.ContainsFunc(own, func(a Account) bool { return a.ID == u.Account }) {
+		return nil
+	}
+
+	return u.Left
+}
+
+// Follows reports whether a Bot runs on the account in use: its own list is empty or has it.
+func (s *Store) Follows(harness string, wanted []string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return false, err
+	}
+	use := s.inUseLocked(harness, list).Account
+	own := s.ownLocked(harness, list, wanted)
+
+	return len(own) == 0 || slices.ContainsFunc(own, func(a Account) bool { return a.ID == use }), nil
+}

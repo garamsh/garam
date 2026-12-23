@@ -89,6 +89,8 @@ func TestServer(t *testing.T) {
 	t.Run("server/accounts/lists-the-changes-of-the-logins", since0280(accountsListChanges))
 	t.Run("server/accounts/lists-the-folders-records-stayed-in", since0280(accountsListLeftRecords))
 	t.Run("server/accounts/sets-the-order-of-each-account-once", since0100(accountsSetOrder))
+	t.Run("server/accounts/has-one-account-in-use", since0340(accountsHaveOneInUse))
+	t.Run("server/accounts/goes-on-with-another-account-only-where-the-person-says-so", since0340(accountsSwitchWhereThePersonSays))
 	t.Run("server/accounts/renames-an-account", since0100(accountsRename))
 	t.Run("server/accounts/refuses-to-remove-what-stays", since0100(accountsRefuseWhatStays))
 	t.Run("server/accounts/refuses-a-session-of-an-account-it-cannot-sign-in", since0110(accountsRefuseASession))

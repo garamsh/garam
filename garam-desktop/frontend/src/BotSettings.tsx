@@ -2,6 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 
+import { AccountSetting } from "./AccountSetting";
 import { Automations } from "./Automations";
 import { BotConnectors } from "./BotConnectors";
 import { BotInstructions } from "./BotInstructions";
@@ -61,6 +62,7 @@ export function BotSettings({
           now={now}
           changed={changed}
         />
+        <AccountSetting key={`account-${name}`} core={core} bot={bot} />
         <ModelSetting
           key={`model-${name}`}
           core={core}

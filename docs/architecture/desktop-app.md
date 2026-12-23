@@ -726,7 +726,8 @@ leave the core as they are.
 ## Engine accounts
 
 `internal/place/` lists, orders, renames and removes the accounts of an
-engine over interface 12 (ACCT-1 to ACCT-4, ADR 0070), and
+engine over interface 12 (ACCT-1 to ACCT-4, bot ADR 0070) and says which
+is in use (ACCT-10, ACCT-11, bot ADR 0114), and
 `internal/app/`'s `EngineAccountService` binds them. Settings > AI
 accounts shows a card for each of `claude-code`, `codex` and `opencode`
 the place keeps accounts of, and a row for each account. A daemon older
@@ -736,14 +737,22 @@ then signed in as before. An engine whose accounts could not be read
 keeps its card, which offers to read again. The screen does not rename
 an account.
 
-The screen draws what the daemon answers and nothing else. The account
-in use, the two usage limits of an account, the switch to another
-account and the setting that moves on at a limit are members of the
-port that the core does not fill yet: `ShownAccount.inUse` and `usage`,
-and `Core.accountSwitching`. Without them the screen shows no badge, no
-bar, no "Switch" and no toggle. The daemon moves on in the accounts'
-order without that setting, so a row's menu then moves it up or down;
-with the setting, the menu and a drag handle do so while it is on.
+The screen draws what the daemon answers and nothing else: the account
+in use, a "Switch" on each other one, the two usage limits of an account
+(`usage`, release 0.31.0), and the setting that has bots go on with the
+next account at a limit. That setting is off until the person turns it
+on, which the app asks about once on each PC; while it is on, a row's
+menu and a drag handle order the accounts. A daemon older than release
+0.34.0 answers no account in use: the screen then shows no badge, no
+"Switch" and no setting, and the menu orders the accounts, in whose
+order such a daemon moves on by itself.
+
+A bot's profile shows, under its model, the account the bot runs on,
+where its engine has more than one. A bot whose own list
+(`spec.agent.accounts`) leaves the account in use out stays on its own;
+the row says so and offers to follow the account in use, which empties
+the list after the bot's current task. So does the row of a bot whose
+list names removed accounts alone, also where one account is left.
 
 A card of an engine with no login holds only "Sign in". Elsewhere "+"
 adds a further account of Claude Code (the session's account `new`,
@@ -826,7 +835,9 @@ a thing twice. A daemon older than 0.33.0, or with no login store, names
 no waiting bot: there the chat of a bot with no model key of its own
 shows the same line where the place holds no Claude login, and "Sign in"
 opens Settings > AI accounts. Where Claude Code is not installed the
-chat says how to install it and shows no line.
+chat says how to install it and shows no line. Where the daemon says it
+is too old for a sign-in (`unsupported`), the line asks for the update
+instead.
 
 ## Signing the bots in to Claude
 

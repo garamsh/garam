@@ -145,6 +145,7 @@ spec:
             {{- end }}
             - --workspace-helper-image={{ include "garam-connector.image" (dict "name" "workspaceHelper" "ref" $.Values.images.workspaceHelper) }}
             - --max-dials={{ .maxDials | int }}
+            - --bot-harness-context={{ .botHarnessContext }}
             - --pod-workspace-enforces-egress={{ .pod.enforcesNetworkPolicy }}
             - --pod-egress-llm-url={{ required "workspaces.pod.egressLLMURL is required where workspaces.namespace is set" .pod.egressLLMURL }}
             {{- if $tools }}

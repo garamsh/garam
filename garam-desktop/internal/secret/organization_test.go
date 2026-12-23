@@ -23,8 +23,9 @@ import (
 )
 
 // garam is the platform an organization decides at: it allows all, and
-// answers nothing while silent, until its caller gives up.
-type garam struct{ silent atomic.Bool }
+// answers nothing while silent, until its caller gives up, and denies all
+// once it denies.
+type garam struct{ silent, denies atomic.Bool }
 
 func (g *garam) Account(ctx context.Context) (string, error) {
 	if g.silent.Load() {
@@ -37,7 +38,7 @@ func (g *garam) Account(ctx context.Context) (string, error) {
 func (g *garam) CheckBot(_ context.Context, _, _ string, checks []orgpolicy.Check) ([]orgpolicy.Answer, error) {
 	answers := make([]orgpolicy.Answer, len(checks))
 	for i, c := range checks {
-		answers[i] = orgpolicy.Answer{Check: c, Allow: true}
+		answers[i] = orgpolicy.Answer{Check: c, Allow: !g.denies.Load()}
 	}
 	return answers, nil
 }
@@ -189,7 +190,7 @@ func TestSyncGateway_ABotOfNoOrganizationWaitsForNoOther(t *testing.T) {
 				assert.Equal(t, secret.GatewayName(key.ID, "bob"), bob())
 				assert.Equal(t, refused, p.models(t, "ann"))
 			}
-			return true, time.Time{}, nil
+			return true, time.Now().Add(time.Hour), nil
 		}))
 	require.NoError(t, secrets.SyncGateway(t.Context()))
 	assert.Equal(t, secret.GatewayName(key.ID, "ann"), p.models(t, "ann")[0].Secret)
@@ -206,7 +207,7 @@ func TestSyncGateway_OneCheckThatIsNotAnsweredHoldsNoOtherBack(t *testing.T) {
 				<-ctx.Done()
 				return false, time.Time{}, ctx.Err()
 			}
-			return true, time.Time{}, ctx.Err()
+			return true, time.Now().Add(time.Hour), ctx.Err()
 		}))
 	secret.SetAskLimit(secrets, 200*time.Millisecond)
 	require.NoError(t, secrets.SyncGateway(t.Context()))
@@ -303,6 +304,101 @@ func TestTakeBack_WithAKeyringLockedSinceTheStartIsDone(t *testing.T) {
 	k.locked = true
 	secrets = open(failing{g})
 	require.ErrorIs(t, secrets.TakeBack(t.Context(), key.ID, "bob"), secret.ErrKeyringLocked, "the gateway may hold it still")
+	assert.True(t, secrets.GatewayBehind())
+}
+
+// A keyring that gives no value says nothing of the copies that need
+// none to go.
+func TestSyncGateway_WithAKeyringThatDoesNotAnswerTakesOutWhatIsNotAllowedNow(t *testing.T) {
+	broken := errors.New("the keyring did not answer")
+	for name, tt := range map[string]struct {
+		change func(h *governed)
+		err    error
+		behind bool
+	}{
+		"locked, denied": {func(h *governed) { h.garam.denies.Store(true); h.pass(time.Hour); h.keyring.locked = true }, secret.ErrKeyringLocked, false},
+		"broken, denied": {func(h *governed) { h.garam.denies.Store(true); h.pass(time.Hour); h.keyring.fails = broken }, broken, true},
+		"absent, denied": {func(h *governed) {
+			h.garam.denies.Store(true)
+			h.pass(time.Hour)
+			h.keyring.fails = secret.ErrNoKeyring
+		}, secret.ErrNoKeyring, true},
+		"broken, too old": {func(h *governed) { h.garam.silent.Store(true); h.pass(25 * time.Hour); h.keyring.fails = broken }, broken, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := &gateway{held: map[string]kept{}}
+			h := governedWith(t, g)
+			added := github(t, h, "ann", "bob")
+			tt.change(h)
+			require.ErrorIs(t, h.SyncGateway(t.Context()), tt.err)
+			assert.Equal(t, []string{secret.GatewayName(added.ID, "bob")}, slices.Sorted(maps.Keys(g.held)))
+			assert.Equal(t, tt.behind, h.GatewayBehind(), "a locked one is waited for")
+		})
+	}
+}
+
+// A copy that stayed is gone at the next try, with the keyring locked
+// still.
+func TestTakeBack_WithALockedKeyringIsTriedAgainUntilTheCopyIsGone(t *testing.T) {
+	g := &gateway{held: map[string]kept{}}
+	f := &stuck{Gateway: g}
+	secrets, k := withGateway(t, f)
+	added := github(t, secrets, "ann", "bob")
+	k.locked, f.stuck = true, true
+	err := secrets.TakeBack(t.Context(), added.ID, "ann")
+	require.ErrorIs(t, err, secret.ErrKeyringLocked)
+	require.ErrorIs(t, err, secret.ErrGateway)
+	assert.True(t, secrets.GatewayBehind())
+	assert.True(t, secrets.GatewayWaits())
+	require.ErrorIs(t, secrets.SyncGateway(t.Context()), secret.ErrGateway)
+	assert.True(t, secrets.GatewayBehind())
+
+	f.stuck = false
+	require.ErrorIs(t, secrets.SyncGateway(t.Context()), secret.ErrKeyringLocked)
+	assert.Equal(t, []string{secret.GatewayName(added.ID, "bob")}, slices.Sorted(maps.Keys(g.held)))
+	assert.False(t, secrets.GatewayBehind())
+	assert.True(t, secrets.GatewayWaits())
+}
+
+// What a bot was allowed as the owner's alone does not stand once an
+// organization decides for it and has not answered.
+func TestSyncGateway_ABotThatJoinsAnOrganizationKeepsNoAllowanceOfBefore(t *testing.T) {
+	p := placeOf(t)
+	joined, silent := false, false
+	secrets, _ := withGateway(t, p.gateway,
+		secret.WithOrganizations(func(_ context.Context, bot string) (bool, error) { return joined && bot == "ann", nil }),
+		secret.WithCheck(func(ctx context.Context, bot, _ string) (bool, time.Time, error) {
+			if silent && bot == "ann" {
+				<-ctx.Done()
+				return false, time.Time{}, ctx.Err()
+			}
+			return true, time.Time{}, nil
+		}))
+	key := claude(t, secrets, "ann", "bob")
+	require.Equal(t, secret.GatewayName(key.ID, "ann"), p.models(t, "ann")[0].Secret)
+	joined, silent = true, true
+	secret.SetAskLimit(secrets, 20*time.Millisecond)
+
+	require.NoError(t, secrets.SyncGateway(t.Context()))
+	assert.Equal(t, refused, p.models(t, "ann"))
+	assert.Equal(t, secret.GatewayName(key.ID, "bob"), p.models(t, "bob")[0].Secret)
+
+	joined, silent = false, false
+	require.NoError(t, secrets.SyncGateway(t.Context()))
+	assert.Equal(t, secret.GatewayName(key.ID, "ann"), p.models(t, "ann")[0].Secret)
+}
+
+// stuck is a gateway that drops no copy while it is stuck.
+type stuck struct {
+	secret.Gateway
+	stuck bool
+}
+
+func (s *stuck) Drop(ctx context.Context, id, bot string) (bool, error) {
+	if s.stuck {
+		return true, errors.New("the gateway did not answer")
+	}
+	return s.Gateway.Drop(ctx, id, bot)
 }
 
 // untold is a gateway that was given no copy to drop.

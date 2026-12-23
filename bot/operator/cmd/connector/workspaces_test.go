@@ -24,6 +24,7 @@ import (
 	k8stesting "k8s.io/client-go/testing"
 
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/harnesscontext"
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 	"github.com/garamsh/garam/bot/operator/internal/egressroute"
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
@@ -169,6 +170,7 @@ func TestWorkspaceAccess_IsOffWithoutTheNamespaceAndRefusesAPartialConfiguration
 		{"no egress LLM URL", func(o *workspaceOptions) { o.podEgressLLMURL = "" }},
 		{"no tool proxy", func(o *workspaceOptions) { o.podToolProxyURL = "" }},
 		{"an agent image not by digest", func(o *workspaceOptions) { o.agentImages = stringList{"claude-code=agent"} }},
+		{"a harness context that is none of them", func(o *workspaceOptions) { o.harnessContext = "lean" }},
 		{"egress that does not parse", func(o *workspaceOptions) { o.podEgress = "anywhere" }},
 		{"an agent-sandbox URL without its namespace", func(o *workspaceOptions) { o.sandboxEgressLLMURL = gatewayURL }},
 		{"an agent-sandbox flag without its namespace", func(o *workspaceOptions) {
@@ -242,6 +244,27 @@ func TestPlacesOf_GivesTheAgentSandboxPlaceAloneAModelIssuer(t *testing.T) {
 		workspaceEnv{}, nil, nil, nil)
 	require.NoError(t, err)
 	assert.NotContains(t, without, sandboxworkspace.Name, "without its provider there is no agent-sandbox place")
+}
+
+// Every place tells its workspaces the flag's harness context, and tells them nothing where it is full.
+func TestPlacesOf_GivesEveryPlaceTheHarnessContextAndNoneWhereItIsFull(t *testing.T) {
+	o := workspaceOptions{
+		podEgressLLMURL: gatewayURL, podToolProxyURL: toolProxyURL,
+		sandboxEgressLLMURL: sandboxGatewayURL, sandboxToolProxyURL: sandboxToolsURL,
+		harnessContext: harnesscontext.Search,
+	}
+
+	searching, err := placesOf(o, workspaceEnv{}, nil, nil, sandboxStub{})
+	require.NoError(t, err)
+	o.harnessContext = harnesscontext.Full
+	full, err := placesOf(o, workspaceEnv{}, nil, nil, sandboxStub{})
+	require.NoError(t, err)
+
+	require.Len(t, searching, 2)
+	for name, place := range searching {
+		assert.Equal(t, harnesscontext.Search, place.HarnessContext, name)
+		assert.Empty(t, full[name].HarnessContext, name)
+	}
 }
 
 // sandboxStub is the agent-sandbox provider, which building the places calls nothing of.

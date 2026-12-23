@@ -738,7 +738,8 @@ A bot's profile shows, under its model, the account the bot runs on,
 where its engine has more than one. A bot whose own list
 (`spec.agent.accounts`) leaves the account in use out stays on its own;
 the row says so and offers to follow the account in use, which empties
-the list after the bot's current task.
+the list after the bot's current task. So does the row of a bot whose
+list names removed accounts alone, also where one account is left.
 
 A card of an engine with no login holds only "Sign in". Elsewhere "+"
 adds a further account of Claude Code (the session's account `new`,
@@ -821,7 +822,9 @@ a thing twice. A daemon older than 0.33.0, or with no login store, names
 no waiting bot: there the chat of a bot with no model key of its own
 shows the same line where the place holds no Claude login, and "Sign in"
 opens Settings > AI accounts. Where Claude Code is not installed the
-chat says how to install it and shows no line.
+chat says how to install it and shows no line. Where the daemon says it
+is too old for a sign-in (`unsupported`), the line asks for the update
+instead.
 
 ## Signing the bots in to Claude
 

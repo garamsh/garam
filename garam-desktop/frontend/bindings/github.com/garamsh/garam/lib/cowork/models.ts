@@ -292,6 +292,15 @@ export enum PropertyID {
     $zero = "",
 
     /**
+     * The facts of a page a query may sort by beside its properties
+     * (ADR-0388). No property's ID holds a dot. A filter, a write and a
+     * sheet's view that name one are refused.
+     */
+    SortChanged = ".changed",
+    SortSize = ".size",
+    SortType = ".type",
+
+    /**
      * The built-in properties every page has without a sheet defining
      * them (ADR-0356 decision 2): what a page's header sets and the "my"
      * lists and the wakes read, and what a task keeps beside them (ADR-0377).
@@ -321,15 +330,6 @@ export enum PropertyID {
      * PropertyRequestedBy: its keeper refuses them in any other write.
      */
     PropertyOrigin = "origin",
-
-    /**
-     * The facts of a page a query may sort by beside its properties
-     * (ADR-0388). No property's ID holds a dot. A filter, a write and a
-     * sheet's view that name one are refused.
-     */
-    SortChanged = ".changed",
-    SortSize = ".size",
-    SortType = ".type",
 };
 
 /**

@@ -46,9 +46,8 @@ export function DeleteDialog({
       bot={bot}
       now={now}
       title={t("delete.title", { name: bot.name })}
-      action={
-        working ? t("delete.working") : t("delete.action", { name: bot.name })
-      }
+      action={working ? t("delete.working") : t("delete.action")}
+      destructive
       working={working}
       failure={failure}
       confirm={confirm}

@@ -98,6 +98,9 @@ func (s *service) MessageEnvironment(name, id string) (map[string]string, error)
 		s.forgetEnvironmentLocked(name, id)
 		return nil, fmt.Errorf("%w: %s", ErrMessageDone, id)
 	}
+	if s.holding[name] > 0 {
+		return nil, fmt.Errorf("%w: %s begins no task while records of it are removed", ErrNotKept, name)
+	}
 	if err := records.Start(id, s.clock().UTC()); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
@@ -163,6 +166,21 @@ func (s *service) TakeMessage(name, id string) error {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
 	return nil
+}
+
+// HoldTasks lets no message of the Bot name begin a task until release is called: its host is told to
+// ask again.
+func (s *service) HoldTasks(name string) (release func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.holding[name]++
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.holding[name]--; s.holding[name] == 0 {
+			delete(s.holding, name)
+		}
+	}
 }
 
 // EndForgottenMessages ends the messages of the Bot name whose records are to be removed, so that no

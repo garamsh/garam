@@ -38,10 +38,14 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 }
 
 // stepHeld steps the bot's head task, read with its delivery held, since
-// a chat deleted meanwhile takes its tasks with it.
+// a chat deleted meanwhile takes its tasks with it. A bot held already is
+// left to the next pass, so that it holds up no other.
 func (s *service) stepHeld(ctx context.Context, bot string) (*Message, error) {
-	release := s.hold(bot)
-	defer release()
+	mu := s.delivery(bot)
+	if !mu.TryLock() {
+		return nil, nil
+	}
+	defer mu.Unlock()
 	heads, err := s.repository.Heads(ctx)
 	if err != nil {
 		return nil, err

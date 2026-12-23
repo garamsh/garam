@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
@@ -124,21 +125,20 @@ func (r *Repository) DeleteMessages(ctx context.Context, ids []string) error {
 	if err != nil {
 		return fmt.Errorf("delete the chat's messages: %w", err)
 	}
-	return r.truncateLog(ctx)
+	r.truncateLog(ctx)
+	return nil
 }
 
 // truncateLog moves the write-ahead log into the database and empties
-// it: the log holds the deleted words until then.
-func (r *Repository) truncateLog(ctx context.Context) error {
+// it: the log holds the deleted words until then. The words are deleted
+// whether or not it can, so where it cannot, while another reads the
+// database, it is tried again with the next read of the tasks.
+func (r *Repository) truncateLog(ctx context.Context) {
 	var busy, frames, moved int
 	err := r.db.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &frames, &moved)
-	if err != nil {
-		return fmt.Errorf("empty the log of the deleted messages: %w", err)
+	if r.logHeld.Store(err != nil || busy != 0); err != nil {
+		slog.WarnContext(ctx, "the log of deleted messages is not emptied yet", "error", err)
 	}
-	if busy != 0 {
-		return errors.New("empty the log of the deleted messages: the database is in use")
-	}
-	return nil
 }
 
 // ForgetChat implements message.Repository.

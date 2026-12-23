@@ -14,3 +14,6 @@ BEGIN
     UPDATE chat_settings SET archived = 0
     WHERE participant = CASE WHEN NEW.sender = 'owner' THEN NEW.recipient ELSE NEW.sender END;
 END;
+
+-- Deleting messages looks for what answers each of them.
+CREATE INDEX messages_replied_to ON messages (replied_to);

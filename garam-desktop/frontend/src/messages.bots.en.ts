@@ -332,7 +332,7 @@ export const botsEn = {
   "settings.restart": "Restart…",
   "settings.delete": "Delete…",
   "delete.title": "Delete {name}?",
-  "delete.action": "Delete {name}",
+  "delete.action": "Delete",
   "delete.working": "Deleting…",
   "delete.body":
     "{name} leaves this PC once its task has ended, with its instructions and memory.",

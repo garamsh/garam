@@ -5,6 +5,7 @@ import {
   render,
   screen,
   within,
+  waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
@@ -755,7 +756,7 @@ test("starts again a workspace stopped for a full disk, as for its network use",
 
 test("deletes the bot's chat with it unless unticked", async () => {
   const core = fake(busy);
-  const deleteChat = vi.fn(async () => ({ keptBy: "" }));
+  const deleteChat = vi.fn(async () => ({ keptBy: "", botRemoved: false }));
   const setChat = vi.fn(async () => {});
   await openBot({ ...core, deleteChat, setChat });
   await choose("Delete…");
@@ -765,7 +766,7 @@ test("deletes the bot's chat with it unless unticked", async () => {
       name: "Delete the chat too",
     }).checked,
   ).toBe(true);
-  await press("Delete reviewer");
+  await press("Delete");
 
   expect(deleteChat).toHaveBeenCalledWith("reviewer");
   expect(setChat).not.toHaveBeenCalled();
@@ -774,16 +775,38 @@ test("deletes the bot's chat with it unless unticked", async () => {
 
 test("says where the engine keeps a record of the chat deleted with the bot", async () => {
   const core = fake(busy);
-  await openBot({ ...core, deleteChat: async () => ({ keptBy: "codex" }) });
+  await openBot({
+    ...core,
+    deleteChat: async () => ({ keptBy: "codex", botRemoved: false }),
+  });
   await choose("Delete…");
-  await press("Delete reviewer");
+  await press("Delete");
 
   await screen.findByText(/codex still keeps its record/);
 });
 
+test("keeps saying what stayed when the bot's deletion is asked again", async () => {
+  const core = fake(busy);
+  core.deleteBot.mockRejectedValueOnce(new Error("the daemon does not answer"));
+  const deleteChat = vi
+    .fn()
+    .mockResolvedValueOnce({ keptBy: "codex", botRemoved: false })
+    .mockResolvedValue({ keptBy: "", botRemoved: false });
+  await openBot({ ...core, deleteChat });
+  await choose("Delete…");
+  await press("Delete");
+  await screen.findByText(/codex still keeps its record/);
+  fireEvent.click(screen.getByRole("button", { name: "OK" }));
+
+  await press("Delete");
+
+  await waitFor(() => expect(deleteChat).toHaveBeenCalledTimes(2));
+  expect(screen.queryByText(/codex still keeps its record/)).toBeNull();
+});
+
 test("archives the chat of a deleted bot where it is kept", async () => {
   const core = fake(busy);
-  const deleteChat = vi.fn(async () => ({ keptBy: "" }));
+  const deleteChat = vi.fn(async () => ({ keptBy: "", botRemoved: false }));
   const setChat = vi.fn(async () => {});
   await openBot({ ...core, deleteChat, setChat });
   await choose("Delete…");
@@ -791,7 +814,7 @@ test("archives the chat of a deleted bot where it is kept", async () => {
   fireEvent.click(
     screen.getByRole("checkbox", { name: "Delete the chat too" }),
   );
-  await press("Delete reviewer");
+  await press("Delete");
 
   expect(setChat).toHaveBeenCalledWith("reviewer", { archived: true });
   expect(deleteChat).not.toHaveBeenCalled();

@@ -83,6 +83,42 @@ func TestDeleteChat_HoldsNoDeliveryToABotOutsideTheChat(t *testing.T) {
 	assert.True(t, given)
 }
 
+func TestDeleteChat_TakesWhatIsSaidMeanwhileAndGivesTheBotNothing(t *testing.T) {
+	h := newHub(t)
+	first := h.send(t, "one")
+	h.deliver(t)
+	var late message.Message
+	h.forgetting = func() {
+		h.forgetting = nil
+		late = h.send(t, "meanwhile")
+		_, err := h.Send(t.Context(), message.Draft{
+			Kind: message.KindChat, Sender: "mira", Recipient: participant.OwnerID, Body: "a late answer", Task: first.ID,
+		})
+		require.NoError(t, err)
+		h.deliver(t)
+	}
+
+	_, err := h.DeleteChat(t.Context(), "mira")
+
+	require.NoError(t, err)
+	_, given := h.inputs.Load(late.ID)
+	assert.False(t, given, "a bot whose chat is being deleted is given nothing")
+	assert.Empty(t, h.said(t), "what was said meanwhile does not bring the chat back")
+}
+
+func TestDeleteChat_SaysWhereABotOfItIsGoneFromTheDaemon(t *testing.T) {
+	h := newHub(t)
+	h.send(t, "one")
+	h.deliver(t)
+	h.unforgetting = message.ErrGone
+
+	deleted, err := h.DeleteChat(t.Context(), "mira")
+
+	require.NoError(t, err)
+	assert.True(t, deleted.BotRemoved)
+	assert.Empty(t, h.said(t))
+}
+
 func TestSetChat_NamesAndArchivesAChatWhichAMessageTakesOutOfTheArchive(t *testing.T) {
 	h := newHub(t)
 	h.send(t, "one")

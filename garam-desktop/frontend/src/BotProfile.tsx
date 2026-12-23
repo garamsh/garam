@@ -1,3 +1,4 @@
+import { useTellKept } from "./KeptNotices";
 import { useStars } from "./stars";
 import {
   PlaceTag as Tag,
@@ -16,7 +17,6 @@ import { BotSettings } from "./BotSettings";
 import { BotWords } from "./BotWords";
 import { BotWork } from "./BotWork";
 import { CheckTasks } from "./CheckTasks";
-import { KeptDialog } from "@garam/design/chat/manage";
 import { DeleteDialog } from "./DeleteDialog";
 import { Dot } from "./Dot";
 import type { ChatBot, HubCore } from "./hub";
@@ -222,16 +222,7 @@ export function BotProfile({
     "pause" | "stop-now" | "restart" | "delete"
   >();
   const [failure, setFailure] = useState<string>();
-  // The engine that keeps a record of the chat deleted with the bot.
-  const [keptBy, setKeptBy] = useState<string>();
-  const kept = keptBy && (
-    <KeptDialog
-      title={name}
-      note={t("chat.deleteKept", { engine: keptBy })}
-      done={t("chat.ok")}
-      close={() => setKeptBy(undefined)}
-    />
-  );
+  const tellKept = useTellKept();
   // A change of the bot waits for its task, as the core holds it.
   const [pending, setPending] = useState(false);
   useEffect(() => {
@@ -263,7 +254,6 @@ export function BotProfile({
         <p className="p-5 text-sm text-muted-foreground">
           {t("botScreen.gone")}
         </p>
-        {kept}
       </Panel>
     );
   }
@@ -414,7 +404,7 @@ export function BotProfile({
             // to forget what it keeps of it (ADR-0413). One kept is
             // archived, to be read only.
             if (withChat) {
-              setKeptBy((await core.deleteChat(name)).keptBy || undefined);
+              tellKept(name, await core.deleteChat(name));
               if (stars.starred("chat", name))
                 stars.toggle({ kind: "chat", id: name, name });
             } else await core.setChat(name, { archived: true });
@@ -427,7 +417,6 @@ export function BotProfile({
           close={closeDialog}
         />
       )}
-      {asking !== "delete" && kept}
     </Panel>
   );
 }

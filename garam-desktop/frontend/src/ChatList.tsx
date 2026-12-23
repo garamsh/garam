@@ -9,6 +9,7 @@ import {
   type BotStatus,
   StatusFace,
 } from "@garam/design/components/status-mark";
+import { type Kept, useKeptNote } from "./KeptNotices";
 import { UnreadDot } from "@garam/design/components/unread-dot";
 
 import { useRef, useState } from "react";
@@ -85,9 +86,10 @@ export function ChatList({
   const [picked, setPicked] = useState<ReadonlySet<string>>();
   const [naming, setNaming] = useState<Participant>();
   const [removing, setRemoving] = useState<Participant[]>();
-  // The engine that keeps a record of a chat that went, kept while the
-  // rest are tried again.
-  const keptBy = useRef<string>(undefined);
+  // What stayed of the chats that went, kept while the rest are tried
+  // again.
+  const kept = useRef<Kept>({});
+  const keptNote = useKeptNote();
   const [failure, setFailure] = useState<string>();
   // With nothing archived there is no archive to be in.
   const archive = inArchive && archived.length > 0;
@@ -209,8 +211,9 @@ export function ChatList({
                   {count > 0 && (
                     <UnreadDot label={t("chat.unread", { count })} />
                   )}
+                  {/* The time gives its place to the row's menu. */}
                   {row.at && (
-                    <span className="shrink-0 text-caption font-normal text-muted-foreground">
+                    <span className="shrink-0 text-caption font-normal text-muted-foreground group-hover/chat:invisible group-has-[[aria-haspopup]:focus-visible]/chat:invisible group-has-[[data-state=open]]/chat:invisible touch:visible!">
                       {sentWhen(row.at, new Date(), format)}
                     </span>
                   )}
@@ -322,10 +325,11 @@ export function ChatList({
           confirm={async () => {
             const came = await manage.remove(removing);
             stopPicking();
-            keptBy.current = came.keptBy || keptBy.current;
-            const note = keptBy.current
-              ? t("chat.deleteKept", { engine: keptBy.current })
-              : undefined;
+            kept.current = {
+              keptBy: came.keptBy || kept.current.keptBy,
+              botRemoved: came.botRemoved || kept.current.botRemoved,
+            };
+            const note = keptNote(kept.current);
             // Confirming again goes on with what did not go.
             if (came.left.length > 0) {
               setRemoving(came.left);
@@ -340,7 +344,7 @@ export function ChatList({
             return note ? { note } : undefined;
           }}
           close={() => {
-            keptBy.current = undefined;
+            kept.current = {};
             setRemoving(undefined);
           }}
         />

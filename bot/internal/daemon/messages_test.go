@@ -338,3 +338,20 @@ func TestEndForgottenMessages_EndsATaskInHandAndAPendingStopThenCompletes(t *tes
 	assert.True(t, held.Stopped, "the person's stop stays theirs")
 	assert.False(t, held.Stopping)
 }
+
+func TestHoldTasks_NoMessageOfTheBotBeginsATaskWhileHeld(t *testing.T) {
+	svc := newFixture(t).start(t)
+	for _, name := range []string{"mira", "noor"} {
+		putBot(t, svc, name, "", "Game Lead")
+		_, err := svc.GiveMessage(name, "task-1", "hello", nil, nil)
+		require.NoError(t, err)
+	}
+
+	release := svc.HoldTasks("mira")
+
+	_, err := svc.MessageEnvironment("mira", "task-1")
+	require.ErrorIs(t, err, daemon.ErrNotKept)
+	environment(t, svc, "noor", "task-1")
+	release()
+	environment(t, svc, "mira", "task-1")
+}

@@ -1,10 +1,10 @@
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  CheckIcon,
   CheckSquareIcon,
   EllipsisIcon,
   PencilIcon,
-  SquareIcon,
   Trash2Icon,
 } from "lucide-react";
 import {
@@ -98,10 +98,10 @@ export function ManagedChatRow({
     };
   };
   if (selection) {
-    const Mark = selection.picked ? CheckSquareIcon : SquareIcon;
-    // The tint is the item's, under the row, so the words stay legible.
+    // A picked chat takes a tint of its own, which the open one's
+    // background gives way to, so the two are told apart.
     return (
-      <li className="relative rounded-md hover:bg-sidebar-accent/60 has-[[aria-checked=true]]:bg-sidebar-accent">
+      <li className="relative rounded-md hover:bg-sidebar-accent/60 has-[[aria-checked=true]]:bg-primary/10 has-[[aria-checked=true]]:**:aria-[current]:bg-transparent">
         <div inert>{children}</div>
         <button
           type="button"
@@ -111,7 +111,12 @@ export function ManagedChatRow({
           onClick={selection.toggle}
           className="absolute inset-0 flex items-center rounded-md pl-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
-          <Mark aria-hidden className="size-3.5 text-muted-foreground" />
+          <span
+            aria-hidden
+            className={`flex size-4 items-center justify-center rounded-sm border ${selection.picked ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background"}`}
+          >
+            {selection.picked && <CheckIcon className="size-3" />}
+          </span>
         </button>
       </li>
     );
@@ -236,14 +241,14 @@ export function ChatSelectionBar({
   cancel: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1 px-2 py-1">
-      <span role="status" className="mr-auto text-caption">
+    <div className="mx-1 flex min-h-11 flex-wrap items-center gap-1 rounded-xl border bg-muted py-1 pr-1 pl-3">
+      <span role="status" className="mr-auto text-sm font-semibold">
         {words.count(count)}
       </span>
       <Button
         type="button"
         size="sm"
-        variant="ghost"
+        variant="outline"
         disabled={count === 0}
         onClick={archive}
         className="max-md:h-11"
@@ -253,7 +258,7 @@ export function ChatSelectionBar({
       <Button
         type="button"
         size="sm"
-        variant="ghost"
+        variant="outline"
         disabled={count === 0}
         onClick={remove}
         className="text-destructive max-md:h-11"
@@ -263,7 +268,7 @@ export function ChatSelectionBar({
       <Button
         type="button"
         size="sm"
-        variant="ghost"
+        variant="outline"
         onClick={cancel}
         className="max-md:h-11"
       >

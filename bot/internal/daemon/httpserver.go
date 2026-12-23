@@ -466,6 +466,10 @@ func (h *handler) forgetMessages(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, fmt.Errorf("%w: ids takes 1 to %d message identifiers", ErrInvalidRequest, v1alpha1.MaxForgotten))
 		return
 	}
+	// No task begins while the records go, so that stopping a workspace for them cuts none that
+	// began after the Bot was seen idle.
+	release := h.svc.HoldTasks(name)
+	defer release()
 	runs, mayRun, err := h.svc.EndForgottenMessages(name, request.IDs)
 	if err != nil {
 		h.fail(w, r, err)

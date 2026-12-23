@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -16,6 +17,8 @@ import (
 // Repository is the message.Repository over the hub's database.
 type Repository struct {
 	db *sql.DB
+	// logHeld says the log still holds deleted words.
+	logHeld atomic.Bool
 }
 
 var _ message.Repository = (*Repository)(nil)
@@ -167,6 +170,9 @@ func (r *Repository) ReadChat(ctx context.Context, recipient, sender string) err
 
 // Heads implements message.Repository.
 func (r *Repository) Heads(ctx context.Context) ([]message.Task, error) {
+	if r.logHeld.Load() {
+		r.truncateLog(ctx)
+	}
 	return r.tasks(ctx, head)
 }
 

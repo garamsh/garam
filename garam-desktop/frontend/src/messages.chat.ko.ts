@@ -29,6 +29,8 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
     "채팅 {count}개를 지우지 못했습니다. 다시 시도하세요.",
   "chat.deleteKept":
     "글과 파일은 지웠습니다. {engine}의 대화 기록은 남아 있습니다.",
+  "chat.deleteKeptRemoved":
+    "지운 봇의 엔진 대화 기록은 이 PC에 남을 수 있습니다.",
   "chat.ok": "확인",
   "chat.gone": "지운 봇",
   "chat.unread": "읽지 않은 메시지 {count}개",

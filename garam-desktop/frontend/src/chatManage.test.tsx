@@ -148,7 +148,7 @@ test("archives the chats picked at once", async () => {
 });
 
 test("asks once before a chat is deleted, and takes it off the list", async () => {
-  const deleteChat = vi.fn(async () => ({ keptBy: "" }));
+  const deleteChat = vi.fn(async () => ({ keptBy: "", botRemoved: false }));
   show({ deleteChat }, [chatWith("ada"), chatWith("bo")]);
 
   await menuOf("Bo", "Delete");
@@ -168,7 +168,7 @@ test("says what did not go and goes on with it when asked again", async () => {
   const deleteChat = vi
     .fn()
     .mockRejectedValueOnce(new Error("The service is not running."))
-    .mockResolvedValue({ keptBy: "" });
+    .mockResolvedValue({ keptBy: "", botRemoved: false });
   show({ deleteChat }, [chatWith("ada")]);
 
   await menuOf("Ada", "Delete");
@@ -184,7 +184,9 @@ test("says what did not go and goes on with it when asked again", async () => {
 });
 
 test("says where an engine keeps its record of a deleted chat", async () => {
-  show({ deleteChat: async () => ({ keptBy: "codex" }) }, [chatWith("ada")]);
+  show({ deleteChat: async () => ({ keptBy: "codex", botRemoved: false }) }, [
+    chatWith("ada"),
+  ]);
 
   await menuOf("Ada", "Delete");
   const dialog = screen.getByRole("alertdialog");
@@ -197,12 +199,26 @@ test("says where an engine keeps its record of a deleted chat", async () => {
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 });
 
+test("says a removed bot's engine may keep a record of the chat", async () => {
+  show({ deleteChat: async () => ({ keptBy: "", botRemoved: true }) }, [
+    chatWith("ada"),
+  ]);
+
+  await menuOf("Ada", "Delete");
+  const dialog = screen.getByRole("alertdialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+  expect(
+    await within(dialog).findByText(/removed bot’s engine may still keep/),
+  ).toBeDefined();
+});
+
 test("keeps saying an engine's record stays while some chats did not go", async () => {
   const deleteChat = vi
     .fn()
-    .mockResolvedValueOnce({ keptBy: "codex" })
+    .mockResolvedValueOnce({ keptBy: "codex", botRemoved: false })
     .mockRejectedValueOnce(new Error("the daemon does not answer"))
-    .mockResolvedValue({ keptBy: "" });
+    .mockResolvedValue({ keptBy: "", botRemoved: false });
   show({ deleteChat }, [chatWith("ada"), chatWith("bo")]);
 
   await menuOf("Ada", "Select");

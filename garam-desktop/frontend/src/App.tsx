@@ -1,3 +1,4 @@
+import { KeptNotices } from "./KeptNotices";
 import { orgMailCore } from "./orgMail";
 import { MENU_ICONS } from "@garam/design/menu/space-menu";
 import { Button } from "@garam/design/ui/button";
@@ -162,7 +163,9 @@ const ofOrganization = (menu: View | Target["menu"] | undefined) =>
 export function App({ core }: { core: Core }) {
   return (
     <LinkOpener.Provider value={core.openLink}>
-      <Screens core={core} />
+      <KeptNotices>
+        <Screens core={core} />
+      </KeptNotices>
     </LinkOpener.Provider>
   );
 }

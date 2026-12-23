@@ -26,6 +26,8 @@ export const chatEn = {
   "chat.deleteSomeFailed": "Couldn’t delete {count} chats. Try again.",
   "chat.deleteKept":
     "The messages and files are deleted. {engine} still keeps its record of the conversation.",
+  "chat.deleteKeptRemoved":
+    "A removed bot’s engine may still keep its record of the conversation on this PC.",
   "chat.ok": "OK",
   "chat.gone": "Deleted bot",
   "chat.unread": "{count} unread",

@@ -2,6 +2,7 @@ package message
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -37,6 +38,9 @@ type Deletion struct {
 	// KeptBy is the engine that keeps a record of the conversation which
 	// the PC's daemon cannot remove, empty where nothing is left.
 	KeptBy string `json:"keptBy"`
+	// BotRemoved says a bot of the conversation is gone from the PC's
+	// daemon, so what its engine recorded may still be there.
+	BotRemoved bool `json:"botRemoved"`
 }
 
 // SetChat implements Service.
@@ -58,7 +62,9 @@ func (s *service) SetChat(ctx context.Context, with string, change ChatChange) e
 // DeleteChat implements Service. It holds delivery to the chat's bots,
 // so that no task of the chat is given while its records go, and removes
 // the words only after every record is gone, so that deleting again
-// finishes what failed (ADR-0413 decisions 4 and 9).
+// finishes what failed (ADR-0413 decisions 4 and 9). The chat is read
+// again until it holds nothing new, so that what a bot says meanwhile
+// does not bring the chat back.
 func (s *service) DeleteChat(ctx context.Context, with string) (Deletion, error) {
 	said, release, err := s.holdChat(ctx, with)
 	if err != nil {
@@ -66,31 +72,59 @@ func (s *service) DeleteChat(ctx context.Context, with string) (Deletion, error)
 	}
 	defer release()
 
-	ids := make([]string, 0, len(said))
-	given := map[string][]string{}
-	for _, m := range said {
-		ids = append(ids, m.ID)
-		if m.Bot != "" {
-			given[m.Bot] = append(given[m.Bot], m.ID)
-		}
-	}
-	if err := s.repository.EndChatTasks(ctx, ids); err != nil {
-		return Deletion{}, err
-	}
 	var deleted Deletion
-	for _, bot := range slices.Sorted(maps.Keys(given)) {
-		kept, err := s.bots.Forget(ctx, bot, given[bot])
-		if err != nil {
-			return Deletion{}, errorx.Wrap(err, "forget the conversation at the daemon")
+	var ids []string
+	forgotten := map[string]bool{}
+	for {
+		var added []string
+		given := map[string][]string{}
+		for _, m := range said {
+			if forgotten[m.ID] {
+				continue
+			}
+			forgotten[m.ID] = true
+			added = append(added, m.ID)
+			if m.Bot != "" {
+				given[m.Bot] = append(given[m.Bot], m.ID)
+			}
 		}
-		if kept != "" {
-			deleted.KeptBy = kept
+		if len(added) == 0 {
+			break
+		}
+		ids = append(ids, added...)
+		if err := s.forget(ctx, added, given, &deleted); err != nil {
+			return Deletion{}, err
+		}
+		if said, err = s.repository.ChatMessages(ctx, participant.OwnerID, with); err != nil {
+			return Deletion{}, err
 		}
 	}
 	if err := s.repository.DeleteMessages(ctx, ids); err != nil {
 		return Deletion{}, err
 	}
 	return deleted, s.repository.ForgetChat(ctx, with)
+}
+
+// forget ends the waiting tasks of the messages ids and has the daemon
+// forget those given to each bot, saying in deleted what stays.
+func (s *service) forget(ctx context.Context, ids []string, given map[string][]string, deleted *Deletion) error {
+	if err := s.repository.EndChatTasks(ctx, ids); err != nil {
+		return err
+	}
+	for _, bot := range slices.Sorted(maps.Keys(given)) {
+		kept, err := s.bots.Forget(ctx, bot, given[bot])
+		if errors.Is(err, ErrGone) {
+			deleted.BotRemoved = true
+			continue
+		}
+		if err != nil {
+			return errorx.Wrap(err, "forget the conversation at the daemon")
+		}
+		if kept != "" {
+			deleted.KeptBy = kept
+		}
+	}
+	return nil
 }
 
 // holdChat answers the chat's messages with delivery held to every bot
@@ -132,8 +166,13 @@ func (s *service) holdChat(ctx context.Context, with string) (said []ChatMessage
 
 // hold holds delivery to bot until release is called.
 func (s *service) hold(bot string) (release func()) {
-	held, _ := s.delivering.LoadOrStore(bot, &sync.Mutex{})
-	mu := held.(*sync.Mutex)
+	mu := s.delivery(bot)
 	mu.Lock()
 	return mu.Unlock
+}
+
+// delivery is what holds delivery to bot.
+func (s *service) delivery(bot string) *sync.Mutex {
+	held, _ := s.delivering.LoadOrStore(bot, &sync.Mutex{})
+	return held.(*sync.Mutex)
 }

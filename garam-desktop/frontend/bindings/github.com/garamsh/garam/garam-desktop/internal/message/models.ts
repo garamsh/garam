@@ -106,6 +106,12 @@ export interface Deletion {
      * the PC's daemon cannot remove, empty where nothing is left.
      */
     "keptBy": string;
+
+    /**
+     * BotRemoved says a bot of the conversation is gone from the PC's
+     * daemon, so what its engine recorded may still be there.
+     */
+    "botRemoved": boolean;
 }
 
 /**

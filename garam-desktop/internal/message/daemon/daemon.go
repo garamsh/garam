@@ -84,13 +84,10 @@ func (b *Bots) Take(ctx context.Context, bot, id string) error {
 }
 
 // Forget implements message.Bots. The daemon ends a task of them that
-// runs.
+// runs. A bot it does not hold is message.ErrGone: what its workspaces
+// recorded cannot be removed through it.
 func (b *Bots) Forget(ctx context.Context, bot string, ids []string) (string, error) {
 	kept, err := b.client.ForgetMessages(ctx, bot, ids)
-	// A bot the daemon does not hold has no workspace of its own left.
-	if errors.Is(err, place.ErrNotFound) {
-		return "", nil
-	}
 	return kept, translate(err)
 }
 

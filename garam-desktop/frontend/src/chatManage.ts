@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 
 import type { HubCore, Participant } from "./hub";
+import type { Kept } from "./KeptNotices";
 import { message } from "./message";
 import { useStars } from "./stars";
 import { useT } from "./i18n";
@@ -20,11 +21,10 @@ export interface ChatState {
 }
 
 // How a delete came out: why not every chat went, which those were, and
-// the engine that keeps a record of one that did.
-export interface Removed {
+// what stayed of one that did.
+export interface Removed extends Kept {
   failure?: string;
   left: Participant[];
-  keptBy?: string;
 }
 
 // What the chat list does with chats. rename and archive answer what to
@@ -104,10 +104,12 @@ export function useChatManage({
       const done = new Map<string, string>();
       let failure: string | undefined;
       let keptBy: string | undefined;
+      let botRemoved = false;
       for (const one of ones) {
         try {
           const answer = await core.deleteChat(one.id);
           keptBy = answer.keptBy || keptBy;
+          botRemoved ||= answer.botRemoved;
           done.set(one.id, chats.get(one.id)?.lastId ?? "");
           if (starred("chat", one.id))
             toggle({ kind: "chat", id: one.id, name: one.name });
@@ -119,7 +121,7 @@ export function useChatManage({
       setDeleted((was) => new Map([...was, ...done]));
       closed([...done.keys()]);
       changed();
-      return { failure, left, keptBy };
+      return { failure, left, keptBy, botRemoved };
     },
   };
   return { shown, deleted: gone, manage };

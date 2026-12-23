@@ -35,6 +35,19 @@ test("a Bot whose accounts are exhausted shows the daemon's message", () => {
   ).toBe("auth exhausted, resumes 15:04");
 });
 
+test("a Bot whose engine is missing or too old says so in the app's words", () => {
+  const says = (message: string) =>
+    stateOf(available("AuthExhausted", message), english, inEnglish).sentence;
+  expect(says("the engine is not installed on this PC")).toBe(
+    "Claude Code isn’t installed on this PC.",
+  );
+  expect(
+    says(
+      "the engine's version on this PC takes no login from a folder of garam's, and has to be updated",
+    ),
+  ).toBe("Claude Code on this PC is too old. Update it to use this bot.");
+});
+
 test("a Bot with exhausted accounts and no message shows a fixed sentence", () => {
   expect(stateOf(available("AuthExhausted"), english, inEnglish).sentence).toBe(
     "No AI account is ready",

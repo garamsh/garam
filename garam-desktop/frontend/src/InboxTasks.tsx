@@ -222,12 +222,14 @@ export function TaskRows({
       done={{
         open: tasks.doneOpen,
         toggle: () => tasks.setDoneOpen(!tasks.doneOpen),
-        show: tasks.narrowed
-          ? // Only every organization's done tasks are counted.
-            t("inbox.show")
-          : list?.counts.done
-            ? t("inbox.showDone", { n: list.counts.done })
-            : undefined,
+        show:
+          tasks.narrowed || list?.orgsUnread
+            ? // Only every organization's done tasks are counted, and not
+              // where one of them was not read.
+              t("inbox.show")
+            : list?.counts.done
+              ? t("inbox.showDone", { n: list.counts.done })
+              : undefined,
         tasks: done?.map(taskModel),
         failed: !!tasks.done.failure,
       }}

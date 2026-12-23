@@ -43,6 +43,8 @@ import { SIGN_IN, SignInButton, SignInStep } from "./SignIns";
 // The codes of a daemon this account cannot use at all.
 const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
 
+const DAY = 86_400_000;
+
 // The engine the app adds further accounts of (ACCT-5).
 const ADDS = "claude-code";
 
@@ -499,17 +501,24 @@ function Row({
   const { signIn } = useAccounts();
   const [menu, setMenu] = useState(false);
   const needed = needsSignIn(account);
-  // A time of another day carries its weekday: no limit is longer than a
-  // week.
+  // A time of another day carries its weekday, or its date where the
+  // weekday could be another week's.
   const clock = (at: string) => {
     const time = {
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
     } as const;
-    return new Date(at).toDateString() === new Date().toDateString()
-      ? format.time(at, time)
-      : format.dateTime(at, { weekday: "short", ...time });
+    const days = Math.abs(
+      Math.round(
+        (new Date(at).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) /
+          DAY,
+      ),
+    );
+    if (days === 0) return format.time(at, time);
+    if (days > 6)
+      return format.dateTime(at, { month: "short", day: "numeric", ...time });
+    return `${format.dateTime(at, { weekday: "long" })} ${format.time(at, time)}`;
   };
   const again = signsIn ? () => signIn(harness, account.id) : undefined;
   const hasMenu = !!(again || remove || order);

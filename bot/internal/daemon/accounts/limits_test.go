@@ -24,6 +24,7 @@ func TestClassify_ReadsEachEnginesUsageLimitAndItsReset(t *testing.T) {
 		"claude session":    {"claude-code", "You've hit your session limit · resets 3pm", time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)},
 		"claude zone":       {"claude-code", "You've hit your 5-hour limit · resets 9:10pm (Asia/Seoul)", time.Date(2026, 12, 12, 12, 10, 0, 0, time.UTC)},
 		"claude zone past":  {"claude-code", "You've hit your weekly limit · resets 8pm (Asia/Seoul)", time.Date(2026, 12, 13, 11, 0, 0, 0, time.UTC)},
+		"claude model":      {"claude-code", "Opus limit reached ∙ resets 3pm", time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)},
 		"claude none":       {"claude-code", "You've hit your usage limit", time.Time{}},
 		"codex duration":    {"codex", "You've hit your usage limit. Upgrade to Pro or try again in 4 days 5 hours 3 minutes.", noon.Add(4*24*time.Hour + 5*time.Hour + 3*time.Minute)},
 		"codex date":        {"codex", "You've hit your usage limit. Try again at Dec 14th, 2026 3:45 PM.", time.Date(2026, 12, 14, 15, 45, 0, 0, time.UTC)},

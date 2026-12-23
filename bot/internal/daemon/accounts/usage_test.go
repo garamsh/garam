@@ -1,7 +1,9 @@
 package accounts
 
 import (
+	"io"
 	"os"
+	"syscall"
 	"testing"
 	"time"
 
@@ -111,6 +113,41 @@ func TestKeepUsage_WritesWhatIsNewAloneAndAStoreOpenedAgainKnowsIt(t *testing.T)
 	list, err = Open(s.now).WithLogins(s.records, s.logins).List("claude-code")
 	require.NoError(t, err)
 	assert.Empty(t, list[0].Usage)
+}
+
+func TestKeepUsage_WritesAgainWhatWasSaidWhileItWrote(t *testing.T) {
+	s, now := aPlace(t)
+	used := func(percent float64) {
+		t.Helper()
+		_, err := s.Used("claude-code", DefaultID, []Usage{{Window: WindowWeek, Percent: &percent, AsOf: *now}})
+		require.NoError(t, err)
+	}
+	used(10)
+	require.NoError(t, s.KeepUsage("claude-code"))
+
+	// The write waits at a pipe until it is read.
+	pipe := s.usagePath("claude-code") + ".tmp"
+	require.NoError(t, syscall.Mkfifo(pipe, 0o600))
+	used(20)
+	kept := make(chan error, 1)
+	go func() { kept <- s.KeepUsage("claude-code") }()
+	reader, err := os.Open(pipe)
+	require.NoError(t, err)
+	used(10)
+	raw, err := io.ReadAll(reader)
+	require.NoError(t, err)
+	require.NoError(t, reader.Close())
+	require.NoError(t, <-kept)
+	require.Contains(t, string(raw), "20")
+
+	require.NoError(t, s.KeepUsage("claude-code"))
+	file, err := os.Lstat(s.usagePath("claude-code"))
+	require.NoError(t, err)
+	require.True(t, file.Mode().IsRegular(), "it was not written again")
+	list, err := Open(s.now).WithClaude(s.claudeLogin, s.claudeDir).List("claude-code")
+	require.NoError(t, err)
+	require.Len(t, list[0].Usage, 1)
+	assert.Equal(t, 10.0, *list[0].Usage[0].Percent)
 }
 
 func TestSignedIn_EndsARestAndATaskThatRanDoesNot(t *testing.T) {

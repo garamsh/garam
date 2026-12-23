@@ -3462,6 +3462,9 @@ type BotContact struct {
 	Public bool `json:"public"`
 }
 
+// BotDisplayName What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it.
+type BotDisplayName = string
+
 // BotEvent One change of a bot's state.
 type BotEvent struct {
 	At time.Time `json:"at"`
@@ -7629,6 +7632,9 @@ type PermissionResourceType string
 type PersonalBot struct {
 	CreatedAt time.Time `json:"createdAt"`
 
+	// DisplayName What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it.
+	DisplayName *BotDisplayName `json:"displayName,omitempty"`
+
 	// Grn `grn:root/iam/bot/<id>`, `<id>` drawn by garam.
 	Grn  string `json:"grn"`
 	Name string `json:"name"`
@@ -7648,7 +7654,10 @@ type PersonalBot struct {
 
 // PersonalBotDeclaration defines model for PersonalBotDeclaration.
 type PersonalBotDeclaration struct {
-	// Name What the person calls the bot. Not part of its GRN.
+	// DisplayName What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it.
+	DisplayName *BotDisplayName `json:"displayName,omitempty"`
+
+	// Name What names the bot among the person's bots, and what a screen shows for it where the record has no `displayName`. Not part of its GRN.
 	Name string `json:"name"`
 
 	// Pc An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone.
@@ -10398,6 +10407,7 @@ type ClientInterface interface {
 	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10409,6 +10419,7 @@ type ClientInterface interface {
 	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15126,6 +15137,7 @@ func (c *Client) ListPersonalBots(ctx context.Context, reqEditors ...RequestEdit
 // Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 // `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15147,6 +15159,7 @@ func (c *Client) DeclarePersonalBotWithBody(ctx context.Context, contentType str
 // Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 // `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -43795,6 +43808,7 @@ type ClientWithResponsesInterface interface {
 	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43806,6 +43820,7 @@ type ClientWithResponsesInterface interface {
 	// Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 	// `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -76138,6 +76153,7 @@ func (c *ClientWithResponses) ListPersonalBotsWithResponse(ctx context.Context, 
 // Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 // `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76155,6 +76171,7 @@ func (c *ClientWithResponses) DeclarePersonalBotWithBodyWithResponse(ctx context
 // Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
 // `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

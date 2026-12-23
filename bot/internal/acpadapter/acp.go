@@ -38,8 +38,12 @@ type initializeResult struct {
 }
 
 type agentCapabilities struct {
-	MCPCapabilities     mcpCapabilities `json:"mcpCapabilities"`
+	MCPCapabilities mcpCapabilities `json:"mcpCapabilities"`
+	// LoadSession is whether the agent takes session/load, which continues a session it kept.
+	LoadSession         bool `json:"loadSession"`
 	SessionCapabilities struct {
+		// Delete is present where the agent takes session/delete.
+		Delete json.RawMessage `json:"delete"`
 		// SystemPrompt is present where the agent takes session/new's systemPrompt.
 		SystemPrompt json.RawMessage `json:"systemPrompt"`
 	} `json:"sessionCapabilities"`
@@ -53,6 +57,16 @@ type newSessionParams struct {
 	Cwd          string        `json:"cwd"`
 	MCPServers   []mcpServer   `json:"mcpServers"`
 	SystemPrompt *systemPrompt `json:"systemPrompt,omitempty"`
+}
+
+type loadSessionParams struct {
+	SessionID  string      `json:"sessionId"`
+	Cwd        string      `json:"cwd"`
+	MCPServers []mcpServer `json:"mcpServers"`
+}
+
+type deleteSessionParams struct {
+	SessionID string `json:"sessionId"`
 }
 
 // mcpServer is an HTTP entry of session/new's mcpServers. Its headers are always empty: the URL is

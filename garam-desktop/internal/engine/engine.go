@@ -86,10 +86,12 @@ var catalog = []Engine{
 		SignIn: SignIn{Kind: SignInPlace},
 		Hosts:  []string{"api.anthropic.com"},
 		Models: []Model{
-			{ID: "claude-fable-5-2", Name: "Fable 5.2"},
-			{ID: "claude-opus-5-5", Name: "Opus 5.5"},
-			{ID: "claude-sonnet-5-5", Name: "Sonnet 5.5"},
-			{ID: "claude-haiku-5-5", Name: "Haiku 5.5"},
+			{ID: "claude-fable-5-2", Name: "Claude Fable 5.2"},
+			{ID: "claude-opus-5-6", Name: "Claude Opus 5.6"},
+			{ID: "claude-sonnet-5-6", Name: "Claude Sonnet 5.6"},
+			{ID: "claude-haiku-5-5", Name: "Claude Haiku 5.5"},
+			{ID: "claude-opus-5-5", Name: "Claude Opus 5.5"},
+			{ID: "claude-sonnet-5-5", Name: "Claude Sonnet 5.5"},
 		},
 	},
 	{

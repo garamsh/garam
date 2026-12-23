@@ -1446,6 +1446,7 @@ export interface paths {
          * @description Records a bot the person owns, outside any organization, and answers its GRN, `grn:root/iam/bot/<id>`, whose `<id>` garam draws and which carries no meaning. The GRN does not change and is never given to another bot, the one of a deleted bot included. The person's device exchanges for the bot's token under it (garam-server ADR-0362). A person holds at most 50: 429 past that.
          *     `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
          *     A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
+         *     A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
          */
         post: operations["declarePersonalBot"];
         delete?: never;
@@ -7562,16 +7563,20 @@ export interface components {
             endedAt?: string;
         };
         PersonalBotDeclaration: {
-            /** @description What the person calls the bot. Not part of its GRN. */
+            /** @description What names the bot among the person's bots, and what a screen shows for it where the record has no `displayName`. Not part of its GRN. */
             name: string;
             pc?: components["schemas"]["PCID"];
+            displayName?: components["schemas"]["BotDisplayName"];
         };
+        /** @description What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it. */
+        BotDisplayName: string;
         /** @description An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone. */
         PCID: string;
         PersonalBot: {
             /** @description `grn:root/iam/bot/<id>`, `<id>` drawn by garam. */
             grn: string;
             name: string;
+            displayName?: components["schemas"]["BotDisplayName"];
             pc?: components["schemas"]["PCID"];
             /** @description The `device_name` the session that last declared the bot with this `pc` signed in with (ADR-0400), told to the bot's owner alone. It is a label to show: which PC a bot is of is `pc`'s to say. Absent where the session gave no name or the record has no `pc`, and a screen then shows none. */
             pcName?: string;

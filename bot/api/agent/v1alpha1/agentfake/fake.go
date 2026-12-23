@@ -52,6 +52,8 @@ type Adapter struct {
 
 	mu      sync.Mutex
 	session *session
+	// conversations are the conversations a task named, which outlive a session (CONV-1).
+	conversations map[string]bool
 	// changed is closed and replaced whenever an event is added, waking every events read.
 	changed chan struct{}
 }
@@ -210,6 +212,8 @@ func (a *Adapter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.postTask(w, r, parts[1])
 	case len(parts) == 5 && parts[0] == "sessions" && parts[2] == "tasks" && parts[4] == "stop" && r.Method == http.MethodPost:
 		a.stopTask(w, parts[1], parts[3])
+	case len(parts) == 5 && parts[0] == "sessions" && parts[2] == "conversations" && parts[4] == "forget" && r.Method == http.MethodPost:
+		a.forget(w, parts[1], parts[3])
 	case len(parts) == 3 && parts[0] == "sessions" && parts[2] == "events" && r.Method == http.MethodGet:
 		a.events(w, r, parts[1])
 	default:
@@ -285,6 +289,10 @@ func (a *Adapter) postTask(w http.ResponseWriter, r *http.Request, id string) {
 	if s == nil {
 		return
 	}
+	if s.spec.Home == nil && task.Conversation != "" {
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, "a task names a conversation and the session has no home")
+		return
+	}
 	if earlier, ok := s.tasks[task.ID]; ok {
 		if !earlier.Same(task) {
 			refuse(w, http.StatusConflict, v1alpha1.CodeConflict, "task "+task.ID+" holds another body")
@@ -306,6 +314,13 @@ func (a *Adapter) postTask(w http.ResponseWriter, r *http.Request, id string) {
 		texts = append(texts, in.Text)
 	}
 	text := strings.Join(texts, "\n")
+	if c := task.Conversation; c != "" && !a.conversations[c] {
+		if a.conversations == nil {
+			a.conversations = map[string]bool{}
+		}
+		a.conversations[c] = true
+		a.add(s, v1alpha1.Event{Task: task.ID, Type: v1alpha1.EventConversationStarted})
+	}
 	if (a.model != nil || a.tools != nil) && text != HoldText {
 		// The task runs while its calls are made, outside the lock, as a harness's turn does.
 		s.running = task.ID
@@ -365,6 +380,26 @@ func (a *Adapter) subagent(s *session, task string) {
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "call-grep"}, Parent: "call-sub"})
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventMessage, Text: SubagentSaid, Parent: "call-sub"})
 	a.add(s, v1alpha1.Event{Task: task, Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "call-sub"}})
+}
+
+// forget drops a conversation, so its next task starts it anew (CONV-3).
+func (a *Adapter) forget(w http.ResponseWriter, id, conversation string) {
+	if err := v1alpha1.CheckConversation(conversation); err != nil {
+		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, err.Error())
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	s := a.find(w, id)
+	if s == nil {
+		return
+	}
+	if s.running != "" {
+		refuse(w, http.StatusConflict, v1alpha1.CodeBusy, "task "+s.running+" runs")
+		return
+	}
+	delete(a.conversations, conversation)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *Adapter) stopTask(w http.ResponseWriter, id, task string) {

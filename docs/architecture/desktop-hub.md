@@ -1215,6 +1215,17 @@ signs.
   keeps the name the PC signed in with, to be shown to the owner and to
   decide nothing
   ([ADR-0400](./adr/0400-a-personal-bots-record-answers-the-name-its-pc-signed-in-with-which-is-shown-and-decides-nothing.md)).
+- A declaration carries, as `displayName`, the name the person typed
+  for the bot, which the hub keeps as the participant's name, and garam
+  shows that wherever it would show the ID, deciding nothing by it
+  ([ADR-0401](./adr/0401-a-personal-bots-record-holds-a-display-name-which-is-what-people-read-as-the-bots-name-and-decides-nothing.md)).
+  The desktop app makes it fit what garam takes: on one line, without
+  control and text-reordering characters, at most 100 characters. It
+  renames no bot, so a record's display name is what the bot was made
+  with. A bind declares again a record of this PC that does not show
+  it, each name once while the app runs. Where the hub's names are not
+  read, nothing is declared, since a declaration without the name
+  removes the one garam holds.
 - **Decided, not built:** a personal bot's token for garam's own routes
   names the errand it is for (ADR-0398 decision 13).
 - Three switches stop a bot: its owner, this PC's session, and the one

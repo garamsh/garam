@@ -1,3 +1,4 @@
+import { ModelPicker } from "@garam/design/components/model-picker";
 import { BOT_CHARACTERS } from "@garam/design/lib/bot-look";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
@@ -5,6 +6,7 @@ import { Textarea } from "@garam/design/ui/textarea";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { type FormEvent, useContext, useEffect, useId, useState } from "react";
 
+import { botModels, useModelWords } from "./botModels";
 import { BotWorkspaceSignIn } from "./BotWorkspaceSignIn";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { useT } from "./i18n";
@@ -77,7 +79,9 @@ export function NewBotCard({
   // The engine picked, else the first the PC holds, which the catalog
   // lists the core's default before. With none, the core decides.
   const engine = engines.find((each) => each.id === picked) ?? engines[0];
-  const models = engine?.models ?? [];
+  // A bot not yet made holds no model key.
+  const { ids: models } = botModels(engine);
+  const words = useModelWords();
   useEffect(() => {
     core.workspaceDefault().then(setWorkspace, () => setWorkspace(undefined));
   }, [core]);
@@ -217,40 +221,32 @@ export function NewBotCard({
             </label>
           )}
           {models.length > 0 && (
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              {t("newBot.model")}
-              <select
+            <div className="flex flex-col gap-1.5 text-sm font-medium">
+              <label htmlFor={`${form}-model`}>{t("newBot.model")}</label>
+              <ModelPicker
+                id={`${form}-model`}
+                models={models}
                 value={model}
-                onChange={(event) => setModel(event.target.value)}
-                className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
-              >
-                <option value="">
-                  {t("newBot.modelOwn", { engine: engine?.name ?? "" })}
-                </option>
-                {models.map((each) => (
-                  <option key={each.id} value={each.id}>
-                    {each.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                unset={t("newBot.modelOwn", { engine: engine?.name ?? "" })}
+                words={words}
+                onChange={setModel}
+              />
+            </div>
           )}
           {models.length > 0 && (
-            <label className="flex flex-col gap-1.5 text-sm font-medium">
-              {t("newBot.workerModel")}
-              <select
+            <div className="flex flex-col gap-1.5 text-sm font-medium">
+              <label htmlFor={`${form}-workerModel`}>
+                {t("newBot.workerModel")}
+              </label>
+              <ModelPicker
+                id={`${form}-workerModel`}
+                models={models}
                 value={workerModel}
-                onChange={(event) => setWorkerModel(event.target.value)}
-                className="h-9 rounded-md border bg-background px-2 text-sm font-normal"
-              >
-                <option value="">{t("newBot.workerModelSame")}</option>
-                {models.map((each) => (
-                  <option key={each.id} value={each.id}>
-                    {each.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                unset={t("newBot.workerModelSame")}
+                words={words}
+                onChange={setWorkerModel}
+              />
+            </div>
           )}
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             {t("newBot.sites")}

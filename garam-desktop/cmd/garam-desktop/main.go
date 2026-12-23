@@ -106,7 +106,7 @@ func main() {
 		log.Fatal(err)
 	}
 	garam := account.RegisteredBots{Client: signedIn, PC: pc}
-	personalBots := app.NewPersonalBotService(local, hub.Registered, garam, hub.PersonalRemovals)
+	personalBots := app.NewPersonalBotService(local, hub.Participants, hub.Registered, garam, hub.PersonalRemovals)
 	// What a start missed is taken up now, and what a sign-in comes
 	// after, by the account service below.
 	go personalBots.Retry(context.Background())

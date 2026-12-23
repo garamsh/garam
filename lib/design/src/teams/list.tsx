@@ -92,14 +92,24 @@ export function TeamList({
                     )}
                   </Button>
                 )}
-                <button
-                  type="button"
-                  data-team={team.id}
-                  className="min-w-0 truncate text-left text-sm font-semibold hover:underline"
-                  onClick={() => open(team)}
-                >
-                  {team.name}
-                </button>
+                <span className="flex min-w-0 flex-col">
+                  <button
+                    type="button"
+                    data-team={team.id}
+                    className="truncate text-left text-sm font-semibold hover:underline"
+                    onClick={() => open(team)}
+                  >
+                    {team.name}
+                  </button>
+                  {!!team.tags?.length && (
+                    <span
+                      className="truncate text-xs text-muted-foreground"
+                      title={team.tags.join(", ")}
+                    >
+                      {team.tags.join(", ")}
+                    </span>
+                  )}
+                </span>
               </div>
               {roll.state === "read" ? (
                 <Faces work={work} members={roll.members} most={LIST_FACES} />
@@ -108,7 +118,7 @@ export function TeamList({
                   {t(`team.members.${roll.state}`)}
                 </span>
               )}
-              <TeamMenu team={team} ask={ask} />
+              <TeamMenu team={team} work={work} ask={ask} />
             </li>
           );
         })}

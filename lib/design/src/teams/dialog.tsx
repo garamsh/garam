@@ -11,7 +11,7 @@ import { useState } from "react";
 import { useEnv } from "./env";
 import type { TeamsPort } from "./port";
 import type { Team } from "./port";
-import type { Teamwork } from "./use-teams";
+import type { Person, Teamwork } from "./use-teams";
 
 // The look of a select, as the desktop's other forms draw it.
 const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
@@ -20,7 +20,8 @@ const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
 // GRN of the team a new one is made under, empty at the top.
 export type TeamChange =
   | { kind: "create"; parent: string }
-  | { kind: "rename" | "move" | "add" | "delete"; team: Team };
+  | { kind: "rename" | "move" | "add" | "delete"; team: Team }
+  | { kind: "remove"; team: Team; member: Person };
 
 // Asks for what a change takes and makes it. The platform decides who
 // may; its refusal is said here and the dialog stays.
@@ -68,6 +69,8 @@ export function TeamDialog({
         return port.addTeamMember(org, change.team.id, to);
       case "delete":
         return port.deleteTeam(org, change.team.id);
+      case "remove":
+        return port.removeTeamMember(org, change.team.id, change.member.id);
     }
   };
   const complete =
@@ -89,7 +92,11 @@ export function TeamDialog({
       },
     );
   };
-  const values = { name: team?.name ?? "" };
+  const values = {
+    name: team?.name ?? "",
+    member: change.kind === "remove" ? change.member.name : "",
+  };
+  const destroys = change.kind === "delete" || change.kind === "remove";
 
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
@@ -97,8 +104,8 @@ export function TeamDialog({
         <DialogTitle className="text-xl font-bold break-words">
           {t(`team.${change.kind}.title`, values)}
         </DialogTitle>
-        {change.kind === "delete" ? (
-          <DialogDescription>{t("team.delete.body")}</DialogDescription>
+        {change.kind === "delete" || change.kind === "remove" ? (
+          <DialogDescription>{t(`team.${change.kind}.body`)}</DialogDescription>
         ) : (
           <DialogDescription className="sr-only">
             {t(`team.${change.kind}.title`, values)}
@@ -175,10 +182,12 @@ export function TeamDialog({
             </Button>
             <Button
               type="submit"
-              variant={change.kind === "delete" ? "destructive" : "default"}
+              variant={destroys ? "destructive" : "default"}
               disabled={!complete || busy}
             >
-              {t(`team.${change.kind}.action`)}
+              {change.kind === "remove"
+                ? t("team.remove.confirm")
+                : t(`team.${change.kind}.action`)}
             </Button>
           </div>
         </form>

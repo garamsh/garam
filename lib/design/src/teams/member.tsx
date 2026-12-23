@@ -1,12 +1,4 @@
-import { Button } from "../ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
-import { EllipsisIcon } from "lucide-react";
-
+import { type Action, ActionMenu } from "./actions";
 import { openMore } from "./context-menu";
 import { useT } from "./env";
 import type { Word } from "./words";
@@ -28,7 +20,7 @@ export function TeamMember({
 }: {
   person: Person;
   team?: string;
-  actions: { label: string; run: () => void }[];
+  actions: Action[];
 }) {
   const t = useT();
   const role = person.role && ROLES[person.role];
@@ -43,11 +35,26 @@ export function TeamMember({
           {person.name || person.id}
           {person.you && ` ${t("orgPeople.you")}`}
         </span>
-        <span className="truncate text-xs text-muted-foreground">
-          {person.bot ? t("orgPeople.bot") : role && t(role)}
+        {/* A phone has no column for what they are on. */}
+        {person.doing && (
+          <span className="truncate text-xs text-muted-foreground sm:hidden">
+            {person.doing}
+          </span>
+        )}
+        <span
+          className={`truncate text-xs text-muted-foreground ${person.doing ? "max-sm:hidden" : ""}`}
+        >
+          {person.bot
+            ? [
+                t("orgPeople.bot"),
+                person.owner && t("team.owner", { name: person.owner }),
+              ]
+                .filter(Boolean)
+                .join(", ")
+            : role && t(role)}
         </span>
       </div>
-      <span className="min-w-0 flex-1 truncate text-sm max-sm:empty:hidden">
+      <span className="min-w-0 flex-1 truncate text-sm max-sm:hidden">
         {person.doing}
       </span>
       {team !== undefined && (
@@ -55,25 +62,7 @@ export function TeamMember({
           {team}
         </span>
       )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            data-more
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("team.actions", { name: person.name || person.id })}
-          >
-            <EllipsisIcon aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {actions.map((one) => (
-            <DropdownMenuItem key={one.label} onSelect={one.run}>
-              {one.label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <ActionMenu name={person.name || person.id} actions={actions} />
     </li>
   );
 }

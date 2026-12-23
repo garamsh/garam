@@ -47,6 +47,8 @@ const acme = (
     },
     members: async () => [person("u/ann", "Ann"), person("u/bo", "Bo")],
     teamBots: async () => [{ id: "bot/kai", name: "Kai" }],
+    checkPermissions: async (_org, checks) =>
+      checks.map((check) => ({ ...check, decision: "allow" })),
     ...over,
   });
 
@@ -355,12 +357,18 @@ test("removes a member from the team that holds them, and moves a team", async (
   fireEvent.click(
     await screen.findByRole("menuitem", { name: "Remove from web" }),
   );
+  const confirm = await screen.findByRole("dialog", {
+    name: "Remove Ann from web?",
+  });
+  expect(removeTeamMember).not.toHaveBeenCalled();
+  fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
   await waitFor(() =>
     expect(removeTeamMember).toHaveBeenCalledWith("o1", "web", "u/ann"),
   );
 
   fireEvent.pointerDown(
-    screen.getByRole("button", { name: "Actions for dev" }),
+    // The first of the two, one for a phone's bar and one beside the title.
+    screen.getAllByRole("button", { name: "Actions for dev" })[0],
     { button: 0, pointerType: "mouse" },
   );
   fireEvent.click(await screen.findByRole("menuitem", { name: "Move" }));
@@ -372,6 +380,68 @@ test("removes a member from the team that holds them, and moves a team", async (
   await waitFor(() =>
     expect(moveTeam).toHaveBeenCalledWith("o1", "dev", "team/ops"),
   );
+});
+
+test("leaves what the account may not do where it is, and says why", async () => {
+  const deleteTeam = vi.fn(async () => {});
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["u/ann"] },
+      {
+        deleteTeam,
+        checkPermissions: async (_org, checks) =>
+          checks.map((check) => ({ ...check, decision: "deny" })),
+      },
+    ),
+  );
+  const make = await screen.findByRole("button", { name: "New team" });
+  await waitFor(() => expect(make.getAttribute("aria-disabled")).toBe("true"));
+  fireEvent.click(make);
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  fireEvent.contextMenu(await card("dev"));
+  const gone = await screen.findByRole("menuitem", { name: /^Delete/ });
+  expect(gone.getAttribute("aria-disabled")).toBe("true");
+  expect(gone.textContent).toContain("No permission");
+  fireEvent.click(gone);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(deleteTeam).not.toHaveBeenCalled();
+});
+
+test("deletes a team once it is confirmed", async () => {
+  const deleteTeam = vi.fn(async () => {});
+  show(acme([team("dev")], { dev: [] }, { deleteTeam }));
+  fireEvent.contextMenu(await card("dev"));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  const dialog = await screen.findByRole("dialog", { name: "Delete dev?" });
+  expect(deleteTeam).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(deleteTeam).toHaveBeenCalledWith("o1", "dev"));
+});
+
+test("draws the teams where the people can’t be read, and reads again when asked", async () => {
+  let fails = true;
+  show(
+    acme(
+      [team("dev")],
+      { dev: ["u/ann"] },
+      {
+        teams: async () => {
+          if (fails) throw new Error("no answer");
+          return [team("dev")];
+        },
+        members: async () => {
+          throw new Error("refused");
+        },
+      },
+    ),
+  );
+  const again = await screen.findByRole("button", { name: "Try again" });
+  fails = false;
+  fireEvent.click(again);
+  await card("dev");
+  expect(screen.getByText("Couldn’t read the people.")).toBeDefined();
 });
 
 test("drops what an organization answers after another was chosen", async () => {

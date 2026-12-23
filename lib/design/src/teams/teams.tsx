@@ -1,12 +1,13 @@
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { useEffect, useRef, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
 import { useT } from "./env";
 import type { Team, TeamsPort } from "./port";
 import { TeamDashboard } from "./dashboard";
+import { ActionButton } from "./denied";
 import { type TeamChange, TeamDialog } from "./dialog";
 import { TeamList } from "./list";
 import { TeamMember } from "./member";
@@ -88,17 +89,36 @@ export function TeamsScreen({
     if (made.kind === "delete" && made.team.id === chosen) setChosen(undefined);
     work.refresh();
   };
+  const view = part === "dashboard" ? "dashboard" : "list";
   const views = (
-    <Tabs
-      value={part === "dashboard" ? "dashboard" : "list"}
-      onValueChange={(to) => show(to === "dashboard" ? "dashboard" : "teams")}
-    >
-      <TabsList aria-label={t("team.view")}>
-        <TabsTrigger value="dashboard">{t("team.view.dashboard")}</TabsTrigger>
-        <TabsTrigger value="list">{t("team.view.list")}</TabsTrigger>
-      </TabsList>
-    </Tabs>
+    <TabsList aria-label={t("team.view")} className="max-sm:w-full">
+      <TabsTrigger value="dashboard">{t("team.view.dashboard")}</TabsTrigger>
+      <TabsTrigger value="list">{t("team.view.list")}</TabsTrigger>
+    </TabsList>
   );
+  // Each tab has its panel; only the shown one holds anything.
+  const panels = (body: React.ReactNode) =>
+    (["dashboard", "list"] as const).map((one) => (
+      <TabsContent
+        key={one}
+        value={one}
+        tabIndex={-1}
+        className={
+          view !== one
+            ? undefined
+            : ofTeams
+              ? "flex shrink-0 grow flex-col gap-6"
+              : "flex min-h-0 flex-col"
+        }
+      >
+        {view === one && body}
+      </TabsContent>
+    ));
+  const tabs = {
+    value: view,
+    onValueChange: (to: string) =>
+      show(to === "dashboard" ? "dashboard" : "teams"),
+  };
   // With no team the two views are one empty screen, so the people's and
   // the bots' lists are offered there in their place.
   const none = !!work.teams && teams.length === 0;
@@ -120,131 +140,154 @@ export function TeamsScreen({
 
   if (!ofTeams) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex shrink-0 flex-wrap items-center gap-3 border-b px-6 py-2">
+      <Tabs {...tabs} className="flex min-h-0 flex-1 flex-col gap-0">
+        <div className="flex shrink-0 flex-wrap items-center gap-3 border-b px-6 py-2 max-sm:px-4">
           {kinds}
-          <span className="ml-auto">{views}</span>
+          <span className="ml-auto max-sm:order-first max-sm:w-full">
+            {views}
+          </span>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-      </div>
+        {panels(<div className="flex min-h-0 flex-1 flex-col">{children}</div>)}
+      </Tabs>
     );
   }
   return (
-    <div
+    <Tabs
+      {...tabs}
       ref={screen}
       className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-7 sm:px-10"
     >
-      {!team && (
-        <header className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="screen-title flex flex-1 items-baseline gap-2">
-              {t("menu.teams")}
-              {teams.length > 0 && (
-                <span className="text-base font-normal text-muted-foreground">
-                  {teams.length}
-                </span>
-              )}
-            </h1>
-            {teams.length > FINDS && (
-              <Input
-                type="search"
-                className="w-48"
-                value={find}
-                onChange={(event) => setFind(event.target.value)}
-                placeholder={t("team.find")}
-                aria-label={t("team.find")}
-              />
-            )}
-            {/* With no team there is no view of the teams to choose. */}
-            {!none && views}
-            {teams.length > 0 && (
-              <Button
-                variant="outline"
-                onClick={() => setChange({ kind: "create", parent: "" })}
-              >
-                {t("team.create.new")}
+      {panels(
+        <>
+          {!team && (
+            <header className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="screen-title flex flex-1 items-baseline gap-2">
+                  {t("menu.teams")}
+                  {teams.length > 0 && (
+                    <span className="text-base font-normal text-muted-foreground">
+                      {teams.length}
+                    </span>
+                  )}
+                </h1>
+                {teams.length > FINDS && (
+                  <Input
+                    type="search"
+                    className="w-48"
+                    value={find}
+                    onChange={(event) => setFind(event.target.value)}
+                    placeholder={t("team.find")}
+                    aria-label={t("team.find")}
+                  />
+                )}
+                {/* With no team there is no view of the teams to choose. */}
+                {!none && (
+                  <span className="max-sm:order-last max-sm:w-full">
+                    {views}
+                  </span>
+                )}
+                {teams.length > 0 && (
+                  <ActionButton
+                    variant="outline"
+                    allowed={work.may("create")}
+                    onClick={() => setChange({ kind: "create", parent: "" })}
+                  >
+                    {t("team.create.new")}
+                  </ActionButton>
+                )}
+              </div>
+              {kinds}
+            </header>
+          )}
+          {work.failure && (
+            <div className="flex flex-wrap items-center gap-3">
+              <p role="alert" className="text-xs text-danger">
+                {t("team.readFailed", { reason: work.failure })}
+              </p>
+              <Button variant="outline" size="sm" onClick={work.refresh}>
+                {t("team.retry")}
               </Button>
-            )}
-          </div>
-          {kinds}
-        </header>
-      )}
-      {work.failure && (
-        <p role="alert" className="text-xs text-danger">
-          {t("team.readFailed", { reason: work.failure })}
-        </p>
-      )}
-      {work.botsUnread && (
-        <p role="alert" className="text-xs text-danger">
-          {t("team.botsUnread")}
-        </p>
-      )}
-      {!work.teams ? (
-        !work.failure && <Rows label={t("team.reading")} />
-      ) : teams.length === 0 ? (
-        <>
-          <div className="flex flex-1 flex-col items-center justify-center gap-4">
-            <p className="text-sm text-muted-foreground">{t("team.none")}</p>
-            <Button
-              variant="outline"
-              onClick={() => setChange({ kind: "create", parent: "" })}
-            >
-              {t("team.create.new")}
-            </Button>
-          </div>
-          {/* The people and bots, and with them their lists. */}
-          <Unassigned work={work} show={showMember} />
-        </>
-      ) : team ? (
-        <TeamPage
-          key={team.id}
-          port={port}
-          org={org}
-          work={work}
-          team={team}
-          back={back}
-          open={open}
-          ask={setChange}
-          show={showMember}
-        />
-      ) : (
-        <>
-          {found.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("team.noneFound")}
+            </div>
+          )}
+          {work.peopleUnread && (
+            <p role="alert" className="text-xs text-danger">
+              {t("team.peopleUnread")}
             </p>
-          ) : part === "dashboard" ? (
-            <TeamDashboard
+          )}
+          {work.botsUnread && (
+            <p role="alert" className="text-xs text-danger">
+              {t("team.botsUnread")}
+            </p>
+          )}
+          {!work.teams ? (
+            !work.failure && <Rows label={t("team.reading")} />
+          ) : teams.length === 0 ? (
+            <>
+              <div className="flex flex-1 flex-col items-center justify-center gap-4">
+                <p className="text-sm text-muted-foreground">
+                  {t("team.none")}
+                </p>
+                <ActionButton
+                  variant="outline"
+                  allowed={work.may("create")}
+                  onClick={() => setChange({ kind: "create", parent: "" })}
+                >
+                  {t("team.create.new")}
+                </ActionButton>
+              </div>
+              {/* The people and bots, and with them their lists. */}
+              <Unassigned work={work} show={showMember} />
+            </>
+          ) : team ? (
+            <TeamPage
+              key={team.id}
               work={work}
-              teams={found}
+              team={team}
+              back={back}
               open={open}
               ask={setChange}
+              show={showMember}
             />
           ) : (
-            <TeamList
+            <>
+              {found.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("team.noneFound")}
+                </p>
+              ) : part === "dashboard" ? (
+                <TeamDashboard
+                  work={work}
+                  teams={found}
+                  open={open}
+                  ask={setChange}
+                />
+              ) : (
+                <TeamList
+                  work={work}
+                  teams={found}
+                  flat={!!wanted}
+                  turned={turned}
+                  turn={turn}
+                  open={open}
+                  ask={setChange}
+                />
+              )}
+              {!wanted && <Unassigned work={work} show={showMember} />}
+            </>
+          )}
+          {change && (
+            <TeamDialog
+              port={port}
+              org={org}
               work={work}
-              teams={found}
-              flat={!!wanted}
-              turned={turned}
-              turn={turn}
-              open={open}
-              ask={setChange}
+              change={change}
+              close={() => setChange(undefined)}
+              done={done}
             />
           )}
-          {!wanted && <Unassigned work={work} show={showMember} />}
-        </>
+        </>,
       )}
-      {change && (
-        <TeamDialog
-          port={port}
-          org={org}
-          work={work}
-          change={change}
-          close={() => setChange(undefined)}
-          done={done}
-        />
-      )}
-    </div>
+    </Tabs>
   );
 }
 
@@ -269,7 +312,10 @@ function Unassigned({
     <section aria-label={t("team.unassigned")} className="flex flex-col gap-2">
       <h2 className="text-sm font-semibold">
         {t("team.unassigned")}
-        {roll.state === "read" && !work.botsUnread && ` ${rest.length}`}
+        {roll.state === "read" &&
+          !work.botsUnread &&
+          !work.peopleUnread &&
+          ` ${rest.length}`}
       </h2>
       {roll.state !== "read" && (
         <p

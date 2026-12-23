@@ -1,72 +1,56 @@
-import { Button } from "../ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
-import { EllipsisIcon } from "lucide-react";
-
-import { MenuEntries } from "../cowork/page/menu-entries";
-import type { MenuEntry } from "../cowork/page/more";
-import { useEnv } from "./env";
+import { type Action, ActionMenu } from "./actions";
 import type { TeamChange } from "./dialog";
+import { useEnv } from "./env";
 import type { Team } from "./port";
+import type { Teamwork } from "./use-teams";
 
 // The ⋯ of a team.
 export function TeamMenu({
   team,
+  work,
   ask,
 }: {
   team: Team;
+  work: Teamwork;
   ask: (change: TeamChange) => void;
 }) {
   const { t, access } = useEnv();
-  const entries: MenuEntry[] = [
+  const actions: Action[] = [
     {
-      id: "add",
       label: t("team.add.action"),
       run: () => ask({ kind: "add", team }),
+      denied: !work.may("add", team),
     },
     {
-      id: "under",
       label: t("team.create.under"),
       run: () => ask({ kind: "create", parent: team.grn }),
+      denied: !work.may("create"),
     },
     {
-      id: "rename",
       label: t("team.rename.action"),
       run: () => ask({ kind: "rename", team }),
+      denied: !work.may("rename", team),
     },
     {
-      id: "move",
       label: t("team.move.action"),
       run: () => ask({ kind: "move", team }),
+      denied: !work.may("move", team),
     },
     ...(access
-      ? [{ id: "access", label: t("team.access"), run: () => access(team) }]
+      ? [
+          {
+            label: t("team.access"),
+            run: () => access(team),
+            denied: !work.may("access"),
+          },
+        ]
       : []),
     {
-      id: "delete",
       label: t("team.delete.action"),
       destructive: true,
       run: () => ask({ kind: "delete", team }),
+      denied: !work.may("delete", team),
     },
   ];
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          data-more
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("team.actions", { name: team.name })}
-        >
-          <EllipsisIcon aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-44">
-        <MenuEntries entries={entries} />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  return <ActionMenu name={team.name} actions={actions} />;
 }

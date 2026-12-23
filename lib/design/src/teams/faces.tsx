@@ -56,7 +56,10 @@ export function Faces({
   return (
     <span className="flex min-w-0 items-center gap-2">
       {members.slice(0, most).map((id) => (
-        <Face key={id} person={work.person(id)} size={size} />
+        <span key={id} title={work.person(id).name}>
+          <Face person={work.person(id)} size={size} />
+          <span className="sr-only">{work.person(id).name}</span>
+        </span>
       ))}
       {members.length > most && (
         <span className="text-xs whitespace-nowrap text-muted-foreground">

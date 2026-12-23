@@ -8,7 +8,22 @@ export interface Team {
   // The GRN of the team above, empty at the top or where the account may
   // not read it.
   parent: string;
+  // What else an app says of a team, such as the roles and the access
+  // it gives, each a short line of its own words.
+  tags?: string[];
 }
+
+export interface TeamBot {
+  id: string;
+  name: string;
+  // Who registered it, for a bot a person runs.
+  owner?: string;
+}
+
+// What a person may change about the teams. `access` is the team's
+// access in the organization.
+export type TeamAct =
+  "create" | "rename" | "move" | "add" | "remove" | "delete" | "access";
 
 export interface TeamsPort {
   teams: (org: string) => Promise<Team[]>;
@@ -18,7 +33,14 @@ export interface TeamsPort {
   ) => Promise<
     { id: string; name: string; role: string; you: boolean }[] | undefined
   >;
-  teamBots: (org: string) => Promise<{ id: string; name: string }[]>;
+  teamBots: (org: string) => Promise<TeamBot[]>;
+  // Whether some of the bots could not be read, where an app reads them
+  // from more than one place.
+  botsPartly?: (org: string) => Promise<boolean>;
+  // What the account may not do, as `create` or `<act>:<team id>`. An
+  // app that does not ask, or an answer not had, denies nothing: the
+  // platform still decides each change.
+  denied?: (org: string, teams: string[]) => Promise<ReadonlySet<string>>;
   presence: (org: string) => Promise<{ who: string; status: string }[]>;
   // What each person is on, by their ID: the title of one task under way
   // that the viewer may read. An app that reads none leaves it out.

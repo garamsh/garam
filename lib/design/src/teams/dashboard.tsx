@@ -59,7 +59,7 @@ export function TeamDashboard({
                 </button>
               </h2>
               <span className="relative">
-                <TeamMenu team={team} ask={ask} />
+                <TeamMenu team={team} work={work} ask={ask} />
               </span>
             </div>
             {roll.state === "read" ? (

@@ -12,6 +12,15 @@ import { answeredInTime } from "./tasks";
 
 export type { TeamsPart };
 
+const TEAM_ACTS = [
+  ["rename", "iam:group.update"],
+  ["move", "iam:group.update"],
+  ["add", "iam:group.member-add"],
+  ["remove", "iam:group.member-remove"],
+  ["delete", "iam:group.delete"],
+] as const;
+const CHECKS = 50;
+
 // The desktop's answers to the Teams screen, each read given its time.
 function teamsPort(core: Core): TeamsPort {
   const tasks = core.tasks;
@@ -36,6 +45,37 @@ function teamsPort(core: Core): TeamsPort {
         }
         return doing;
       }),
+    denied: async (org, teams) => {
+      const asked: [key: string, action: string, team?: string][] = [
+        ["create", "iam:group.create"],
+        ...teams.flatMap((team) =>
+          TEAM_ACTS.map(([act, action]): [string, string, string] => [
+            `${act}:${team}`,
+            action,
+            team,
+          ]),
+        ),
+      ];
+      const refused = new Set<string>();
+      // The platform answers so many checks in one request.
+      for (let at = 0; at < asked.length; at += CHECKS) {
+        const part = asked.slice(at, at + CHECKS);
+        const answers = await answeredInTime(
+          core.checkPermissions(
+            org,
+            part.map(([, action, team]) => ({
+              action,
+              resourceType: team ? "group" : "",
+              resource: team ?? "",
+            })),
+          ),
+        );
+        answers.forEach((one, i) => {
+          if (one.decision === "deny") refused.add(part[i][0]);
+        });
+      }
+      return refused;
+    },
     createTeam: (org, name, parent) => core.createTeam(org, name, parent),
     renameTeam: (org, team, name) => core.renameTeam(org, team, name),
     moveTeam: (org, team, parent) => core.moveTeam(org, team, parent),

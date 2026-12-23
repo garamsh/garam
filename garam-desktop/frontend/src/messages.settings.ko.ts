@@ -44,7 +44,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.changeOptions": "모델과 한도 변경",
   "secrets.editOptions": "모델·한도 편집",
   "secrets.optionsFailed": "모델과 한도를 바꾸지 못했습니다: {reason}",
-  "secrets.limitsNote": "한도는 격리된 봇에만 적용됩니다.",
   "secrets.usage": "{bot}의 모델 사용량",
   "secrets.usageLine":
     "요청 {requests}개, 입력 토큰 {input}개, 출력 토큰 {output}개, 거절 {refused}개 ({since}부터)",

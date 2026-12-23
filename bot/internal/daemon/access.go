@@ -112,6 +112,10 @@ type WorkspaceProvider struct {
 	// for, of its harness's model API, reaches its model at the gateway's LLM listener with the key's
 	// placeholder, rather than by the owner's login (WS-1, TOK-1).
 	EgressGateway string
+	// Loginless is set where the provider's workspaces have no login and the person can sign in to none:
+	// a Bot that was given no model key, and whose model needs one (needsLogin), waits, and goes on where
+	// the place has one or the other.
+	Loginless bool
 	// Logins is set where the provider's workspaces run on login folders (bot ADR 0109): each is then
 	// made with the name of the account it runs on, or with none, and does not run before Logins says it
 	// may.

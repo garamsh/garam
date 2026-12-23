@@ -5,9 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,37 +17,52 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
-// fakeClaude stands in for Claude Code's own `claude auth login` (bot ADR 0077): a device sign-in that
-// prints an address and ends by itself once the person finishes the login. Nothing it writes is read.
+// fakeClaude stands in for the engine on its login folders (bot ADR 0109). Its sign-in is a device one,
+// which prints an address and ends by itself once the person finishes.
 type fakeClaude struct {
-	nextURL string
-	// dir is the folder the latest run was started in.
-	dir string
-	run *deviceSignIn
-	// status is what Claude Code reports of any folder.
-	status string
+	daemon.LoginEngine // what the guard asks of no other method is a panic
+	nextURL            string
+	run                *deviceSignIn
+	mu                 sync.Mutex
+	file               hostworkspace.LoginFile
 }
 
-func (c *fakeClaude) SignInFolder(_ context.Context, dir string) (daemon.LoginSignIn, error) {
-	address := c.nextURL
-	c.nextURL = ""
-	if address == "" {
-		address = "https://claude.ai/oauth/authorize?state=test"
+func (c *fakeClaude) Takes(context.Context, string) error { return nil }
+
+func (c *fakeClaude) DropSignIns(context.Context, string, func(string) bool) error { return nil }
+
+func (c *fakeClaude) Running(context.Context, string, string) ([]string, error) { return nil, nil }
+
+func (c *fakeClaude) Stop(context.Context, string, string) error { return nil }
+
+func (c *fakeClaude) File(context.Context, string, string) (hostworkspace.LoginFile, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.file.Present {
+		return c.file, hostworkspace.ErrNoLogin
 	}
-	c.dir = dir
-	c.run = &deviceSignIn{address: address, authorised: make(chan error, 1), ended: make(chan struct{})}
-	return c.run, nil
+	return c.file, nil
 }
 
-// Status is the answer a test sets; a fake that is set none answers unknown.
-func (c *fakeClaude) Status(context.Context, string) string {
-	return cmp.Or(c.status, v1alpha1.LoginUnknown)
+func (c *fakeClaude) Owner(context.Context, string, string, bool) (string, error) {
+	return "the person", nil
+}
+
+func (c *fakeClaude) SignIn(_ context.Context, _, _ string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
+	address := cmp.Or(c.nextURL, "https://claude.ai/oauth/authorize?state=test")
+	c.nextURL = ""
+	c.run = &deviceSignIn{engine: c, hooks: hooks, address: address, authorised: make(chan error, 1), ended: make(chan struct{})}
+	return c.run, nil
 }
 
 // deviceSignIn is one run of fakeClaude (LOGIN-10).
 type deviceSignIn struct {
+	engine     *fakeClaude
+	hooks      daemon.LoginSignInHooks
+	once       sync.Once
 	address    string
 	authorised chan error
 	ended      chan struct{}
@@ -60,51 +75,63 @@ func (s *deviceSignIn) Code(string) error {
 }
 
 func (s *deviceSignIn) End() {
-	select {
-	case <-s.ended:
-	default:
+	s.once.Do(func() {
+		_ = s.hooks.Ended(false)
 		close(s.ended)
-	}
+	})
 }
 
 func (s *deviceSignIn) Wait(verifying func()) error {
 	select {
 	case err := <-s.authorised:
 		if err != nil {
+			s.End()
 			return err
 		}
 		verifying()
-		return nil
+		s.once.Do(func() {
+			err = errors.Join(s.hooks.Place(func() error {
+				s.engine.mu.Lock()
+				defer s.engine.mu.Unlock()
+				s.engine.file.Present, s.engine.file.Inode = true, s.engine.file.Inode+1
+				return nil
+			}), s.hooks.Ended(true))
+		})
+		return err
 	case <-s.ended:
 		return errors.New("the sign-in ended")
 	}
 }
 
-// loginFixture starts a place that runs Claude Code's own sign-in in the PC's Claude folder and in the
-// folders of further accounts.
+// loginFixture starts a place whose Bots run on login folders, and that serves the sign-ins to them.
 func loginFixture(t *testing.T) (*fixture, *fakeClaude, daemon.Service) {
 	t.Helper()
 	f := newFixture(t)
-	dir := t.TempDir()
-	pc := filepath.Join(dir, "pc-claude")
-	require.NoError(t, os.MkdirAll(pc, 0o700))
-	c := &fakeClaude{}
-	f.opts.Accounts = accounts.Open(nil).WithClaude(pc, filepath.Join(dir, "accounts"))
-	f.opts.ClaudeSigner = c
+	f.opts.Accounts = accounts.Open(nil).WithLogins(daemon.AccountsDir(f.opts.StateDir), filepath.Join(f.opts.StateDir, "logins"))
 	f.opts.LoginOwners = []int{1000}
-	return f, c, f.start(t)
+	svc := f.start(t)
+	c := &fakeClaude{}
+	guard, err := daemon.NewLoginGuard(daemon.LoginGuardOptions{
+		StateDir: f.opts.StateDir, Engine: c, Held: func(string, string) string { return "" },
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = guard.Close() })
+	svc.SetLoginFolders(&daemon.WorkspaceProvider{Guard: guard})
+	require.Eventually(t, func() bool { return mustLogin(t, svc, "claude-code").State == v1alpha1.LoginMissing }, 5*time.Second, 5*time.Millisecond)
+	return f, c, svc
 }
 
 func TestLogins_AnswerEachAndRefuseAnUnknownHarness(t *testing.T) {
 	_, _, svc := loginFixture(t)
 	logins := svc.Logins()
-	require.Len(t, logins, 1)
+	require.Len(t, logins, 2)
 	assert.Equal(t, "claude-code", logins[0].Harness)
-	assert.Equal(t, v1alpha1.LoginUnknown, logins[0].State, "the daemon reads no login, so it never finds one (ADR 0097)")
+	assert.Equal(t, "codex", logins[1].Harness)
+	assert.Equal(t, v1alpha1.LoginMissing, logins[0].State)
 	assert.Equal(t, logins[0], mustLogin(t, svc, "claude-code"))
-	_, err := svc.Login("codex")
+	_, err := svc.Login("opencode")
 	assert.ErrorIs(t, err, daemon.ErrNotFound, "LOGIN-1")
-	_, err = svc.StartLogin(context.Background(), "codex", "")
+	_, err = svc.StartLogin(context.Background(), "opencode", "")
 	assert.ErrorIs(t, err, daemon.ErrNotFound, "LOGIN-1")
 }
 
@@ -117,7 +144,7 @@ func TestLogins_APlaceThatRunsNoClaudeSignInKeepsNoLogin(t *testing.T) {
 	assert.ErrorIs(t, err, daemon.ErrClaudeSignIn)
 }
 
-func TestLogins_ASignInShowsTheAddressAndEndsByItselfInThePCsFolder(t *testing.T) {
+func TestLogins_ASignInShowsTheAddressAndEndsByItself(t *testing.T) {
 	_, c, svc := loginFixture(t)
 	l, err := svc.StartLogin(context.Background(), "claude-code", "")
 	require.NoError(t, err)
@@ -125,7 +152,6 @@ func TestLogins_ASignInShowsTheAddressAndEndsByItselfInThePCsFolder(t *testing.T
 	assert.Equal(t, v1alpha1.SessionWaitingForCode, l.Session.State, "LOGIN-10")
 	assert.Equal(t, "https://claude.ai/oauth/authorize?state=test", l.Session.URL, "LOGIN-5")
 	require.NotNil(t, l.Session.ExpiresAt, "LOGIN-3")
-	assert.True(t, strings.HasSuffix(c.dir, "pc-claude"), "the default account is the PC's own folder, got %s", c.dir)
 
 	_, err = svc.StartLogin(context.Background(), "claude-code", "")
 	assert.ErrorIs(t, err, daemon.ErrLoginInProgress, "LOGIN-4")
@@ -136,7 +162,7 @@ func TestLogins_ASignInShowsTheAddressAndEndsByItselfInThePCsFolder(t *testing.T
 	l = eventually(t, svc, v1alpha1.SessionSucceeded)
 	assert.Empty(t, l.Session.UserCode, "LOGIN-3")
 	assert.Empty(t, l.Session.URL, "LOGIN-3")
-	assert.Equal(t, v1alpha1.LoginUnknown, l.State, "a finished sign-in is not read, so the login stays as it was")
+	assert.Equal(t, v1alpha1.LoginLoggedIn, l.State, "LOGIN-2")
 }
 
 func TestLogins_ASignInThatFailsSaysWhy(t *testing.T) {
@@ -188,7 +214,7 @@ func TestLogins_ReportTheAuthKind(t *testing.T) {
 	entry := putBot(t, svc, "mira", "", "Game Lead")
 	assert.Equal(t, v1alpha1.AuthKindSubscription, entry.AuthKind, "OBJ-9")
 	other := fmt.Sprintf(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"nova"},` +
-		`"spec":{"persona":{"role":"Game Lead"},"agent":{"harness":"codex"}}}`)
+		`"spec":{"persona":{"role":"Game Lead"},"agent":{"harness":"opencode"}}}`)
 	entry, _, err := svc.PutObject(v1alpha1.KindBot, "nova", []byte(other), daemon.Precondition{})
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.AuthKindAPIKey, entry.AuthKind, "OBJ-9")
@@ -232,7 +258,7 @@ func TestLogins_ABotsSignInTakesOneCode(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.SessionSucceeded, answered.Session.State, "LOGIN-6")
 	assert.Empty(t, answered.Session.URL, "LOGIN-3")
-	assert.Equal(t, v1alpha1.LoginUnknown, answered.State, "a Bot's sign-in changes nothing of the place's login (LOGIN-11)")
+	assert.Equal(t, v1alpha1.LoginMissing, answered.State, "a Bot's sign-in changes nothing of the place's login (LOGIN-11)")
 
 	_, err = svc.AnswerLoginCode(context.Background(), "claude-code", l.Session.ID, "the-code")
 	assert.ErrorIs(t, err, daemon.ErrLoginNotWaiting, "LOGIN-6")

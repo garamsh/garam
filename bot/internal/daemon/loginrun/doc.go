@@ -1,5 +1,4 @@
-// Package loginrun runs Claude Code's own sign-in, `claude auth login`, into the folder of a further
-// Claude account on the host (bot ADR 0077); Claude Code writes the login and the daemon keeps no
-// token. Another engine's login is the PC's own folder, which the engine renews itself in the host
-// sandbox (bot ADR 0099), so nothing here signs another engine in or keeps its login.
+// Package loginrun runs the engines' own commands on the accounts' login folders in the host sandbox:
+// their sign-ins, and the questions of who is signed in and of whether an engine takes such a folder
+// (bot ADR 0109). None of them runs on the host, and nothing here opens a login.
 package loginrun

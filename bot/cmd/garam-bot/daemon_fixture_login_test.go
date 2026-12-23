@@ -10,95 +10,147 @@ import (
 	"strconv"
 	"sync"
 
-	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
 	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
-// fixtureClaude stands in for Claude Code's own `claude auth login` in an account's folder, which the
-// daemon runs for a session of the place's own login (LOGIN-4, bot ADR 0077): a run that prints an
-// address and ends by itself once the person finishes at it (LOGIN-10). Like Claude Code's, it writes
-// whatever it writes into the folder, and the daemon reads none of it; the stand-in writes nothing.
-type fixtureClaude struct {
+// fixtureEngine stands in for the engines on the accounts' login folders (bot ADR 0109). A sign-in of
+// Claude Code takes the code its address shows (LOGIN-6), and one of Codex ends by itself once the
+// person finishes at its address (LOGIN-10).
+type fixtureEngine struct {
 	mu sync.Mutex
 	// nextURL is the address the next run prints, a fresh one where empty (LOGIN-5).
 	nextURL string
-	// latest is the latest run, which a finish ends.
-	latest *fixtureDeviceRun
+	// files are the login files by harness and account.
+	files map[string]hostworkspace.LoginFile
+	// code is the code the latest run of Claude Code takes, and device the latest run of Codex.
+	code   string
+	device *fixtureDeviceRun
 }
 
-func (c *fixtureClaude) SignInFolder(context.Context, string) (daemon.LoginSignIn, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	address := c.nextURL
-	c.nextURL = ""
-	if address == "" {
-		address = "https://claude.example/oauth/authorize?state=" + randomToken()
+func (e *fixtureEngine) Takes(context.Context, string) error { return nil }
+
+func (e *fixtureEngine) Owner(context.Context, string, string, bool) (string, error) {
+	return "the person", nil
+}
+
+func (e *fixtureEngine) File(_ context.Context, harness, account string) (hostworkspace.LoginFile, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	file := e.files[harness+"/"+account]
+	if !file.Present {
+		return file, hostworkspace.ErrNoLogin
 	}
-	c.latest = &fixtureDeviceRun{address: address, finished: make(chan error, 1), ended: make(chan struct{})}
-	return c.latest, nil
+	return file, nil
 }
 
-// Status reads no folder, so the stand-in answers unknown.
-func (c *fixtureClaude) Status(context.Context, string) string { return v1alpha1.LoginUnknown }
+func (e *fixtureEngine) Running(context.Context, string, string) ([]string, error) { return nil, nil }
+
+func (e *fixtureEngine) Stop(context.Context, string, string) error { return nil }
+
+func (e *fixtureEngine) DropSignIns(context.Context, string, func(string) bool) error { return nil }
+
+func (e *fixtureEngine) SignIn(_ context.Context, harness, account string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	address := e.nextURL
+	e.nextURL = ""
+	if address == "" {
+		address = "https://engine.example/oauth/authorize?state=" + randomToken()
+	}
+	run := &fixtureSignIn{engine: e, key: harness + "/" + account, hooks: hooks, address: address, done: make(chan struct{})}
+	if harness == hostworkspace.ClaudeHarness {
+		run.code = randomToken()
+		e.code = run.code
+		return run, nil
+	}
+	e.device = &fixtureDeviceRun{fixtureSignIn: run}
+	return e.device, nil
+}
 
 // setURL has the next run print address (LOGIN-5).
-func (c *fixtureClaude) setURL(address string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.nextURL = address
+func (e *fixtureEngine) setURL(address string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.nextURL = address
 }
 
-// finish is the person finishing the latest run at its address: the run ends signed in, or reports no
-// sign-in where refused (LOGIN-10).
-func (c *fixtureClaude) finish(refused bool) error {
-	c.mu.Lock()
-	run := c.latest
-	c.mu.Unlock()
+// codeOf is the code the latest run of harness takes, empty where its runs take none.
+func (e *fixtureEngine) codeOf(harness string) string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if harness != hostworkspace.ClaudeHarness {
+		return ""
+	}
+	return e.code
+}
+
+// finish is the person finishing the latest run of Codex at its address (LOGIN-10).
+func (e *fixtureEngine) finish(refused bool) error {
+	e.mu.Lock()
+	run := e.device
+	e.mu.Unlock()
 	if run == nil {
-		return errors.New("no sign-in of Claude Code has started")
+		return errors.New("no sign-in that ends by itself has started")
 	}
-	var result error
 	if refused {
-		result = errors.New("Claude Code reported no sign-in in the account's folder")
-	}
-	select {
-	case run.finished <- result:
+		_ = run.finish(errors.New("the engine reports no sign-in"))
 		return nil
-	default:
-		return errors.New("the latest sign-in was already finished")
 	}
+	return run.finish(nil)
 }
 
-// fixtureDeviceRun is one run of fixtureClaude.
-type fixtureDeviceRun struct {
-	address  string
-	finished chan error
-	ended    chan struct{}
-	once     sync.Once
+// fixtureSignIn is one run of fixtureEngine.
+type fixtureSignIn struct {
+	engine             *fixtureEngine
+	key, address, code string
+	hooks              daemon.LoginSignInHooks
+	once               sync.Once
+	done               chan struct{}
+	err                error
 }
 
-func (r *fixtureDeviceRun) URL() string      { return r.address }
-func (r *fixtureDeviceRun) UserCode() string { return "" }
+func (r *fixtureSignIn) URL() string { return r.address }
 
-// Code refuses: Claude Code's own login on the host takes no code (LOGIN-10).
-func (r *fixtureDeviceRun) Code(string) error {
-	return errors.New("this sign-in takes no code")
+func (r *fixtureSignIn) Code(code string) error {
+	if r.code == "" || code != r.code {
+		return r.finish(daemon.ErrCodeRefused)
+	}
+	return r.finish(nil)
 }
 
-func (r *fixtureDeviceRun) End() { r.once.Do(func() { close(r.ended) }) }
+func (r *fixtureSignIn) End() { _ = r.finish(errors.New("the sign-in ended")) }
+
+// finish ends the run once, whoever ends it first, and answers its result to all.
+func (r *fixtureSignIn) finish(err error) error {
+	r.once.Do(func() {
+		if err == nil {
+			err = r.hooks.Place(func() error {
+				r.engine.mu.Lock()
+				defer r.engine.mu.Unlock()
+				r.engine.files[r.key] = hostworkspace.LoginFile{Present: true, Inode: r.engine.files[r.key].Inode + 1}
+				return nil
+			})
+		}
+		r.err = errors.Join(err, r.hooks.Ended(err == nil))
+		close(r.done)
+	})
+	<-r.done
+	return r.err
+}
+
+// fixtureDeviceRun is a run that ends by itself (LOGIN-10).
+type fixtureDeviceRun struct{ *fixtureSignIn }
+
+func (r *fixtureDeviceRun) UserCode() string { return "WXYZ-12345" }
 
 func (r *fixtureDeviceRun) Wait(verifying func()) error {
-	select {
-	case err := <-r.finished:
-		if err != nil {
-			return err
-		}
+	<-r.done
+	if r.err == nil {
 		verifying()
-		return nil
-	case <-r.ended:
-		return errors.New("the sign-in ended")
 	}
+	return r.err
 }
 
 // fixtureWorkspaceSigner stands in for Claude Code's `claude auth login` in a Bot's workspace
@@ -158,11 +210,11 @@ func randomToken() string {
 }
 
 // handleLogins serves the reference's login fixture subcommands against the stand-ins: the address
-// the next sign-in prints, the code a Bot's sign-in takes, and the person finishing the place's own.
-// The place's own sign-in takes no code, so its `login code` answers an empty one (LOGIN-10).
+// the next sign-in prints, the code a sign-in takes, and the person finishing one that takes none, for
+// which `login code` answers an empty one (LOGIN-10).
 func (f *fixturePlace) handleLogins(mux *http.ServeMux, done func(http.ResponseWriter, error)) {
 	mux.HandleFunc("POST /login/url", func(w http.ResponseWriter, r *http.Request) {
-		f.claude.setURL(r.URL.Query().Get("url"))
+		f.engine.setURL(r.URL.Query().Get("url"))
 		done(w, nil)
 	})
 	mux.HandleFunc("POST /login/code", func(w http.ResponseWriter, r *http.Request) {
@@ -174,6 +226,8 @@ func (f *fixturePlace) handleLogins(mux *http.ServeMux, done func(http.ResponseW
 				return
 			}
 			answer.Code = code
+		} else {
+			answer.Code = f.engine.codeOf(r.URL.Query().Get("harness"))
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(answer)
@@ -181,7 +235,7 @@ func (f *fixturePlace) handleLogins(mux *http.ServeMux, done func(http.ResponseW
 	mux.HandleFunc("POST /login/finish", func(w http.ResponseWriter, r *http.Request) {
 		refused, err := strconv.ParseBool(r.URL.Query().Get("refused"))
 		if err == nil {
-			err = f.claude.finish(refused)
+			err = f.engine.finish(refused)
 		}
 		done(w, err)
 	})

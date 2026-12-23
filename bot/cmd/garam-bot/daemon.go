@@ -18,9 +18,7 @@ import (
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
-	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
 	"github.com/garamsh/garam/bot/pkg/containerworkspace"
-	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // daemonConfig is what the daemon subcommand's flags set.
@@ -41,14 +39,14 @@ type daemonConfig struct {
 	workspaceImages map[string]string
 	// Off unless the place's operator turns it on (ADR 0055).
 	workspaceNetwork bool
-	// The PC's own Claude Code configuration folder, the default Claude account; the daemon reads and
-	// writes nothing in it (ADR 0077). Empty, the place has no default Claude account.
+	// The PC's own Claude Code configuration folder, which every Bot was shown before the login folders
+	// and its records are copied from (bot ADR 0109). It is shown to no workspace.
 	userLoginDir string
-	// The host folder of the further Claude accounts, one Claude Code configuration folder each,
-	// which the person signs in to (ADR 0077); it needs no userLoginDir.
+	// The host folder of the whole Claude Code folders an earlier daemon kept, one for each further
+	// account, which are taken over to login folders (bot ADR 0109); it needs no userLoginDir.
 	claudeAccountsDir string
 	// The folder of the engine accounts' login folders, below the state folder, which turns the place to
-	// them (bot ADR 0109). No flag sets it (loginFolders).
+	// them (bot ADR 0109). Empty, no Bot of the place has a login. No flag sets it (loginFolders).
 	loginsDir string
 	// The folder of the PC's egress gateway, which the desktop app runs (bot ADR 0096 decision 5);
 	// at a PC, empty is egresssocket.DefaultDir().
@@ -108,9 +106,9 @@ func daemonCommand(cfg *daemonConfig) *cobra.Command {
 	flags.StringVar(&cfg.developerModeFile, "developer-mode-file", "", "a file whose presence starts the daemon in developer mode as --sandbox-developer-mode does, read once at the start; the package names the one `garam-bot developer-mode on` writes as root (ADR 0078)")
 	flags.BoolVar(&cfg.sandbox.developerMode, "sandbox-developer-mode", false, "developer mode: run the host sandbox's workspaces on the host with no sandbox, every file and address the daemon's account reaches open to them; off by default, and no declaration turns it on")
 	flags.BoolVar(&cfg.workspaceNetwork, "workspace-network", false, "give each workspace made from then on the public IPv4 internet, and no private, link-local or host address; off, a workspace has no network")
-	flags.StringVar(&cfg.claudeAccountsDir, "claude-accounts-dir", "", "the folder of the further Claude accounts, one Claude Code configuration folder each that the person signs in to with `claude auth login`; a claude-code workspace of the host sandbox sees the folder of the account the daemon chose, read-write, and a Bot can move between accounts at its next start; the daemon reads, copies and renames no file in them (ADR 0070, ADR 0077); needs no --user-login-dir")
+	flags.StringVar(&cfg.claudeAccountsDir, "claude-accounts-dir", "", "the folder where an earlier daemon kept a whole Claude Code folder for each further account; its accounts and their logins are taken over to login folders, and no workspace is shown it (bot ADR 0109); needs no --user-login-dir")
 	flags.StringVar(&cfg.egressGatewayDir, "egress-gateway-dir", "", "the folder of the PC's egress gateway, sluice run by the desktop app: a host sandbox workspace sends each destination the gateway serves for its Bot through the Bot's socket there (bot ADR 0096); at a pc, empty is $XDG_STATE_HOME/garam/egress; only at a pc")
-	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the PC's own Claude Code configuration folder, the default Claude account; a claude-code workspace of the host sandbox that the daemon gave this account sees it read-write, and the daemon reads and writes nothing in it (ADR 0077); only at a pc; unset, a daemon whose socket is its account's alone takes the person's own ~/.claude where it is a folder and no --claude-accounts-dir is given (ADR 0099)")
+	flags.StringVar(&cfg.userLoginDir, "user-login-dir", "", "the Claude Code configuration folder an earlier daemon gave the Bots, whose records of their runs are copied from it; no workspace is shown it and no login in it is used (bot ADR 0109); only at a pc; unset, a daemon whose socket is its account's alone takes the person's own ~/.claude where no --claude-accounts-dir is given")
 	flags.IntSliceVar(&cfg.loginUIDs, "login-uid", nil, "a uid the place names as its login's, repeated for each (T-5); a login is served to these uids alone, and the connector's own uid is refused; unset, a daemon whose socket is its account's alone takes its own uid (ADR 0100)")
 
 	flags.StringVar(&cfg.browser.pinURL, "browser-pin-url", defaultBrowserPinURL, "the address of browser-pin.json in garam's release storage, whose signature is at the same address plus .sig; the daemon reads it daily while a Bot declares an enabled browser target and installs the chrome-headless-shell it names (bot ADR 0106); empty, it reads none and a browser target has no browser")
@@ -141,8 +139,8 @@ func cutOff(ctx context.Context, provider *containerworkspace.Provider, logger *
 	}
 }
 
-// checkUserLoginDir refuses --user-login-dir where the place is not a PC: a subscription login is
-// accepted at a PC alone (interface 2's MODEL-1).
+// checkUserLoginDir refuses --user-login-dir where the place is not a PC, since a subscription login
+// was never accepted elsewhere (interface 2's MODEL-1).
 func checkUserLoginDir(cfg daemonConfig) error {
 	if cfg.userLoginDir != "" && cfg.options.Kind != v1alpha1.PlacePC {
 		return errors.New("--user-login-dir is a pc's alone")
@@ -288,8 +286,6 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 		return daemon.Options{}, err
 	}
 	opts.LoginOwners = cfg.loginUIDs
-	// Another engine runs on the PC's own login folder, which it renews itself (ADR 0099): the
-	// daemon signs none in and keeps no account of it.
 	if cfg.claudeAccountsDir != "" {
 		if err := checkClaudeAccountsDir(cfg.claudeAccountsDir); err != nil {
 			return daemon.Options{}, err
@@ -301,11 +297,6 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 			if err := opts.Accounts.Adopt(cfg.claudeAccountsDir); err != nil {
 				return daemon.Options{}, fmt.Errorf("take the Claude accounts over to login folders: %w", err)
 			}
-		}
-	} else if cfg.claudeAccountsDir != "" {
-		opts.Accounts = accounts.Open(nil).WithClaude(cfg.userLoginDir, cfg.claudeAccountsDir)
-		if opts.Accounts.Keeps(hostworkspace.ClaudeHarness) {
-			opts.ClaudeSigner = loginrun.NewClaude(loginrun.ClaudeConfig{Program: claudeProgram(cfg.sandbox.claudeCommand)})
 		}
 	}
 	return opts, nil
@@ -357,6 +348,9 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	for _, p := range workspaces {
 		if p.Guard != nil {
 			svc.SetLoginFolders(&p)
+		}
+		if p.Loginless {
+			svc.SetLoginless(&p)
 		}
 	}
 	// A Bot of a container provider signs Claude Code in inside its workspace (LOGIN-11); the

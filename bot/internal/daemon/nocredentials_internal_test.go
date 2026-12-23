@@ -70,13 +70,10 @@ func TestDaemon_OpensNoEnginesCredentialFile_ADR0097(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("CODEX_HOME", "")
 	s, store, _, _, second := accountPlace(t)
-	login, err := store.Folder(hostworkspace.ClaudeHarness, accounts.DefaultID)
-	require.NoError(t, err)
-	further, err := store.Folder(hostworkspace.ClaudeHarness, second)
-	require.NoError(t, err)
+	logins := filepath.Join(store.Dir(hostworkspace.ClaudeHarness), "..", "..", "logins", hostworkspace.ClaudeHarness)
 	trap := trapCredentials(t,
-		filepath.Join(login, ".credentials.json"),
-		filepath.Join(further, ".credentials.json"),
+		filepath.Join(logins, accounts.DefaultID, "login", ".credentials.json"),
+		filepath.Join(logins, second, "login", ".credentials.json"),
 		filepath.Join(home, ".claude", ".credentials.json"),
 		filepath.Join(home, ".claude.json"),
 		filepath.Join(home, ".codex", "auth.json"),

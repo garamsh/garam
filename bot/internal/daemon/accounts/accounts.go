@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -62,8 +63,8 @@ var (
 	ErrInvalid = errors.New("accounts: invalid value")
 )
 
-// maxLabel is the longest label of an account.
-const maxLabel = 64
+// maxLabel is the longest label of an account, in characters.
+const maxLabel = 128
 
 // Account is one account as the API shows it. It carries no credential.
 type Account struct {
@@ -96,23 +97,15 @@ type meta struct {
 	Removed bool `json:"removed,omitempty"`
 }
 
-// Store is a place's Claude accounts. Its default account is the PC's own Claude Code configuration
-// folder (--user-login-dir), where one is named, and its further accounts are the folders of the
-// accounts folder (--claude-accounts-dir), each a configuration folder the person signs in to (bot
-// ADR 0077). WithClaude sets both; the accounts folder alone keeps accounts. Another engine has one
-// login, the PC's own folder its sandbox binds (bot ADR 0099), and no accounts here.
-//
-// WithLogins makes it keep the accounts of login folders instead (bot ADR 0109), of Claude Code and of
-// Codex: what it knows of an account is then in a folder of its own, no workspace being shown it, and
-// an account is there by that record whether or not it has a login folder yet.
+// Store is a place's accounts of the engines with login folders (bot ADR 0109), Claude Code and Codex.
+// What it knows of an account is in a folder of its own, no workspace being shown it, and an account
+// is there by that record whether or not it has a login folder yet. Another engine has one login and
+// no accounts here.
 type Store struct {
 	// records and logins are WithLogins's folders, empty without it.
 	records, logins string
-	// claudeLogin is the PC's Claude Code folder, the default Claude account, empty where the place
-	// names none, and claudeDir the folder of the further ones, empty where the place keeps none.
-	claudeLogin, claudeDir string
-	now                    func() time.Time
-	mu                     sync.Mutex
+	now             func() time.Time
+	mu              sync.Mutex
 }
 
 // Open returns an empty store. now is the clock; nil, time.Now.
@@ -124,15 +117,6 @@ func Open(now func() time.Time) *Store {
 	return &Store{now: now}
 }
 
-// WithClaude makes the store keep Claude accounts too: login is the PC's own Claude Code folder, the
-// default account, and dir the folder that holds one folder for each further account. Either may be
-// empty. It answers the store.
-func (s *Store) WithClaude(login, dir string) *Store {
-	s.claudeLogin, s.claudeDir = login, dir
-
-	return s
-}
-
 // WithLogins makes the store keep the accounts of the login folders at logins, one at
 // <harness>/<account>, and what it knows of each at records. It answers the store.
 func (s *Store) WithLogins(records, logins string) *Store {
@@ -141,30 +125,13 @@ func (s *Store) WithLogins(records, logins string) *Store {
 	return s
 }
 
-// LoginFolders reports whether the accounts are of login folders (WithLogins).
-func (s *Store) LoginFolders() bool { return s.logins != "" }
+// Dir is the folder what the store knows of the harness's accounts is in.
+func (s *Store) Dir(harness string) string { return filepath.Join(s.records, harness) }
 
-// Dir is the folder what the store knows of the harness's further accounts is in, empty for a harness
-// with none. Without WithLogins it is the folder their own folders are in.
-func (s *Store) Dir(harness string) string {
-	if s.LoginFolders() {
-		return filepath.Join(s.records, harness)
-	}
-	if harness == hostworkspace.ClaudeHarness {
-		return s.claudeDir
-	}
-
-	return ""
-}
-
-// Keeps reports whether the store keeps accounts of the harness: Claude, where WithClaude was given,
-// and each engine with a login folder of an account, where WithLogins was.
+// Keeps reports whether the store keeps accounts of the harness: each engine with a login folder of an
+// account, where WithLogins was given.
 func (s *Store) Keeps(harness string) bool {
-	if s.LoginFolders() {
-		return hostworkspace.Profiles[harness].Account != nil
-	}
-
-	return harness == hostworkspace.ClaudeHarness && (s.claudeLogin != "" || s.claudeDir != "")
+	return s.logins != "" && hostworkspace.Profiles[harness].Account != nil
 }
 
 func (s *Store) known(harness string) error {
@@ -175,33 +142,14 @@ func (s *Store) known(harness string) error {
 	return nil
 }
 
-// defaultAccount names the default account of the harness, whose login names no account, so it is a
-// fixed name.
-func (s *Store) defaultAccount(harness string) (string, error) {
-	if s.LoginFolders() {
-		return harness + "/default", nil
-	}
-	if harness != hostworkspace.ClaudeHarness || s.claudeLogin == "" {
-		return "", ErrNotFound
-	}
-
-	return "claude/default", nil
-}
-
-// kindOf is the kind of the account a login proves: an opencode API key names itself `key`.
-func kindOf(account string) Kind {
-	if strings.Contains(account, "/key/") {
-		return KindAPIKey
-	}
-
-	return KindSubscription
-}
-
 func (s *Store) metaPath(harness, id string) string { return filepath.Join(s.Dir(harness), id+".json") }
 
-func (s *Store) readMeta(harness, id string) meta {
+func (s *Store) readMeta(harness, id string) meta { return metaIn(s.Dir(harness), id) }
+
+// metaIn is what is known of the account id in the folder dir of records.
+func metaIn(dir, id string) meta {
 	var m meta
-	if raw, err := os.ReadFile(s.metaPath(harness, id)); err == nil {
+	if raw, err := os.ReadFile(filepath.Join(dir, id+".json")); err == nil {
 		_ = json.Unmarshal(raw, &m)
 	}
 	if m.State == "" {
@@ -227,10 +175,16 @@ func (s *Store) writeMeta(harness, id string, m meta) error {
 	return os.Rename(tmp, s.metaPath(harness, id))
 }
 
-func (s *Store) orderPath(harness string) string { return filepath.Join(s.Dir(harness), "order") }
+// orderFile is the file of the accounts' order beside their records.
+const orderFile = "order"
 
-func (s *Store) readOrder(harness string) []string {
-	raw, err := os.ReadFile(s.orderPath(harness))
+func (s *Store) orderPath(harness string) string { return filepath.Join(s.Dir(harness), orderFile) }
+
+func (s *Store) readOrder(harness string) []string { return orderIn(s.Dir(harness)) }
+
+// orderIn is the order of the accounts in the folder dir of records.
+func orderIn(dir string) []string {
+	raw, err := os.ReadFile(filepath.Join(dir, orderFile))
 	if err != nil {
 		return nil
 	}
@@ -248,10 +202,7 @@ func (s *Store) listLocked(harness string) ([]Account, error) {
 	if err := s.known(harness); err != nil {
 		return nil, err
 	}
-	var all []Account
-	if account, err := s.defaultAccount(harness); err == nil {
-		all = append(all, s.build(harness, DefaultID, "This PC's login", kindOf(account)))
-	}
+	all := []Account{s.build(harness, DefaultID, "This PC's login", KindSubscription)}
 	ids, err := s.furtherIDs(harness)
 	if err != nil {
 		return nil, err
@@ -261,11 +212,7 @@ func (s *Store) listLocked(harness string) ([]Account, error) {
 		if m.Pending || m.Removed {
 			continue
 		}
-		label := m.Label
-		if label == "" {
-			label = "Account " + id[:min(4, len(id))]
-		}
-		all = append(all, s.build(harness, id, label, KindSubscription))
+		all = append(all, s.build(harness, id, "Account "+id[:min(4, len(id))], KindSubscription))
 	}
 	order := s.readOrder(harness)
 	rank := func(a Account) int {
@@ -288,10 +235,7 @@ func (s *Store) furtherIDs(harness string) ([]string, error) {
 	}
 	var ids []string
 	for _, e := range entries {
-		id, account := e.Name(), e.IsDir()
-		if s.LoginFolders() {
-			id, account = strings.CutSuffix(id, ".json")
-		}
+		id, account := strings.CutSuffix(e.Name(), ".json")
 		if account && id != DefaultID && !strings.Contains(id, ".") {
 			ids = append(ids, id)
 		}
@@ -300,10 +244,11 @@ func (s *Store) furtherIDs(harness string) ([]string, error) {
 	return ids, nil
 }
 
+// build is the account as it is listed, by the label unless it was given one.
 func (s *Store) build(harness, id, label string, kind Kind) Account {
 	m := s.readMeta(harness, id)
-	if id == DefaultID {
-		m.Label = label
+	if m.Label != "" {
+		label = m.Label
 	}
 	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil}
 	if a.State == StateResting && m.RestUntil != nil && !m.RestUntil.After(s.now()) {
@@ -321,15 +266,13 @@ func (s *Store) List(harness string) ([]Account, error) {
 	return s.listLocked(harness)
 }
 
-// Create makes the folder of a further Claude account, mode 0700, named by a random id with no dot, and
-// answers the account. The person signs in inside the folder with Claude Code's own login, so the
-// store writes nothing in it (bot ADR 0077 decision 2). An account of a login folder has none until
-// its sign-in makes it. The label is the person's and may be empty.
+// Create makes a further Claude account, named by a random id with no dot, and answers it. It has no
+// login folder until its sign-in makes it. The label is the person's and may be empty.
 func (s *Store) Create(label string) (Account, error) {
 	return s.create(label, false)
 }
 
-// CreatePending is Create for a folder whose sign-in is about to run: the account is not listed, and
+// CreatePending is Create for an account whose sign-in is about to run: the account is not listed, and
 // so is chosen by no Bot, until Complete.
 func (s *Store) CreatePending(label string) (string, error) {
 	a, err := s.create(label, true)
@@ -399,23 +342,15 @@ func newID() (string, error) {
 func (s *Store) create(label string, pending bool) (Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.claudeDir == "" && !s.LoginFolders() {
-		return Account{}, fmt.Errorf("%w: the place keeps no folder of further Claude accounts", ErrNotFound)
+	if err := s.known(hostworkspace.ClaudeHarness); err != nil {
+		return Account{}, err
 	}
-	if len(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
+	if utf8.RuneCountInString(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
 		return Account{}, fmt.Errorf("%w: a label of at most %d characters on one line", ErrInvalid, maxLabel)
 	}
 	id, err := newID()
 	if err != nil {
 		return Account{}, err
-	}
-	if !s.LoginFolders() {
-		if err := os.MkdirAll(s.claudeDir, 0o700); err != nil {
-			return Account{}, err
-		}
-		if err := os.Mkdir(filepath.Join(s.claudeDir, id), 0o700); err != nil {
-			return Account{}, err
-		}
 	}
 	if err := s.writeMeta(hostworkspace.ClaudeHarness, id, meta{Label: label, State: StateReady, Made: true, Pending: pending}); err != nil {
 		return Account{}, err
@@ -434,33 +369,6 @@ func (s *Store) create(label string, pending bool) (Account, error) {
 	}
 
 	return Account{}, ErrNotFound
-}
-
-// Folder is the Claude Code configuration folder of a Claude account: the PC's own for the default
-// account, and the account's folder of the accounts folder for any other. It answers ErrNotFound for
-// an account the place does not hold or whose folder holds a login alone (WithLogins), and for a folder that is a link or not a folder, which no
-// sign-in is run in (bot ADR 0077).
-func (s *Store) Folder(harness, id string) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if harness != hostworkspace.ClaudeHarness || s.LoginFolders() {
-		return "", fmt.Errorf("%w: %q has no configuration folders", ErrNotFound, harness)
-	}
-	dir := s.claudeLogin
-	if id != "" && id != DefaultID {
-		if s.claudeDir == "" || id != filepath.Base(id) || strings.Contains(id, ".") {
-			return "", ErrNotFound
-		}
-		dir = filepath.Join(s.claudeDir, id)
-	}
-	if dir == "" {
-		return "", ErrNotFound
-	}
-	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-		return "", ErrNotFound
-	}
-
-	return dir, nil
 }
 
 // SetOrder puts the accounts in the order of ids, which must name every account of the harness once.
@@ -538,10 +446,7 @@ func (s *Store) Remove(harness, id string) error {
 
 // dropFolder deletes the account's folder where the daemon made it, and else renames it out of use.
 func (s *Store) dropFolder(harness, id string, m meta) error {
-	dir := filepath.Join(s.Dir(harness), id)
-	if s.LoginFolders() {
-		dir = filepath.Join(s.logins, harness, id)
-	}
+	dir := filepath.Join(s.logins, harness, id)
 	if harness != hostworkspace.ClaudeHarness || m.Made {
 		return os.RemoveAll(dir)
 	}
@@ -560,7 +465,7 @@ func (s *Store) dropFolder(harness, id string, m meta) error {
 func (s *Store) Rename(harness, id, label string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if label == "" || len(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
+	if label == "" || utf8.RuneCountInString(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
 		return fmt.Errorf("%w: a label of 1 to %d characters on one line", ErrInvalid, maxLabel)
 	}
 	list, err := s.listLocked(harness)
@@ -569,9 +474,6 @@ func (s *Store) Rename(harness, id, label string) error {
 	}
 	if !slices.ContainsFunc(list, func(a Account) bool { return a.ID == id }) {
 		return ErrNotFound
-	}
-	if id == DefaultID {
-		return ErrDefault
 	}
 	m := s.readMeta(harness, id)
 	m.Label = label

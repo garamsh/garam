@@ -2,8 +2,8 @@
 Description=garam-bot daemon
 Documentation=https://github.com/garamsh/garam/blob/dev/bot/docs/operations/daemon-linux.md
 
-# The signed-in person's own service (ADR 0100): it runs as them, so a Bot's engine runs on their own
-# login, and each Bot's host sandbox, not the daemon's account, keeps the rest of their home from it.
+# The signed-in person's own service (ADR 0100): it runs as them, and each Bot's host sandbox, not the
+# daemon's account, keeps their home and the logins of their own engines from the Bot (bot ADR 0109).
 # The desktop app enables and starts it with `systemctl --user enable --now`; nothing starts it for
 # every person who signs in.
 [Service]
@@ -27,7 +27,7 @@ UMask=0077
 
 # A user manager applies only the settings that need no privilege: the ones below are seccomp
 # filters and no_new_privs. ProtectSystem=, ProtectHome=, PrivateTmp= and the like would need a mount
-# namespace of their own, and ProtectHome= would hide the very login the daemon runs on.
+# namespace of their own, and ProtectHome= would hide the state folder the daemon keeps the Bots in.
 NoNewPrivileges=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 # The host sandbox makes a user, mount, PID, network, IPC, UTS and cgroup namespace for each

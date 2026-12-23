@@ -135,7 +135,7 @@ Two flags name what an earlier daemon gave its Bots, from which the records and 
 | `--user-login-dir` | the Claude Code folder of the default account, by default `~/.claude` for your own daemon |
 | `--claude-accounts-dir` | the folder of the further accounts, by default `~/.local/state/garam-bot/claude-accounts` for your own daemon |
 
-`--login-uid` names the uids a login is served to in place of your own; it is never the `garam-connector` account's, which the daemon refuses. A daemon that shares its socket (`--socket-group`, `--admit-dir`) takes no folder and no uid by itself. It keeps login folders only where `--login-uid` and one of the two flags above are given.
+`--login-uid` names the uids a login is served to in place of your own; it is never the `garam-connector` account's, which the daemon refuses. A daemon that shares its socket (`--socket-group`, `--admit-dir`) takes no folder and no uid by itself. It keeps login folders only where `--login-uid` and one of the two flags above are given, and else no Bot of it runs on a login, which it logs at its start: a Bot with no model key waits there with its messages, but for an opencode Bot whose model needs neither.
 
 `--sandbox-read-only` takes no path that is, holds or lies in an engine's own folder in the daemon's home (`~/.claude`, `~/.codex`, `~/.local/share/opencode`), there or not yet, nor in the folder `CLAUDE_CONFIG_DIR` or `CODEX_HOME` names in the daemon's environment. One you set in `~/.bashrc` alone is not in the service's environment, so the daemon does not know that folder and cannot refuse it: do not name it to `--sandbox-read-only`. A daemon that named one before links no host sandbox after the update, and its Bots wait until the flag is changed.
 

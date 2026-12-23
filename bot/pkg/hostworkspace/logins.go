@@ -139,11 +139,11 @@ func (p *Provider) accountFolder(harness, account string) (string, error) {
 }
 
 // namedLogin is the host folder of the login the spec's LabelAccount label names, empty where it
-// names none (bot ADR 0109). For an engine with no account folders it is the person's own folder,
+// names none or the place keeps none (bot ADR 0109). For an engine with no account folders it is the person's own folder,
 // which DefaultAccount names.
 func (p *Provider) namedLogin(spec v1alpha1.Spec) (string, error) {
 	account := spec.Labels[LabelAccount]
-	if account == "" {
+	if account == "" || p.cfg.Logins == "" {
 		return "", nil
 	}
 	if profileOf(spec).Account != nil {

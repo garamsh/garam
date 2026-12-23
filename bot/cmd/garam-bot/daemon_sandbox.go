@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 
@@ -63,16 +62,14 @@ func hostImages() map[string]string {
 	return images
 }
 
-// hostEngines is each other harness's adapter and, where the place runs on the person's own login
-// (--user-login-dir), the engine's login folder on this host that its Profile names, where it
-// exists (Profile.HostLogin: below their home, or below their XDG_DATA_HOME for a data folder): a workspace of the engine binds it read-write and renews the login there (ADR 0099). Where
-// the place has login folders the folder is named though it is not there, and looked for while a Bot
-// waits: opencode runs on it, and of another engine only the records are taken (bot ADR 0109). The
-// daemon runs as the person (ADR 0100), so their home is its own.
+// hostEngines is each other harness's adapter and the person's own folder of the engine on this host,
+// (Profile.HostLogin: below their home, or below their XDG_DATA_HOME for a data folder). A place without
+// login folders is named only one that exists; one with them looks for it while a Bot waits. An engine with login folders is given only its records of it, and opencode runs on it (bot
+// ADR 0109 decision 9). The daemon runs as the person (ADR 0100), so their home is its own.
 func hostEngines(cfg daemonConfig) map[string]hostworkspace.Engine {
 	home, err := os.UserHomeDir()
 	if cfg.userLoginDir == "" {
-		err = errors.New("the place runs on no login of the person's")
+		err = errors.New("the place names no folder of the person's")
 	}
 	engines := map[string]hostworkspace.Engine{}
 	for _, h := range engineHarnesses {
@@ -158,15 +155,14 @@ func hostSandboxMissing(sb sandboxConfig) string {
 	return ""
 }
 
-// loginless is why the host sandbox's Bots on the person's own login are refused their sessions at
-// a PC whose daemon has no Claude login, and empty where it has one: their workspaces have no
-// login to find, and the adapter's refusal, which names that, reaches no log line.
+// loginless is why the host sandbox's Bots with no model key wait at a PC with no login folders, and
+// empty where it has them: their workspaces have no login to find.
 func loginless(cfg daemonConfig) string {
-	if cfg.options.Kind != v1alpha1.PlacePC || cfg.userLoginDir != "" || cfg.claudeAccountsDir != "" {
+	if cfg.options.Kind != v1alpha1.PlacePC || cfg.loginsDir != "" {
 		return ""
 	}
 
-	return "no Claude login is found in the person's home, and none is named by --user-login-dir or --claude-accounts-dir: a Bot on the person's own login is refused its session until the daemon starts with one"
+	return "this place keeps no login folders: a Bot that was given no model key waits; a place that shares its socket keeps them where --login-uid names the login's owner and --user-login-dir or --claude-accounts-dir what its Bots ran on before"
 }
 
 // loginFolders names the place's login folders (bot ADR 0109), logins/ in its state folder, at a PC whose
@@ -186,12 +182,11 @@ func loginFolders(cfg daemonConfig) daemonConfig {
 
 // personsOwn fills in what the person's own service leaves unnamed (ADR 0100): a PC's daemon whose
 // socket is its own account's alone. That account is the place owner's, the only one the socket
-// admits, and its Bots run on the person's own Claude login and with their own claude command, as
-// Claude Code keeps them below their home (ADR 0099 decision 1). The login folder is made where the
-// person has not signed in yet, and the further accounts are kept under the state folder, so that
-// the place runs Claude Code's sign-in in either (ADR 0077). A uid, a login folder or a folder of
-// accounts that a flag names stays as given, and so does a place that shares its socket. uid is the
-// daemon's own, the one the socket admits.
+// admits, and its Bots run with the person's own claude command, below their home (ADR 0099 decision
+// 1). The folders an earlier daemon gave its Bots, ~/.claude and the further accounts' under the state
+// folder, are named for what is brought over from them (bot ADR 0109). A uid or a folder that a flag
+// names stays as given, and so does a place that shares its socket. uid is the daemon's own, the one
+// the socket admits.
 func personsOwn(cfg daemonConfig, uid int) daemonConfig {
 	if cfg.options.Kind != v1alpha1.PlacePC || cfg.socketGroup >= 0 || cfg.admitDir != "" {
 		return cfg
@@ -205,8 +200,9 @@ func personsOwn(cfg daemonConfig, uid int) daemonConfig {
 	}
 	if cfg.userLoginDir == "" && cfg.claudeAccountsDir == "" {
 		login := hostworkspace.Profiles[hostworkspace.ClaudeHarness].HostLogin(home)
-		// A folder that cannot be made, such as where a file has its name, leaves the place with no
-		// login, which loginless says.
+		// Made where there is none, as an earlier daemon did: a place that names it is the person's own,
+		// so hostEngines looks for the other engines' folders. One that cannot be made, such as where a
+		// file has its name, is not named.
 		if err := os.MkdirAll(login, 0o700); err == nil {
 			cfg.userLoginDir = login
 			if filepath.IsAbs(cfg.options.StateDir) {
@@ -219,19 +215,9 @@ func personsOwn(cfg daemonConfig, uid int) daemonConfig {
 	return cfg
 }
 
-// claudeAccounts is the folder of further Claude accounts below the state folder of the person's
+// claudeAccounts is the folder of the whole Claude Code folders of further accounts below the state folder of the person's
 // own service.
 const claudeAccounts = "claude-accounts"
-
-// claudeProgram is the claude command the daemon signs in with: the one on its PATH, or where there
-// is none the person's own, which a user unit's PATH does not reach.
-func claudeProgram(own string) string {
-	if _, err := exec.LookPath("claude"); err != nil {
-		return own
-	}
-
-	return "claude"
-}
 
 // claudeInstalled is the link Claude Code's installer makes to the person's claude, below their home.
 const claudeInstalled = ".local/bin/claude"
@@ -254,10 +240,6 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			}
 		}
 	}
-	var hidden []string
-	if cfg.loginsDir != "" {
-		hidden = personsEngineFolders()
-	}
 	link := func(place string, network bool) (*hostworkspace.Provider, error) {
 		return hostworkspace.New(hostworkspace.Config{
 			Place:          place,
@@ -268,7 +250,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			Entrypoint:     []string{sb.entrypoint},
 			Engines:        hostEngines(cfg),
 			ReadOnly:       sb.readOnly,
-			Hidden:         hidden,
+			Hidden:         personsEngineFolders(),
 			PublicNetwork:  network,
 			EgressGateway:  egressGatewayOf(cfg),
 			LoginDir:       cfg.userLoginDir,
@@ -284,7 +266,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 	if err != nil {
 		return daemon.WorkspaceProvider{}, nil, fmt.Errorf("link the host sandbox: %w", err)
 	}
-	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unsandboxed: sb.developerMode}
+	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unsandboxed: sb.developerMode, Loginless: cfg.loginsDir == ""}
 	if cfg.workspaceNetwork && !sb.developerMode {
 		isolated, err := link(place+isolatedPlaceSuffix, false)
 		if err != nil {

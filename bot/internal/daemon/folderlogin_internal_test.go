@@ -31,8 +31,7 @@ func guardedPlace(t *testing.T, e *loginEngine) (*service, *LoginGuard) {
 // guardedPlaceOf is guardedPlace with the gateway and the moves of the provider p.
 func guardedPlaceOf(t *testing.T, e *loginEngine, p WorkspaceProvider) (*service, *LoginGuard) {
 	t.Helper()
-	s, _, _ := claudeSignInPlace(t)
-	s.opts.Accounts = accounts.Open(nil).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
+	s := loginFoldersPlace(t)
 	g := openGuard(t, s.opts.StateDir, e)
 	putAdaRuns(t, s, hostworkspace.ClaudeHarness, "")
 	p.Guard = g
@@ -185,7 +184,13 @@ func TestFolderLogin_AnAccountMadeForASignInStaysOnlyWhereItCompletes(t *testing
 	e.set(func() { e.noSignIn = nil })
 	assert.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, v1alpha1.NewAccount, "good").State)
 	assert.Equal(t, 2, ids())
-	assert.NotEqual(t, accounts.DefaultID, e.signIns[len(e.signIns)-1].account)
+	made := e.signIns[len(e.signIns)-1].account
+	assert.NotEqual(t, accounts.DefaultID, made)
+	_, err = s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, made)
+	require.NoError(t, err)
+	_, err = s.CancelLogin(hostworkspace.ClaudeHarness, "")
+	require.NoError(t, err)
+	assert.Equal(t, 2, ids(), "an account that was held stays where a sign-in to it is cancelled")
 
 	_, err = s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "none-such")
 	assert.ErrorIs(t, err, ErrNotFound)

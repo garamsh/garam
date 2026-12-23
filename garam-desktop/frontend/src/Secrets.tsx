@@ -279,7 +279,6 @@ function ModelOptions({
           className="font-normal"
         />
       </label>
-      <p className="text-xs text-muted-foreground">{t("secrets.limitsNote")}</p>
     </>
   );
 }
@@ -618,12 +617,6 @@ function SecretCard({
                 </li>
               )}
             </ul>
-          )}
-          {(secret.limits.requestsPerMinute > 0 ||
-            secret.limits.tokensPerDay > 0) && (
-            <p className="text-xs text-muted-foreground">
-              {t("secrets.limitsNote")}
-            </p>
           )}
         </>
       )}

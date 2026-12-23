@@ -433,3 +433,40 @@ func TestHandler_ServesTheLoginsNewsToTheOwnerAlone(t *testing.T) {
 		}
 	}
 }
+
+// A place without login folders says why a message waits: nothing given is told from a value that is gone.
+func TestMessage_SaysWhyItWaitsAtAPlaceWithNoLogin_MSG12(t *testing.T) {
+	const key = `[{"provider":"anthropic","secret":"s","placeholder":"p"}]`
+	for name, tt := range map[string]struct{ provider, agent, models, want string }{
+		"it was given no key":                 {"host-sandbox", `"harness":"claude-code"`, "", v1alpha1.ReasonNoModelKey},
+		"it declares a key":                   {"host-sandbox", `"harness":"claude-code","auth":"apiKey"`, "", v1alpha1.ReasonNoModelKey},
+		"it declares a login":                 {"host-sandbox", `"harness":"claude-code","auth":"subscription"`, key, v1alpha1.ReasonNoModelKey},
+		"its key has no value":                {"host-sandbox", `"harness":"claude-code"`, `[{"provider":"anthropic","missing":"value"}]`, v1alpha1.ReasonModelKeyMissing},
+		"it has a key":                        {"host-sandbox", `"harness":"claude-code"`, key, ""},
+		"opencode, of a provider of keys":     {"host-sandbox", `"harness":"opencode","model":"anthropic/x"`, "", v1alpha1.ReasonNoModelKey},
+		"opencode, of a provider on the PC":   {"host-sandbox", `"harness":"opencode","model":"ollama/x"`, "", ""},
+		"opencode, of the model it chooses":   {"host-sandbox", `"harness":"opencode"`, "", ""},
+		"its workspace is another provider's": {"container", `"harness":"claude-code"`, "", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := loginFoldersPlace(t)
+			dir := t.TempDir()
+			require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+			require.NoError(t, egresssocket.MarkModelsListed(dir))
+			if tt.models != "" {
+				require.NoError(t, os.WriteFile(egresssocket.ModelsFile(dir, "ada"), []byte(tt.models), 0o600))
+			}
+			_, _, err := s.PutObject(v1alpha1.KindWorkspaceClass, "standard", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"WorkspaceClass",`+
+				`"metadata":{"name":"standard"},"spec":{"provider":"`+tt.provider+`","resources":{"cpu":"1","memory":"1Gi","disk":"1Gi"}}}`), Precondition{})
+			require.NoError(t, err)
+			_, _, err = s.PutObject(v1alpha1.KindBot, "ada", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"ada"},`+
+				`"spec":{"persona":{"role":"Helper"},"agent":{`+tt.agent+`},`+
+				`"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`), Precondition{})
+			require.NoError(t, err)
+			s.SetLoginless(&WorkspaceProvider{Name: "host-sandbox", EgressGateway: dir, Loginless: true})
+			_, err = s.GiveMessage("ada", "m", "hello", nil, nil)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, reasonOf(t, s, "ada", "m"))
+		})
+	}
+}

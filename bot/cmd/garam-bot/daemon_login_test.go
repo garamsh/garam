@@ -28,15 +28,16 @@ func TestDaemonOptions_TheVersionReachesDiscovery(t *testing.T) {
 	assert.Equal(t, "1.2.3", svc.Versions().Daemon.Version)
 }
 
-// TestDaemonOptions_KeepsNoClaudeLoginOfItsOwn holds that a place that names a Claude folder runs no
-// Claude login of the daemon's: the person signs in with Claude Code's own login, and the daemon reads
-// and writes nothing in the folder (bot ADR 0077).
-func TestDaemonOptions_KeepsNoClaudeLoginOfItsOwn(t *testing.T) {
+// TestDaemonOptions_AFolderOfBeforeGivesNoLogin holds that a place that names the whole folders an
+// earlier daemon gave its Bots, and no login folders, keeps no account in them and makes nothing in the
+// person's (bot ADR 0109).
+func TestDaemonOptions_AFolderOfBeforeGivesNoLogin(t *testing.T) {
 	cfg := daemonConfig{
-		userLoginDir:  filepath.Join(t.TempDir(), "pc-claude"),
-		containerHost: "unix:///run/user/1000/podman/podman.sock",
-		helperImage:   "helper@sha256:0",
-		loginUIDs:     []int{1000},
+		userLoginDir:      filepath.Join(t.TempDir(), "pc-claude"),
+		claudeAccountsDir: filepath.Join(t.TempDir(), "claude-accounts"),
+		containerHost:     "unix:///run/user/1000/podman/podman.sock",
+		helperImage:       "helper@sha256:0",
+		loginUIDs:         []int{1000},
 	}
 	cfg.sandbox.off = true
 	cfg.options.Kind = v1alpha1.PlacePC
@@ -46,7 +47,7 @@ func TestDaemonOptions_KeepsNoClaudeLoginOfItsOwn(t *testing.T) {
 	t.Cleanup(func() { version = was })
 	opts, err := daemonOptions(cfg)
 	require.NoError(t, err)
-	assert.Nil(t, opts.ClaudeSigner, "a place that names no folder of further Claude accounts runs no Claude sign-in")
+	assert.Nil(t, opts.Accounts)
 	assert.Equal(t, []int{1000}, opts.LoginOwners)
 	assert.Equal(t, "1.2.3", opts.Version, "the packaged daemon reports the package version (garam-bot#1449)")
 	assert.NoDirExists(t, cfg.userLoginDir, "the daemon makes nothing in the PC's folder")
@@ -59,6 +60,5 @@ func TestDaemonOptions_KeepsNoLoginWithoutAFolder(t *testing.T) {
 	cfg.options.Kind = v1alpha1.PlacePC
 	opts, err := daemonOptions(cfg)
 	require.NoError(t, err)
-	assert.Nil(t, opts.ClaudeSigner)
 	assert.Nil(t, opts.Accounts)
 }

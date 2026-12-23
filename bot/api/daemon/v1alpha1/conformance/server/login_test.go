@@ -425,7 +425,7 @@ func objectsReportTheAuthKind(t *testing.T, _ string) {
 	assert.Equal(t, v1alpha1.AuthKindSubscription, putBot(t, name, "").AuthKind,
 		"a Bot of a harness the place keeps a login for uses the login (OBJ-9)")
 	other := unique("mira")
-	got := api(t, http.MethodPut, "/objects/Bot/"+other, botHarness(other, "", "Game Lead", "codex"))
+	got := api(t, http.MethodPut, "/objects/Bot/"+other, botHarness(other, "", "Game Lead", "opencode"))
 	require.Equal(t, http.StatusCreated, got.status, got.raw)
 	var entry v1alpha1.Entry
 	got.unmarshal(t, &entry)
@@ -452,19 +452,19 @@ func objectsReportADeclaredSubscription(t *testing.T, harness string) {
 	}
 	// Control: a Bot of a harness the place keeps no login for, declaring nothing, is the gateway's.
 	assert.Equal(t, v1alpha1.AuthKindAPIKey, putOther(t).AuthKind, "OBJ-9 as before")
-	assert.Equal(t, v1alpha1.AuthKindSubscription, put("codex", "subscription").AuthKind,
+	assert.Equal(t, v1alpha1.AuthKindSubscription, put("opencode", "subscription").AuthKind,
 		"a declared subscription holds where the place keeps no login for the harness (OBJ-9)")
-	assert.Equal(t, v1alpha1.AuthKindAPIKey, put("codex", "apiKey").AuthKind,
+	assert.Equal(t, v1alpha1.AuthKindAPIKey, put("opencode", "apiKey").AuthKind,
 		"a declared apiKey where the place keeps no login for the harness is the gateway's (OBJ-9)")
 	assert.Equal(t, v1alpha1.AuthKindSubscription, put(harness, "apiKey").AuthKind,
 		"a declared apiKey lowers nothing where the place keeps the harness's login (OBJ-9)")
 }
 
-// putOther is a Bot of the harness `codex`, which the place keeps no login for, declaring no auth.
+// putOther is a Bot of the harness `opencode`, which the place keeps no login for, declaring no auth.
 func putOther(t *testing.T) v1alpha1.Entry {
 	t.Helper()
 	name := unique("mira")
-	got := api(t, http.MethodPut, "/objects/Bot/"+name, botHarness(name, "", "Game Lead", "codex"))
+	got := api(t, http.MethodPut, "/objects/Bot/"+name, botHarness(name, "", "Game Lead", "opencode"))
 	require.Equal(t, http.StatusCreated, got.status, got.raw)
 	var entry v1alpha1.Entry
 	got.unmarshal(t, &entry)

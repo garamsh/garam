@@ -15,7 +15,6 @@ import (
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -211,9 +210,8 @@ func TestAccessServer_ABotWhoseHarnessTakesNoModelKeyWaitsForNoList(t *testing.T
 }
 
 func TestEngineAccount_ALoginFoldersRefusedAccountWaitsForASignIn(t *testing.T) {
-	s, _, _, _, _ := accountPlace(t)
-	s.opts.Accounts = accounts.Open(nil).WithLogins(t.TempDir(), t.TempDir())
-	s.opts.ClaudeSigner = &claudeSignerStub{}
+	s, store, _, _, second := accountPlace(t)
+	require.NoError(t, store.Remove(hostworkspace.ClaudeHarness, second))
 	require.NoError(t, s.opts.Accounts.Expire(hostworkspace.ClaudeHarness, "default"))
 	_, err := s.EngineAccount("mira")
 	require.ErrorIs(t, err, ErrAuthExhausted)

@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -84,7 +83,7 @@ func TestHostImages_NameEveryHarnessTheHostSandboxRuns(t *testing.T) {
 	assert.Equal(t, map[string]string{"claude-code": "", "codex": "", "opencode": "", "antigravity": ""}, hostImages())
 }
 
-func TestHostEngines_BindThePersonsOwnLoginFolderOfEachEngine(t *testing.T) {
+func TestHostEngines_NameThePersonsOwnFolderOfEachEngine(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_DATA_HOME", "")
@@ -95,13 +94,13 @@ func TestHostEngines_BindThePersonsOwnLoginFolderOfEachEngine(t *testing.T) {
 	for h, e := range engines {
 		assert.Equal(t, []string{defaultSandboxACPEntrypoint, h}, e.Entrypoint)
 	}
-	assert.Equal(t, filepath.Join(home, ".codex"), engines["codex"].LoginDir, "the folder the engine renews its login in, as when the person runs it (ADR 0099)")
+	assert.Equal(t, filepath.Join(home, ".codex"), engines["codex"].LoginDir, "what the records of earlier runs are copied from")
 	assert.Empty(t, engines["opencode"].LoginDir, "no folder, no login")
 	assert.Empty(t, engines["antigravity"].LoginDir, "its login is in the OS keyring")
 
 	cfg.userLoginDir = ""
 	for _, e := range hostEngines(cfg) {
-		assert.Empty(t, e.LoginDir, "a place that runs on no login of the person's binds none")
+		assert.Empty(t, e.LoginDir, "a place that names no folder of the person's has none")
 	}
 }
 
@@ -156,17 +155,14 @@ func TestLinkHostSandbox_SaysThatDeveloperModeRunsWorkspacesWithNoSandbox(t *tes
 	}
 }
 
-func TestLoginless_SaysAPCNamesNoClaudeLoginWhereNeitherFolderIsGiven(t *testing.T) {
-	cfg := daemonConfig{}
+func TestLoginless_SaysAPCHasNoLoginFolders(t *testing.T) {
+	cfg := daemonConfig{userLoginDir: "/home/sam/.claude", claudeAccountsDir: "/home/sam/.config/garam/claude"}
 	cfg.options.Kind = v1alpha1.PlacePC
-	assert.Contains(t, loginless(cfg), "--user-login-dir")
+	assert.NotEmpty(t, loginless(cfg), "a folder an earlier daemon gave its Bots is no login")
 
-	cfg.userLoginDir = "/home/sam/.claude"
-	assert.Empty(t, loginless(cfg), "control: the person's own login is named")
-	cfg.userLoginDir, cfg.claudeAccountsDir = "", "/home/sam/.config/garam/claude"
-	assert.Empty(t, loginless(cfg), "control: the further accounts' folder is named")
-	cfg.claudeAccountsDir = ""
-	cfg.options.Kind = "cluster"
+	cfg.loginsDir = "/home/sam/.local/state/garam-bot/logins"
+	assert.Empty(t, loginless(cfg))
+	cfg.loginsDir, cfg.options.Kind = "", "cluster"
 	assert.Empty(t, loginless(cfg), "control: a place that is no PC runs on no login of the person's")
 }
 
@@ -192,7 +188,6 @@ func TestPersonsOwn_RunsOnThePersonsClaudeLoginAndCommandAndNamesThemTheOwner(t 
 	require.NoError(t, os.MkdirAll(login, 0o700))
 	cfg := personsOwn(aPersonsOwnService(), os.Getuid())
 	assert.Equal(t, login, cfg.userLoginDir, "the folder Claude Code keeps the person's login in (ADR 0099 decision 1)")
-	assert.Empty(t, loginless(cfg))
 	assert.Equal(t, []int{os.Getuid()}, cfg.loginUIDs, "the one account the socket admits is the place owner's (ADR 0100)")
 	assert.Equal(t, filepath.Join(home, ".local", "bin", "claude"), cfg.sandbox.claudeCommand)
 }
@@ -243,7 +238,6 @@ func TestPersonsOwn_TakesTheLoginOnlyWhereTheHomesClaudeIsAFolder(t *testing.T) 
 	require.NoError(t, os.WriteFile(login, []byte("not a folder"), 0o600))
 	cfg := personsOwn(service, os.Getuid())
 	assert.Empty(t, cfg.userLoginDir, "a regular file is no login folder")
-	assert.NotEmpty(t, loginless(cfg), "and the daemon says so")
 	assert.Equal(t, []int{os.Getuid()}, cfg.loginUIDs, "the owner is named all the same, as the folder may be made later")
 	assert.Equal(t, filepath.Join(home, ".local", "bin", "claude"), cfg.sandbox.claudeCommand)
 
@@ -260,7 +254,6 @@ func TestPersonsOwn_TakesTheLoginOnlyWhereTheHomesClaudeIsAFolder(t *testing.T) 
 	require.NoError(t, os.Symlink(elsewhere, login))
 	cfg = personsOwn(service, os.Getuid())
 	assert.Equal(t, login, cfg.userLoginDir, "control: a link to a folder is the login folder, named by the link as the person keeps it")
-	assert.Empty(t, loginless(cfg))
 }
 
 func TestPersonsOwn_NamesTheDaemonsOwnUIDEvenWhereItIsRoot(t *testing.T) {
@@ -276,26 +269,19 @@ func TestPersonsOwn_NamesTheDaemonsOwnUIDEvenWhereItIsRoot(t *testing.T) {
 	assert.Equal(t, []int{1234}, cfg.loginUIDs, "control: another account's own is named as it is")
 }
 
-// A fresh install: the person has signed in to nothing, so there is no ~/.claude, and the desktop's
-// sign-in still has a place to sign in to.
-func TestPersonsOwn_SignsInOnAPCThatHasNoClaudeFolderYet(t *testing.T) {
+// A fresh install: the person has signed in to nothing, so there is no ~/.claude.
+func TestPersonsOwn_NamesTheFolderOfAPCThatHasNoneYet(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	own := aPersonsOwnService()
 	own.options.StateDir = filepath.Join(home, ".local", "state", "garam-bot")
 
 	cfg := personsOwn(own, os.Getuid())
-	info, err := os.Stat(filepath.Join(home, ".claude"))
-	require.NoError(t, err, "the folder is made")
+	assert.Equal(t, filepath.Join(home, ".claude"), cfg.userLoginDir)
+	info, err := os.Stat(cfg.userLoginDir)
+	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
-	assert.Empty(t, loginless(cfg))
-	opts, err := daemonOptions(cfg)
-	require.NoError(t, err)
-	assert.NotNil(t, opts.ClaudeSigner, "the place runs Claude Code's sign-in")
-	require.NotNil(t, opts.Accounts)
-	dir, err := opts.Accounts.Folder(hostworkspace.ClaudeHarness, "")
-	require.NoError(t, err)
-	assert.Equal(t, filepath.Join(home, ".claude"), dir)
+	assert.Equal(t, filepath.Join(own.options.StateDir, claudeAccounts), cfg.claudeAccountsDir)
 }
 
 func TestPersonsOwn_GivesNoLoginWhereAFileHasTheFoldersName(t *testing.T) {
@@ -306,5 +292,4 @@ func TestPersonsOwn_GivesNoLoginWhereAFileHasTheFoldersName(t *testing.T) {
 	cfg := personsOwn(aPersonsOwnService(), os.Getuid())
 	assert.Empty(t, cfg.userLoginDir)
 	assert.Empty(t, cfg.claudeAccountsDir)
-	assert.NotEmpty(t, loginless(cfg), "and the daemon says so")
 }

@@ -61,30 +61,23 @@ type Config struct {
 	// destination is held to the rules above as without it. Its tools trust the CA the gateway makes
 	// for the Bot (egresssocket.CAFile) beside the host's roots. Empty, no workspace reaches a gateway.
 	EgressGateway string
-	// LoginDir is the PC's own Claude Code configuration folder, the default account (bot ADR 0077).
-	// A claude-code workspace sees its account's folder read-write at .claude below its HOME, with
-	// the configuration in it read-only (bot ADR 0099). The daemon writes nothing to it and reads
-	// nothing in it.
-	LoginDir string
-	// ClaudeAccounts is a folder of the host holding one Claude Code configuration folder for each
-	// further Claude account, each named by a random id with no dot. It does not need LoginDir: a
-	// place may keep further accounts only. A claude-code workspace sees the folder its LabelAccount
-	// label names in LoginDir's place; a switch changes
-	// the label the next start reads.
-	ClaudeAccounts string
+	// LoginDir is the person's own Claude Code configuration folder, and ClaudeAccounts the folder of the
+	// whole Claude Code folders an earlier daemon kept for each further account. Neither is shown to a
+	// workspace: New refuses a Logins that holds or lies in one of them, and a workspace is refused a
+	// path of ClaudeAccounts.
+	LoginDir, ClaudeAccounts string
 	// Logins, where set, is the folder of the engine accounts' login folders, one for each account at
 	// <harness>/<account>, and turns the place to them (bot ADR 0109): a workspace sees its engine
 	// folder and HOME, its own alone, and the login folder of the account its LabelAccount label
-	// names. A workspace whose label names none has no login, and LoginDir and ClaudeAccounts are
-	// not bound. New refuses it with ErrFollowsLinks on a host that cannot keep the logins safe from
-	// a workspace's links. Empty, a workspace's engine folder is the person's own.
+	// names. A workspace whose label names none has no login. New refuses it with ErrFollowsLinks on a host that cannot keep the logins safe from
+	// a workspace's links. Empty, no workspace has a login.
 	Logins string
 	// LoginStops, where set, is told of each Bot whose running workspace is about to be stopped because
 	// its account was signed in to anew, lost its login or gave way to another.
 	LoginStops func(bot string)
 	// Engines are the other harnesses' adapters, by the harness a spec's HarnessLabel names, each
-	// with the person's login folder for that engine where there is one (bot ADR 0099). A spec with no label is
-	// claude-code's, which Entrypoint and LoginDir serve.
+	// with the person's own folder for that engine where there is one. A spec with no label is
+	// claude-code's, which Entrypoint serves.
 	Engines map[string]Engine
 	// Unsandboxed is developer mode: no namespace but the mounts, no Landlock and no proxy.
 	Unsandboxed bool

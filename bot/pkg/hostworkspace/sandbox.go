@@ -90,7 +90,7 @@ func (p *Provider) gatewayBot(spec v1alpha1.Spec) string {
 // reaches the engine's own hosts whatever its rules say.
 func (p *Provider) reachesLogin(spec v1alpha1.Spec) bool {
 	profile := profileOf(spec)
-	dir, err := p.loginFolder(spec)
+	dir, err := p.namedLogin(spec)
 
 	return err == nil && dir != "" && profile.Login != "" && len(profile.Hosts) > 0
 }
@@ -160,7 +160,8 @@ func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
 		return fmt.Errorf("hostworkspace: the claude command %s is not an executable file", file)
 	}
 	s.binds = append(s.binds, "--ro-bind", file, file)
-	s.env = slices.Insert(s.env, len(s.env)-1, map[string]string{claudeCommandVariable: file})
+	// Before the spec's own, which a login's may follow.
+	s.env = slices.Insert(s.env, 1, map[string]string{claudeCommandVariable: file})
 
 	return nil
 }
@@ -207,14 +208,9 @@ func (p *Provider) onCommandPath(name string) string {
 	return ""
 }
 
-// loginMounts binds the engine's login folder read-write at its path below the workspace's HOME,
-// with its configuration read-only over it (bot ADR 0099), and the configuration of the work folder,
-// the Bot's repository, read-only. The engine finds its login where it looks for it when the
-// person runs it, so no variable points it elsewhere, and the HOME's other files, such as Claude
-// Code's global configuration beside the folder, are the Bot's own. The login is the engine's: the
-// provider reads no file in it.
+// loginMounts binds the configuration of the work folder, the Bot's repository, read-only, and where the
+// place has login folders the workspace's own engine folder with the login its label names (ownMounts).
 func (p *Provider) loginMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error {
-	profile := profileOf(spec)
 	repo := filepath.Join(l.data, workFolder)
 	if info, err := os.Lstat(repo); err == nil && info.IsDir() {
 		binds, _, err := configMounts(repo, filepath.Join(v1alpha1.DataPath, workFolder), WorkConfig, "", false)
@@ -223,41 +219,11 @@ func (p *Provider) loginMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) err
 		}
 		s.binds = append(s.binds, binds...)
 	}
-	if p.cfg.Logins != "" {
-		return p.ownMounts(s, spec, l)
-	}
-	dir, err := p.loginFolder(spec)
-	if err != nil || dir == "" || profile.Login == "" {
-		return err
-	}
-	target := filepath.Join(homePath, profile.Login)
-	binds, placeholders, err := configMounts(dir, target, profile.Config, l.empty, !p.cfg.Unsandboxed)
-	if err != nil {
-		return err
-	}
-	s.binds = append(s.binds, "--bind", dir, target)
-	s.binds = append(s.binds, binds...)
-	s.placeholders = placeholders
-	s.loginHosts = profile.Hosts
-
-	return nil
-}
-
-// loginFolder is the host folder of the spec's engine login, empty where the place keeps none for
-// its engine: for claude-code the account folder its LabelAccount label names (bot ADR 0077), and
-// for another engine its Engine.LoginDir.
-func (p *Provider) loginFolder(spec v1alpha1.Spec) (string, error) {
-	if p.cfg.Logins != "" {
-		return p.namedLogin(spec)
-	}
-	if e := p.engine(spec); e != nil {
-		return e.LoginDir, nil
-	}
-	if !p.claudeFolders() {
-		return "", nil
+	if p.cfg.Logins == "" {
+		return nil
 	}
 
-	return p.claudeAccountFolder(spec.Labels[LabelAccount])
+	return p.ownMounts(s, spec, l)
 }
 
 // unsandboxedMounts lays developer mode's files out: the host's as they are, devices and all, with
@@ -305,8 +271,8 @@ type Engine struct {
 	// Entrypoint is the command each workspace of the harness starts.
 	Entrypoint []string
 	// LoginDir is the host folder of the person's own login for the engine, the one its Profile
-	// names below their home, bound read-write into each workspace of the harness (bot ADR 0099).
-	// Empty, a workspace has no login of the person's.
+	// names below their home. Where Config.Logins is set, an engine with no account folders runs on it
+	// (bot ADR 0109 decision 9); no other engine's is shown to a workspace.
 	LoginDir string
 	// Command is the engine's own program and the arguments it always takes, for a sign-in
 	// (Provider.RunEngine). Empty, the program of the harness's name on the workspace's PATH.

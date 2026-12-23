@@ -1,6 +1,6 @@
 # ADR 0109: An engine account has one login folder on the PC, and each bot an engine folder of its own
 
-> Status: accepted; the host sandbox's side is built (`pkg/hostworkspace`), and so is the daemon's move of a place to it (`internal/daemon`), its sign-ins, its watch over whose login a folder holds, and the wait of a task that lost its login; no daemon turns any of it on yet
+> Status: accepted; the host sandbox's side is built (`pkg/hostworkspace`), and so is the daemon's move of a place to it (`internal/daemon`), its sign-ins, its watch over whose login a folder holds, and the wait of a task that lost its login; the earlier way, a whole engine folder of the person's in a sandbox and Claude Code's sign-in on the host, is removed; no daemon turns the new one on yet, so no Bot of a PC runs on the person's login
 > Date: 2026-12-23
 
 Follows [garam ADR-0394](../../../../docs/architecture/adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md) decision 8. It changes [ADR 0099](./0099-a-desktop-bots-engine-runs-unmodified-on-the-pcs-own-login-with-the-whole-process-in-an-os-sandbox.md) decisions 1 and 3 in what the login folder is, and [ADR 0077](./0077-a-claude-account-is-a-claude-code-configuration-folder-the-person-signs-in-to-and-the-daemon-never-reads-or-copies-a-token.md) in what an account's folder holds and in its default account.

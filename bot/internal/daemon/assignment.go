@@ -129,13 +129,6 @@ func (s *service) ReportTask(instance, name, id string, body hosting.Task) error
 			}
 		}
 	}
-	if body.Outcome == v1alpha1.OutcomeDone {
-		if o, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok {
-			if bot, ok := o.value.(*declaration.Bot); ok {
-				s.accountSucceededLocked(bot, name, id)
-			}
-		}
-	}
 	if body.Outcome != "" {
 		delete(s.ranOn, name)
 	}

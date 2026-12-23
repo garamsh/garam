@@ -352,6 +352,10 @@ func (a *rpcAnswer) result() []byte {
 	return a.line
 }
 
+// signInTimeout bounds how long a sign-in run may take to print its address. A person has the
+// session's own ten minutes (v1alpha1.CodeWait, LOGIN-8) to finish the login.
+const signInTimeout = 60 * time.Second
+
 // SignIn starts the engine's own sign-in: Claude Code's, which takes the code its page shows, since no
 // browser reaches the sandbox, or Codex's device sign-in, which ends by itself.
 func (e *Engines) SignIn(ctx context.Context, harness, account string, hooks daemon.LoginSignInHooks) (daemon.LoginSignIn, error) {

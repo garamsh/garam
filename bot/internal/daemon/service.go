@@ -18,7 +18,6 @@ import (
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
-	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // tickInterval is how often Run re-reads the directories and ages what ages: it bounds how long a
@@ -371,15 +370,8 @@ func (s *service) start() error {
 		State: v1alpha1.HostStopped, Since: s.opts.Now().UTC().Truncate(time.Second),
 		Message: "the host child has not started",
 	}
-	// The place keeps Claude's sign-in sessions alone, where it runs Claude Code's own login; the
-	// daemon reads no login, so its state stays unknown, and no session runs at a start (LOGIN-9).
+	// SetLoginFolders adds those of the engines with login folders. No session runs at a start (LOGIN-9).
 	s.logins = map[string]*login{}
-	if s.opts.ClaudeSigner != nil {
-		s.logins[hostworkspace.ClaudeHarness] = &login{Login: v1alpha1.Login{
-			Harness: hostworkspace.ClaudeHarness, State: v1alpha1.LoginUnknown,
-			Message: claudeLoginMessage,
-		}}
-	}
 	kept, err := s.load()
 	if err != nil {
 		return err

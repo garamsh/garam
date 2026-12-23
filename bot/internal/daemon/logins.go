@@ -70,9 +70,12 @@ func active(session *v1alpha1.LoginSession) bool {
 	return false
 }
 
-// ErrClaudeSignIn is the answer to a sign-in session of Claude at a place that runs none: it has no
-// ClaudeSigner, so it keeps no Claude account folder to sign in to (bot ADR 0077).
-var ErrClaudeSignIn = fmt.Errorf("%w: this place keeps no Claude account folder to sign in to, so it runs no Claude sign-in", ErrInvalidRequest)
+// workspaceLoginMessage is what the login of an engine says of itself at a place that keeps none and
+// signs Bots in.
+const workspaceLoginMessage = "the place keeps no login of this engine; a Bot signs in inside its own workspace"
+
+// ErrClaudeSignIn is the answer to a sign-in session of Claude at a place that keeps no login folders.
+var ErrClaudeSignIn = fmt.Errorf("%w: this place keeps no login folder of Claude, so it runs no Claude sign-in", ErrInvalidRequest)
 
 // loginLocked is the login of a harness, or ErrNotFound (LOGIN-1). s.mu is held.
 func (s *service) loginLocked(harness string) (*login, error) {
@@ -90,14 +93,13 @@ func (s *service) loginLocked(harness string) (*login, error) {
 func (s *service) sessionLoginLocked(harness string, bots bool) (*login, error) {
 	l, err := s.loginLocked(harness)
 	if err != nil && bots && s.signer != nil && harness == hostworkspace.ClaudeHarness && errors.Is(err, ErrNotFound) {
-		return &login{Login: v1alpha1.Login{Harness: harness, State: v1alpha1.LoginUnknown, Message: claudeLoginMessage}}, nil
+		return &login{Login: v1alpha1.Login{Harness: harness, State: v1alpha1.LoginUnknown, Message: workspaceLoginMessage}}, nil
 	}
 	return l, err
 }
 
 // Logins lists the place's logins, sorted by harness (LOGIN-1).
 func (s *service) Logins() []v1alpha1.Login {
-	s.refreshClaudeLogin()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ageLoginsLocked()
@@ -110,9 +112,6 @@ func (s *service) Logins() []v1alpha1.Login {
 
 // Login is one login (LOGIN-1).
 func (s *service) Login(harness string) (v1alpha1.Login, error) {
-	if harness == hostworkspace.ClaudeHarness {
-		s.refreshClaudeLogin()
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	l, err := s.sessionLoginLocked(harness, true)
@@ -272,7 +271,7 @@ func (s *service) startLogin(ctx context.Context, harness, account, bot string, 
 	}
 	signIn := prepared
 	if bot == "" {
-		signIn, err = s.claudeSignInLocked(harness, account)
+		signIn, err = s.folderSignInLocked(harness, account)
 	}
 	if err != nil {
 		s.mu.Unlock()

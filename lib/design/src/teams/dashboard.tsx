@@ -45,7 +45,7 @@ export function TeamDashboard({
           <li
             key={team.id}
             onContextMenu={openMore}
-            className="relative flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-5 [--status-surface:var(--card)]"
+            className="relative flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-5 max-md:p-4 [--status-surface:var(--card)]"
           >
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2">

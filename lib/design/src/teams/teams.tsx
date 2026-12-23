@@ -148,7 +148,7 @@ export function TeamsScreen({
           view !== one
             ? undefined
             : ofTeams
-              ? "flex shrink-0 grow flex-col gap-6"
+              ? "flex shrink-0 grow flex-col gap-6 max-md:[&>header]:-mb-2"
               : "flex min-h-0 flex-col"
         }
       >

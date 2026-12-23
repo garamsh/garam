@@ -36,7 +36,7 @@ test.each<[string, BotAI | undefined, string]>([
   [
     "a model of the catalog by its name",
     { engine: "claude-code", model: "claude-opus-5-5", declared: true },
-    "Anthropic · Opus 5.5",
+    "Anthropic · Claude Opus 5.5",
   ],
   [
     "the engine's own where none is set",
@@ -66,7 +66,7 @@ test.each<[string, BotAI | undefined, string]>([
   [
     "no company where garam answered none, though the catalog has one",
     { engine: "claude-code", model: "claude-opus-5-5" },
-    "Claude Code (company not known) · Opus 5.5",
+    "Claude Code (company not known) · Claude Opus 5.5",
   ],
   ["not known where nothing says it", undefined, "Not known"],
   ["not known where the engine is empty", { engine: "" }, "Not known"],
@@ -153,7 +153,9 @@ test("a bot's profile says its AI, that this PC says so, and when the organizati
   korean([told()]);
 
   // Once in the list and once in the profile.
-  expect(await screen.findAllByText("Anthropic · Opus 5.5")).toHaveLength(2);
+  expect(
+    await screen.findAllByText("Anthropic · Claude Opus 5.5"),
+  ).toHaveLength(2);
   const source = await screen.findByText(/^PC가 알려 준 값 · .*에 알림$/);
   expect(source.textContent).toContain("2026");
 });
@@ -168,7 +170,9 @@ test("a bot of no organization does not say that the PC reports its AI", async (
   const registrations = vi.fn(async (): Promise<Registration[]> => []);
   korean([], registrations);
 
-  expect(await screen.findAllByText("Anthropic · Opus 5.5")).toHaveLength(2);
+  expect(
+    await screen.findAllByText("Anthropic · Claude Opus 5.5"),
+  ).toHaveLength(2);
   await waitFor(() => expect(registrations).toHaveBeenCalled());
   expect(screen.queryByText(/PC가 알려 준 값/)).toBeNull();
 });
@@ -228,7 +232,7 @@ test("an organization's People says which AI runs each bot, as garam answers it"
   );
 
   fireEvent.click(await screen.findByRole("button", { name: /Painter/ }));
-  await said("Anthropic · Opus 5.5");
+  await said("Anthropic · Claude Opus 5.5");
   fireEvent.click(await screen.findByRole("button", { name: /Cleo/ }));
   await said("Claude Code (company not known) · Claude Code’s own");
 });

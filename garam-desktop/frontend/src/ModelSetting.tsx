@@ -1,7 +1,11 @@
+import { ModelPicker } from "@garam/design/components/model-picker";
+import { modelLabel } from "@garam/design/lib/models";
 import { useEffect, useId, useState } from "react";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { AskDialog } from "./AskDialog";
+import { botModels, useModelWords } from "./botModels";
+import type { Secret } from "./hub";
 import { useT } from "./i18n";
 import { message } from "./message";
 import type { Bot, BotSettings, Core, Engine } from "./place";
@@ -10,7 +14,7 @@ import type { Bot, BotSettings, Core, Engine } from "./place";
 const OWN = "cluster";
 
 // The model a bot runs, and the choice of another among those its
-// engine offers. An engine that offers none is left out, so is a bot
+// engine and model key let it use. An engine that offers none is left out, so is a bot
 // the app may not write when it names no model. A change restarts the
 // bot, so it is asked about first.
 export function ModelSetting({
@@ -29,6 +33,8 @@ export function ModelSetting({
   const { name } = bot;
   const [declared, setDeclared] = useState<BotSettings>();
   const [catalog, setCatalog] = useState<Engine[]>([]);
+  const [secrets, setSecrets] = useState<Secret[]>([]);
+  const words = useModelWords();
   const [unread, setUnread] = useState<string>();
   // The model chosen and not yet confirmed or saved; "" is the
   // engine's own, so unset is undefined.
@@ -43,6 +49,9 @@ export function ModelSetting({
       setUnread(message(error));
     });
     core.engines().then(setCatalog, () => setCatalog([]));
+    // Unread, the engine's models are offered: the gateway still holds
+    // the key to its own.
+    core.secrets().then(setSecrets, () => setSecrets([]));
   }, [core, name]);
 
   const save = async (model: string) => {
@@ -72,20 +81,15 @@ export function ModelSetting({
     (each) => each.id === declared?.settings.definition.harness,
   );
   const current = declared?.settings.definition.model ?? "";
-  const models = engine?.models ?? [];
+  const models = botModels(engine, secrets, name);
   const writable =
     declared?.owner === OWN && declared.origin !== Origin.OriginFile;
+  const own = t("model.engineOwn", {
+    engine: engine?.name ?? t("model.theEngine"),
+  });
   const nameOf = (model: string) =>
-    model === ""
-      ? t("model.engineOwn", { engine: engine?.name ?? t("model.theEngine") })
-      : (models.find((each) => each.id === model)?.name ?? model);
-  // A model the bot names that the catalog lacks still shows.
-  const offered = models.some((each) => each.id === current)
-    ? models
-    : current
-      ? [{ id: current, name: current }, ...models]
-      : models;
-  const hasChoice = writable && models.length > 0;
+    model === "" ? own : modelLabel(model).name;
+  const hasChoice = writable && models.ids.length > 0;
   return (
     <>
       {declared && (hasChoice || current !== "") && (
@@ -100,23 +104,21 @@ export function ModelSetting({
                   {t("model.restarts")}
                 </span>
               </div>
-              <select
+              <ModelPicker
                 id={id}
                 aria-describedby={hint}
+                className="w-64"
+                models={models.ids}
                 value={current}
-                onChange={(event) => {
+                was={current}
+                unset={models.named ? undefined : own}
+                words={words}
+                onChange={(model) => {
+                  if (model === current) return;
                   setFailure(undefined);
-                  setPicked(event.target.value);
+                  setPicked(model);
                 }}
-                className="h-8 rounded-md border bg-background px-2 text-sm"
-              >
-                <option value="">{nameOf("")}</option>
-                {offered.map((each) => (
-                  <option key={each.id} value={each.id}>
-                    {each.name}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           ) : (
             <dl className="flex flex-1 justify-between gap-3">

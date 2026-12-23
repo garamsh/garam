@@ -8,12 +8,21 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
+import { SecretKind, SecretProvider } from "./hub";
 import { ModelSetting } from "./ModelSetting";
 import { type Bot, type BotSettings, type Core, Fault } from "./place";
 import { stubCore } from "./stubCore";
 import { botSettings } from "./stubSettings";
 
 afterEach(cleanup);
+
+// jsdom lays nothing out; the model list asks for both.
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+Element.prototype.scrollIntoView = () => {};
 
 const withModel = (model: string, over: Partial<BotSettings> = {}) => {
   const first = botSettings("claude-code", over);
@@ -79,13 +88,19 @@ const open = async (core: Core) => {
   });
 };
 
-const select = () =>
-  screen.getByRole<HTMLSelectElement>("combobox", { name: "Model" });
+const picker = () => screen.getByRole("combobox", { name: "Model" });
 
-const pick = (model: string) =>
+const unfold = () =>
   act(async () => {
-    fireEvent.change(select(), { target: { value: model } });
+    fireEvent.click(picker());
   });
+
+const pick = async (name: string) => {
+  await unfold();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("option", { name: new RegExp(name) }));
+  });
+};
 
 const press = (name: string) =>
   act(async () => {
@@ -98,8 +113,32 @@ const options = () =>
 test("lists the engine's own and each model the engine offers", async () => {
   await open(fake(botSettings()).core);
 
-  expect(select().value).toBe("");
-  expect(options()).toEqual(["Claude Code’s own", "Opus 5.5", "Sonnet 5.5"]);
+  expect(picker().textContent).toContain("Claude Code’s own");
+  await unfold();
+  expect(options()).toEqual([
+    "Claude Code’s own",
+    "Claude Opus 5.5",
+    "Claude Sonnet 5.5",
+  ]);
+});
+
+test("offers only what the bot's model key allows, with no model of the engine's own", async () => {
+  const secrets: Core["secrets"] = async () => [
+    {
+      id: "claude",
+      name: "Claude key",
+      kind: SecretKind.KindModel,
+      provider: SecretProvider.ProviderAnthropic,
+      allowedModels: ["claude-opus-5-5"],
+      limits: { requestsPerMinute: 0, tokensPerDay: 0 },
+      sites: [],
+      uses: [{ bot: "reviewer", usage: [] }],
+    },
+  ];
+  await open(fake(botSettings(), { secrets }).core);
+
+  await unfold();
+  expect(options()).toEqual(["Claude Opus 5.5"]);
 });
 
 test("shows nothing for an engine that offers no model and a bot that names none", async () => {
@@ -117,23 +156,20 @@ test("shows only the model of an engine that offers none, where the bot names on
   expect(screen.getByRole("definition").textContent).toBe("gpt-9");
 });
 
-test("keeps a model the catalog lacks in the list, as the bot's own", async () => {
+test("says that a model the catalog lacks can no longer be used", async () => {
   await open(fake(withModel("claude-old-4")).core);
 
-  expect(select().value).toBe("claude-old-4");
-  expect(options()).toEqual([
-    "Claude Code’s own",
-    "claude-old-4",
-    "Opus 5.5",
-    "Sonnet 5.5",
-  ]);
+  expect(picker().textContent).toContain("claude-old-4");
+  expect(screen.getByRole("status").textContent).toBe(
+    "claude-old-4 can no longer be used.",
+  );
 });
 
 test("asks first, and changes the model through the core", async () => {
   const { core, setModel } = fake(botSettings());
   await open(core);
 
-  await pick("claude-opus-5-5");
+  await pick("Claude Opus 5.5");
 
   expect(setModel).not.toHaveBeenCalled();
   expect(screen.getByRole("alertdialog").textContent).toContain(
@@ -143,14 +179,14 @@ test("asks first, and changes the model through the core", async () => {
 
   expect(setModel).toHaveBeenCalledWith("reviewer", "claude-opus-5-5");
   expect(changed).toHaveBeenCalled();
-  expect(select().value).toBe("claude-opus-5-5");
+  expect(picker().textContent).toContain("Claude Opus 5.5");
 });
 
 test("takes the engine's own again by an empty model", async () => {
   const { core, setModel } = fake(withModel("claude-opus-5-5"));
   await open(core);
 
-  await pick("");
+  await pick("Claude Code’s own");
   await press("Change model");
 
   expect(setModel).toHaveBeenCalledWith("reviewer", "");
@@ -160,12 +196,12 @@ test("changes nothing where the person cancels", async () => {
   const { core, setModel } = fake(botSettings());
   await open(core);
 
-  await pick("claude-opus-5-5");
+  await pick("Claude Opus 5.5");
   await press("Cancel");
 
   expect(setModel).not.toHaveBeenCalled();
   expect(screen.queryByRole("alertdialog")).toBeNull();
-  expect(select().value).toBe("");
+  expect(picker().textContent).toContain("Claude Code’s own");
 });
 
 test("keeps the dialog and says why where the core refuses", async () => {
@@ -177,7 +213,7 @@ test("keeps the dialog and says why where the core refuses", async () => {
     }).core,
   );
 
-  await pick("claude-opus-5-5");
+  await pick("Claude Opus 5.5");
   await press("Change model");
 
   expect(screen.getByRole("alert").textContent).toContain(
@@ -190,5 +226,5 @@ test("only shows the model of a bot the app may not write", async () => {
   await open(fake(withModel("claude-opus-5-5", { owner: "someone" })).core);
 
   expect(screen.queryByRole("combobox")).toBeNull();
-  expect(screen.getByRole("definition").textContent).toBe("Opus 5.5");
+  expect(screen.getByRole("definition").textContent).toBe("Claude Opus 5.5");
 });

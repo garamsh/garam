@@ -1,4 +1,5 @@
 import { BOT_STATUS } from "@garam/design/lib/bot-status";
+import { useHeld, useHeldScroll } from "@garam/design/hooks/use-held";
 import { Button } from "@garam/design/ui/button";
 import { BotIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -90,7 +91,11 @@ function Bots({
     );
   }, [core, org.id]);
   const placed = useRead(readPlaced);
-  const [chosen, setChosen] = useState<string>();
+  const scrolled = useHeldScroll({ org: org.id, screen: "bots" });
+  const [chosen, setChosen] = useHeld<string | undefined>(
+    { org: org.id, screen: "bots", id: "open" },
+    undefined,
+  );
   // The bot asked for by another screen, chosen once it is read.
   const answered = useRef<{ id: string }>(undefined);
   // The bot whose profile offers it to the organization.
@@ -293,7 +298,10 @@ function Bots({
   const reading = (!data && !failure) || (!placed.data && !placed.failure);
   if (reading || (!rows.length && !offering)) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-8 py-7">
+      <div
+        ref={scrolled}
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-8 py-7"
+      >
         {above}
         {reading ? (
           <RowsLoading />

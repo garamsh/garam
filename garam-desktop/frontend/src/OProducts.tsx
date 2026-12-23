@@ -1,4 +1,5 @@
 import { Badge } from "@garam/design/ui/badge";
+import { useHeld } from "@garam/design/hooks/use-held";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
@@ -41,6 +42,9 @@ const last = (grn: string) => grn.slice(grn.lastIndexOf("/") + 1);
 
 type Tab = "work" | "orders" | "about";
 
+// No files chosen, before any are.
+const NO_FILES: File[] = [];
+
 // An organization's products (ADR-0266, mockup 9): each product's work
 // board with the process every item sits at, the orders it received
 // with the conversation with the orderer, and what the Store shows of
@@ -49,8 +53,14 @@ type Tab = "work" | "orders" | "about";
 export function OProducts({ core, org }: { core: OProductsCore; org: string }) {
   const t = useT();
   const [products, setProducts] = useState<MakerProduct[]>();
-  const [chosen, setChosen] = useState<string>();
-  const [tab, setTab] = useState<Tab>("work");
+  const [chosen, setChosen] = useHeld<string | undefined>(
+    { org, screen: "products", id: "open" },
+    undefined,
+  );
+  const [tab, setTab] = useHeld<Tab>(
+    { org, screen: "products", id: "part" },
+    "work",
+  );
   const [failure, setFailure] = useState<string>();
   useEffect(() => {
     let current = true;
@@ -388,9 +398,15 @@ function ReceivedOrder({
   const stateWord = useStateWord();
   const [detail, setDetail] = useState<OrderDetail>();
   const [failure, setFailure] = useState<string>();
-  const [body, setBody] = useState("");
+  const [body, setBody, dropBody] = useHeld(
+    { org, screen: "orderReply", id },
+    "",
+  );
   const [busy, setBusy] = useState(false);
-  const [chosen, setChosen] = useState<File[]>([]);
+  const [chosen, setChosen, dropChosen] = useHeld<File[]>(
+    { org, screen: "orderResults", id },
+    NO_FILES,
+  );
   const [picker, setPicker] = useState(0);
   const read = useCallback(
     () =>
@@ -418,7 +434,7 @@ function ReceivedOrder({
     setFailure(undefined);
     core.sayToOrderer(org, id, body.trim()).then(
       async () => {
-        setBody("");
+        dropBody();
         await read();
         setBusy(false);
       },
@@ -435,7 +451,7 @@ function ReceivedOrder({
     (async () => {
       for (const file of chosen)
         await core.addOrderResult(org, id, await readUpload(file));
-      setChosen([]);
+      dropChosen();
       setPicker((was) => was + 1);
       await read();
     })().then(

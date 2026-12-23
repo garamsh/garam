@@ -1,4 +1,5 @@
 import { Button } from "@garam/design/ui/button";
+import { useHeldScroll } from "@garam/design/hooks/use-held";
 import { PauseIcon, PlayIcon } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -56,6 +57,7 @@ export function BotTable({
   above?: ReactNode;
   children?: ReactNode;
 }) {
+  const scrolled = useHeldScroll({ org: "", screen: "botTable" });
   const t = useT();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [working, setWorking] = useState(false);
@@ -178,7 +180,10 @@ export function BotTable({
           ))}
         </nav>
       </InColumn>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-8 py-7">
+      <div
+        ref={scrolled}
+        className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-8 py-7"
+      >
         <div className="flex items-center gap-3">
           <h1 className="screen-title">{title}</h1>
           <span className="mt-1.5 text-muted-foreground">{rows.length}</span>

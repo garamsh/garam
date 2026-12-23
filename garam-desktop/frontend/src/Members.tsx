@@ -4,6 +4,7 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@garam/design/ui/alert-dialog";
+import { useHeld } from "@garam/design/hooks/use-held";
 import { Avatar, AvatarFallback } from "@garam/design/ui/avatar";
 import { Button } from "@garam/design/ui/button";
 import { Badge } from "@garam/design/ui/badge";
@@ -133,9 +134,18 @@ export function Members({
   const isOwner = role === "owner";
   // The read of the people failed, so it is offered again.
   const [unread, setUnread] = useState(false);
-  const [kind, setKind] = useState<Kind>("all");
-  const [team, setTeam] = useState(ANY);
-  const [ofRole, setOfRole] = useState(ANY);
+  const [kind, setKind] = useHeld<Kind>(
+    { org, screen: "members", id: "kind" },
+    "all",
+  );
+  const [team, setTeam] = useHeld<string>(
+    { org, screen: "members", id: "team" },
+    ANY,
+  );
+  const [ofRole, setOfRole] = useHeld<string>(
+    { org, screen: "members", id: "role" },
+    ANY,
+  );
   // Who is to be put in a team.
   const [joining, setJoining] = useState<{ id: string; name: string }>();
   const teams = useRead(useCallback(() => core.teams(org), [core, org]));

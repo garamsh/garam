@@ -1,4 +1,5 @@
 import { Button } from "@garam/design/ui/button";
+import { useHeldScroll } from "@garam/design/hooks/use-held";
 import { CpuIcon, MessageSquareIcon, ServerIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -65,6 +66,7 @@ function Panel({
   close: () => void;
   children: ReactNode;
 }) {
+  const scrolled = useHeldScroll({ org: "", screen: "botProfile", id: name });
   const t = useT();
   const panel = useRef<HTMLElement>(null);
   // Focus moves into the panel as it opens, and back to what opened it
@@ -128,7 +130,9 @@ function Panel({
           <XIcon aria-hidden />
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      <div ref={scrolled} className="min-h-0 flex-1 overflow-y-auto">
+        {children}
+      </div>
     </aside>
   );
 }

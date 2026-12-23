@@ -26,12 +26,13 @@ const scrolls = new Map<string, number>();
 const Account = createContext<string | undefined>(undefined);
 
 // Says whose the screens under it are, so another account finds nothing
-// of it. A screen outside one holds its state only while it is up.
+// of it. A screen outside one, or under one that does not know whose it
+// is, holds its state only while it is up.
 export function HeldFor({
   account,
   children,
 }: {
-  account: string;
+  account: string | undefined;
   children: ReactNode;
 }) {
   return createElement(Account.Provider, { value: account }, children);
@@ -106,6 +107,8 @@ export function useHeldScroll(about: HeldAbout) {
       const left = () => {
         if (!wanted) scrolls.set(name, box.scrollTop);
       };
+      // A box another screen used keeps none of that screen's scroll.
+      if (!wanted && box.scrollTop) box.scrollTop = 0;
       box.addEventListener("scroll", left);
       for (const event of TAKEN)
         box.addEventListener(event, taken, { passive: true });

@@ -40,9 +40,6 @@ export const ko: Record<Word, string> = {
   "shell.home": "{name} 홈",
   "shell.switchOrg": "조직 바꾸기",
   "shell.search": "찾기",
-  "shell.tabs": "열린 화면",
-  "shell.closeTab": "{name} 닫기",
-  "shell.newTab": "새 탭",
   "commands.title": "명령",
   "commands.viewAs": "보기: {view}",
   "commands.findInCowork": "찾기, 이동, 만들기…",
@@ -54,7 +51,6 @@ export const ko: Record<Word, string> = {
   "commands.people": "사람",
   "commands.settings": "설정",
   "commands.goTo": "바로 가기",
-  "commands.closeTab": "탭 닫기",
 
   "account.signIn": "로그인",
   "account.account": "계정",

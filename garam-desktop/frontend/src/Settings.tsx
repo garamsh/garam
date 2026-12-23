@@ -1,5 +1,6 @@
 import { cn } from "@garam/design/lib/utils";
 
+import { useHeldScroll } from "@garam/design/hooks/use-held";
 import { Advanced } from "./Advanced";
 import type { Person } from "./account";
 import { Automations } from "./Automations";
@@ -59,6 +60,7 @@ export function Settings({
   // Called once the core has changed the organizations.
   changed: () => void;
 }) {
+  const scrolled = useHeldScroll({ org: "", screen: "settings", id: asked });
   const t = useT();
   return (
     // The sections stand in a column of their own against the menu,
@@ -83,7 +85,10 @@ export function Settings({
           </button>
         ))}
       </nav>
-      <div className="min-w-0 flex-1 overflow-y-auto px-10 pt-8 pb-10">
+      <div
+        ref={scrolled}
+        className="min-w-0 flex-1 overflow-y-auto px-10 pt-8 pb-10"
+      >
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
           {asked === "join" ? (
             // Joining is a page of its own, opened by the menu's +, so

@@ -1,4 +1,5 @@
 import { Button } from "@garam/design/ui/button";
+import { useHeld } from "@garam/design/hooks/use-held";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
 import { useEffect, useState } from "react";
@@ -51,9 +52,16 @@ type View =
 // conversation. It is nobody's space: the person orders in their own
 // name, an organization's or a bot's, and nothing is paid. Browse and
 // the person's orders are the column's list, as the mockup has them.
+// Where the Store opens, and no files chosen, before anything is.
+const WINDOW: View = { at: "window" };
+const NO_FILES: File[] = [];
+
 export function Store({ core }: { core: StoreCore }) {
   const t = useT();
-  const [view, setView] = useState<View>({ at: "window" });
+  const [view, setView] = useHeld<View>(
+    { org: "", screen: "store", id: "open" },
+    WINDOW,
+  );
   const browsing = view.at !== "order";
   return (
     <div className="flex min-h-0 flex-1 gap-8">
@@ -382,10 +390,27 @@ function OrderForm({
   ordered: (id: string) => void;
 }) {
   const t = useT();
-  const [title, setTitle] = useState("");
-  const [request, setRequest] = useState("");
-  const [as, setAs] = useState("me");
-  const [chosenFiles, setChosenFiles] = useState<File[]>([]);
+  const about = { org: "", screen: "storeOrder" };
+  const [title, setTitle, dropTitle] = useHeld(
+    { ...about, id: `${product}/title` },
+    "",
+  );
+  const [request, setRequest, dropRequest] = useHeld(
+    { ...about, id: `${product}/request` },
+    "",
+  );
+  const [as, setAs, dropAs] = useHeld({ ...about, id: `${product}/as` }, "me");
+  const [chosenFiles, setChosenFiles, dropFiles] = useHeld<File[]>(
+    { ...about, id: `${product}/files` },
+    NO_FILES,
+  );
+  // What was written for an order goes once it is placed or given up.
+  const drop = () => {
+    dropTitle();
+    dropRequest();
+    dropAs();
+    dropFiles();
+  };
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const send = () => {
@@ -404,7 +429,10 @@ function OrderForm({
         }),
       )
       .then(
-        (order) => ordered(order.id),
+        (order) => {
+          drop();
+          ordered(order.id);
+        },
         (error) => {
           setFailure(t("shop.order.failed", { reason: message(error) }));
           setSending(false);
@@ -493,7 +521,14 @@ function OrderForm({
         </p>
       )}
       <div className="flex gap-2">
-        <Button type="button" variant="ghost" onClick={cancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            drop();
+            cancel();
+          }}
+        >
           {t("shop.order.cancel")}
         </Button>
         <Button type="submit" disabled={sending || title.trim() === ""}>

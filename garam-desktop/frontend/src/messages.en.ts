@@ -39,9 +39,6 @@ export const en = {
   "shell.home": "{name} home",
   "shell.switchOrg": "Switch organization",
   "shell.search": "Find",
-  "shell.tabs": "Open screens",
-  "shell.closeTab": "Close {name}",
-  "shell.newTab": "New tab",
   "commands.title": "Commands",
   "commands.viewAs": "View: {view}",
   "commands.findInCowork": "Find, go, create…",
@@ -53,7 +50,6 @@ export const en = {
   "commands.people": "People",
   "commands.settings": "Settings",
   "commands.goTo": "Go to",
-  "commands.closeTab": "Close tab",
 
   "account.signIn": "Sign in",
   "account.account": "Account",

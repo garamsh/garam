@@ -52,7 +52,7 @@ export function TeamDashboard({
                 <button
                   type="button"
                   data-team={team.id}
-                  className="max-w-full truncate after:absolute after:inset-0 after:rounded-xl"
+                  className="max-w-full truncate after:absolute after:inset-0 after:rounded-xl rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                   onClick={() => open(team)}
                 >
                   {team.name}

@@ -154,7 +154,7 @@ export function TeamPage({
                   <button
                     type="button"
                     data-team={one.id}
-                    className="min-w-0 flex-1 truncate text-left text-sm font-semibold after:absolute after:inset-0 after:rounded-xl"
+                    className="min-w-0 flex-1 truncate text-left text-sm font-semibold after:absolute after:inset-0 after:rounded-xl rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     onClick={() => open(one)}
                   >
                     {one.name}

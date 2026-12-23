@@ -96,7 +96,7 @@ export function TeamList({
                   <button
                     type="button"
                     data-team={team.id}
-                    className="truncate text-left text-sm font-semibold hover:underline"
+                    className="truncate text-left text-sm font-semibold hover:underline rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     onClick={() => open(team)}
                   >
                     {team.name}

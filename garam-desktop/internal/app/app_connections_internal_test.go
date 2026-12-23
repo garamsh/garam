@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -122,9 +122,18 @@ type identity struct {
 	// it is absent, and drawn the one each declaration carried.
 	looks map[string]account.Look
 	drawn map[string]account.Look
+	// asked counts the declarations garam was asked for, taken or not.
+	// While hangs, none is answered.
+	asked int
+	hangs bool
 }
 
-func (i *identity) DeclarePersonalBot(_ context.Context, name string, shown account.Shown) (string, error) {
+func (i *identity) DeclarePersonalBot(ctx context.Context, name string, shown account.Shown) (string, error) {
+	i.asked++
+	if i.hangs {
+		<-ctx.Done()
+		return "", ctx.Err()
+	}
 	if i.down != nil {
 		return "", i.down
 	}
@@ -208,7 +217,7 @@ func (i *identity) ExchangeForBot(context.Context, string, json.RawMessage, stri
 
 func personalOf(i *identity, bots ...place.Bot) personalBots {
 	regs := registrationList{regs: []registeredbot.Registration{{Bot: "ann-local"}}}
-	return personalBots{bots: localPlace(bots), typed: hubNames{}, sent: &sync.Map{}, registered: regs, account: i, log: slog.New(slog.DiscardHandler), removed: OpenPersonalRemovals("")}
+	return personalBots{bots: localPlace(bots), typed: hubNames{}, registered: regs, account: i, log: slog.New(slog.DiscardHandler), removed: OpenPersonalRemovals("")}
 }
 
 func TestPersonalBots_ReadsTheBotsNoRegistrationOrGaramAppliedMadeAndDeclaresNothing(t *testing.T) {
@@ -317,16 +326,19 @@ func TestSetLook_HasGaramHoldTheNewLookBesideTheName(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, db.Close()) })
 	hub := participant.NewService(participantsqlite.New(db), daemonBots{})
 	i := &identity{held: map[string]string{}}
-	participants := NewParticipantService(hub, NewPersonalBotService(localPlace([]place.Bot{{Name: "bot"}}), hub, registrationList{}, i, nil))
+	personal := NewPersonalBotService(localPlace([]place.Bot{{Name: "bot"}}), hub, registrationList{}, i, nil)
+	participants := NewParticipantService(hub, personal)
 	_, err = participants.CreateBot(t.Context(), participant.NewBot{Name: "검토 봇"})
 	require.NoError(t, err)
 
 	require.NoError(t, participants.SetLook(t.Context(), "bot", `{"color":"rose","head":null,"face":"glasses","tool":null}`))
+	personal.hasAsked(t, i, 2)
 	assert.Equal(t, account.Look{Color: "rose", Face: "glasses"}, i.drawn["bot"])
 	assert.Equal(t, "검토 봇", i.typed["bot"], "the name stays")
 
 	i.down = errors.New("garam.sh did not answer")
 	require.NoError(t, participants.SetLook(t.Context(), "bot", ""), "the look is kept here all the same")
+	personal.hasAsked(t, i, 3)
 	i.down = nil
 	require.Error(t, participants.SetLook(t.Context(), "nobody", ""))
 	assert.Len(t, i.declared, 2, "a look that was not kept is not sent")
@@ -336,9 +348,80 @@ func TestSetLook_SendsNoLookOfARegisteredBot(t *testing.T) {
 	i := &identity{held: map[string]string{}}
 	personal := &PersonalBotService{personal: personalOf(i, place.Bot{Name: "ann-local"}), removed: OpenPersonalRemovals("")}
 
-	personal.redrawn(t.Context(), "ann-local")
+	synctest.Test(t, func(t *testing.T) {
+		personal.redrawn(t.Context(), "ann-local")
+		synctest.Wait()
+	})
 
-	assert.Empty(t, i.declared)
+	assert.Zero(t, i.asked)
+}
+
+// hasAsked waits until garam was asked for n declarations and the last
+// is over.
+func (s *PersonalBotService) hasAsked(t *testing.T, i *identity, n int) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return i.asked == n
+	}, 10*time.Second, time.Millisecond)
+}
+
+func TestRedrawn_WaitsForNoAnswerAndGivesUpInTime(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		i := &identity{held: map[string]string{}, hangs: true}
+		personal := &PersonalBotService{personal: personalOf(i, place.Bot{Name: "bot"}), removed: OpenPersonalRemovals("")}
+		began := time.Now()
+
+		personal.redrawn(t.Context(), "bot")
+
+		assert.Zero(t, time.Since(began))
+		synctest.Wait()
+		assert.False(t, personal.mu.TryLock(), "control: garam is still asked")
+		time.Sleep(redrawnLimit)
+		synctest.Wait()
+		require.True(t, personal.mu.TryLock(), "the next change is not held up")
+		assert.Equal(t, 1, i.asked)
+	})
+}
+
+// hubLooks are the looks the hub keeps, by ID.
+type hubLooks map[string]string
+
+func (l hubLooks) List(context.Context) ([]participant.Participant, error) {
+	var all []participant.Participant
+	for id, look := range l {
+		all = append(all, participant.Participant{ID: id, Kind: participant.KindBot, Look: look})
+	}
+	return all, nil
+}
+
+func TestPersonalBots_DeclareALookThatWasPutBackWhileGaramWasDown(t *testing.T) {
+	const rose, teal = `{"color":"rose"}`, `{"color":"teal"}`
+	i := &identity{held: map[string]string{"bot": "grn:root/iam/bot/bot"}, looks: map[string]account.Look{"bot": {}}}
+	looks := hubLooks{"bot": rose}
+	bind := personalOf(i, place.Bot{Name: "bot"})
+	bind.typed = looks
+	page := &PersonalBotService{personal: bind, removed: bind.removed}
+	require.NoError(t, bind.Declare(t.Context()))
+	i.looks["bot"] = i.drawn["bot"]
+	require.Equal(t, "rose", i.drawn["bot"].Color)
+
+	looks["bot"] = teal
+	page.redrawn(t.Context(), "bot")
+	page.hasAsked(t, i, 2)
+	i.looks["bot"] = i.drawn["bot"]
+	require.Equal(t, "teal", i.drawn["bot"].Color)
+
+	i.down = errors.New("garam.sh did not answer")
+	looks["bot"] = rose
+	page.redrawn(t.Context(), "bot")
+	page.hasAsked(t, i, 3)
+	i.down = nil
+
+	require.NoError(t, bind.Declare(t.Context()))
+	assert.Equal(t, 4, i.asked)
+	assert.Equal(t, "rose", i.drawn["bot"].Color, "garam is left with the look the page draws")
 }
 
 func TestRetry_GivesTheTypedNameToABotDeclaredBefore(t *testing.T) {

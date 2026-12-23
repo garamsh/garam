@@ -640,27 +640,100 @@ test("draws another's bot with the look garam answered", () => {
   expect(layers(container)).toEqual(["body-rose", "tool-pencil"]);
 });
 
-test("draws this PC's bot with the look kept here", () => {
-  const { container } = show(
+const NOW = new Map([
+  ["bot-2", '{"color":"teal","head":"cap","face":null,"tool":null}'],
+]);
+const PICKED = {
+  id: "grn:naru",
+  name: "bot-2",
+  bot: true,
+  look: { color: "rose" },
+};
+
+test.each([
+  ["line", task({ errand: errand({ bot: PICKED }) })],
+  [
+    "question",
     task({
       errand: errand({
-        bot: {
-          id: "grn:naru",
-          name: "bot-2",
-          bot: true,
-          look: { color: "rose" },
-        },
+        bot: PICKED,
+        state: "asking",
+        question: {
+          id: "q-1",
+          kind: "question",
+          text: "Which one?",
+          by: PICKED,
+          yours: true,
+        } as unknown as core.ErrandQuestion,
       }),
     }),
+  ],
+])("draws this PC's bot on the errand's %s as it was picked", async (_, of) => {
+  const { container } = show(of, {}, undefined, "u-1", undefined, NOW);
+  expect(layers(container)).toEqual(["body-rose"]);
+  // The button that names the bot that has the task stands in the body.
+  expect(layers(screen.getByRole("button", { name: /나루/ }))).toEqual([
+    "body-rose",
+  ]);
+});
+
+test("draws the bot that has the task as it was picked where the list has it otherwise", async () => {
+  const { container } = show(
+    task({ errand: errand({ bot: PICKED }) }),
+    {
+      errandBots: vi.fn(async () => [
+        {
+          grn: "grn:naru",
+          name: "bot-2",
+          off: false,
+          status: "online",
+          look: { color: "lime" },
+        },
+      ]),
+    },
+    undefined,
+    "u-1",
+    undefined,
+    NOW,
+  );
+  // The bot's status comes with the list.
+  await waitFor(() =>
+    expect(screen.getAllByRole("img", { name: /.+/ }).length).toBeGreaterThan(
+      0,
+    ),
+  );
+  expect(layers(container)).toEqual(["body-rose"]);
+  expect(layers(screen.getByRole("button", { name: /나루/ }))).toEqual([
+    "body-rose",
+  ]);
+});
+
+test("draws this PC's bot as it is now where garam answered no look, and in the menu", async () => {
+  const { container } = show(
+    task({ errand: errand({ bot: { ...PICKED, look: null } }) }),
     {},
     undefined,
     "u-1",
     undefined,
-    new Map([
-      ["bot-2", '{"color":"teal","head":"cap","face":null,"tool":null}'],
-    ]),
+    NOW,
   );
   expect(layers(container)).toEqual(["body-teal", "head-cap"]);
+  cleanup();
+
+  show(
+    task(),
+    {
+      errandBots: vi.fn(async () => [
+        { grn: "grn:naru", name: "bot-2", off: false, look: { color: "lime" } },
+      ]),
+    },
+    undefined,
+    "u-1",
+    undefined,
+    NOW,
+  );
+  await menu();
+  expect(layers(rows()[0])).toEqual(["body-teal", "head-cap"]);
 });
 
 test("draws a bot of another PC in the menu with the look garam answered", async () => {

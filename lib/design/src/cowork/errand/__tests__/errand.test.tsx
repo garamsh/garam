@@ -1,10 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { AssignMenu } from "../assign-menu";
 import { particles } from "../josa";
 import { ErrandLine } from "../line";
+import type { ErrandFaceOf } from "../face";
 import type { Errand, ErrandQuestion } from "../model";
 import { ErrandQuestionCard } from "../question-card";
 import type { ErrandT } from "../words";
@@ -227,6 +229,44 @@ describe("what stands of an errand", () => {
     expect(screen.getByText("Haru").parentElement).toHaveTextContent(
       "errand.wrote Haru 이(가) Sam 을(를)",
     );
+  });
+});
+
+describe("an errand's bot", () => {
+  const look = { color: "rose", tool: "pencil" };
+  const haru = { ...bot, look };
+  it.each<[string, (face: ErrandFaceOf) => ReactElement]>([
+    [
+      "question",
+      (face) => (
+        <ErrandQuestionCard
+          question={asked({ by: haru, text: "Right?" })}
+          mine
+          answer={vi.fn()}
+          face={face}
+          t={t}
+        />
+      ),
+    ],
+    [
+      "writing",
+      (face) => <ErrandWrote bot={haru} owner={sam} face={face} t={t} />,
+    ],
+    [
+      "line",
+      (face) => (
+        <ErrandLine
+          errand={{ id: "e", bot: haru, owner: sam, state: "working" }}
+          mine
+          face={face}
+          t={t}
+        />
+      ),
+    ],
+  ])("is drawn on its %s with the look garam answered", (_, of) => {
+    const face = vi.fn(() => null);
+    render(of(face));
+    expect(face).toHaveBeenCalledWith("haru", 24, look);
   });
 });
 

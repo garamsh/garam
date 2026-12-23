@@ -5,8 +5,8 @@ import type { AnsweredLook } from "../../lib/bot-look";
 import type { ErrandBotStatus } from "./model";
 import type { ErrandT } from "./words";
 
-// How the app draws a bot's face, with its saved look, or else with
-// the one garam answered.
+// How the app draws a bot's face: with the look garam answered, or
+// where it answered none, with the one the app has for it.
 export type ErrandFaceOf = (
   id: string,
   size: number,

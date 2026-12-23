@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"sync"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -68,7 +67,7 @@ func appsOf(platform registeredbot.Platform, registered registeredbot.Service, g
 	if identity, ok := platform.(botIdentity); ok && len(services) > 0 {
 		config.Delegation = delegation{account: identity}
 		if bots != nil {
-			options = append(options, tokenbroker.WithPersonalBots(personalBots{bots: bots, typed: names, sent: &sync.Map{}, registered: registered, account: identity, log: config.Log, removed: removed}))
+			options = append(options, tokenbroker.WithPersonalBots(personalBots{bots: bots, typed: names, registered: registered, account: identity, log: config.Log, removed: removed}))
 		}
 	}
 	binder := tokenbroker.NewBinder(registered, garam, gateway, options...)
@@ -98,17 +97,14 @@ func (d delegation) Exchange(ctx context.Context, bot string, proofJWK json.RawM
 // made, each by the GRN garam holds it by: the bot's name is the
 // personal bot's, so garam's record is the only one.
 type personalBots struct {
-	bots  localBots
-	typed typedNames
-	// sent are what Declare has sent of records that showed something
-	// else, each sent once while the app runs: a garam that keeps no
-	// name or no look answers every record without one.
-	sent       *sync.Map
+	bots       localBots
+	typed      typedNames
 	registered registeredbot.Service
 	account    botIdentity
 	log        *slog.Logger
 	// removed are the deleted bots whose record garam still holds: a
-	// bot of the same name is none of theirs to bind or declare.
+	// bot of the same name is none of theirs to bind or declare. It
+	// also keeps what garam last took of each record.
 	removed *PersonalRemovals
 }
 
@@ -152,9 +148,10 @@ func (p personalBots) held(ctx context.Context) (map[string]account.PersonalBot,
 // Declare has garam hold each personal bot it holds none for on this
 // PC, names this PC on a record that names none, unless garam is one
 // that reads no PC, and declares again a record that does not show the
-// name the person gave the bot or the look it is drawn with. One bot
-// that cannot be declared leaves the others declared; the error names
-// each.
+// name the person gave the bot or the look it is drawn with. What garam
+// took last is not sent again, since a garam that keeps no name or no
+// look answers every record without one. One bot that cannot be declared
+// leaves the others declared; the error names each.
 func (p personalBots) Declare(ctx context.Context) error {
 	names, err := p.names(ctx)
 	if err != nil {
@@ -176,26 +173,23 @@ func (p personalBots) Declare(ctx context.Context) error {
 		}
 		shown := looks.of(name)
 		changed := record.PC != "" && (record.DisplayName != account.DisplayName(shown.Typed) || record.Look != shown.Look)
-		if record.PC != "" && !changed {
+		if record.PC != "" && (!changed || p.removed.tookLast(record.GRN, shown)) {
 			continue
 		}
-		key := sentShown{grn: record.GRN, shown: shown}
-		if _, done := p.sent.Load(key); changed && done {
-			continue
-		}
-		if _, err := p.account.DeclarePersonalBot(ctx, name, shown); err != nil {
+		if _, err := p.send(ctx, name, shown); err != nil {
 			failed = append(failed, fmt.Errorf("declare the personal bot %q: %w", name, err))
-		} else if changed {
-			p.sent.Store(key, true)
 		}
 	}
 	return errors.Join(failed...)
 }
 
-// sentShown is what was sent of the record grn.
-type sentShown struct {
-	grn   string
-	shown account.Shown
+// send declares the bot name as shown, and keeps that garam took it.
+func (p personalBots) send(ctx context.Context, name string, shown account.Shown) (string, error) {
+	grn, err := p.account.DeclarePersonalBot(ctx, name, shown)
+	if err == nil {
+		p.removed.took(grn, shown)
+	}
+	return grn, err
 }
 
 // shownBots is what people see of the bots of the hub, by the ID of
@@ -232,7 +226,7 @@ func (p personalBots) declare(ctx context.Context, name string) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	return p.account.DeclarePersonalBot(ctx, name, looks.of(name))
+	return p.send(ctx, name, looks.of(name))
 }
 
 // PersonalBots reads the personal bots garam holds a GRN for, and

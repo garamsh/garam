@@ -214,7 +214,8 @@ export function TaskErrand({
       id: one.id,
       name: mine?.name ?? one.name,
       face: mine?.id,
-      look: one.look,
+      // This machine's own bot is drawn as it has it now.
+      look: mine ? undefined : one.look,
       line: mine?.role || one.pc || "",
       status:
         one.status === "working" ||
@@ -247,6 +248,8 @@ export function TaskErrand({
     };
     bots.push(holder);
   }
+  // It is drawn as it was when it was picked, wherever the task has it.
+  if (holder && errand?.bot.look) holder.look = errand.bot.look;
   const blocked = mayGive !== "yes";
   const wrote = errand ? undefined : written;
   if (!may && !errand && !wrote) return null;

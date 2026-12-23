@@ -95,7 +95,7 @@ export function Avatar({
 }: {
   id: string;
   bot: boolean;
-  // A bot's that is not the hub's, as garam answered it.
+  // A bot's, as garam answered it.
   look?: AnsweredLook | null;
   name: string;
   size?: "row" | "head";

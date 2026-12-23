@@ -13,8 +13,8 @@ export const LooksContext = createContext<ReadonlyMap<string, string>>(
 );
 
 // A bot as it is drawn wherever it is named: with its saved look, or
-// the one its identifier picks. A bot that is not the hub's is drawn
-// with `look`, the one garam answered.
+// the one its identifier picks. `look`, the one garam answered, goes
+// before both: an errand's bot is drawn as it was when it was picked.
 export function HubAvatar({
   id,
   size,
@@ -24,10 +24,7 @@ export function HubAvatar({
   size: number;
   look?: AnsweredLook | null;
 }) {
-  const saved = useContext(LooksContext).get(id);
-  const drawn =
-    saved === undefined && look
-      ? lookOfAnswer(look, id)
-      : parseBotLook(saved ?? "", id);
+  const saved = useContext(LooksContext).get(id) ?? "";
+  const drawn = look ? lookOfAnswer(look, id) : parseBotLook(saved, id);
   return <BotAvatar botId={id} look={drawn} size={size} />;
 }

@@ -47,14 +47,16 @@ function Name({
 }: {
   row: Row;
   chosen?: string;
-  choose?: (id: string, from: HTMLElement) => void;
+  choose?: (id: string) => void;
 }) {
   const style =
     "mr-2 inline-flex items-center gap-2.5 rounded-md py-1 pr-2 align-middle font-medium";
   const inside = (
     <>
       {row.avatar}
-      {row.name}
+      <span title={row.name} className="max-w-28 truncate sm:max-w-72">
+        {row.name}
+      </span>
       {row.mark}
     </>
   );
@@ -62,8 +64,7 @@ function Name({
   return (
     <button
       type="button"
-      data-bot-opener={row.id}
-      onClick={(event) => choose(row.id, event.currentTarget)}
+      onClick={() => choose(row.id)}
       aria-current={row.id === chosen || undefined}
       className={`${style} hover:underline`}
     >
@@ -85,7 +86,7 @@ export function BotsTable({
   // The row whose profile is open.
   chosen?: string;
   // Opens a row's profile; absent where a row holds all there is.
-  choose?: (id: string, from: HTMLElement) => void;
+  choose?: (id: string) => void;
   selection?: {
     picked: ReadonlySet<string>;
     pick: (next: ReadonlySet<string>) => void;
@@ -221,7 +222,9 @@ export function BotsTable({
                 {withAI && (
                   <td className="px-3 text-muted-foreground">{row.ai}</td>
                 )}
-                <td className="px-3">{row.place}</td>
+                <td className="px-3">
+                  <div className="flex max-w-28 sm:max-w-56">{row.place}</div>
+                </td>
               </tr>
             ))}
           </tbody>

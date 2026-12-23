@@ -184,12 +184,14 @@ export function BotTable({
                 dot: row.dot,
                 word: row.word,
                 ai: row.ai,
-                place: <PlaceTag where={row.where} />,
+                place: (row.bot || row.where !== undefined) && (
+                  <PlaceTag where={row.where} />
+                ),
                 pickable: !!row.bot,
               })),
             }))}
             chosen={chosen}
-            choose={(id) => choose(id)}
+            choose={choose}
             selection={{
               picked,
               pick: repick,

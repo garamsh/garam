@@ -3008,3 +3008,7 @@ ADRs:
   — a page's sealed sheet holds `ownProperties`, definitions of the page
   alone which its children do not take, kept where the page goes and
   through a version put back and a copy; adds to 0363; accepted
+- [0412](./adr/0412-a-screen-says-the-model-a-bot-runs-on-alone-and-not-that-its-pc-reported-it.md)
+  — a screen says a bot's AI as its model alone, with no company and
+  nothing of who reported it; the API and the record are unchanged;
+  supersedes in part 0394; accepted

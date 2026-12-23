@@ -337,7 +337,7 @@ test("sends the draft as a chat, with no other way, and names the AI it runs on"
       })}
     />,
   );
-  expect(await screen.findByText("Anthropic · Claude Opus 5.5")).toBeDefined();
+  expect(await screen.findByText("Claude Opus 5.5")).toBeDefined();
   await screen.findByRole("heading", { level: 1, name: "Ada" });
 
   expect(screen.queryByRole("button", { name: "Mail" })).toBeNull();
@@ -989,7 +989,7 @@ test("offers the bots on an organization's clusters by name and place, and chats
   fireEvent.click(row);
   fireEvent.click(screen.getByRole("button", { name: "Start chat" }));
   await screen.findByRole("heading", { level: 1, name: "Cleo", hidden: true });
-  expect(screen.getByText("OpenAI · gpt-9")).toBeDefined();
+  expect(screen.getByText("gpt-9")).toBeDefined();
   expect(
     screen.queryByRole("button", { name: "Attach files", hidden: true }),
   ).toBeNull();

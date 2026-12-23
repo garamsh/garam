@@ -8,7 +8,7 @@ import { useHeldScroll } from "@garam/design/hooks/use-held";
 import { MessageSquareIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { declaredAI, tellingOf, useAIWords } from "./botAI";
+import { declaredAI, useAIWords } from "./botAI";
 import { BotScreen } from "./BotScreen";
 import { BotSettings } from "./BotSettings";
 import { BotWords } from "./BotWords";
@@ -28,7 +28,6 @@ import { RestartDialog } from "./RestartDialog";
 import { StarButton } from "./StarButton";
 import { clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
-import { usePolled } from "./usePolled";
 
 // The reasons a stopped workspace is started again on the word of one
 // who administers the bot's organization (bot ADR 0093): its place's
@@ -45,13 +44,13 @@ const startable = (bot: Bot) =>
   bot.available?.status !== "True" &&
   STARTED_ON_A_WORD.includes(bot.available?.reason ?? "");
 
-// Where a bot runs: its owner's PC, or a cluster of the organization,
-// which where names.
+// Where a bot runs: this PC, or a cluster of the organization, which
+// where names.
 export function PlaceTag({ where }: { where?: string }) {
   const t = useT();
   return (
     <Tag
-      place={where === undefined ? "thisPc" : "cluster"}
+      place={where === undefined ? "pc" : "cluster"}
       title={where}
       label={where === undefined ? t("place.personalPc") : t("place.cluster")}
     />
@@ -135,8 +134,8 @@ function Top({
   name,
   state,
   where,
+  away,
   ai,
-  source,
   star,
   children,
 }: {
@@ -147,9 +146,10 @@ function Top({
   state: ReactNode;
   // The cluster it runs on; absent for this PC.
   where?: string;
-  // The company and model it runs on, in words, and who says so.
+  // Where it runs is not known: no bot of this PC and none of a cluster.
+  away?: boolean;
+  // The model it runs on, in words.
   ai?: string;
-  source?: string;
   children: ReactNode;
 }) {
   return (
@@ -157,7 +157,7 @@ function Top({
       avatar={<HubAvatar id={avatar} size={72} />}
       name={name}
       state={state}
-      place={<PlaceTag where={where} />}
+      place={away ? undefined : <PlaceTag where={where} />}
       actions={
         <>
           {children}
@@ -166,7 +166,6 @@ function Top({
       }
     >
       {ai && <p className="text-[13px]">{ai}</p>}
-      {source && <p className="text-xs text-muted-foreground">{source}</p>}
     </ProfileTop>
   );
 }
@@ -214,8 +213,6 @@ export function BotProfile({
   const t = useT();
   const format = useFormat();
   const words = useAIWords(core);
-  const byPc = useByPc();
-  const registrations = usePolled(core.registrations);
   const [asking, setAsking] = useState<
     "pause" | "stop-now" | "restart" | "delete"
   >();
@@ -291,7 +288,6 @@ export function BotProfile({
           </span>
         }
         ai={words(declaredAI(bot))}
-        source={byPc(tellingOf(bot, registrations.data ?? []))}
       >
         {chat && <ChatButton chat={chat} />}
         <CheckTasks core={core} to={name} />
@@ -409,23 +405,6 @@ export function BotProfile({
   );
 }
 
-// Says that a PC reports the AI and when its organization was told, and
-// nothing where there is no organization to report to.
-function useByPc() {
-  const t = useT();
-  const format = useFormat();
-  return (telling?: { at?: string }) =>
-    telling &&
-    (telling.at
-      ? t("ai.byPcAt", {
-          at: format.dateTime(telling.at, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          }),
-        })
-      : t("ai.byPc"));
-}
-
 // The profile of a bot an organization placed on one of its clusters:
 // how garam judges it, where it runs and on which AI. This PC holds
 // nothing more of it (ADR-0303).
@@ -467,30 +446,20 @@ export function RegistrationProfile({
   avatar,
   state,
   ai,
-  toldAt,
   close,
   children,
 }: {
   name: string;
   avatar: string;
   state: string;
-  // The AI in words, and when garam was told it by the PC that runs the
-  // bot; absent where it was not told.
+  // The model in words.
   ai: string;
-  toldAt?: string;
   close: () => void;
   children: ReactNode;
 }) {
-  const byPc = useByPc();
   return (
     <Panel name={name} close={close}>
-      <Top
-        avatar={avatar}
-        name={name}
-        state={state}
-        ai={ai}
-        source={byPc(toldAt ? { at: toldAt } : undefined)}
-      >
+      <Top avatar={avatar} name={name} state={state} ai={ai} away>
         {null}
       </Top>
       <div className="flex flex-col gap-2 px-5 py-4">{children}</div>

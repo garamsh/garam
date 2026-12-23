@@ -68,6 +68,16 @@ describe("BotsTable", () => {
   });
 });
 
+test("a row is no button where the app opens no profile from it", () => {
+  render(
+    <BotsProvider env={env}>
+      <BotsTable groups={[{ rows: [row("loa")] }]} />
+    </BotsProvider>,
+  );
+  expect(screen.getByRole("cell", { name: "loa" })).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
 test("a bot no longer listed is no longer picked", () => {
   const { result, rerender } = renderHook(({ ids }) => usePicked(ids), {
     initialProps: { ids: ["loa", "rex"] },

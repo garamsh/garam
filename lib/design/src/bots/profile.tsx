@@ -1,16 +1,14 @@
-import { CpuIcon, MonitorIcon, ServerIcon, XIcon } from "lucide-react";
+import { MonitorIcon, ServerIcon, XIcon } from "lucide-react";
 import type { ComponentProps, ReactNode, Ref } from "react";
 
 import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
 import { useEnv } from "./env";
 
-// The PC the person is at, another member's PC, or a cluster of the
-// organization.
-export type Place = "thisPc" | "pc" | "cluster";
+// A PC, or a cluster of the organization.
+export type Place = "pc" | "cluster";
 
 const PLACE_ICONS = {
-  thisPc: CpuIcon,
   pc: MonitorIcon,
   cluster: ServerIcon,
 };

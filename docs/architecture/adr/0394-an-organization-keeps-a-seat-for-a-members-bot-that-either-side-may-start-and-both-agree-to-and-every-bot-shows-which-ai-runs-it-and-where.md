@@ -1,9 +1,10 @@
 # ADR 0394: An organization keeps a seat for a member's bot, that either side may start and both agree to, and every bot shows which AI runs it and where
 
-> Status: accepted, not built; supersedes ADR-0251 decisions 3, 5 and
-> 10, ADR-0335 decisions 1, 3 and 5, and ADR-0258's removal of a bot
-> whose registration ended; amends ADR-0276, ADR-0295 decision 4 and
-> ADR-0309; superseded in part by ADR-0412 (decision 19)
+> Status: accepted; the seats are in the contract and not served;
+> supersedes ADR-0251 decisions 3, 5 and 10, ADR-0335 decisions 1, 3
+> and 5, and ADR-0258's removal of a bot whose registration ended;
+> amends ADR-0276, ADR-0295 decision 4 and ADR-0309; superseded in part
+> by ADR-0412 (decision 19)
 > Date: 2026-12-22
 
 The owner's decision of 2026-12-22 (sauce), with its answers of the same

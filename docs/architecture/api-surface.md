@@ -923,6 +923,17 @@ The browser listener's contract is versioned by its paths
   `lib/cowork/task.go`'s and a question's `lib/cowork/question.go`'s;
   a task whose assignee changes takes back every open question
   ([ADR-0380](./adr/0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)).
+- **The seats for members' bots are specified and not served**
+  ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)).
+  The operations tagged `seat` make a seat, ask a member or apply for
+  one, change its terms and end them, and each step names the request
+  and the version its caller read: 409 `bot_seat.changed` where that is
+  over, and `bot_seat.state` where the seat's state allows no such step.
+  Who decides is a person: no bot's token takes one. `listMyBotSeats`
+  says `removed` of a bot that was taken out, and a desktop goes by that
+  word alone. The six operations on a registration are deprecated, and
+  answer 410 `app.update_needed` from the release that serves the seats,
+  as ADR-0394 decided for them and not ninety days after.
 - **Conversations on a Cowork page are specified and not built**
   ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
   The comment lists answer `threads` with where each one's words stand

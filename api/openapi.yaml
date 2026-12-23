@@ -127,6 +127,14 @@ tags:
     description: >-
       An organization's products, their process board, the orders they
       received and the Store that lists the published ones (ADR-0266).
+  - name: seat
+    description: >-
+      The seats an organization keeps for its members' bots. Either side
+      starts, both agree to the terms, and only the member's acceptance on
+      one PC puts a bot in one (ADR-0394). An answer names the request
+      and the version that was read: 409 `bot_seat.changed` is one that
+      is over or was changed since, and 409 `bot_seat.state` a step the
+      seat's state does not allow. No bot's token takes a step.
   - name: registration
     description: >-
       The personal bots a member registers with an organization by their
@@ -2182,6 +2190,932 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seats:
+    get:
+      operationId: listBotSeats
+      tags: [seat]
+      summary: List the organization's seats for members' bots. Requires `iam:bot.read`.
+      description: >-
+        Every seat by name, at most 100 to a page, with the bot in it
+        and the AI that runs it. The instructions are not listed:
+        `getBotSeat` answers them. A caller who may not hold
+        `iam:bot.register` is not answered who is asked or has applied,
+        unless it is them.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The seats.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSeatList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createBotSeat
+      tags: [seat]
+      summary: Make a seat for a member's bot. Requires `iam:bot.register`.
+      description: >-
+        The seat is `open`: nobody is asked and no bot is in it. It is
+        among its teams' members and in the organization's contacts from
+        then on, under the address it is answered with, which stays
+        whatever bot comes and goes (ADR-0394). It holds no right, and
+        no policy can name it. The caller is its keeper where the body
+        names none. 429 is an organization with 1,000 seats.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSeatDraft'
+      responses:
+        '201':
+          description: The seat, `open`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSeat'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seats/{seat}:
+    get:
+      operationId: getBotSeat
+      tags: [seat]
+      summary: Read a seat with its instructions. Requires `iam:bot.read`.
+      description: >-
+        `instructions` is answered to a holder of `iam:bot.register`, to
+        the member the seat's live request names or whose bot is in it,
+        and, while the seat is open and shows them, to every member. To
+        anybody else it is left out, and nothing says that it was.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+      responses:
+        '200':
+          description: The seat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSeat'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: changeBotSeat
+      tags: [seat]
+      summary: Change a seat's introduction, teams or keeper, or whether members read its instructions. Requires `iam:bot.register`.
+      description: >-
+        It changes nothing of the terms, which `changeBotSeatTerms`
+        does, and what it changes waits for nobody's answer.
+
+
+        This alone shows a seat's instructions to members or stops
+        showing them. A change of the terms leaves that as it was.
+
+
+        Changing the teams of a seat with a bot in it moves the seat and
+        not the bot: the bot is put in a team, or out of it, by
+        `addGroupMember` and `removeGroupMember`. `teamsApart` names
+        each team the two differ in.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSeatPatch'
+      responses:
+        '200':
+          description: The seat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSeat'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteBotSeat
+      tags: [seat]
+      summary: Delete a seat. Requires `iam:bot.register`.
+      description: >-
+        A bot in it is taken out as `removeBotFromSeat` does. Each open
+        task given to the seat or to that bot goes back to whoever gave
+        it, with the reason, and who wrote a message that waits at the
+        seat is told that it was not delivered. The address is not used
+        again.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+      responses:
+        '204':
+          description: The seat is deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seats/{seat}/terms:
+    put:
+      operationId: changeBotSeatTerms
+      tags: [seat]
+      summary: Change a seat's name, job or instructions. Requires `iam:bot.register`.
+      description: >-
+        The three are the seat's terms and make one version together.
+        `version` is the one the caller read, and one that is not the
+        seat's last is 409 `bot_seat.changed`.
+
+
+        With a bot in the seat its owner is asked for the new version
+        (`acceptBotSeatTerms`), and until they accept it the bot runs
+        with, and is called by, the version they accepted. A live
+        request or application goes on with the new version, so an
+        answer to the one before it is refused.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSeatTermsChange'
+      responses:
+        '200':
+          description: The seat, with the new version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSeat'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seats/{seat}/terms/acceptance:
+    post:
+      operationId: acceptBotSeatTerms
+      tags: [seat]
+      summary: Accept changed terms for a bot in its seat. Requires being the bot's owner.
+      description: >-
+        The bot runs with the version named and is called by its name
+        from then on. One that is not the seat's last is 409
+        `bot_seat.changed`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSeatTermsAnswer'
+      responses:
+        '200':
+          description: The seat as its member reads it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyBotSeat'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seats/{seat}/terms/refusal:
+    post:
+      operationId: declineBotSeatTerms
+      tags: [seat]
+      summary: Decline changed terms for a bot in its seat. Requires being the bot's owner.
+      description: >-
+        The bot stays in its seat with the version its owner accepted,
+        and the organization reads that the new one was declined.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSeatTermsAnswer'
+      responses:
+        '200':
+          description: The seat as its member reads it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyBotSeat'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seats/{seat}/bot:
+    delete:
+      operationId: removeBotFromSeat
+      tags: [seat]
+      summary: Take the bot out of its seat. Requires being its owner or holding `iam:bot.register` on it.
+      description: >-
+        The bot's registration ends: its rights, teams, tokens and app
+        connections end at once, and the answer waits until the policy
+        service no longer holds it. The seat is `open` again and keeps
+        its address, its terms and its teams. What the bot was given is
+        kept as a list at the seat (`listBotSeatRights`), which gives
+        nothing.
+
+
+        `bot` names the one to take out, so that a call sent again takes
+        out no other: with another in the seat it is 409
+        `bot_seat.changed`, and with that one gone already it is 204.
+        The bot stays on its owner's PC, and garam deletes nothing
+        there.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+        - name: bot
+          in: query
+          required: true
+          description: >-
+            The GRN of the bot to take out.
+          schema:
+            type: string
+      responses:
+        '204':
+          description: The bot is out of the seat.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seats/{seat}/pc:
+    put:
+      operationId: moveBotSeat
+      tags: [seat]
+      summary: Say which PC the bot in a seat runs on. Requires being its owner.
+      description: >-
+        One PC runs the bot, and garam records which, so that two PCs of
+        one person do not each make it. The desktop that finds itself
+        with a bot whose seat names no PC says so here, and an owner
+        moves the bot to another PC by it. garam cannot check a PC's
+        word: both are their owner's.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSeatMove'
+      responses:
+        '200':
+          description: The seat as its member reads it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyBotSeat'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seats/{seat}/rights:
+    get:
+      operationId: listBotSeatRights
+      tags: [seat]
+      summary: List what the next bot of a seat may be given. Requires `iam:bot.register`.
+      description: >-
+        What the last bot in the seat had, and what an administrator
+        added: teams, projects, roles, page shares and app connections.
+        **The list gives nothing.** An administrator confirms entries of
+        it when they ask a member (`askForBotSeat`) or approve an
+        application (`approveBotSeat`), and the bot has them once its
+        owner accepted, never more than its owner may do. The last bot's
+        secrets, sign-ins, tokens and switches over other bots are not
+        on it.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSeatRightList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: addBotSeatRight
+      tags: [seat]
+      summary: Add to what the next bot of a seat may be given. Requires `iam:bot.register`.
+      description: >-
+        It gives nothing by itself, as `listBotSeatRights` says. Whether
+        the caller may give it is asked where it is confirmed. One that
+        is on the list already is answered as it stands.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSeatRightDraft'
+      responses:
+        '201':
+          description: The entry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSeatRight'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seats/{seat}/rights/{right}:
+    delete:
+      operationId: removeBotSeatRight
+      tags: [seat]
+      summary: Take an entry off what the next bot of a seat may be given. Requires `iam:bot.register`.
+      description: >-
+        It takes nothing from a bot that is in the seat. One that is off
+        the list already is 204.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+        - $ref: '#/components/parameters/seatRight'
+      responses:
+        '204':
+          description: The entry is off the list.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seat-requests:
+    post:
+      operationId: askForBotSeat
+      tags: [seat]
+      summary: Ask a member for a bot for an open seat. Requires `iam:bot.register`.
+      description: >-
+        The seat is `asked`, and the member reads the request, with the
+        instructions whole, by `listMyBotSeats`. Only their acceptance
+        fills the seat (ADR-0394 decision 2).
+
+
+        `rights` confirms entries of `listBotSeatRights`, and the bot is
+        given those and no other. One the caller may not give themself
+        is 403 `bot_seat.right_refused`, and one that is not on the list
+        any more 409 `bot_seat.changed`.
+
+
+        A seat that is not `open` is 409 `bot_seat.state`. A caller asks
+        no bot, and no suspended member.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSeatAsk'
+      responses:
+        '201':
+          description: The seat, `asked`, with the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSeat'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seat-requests/{request}:
+    delete:
+      operationId: takeBackBotSeat
+      tags: [seat]
+      summary: Take back a request to a member. Requires `iam:bot.register`.
+      description: >-
+        The seat is `open` again. A request that is over is 409
+        `bot_seat.changed`, so one that was accepted a moment before is
+        not undone by it.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seatRequest'
+        - name: version
+          in: query
+          required: true
+          description: >-
+            The version of the terms the caller read.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '204':
+          description: The request is taken back.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seat-requests/{request}/acceptance:
+    post:
+      operationId: acceptBotSeat
+      tags: [seat]
+      summary: Accept a request with a bot on one PC. Requires being the member it names.
+      description: >-
+        This alone fills a seat. The registration is made `active`, and
+        the bot has a GRN of its own, by which it signs in, asks and is
+        decided on as any registered bot. The answer waits until the
+        policy service holds it.
+
+
+        A request is good once. One that is over, or whose terms changed
+        since `version`, is 409 `bot_seat.changed`. Sent again by the PC
+        that filled the seat with it, it is answered as it was the first
+        time; sent by another PC it is refused.
+
+
+        What was confirmed with the request is asked again of the
+        administrator who confirmed it. What they may no longer give is
+        left out, and `leftOut` of the seat says which.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seatRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSeatAcceptance'
+      responses:
+        '200':
+          description: The seat as its member reads it, `filled`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyBotSeat'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seat-requests/{request}/refusal:
+    post:
+      operationId: declineBotSeat
+      tags: [seat]
+      summary: Decline a request. Requires being the member it names.
+      description: >-
+        The seat is `open` again, and its keeper reads that the member
+        declined. A seat that was made by the member's own application
+        stays: the organization agreed to it.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seatRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSeatTermsAnswer'
+      responses:
+        '204':
+          description: The request is declined.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seat-applications:
+    post:
+      operationId: applyForBotSeat
+      tags: [seat]
+      summary: Apply for a seat for one's own bot. Requires membership of the organization.
+      description: >-
+        For an open seat the body names it and the version read. For a
+        new one it holds the terms, and garam makes the seat, `applied`,
+        with them: its instructions are not shown to members until
+        `changeBotSeat` shows them.
+
+
+        An application makes no bot. An administrator approves it
+        (`approveBotSeat`), which makes it a request the member then
+        accepts. At most 50 of a member's bots, requests and
+        applications are open in one organization, and 200 of their
+        registrations are kept.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSeatApplication'
+      responses:
+        '201':
+          description: The seat as its applicant reads it, `applied`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyBotSeat'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seat-applications/{request}:
+    delete:
+      operationId: withdrawBotSeatApplication
+      tags: [seat]
+      summary: Take back an application. Requires being who applied.
+      description: >-
+        The seat is `open` again. One the application made, and that no
+        bot was ever in, is deleted with its terms.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seatRequest'
+        - name: version
+          in: query
+          required: true
+          description: >-
+            The version of the terms the caller read.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '204':
+          description: The application is taken back.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seat-applications/{request}/approval:
+    post:
+      operationId: approveBotSeat
+      tags: [seat]
+      summary: Approve an application. Requires `iam:bot.register`.
+      description: >-
+        It ends the application and opens a request in its place for the
+        same member, whose identifier the answer carries. The seat is
+        `asked`: the member then chooses the AI and the PC and accepts.
+        Terms that changed since `version` are 409 `bot_seat.changed`.
+        `rights` is as `askForBotSeat` has it.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seatRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSeatApproval'
+      responses:
+        '200':
+          description: The seat, `asked`, with the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotSeat'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seat-applications/{request}/refusal:
+    post:
+      operationId: declineBotSeatApplication
+      tags: [seat]
+      summary: Decline an application. Requires `iam:bot.register`.
+      description: >-
+        The seat is `open` again. One the application made, and that no
+        bot was ever in, is deleted with its terms, which were the
+        applicant's words.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seatRequest'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotSeatTermsAnswer'
+      responses:
+        '204':
+          description: The application is declined.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/bot-seats:
+    get:
+      operationId: listMyBotSeats
+      tags: [seat]
+      summary: List the seats that wait on the signed-in person or hold their bot, in every organization.
+      description: >-
+        Each request to them and application of theirs that is live,
+        each bot of theirs in a seat, and each that was taken out, as
+        `removed`, for as long as garam keeps its registration. So a
+        desktop cuts a bot off on the word `removed` alone, and never
+        because one is missing from the list, which can also be an error
+        or an organization that cannot be read. At most 100 to a page.
+      parameters:
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The seats.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyBotSeatList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/bot-memories:
+    get:
+      operationId: listMyBotMemories
+      tags: [seat]
+      summary: Read what garam still holds of the memory of the signed-in person's bots.
+      description: >-
+        The pages a bot of theirs wrote of itself in an organization,
+        with their text, the oldest first, at most 20 to a page. They
+        are answered to that person alone, a member of the organization
+        still or not, and whatever a policy grants (garam-server
+        ADR-0393 decision 10).
+      parameters:
+        - name: bot
+          in: query
+          required: false
+          description: >-
+            Lists those of this bot alone, by its GRN.
+          schema:
+            type: string
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyBotMemoryList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/me/bot-memories/{page}:
+    delete:
+      operationId: deleteMyBotMemory
+      tags: [seat]
+      summary: Delete a page of the memory of the signed-in person's bot.
+      description: >-
+        The page goes with the pages beneath it, for good and not to the
+        trash. One that is not of a bot of theirs is 404, as one that is
+        not there.
+      parameters:
+        - $ref: '#/components/parameters/coworkPage'
+      responses:
+        '204':
+          description: The page is deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/cowork/memory-pages/{bot}/moved:
+    post:
+      operationId: forgetMovedMemory
+      tags: [seat]
+      security:
+        - registeredBotCredential: []
+      summary: Delete the memory pages a bot's PC has taken over. Presents the bot's credential.
+      description: >-
+        The desktop brings its bot's memory to the PC, and names here
+        each page it has written there with the version it wrote. garam
+        deletes those. One that changed since that version is kept, and
+        the answer names it, to be read again.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MovedMemory'
+      responses:
+        '200':
+          description: What was kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovedMemoryKept'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/seats/{seat}/mail/{mail}:
+    delete:
+      operationId: takeBackSeatMail
+      tags: [seat]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Take back a message that waits at an empty seat. Requires having sent it, as a person or a bot.
+      description: >-
+        The message is deleted. One the seat's next bot has been given
+        already is 409, and one the caller did not send 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/seat'
+        - $ref: '#/components/parameters/seatMailId'
+      responses:
+        '204':
+          description: The message is taken back.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/seats/{seat}/mail:
     post:
       operationId: sendSeatMail
@@ -4183,9 +5117,15 @@ paths:
           $ref: '#/components/responses/Error'
     post:
       operationId: requestBotRegistration
+      deprecated: true
       tags: [registration]
       summary: Offer a personal bot to an organization. Requires membership of it.
       description: >-
+        Deprecated: `applyForBotSeat` replaces it, and it answers 410
+        `app.update_needed` from the release that serves the seats
+        (ADR-0394 decision 21).
+
+
         The signed-in member asks the organization to take a personal bot
         by its SOUL alone: the name, the SOUL text and its isolation.
         Nothing else of the bot is sent. Only the owner offers a bot: an
@@ -4223,9 +5163,15 @@ paths:
   /v1/orgs/{org}/bot-registrations:
     get:
       operationId: listBotRegistrations
+      deprecated: true
       tags: [registration]
       summary: List an organization's bot registrations in every state. Requires membership of it.
       description: >-
+        Deprecated: `listBotSeats` and `listMyBotSeats` replace it, and
+        it answers 410 `app.update_needed` from the release that serves
+        the seats (ADR-0394 decision 21).
+
+
         A holder of `iam:bot.register` reads every registration of the
         organization, ended ones too, which the organization keeps with
         their mail. Any other member reads only their own. The SOUL is not
@@ -4250,9 +5196,15 @@ paths:
   /v1/orgs/{org}/registered-bots/{bot}:
     get:
       operationId: getBotRegistration
+      deprecated: true
       tags: [registration]
       summary: Read one registration with its SOUL. Requires being its owner or holding `iam:bot.register`.
       description: >-
+        Deprecated: `getBotSeat` replaces it, and it answers 410
+        `app.update_needed` from the release that serves the seats
+        (ADR-0394 decision 21).
+
+
         The registration with the SOUL text and its version, which the owner
         and the organization's administrators read before acceptance. Where
         there is none to answer, because it is missing, the caller may not
@@ -4285,9 +5237,15 @@ paths:
           $ref: '#/components/responses/Error'
     delete:
       operationId: endBotRegistration
+      deprecated: true
       tags: [registration]
       summary: End a registration. Requires being its owner or holding `iam:bot.register`.
       description: >-
+        Deprecated: `removeBotFromSeat` replaces it, and it answers 410
+        `app.update_needed` from the release that serves the seats
+        (ADR-0394 decision 21).
+
+
         Sets the state to `ended` and keeps the record and its mail with the
         organization. The bot's group and project memberships go in the
         same transaction, so the roles they carried go with them, and the
@@ -4311,9 +5269,15 @@ paths:
   /v1/orgs/{org}/registered-bots/{bot}/soul:
     put:
       operationId: reviseBotSoul
+      deprecated: true
       tags: [registration]
       summary: Replace the SOUL of a requested registration. Requires being its owner.
       description: >-
+        Deprecated: `changeBotSeatTerms` replaces it, and it answers 410
+        `app.update_needed` from the release that serves the seats
+        (ADR-0394 decision 21).
+
+
         Only while the registration is `requested`. The SOUL's version
         rises, so an approval of an earlier version is refused.
       parameters:
@@ -4347,9 +5311,15 @@ paths:
   /v1/orgs/{org}/registered-bots/{bot}/approval:
     post:
       operationId: approveBotRegistration
+      deprecated: true
       tags: [registration]
       summary: Accept a member's offer. Requires `iam:bot.register`.
       description: >-
+        Deprecated: `approveBotSeat` replaces it, and it answers 410
+        `app.update_needed` from the release that serves the seats
+        (ADR-0394 decision 21).
+
+
         Makes a `requested` registration `active`. The body names the SOUL
         version the administrator read: if the owner revised it since, the
         approval is refused with 409, so what is accepted is what was read.
@@ -14524,6 +15494,33 @@ components:
       x-go-name: SeatSlug
       schema:
         type: string
+    seatRequest:
+      name: request
+      in: path
+      required: true
+      description: The identifier of a seat's request or application.
+      x-go-name: SeatRequestID
+      schema:
+        type: string
+        maxLength: 64
+    seatRight:
+      name: right
+      in: path
+      required: true
+      description: The identifier of an entry of `listBotSeatRights`.
+      x-go-name: SeatRightID
+      schema:
+        type: string
+        maxLength: 64
+    seatMailId:
+      name: mail
+      in: path
+      required: true
+      description: The identifier of a message `sendSeatMail` stored.
+      x-go-name: SeatMailID
+      schema:
+        type: string
+        maxLength: 64
     group:
       name: group
       in: path
@@ -17636,6 +18633,14 @@ components:
         state:
           type: string
           enum: [requested, active, ended]
+        seat:
+          type: string
+          description: >-
+            The address of the seat it is in, or was in last. Absent
+            where the server keeps no seats yet.
+        job:
+          type: string
+          description: What its seat is for. Absent where nobody wrote it.
         isolation:
           $ref: '#/components/schemas/BotIsolation'
         ai:
@@ -18012,6 +19017,582 @@ components:
           minLength: 1
           maxLength: 200
           description: One line; null where there is none, or to take it away.
+    BotSeatState:
+      type: string
+      enum: [open, asked, applied, filled]
+      x-enum-varnames: [BotSeatOpen, BotSeatAsked, BotSeatApplied, BotSeatFilled]
+      description: >-
+        `open` has nobody asked and no bot; `asked` waits for a member's
+        answer; `applied` waits for the organization's; in `filled` a
+        member's bot is in it.
+    BotSeatTerms:
+      type: object
+      description: >-
+        What both sides agree to. A version is never rewritten.
+      required: [name, job, instructions]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The seat's name, and that of the bot in it.
+        job:
+          type: string
+          maxLength: 128
+          description: >-
+            What the seat is for, in a few words. It gives no right.
+        instructions:
+          type: string
+          minLength: 1
+          maxLength: 65536
+          description: What the bot in the seat is told.
+    BotSeatVersion:
+      type: object
+      description: One version of a seat's terms.
+      required: [version, name, job, instructions, at]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The seat's name, and that of the bot in it.
+        job:
+          type: string
+          maxLength: 128
+          description: >-
+            What the seat is for, in a few words. It gives no right.
+        instructions:
+          type: string
+          minLength: 1
+          maxLength: 65536
+          description: What the bot in the seat is told.
+        at:
+          type: string
+          format: date-time
+          description: When it was written.
+    BotSeatDraft:
+      type: object
+      required: [terms]
+      properties:
+        terms:
+          $ref: '#/components/schemas/BotSeatTerms'
+        about:
+          type: string
+          maxLength: 200
+          description: The seat's introduction, one line.
+        teams:
+          type: array
+          maxItems: 50
+          description: >-
+            The GRNs of the teams the seat is in. That gives its bot
+            none of what a team has.
+          items:
+            type: string
+        keeper:
+          type: string
+          description: >-
+            The GRN of the administrator who answers for the seat; the
+            caller where absent.
+        instructionsShown:
+          type: boolean
+          default: true
+          description: >-
+            Whether every member may read the instructions while the
+            seat is open.
+    BotSeatPatch:
+      type: object
+      description: What is absent stays as it is.
+      properties:
+        about:
+          type: [string, 'null']
+          maxLength: 200
+          x-go-type: json.RawMessage
+          x-go-type-skip-optional-pointer: true
+          x-omitempty: true
+          description: >-
+            The seat's introduction, one line; null takes it away.
+        teams:
+          type: array
+          maxItems: 50
+          description: The GRNs of every team the seat is in.
+          items:
+            type: string
+        keeper:
+          type: string
+          description: >-
+            The GRN of the administrator who answers for the seat.
+        instructionsShown:
+          type: boolean
+          description: >-
+            Whether every member may read the instructions while the
+            seat is open.
+    BotSeatTermsChange:
+      type: object
+      required: [version, terms]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version the caller read.
+        terms:
+          $ref: '#/components/schemas/BotSeatTerms'
+    BotSeatTermsAnswer:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version of the terms the caller read.
+    BotSeatAsk:
+      type: object
+      required: [seat, member, version, rights]
+      properties:
+        seat:
+          type: string
+          description: The seat's address.
+        member:
+          type: string
+          description: The GRN of the member.
+        version:
+          type: integer
+          minimum: 1
+          description: The version of the terms the caller read.
+        rights:
+          type: array
+          maxItems: 500
+          description: >-
+            The identifiers of the entries of `listBotSeatRights` that
+            are confirmed. Empty gives the bot nothing.
+          items:
+            type: string
+    BotSeatApproval:
+      type: object
+      required: [version, rights]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version of the terms the caller read.
+        rights:
+          type: array
+          maxItems: 500
+          description: >-
+            The confirmed entries, as `BotSeatAsk.rights` has them.
+          items:
+            type: string
+    BotSeatApplication:
+      type: object
+      description: >-
+        An application for an open seat has `seat` and `version`, and
+        one for a new seat `terms`. Both, or neither, is 400.
+      properties:
+        seat:
+          type: string
+          description: The address of the open seat.
+        version:
+          type: integer
+          minimum: 1
+          description: The version of that seat's terms the caller read.
+        terms:
+          $ref: '#/components/schemas/BotSeatTerms'
+    BotSeatPC:
+      type: object
+      description: A PC of the member's, by their word.
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: An identifier the desktop draws once and keeps.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: A name for people to read.
+    BotSeatAcceptance:
+      type: object
+      required: [version, pc, isolation]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version of the terms the member read.
+        pc:
+          $ref: '#/components/schemas/BotSeatPC'
+        isolation:
+          $ref: '#/components/schemas/BotIsolation'
+        ai:
+          $ref: '#/components/schemas/BotAIBody'
+    BotSeatMove:
+      type: object
+      required: [bot, pc]
+      properties:
+        bot:
+          type: string
+          description: The GRN of the bot in the seat.
+        pc:
+          $ref: '#/components/schemas/BotSeatPC'
+    BotSeatRequest:
+      type: object
+      description: >-
+        One request of the organization's or one application of a
+        member's. Every answer to it names it, and it is good once.
+      required: [id, by, member, version, at]
+      properties:
+        id:
+          type: string
+        by:
+          type: string
+          enum: [organization, member]
+          x-enum-varnames: [BotSeatRequestByOrganization, BotSeatRequestByMember]
+          description: >-
+            Which side waits for the other's answer. An approved
+            application is a request of the organization's.
+        member:
+          $ref: '#/components/schemas/ContactName'
+        version:
+          type: integer
+          description: The version of the terms it is for.
+        at:
+          type: string
+          format: date-time
+    BotSeatBot:
+      type: object
+      description: The bot in a seat.
+      required: [grn, owner, acceptedVersion, since]
+      properties:
+        grn:
+          type: string
+        owner:
+          $ref: '#/components/schemas/ContactName'
+        ai:
+          $ref: '#/components/schemas/BotAI'
+        isolation:
+          $ref: '#/components/schemas/BotIsolation'
+        acceptedVersion:
+          type: integer
+          description: The version of the terms it runs with.
+        declinedVersion:
+          type: integer
+          description: >-
+            The later version its owner declined, while that is the
+            last.
+        since:
+          type: string
+          format: date-time
+    BotSeat:
+      type: object
+      description: >-
+        A place the organization keeps for a member's bot. It is a
+        record and no principal.
+      required: [id, state, version, name, job, teams, instructionsShown, createdAt]
+      properties:
+        id:
+          type: string
+          description: Its address, which stays whatever bot is in it.
+          example: grn:acme/iam/seat/4k7q2m
+        state:
+          $ref: '#/components/schemas/BotSeatState'
+        version:
+          type: integer
+          description: The last version of its terms.
+        name:
+          type: string
+        job:
+          type: string
+          description: What it is for; empty where nobody wrote it.
+        instructions:
+          type: string
+          description: >-
+            Answered by `getBotSeat` alone, to who may read them.
+        instructionsShown:
+          type: boolean
+          description: >-
+            Whether every member may read the instructions while the
+            seat is open.
+        about:
+          type: string
+          maxLength: 200
+          description: Its introduction. Absent where nobody wrote one.
+        keeper:
+          $ref: '#/components/schemas/ContactName'
+          description: >-
+            The administrator who answers for it. Absent where they left
+            or are none any more; the organization's owners answer then.
+        teams:
+          type: array
+          description: The teams it is in that the caller may read.
+          items:
+            $ref: '#/components/schemas/ContactName'
+        teamsApart:
+          type: array
+          description: >-
+            Of a filled seat, each team that it or its bot is in and the
+            other is not.
+          items:
+            $ref: '#/components/schemas/ContactName'
+        bot:
+          $ref: '#/components/schemas/BotSeatBot'
+          description: Present while the seat is `filled`.
+        request:
+          $ref: '#/components/schemas/BotSeatRequest'
+          description: >-
+            The live one, while the seat is `asked` or `applied`.
+            Answered to a holder of `iam:bot.register` and to the member
+            it names.
+        leftOut:
+          type: array
+          description: >-
+            What was confirmed for the bot in it and not given, since
+            who confirmed it could not give it any more at the
+            acceptance. Answered to a holder of `iam:bot.register`.
+          items:
+            $ref: '#/components/schemas/BotSeatRight'
+        waiting:
+          $ref: '#/components/schemas/BotSeatWaiting'
+        createdAt:
+          type: string
+          format: date-time
+    BotSeatWaiting:
+      type: object
+      description: >-
+        What waits for the next bot of a seat, answered to a holder of
+        `iam:bot.register`. No text of it is answered to anybody but who
+        sent it.
+      required: [messages, tasks, from]
+      properties:
+        messages:
+          type: integer
+        tasks:
+          type: integer
+          description: >-
+            The open tasks given to the seat or to the bot in it, which
+            go back to who gave them where the seat is deleted.
+        from:
+          type: array
+          maxItems: 20
+          description: >-
+            Who sent the messages, the one who has waited longest first.
+          items:
+            $ref: '#/components/schemas/ContactName'
+        since:
+          type: string
+          format: date-time
+          description: When the oldest message came.
+    BotSeatList:
+      type: object
+      required: [seats]
+      properties:
+        seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/BotSeat'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    BotSeatRightKind:
+      type: string
+      enum: [team, project, role, page, app_connection, policy]
+      x-enum-varnames: [BotSeatRightTeam, BotSeatRightProject, BotSeatRightRole, BotSeatRightPage, BotSeatRightAppConnection, BotSeatRightPolicy]
+      description: >-
+        `policy` is a policy the organization wrote that names the last
+        bot. garam does not write it again: it is listed to be written
+        by hand, and confirming it is 400.
+    BotSeatRightDraft:
+      type: object
+      required: [kind, resource]
+      properties:
+        kind:
+          $ref: '#/components/schemas/BotSeatRightKind'
+        resource:
+          type: string
+          maxLength: 512
+          description: >-
+            The GRN of the team, the project or what a role is linked
+            on, the identifier of the page, or the name of the app
+            connection.
+        role:
+          type: string
+          maxLength: 128
+          description: >-
+            Of a `role`, the role's name, and of a `page`, a
+            `CoworkShareRole`. Absent otherwise.
+    BotSeatRight:
+      type: object
+      required: [id, kind, resource, givable]
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/BotSeatRightKind'
+        resource:
+          type: string
+          description: >-
+            As `BotSeatRightDraft.resource` has it; of a `policy`, its
+            name.
+        name:
+          type: string
+          description: >-
+            What the resource is called. Absent where the caller may not
+            read it.
+        role:
+          type: string
+        givable:
+          type: boolean
+          description: >-
+            Whether the caller may give it now. It is asked again where
+            it is confirmed and where the member accepts.
+    BotSeatRightList:
+      type: object
+      required: [rights]
+      properties:
+        rights:
+          type: array
+          items:
+            $ref: '#/components/schemas/BotSeatRight'
+    MyBotSeat:
+      type: object
+      description: >-
+        A seat as the member it asks, who applied, or whose bot is or
+        was in it reads it.
+      required: [organization, seat, state, terms]
+      properties:
+        organization:
+          $ref: '#/components/schemas/ContactName'
+        seat:
+          type: string
+          description: The seat's address.
+        state:
+          type: string
+          enum: [asked, applied, filled, removed]
+          x-enum-varnames: [MyBotSeatAsked, MyBotSeatApplied, MyBotSeatFilled, MyBotSeatRemoved]
+          description: >-
+            `removed` says that the bot was taken out. garam keeps no
+            word on what becomes of it on the PC.
+        terms:
+          $ref: '#/components/schemas/BotSeatVersion'
+          description: >-
+            The last version; of a `removed` one, the version its owner
+            accepted.
+        acceptedTerms:
+          $ref: '#/components/schemas/BotSeatVersion'
+          description: >-
+            The version the bot runs with, where that is not `terms`.
+        declinedVersion:
+          type: integer
+          description: >-
+            Present where the member declined `terms` for the bot in the
+            seat.
+        keeper:
+          $ref: '#/components/schemas/ContactName'
+        teams:
+          type: array
+          description: >-
+            The teams the seat is in that the member may read.
+          items:
+            $ref: '#/components/schemas/ContactName'
+        request:
+          $ref: '#/components/schemas/BotSeatRequest'
+          description: >-
+            The live one, while the state is `asked` or `applied`.
+        bot:
+          type: string
+          description: >-
+            The GRN of the member's bot that is or was in the seat.
+        pc:
+          $ref: '#/components/schemas/BotSeatPC'
+          description: >-
+            Where the bot runs. Absent where no PC has said so yet.
+        since:
+          type: string
+          format: date-time
+          description: When the bot came to the seat.
+        removedAt:
+          type: string
+          format: date-time
+    MyBotSeatList:
+      type: object
+      required: [seats]
+      properties:
+        seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyBotSeat'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    MyBotMemory:
+      type: object
+      required: [id, organization, bot, path, title, body, version, changedAt]
+      properties:
+        id:
+          type: string
+        organization:
+          $ref: '#/components/schemas/ContactName'
+        bot:
+          $ref: '#/components/schemas/ContactName'
+        path:
+          type: array
+          description: >-
+            The titles of the pages above it in the bot's memory, the
+            top one first.
+          items:
+            type: string
+        title:
+          type: string
+        body:
+          type: string
+        version:
+          type: integer
+        changedAt:
+          type: string
+          format: date-time
+    MyBotMemoryList:
+      type: object
+      required: [pages]
+      properties:
+        pages:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyBotMemory'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    MovedMemory:
+      type: object
+      required: [pages]
+      properties:
+        pages:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [id, version]
+            properties:
+              id:
+                type: string
+                maxLength: 64
+              version:
+                type: integer
+                minimum: 1
+                description: The version the PC wrote.
+    MovedMemoryKept:
+      type: object
+      required: [kept]
+      properties:
+        kept:
+          type: array
+          description: >-
+            The identifiers of the pages that changed since the version
+            named.
+          items:
+            type: string
     SeatMail:
       type: object
       description: Mail stored for the bot in a seat, or for the next one there.

@@ -2941,7 +2941,8 @@ ADRs:
   owner's own; a PC signs in to an engine once, in a login folder its
   bots share while each has its own engine folder; no server's answer
   deletes a bot; every bot shows its AI and where it runs; supersedes
-  0335 and 0251 in part, amends 0295; accepted, not built
+  0335 and 0251 in part, amends 0295; accepted, the seats in the
+  contract and not served
 - [0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)
   — garam updates inside the app: each bot's workspace is run by a
   runner in a unit of its own that a new daemon takes over, versions lie

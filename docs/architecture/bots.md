@@ -50,6 +50,17 @@ How garam-server stores, wakes and judges these is garam-server's
   read from the declaration; a PC's is what the PC reports, which no
   screen says
   ([ADR-0412](./adr/0412-a-screen-says-the-model-a-bot-runs-on-alone-and-not-that-its-pc-reported-it.md)).
+- **An organization keeps a seat for a member's bot**, in the contract
+  and not served yet
+  ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)):
+  the seat has a name, a job, teams and instructions, and either side
+  starts. `askForBotSeat` asks a member and `applyForBotSeat` offers a
+  bot, both sides agree to one version of the terms, and only the
+  member's `acceptBotSeat` on one PC puts a bot in it. A bot leaves and
+  the seat stays, with its address, tasks and mail. The next one has the
+  rights an administrator confirms. The memory of a bot is its owner's
+  alone. The registration operations are deprecated for it and answer
+  until it is served.
 - **Decided, not built: a bot has contacts and finds the rest**
   ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)):
   by itself it sees the members of its teams and the addresses of the

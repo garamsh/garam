@@ -61,6 +61,12 @@ type Service interface {
 	// no other. It answers why each secret it left out is, with every
 	// other one set.
 	SyncGateway(ctx context.Context) error
+	// ForgetDecisions forgets what the bots were allowed by their
+	// organizations' decisions, those asked for now included, as at a
+	// sign-in and a sign-out. The next SyncGateway, which GatewayBehind
+	// then answers for, takes their copies out until they are allowed
+	// anew.
+	ForgetDecisions()
 	// GatewayBehind reports whether another SyncGateway may give a bot
 	// what the last did not, for a reason other than the keyring: the
 	// last failed, the gateway did not answer, or a check did not allow a
@@ -88,6 +94,9 @@ type service struct {
 	answers map[use]answer
 	ended   map[use]int
 	turn    int
+	// forgotten is the turn the organizations' decisions were last
+	// forgotten at. step guards it.
+	forgotten int
 	// askLimit is askLimit.
 	askLimit time.Duration
 	// listed says that the last sync listed every bot's model keys, and
@@ -101,7 +110,11 @@ type service struct {
 	waits atomic.Bool
 	// allowed says whether a bot granted a secret may use it now, the
 	// organization's decision included; nil allows every bot granted it.
-	allowed func(ctx context.Context, bot, id string) (bool, error)
+	allowed func(ctx context.Context, bot, id string) (bool, time.Time, error)
+	// decides says whether an organization decides for bot too; nil says
+	// that none does.
+	decides func(ctx context.Context, bot string) (bool, error)
+	now     func() time.Time
 	client  *http.Client
 	// usage is the model usage the LLM gateway reported, nil where the
 	// hub reads none.
@@ -118,7 +131,7 @@ func NewService(
 ) Service {
 	s := &service{
 		repository: repository, keyring: keyring, grants: grants, requests: requests,
-		gateway: noGateway{}, answers: map[use]answer{}, ended: map[use]int{}, askLimit: askLimit,
+		gateway: noGateway{}, answers: map[use]answer{}, ended: map[use]int{}, askLimit: askLimit, now: time.Now,
 		client: &http.Client{
 			Transport: transport,
 			Timeout:   sendTimeout,

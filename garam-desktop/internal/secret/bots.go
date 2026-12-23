@@ -21,48 +21,50 @@ func (s *service) Give(ctx context.Context, id, bot string) error {
 // The bot it is granted has no use of it until the permission check has
 // answered, which is asked with the other bots' keys listed.
 func (s *service) Granting(ctx context.Context, id string, grant func(context.Context) error) error {
-	uses, turn, granted, err := s.granting(ctx, id, grant)
-	if err != nil || len(uses) == 0 {
-		return joined(granted, err)
+	q, granted, err := s.granting(ctx, id, grant)
+	for _, uses := range [][]use{q.near, q.far} {
+		if err != nil || len(uses) == 0 {
+			continue
+		}
+		var left LeftOut
+		if left, err = s.askAndSync(ctx, uses, q.turn); err == nil {
+			err = left[id]
+		}
 	}
-	answers := s.ask(ctx, uses, turn)
-	s.step.Lock()
-	defer s.step.Unlock()
-	s.note(answers)
-	return joined(granted, s.syncAfter(ctx, id))
+	return joined(granted, err)
 }
 
 // granting is Granting up to the check, and answers what to ask it, why
 // the grant failed and why the rest did.
-func (s *service) granting(ctx context.Context, id string, grant func(context.Context) error) (uses []use, turn int, granted, err error) {
+func (s *service) granting(ctx context.Context, id string, grant func(context.Context) error) (q questions, granted, err error) {
 	s.step.Lock()
 	defer s.step.Unlock()
 	kept, err := s.repository.Get(ctx, id)
 	if err != nil {
-		return nil, 0, nil, err
+		return q, nil, err
 	}
 	if kept.Kind == KindOther {
-		return nil, 0, nil, ErrNoRoute
+		return q, nil, ErrNoRoute
 	}
 	if kept.Kind == KindModel {
 		s.listed = false
 		if err := s.gateway.UnlistModelKeys(ctx); err != nil {
-			return nil, 0, nil, gatewayFailed(err)
+			return q, nil, gatewayFailed(err)
 		}
 	}
 	granted = grant(ctx)
 	// A grant that failed may have been stored all the same.
 	left, err := s.sync(ctx)
 	if err != nil {
-		return nil, 0, granted, err
+		return q, granted, err
 	}
 	if ready, err := s.gateway.Ready(ctx); err != nil || !ready {
-		return nil, 0, granted, nil
+		return q, granted, nil
 	}
-	if uses, turn, err = s.usesOf(ctx, id); err == nil && len(uses) == 0 {
+	if q, err = s.questionsOf(ctx, id); err == nil && len(q.near)+len(q.far) == 0 {
 		err = left[id]
 	}
-	return uses, turn, granted, err
+	return q, granted, err
 }
 
 // joined is both errors, and the one there is as it is.
@@ -82,10 +84,15 @@ func (s *service) TakeBack(ctx context.Context, id, bot string) error {
 		return err
 	}
 	s.end(id, bot)
-	if dropped, err := s.gateway.Drop(ctx, id, bot); dropped && err == nil {
+	dropped, dropErr := s.gateway.Drop(ctx, id, bot)
+	if dropped && dropErr == nil {
 		return nil
 	}
-	// Another bot's copy left out is no failure of taking this one's back.
+	// Another bot's copy left out is no failure of taking this one's back,
+	// nor is a locked keyring where the gateway was given no copy yet.
 	_, err := s.sync(ctx)
+	if dropErr == nil && errors.Is(err, ErrKeyringLocked) {
+		return nil
+	}
 	return err
 }

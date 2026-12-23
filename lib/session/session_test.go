@@ -461,3 +461,44 @@ func TestBearer_ARefreshOutlivesItsCallerAndEndsByItself(t *testing.T) {
 	assert.True(t, errorx.IsKind(err, errorx.KindUnavailable), "%v", err)
 	assert.NoError(t, ctx.Err(), "it ended by itself")
 }
+
+// A process that ends waits for a refresh the platform has, whose lost
+// answer signs the person out, and starts none it would have to wait for.
+func TestClose_WaitsForARefreshUnderWayAndLetsNoneStart(t *testing.T) {
+	now := time.Now()
+	s, _ := newSession(t, &now)
+	signIn(t, s)
+	w := waiting{next: http.DefaultTransport, reached: make(chan struct{}, 1), goOn: make(chan struct{})}
+	if s.HTTP.Transport != nil {
+		w.next = s.HTTP.Transport
+	}
+	s.HTTP = &http.Client{Transport: w}
+	now = now.Add(2 * time.Hour)
+
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := s.Bearer(ended)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Empty(t, w.reached, "a caller that ended starts no refresh")
+
+	got, closed := make(chan error, 1), make(chan struct{})
+	go func() { _, err := s.Bearer(t.Context()); got <- err }()
+	<-w.reached
+	go func() { s.Close(); close(closed) }()
+	select {
+	case <-closed:
+		require.Fail(t, "the refresh is under way")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(w.goOn)
+	<-closed
+	require.NoError(t, <-got)
+	_, err = s.Bearer(t.Context())
+	require.NoError(t, err, "the next tokens are kept, and need no refresh yet")
+
+	now = now.Add(2 * time.Hour)
+	_, err = s.Bearer(t.Context())
+	assert.True(t, errorx.IsKind(err, errorx.KindUnavailable), "%v", err)
+	assert.Empty(t, w.reached)
+	s.Close()
+}

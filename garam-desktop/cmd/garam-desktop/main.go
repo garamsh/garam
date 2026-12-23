@@ -266,6 +266,8 @@ func main() {
 		})
 	}
 	err = wails.Run()
+	// Work with no end of its own may be refreshing the session still.
+	signedIn.Close()
 	if closeErr := files.Close(); closeErr != nil {
 		log.Print(closeErr)
 	}

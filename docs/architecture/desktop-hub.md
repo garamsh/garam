@@ -445,12 +445,19 @@ The app around them is [desktop-app.md](./desktop-app.md).
   does not run is marked too where no bot was given a key; one that runs
   and does not answer is a sync that failed.
   The permission check, which can wait for garam, is asked before the
-  lock is taken, 30 seconds a step in all, and a sync under the lock
-  takes what it last answered. An answer it did not give in time leaves
-  the last one standing, and one to a question from before the secret was
-  taken back is dropped. Taking a secret back asks nothing: it takes that
-  bot's copy out of the table the gateway was last given, with the
-  keyring locked too.
+  lock is taken, 16 uses at a time and 30 seconds a step in all, and a
+  sync under the lock takes what it last answered. One question of garam
+  ends after 10 seconds, and the check then answers from the decision
+  kept, which denies once it is older than `GARAM_DECISION_MAX_AGE`. The
+  bots no organization decides for are asked about and synced first. A
+  check with no answer in time leaves the last one standing until the
+  organization's decision it rests on is that old. An answer to a
+  question from before the secret was taken back is dropped, as are
+  those that rest on a decision at each sign-in, sign-out and leaving,
+  which take those copies out at the next sync. Taking a secret back asks
+  nothing: it takes that bot's copy out of the table the gateway was last
+  given, with the keyring locked too, as a sync a locked keyring holds
+  back does with each copy that is allowed no longer.
   A sync the gateway did not take is tried again each minute, as is one
   whose check denied a bot a secret it was given, and one a locked
   keyring held back once it is unlocked. What each bot may use is asked

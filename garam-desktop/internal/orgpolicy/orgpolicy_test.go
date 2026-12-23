@@ -84,11 +84,11 @@ func setup(t *testing.T, p *platform, s registered, options ...orgpolicy.Option)
 
 func TestDecideAsksThePlatformForABotOfAnOrganization(t *testing.T) {
 	p := &platform{account: "me", denied: map[string][]string{"acme": {"evil.example"}}}
-	svc, _ := setup(t, p, registered{"ann": "acme"})
+	svc, c := setup(t, p, registered{"ann": "acme"})
 
 	allowed, err := svc.Decide(t.Context(), "ann", orgpolicy.SiteReach, "good.example")
 	require.NoError(t, err)
-	assert.Equal(t, orgpolicy.Decision{Covered: true, Allow: true}, allowed)
+	assert.Equal(t, orgpolicy.Decision{Covered: true, Allow: true, Until: c.at.Add(orgpolicy.DefaultMaxAge)}, allowed)
 
 	denied, err := svc.Decide(t.Context(), "ann", orgpolicy.SiteReach, "evil.example")
 	require.NoError(t, err)
@@ -279,6 +279,7 @@ func TestDecideUsesTheLastDecisionOffline(t *testing.T) {
 	_, err = svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "notes")
 	require.NoError(t, err)
 
+	until := c.at.Add(orgpolicy.DefaultMaxAge)
 	p.err = errorx.New(errorx.KindUnavailable, "offline")
 	c.at = c.at.Add(time.Hour)
 
@@ -287,7 +288,54 @@ func TestDecideUsesTheLastDecisionOffline(t *testing.T) {
 	assert.Equal(t, orgpolicy.Decision{Covered: true, Reason: "the organization acme denies this"}, denied)
 	allowed, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "notes")
 	require.NoError(t, err)
-	assert.Equal(t, orgpolicy.Decision{Covered: true, Allow: true}, allowed)
+	assert.Equal(t, orgpolicy.Decision{Covered: true, Allow: true, Until: until}, allowed, "it is no newer for being used")
+}
+
+// silent is a platform that answers nothing until its caller gives up.
+type silent struct{ *platform }
+
+func (silent) Account(ctx context.Context) (string, error) {
+	<-ctx.Done()
+	return "", ctx.Err()
+}
+
+// What waits for a decision may have its own time end first, and gets
+// the answer without garam all the same.
+func TestDecideAnswersFromWhatIsKeptWhereThePlatformDoesNotAnswer(t *testing.T) {
+	db, err := store.Open(t.Context(), t.TempDir()+"/hub.db")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	c := &clock{at: time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)}
+	bots := registered{"ann": "acme"}
+	answering := &platform{account: "me"}
+	_, err = orgpolicy.NewService(answering, bots, sqlite.New(db), c.now).Decide(t.Context(), "ann", orgpolicy.ToolCall, "notes")
+	require.NoError(t, err)
+	until := c.at.Add(orgpolicy.DefaultMaxAge)
+
+	for name, tt := range map[string]struct {
+		asks, caller time.Duration
+		callerEnds   bool
+	}{
+		"one asking ends by itself": {20 * time.Millisecond, 5 * time.Second, false},
+		"its caller's time ends":    {5 * time.Second, 200 * time.Millisecond, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc := orgpolicy.NewService(silent{answering}, bots, sqlite.New(db), c.now, orgpolicy.WithAskLimit(tt.asks))
+			decide := func(at time.Time) orgpolicy.Decision {
+				c.at = at
+				ctx, cancel := context.WithTimeout(t.Context(), tt.caller)
+				defer cancel()
+				d, err := svc.Decide(ctx, "ann", orgpolicy.ToolCall, "notes")
+				require.NoError(t, err)
+				assert.Equal(t, tt.callerEnds, ctx.Err() != nil)
+				return d
+			}
+			assert.Equal(t, orgpolicy.Decision{Covered: true, Allow: true, Until: until}, decide(until))
+			late := decide(until.Add(time.Second))
+			assert.True(t, late.Covered)
+			assert.False(t, late.Allow)
+		})
+	}
 }
 
 func TestDecideDeniesOfflineWhereNoDecisionWasFetched(t *testing.T) {
@@ -435,7 +483,7 @@ func TestOfflineDecisionsStandOnlyWithinTheMaxAge(t *testing.T) {
 	c.at = c.at.Add(6 * time.Hour)
 	allowed, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "notes")
 	require.NoError(t, err)
-	assert.Equal(t, orgpolicy.Decision{Covered: true, Allow: true}, allowed, "at the max age the decision still stands")
+	assert.Equal(t, orgpolicy.Decision{Covered: true, Allow: true, Until: c.at}, allowed, "at the max age the decision still stands")
 
 	c.at = c.at.Add(time.Second)
 	for _, target := range []string{"files", "notes"} {
@@ -463,7 +511,7 @@ func TestTheMaxAgeDoesNotDenyWhileThePlatformAnswers(t *testing.T) {
 	c.at = c.at.Add(48 * time.Hour)
 	d, err := svc.Decide(t.Context(), "ann", orgpolicy.ToolCall, "files")
 	require.NoError(t, err)
-	assert.Equal(t, orgpolicy.Decision{Covered: true, Allow: true}, d)
+	assert.Equal(t, orgpolicy.Decision{Covered: true, Allow: true, Until: c.at.Add(time.Hour)}, d)
 }
 
 func TestTheMaxAgeDefaultsWhereNoneIsSet(t *testing.T) {

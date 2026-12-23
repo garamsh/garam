@@ -198,7 +198,33 @@ func TestAccounts_SaysThatASignInMayBeNeeded_ACCT6(t *testing.T) {
 	loginState(t, s, v1alpha1.LoginLoggedIn)
 	_, err := s.GiveMessage("ada", "m", "hello", nil, nil)
 	require.NoError(t, err)
-	assert.Empty(t, reasonOf(t, s, "ada", "m"))
+	assert.Equal(t, v1alpha1.ReasonEngineUnanswered, reasonOf(t, s, "ada", "m"))
+}
+
+func TestMessage_SaysThatItsBotsEngineGivesNoAnswerForLong_MSG12(t *testing.T) {
+	e := &loginEngine{}
+	s, g := guardedPlace(t, e)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	_, err := s.GiveMessage("ada", "m", "hello", nil, nil)
+	require.NoError(t, err)
+	missedFor := func(d time.Duration) {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		now := g.opts.Now()
+		g.unanswered[hostworkspace.ClaudeHarness+"/"+accounts.DefaultID] = missedAnswers{since: now.Add(-d), last: now}
+	}
+	missedFor(guardSlow - 10*time.Second)
+	assert.Empty(t, reasonOf(t, s, "ada", "m"), "it may answer any moment")
+	missedFor(guardSlow)
+	assert.Equal(t, v1alpha1.ReasonEngineUnanswered, reasonOf(t, s, "ada", "m"))
+	_, err = s.SetStopped("ada", true)
+	require.NoError(t, err)
+	assert.Empty(t, reasonOf(t, s, "ada", "m"), "a stopped Bot waits for its start")
+	_, err = s.SetStopped("ada", false)
+	require.NoError(t, err)
+
+	require.Empty(t, checked(t, g, "ada"))
+	assert.Empty(t, reasonOf(t, s, "ada", "m"), "the engine answered")
 }
 
 // refusedByGuard has the guard hold the account's login refused, as after it found ada could have changed it.
@@ -236,7 +262,7 @@ func TestAccounts_ABotThatMovedOnBeforeWaitsForNoSignIn_ACCT6(t *testing.T) {
 		}, "needs a new sign-in", []string{"ada"}, v1alpha1.ReasonSignInNeeded},
 		"in doubt": {func(_ *testing.T, _ *service, g *LoginGuard, e *loginEngine) {
 			inDoubt(g, e, accounts.DefaultID, "ada")
-		}, notConfirmed, nil, ""},
+		}, notConfirmed, nil, v1alpha1.ReasonEngineUnanswered},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := &loginEngine{}

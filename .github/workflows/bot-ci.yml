@@ -131,6 +131,12 @@ jobs:
       - run: make ci
         env:
           GARAM_BOT_REQUIRE_USERNS: "1"
+      # The real Claude Code, at the version the Makefile pins, on a login folder
+      # in the host sandbox this job set up, against a stand-in of its provider:
+      # no login or key is needed (bot ADR 0109).
+      - run: make test-login-engine
+        env:
+          GARAM_BOT_REQUIRE_USERNS: "1"
 
   docker:
     needs: changes

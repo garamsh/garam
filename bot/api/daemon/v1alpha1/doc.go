@@ -244,6 +244,9 @@ const (
 	// ReasonNoModelKey is that of a Bot that was given no model key and has no login to run on in its
 	// place. Since 0.30.0.
 	ReasonNoModelKey = "noModelKey"
+	// ReasonEngineUnanswered is that of a Bot that waits for its engine, which has not said for long whose
+	// the login is. Since 0.30.0.
+	ReasonEngineUnanswered = "engineUnanswered"
 )
 
 // The auth kinds of a Bot (OBJ-9). The enumeration is open (VER-5).

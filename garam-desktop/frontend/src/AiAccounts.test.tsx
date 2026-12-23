@@ -506,12 +506,13 @@ test("a message keeps its state unless the sign-in line is shown", () => {
   expect(screen.queryByText("No answer yet.")).toBeNull();
 });
 
-test("a message that waits for a model key says so in one line", () => {
+test("a message that waits for a model key or its engine says so in one line", () => {
   for (const [reason, line] of Object.entries({
     modelKeysUnlisted: "Waiting: the keys can’t be read yet",
     modelKeyMissing: "Waiting: the saved key can’t be found",
     modelKeyRefused: "Waiting: this bot can’t use its key now",
     noModelKey: "Waiting: this bot has no key yet",
+    engineUnanswered: "The AI is not answering. Checking again",
   })) {
     const draw = (task: string) =>
       render(

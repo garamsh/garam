@@ -26,6 +26,18 @@ func (s *service) usesLoginLocked(bot *declaration.Bot) bool {
 	return err == nil && !key
 }
 
+// waitsForEngineLocked reports whether the Bot waits for its engine, which has not said for long whose the
+// login of the account it would run on is. s.mu is held.
+func (s *service) waitsForEngineLocked(bot *declaration.Bot) bool {
+	harness := bot.Spec.Agent.Harness
+	if s.guard == nil || !s.accountEngine(harness) || !s.usesLoginLocked(bot) || s.goesOnLocked(bot) {
+		return false
+	}
+	choice, err := s.accountChoiceLocked(bot)
+
+	return err == nil && choice.ID != "" && s.guard.Slow(harness, choice.ID)
+}
+
 // waitReasonLocked is the reason of MSG-12 a waiting message of the Bot's has, empty for none. s.mu is held.
 func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 	agent := bot.Spec.Agent
@@ -35,6 +47,9 @@ func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 	provider := s.providerLocked(bot)
 	if s.stops[bot.Name] == stopDone || s.worksElsewhere(provider) {
 		return ""
+	}
+	if s.waitsForEngineLocked(bot) {
+		return v1alpha1.ReasonEngineUnanswered
 	}
 	loginless := s.loginless && provider != "" || s.moves != nil && s.moves.LacksLogin(agent.Harness)
 	loginless = loginless && needsLogin(agent.Harness, agent.Model)

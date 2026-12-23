@@ -260,6 +260,9 @@ const (
 	// ReasonNoModelKey is a task that waits as the bot was given no
 	// model key and has no login to run on.
 	ReasonNoModelKey = "noModelKey"
+	// ReasonEngineUnanswered is a task that waits as the bot's engine
+	// has not said for long whose the login is. The daemon asks again.
+	ReasonEngineUnanswered = "engineUnanswered"
 )
 
 // EventKind says what happened in a conversation besides a message.

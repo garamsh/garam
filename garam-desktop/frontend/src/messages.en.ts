@@ -107,6 +107,7 @@ export const en = {
   "transcript.keyNotFound": "Waiting: the saved key can’t be found",
   "transcript.keyNotUsable": "Waiting: this bot can’t use its key now",
   "transcript.noKey": "Waiting: this bot has no key yet",
+  "transcript.engineUnanswered": "The AI is not answering. Checking again",
   "claude.invalid": "The code is not one line of text. Check it and try again.",
   "newBot.accountLogin":
     "This bot works on this PC’s {engine} account. If you have not signed in yet, sign in under AI accounts in Settings.",

@@ -148,6 +148,8 @@ const (
 	// guardDoubts is how long an engine may give no answer before the person is told that the account may
 	// need a sign-in.
 	guardDoubts = 10 * time.Minute
+	// guardSlow is how long an engine may give no answer before a message that waits for it says so.
+	guardSlow = 30 * time.Second
 )
 
 // LoginGuardOptions configure a LoginGuard.
@@ -310,6 +312,16 @@ func (g *LoginGuard) Doubted(harness, account string) bool {
 	defer g.mu.Unlock()
 
 	return g.doubted[harness+"/"+account]
+}
+
+// Slow reports whether the engine has not said for guardSlow whose the account's login is.
+func (g *LoginGuard) Slow(harness, account string) bool {
+	key := harness + "/" + account
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	missed, ok := g.unanswered[key]
+
+	return g.doubted[key] || ok && g.opts.Now().Sub(missed.since) >= guardSlow
 }
 
 // Refused are the harness's accounts whose login was refused and that need a sign-in, each with the Bots

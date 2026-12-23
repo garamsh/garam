@@ -60,6 +60,10 @@ superseding the rail of
 [ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)):
 one column of 260 pixels, and a tab bar above one content column.
 
+The column is the menu the web console draws too
+([Shared screens](./shared-screens.md)); `SpaceMenu.tsx` gives it the
+rows, the words and the screens' lists.
+
 The column holds, at its top, the chosen organization's mark and name,
 which open its home; a switch listing the organizations alone, the one
 chosen checked; and a + that offers joining or creating one. A person in

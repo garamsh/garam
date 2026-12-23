@@ -30,6 +30,8 @@ type coworkAPI struct {
 	noTree  bool
 	signIn  shopAPI
 	created string
+	// The bodies the page's shares were set with, in order.
+	shared  []string
 	changed string
 	checked []string
 }
@@ -79,6 +81,11 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		c.created = string(body)
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(node("n", "Plans/Kickoff", "Plans", "Kickoff", "page"))
+	case r.Method == http.MethodPut && path == "/v1/orgs/acme/cowork/nodes/a/sharing":
+		body, _ := io.ReadAll(r.Body)
+		c.shared = append(c.shared, string(body))
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"shares": []any{}, "recipients": []any{}, "listedOnly": false})
 	case path == "/v1/orgs/acme/cowork/my-schedule":
 		_ = json.NewEncoder(w).Encode(map[string]any{"nodes": []any{node("s", "Plans/Sync", "Plans", "Sync", "schedule")}})
 	case path == "/v1/me":
@@ -228,4 +235,19 @@ func TestCheckOrgCoworkBotRead_ReadsTheOrganizationsDecision(t *testing.T) {
 
 	_, err = c.CheckOrgCoworkBotRead(t.Context(), "acme", "m", "rev")
 	assert.True(t, errorx.IsKind(err, errorx.KindPermissionDenied), "a refusal is the organization's: %v", err)
+}
+
+func TestSetOrgCoworkShares_SaysTheNarrowingOnlyWhereItIsGiven(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+	narrowed := false
+
+	_, err := c.SetOrgCoworkShares(t.Context(), "acme", "a", nil, nil)
+	require.NoError(t, err)
+	_, err = c.SetOrgCoworkShares(t.Context(), "acme", "a", nil, &narrowed)
+	require.NoError(t, err)
+
+	require.Len(t, api.shared, 2)
+	assert.JSONEq(t, `{"shares":[]}`, api.shared[0])
+	assert.JSONEq(t, `{"shares":[],"listedOnly":false}`, api.shared[1])
 }

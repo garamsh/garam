@@ -1,3 +1,4 @@
+import type { AnsweredLook } from "../../lib/bot-look";
 import type { Party, TaskButton } from "../port/model";
 
 // A task its assignee has a bot of their own do (ADR-0398), as
@@ -6,6 +7,8 @@ import type { Party, TaskButton } from "../port/model";
 export interface ErrandPerson {
   id: string;
   name: string;
+  // The bot's, as it was when it was picked.
+  look?: AnsweredLook | null;
 }
 
 export type ErrandState =
@@ -76,6 +79,8 @@ export interface AssignBot {
   name: string;
   // The id its face is drawn from, where it is not `id`.
   face?: string;
+  // The look it is drawn with where this app keeps none for it.
+  look?: AnsweredLook | null;
   // Its PC's name or what it is for, under its name, where known.
   line?: string;
   // Absent where it is not told; no mark is drawn then.

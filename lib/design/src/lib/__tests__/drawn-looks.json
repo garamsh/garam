@@ -1,0 +1,122 @@
+[
+  {
+    "id": "bot",
+    "saved": "",
+    "look": {
+      "color": "teal",
+      "head": "antenna",
+      "face": null,
+      "tool": "magnifier"
+    }
+  },
+  {
+    "id": "bot-2",
+    "saved": "",
+    "look": {
+      "color": "orange",
+      "head": "hardhat",
+      "face": null,
+      "tool": "wrench"
+    }
+  },
+  {
+    "id": "bot-3",
+    "saved": "",
+    "look": {
+      "color": "rose",
+      "head": "beanie",
+      "face": null,
+      "tool": "pencil"
+    }
+  },
+  {
+    "id": "bot-4",
+    "saved": "",
+    "look": {
+      "color": "amber",
+      "head": null,
+      "face": "glasses",
+      "tool": "clipboard"
+    }
+  },
+  {
+    "id": "bot-5",
+    "saved": "",
+    "look": {
+      "color": "teal",
+      "head": "antenna",
+      "face": null,
+      "tool": "magnifier"
+    }
+  },
+  {
+    "id": "bot-6",
+    "saved": "",
+    "look": {
+      "color": "lime",
+      "head": "cap",
+      "face": null,
+      "tool": null
+    }
+  },
+  {
+    "id": "bot-7",
+    "saved": "not json",
+    "look": {
+      "color": "indigo",
+      "head": "headset",
+      "face": null,
+      "tool": null
+    }
+  },
+  {
+    "id": "검토-봇",
+    "saved": "null",
+    "look": {
+      "color": "amber",
+      "head": null,
+      "face": "glasses",
+      "tool": "clipboard"
+    }
+  },
+  {
+    "id": "bot-2",
+    "saved": "{\"color\":\"rose\",\"head\":null,\"face\":\"glasses\",\"tool\":\"pencil\"}",
+    "look": {
+      "color": "rose",
+      "head": null,
+      "face": "glasses",
+      "tool": "pencil"
+    }
+  },
+  {
+    "id": "bot-2",
+    "saved": "{\"color\":null,\"head\":\"cap\"}",
+    "look": {
+      "color": "orange",
+      "head": "cap",
+      "face": null,
+      "tool": "wrench"
+    }
+  },
+  {
+    "id": "bot-2",
+    "saved": "{\"color\":\"rose\",\"head\":7,\"face\":null,\"tool\":\"A pen\"}",
+    "look": {
+      "color": "rose",
+      "head": "hardhat",
+      "face": null,
+      "tool": "wrench"
+    }
+  },
+  {
+    "id": "bot-2",
+    "saved": "{}",
+    "look": {
+      "color": "orange",
+      "head": "hardhat",
+      "face": null,
+      "tool": "wrench"
+    }
+  }
+]

@@ -38,7 +38,7 @@ type garamBots struct {
 	serial int
 }
 
-func (g *garamBots) DeclarePersonalBot(_ context.Context, name, _ string) (string, error) {
+func (g *garamBots) DeclarePersonalBot(_ context.Context, name string, _ account.Shown) (string, error) {
 	if g.down != nil {
 		return "", g.down
 	}

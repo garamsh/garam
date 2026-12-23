@@ -695,7 +695,7 @@ function InboxOf({
         sender: name,
         organization: spaceName(one.cowork),
         note: undefined,
-        avatar: <Avatar id={id} bot={by.bot} name={name} />,
+        avatar: <Avatar id={id} bot={by.bot} name={name} look={by.look} />,
       };
     }
     const who: ReturnType<typeof from> =

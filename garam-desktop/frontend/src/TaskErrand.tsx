@@ -65,6 +65,7 @@ export function TaskErrand({
           pc: one.pc,
           status: one.status,
           off: one.off,
+          look: one.look,
         })),
       ),
     [calls],
@@ -120,7 +121,7 @@ export function TaskErrand({
           : undefined
       }
       own={own}
-      face={(id, size) => <HubAvatar id={id} size={size} />}
+      face={(id, size, look) => <HubAvatar id={id} size={size} look={look} />}
       t={words}
     />
   );

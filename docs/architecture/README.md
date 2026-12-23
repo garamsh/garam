@@ -2994,3 +2994,7 @@ ADRs:
 - [0402](./adr/0402-a-screen-the-desktop-and-the-web-both-have-is-drawn-once-in-lib-design-and-each-app-gives-it-a-port-and-its-words.md)
   — a screen both the desktop and the web have is drawn once in
   `lib/design`, and each app gives it a port and its words; accepted
+- [0403](./adr/0403-a-personal-bots-record-holds-the-look-it-is-drawn-with-as-names-of-parts-and-an-errand-keeps-it-as-picked.md)
+  — a declaration may carry the bot's `look`, the names of its colour and
+  parts, which an errand keeps as it was picked and by which nothing is
+  found or decided; adds to 0398 and 0401; accepted

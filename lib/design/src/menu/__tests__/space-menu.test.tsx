@@ -1,0 +1,280 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../ui/dropdown-menu";
+import { type MenuEnv, MenuProvider } from "../env";
+import { type MenuOrg, type MenuRow, SpaceMenu } from "../space-menu";
+
+const env: MenuEnv = {
+  t: (word, values) => [word, ...Object.values(values ?? {})].join(" "),
+  link: ({ href, ...props }) => <a {...props} href={href} />,
+};
+
+const acme = { id: "acme", name: "Acme" };
+
+function show({
+  mine = [{ key: "chat", href: "/chat" }],
+  organization = [],
+  org = acme,
+  orgs = [acme],
+}: {
+  mine?: MenuRow[];
+  organization?: MenuRow[];
+  org?: typeof acme | null;
+  orgs?: MenuOrg[];
+} = {}) {
+  return render(
+    <MenuProvider env={env}>
+      <SpaceMenu
+        org={org ?? undefined}
+        orgs={orgs}
+        home={{ href: "/acme" }}
+        join={{}}
+        search={() => {}}
+        mine={mine}
+        organization={organization}
+        account={null}
+        settings={null}
+      />
+    </MenuProvider>,
+  );
+}
+
+describe("SpaceMenu", () => {
+  it("draws a link where a row has an address, and a button where not", () => {
+    show({ mine: [{ key: "chat", href: "/chat" }, { key: "inbox" }] });
+
+    expect(screen.getByRole("link", { name: "menu.chat" })).toHaveAttribute(
+      "href",
+      "/chat",
+    );
+    expect(
+      screen.getByRole("button", { name: "menu.inbox" }),
+    ).toBeInTheDocument();
+  });
+
+  it("names no group for an organization the app has no rows of", () => {
+    show();
+
+    expect(
+      screen.queryByRole("list", { name: "shell.organization" }),
+    ).toBeNull();
+  });
+
+  it("shows neither a Store nor a shortcut the app does not give", () => {
+    const { container } = show();
+
+    expect(screen.queryByRole("button", { name: "menu.store" })).toBeNull();
+    expect(container.querySelector("kbd")).toBeNull();
+  });
+
+  it("opens the row's ⋯ menu by a right click", async () => {
+    show({
+      mine: [
+        {
+          key: "documents",
+          action: {
+            buttons: 1,
+            content: (
+              <DropdownMenu>
+                <DropdownMenuTrigger data-more>more</DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem>rename</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ),
+          },
+        },
+      ],
+    });
+
+    fireEvent.contextMenu(
+      screen.getByRole("button", { name: "menu.documents" }),
+    );
+
+    expect(
+      await screen.findByRole("menuitem", { name: "rename" }),
+    ).toBeInTheDocument();
+  });
+
+  it("walks the rows with the arrows and folds the list shown", async () => {
+    const fold = vi.fn();
+    show({
+      mine: [
+        {
+          key: "bots",
+          current: true,
+          nests: true,
+          list: { out: true, content: <p>bots</p>, fold },
+        },
+        { key: "documents" },
+      ],
+    });
+    const user = userEvent.setup();
+
+    screen.getByRole("button", { name: "menu.mybots" }).focus();
+    await user.keyboard("{ArrowDown}");
+    expect(
+      screen.getByRole("button", { name: "menu.documents" }),
+    ).toHaveFocus();
+    await user.keyboard("{ArrowUp}{ArrowLeft}");
+
+    expect(fold).toHaveBeenCalledWith(false);
+  });
+
+  it("offers only the way to join where there is no organization", () => {
+    show({ org: null, orgs: [] });
+
+    expect(
+      screen.getByRole("button", { name: "shell.joinOrg" }),
+    ).toHaveTextContent("shell.joinOrg");
+    expect(
+      screen.queryByRole("button", { name: /shell\.switchOrg/ }),
+    ).toBeNull();
+  });
+
+  it.each([1, 8])(
+    "lists %i organizations and marks the one chosen",
+    async (count) => {
+      const orgs = [
+        acme,
+        ...Array.from({ length: count - 1 }, (_, at) => ({
+          id: `org-${at}`,
+          name: `Org ${at}`,
+        })),
+      ];
+      show({ orgs });
+      const user = userEvent.setup();
+
+      await user.click(
+        screen.getByRole("button", { name: "shell.switchOrg Acme" }),
+      );
+      const items = screen.getAllByRole("menuitem");
+
+      expect(items).toHaveLength(count);
+      expect(items.filter((item) => item.ariaCurrent === "true")).toEqual([
+        items[0],
+      ]);
+      expect(items[0].querySelector(".lucide-check")).not.toBeNull();
+    },
+  );
+
+  it("chooses the organization picked from the list", async () => {
+    const chosen = vi.fn();
+    show({ orgs: [acme, { id: "miru", name: "Miru", onSelect: chosen }] });
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole("button", { name: "shell.switchOrg Acme" }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Miru" }));
+
+    expect(chosen).toHaveBeenCalledOnce();
+  });
+
+  it.each([{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }])(
+    "stays put where a link is clicked to open elsewhere (%o)",
+    (modifier) => {
+      const chosen = vi.fn();
+      show({ mine: [{ key: "chat", href: "/chat", onSelect: chosen }] });
+      const link = screen.getByRole("link", { name: "menu.chat" });
+
+      fireEvent.click(link, modifier);
+      expect(chosen).not.toHaveBeenCalled();
+      fireEvent.click(link);
+      expect(chosen).toHaveBeenCalledOnce();
+    },
+  );
+});
+
+describe("SpaceMenu rows", () => {
+  const chat: MenuRow = {
+    key: "chat",
+    href: "/chat",
+    current: true,
+    here: true,
+    nests: true,
+    list: { out: true, content: null, fold: () => {} },
+    action: { buttons: 1, content: <button type="button">new</button> },
+  };
+
+  it("shows what a chat row offers where nothing can hover", () => {
+    show({ mine: [chat] });
+
+    expect(
+      screen.getByRole("button", { name: "new" }).parentElement,
+    ).toHaveClass("opacity-0", "touch:opacity-100");
+  });
+
+  it("marks the row of the screen shown, until its list marks a chat", () => {
+    show({ mine: [chat] });
+
+    expect(screen.getByRole("link", { name: "menu.chat" })).toHaveClass(
+      "bg-sidebar-accent/60",
+      "group-has-[[data-list]_[aria-current]]/row:not-hover:not-has-data-[pending=true]:bg-transparent",
+    );
+  });
+
+  it("names a row's count and unread mark in the link's own name", () => {
+    show({
+      mine: [
+        { key: "chat", href: "/chat", unread: "2 unread" },
+        {
+          key: "inbox",
+          href: "/inbox",
+          count: { text: "3", label: "3 yours" },
+        },
+      ],
+    });
+
+    expect(
+      screen.getByRole("link", { name: /menu\.chat/ }),
+    ).toHaveAccessibleName(/^menu\.chat ?2 unread$/);
+    expect(
+      screen.getByRole("link", { name: /menu\.inbox/ }),
+    ).toHaveAccessibleName(/^menu\.inbox ?3 yours$/);
+    // A span with no role may not be named: the words are text.
+    expect(document.querySelector("span[aria-label]")).toBeNull();
+  });
+
+  it("marks a row and the home link while their screen is on the way", () => {
+    show({ mine: [chat] });
+
+    for (const name of ["menu.chat", "shell.home Acme"])
+      expect(screen.getByRole("link", { name })).toHaveClass(
+        "has-data-[pending=true]:bg-sidebar-accent",
+      );
+  });
+
+  it("lays the arrow over a folded row's end, where its mark gives way", () => {
+    show({
+      mine: [
+        { key: "chat", href: "/chat", nests: true, unread: "2 unread" },
+        { key: "inbox", href: "/inbox", count: { text: "3", label: "3" } },
+      ],
+    });
+    const part = (name: RegExp, selector: string) =>
+      screen.getByRole("link", { name }).querySelector(selector);
+
+    expect(part(/menu\.chat/, "svg.lucide-chevron-right")).toHaveClass(
+      "absolute",
+      "touch:opacity-100",
+    );
+    expect(part(/menu\.chat/, "[data-slot=unread-dot]")).toHaveClass(
+      "group-hover/row:opacity-0",
+      "touch:opacity-100!",
+    );
+    // Neither row keeps room beside its end, but where nothing hovers.
+    for (const name of [/menu\.chat/, /menu\.inbox/])
+      expect(part(name, "[data-room]")).toHaveClass("hidden", "touch:block");
+    expect(part(/menu\.inbox/, ".tabular-nums")).not.toHaveClass(
+      "group-hover/row:opacity-0",
+    );
+  });
+});

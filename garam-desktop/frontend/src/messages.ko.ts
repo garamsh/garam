@@ -31,7 +31,6 @@ export const ko: Record<Word, string> = {
   "menu.admin": "관리",
   "menu.store": "스토어",
 
-  "shell.organizations": "조직",
   "shell.mine": "내 공간",
   "shell.organization": "조직",
   "shell.you": "나",

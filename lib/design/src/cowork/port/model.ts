@@ -4,6 +4,8 @@
 // 0363). A port answers in these; each app maps its own source onto
 // them.
 
+import type { AnsweredLook } from "../../lib/bot-look";
+
 export type Kind =
   | "text"
   | "number"
@@ -125,6 +127,12 @@ export interface Grant {
   role: Role;
 }
 
+// Who manages a page. `partial` where more might than were asked about.
+export interface Managers {
+  who: string[];
+  partial?: boolean;
+}
+
 // The order a drawer's list is in (ADR-0388 decision 7): the one people
 // dragged it into, or by a fact of each page. The choice is the
 // person's and is never written in the sheet.
@@ -165,11 +173,16 @@ export interface Page {
   drawer?: boolean;
   // The file a file page holds.
   file?: { type: string; size: number };
+  // Shared with anybody but the viewer, where the app is told without
+  // reading `share`: what the tree marks.
+  shared?: boolean;
   // Who may do what here. Absent, the page takes its parent's grants.
   share?: Grant[];
   // Set where this page narrows what the organization's members get:
   // only the grants here reach it.
   restricted?: boolean;
+  // The page above that narrows this one too, where the app is told.
+  restrictedBy?: string;
   // How its conversations stand; absent where the app keeps none.
   commentsState?: CommentsState;
   // Anyone with the link may read it.
@@ -213,6 +226,8 @@ export interface Party {
   id: string;
   name: string;
   bot: boolean;
+  // A bot's on an errand, as it was when it was picked.
+  look?: AnsweredLook | null;
 }
 
 // Where a task stands for whoever reads it (ADR-0377 decision 2).

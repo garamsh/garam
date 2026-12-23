@@ -14,6 +14,7 @@ export {
 
 export type {
     ActionItem,
+    BotLook,
     Comment,
     CommentChange,
     CommentDraft,
@@ -57,6 +58,7 @@ export type {
     NodeMove,
     NodeVersion,
     OrgRead,
+    PageManagers,
     PageSharing,
     Person,
     Properties,

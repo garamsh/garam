@@ -23,6 +23,7 @@ import {
   ShareRole,
   type Sheet,
   type StoredPage,
+  type PageSharing,
 } from "./cowork";
 import { answeredInTime } from "./tasks";
 
@@ -188,6 +189,8 @@ export interface Port extends CoworkPort {
   // Whether the last share of the page made a copy that was not given
   // the comments this PC holds; it is said once.
   tookEarlier: (id: string) => boolean;
+  // What the last write of the page's shares answered, taken once.
+  wrote: (id: string) => PageSharing | undefined;
 }
 
 export function coworkPort(
@@ -198,6 +201,7 @@ export function coworkPort(
 ): Port {
   const held = new Map<string, StoredPage>();
   const earlier = new Set<string>();
+  const answered = new Map<string, PageSharing>();
   // The lines of each body read or written, with the text they are of.
   const bodies = new Map<string, { text: string; blocks: Block[] }>();
   const moments = new Map<string, Map<number, number>>();
@@ -262,6 +266,8 @@ export function coworkPort(
         stored.sheet?.drawer === true,
       ...(stored.file && { file: stored.file }),
       ...(stored.commentsState && { commentsState: stored.commentsState }),
+      // Absent, the tree goes by the shares read of the page.
+      ...(stored.shared && { shared: true }),
       by: stored.editor,
       at: Date.parse(stored.changedAt),
       trashed: !!stored.trashedAt,
@@ -523,7 +529,12 @@ export function coworkPort(
       }));
     },
     tookEarlier: (id) => earlier.delete(id),
-    setShares: async (id, shares) => {
+    wrote: (id) => {
+      const sharing = answered.get(id);
+      answered.delete(id);
+      return sharing;
+    },
+    setShares: async (id, shares, restricted) => {
       const sharing = await call(
         cowork.setShares(
           id,
@@ -532,8 +543,10 @@ export function coworkPort(
             recipient: g.who,
             role: g.role as ShareRole,
           })),
+          restricted,
         ),
       );
+      answered.set(id, sharing);
       if (sharing.earlierComments) earlier.add(id);
     },
     listVersions: async (id) => {

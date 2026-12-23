@@ -1437,7 +1437,7 @@ export interface paths {
         };
         /**
          * List the signed-in person's personal bots.
-         * @description The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1). `status` is what the PC that runs it said by `reportMyRunner`, all it does for anyone counted, `offline` where none did in the last 90 seconds; it is told to the owner alone, and is absent until garam serves that route.
+         * @description The bots the person declared under `root` with `declarePersonalBot`, oldest first, at most 50. A personal bot is the person's own and no organization's (garam-server ADR-0362 decision 1). `status` is what the PC that runs it said by `reportMyRunner`, all it does for anyone counted, `offline` where none did in the last 90 seconds; it is told to the owner alone.
          */
         get: operations["listPersonalBots"];
         put?: never;
@@ -1447,6 +1447,7 @@ export interface paths {
          *     `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
          *     A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
          *     A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
+         *     It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
          */
         post: operations["declarePersonalBot"];
         delete?: never;
@@ -1903,7 +1904,7 @@ export interface paths {
         get?: never;
         /**
          * Report that a registered bot is online, away or offline. Presents the bot's credential.
-         * @description The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400. A desktop tells its bots together by `reportMyRunner` once garam serves that, and here until then. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
+         * @description The bot reports for itself while it runs on its owner's PC (ADR-0279), as a member reports for themselves with `reportPresence`: the same store and the same 90 seconds a report holds (ADR-0278 decision 1). A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a desktop tells its bots together, with what they work on, by `reportMyRunner`. A registration that is not active is not found, so a credential that outlived it reports nothing. A session never reports here (ADR-0255 decision 2).
          */
         put: operations["reportRegisteredBotPresence"];
         post?: never;
@@ -2028,7 +2029,7 @@ export interface paths {
          * Read the mail organizations sent to every member that reached the caller.
          * @description Newest first, from every organization the caller was a member of when it was sent, including one they have since left. At most 100 to a page.
          *     What others' changes to Cowork pages tell the caller is among them (ADR-0363 decision 10): that they are newly mentioned in a page or assigned to it, or that an item they answer for, or one their bot worked on, reached `review`. Each page has one such item, the latest. Its `sender` is the person or the bot that made the change, and its `body` links the page as `[title](node:<id>)`. It is listed only while the caller may read the page, and nobody is told of their own change. A comment that mentions or answers the caller is not among them: `listMyCoworkNotices` tells it (ADR-0379).
-         *     Once garam reads each organization by itself, organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; until then this is one read of them all, `org` is not read, and `orgs` is absent. `orgs` is to have those the caller is a member of now; the mail of one they left is answered without `org` alone.
+         *     Organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says. `orgs` has those the caller is a member of now; the mail of one they left is answered without `org` alone.
          */
         get: operations["listMyOrgMail"];
         put?: never;
@@ -2592,8 +2593,9 @@ export interface paths {
         /**
          * Register an operator of an organization. Requires the `admin` role.
          * @description Records that this organization has an operator under the identifier given (ADR-0045). The identifier is supplied and not minted: the operator is configured with it before it is registered.
+         *     An operator that manages others is registered with its control service, by `controlService`: both are recorded or neither is, and the answer is the manager. `manager` registers the control service of a manager that is registered already. Without either, one operator is registered, with no control service (ADR-0124).
          *     The record is what the operator authenticates on. Every request presenting its token is read against this record, so `deleteOperator` stops the operator rather than only tidying a list (ADR-0070).
-         *     It issues nothing: an operator enters by a key, which `issueOperatorKey` issues on the registration and answers once (ADR-0102, ADR-0117).
+         *     It issues nothing: an operator, a control service too, enters by a key of its own, which `issueOperatorKey` issues on its registration and answers once (ADR-0102, ADR-0117).
          */
         post: operations["registerOperator"];
         delete?: never;
@@ -5013,9 +5015,7 @@ export interface paths {
          * List the caller's open tasks in every organization.
          * @description The tasks that name the caller as `assignee`, `next`, `requested_by` or `accountable`, of every organization they are an active member of, that are not done and whose page they may read. In the order of `CoworkTaskStage`, the latest move first within one, at most 100 to a page. `counts` is of the whole list, and `counts.yours` is the menu's number; a task put off, with `later`, and one the caller gave themselves, has not begun and is asked nothing in are in the list and out of that number. A task a PC keeps in its personal Cowork is not here: the desktop puts its own beside these (ADR-0377).
          *
-         *     garam reads every organization as one: one that cannot be read fails the whole answer, `org` is not read, and `orgs` is absent.
-         *
-         *     Once it serves garam-server ADR-0395 decision 7, each organization is read by itself and `orgs` says how each went. One that could not be read then keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
+         *     Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One that could not be read keeps nothing of the others back, and the answer is an error only where every one failed. `org` reads one alone. `counts` is of what was read. A page token holds the place in each, so what is read of an organization that failed before is neither skipped nor told twice. An answer without `orgs` is from a garam that read them all, whatever `org` said.
          */
         get: operations["listMyCoworkTasks"];
         put?: never;
@@ -5055,7 +5055,7 @@ export interface paths {
         };
         /**
          * List what others' changes in Cowork tell the caller, in every organization.
-         * @description One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, `org` is or is not read, and `orgs` is there or absent, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
+         * @description One notice for each page the caller may read, its latest, and one for each comment that mentions the caller or replies in a conversation they have a comment in, the newest first, at most 100 to a page. A page whose turn `listMyCoworkTasks` says is the caller's is left out, so one thing is not told twice; a comment on it is not. `unread` is of the whole list. A notice names its page and its comment and holds none of their words: the title is read as the list is, and a notice of a page the caller may no longer read is neither listed nor counted (ADR-0377, ADR-0379). Organizations are read, and `org` and `orgs` hold, as `listMyCoworkTasks` says; a notice of no organization is answered without `org` alone.
          */
         get: operations["listMyCoworkNotices"];
         put?: never;
@@ -5431,12 +5431,12 @@ export interface paths {
          * Who of the organization is online. Requires `iam:presence.read`.
          * @description The status that holds now of every member, bot and active registered bot of the organization that has reported one: a report older than 90 seconds counts as `offline`, and a participant that never reported is not listed, which is also offline. Another organization's participants are never listed (ADR-0278). A person's own bot is in no organization's list; `listPersonalBots` has its status.
          *
-         *     garam answers every participant to whoever holds `iam:presence.read`, reads no `states`, and sends neither `since` nor `work`. Once it serves garam-server ADR-0395, an entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot. A bot at work is then told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
+         *     An entry is left out, with no sign of it, where the caller may not read who it is of: `iam:org.member-list` on the organization for a person, `iam:bot.read` on a bot (garam-server ADR-0395). A bot at work is told as `online` unless `states` asks for `working`, since a client of before refuses a word it does not know (ADR-0398).
          */
         get: operations["listPresence"];
         /**
          * Report a participant's status. Requires `iam:presence.report`.
-         * @description Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change that comes within 2 seconds of the last report is answered 204 and is not kept, until garam serves garam-server ADR-0395. `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
+         * @description Reports the caller's own status, or with `who` that of an active registered bot the caller owns. A report holds for 90 seconds, so a client reports about every 45. A change is always kept (garam-server ADR-0395). `working` is refused here with 400: a PC tells that by `reportMyRunner`. Reporting for anyone else, a bot that is not the caller's, or a participant of another organization answers 404 alike (ADR-0278).
          */
         put: operations["reportPresence"];
         post?: never;
@@ -7567,9 +7567,19 @@ export interface components {
             name: string;
             pc?: components["schemas"]["PCID"];
             displayName?: components["schemas"]["BotDisplayName"];
+            look?: components["schemas"]["BotLook"];
         };
         /** @description What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it. */
         BotDisplayName: string;
+        /** @description How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. garam drops a member it does not know, and answers without it. Nothing is found, matched or decided by it. */
+        BotLook: {
+            color: components["schemas"]["BotLookPart"];
+            head?: components["schemas"]["BotLookPart"];
+            face?: components["schemas"]["BotLookPart"];
+            tool?: components["schemas"]["BotLookPart"];
+        };
+        /** @description The name of a colour or a part. Which there are, the screens' kit says. */
+        BotLookPart: string;
         /** @description An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone. */
         PCID: string;
         PersonalBot: {
@@ -7577,6 +7587,7 @@ export interface components {
             grn: string;
             name: string;
             displayName?: components["schemas"]["BotDisplayName"];
+            look?: components["schemas"]["BotLook"];
             pc?: components["schemas"]["PCID"];
             /** @description The `device_name` the session that last declared the bot with this `pc` signed in with (ADR-0400), told to the bot's owner alone. It is a label to show: which PC a bot is of is `pc`'s to say. Absent where the session gave no name or the record has no `pc`, and a screen then shows none. */
             pcName?: string;
@@ -8426,7 +8437,7 @@ export interface components {
             seenAt: string;
             /**
              * Format: date-time
-             * @description Since when the status holds. Absent until garam serves garam-server ADR-0395.
+             * @description Since when the status holds. Absent where garam does not know.
              */
             since?: string;
             work?: components["schemas"]["PresenceWork"];
@@ -8471,7 +8482,7 @@ export interface components {
             revision: number;
             /** @description The GRNs of the bots the caller may not report for, whose entries were not kept. */
             refused: string[];
-            /** @description True where a task that the caller gave to a bot of this PC waits to be taken. garam gives none yet, and answers false. */
+            /** @description True where a task that the caller gave to a bot of this PC waits to be taken. */
             errands: boolean;
         };
         PresenceReport: {
@@ -9095,19 +9106,26 @@ export interface components {
             shares: components["schemas"]["CoworkShare"][];
             /** @description Whether only those listed reach the page and the pages under it. */
             listedOnly: boolean;
+            /** @description The ID of the nearest page above this one that only those listed reach, which narrows this page too. Absent where none does. */
+            listedAbove?: string;
             publication?: components["schemas"]["CoworkPublication"];
             /** @description Who it may be shared with. */
             recipients: components["schemas"]["CoworkRecipient"][];
+            /** @description The GRNs of the people who manage the page now, by their role in the organization or by a share, as many as the server asked about. Their names are those `shares` and `recipients` give. Answered only where the request asks for it. */
+            managers?: string[];
+            /** @description True where more might manage the page than the server asked about, so `managers` is not all of them. Absent otherwise. */
+            managersPartial?: boolean;
         };
-        /** @description One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, absent on any other. */
+        /** @description One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, and `look` that bot's as it was when it was picked, both absent on any other. */
         CoworkComment: {
             id: string;
-            /** @description The conversation it is in, by its first comment's ID, which is this one's own where it began one. garam answers it on every comment once it serves ADR-0379. */
+            /** @description The conversation it is in, by its first comment's ID, which is this one's own where it began one (ADR-0379). */
             thread?: string;
             author: string;
             /** @description The author's nickname or the bot's name, empty where neither is kept. */
             name: string;
             bot: boolean;
+            look?: components["schemas"]["BotLook"];
             for?: components["schemas"]["CoworkTaskPerson"];
             /** @description Markdown, with a mention as `[@name](person:<GRN>)`; empty where it was deleted. */
             body: string;
@@ -9132,7 +9150,7 @@ export interface components {
         };
         CoworkCommentList: {
             comments: components["schemas"]["CoworkComment"][];
-            /** @description The conversations. garam answers it once it serves ADR-0379. */
+            /** @description The conversations (ADR-0379). */
             threads?: components["schemas"]["CoworkThread"][];
             /** @description The page's version whose body the places are in. */
             version?: number;
@@ -9424,6 +9442,8 @@ export interface components {
             properties: components["schemas"]["CoworkPropertyValues"];
             sheet: components["schemas"]["CoworkSheet"];
             access: components["schemas"]["CoworkPageAccess"];
+            /** @description Whether the page itself is shared with anyone but the caller, a person, a bot or a team. Absent where it is not. */
+            shared?: boolean;
             commentsState?: components["schemas"]["CoworkCommentsState"];
             /**
              * Format: date-time
@@ -9612,12 +9632,14 @@ export interface components {
         CoworkPageTasks: {
             tasks: components["schemas"]["CoworkTask"][];
         };
+        /** @description A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none. */
         CoworkTaskPerson: {
             /** @description The person's or the registered bot's GRN. */
             id: string;
             /** @description Their nickname or the bot's name, empty where neither is kept. */
             name: string;
             bot: boolean;
+            look?: components["schemas"]["BotLook"];
         };
         /** @description One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot in `by` made it on, absent on any other. */
         CoworkTaskMove: {
@@ -17822,7 +17844,10 @@ export interface operations {
     };
     getCoworkSharing: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Whether to answer `managers` too. The server asks who manages one person at a time, so a caller asks for it only to show it. */
+                managers?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -21137,7 +21162,7 @@ export interface operations {
     listPresence: {
         parameters: {
             query?: {
-                /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that and its entry may have `work`. Any other word is 400. garam does not read this yet, and answers as without it. */
+                /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that and its entry may have `work`. Any other word is 400. */
                 states?: "working"[];
             };
             header?: never;

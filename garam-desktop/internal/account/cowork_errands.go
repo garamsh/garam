@@ -114,6 +114,10 @@ func (c *Client) ErrandBots(ctx context.Context) ([]document.ErrandBot, error) {
 		if b.PcName != nil {
 			bot.PC = *b.PcName
 		}
+		if b.Look != nil {
+			look := document.BotLook(lookOf(b.Look))
+			bot.Look = &look
+		}
 		bots = append(bots, bot)
 	}
 	return bots, nil

@@ -1,4 +1,5 @@
 import { orgMailCore } from "./orgMail";
+import { MENU_ICONS } from "@garam/design/menu/space-menu";
 import { Button } from "@garam/design/ui/button";
 import {
   DropdownMenu,
@@ -100,7 +101,7 @@ import {
   YOU,
 } from "./shellMenu";
 import { canvasImagesOf } from "./canvasImages";
-import { MENU_ICONS, SpaceMenu } from "./SpaceMenu";
+import { SpaceMenu } from "./SpaceMenu";
 import { type Command, Commands } from "./Commands";
 import { useShortcuts } from "./shortcuts";
 import { CLOSE_TAB, NEW_TAB, type Tab, TabBar } from "./TabBar";
@@ -1028,6 +1029,7 @@ function Screens({ core }: { core: Core }) {
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button
+                                data-more
                                 variant="ghost"
                                 size="icon-xs"
                                 aria-label={t("cowork.ui.more")}

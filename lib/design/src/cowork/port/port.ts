@@ -180,7 +180,9 @@ export interface CoworkPort extends Partial<TaskPort & CommentPort> {
   // Shares.
   roleOn(id: string): Promise<Role | null>;
   listShares(id: string): Promise<Grant[]>;
-  setShares(id: string, shares: Grant[]): Promise<void>;
+  // Writes the page's grants and, where `restricted` is said, whether
+  // only those named reach it.
+  setShares(id: string, shares: Grant[], restricted?: boolean): Promise<void>;
 
   // Versions.
   listVersions(id: string): Promise<Version[]>;

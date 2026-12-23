@@ -93,7 +93,9 @@ func (a *tasksAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/v1/orgs/acme/cowork/tasks/p/errand" && r.Method == http.MethodPut:
 		task := apiTask("p")
 		task["mayErrand"] = "yes"
-		task["errand"] = map[string]any{"id": "e1", "bot": apiPerson("b-1"), "owner": apiPerson("u-1"), "state": "waiting"}
+		bot := apiPerson("b-1")
+		bot["look"] = map[string]any{"color": "rose", "tool": "pencil"}
+		task["errand"] = map[string]any{"id": "e1", "bot": bot, "owner": apiPerson("u-1"), "state": "waiting"}
 		answer(http.StatusOK, task)
 	case path == "/v1/orgs/acme/cowork/tasks/p/errand" && r.Method == http.MethodDelete:
 		w.WriteHeader(http.StatusNoContent)
@@ -103,7 +105,8 @@ func (a *tasksAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(http.StatusOK, apiTask("p"))
 	case path == "/v1/me/bots":
 		answer(http.StatusOK, map[string]any{"bots": []any{
-			map[string]any{"grn": "grn:root/iam/bot/1", "name": "haru", "createdAt": placedAt, "status": "working", "pcName": "study"},
+			map[string]any{"grn": "grn:root/iam/bot/1", "name": "haru", "createdAt": placedAt, "status": "working", "pcName": "study",
+				"look": map[string]any{"color": "teal", "head": "cap"}},
 			map[string]any{"grn": "grn:root/iam/bot/2", "name": "sam", "createdAt": placedAt, "switchedOffAt": placedAt},
 		}})
 	case path == "/v1/me/cowork/notices/read":
@@ -232,6 +235,8 @@ func TestOrgAssignErrand_SendsThePressAndReadsTheErrand(t *testing.T) {
 	assert.Equal(t, "yes", task.MayErrand)
 	require.NotNil(t, task.Errand)
 	assert.Equal(t, "waiting", task.Errand.State)
+	assert.Equal(t, &document.BotLook{Color: "rose", Tool: "pencil"}, task.Errand.Bot.Look)
+	assert.Nil(t, task.Errand.Owner.Look)
 	require.Len(t, api.sent, 1)
 	assert.JSONEq(t, `{"id":"0b0f6f0e-4a53-4a7a-9d59-3f0f4f3c2a11","bot":"grn:root/iam/bot/1","over":"m1"}`,
 		strings.TrimPrefix(api.sent[0], "PUT /v1/orgs/acme/cowork/tasks/p/errand "))
@@ -266,7 +271,7 @@ func TestErrandBots_SaysWhichAreOffAndWhatTheyAreAt(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []document.ErrandBot{
-		{GRN: "grn:root/iam/bot/1", Name: "haru", Status: "working", PC: "study"},
+		{GRN: "grn:root/iam/bot/1", Name: "haru", Status: "working", PC: "study", Look: &document.BotLook{Color: "teal", Head: "cap"}},
 		{GRN: "grn:root/iam/bot/2", Name: "sam", Off: true},
 	}, bots)
 }

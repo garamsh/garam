@@ -321,13 +321,14 @@ type answer struct {
 }
 
 // stands is what was last answered of u and holds now: nothing where it
-// was an organization's allowance that is too old. s.step is held.
+// was an organization's allowance that is too old, or one of before an
+// organization decided for the bot, which has no end. s.step is held.
 func (s *service) stands(u use) answer {
 	if s.allowed == nil {
 		return answer{ok: true}
 	}
 	a := s.answers[u]
-	if !a.until.IsZero() && s.now().After(a.until) {
+	if a.until.IsZero() && s.governed[u.bot] || !a.until.IsZero() && s.now().After(a.until) {
 		return answer{}
 	}
 	return a
@@ -355,8 +356,12 @@ func (s *service) questionsOf(ctx context.Context, id string) (questions, error)
 	}
 	for _, u := range all {
 		if s.decides != nil {
+			far, err := s.decides(ctx, u.bot)
+			if err == nil {
+				s.governed[u.bot] = far
+			}
 			// One that cannot be told waits with those that may wait long.
-			if far, err := s.decides(ctx, u.bot); far || err != nil {
+			if far || err != nil {
 				q.far = append(q.far, u)
 				continue
 			}
@@ -455,11 +460,13 @@ func (s *service) end(id, bot string) {
 // SyncGateway implements Service. One step at a time changes the grants
 // or brings the gateway in step with them, and no step waits for the
 // permission check. The bots an organization decides for keep meanwhile
-// what they were last allowed, as long as it stands.
+// what they were last allowed, as long as it stands. They are asked about
+// whatever the first sync met, as a copy is taken out though the
+// keyring does not answer.
 func (s *service) SyncGateway(ctx context.Context) error {
 	q := s.toAsk(ctx)
 	left, err := s.askAndSync(ctx, q.near, q.turn)
-	if err == nil && len(q.far) > 0 {
+	if len(q.far) > 0 {
 		left, err = s.askAndSync(ctx, q.far, q.turn)
 	}
 	if err != nil {
@@ -521,8 +528,9 @@ func (s *service) syncAfter(ctx context.Context, id string) error {
 // that back before a key is given. It asks no permission check, and has
 // what the last one answered. s.step is held.
 func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
-	// again is a sync that took place and is due again: the gateway does
-	// not answer while a bot was given a key, or a check denied a bot.
+	// again is a sync that is due again whatever the keyring: the gateway
+	// does not answer while a bot was given a key, a check denied a bot, or
+	// a copy stayed that was to go.
 	again, listed := false, false
 	defer func() {
 		if !listed {
@@ -554,15 +562,23 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 		return nil, err
 	}
 	all, err := s.copies(ctx)
-	if errors.Is(err, ErrKeyringLocked) {
-		return nil, errors.Join(err, s.dropDenied(ctx))
-	}
 	if err != nil {
-		return nil, err
+		stayed := s.dropDenied(ctx)
+		again = stayed != nil
+		return nil, errors.Join(err, stayed)
+	}
+	// One that a table the gateway did not take leaves out may be there
+	// still.
+	for _, c := range all.copies {
+		s.given[use{bot: c.Bot, secret: c.Binding.Secret}] = true
 	}
 	unset, err := s.gateway.Set(ctx, all.copies)
 	if err != nil {
 		return nil, gatewayFailed(err)
+	}
+	clear(s.given)
+	for _, c := range all.copies {
+		s.given[use{bot: c.Bot, secret: c.Binding.Secret}] = true
 	}
 	s.unset.Store(&unset)
 	for id, why := range unset {
@@ -572,10 +588,10 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	return all.left, nil
 }
 
-// dropDenied takes the copies of the uses that are not allowed now out of
-// the gateway, which needs no value and so no keyring. The lists of model
-// keys then name no such key, so they count as listed no more first.
-// s.step is held.
+// dropDenied takes the copies of the uses that are not granted or not
+// allowed now out of the gateway, which needs no value and so no keyring.
+// The lists of model keys then name no such key, so they count as listed
+// no more first. s.step is held.
 func (s *service) dropDenied(ctx context.Context) error {
 	if err := s.gateway.UnlistModelKeys(ctx); err != nil {
 		return gatewayFailed(err)
@@ -584,13 +600,18 @@ func (s *service) dropDenied(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	stays := map[use]bool{}
 	for _, u := range all {
-		if s.stands(u).ok {
+		stays[u] = s.stands(u).ok
+	}
+	for u := range s.given {
+		if stays[u] {
 			continue
 		}
 		if _, err := s.gateway.Drop(ctx, u.secret, u.bot); err != nil {
 			return gatewayFailed(err)
 		}
+		delete(s.given, u)
 	}
 	return nil
 }

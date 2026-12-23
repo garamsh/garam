@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -36,7 +37,30 @@ func guardedPlaceOf(t *testing.T, e *loginEngine, p WorkspaceProvider) (*service
 	putAdaRuns(t, s, hostworkspace.ClaudeHarness, "")
 	p.Guard = g
 	s.SetLoginFolders(&p)
+	lookedAt(t, s, g)
 	return s, g
+}
+
+// lookedAt waits until the look the guard has at the place's start is over and says something of the
+// account: its answer would else be of an engine or a login the test has changed since.
+func lookedAt(t *testing.T, s *service, g *LoginGuard) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		list, err := s.opts.Accounts.List(hostworkspace.ClaudeHarness)
+		if err != nil {
+			return false
+		}
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		key := hostworkspace.ClaudeHarness + "/" + accounts.DefaultID
+		l := g.kept.Logins[key]
+		if g.checks[key] != nil {
+			return false
+		}
+		return l != nil && l.Owner != "" || slices.ContainsFunc(list, func(a accounts.Account) bool {
+			return a.ID == accounts.DefaultID && a.State == accounts.StateExpired
+		})
+	}, 5*time.Second, time.Millisecond, "the look at the start")
 }
 
 // looksEach sets how often the guard asks again, which it may be reading.
@@ -565,15 +589,13 @@ func TestFolderLogin_NoBotRunsOnAnEngineThatTakesNoLoginFolder_LOGIN2(t *testing
 		t.Run(state, func(t *testing.T) {
 			e := &loginEngine{}
 			s, g := guardedPlace(t, e)
-			loginState(t, s, v1alpha1.LoginMissing)
 			looksEach(g, 10*time.Millisecond)
 			e.set(func() { e.unfit = why })
 			g.look(hostworkspace.ClaudeHarness, accounts.DefaultID)
 			l, err := s.StartLogin(t.Context(), hostworkspace.ClaudeHarness, "")
 			require.NoError(t, err)
 			loginState(t, s, state)
-			// The look at the place's start may be under way still, with an answer of the engine before.
-			require.Eventually(t, func() bool { return checked(t, g, "ada") == why.Error() }, 5*time.Second, 5*time.Millisecond)
+			require.Equal(t, why.Error(), checked(t, g, "ada"))
 			now := g.opts.Now()
 			g.opts.Now = func() time.Time { return now.Add(guardDoubts + time.Hour) }
 			assert.Equal(t, why.Error(), checked(t, g, "ada"))
@@ -645,4 +667,18 @@ func TestFolderLogin_AsksAtTheStartWhetherTheEngineTakesALoginFolder(t *testing.
 	e.set(func() { e.unfit = ErrLoginUnsupported })
 	s.SetLoginFolders(&WorkspaceProvider{Guard: openGuard(t, s.opts.StateDir, e)})
 	loginState(t, s, v1alpha1.LoginUnsupported)
+}
+
+func TestSetLoginFolders_ARefusedLoginWhoseSignInWasNotListedNeedsASignIn(t *testing.T) {
+	e := &loginEngine{}
+	s, g := guardedPlace(t, e)
+	require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
+	refusedByGuard(t, s, g, accounts.DefaultID)
+	g.mu.Lock()
+	g.loginLocked(hostworkspace.ClaudeHarness + "/" + accounts.DefaultID).Unlisted = true
+	g.mu.Unlock()
+
+	s.matchGuard(hostworkspace.ClaudeHarness, g)
+	assert.Equal(t, v1alpha1.SignInNeeded, accountNow(t, s, accounts.DefaultID).SignIn)
+	assert.Empty(t, g.unlisted(hostworkspace.ClaudeHarness))
 }

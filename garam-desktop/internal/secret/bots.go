@@ -22,8 +22,11 @@ func (s *service) Give(ctx context.Context, id, bot string) error {
 // answered, which is asked with the other bots' keys listed.
 func (s *service) Granting(ctx context.Context, id string, grant func(context.Context) error) error {
 	q, granted, err := s.granting(ctx, id, grant)
+	if err != nil {
+		return joined(granted, err)
+	}
 	for _, uses := range [][]use{q.near, q.far} {
-		if err != nil || len(uses) == 0 {
+		if len(uses) == 0 {
 			continue
 		}
 		var left LeftOut
@@ -86,7 +89,12 @@ func (s *service) TakeBack(ctx context.Context, id, bot string) error {
 	s.end(id, bot)
 	dropped, dropErr := s.gateway.Drop(ctx, id, bot)
 	if dropped && dropErr == nil {
+		delete(s.given, use{bot: bot, secret: id})
 		return nil
+	}
+	if dropErr != nil {
+		// The sync takes it out, and is tried again until it did.
+		s.given[use{bot: bot, secret: id}] = true
 	}
 	// Another bot's copy left out is no failure of taking this one's back,
 	// nor is a locked keyring where the gateway was given no copy yet.

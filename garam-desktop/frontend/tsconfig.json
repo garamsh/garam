@@ -18,7 +18,8 @@
     // which names no extension for TypeScript to resolve.
     "paths": {
       "@garam/design/cowork/*": ["../../lib/design/src/cowork/*"],
-      "@garam/design/teams/*": ["../../lib/design/src/teams/*"]
+      "@garam/design/teams/*": ["../../lib/design/src/teams/*"],
+      "@garam/design/menu/*": ["../../lib/design/src/menu/*"]
     }
   },
   "include": ["src", "vite.config.ts"]

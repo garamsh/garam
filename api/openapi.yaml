@@ -3530,7 +3530,7 @@ paths:
         (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
 
 
-        garam does not serve this yet, and a garam of before answers 404.
+        A garam of before answers 404.
         A PC answered 404 reports each registered bot by
         `reportRegisteredBotPresence` every 30 seconds, as `online` also
         while it works, tells nothing of its personal bots, and asks here
@@ -3572,9 +3572,8 @@ paths:
 
         Each organization is read by itself, and `org` and `orgs` hold, as
         `listMyCoworkTasks` says of a garam that does so. `unread` is of
-        what was read. garam does not serve this yet, and a garam of before
-        answers 404; a caller answered 404 without `org` reads `listChats`
-        of each organization.
+        what was read. A garam of before answers 404; a caller answered 404
+        without `org` reads `listChats` of each organization.
       parameters:
         - $ref: '#/components/parameters/onlyOrg'
         - $ref: '#/components/parameters/pageSize'
@@ -10308,7 +10307,7 @@ paths:
         it in `replaces`; without that, or where `replaces` names
         another than the live one, it is 409 `cowork.errand_live`.
 
-        garam does not serve this yet, and a garam of before answers 404.
+        A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
@@ -10348,7 +10347,7 @@ paths:
         A task with no live errand answers the same. It is served
         where the organization has turned errands off.
 
-        garam does not serve this yet, and a garam of before answers 404.
+        A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
@@ -10378,7 +10377,7 @@ paths:
         whose key it does not hold, a take whose answer never came among
         them. An errand that waited 7 days is `stopped` and not among these.
 
-        garam does not serve this yet, and a garam of before answers 404.
+        A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/errandPC'
       responses:
@@ -10405,7 +10404,7 @@ paths:
         errand's workspace by, 7 days after (ADR-0398 decision 11). No other
         answer says so, an error and a 404 among them.
 
-        garam does not serve this yet, and a garam of before answers 404.
+        A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/errandId'
       responses:
@@ -10437,7 +10436,7 @@ paths:
         `bot.other_pc`. An organization that turned errands off refuses it
         403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 
-        garam does not serve this yet, and a garam of before answers 404.
+        A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/errandId'
       requestBody:
@@ -10481,7 +10480,7 @@ paths:
         the errand ended, and 409 `cowork.errand_state` where this run is
         not the one at work.
 
-        garam does not serve this yet, and a garam of before answers 404.
+        A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/errandId'
       responses:
@@ -10509,7 +10508,7 @@ paths:
         more. Said again, of an older run or from another device, it changes
         nothing and answers the errand as it stands.
 
-        garam does not serve this yet, and a garam of before answers 404.
+        A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/errandId'
       requestBody:
@@ -10548,7 +10547,7 @@ paths:
         `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a
         bot that is switched off 409 `cowork.errand_bot_off`.
 
-        garam does not serve this yet, and a garam of before answers 404.
+        A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/errandId'
       requestBody:
@@ -10592,7 +10591,7 @@ paths:
         `cowork.errand_readers`, and garam asks the owner about that in its
         place.
 
-        garam does not serve this yet, and a garam of before answers 404.
+        A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/errandId'
       requestBody:
@@ -10630,7 +10629,7 @@ paths:
         back, or finishes it themself. It is refused 409
         `cowork.errand_readers` as `askMyOwner` is.
 
-        garam does not serve this yet, and a garam of before answers 404.
+        A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/errandId'
       requestBody:
@@ -10678,7 +10677,7 @@ paths:
         organization that turned errands off refuses it 403
         `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 
-        garam does not serve this yet, and a garam of before answers 404.
+        A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/errandId'
         - $ref: '#/components/parameters/questionId'
@@ -12427,7 +12426,7 @@ paths:
         64 of all. One more is answered 429, and closing one makes room.
 
 
-        garam does not serve this yet. A garam of before answers 404, and
+        A garam of before answers 404, and
         so it does for an organization the caller is not in; a caller
         answered 404 here reads `listPresence` every 30 seconds instead,
         and where that is 404 too the organization is not theirs.
@@ -14394,7 +14393,6 @@ components:
           description: >-
             The errand a personal bot's token is for (garam-server
             ADR-0395 decision 12), refused without an `actor_token`.
-            garam does not read it yet.
     TokenExchangeResponse:
       type: object
       description: RFC 8693's successful response (ADR-0141).

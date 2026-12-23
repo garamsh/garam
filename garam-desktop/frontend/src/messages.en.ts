@@ -30,7 +30,6 @@ export const en = {
   "menu.admin": "Manage",
   "menu.store": "Store",
 
-  "shell.organizations": "Organizations",
   "shell.mine": "My space",
   "shell.organization": "Organization",
   "shell.you": "You",

@@ -8502,7 +8502,7 @@ type TokenExchangeRequest struct {
 	// Audience The one service the token is for: `policy`, `codehub`, or with an `errand` garam itself, by its issuer's URL.
 	Audience string `json:"audience"`
 
-	// Errand The errand a personal bot's token is for (garam-server ADR-0395 decision 12), refused without an `actor_token`. garam does not read it yet.
+	// Errand The errand a personal bot's token is for (garam-server ADR-0395 decision 12), refused without an `actor_token`.
 	Errand    *openapi_types.UUID           `json:"errand,omitempty"`
 	GrantType TokenExchangeRequestGrantType `json:"grant_type"`
 
@@ -10522,7 +10522,7 @@ type ClientInterface interface {
 	//
 	// What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
 	//
-	// Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. garam does not serve this yet, and a garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
+	// Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. A garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
 	//
 	// Corresponds with GET /v1/me/chats (the `ListMyChats` operationId).
 	ListMyChats(ctx context.Context, params *ListMyChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10774,7 +10774,7 @@ type ClientInterface interface {
 	// ListMyErrands List the errands a PC of the caller's is to do or has in hand.
 	//
 	// The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Corresponds with GET /v1/me/errands (the `ListMyErrands` operationId).
 	ListMyErrands(ctx context.Context, params *ListMyErrandsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10782,7 +10782,7 @@ type ClientInterface interface {
 	// GetMyErrand Read one of the caller's errands.
 	//
 	// How the errand stands, one that is over included. `closed` says that its task is over for the caller, which is what a PC deletes the errand's workspace by, 7 days after (ADR-0398 decision 11). No other answer says so, an error and a 404 among them.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Corresponds with GET /v1/me/errands/{errand} (the `GetMyErrand` operationId).
 	GetMyErrand(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10790,7 +10790,7 @@ type ClientInterface interface {
 	// AskMyOwnerWithBody Ask the bot's owner something on their errand.
 	//
 	// The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10800,7 +10800,7 @@ type ClientInterface interface {
 	// AskMyOwner Ask the bot's owner something on their errand.
 	//
 	// The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10810,7 +10810,7 @@ type ClientInterface interface {
 	// EndMyErrandRunWithBody Say that a run of an errand failed or was cut off.
 	//
 	// Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10820,7 +10820,7 @@ type ClientInterface interface {
 	// EndMyErrandRun Say that a run of an errand failed or was cut off.
 	//
 	// Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10830,7 +10830,7 @@ type ClientInterface interface {
 	// HandBackToMyOwnerWithBody Hand back to the bot's owner what it could not do.
 	//
 	// The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10840,7 +10840,7 @@ type ClientInterface interface {
 	// HandBackToMyOwner Hand back to the bot's owner what it could not do.
 	//
 	// The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10850,7 +10850,7 @@ type ClientInterface interface {
 	// KeepMyErrandRun Say that a run of an errand goes on.
 	//
 	// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
 	KeepMyErrandRun(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10859,7 +10859,7 @@ type ClientInterface interface {
 	//
 	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10870,7 +10870,7 @@ type ClientInterface interface {
 	//
 	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10880,7 +10880,7 @@ type ClientInterface interface {
 	// RestartMyErrandWithBody Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10890,7 +10890,7 @@ type ClientInterface interface {
 	// RestartMyErrand Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10900,7 +10900,7 @@ type ClientInterface interface {
 	// TakeMyErrandWithBody Begin a run of an errand on the caller's PC.
 	//
 	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10910,7 +10910,7 @@ type ClientInterface interface {
 	// TakeMyErrand Begin a run of an errand on the caller's PC.
 	//
 	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10979,7 +10979,7 @@ type ClientInterface interface {
 	//
 	// Of a bot registered with an organization the PC says what it does in that organization's workspace alone, and never what it does for its owner or for another organization. The caller must own a personal bot, and hold `iam:bot.pc-host` on a registered one. A bot that fails this is named in `refused` and the rest is kept (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
 	//
-	// garam does not serve this yet, and a garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
+	// A garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10996,7 +10996,7 @@ type ClientInterface interface {
 	//
 	// Of a bot registered with an organization the PC says what it does in that organization's workspace alone, and never what it does for its owner or for another organization. The caller must own a personal bot, and hold `iam:bot.pc-host` on a registered one. A bot that fails this is named in `refused` and the rest is kept (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
 	//
-	// garam does not serve this yet, and a garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
+	// A garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12523,7 +12523,7 @@ type ClientInterface interface {
 	// ReleaseTaskFromMyBot Take a task back from the caller's bot. Requires `iam:document.read`.
 	//
 	// Ends the task's errand at once, so the bot's next request is refused (ADR-0398 decision 16). What the bot had written stays. Only the assignee may: anyone else is 403 `cowork.task_party`. A task with no live errand answers the same. It is served where the organization has turned errands off.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/cowork/tasks/{page}/errand (the `ReleaseTaskFromMyBot` operationId).
 	ReleaseTaskFromMyBot(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12532,7 +12532,7 @@ type ClientInterface interface {
 	//
 	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12543,7 +12543,7 @@ type ClientInterface interface {
 	//
 	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -13542,7 +13542,7 @@ type ClientInterface interface {
 	//
 	// A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
 	//
-	// garam does not serve this yet. A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
+	// A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
 	//
 	// Corresponds with GET /v1/orgs/{org}/presence/stream (the `StreamPresence` operationId).
 	StreamPresence(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -15304,7 +15304,7 @@ func (c *Client) SwitchOffPersonalBot(ctx context.Context, personalBotSlug Perso
 //
 // What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
 //
-// Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. garam does not serve this yet, and a garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
+// Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. A garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
 //
 // Corresponds with GET /v1/me/chats (the `ListMyChats` operationId).
 func (c *Client) ListMyChats(ctx context.Context, params *ListMyChatsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15866,7 +15866,7 @@ func (c *Client) ListMyDoneCoworkTasks(ctx context.Context, params *ListMyDoneCo
 // ListMyErrands List the errands a PC of the caller's is to do or has in hand.
 //
 // The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Corresponds with GET /v1/me/errands (the `ListMyErrands` operationId).
 func (c *Client) ListMyErrands(ctx context.Context, params *ListMyErrandsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15884,7 +15884,7 @@ func (c *Client) ListMyErrands(ctx context.Context, params *ListMyErrandsParams,
 // GetMyErrand Read one of the caller's errands.
 //
 // How the errand stands, one that is over included. `closed` says that its task is over for the caller, which is what a PC deletes the errand's workspace by, 7 days after (ADR-0398 decision 11). No other answer says so, an error and a 404 among them.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Corresponds with GET /v1/me/errands/{errand} (the `GetMyErrand` operationId).
 func (c *Client) GetMyErrand(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15902,7 +15902,7 @@ func (c *Client) GetMyErrand(ctx context.Context, errand ErrandId, reqEditors ..
 // AskMyOwnerWithBody Ask the bot's owner something on their errand.
 //
 // The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15922,7 +15922,7 @@ func (c *Client) AskMyOwnerWithBody(ctx context.Context, errand ErrandId, conten
 // AskMyOwner Ask the bot's owner something on their errand.
 //
 // The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15942,7 +15942,7 @@ func (c *Client) AskMyOwner(ctx context.Context, errand ErrandId, body AskMyOwne
 // EndMyErrandRunWithBody Say that a run of an errand failed or was cut off.
 //
 // Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15962,7 +15962,7 @@ func (c *Client) EndMyErrandRunWithBody(ctx context.Context, errand ErrandId, co
 // EndMyErrandRun Say that a run of an errand failed or was cut off.
 //
 // Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15982,7 +15982,7 @@ func (c *Client) EndMyErrandRun(ctx context.Context, errand ErrandId, body EndMy
 // HandBackToMyOwnerWithBody Hand back to the bot's owner what it could not do.
 //
 // The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16002,7 +16002,7 @@ func (c *Client) HandBackToMyOwnerWithBody(ctx context.Context, errand ErrandId,
 // HandBackToMyOwner Hand back to the bot's owner what it could not do.
 //
 // The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16022,7 +16022,7 @@ func (c *Client) HandBackToMyOwner(ctx context.Context, errand ErrandId, body Ha
 // KeepMyErrandRun Say that a run of an errand goes on.
 //
 // Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
 func (c *Client) KeepMyErrandRun(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16041,7 +16041,7 @@ func (c *Client) KeepMyErrandRun(ctx context.Context, errand ErrandId, reqEditor
 //
 // Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 // A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16062,7 +16062,7 @@ func (c *Client) AnswerErrandQuestionWithBody(ctx context.Context, errand Errand
 //
 // Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 // A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16082,7 +16082,7 @@ func (c *Client) AnswerErrandQuestion(ctx context.Context, errand ErrandId, ques
 // RestartMyErrandWithBody Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16102,7 +16102,7 @@ func (c *Client) RestartMyErrandWithBody(ctx context.Context, errand ErrandId, c
 // RestartMyErrand Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16122,7 +16122,7 @@ func (c *Client) RestartMyErrand(ctx context.Context, errand ErrandId, body Rest
 // TakeMyErrandWithBody Begin a run of an errand on the caller's PC.
 //
 // The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16142,7 +16142,7 @@ func (c *Client) TakeMyErrandWithBody(ctx context.Context, errand ErrandId, cont
 // TakeMyErrand Begin a run of an errand on the caller's PC.
 //
 // The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16281,7 +16281,7 @@ func (c *Client) UpdateMyPreferences(ctx context.Context, body UpdateMyPreferenc
 //
 // Of a bot registered with an organization the PC says what it does in that organization's workspace alone, and never what it does for its owner or for another organization. The caller must own a personal bot, and hold `iam:bot.pc-host` on a registered one. A bot that fails this is named in `refused` and the rest is kept (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
 //
-// garam does not serve this yet, and a garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
+// A garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16308,7 +16308,7 @@ func (c *Client) ReportMyRunnerWithBody(ctx context.Context, contentType string,
 //
 // Of a bot registered with an organization the PC says what it does in that organization's workspace alone, and never what it does for its owner or for another organization. The caller must own a personal bot, and hold `iam:bot.pc-host` on a registered one. A bot that fails this is named in `refused` and the rest is kept (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
 //
-// garam does not serve this yet, and a garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
+// A garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -19635,7 +19635,7 @@ func (c *Client) CreateCoworkTask(ctx context.Context, org Org, body CreateCowor
 // ReleaseTaskFromMyBot Take a task back from the caller's bot. Requires `iam:document.read`.
 //
 // Ends the task's errand at once, so the bot's next request is refused (ADR-0398 decision 16). What the bot had written stays. Only the assignee may: anyone else is 403 `cowork.task_party`. A task with no live errand answers the same. It is served where the organization has turned errands off.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Corresponds with DELETE /v1/orgs/{org}/cowork/tasks/{page}/errand (the `ReleaseTaskFromMyBot` operationId).
 func (c *Client) ReleaseTaskFromMyBot(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -19654,7 +19654,7 @@ func (c *Client) ReleaseTaskFromMyBot(ctx context.Context, org Org, coworkPageID
 //
 // The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19675,7 +19675,7 @@ func (c *Client) AssignTaskToMyBotWithBody(ctx context.Context, org Org, coworkP
 //
 // The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -21833,7 +21833,7 @@ func (c *Client) ReportPresence(ctx context.Context, org Org, body ReportPresenc
 //
 // A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
 //
-// garam does not serve this yet. A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
+// A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
 //
 // Corresponds with GET /v1/orgs/{org}/presence/stream (the `StreamPresence` operationId).
 func (c *Client) StreamPresence(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -43933,7 +43933,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
 	//
-	// Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. garam does not serve this yet, and a garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
+	// Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. A garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44215,7 +44215,7 @@ type ClientWithResponsesInterface interface {
 	// ListMyErrandsWithResponse List the errands a PC of the caller's is to do or has in hand.
 	//
 	// The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44225,7 +44225,7 @@ type ClientWithResponsesInterface interface {
 	// GetMyErrandWithResponse Read one of the caller's errands.
 	//
 	// How the errand stands, one that is over included. `closed` says that its task is over for the caller, which is what a PC deletes the errand's workspace by, 7 days after (ADR-0398 decision 11). No other answer says so, an error and a 404 among them.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44235,7 +44235,7 @@ type ClientWithResponsesInterface interface {
 	// AskMyOwnerWithBodyWithResponse Ask the bot's owner something on their errand.
 	//
 	// The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44245,7 +44245,7 @@ type ClientWithResponsesInterface interface {
 	// AskMyOwnerWithResponse Ask the bot's owner something on their errand.
 	//
 	// The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44255,7 +44255,7 @@ type ClientWithResponsesInterface interface {
 	// EndMyErrandRunWithBodyWithResponse Say that a run of an errand failed or was cut off.
 	//
 	// Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44265,7 +44265,7 @@ type ClientWithResponsesInterface interface {
 	// EndMyErrandRunWithResponse Say that a run of an errand failed or was cut off.
 	//
 	// Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44275,7 +44275,7 @@ type ClientWithResponsesInterface interface {
 	// HandBackToMyOwnerWithBodyWithResponse Hand back to the bot's owner what it could not do.
 	//
 	// The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44285,7 +44285,7 @@ type ClientWithResponsesInterface interface {
 	// HandBackToMyOwnerWithResponse Hand back to the bot's owner what it could not do.
 	//
 	// The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44295,7 +44295,7 @@ type ClientWithResponsesInterface interface {
 	// KeepMyErrandRunWithResponse Say that a run of an errand goes on.
 	//
 	// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44306,7 +44306,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44317,7 +44317,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44327,7 +44327,7 @@ type ClientWithResponsesInterface interface {
 	// RestartMyErrandWithBodyWithResponse Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44337,7 +44337,7 @@ type ClientWithResponsesInterface interface {
 	// RestartMyErrandWithResponse Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44347,7 +44347,7 @@ type ClientWithResponsesInterface interface {
 	// TakeMyErrandWithBodyWithResponse Begin a run of an errand on the caller's PC.
 	//
 	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44357,7 +44357,7 @@ type ClientWithResponsesInterface interface {
 	// TakeMyErrandWithResponse Begin a run of an errand on the caller's PC.
 	//
 	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44430,7 +44430,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Of a bot registered with an organization the PC says what it does in that organization's workspace alone, and never what it does for its owner or for another organization. The caller must own a personal bot, and hold `iam:bot.pc-host` on a registered one. A bot that fails this is named in `refused` and the rest is kept (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
 	//
-	// garam does not serve this yet, and a garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
+	// A garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44447,7 +44447,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Of a bot registered with an organization the PC says what it does in that organization's workspace alone, and never what it does for its owner or for another organization. The caller must own a personal bot, and hold `iam:bot.pc-host` on a registered one. A bot that fails this is named in `refused` and the rest is kept (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
 	//
-	// garam does not serve this yet, and a garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
+	// A garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -46150,7 +46150,7 @@ type ClientWithResponsesInterface interface {
 	// ReleaseTaskFromMyBotWithResponse Take a task back from the caller's bot. Requires `iam:document.read`.
 	//
 	// Ends the task's errand at once, so the bot's next request is refused (ADR-0398 decision 16). What the bot had written stays. Only the assignee may: anyone else is 403 `cowork.task_party`. A task with no live errand answers the same. It is served where the organization has turned errands off.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -46161,7 +46161,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -46172,7 +46172,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
-	// garam does not serve this yet, and a garam of before answers 404.
+	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -47283,7 +47283,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
 	//
-	// garam does not serve this yet. A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
+	// A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -76310,7 +76310,7 @@ func (c *ClientWithResponses) SwitchOffPersonalBotWithResponse(ctx context.Conte
 //
 // What `listChats` answers in each organization the caller is an active member of, in one list, the latest first, 50 to a page. A conversation belongs to one organization, and somebody met in two is two conversations. Neither says that there is another, and nothing here says of what else anybody is a member. An organization where the caller holds no `iam:chat.read` has its chats left out and is `read` in `orgs`, since a refusal is an answer and no failure (ADR-0398 decision 7).
 //
-// Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. garam does not serve this yet, and a garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
+// Each organization is read by itself, and `org` and `orgs` hold, as `listMyCoworkTasks` says of a garam that does so. `unread` is of what was read. A garam of before answers 404; a caller answered 404 without `org` reads `listChats` of each organization.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -76778,7 +76778,7 @@ func (c *ClientWithResponses) ListMyDoneCoworkTasksWithResponse(ctx context.Cont
 // ListMyErrandsWithResponse List the errands a PC of the caller's is to do or has in hand.
 //
 // The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -76794,7 +76794,7 @@ func (c *ClientWithResponses) ListMyErrandsWithResponse(ctx context.Context, par
 // GetMyErrandWithResponse Read one of the caller's errands.
 //
 // How the errand stands, one that is over included. `closed` says that its task is over for the caller, which is what a PC deletes the errand's workspace by, 7 days after (ADR-0398 decision 11). No other answer says so, an error and a 404 among them.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -76810,7 +76810,7 @@ func (c *ClientWithResponses) GetMyErrandWithResponse(ctx context.Context, erran
 // AskMyOwnerWithBodyWithResponse Ask the bot's owner something on their errand.
 //
 // The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76826,7 +76826,7 @@ func (c *ClientWithResponses) AskMyOwnerWithBodyWithResponse(ctx context.Context
 // AskMyOwnerWithResponse Ask the bot's owner something on their errand.
 //
 // The bot asks, with the errand's token, and the errand is `asking`: its run is over and the task is the owner's turn (ADR-0398 decision 9). No move is made. Whoever reads the task reads the question, and only the owner answers it, by `answerErrandQuestion`. A question that would tell the task's readers of what they may not read is 409 `cowork.errand_readers`, and garam asks the owner about that in its place.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76842,7 +76842,7 @@ func (c *ClientWithResponses) AskMyOwnerWithResponse(ctx context.Context, errand
 // EndMyErrandRunWithBodyWithResponse Say that a run of an errand failed or was cut off.
 //
 // Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76858,7 +76858,7 @@ func (c *ClientWithResponses) EndMyErrandRunWithBodyWithResponse(ctx context.Con
 // EndMyErrandRunWithResponse Say that a run of an errand failed or was cut off.
 //
 // Sets the errand `stopped` at once where `run` is its last and `working`. It is asked in the session of the device that took the run, and not with the run's key, which a PC that was cut off has no more. Said again, of an older run or from another device, it changes nothing and answers the errand as it stands.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76874,7 +76874,7 @@ func (c *ClientWithResponses) EndMyErrandRunWithResponse(ctx context.Context, er
 // HandBackToMyOwnerWithBodyWithResponse Hand back to the bot's owner what it could not do.
 //
 // The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76890,7 +76890,7 @@ func (c *ClientWithResponses) HandBackToMyOwnerWithBodyWithResponse(ctx context.
 // HandBackToMyOwnerWithResponse Hand back to the bot's owner what it could not do.
 //
 // The bot says on the task what it did, what is left and why, with the errand's token, and the errand is `asking` (ADR-0398 decision 9). The owner answers it as a question, which goes on, or takes the task back, or finishes it themself. It is refused 409 `cowork.errand_readers` as `askMyOwner` is.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76906,7 +76906,7 @@ func (c *ClientWithResponses) HandBackToMyOwnerWithResponse(ctx context.Context,
 // KeepMyErrandRunWithResponse Say that a run of an errand goes on.
 //
 // Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -76923,7 +76923,7 @@ func (c *ClientWithResponses) KeepMyErrandRunWithResponse(ctx context.Context, e
 //
 // Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 // A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76940,7 +76940,7 @@ func (c *ClientWithResponses) AnswerErrandQuestionWithBodyWithResponse(ctx conte
 //
 // Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 // A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76956,7 +76956,7 @@ func (c *ClientWithResponses) AnswerErrandQuestionWithResponse(ctx context.Conte
 // RestartMyErrandWithBodyWithResponse Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76972,7 +76972,7 @@ func (c *ClientWithResponses) RestartMyErrandWithBodyWithResponse(ctx context.Co
 // RestartMyErrandWithResponse Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -76988,7 +76988,7 @@ func (c *ClientWithResponses) RestartMyErrandWithResponse(ctx context.Context, e
 // TakeMyErrandWithBodyWithResponse Begin a run of an errand on the caller's PC.
 //
 // The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -77004,7 +77004,7 @@ func (c *ClientWithResponses) TakeMyErrandWithBodyWithResponse(ctx context.Conte
 // TakeMyErrandWithResponse Begin a run of an errand on the caller's PC.
 //
 // The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -77119,7 +77119,7 @@ func (c *ClientWithResponses) UpdateMyPreferencesWithResponse(ctx context.Contex
 //
 // Of a bot registered with an organization the PC says what it does in that organization's workspace alone, and never what it does for its owner or for another organization. The caller must own a personal bot, and hold `iam:bot.pc-host` on a registered one. A bot that fails this is named in `refused` and the rest is kept (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
 //
-// garam does not serve this yet, and a garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
+// A garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -77142,7 +77142,7 @@ func (c *ClientWithResponses) ReportMyRunnerWithBodyWithResponse(ctx context.Con
 //
 // Of a bot registered with an organization the PC says what it does in that organization's workspace alone, and never what it does for its owner or for another organization. The caller must own a personal bot, and hold `iam:bot.pc-host` on a registered one. A bot that fails this is named in `refused` and the rest is kept (ADR-0398 decision 6, garam-server ADR-0395 decision 2).
 //
-// garam does not serve this yet, and a garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
+// A garam of before answers 404. A PC answered 404 reports each registered bot by `reportRegisteredBotPresence` every 30 seconds, as `online` also while it works, tells nothing of its personal bots, and asks here again when it next starts or signs in.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -79935,7 +79935,7 @@ func (c *ClientWithResponses) CreateCoworkTaskWithResponse(ctx context.Context, 
 // ReleaseTaskFromMyBotWithResponse Take a task back from the caller's bot. Requires `iam:document.read`.
 //
 // Ends the task's errand at once, so the bot's next request is refused (ADR-0398 decision 16). What the bot had written stays. Only the assignee may: anyone else is 403 `cowork.task_party`. A task with no live errand answers the same. It is served where the organization has turned errands off.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -79952,7 +79952,7 @@ func (c *ClientWithResponses) ReleaseTaskFromMyBotWithResponse(ctx context.Conte
 //
 // The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -79969,7 +79969,7 @@ func (c *ClientWithResponses) AssignTaskToMyBotWithBodyWithResponse(ctx context.
 //
 // The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9). The person stays the assignee and the task is in progress. Only the assignee may, in their own session: anyone else and a bot's token are 403 `cowork.task_party`. A bot that is not the caller's personal bot is 404, and one that is switched off is 409 `cowork.errand_bot_off`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy that forbids `iam:document.errand` on the page 403 `cowork.errand_forbidden`.
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `cowork.task_moved`. A task has one errand. One press is one errand, which `id` names: sending it again, or picking the bot that already has the task, answers the task as it is, and sending it after that errand is over starts nothing. Another bot is picked over a live errand by naming it in `replaces`; without that, or where `replaces` names another than the live one, it is 409 `cowork.errand_live`.
-// garam does not serve this yet, and a garam of before answers 404.
+// A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -81776,7 +81776,7 @@ func (c *ClientWithResponses) ReportPresenceWithResponse(ctx context.Context, or
 //
 // A caller holds at most 8 of these streams of one organization and 64 of all. One more is answered 429, and closing one makes room.
 //
-// garam does not serve this yet. A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
+// A garam of before answers 404, and so it does for an organization the caller is not in; a caller answered 404 here reads `listPresence` every 30 seconds instead, and where that is 404 too the organization is not theirs.
 //
 // Returns a wrapper object for the known response body format(s).
 //

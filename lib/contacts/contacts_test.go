@@ -1,6 +1,7 @@
 package contacts_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -142,7 +143,6 @@ func TestATeamTheAskerMayNotSeeFindsNobody(t *testing.T) {
 	ix := contacts.NewIndex(entries(refunds, payments))
 	wordings := []string{"환불 심사", "주차"}
 	require.Equal(t, []string{"refunds"}, ix.TeamsNamed(wordings...))
-	assert.Equal(t, []string{"payments", "refunds"}, ix.TeamsNamed("payment", "환불"))
 
 	inNone := contacts.NewIndex(entries()).Find(contacts.Query{Wordings: wordings})
 	assert.Equal(t, []string{"does it", "in it and does some"}, ids(inNone))
@@ -155,6 +155,38 @@ func TestATeamTheAskerMayNotSeeFindsNobody(t *testing.T) {
 	for _, f := range seen {
 		assert.Equal(t, contacts.Close, f.Match, f.ID)
 	}
+}
+
+func TestTeamsNamed(t *testing.T) {
+	t.Parallel()
+	entries := []contacts.Entry{{ID: "a", Teams: []contacts.Team{
+		{ID: "payments", Name: "Payments team"}, {ID: "refunds", Name: "환불 심사 팀"}, {ID: "refund desk", Name: "환불 창구"},
+	}}}
+	for i := range 250 {
+		id := fmt.Sprintf("web %03d", i)
+		entries = append(entries, contacts.Entry{ID: id, Teams: []contacts.Team{{ID: id, Name: "Web"}}})
+	}
+	entries = append(entries, contacts.Entry{ID: "z", Teams: []contacts.Team{{ID: "web shop", Name: "Web Shop"}}})
+	ix := contacts.NewIndex(entries)
+	for name, tt := range map[string]struct {
+		wordings []string
+		want     []string
+	}{
+		"the one that holds most first":     {[]string{"환불 심사"}, []string{"refunds", "refund desk"}},
+		"of any wording":                    {[]string{"환불 심사", "payment"}, []string{"payments", "refunds", "refund desk"}},
+		"none for a word every duty shares": {[]string{"팀", "team"}, nil},
+		"such a word beside another counts": {[]string{"환불 팀"}, []string{"refunds", "refund desk"}},
+		"none for what no team is called":   {[]string{"주차"}, nil},
+		"none where nothing is asked":       {[]string{" "}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, ix.TeamsNamed(tt.wordings...))
+		})
+	}
+	named := ix.TeamsNamed("web shop")
+	assert.Len(t, named, 200)
+	assert.Equal(t, []string{"web shop", "web 000"}, named[:2], "the best is not cut")
 }
 
 // A word that stands in an entry's introduction and in the names of two

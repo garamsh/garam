@@ -144,6 +144,7 @@ const BY_REASON: Record<string, () => string> = {
     "Email to this address bounced or was reported as spam, so garam doesn't send to it. Create a link instead.",
   mail_unconfigured: () =>
     "This garam doesn't send email. Copy the invitation link and send it yourself.",
+  "name.unseen": () => "The name has a character it can't hold.",
   no_model_route: () =>
     "Register a model route and its key on the cluster first. The bot reaches its model through them, so it isn't made without one.",
   preview_unconfigured: () =>

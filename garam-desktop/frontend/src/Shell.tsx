@@ -1,16 +1,15 @@
+import { type HeldAbout, useHeldScroll } from "@garam/design/hooks/use-held";
 import { cn } from "@garam/design/lib/utils";
 import { useState } from "react";
 
 import { ListSlot, SlotTarget } from "./ListColumn";
-import { SCREEN, SHOWN_TAB } from "./TabBar";
 
 // The app's frame (menu A): one column at the left, the space and its
-// menu, a list folding out under the menu shown, and the tab bar above
-// the screen.
+// menu, a list folding out under the menu shown, and the screen.
 export function Shell({
   column,
   nests,
-  tabs,
+  held,
   banner,
   wide,
   bleed,
@@ -19,8 +18,9 @@ export function Shell({
   column: React.ReactNode;
   // The screen shown keeps a list, which goes under its menu's row.
   nests: boolean;
-  tabs: React.ReactNode;
-  // What shows above every screen, the tab bar included.
+  // What the screen shown is, which its scroll is held by.
+  held: HeldAbout;
+  // What shows above every screen.
   banner?: React.ReactNode;
   // A screen with a list of its own beside it takes more room.
   wide?: boolean;
@@ -31,6 +31,7 @@ export function Shell({
 }) {
   // The element a screen's list goes into, once the menu has it.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const scroll = useHeldScroll(held);
   return (
     // The window never scrolls as a whole: what is placed out of the
     // flow is held by the screen that scrolls it, and clipped here.
@@ -40,8 +41,8 @@ export function Shell({
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         {banner}
-        {tabs}
         <main
+          ref={bleed ? undefined : scroll}
           className={cn(
             "relative flex min-h-0 flex-1 flex-col",
             !bleed && "overflow-y-auto px-10 pt-8 pb-10",
@@ -50,9 +51,6 @@ export function Shell({
           {/* A screen changes on the next frame, with no fade (the UI
               review's choice S8·2, ADR-0364). */}
           <div
-            id={SCREEN}
-            role="tabpanel"
-            aria-labelledby={SHOWN_TAB}
             className={cn(
               "flex flex-col",
               bleed

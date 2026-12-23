@@ -85,6 +85,32 @@ describe("the done tasks, once opened", () => {
 });
 
 describe("the open tasks", () => {
+  const folded = { open: false, toggle() {} };
+
+  it("are on their way until the read answers", () => {
+    show({ tasks: undefined, done: folded });
+    expect(screen.getByText("reading")).toBeInTheDocument();
+    expect(screen.queryByText("tasks.noTasks")).toBeNull();
+  });
+
+  it("say that there are none", () => {
+    show({ done: folded });
+    expect(screen.getByText("tasks.noTasks")).toBeInTheDocument();
+    expect(screen.queryByText("reading")).toBeNull();
+  });
+
+  it("are not on their way once the read failed", () => {
+    show({
+      tasks: undefined,
+      failed: true,
+      notes: <p>unread</p>,
+      done: folded,
+    });
+    expect(screen.queryByText("reading")).toBeNull();
+    expect(screen.queryByText("tasks.noTasks")).toBeNull();
+    expect(screen.getByText("unread")).toBeInTheDocument();
+  });
+
   it.each([
     ["waiting", "cowork.task.stage.waiting"],
     ["delivered", "cowork.task.stage.delivered"],

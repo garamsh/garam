@@ -255,6 +255,63 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listContacts", Method: "GET", Path: "/v1/orgs/{org}/contacts",
+		Words: []string{"contacts"}, Verb: "list", Short: "List the caller's own contacts. Requires the `member` role, or is a bot of the organization's.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "states", In: "query", Kind: "strings", Required: false, Help: "The statuses the caller knows beside `online`, `away` and `offline`."},
+		},
+		Columns: []string{"id", "name", "kind", "about", "aboutBy", "answersFor.id", "answersFor.name", "filledBy.id", "filledBy.name", "vacant", "receivedBy.kind", "receivedBy.id", "receivedBy.name", "presence", "match", "alike", "note"},
+		Rows:    "own",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListContactsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "searchContacts", Method: "GET", Path: "/v1/orgs/{org}/contacts/search",
+		Words: []string{"contacts"}, Verb: "search", Short: "Find a person, a bot or a team by name or by the work it does. Requires the `member` role, or is a bot of the organization's.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "q", In: "query", Kind: "strings", Required: false, Help: "One to five wordings, each 1 to 200 characters once trimmed."},
+			{Name: "kind", In: "query", Kind: "string", Required: false, Help: "Answers entries of this kind alone."},
+			{Name: "team", In: "query", Kind: "string", Required: false, Help: "The GRN of the team to look in."},
+			{Name: "limit", In: "query", Kind: "integer", Required: false, Help: "How many to answer, from 1 to 30."},
+			{Name: "states", In: "query", Kind: "strings", Required: false, Help: "The statuses the caller knows beside `online`, `away` and `offline`."},
+		},
+		Columns: []string{"id", "name", "kind", "about", "aboutBy", "answersFor.id", "answersFor.name", "filledBy.id", "filledBy.name", "vacant", "receivedBy.kind", "receivedBy.id", "receivedBy.name", "presence", "match", "alike", "note"},
+		Rows:    "found",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSearchContactsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "lookupContacts", Method: "GET", Path: "/v1/orgs/{org}/contacts/lookup",
+		Words: []string{"contacts"}, Verb: "lookup", Short: "Read the contacts at addresses the caller holds. Requires the `member` role, or is a bot of the organization's.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "id", In: "query", Kind: "strings", Required: true, Help: "One to fifty addresses, each a contact's `id` or the GRN of a member's bot, `grn:<org>/iam/bot/reg-<id>`."},
+			{Name: "states", In: "query", Kind: "strings", Required: false, Help: "The statuses the caller knows beside `online`, `away` and `offline`."},
+		},
+		Columns: []string{"id", "contact.id", "contact.name", "contact.kind", "contact.about", "contact.aboutBy", "contact.vacant", "contact.presence", "contact.match", "contact.alike", "contact.note"},
+		Rows:    "entries",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewLookupContactsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "sendSeatMail", Method: "POST", Path: "/v1/orgs/{org}/seats/{seat}/mail",
+		Words: []string{"seats", "mail"}, Verb: "send", Short: "Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.",
+		Args: []string{"seat"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "seat", "bot", "waiting", "body", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSendSeatMailRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
 		ID: "getGroup", Method: "GET", Path: "/v1/orgs/{org}/groups/{group}",
 		Words: []string{"groups"}, Verb: "get", Short: "Get a group. Requires the `member` role.",
 		Args: []string{"group"}, FromOrg: true,

@@ -74,6 +74,7 @@ names:
 rows:
   listBotCoworkNotices: notices
   listBotCoworkTasks: tasks
+  listContacts: own
   listMyChats: conversations
   listMyCoworkNotices: notices
   listMyCoworkTasks: tasks

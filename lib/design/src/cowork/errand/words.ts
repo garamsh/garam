@@ -40,6 +40,7 @@ export type ErrandWord =
   | "errand.read.untitled"
   // `{names}`.
   | "errand.read.readers"
+  | "errand.read.tooMany"
   | "errand.read.organization"
   | "errand.read.link"
   | "errand.read.unnamed"

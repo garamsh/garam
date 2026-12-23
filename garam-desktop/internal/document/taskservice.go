@@ -51,6 +51,18 @@ type TaskPerson struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Bot  bool   `json:"bot"`
+	// Look is that of a bot on an errand, as it was when the bot was
+	// picked, nil on any other (ADR-0403).
+	Look *BotLook `json:"look,omitempty"`
+}
+
+// BotLook is the names of the parts a bot is drawn with, as garam
+// answers them, each empty where the bot has none.
+type BotLook struct {
+	Color string `json:"color"`
+	Head  string `json:"head,omitempty"`
+	Face  string `json:"face,omitempty"`
+	Tool  string `json:"tool,omitempty"`
 }
 
 // TaskMove is one thing that happened to a task. Note is its writer's
@@ -186,11 +198,16 @@ type TaskErrand struct {
 type ErrandQuestion struct {
 	ID string `json:"id"`
 	// Kind is `question`, `read`, `readers`, `copy` or `handed_back`.
-	Kind       string          `json:"kind"`
-	Text       string          `json:"text,omitempty"`
-	Buttons    []TaskButton    `json:"buttons,omitempty"`
-	Pages      []ErrandPage    `json:"pages,omitempty"`
-	Readers    []ErrandReader  `json:"readers,omitempty"`
+	Kind    string       `json:"kind"`
+	Text    string       `json:"text,omitempty"`
+	Buttons []TaskButton `json:"buttons,omitempty"`
+	Pages   []ErrandPage `json:"pages,omitempty"`
+	// Readers is empty where nobody new would come to read, and absent
+	// where they are too many to name.
+	Readers []ErrandReader `json:"readers,omitzero"`
+	// Presses are garam's own buttons the owner may press now; absent
+	// where the server does not say.
+	Presses    []string        `json:"presses,omitzero"`
 	Skill      string          `json:"skill,omitempty"`
 	Length     int             `json:"length,omitempty"`
 	HandedBack *ErrandHandBack `json:"handedBack,omitempty"`
@@ -263,6 +280,8 @@ type ErrandBot struct {
 	Off    bool   `json:"off"`
 	Status string `json:"status,omitempty"`
 	PC     string `json:"pc,omitempty"`
+	// Look is nil where garam holds none.
+	Look *BotLook `json:"look,omitempty"`
 }
 
 // TaskCounts is how many tasks of a list are at each stage.

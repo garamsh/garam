@@ -1,12 +1,7 @@
+import { MessageBox } from "@garam/design/chat/message-box";
 import { StatusFace } from "@garam/design/components/status-mark";
 import { Button } from "@garam/design/ui/button";
-import { Textarea } from "@garam/design/ui/textarea";
-import {
-  ArrowUpIcon,
-  ChevronRightIcon,
-  PaperclipIcon,
-  XIcon,
-} from "lucide-react";
+import { ChevronRightIcon, PaperclipIcon, XIcon } from "lucide-react";
 import {
   type Dispatch,
   type ReactNode,
@@ -371,99 +366,79 @@ export function Conversation({
               event.preventDefault();
               send();
             }}
-            className="flex flex-col rounded-composer border bg-card py-2.5 pr-2.5 pl-3.5 shadow-xs focus-within:border-ring"
           >
-            {files.length > 0 && (
-              <ul
-                aria-label={t("conversation.files")}
-                className="flex flex-wrap gap-1.5 px-1"
-              >
-                {files.map((file, index) => (
-                  <li
-                    key={`${file.name}/${index}`}
-                    className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs"
-                  >
-                    <span className="max-w-40 truncate">{file.name}</span>
-                    <button
-                      type="button"
-                      aria-label={t("conversation.detach", { name: file.name })}
-                      onClick={() =>
-                        setFiles((now) => now.filter((_, at) => at !== index))
-                      }
-                      className="flex size-5 items-center justify-center rounded-sm hover:bg-background"
-                    >
-                      <XIcon aria-hidden className="size-3" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <Textarea
+            <MessageBox
               autoFocus
               aria-label={t("conversation.messageTo", { name: other.name })}
               placeholder={t("conversation.messageTo", { name: other.name })}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              // Enter sends and Shift+Enter breaks the line. An Enter
-              // that ends an input method's composition, as in Korean,
-              // is neither.
-              onKeyDown={(event) => {
-                if (
-                  event.key !== "Enter" ||
-                  event.shiftKey ||
-                  event.nativeEvent.isComposing ||
-                  event.keyCode === 229
-                )
-                  return;
-                event.preventDefault();
-                send();
+              send={{
+                label: t("conversation.send"),
+                title: t("conversation.send"),
+                disabled: sending || !sendable,
               }}
-              variant="bare"
-              className="max-h-40 min-h-10"
-            />
-            <div className="flex items-center gap-2">
-              {attaches && (
-                <>
-                  <input
-                    ref={picker}
-                    type="file"
-                    multiple
-                    hidden
-                    aria-label={t("conversation.attach")}
-                    onChange={(event) => {
-                      const chosen = [...(event.target.files ?? [])];
-                      event.target.value = "";
-                      setFiles((now) => [...now, ...chosen]);
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t("conversation.attach")}
-                    title={t("conversation.attach")}
-                    onClick={() => picker.current?.click()}
+              note={ai}
+              above={
+                files.length > 0 && (
+                  <ul
+                    aria-label={t("conversation.files")}
+                    className="flex flex-wrap gap-1.5 px-1"
                   >
-                    <PaperclipIcon aria-hidden />
-                  </Button>
-                </>
-              )}
-              {ai && (
-                <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
-                  {ai}
-                </span>
-              )}
-              <Button
-                type="submit"
-                size="icon"
-                className={ai ? "" : "ml-auto"}
-                aria-label={t("conversation.send")}
-                title={t("conversation.send")}
-                disabled={sending || !sendable}
-              >
-                <ArrowUpIcon aria-hidden />
-              </Button>
-            </div>
+                    {files.map((file, index) => (
+                      <li
+                        key={`${file.name}/${index}`}
+                        className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs"
+                      >
+                        <span className="max-w-40 truncate">{file.name}</span>
+                        <button
+                          type="button"
+                          aria-label={t("conversation.detach", {
+                            name: file.name,
+                          })}
+                          onClick={() =>
+                            setFiles((now) =>
+                              now.filter((_, at) => at !== index),
+                            )
+                          }
+                          className="flex size-5 items-center justify-center rounded-sm hover:bg-background"
+                        >
+                          <XIcon aria-hidden className="size-3" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              }
+              start={
+                attaches && (
+                  <>
+                    <input
+                      ref={picker}
+                      type="file"
+                      multiple
+                      hidden
+                      aria-label={t("conversation.attach")}
+                      onChange={(event) => {
+                        const chosen = [...(event.target.files ?? [])];
+                        event.target.value = "";
+                        setFiles((now) => [...now, ...chosen]);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("conversation.attach")}
+                      title={t("conversation.attach")}
+                      onClick={() => picker.current?.click()}
+                    >
+                      <PaperclipIcon aria-hidden />
+                    </Button>
+                  </>
+                )
+              }
+            />
           </form>
         </div>
       </div>

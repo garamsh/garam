@@ -19,6 +19,12 @@ console draw, and how one drawing serves both.
 - **A pointer behaviour is built once, in the shared screen.** A drag, a
   hover and a right click are the screen's, and a right click opens the
   same menu definition as the row's ⋯.
+- **A screen left holds where the person was.** What they chose, wrote
+  and how far they scrolled is held by `hooks/use-held.ts`, by account,
+  organization, screen and what on it, in memory alone. It is emptied as
+  it is sent or thrown away, and all of it as the person signs out. No
+  screen is kept up for it
+  ([ADR-0404](./adr/0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)).
 - **What one app alone has is not merged**: conversations saved on the
   PC, the bots that run on this PC and the administration of an
   organization.
@@ -27,16 +33,17 @@ console draw, and how one drawing serves both.
   pinning this one's head, and the pin moves to `dev`'s commit once this
   one is merged.
 
-| Screen                | Source in `lib/design/src` | What the app gives                                                                                             |
-| --------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Cowork                | `cowork/`                  | a port and its words                                                                                           |
-| Teams                 | `teams/`                   | `TeamsPort` (`teams/port.ts`) and the words of `teams/words.ts`                                                |
-| Menu                  | `menu/`                    | its rows, organizations and foot buttons as props, `MenuEnv` (`menu/env.tsx`) and the words of `menu/words.ts` |
-| The Inbox's task list | `inbox/`                   | the tasks as read, what each row asks of the app (`inbox/task-list.tsx`) and the words of `inbox/words.ts`     |
+| Screen                            | Source in `lib/design/src` | What the app gives                                                                                                                                  |
+| --------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cowork                            | `cowork/`                  | a port and its words                                                                                                                                |
+| Teams                             | `teams/`                   | `TeamsPort` (`teams/port.ts`) and the words of `teams/words.ts`                                                                                     |
+| Menu                              | `menu/`                    | its rows, organizations and foot buttons as props, `MenuEnv` (`menu/env.tsx`) and the words of `menu/words.ts`                                      |
+| The Inbox's task list             | `inbox/`                   | the tasks as read, what each row asks of the app (`inbox/task-list.tsx`) and the words of `inbox/words.ts`                                          |
+| A chat's messages and message box | `chat/`                    | each message as drawn, with its time and day in the app's words (`chat/transcript.tsx`); the draft, sending and its labels (`chat/message-box.tsx`) |
 
 The menu takes rows and no port, as it reads and changes nothing
-itself. The rest of the inbox, chat and the bot screens are decided and
-not built: each app still draws its own.
+itself. The rest of the inbox, the rest of chat and the bot screens are
+decided and not built: each app still draws its own.
 
 ## Rationale
 

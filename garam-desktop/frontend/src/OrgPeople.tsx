@@ -1,5 +1,6 @@
 import { Button } from "@garam/design/ui/button";
-import { useCallback, useEffect, useState } from "react";
+import { useHeld, useHeldScroll } from "@garam/design/hooks/use-held";
+import { useCallback, useEffect } from "react";
 
 import { declaredAI, useAIWords } from "./botAI";
 import { ChatButton, PlaceTag } from "./BotProfile";
@@ -61,13 +62,20 @@ export function OrgPeople({
       [core, org.id, admin],
     ),
   );
-  const [selected, setSelected] = useState<string>();
+  const scrolled = useHeldScroll({ org: org.id, screen: "people" });
+  const [selected, setSelected] = useHeld<string | undefined>(
+    { org: org.id, screen: "people", id: "open" },
+    undefined,
+  );
   useEffect(() => {
     if (!opened) return;
     setSelected(opened.id);
     onOpened?.();
   }, [opened, onOpened]);
-  const [filter, setFilter] = useState<"all" | "people" | "bots">("all");
+  const [filter, setFilter] = useHeld<"all" | "people" | "bots">(
+    { org: org.id, screen: "people", id: "filter" },
+    "all",
+  );
   // The bots of this organization that work on this PC; the bots of
   // other people are not listed by any route the app can read.
   const registered = useRead(core.registrations);
@@ -204,7 +212,10 @@ export function OrgPeople({
           )}
         </nav>
       </InColumn>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
+      <div
+        ref={scrolled}
+        className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6"
+      >
         {failure && (
           <p role="alert" className="text-xs text-danger">
             {t("orgPeople.readFailed", { reason: failure })}

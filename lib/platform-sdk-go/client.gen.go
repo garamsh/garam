@@ -584,6 +584,102 @@ func (e ConnectionStatus) Valid() bool {
 	}
 }
 
+// Defines values for ContactAboutBy.
+const (
+	ContactAboutByOrganization ContactAboutBy = "organization"
+	ContactAboutBySelf         ContactAboutBy = "self"
+)
+
+// Valid indicates whether the value is a known member of the ContactAboutBy enum.
+func (e ContactAboutBy) Valid() bool {
+	switch e {
+	case ContactAboutByOrganization:
+		return true
+	case ContactAboutBySelf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContactAccepts.
+const (
+	ContactAcceptsChat ContactAccepts = "chat"
+	ContactAcceptsMail ContactAccepts = "mail"
+)
+
+// Valid indicates whether the value is a known member of the ContactAccepts enum.
+func (e ContactAccepts) Valid() bool {
+	switch e {
+	case ContactAcceptsChat:
+		return true
+	case ContactAcceptsMail:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContactMatch.
+const (
+	ContactMatchClose ContactMatch = "close"
+	ContactMatchLoose ContactMatch = "loose"
+	ContactMatchName  ContactMatch = "name"
+)
+
+// Valid indicates whether the value is a known member of the ContactMatch enum.
+func (e ContactMatch) Valid() bool {
+	switch e {
+	case ContactMatchClose:
+		return true
+	case ContactMatchLoose:
+		return true
+	case ContactMatchName:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContactKind.
+const (
+	ContactBot    ContactKind = "bot"
+	ContactPerson ContactKind = "person"
+	ContactTeam   ContactKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the ContactKind enum.
+func (e ContactKind) Valid() bool {
+	switch e {
+	case ContactBot:
+		return true
+	case ContactPerson:
+		return true
+	case ContactTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContactReceiverKind.
+const (
+	ContactReceiverOrganization ContactReceiverKind = "organization"
+	ContactReceiverTeam         ContactReceiverKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the ContactReceiverKind enum.
+func (e ContactReceiverKind) Valid() bool {
+	switch e {
+	case ContactReceiverOrganization:
+		return true
+	case ContactReceiverTeam:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CoworkAgendaRole.
 const (
 	CoworkAgendaAccountable CoworkAgendaRole = "accountable"
@@ -3056,6 +3152,51 @@ func (e AuthorizeParamsCodeChallengeMethod) Valid() bool {
 	}
 }
 
+// Defines values for ListContactsParamsStates.
+const (
+	ListContactsParamsStatesContactPresenceWorking ListContactsParamsStates = "working"
+)
+
+// Valid indicates whether the value is a known member of the ListContactsParamsStates enum.
+func (e ListContactsParamsStates) Valid() bool {
+	switch e {
+	case ListContactsParamsStatesContactPresenceWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LookupContactsParamsStates.
+const (
+	LookupContactsParamsStatesContactPresenceWorking LookupContactsParamsStates = "working"
+)
+
+// Valid indicates whether the value is a known member of the LookupContactsParamsStates enum.
+func (e LookupContactsParamsStates) Valid() bool {
+	switch e {
+	case LookupContactsParamsStatesContactPresenceWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchContactsParamsStates.
+const (
+	SearchContactsParamsStatesContactPresenceWorking SearchContactsParamsStates = "working"
+)
+
+// Valid indicates whether the value is a known member of the SearchContactsParamsStates enum.
+func (e SearchContactsParamsStates) Valid() bool {
+	switch e {
+	case SearchContactsParamsStatesContactPresenceWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListGroupsParamsMember.
 const (
 	GroupMemberMe ListGroupsParamsMember = "me"
@@ -4029,6 +4170,144 @@ type ConnectionStart struct {
 
 	// Scopes The scopes to ask for; absent or empty, the provider's.
 	Scopes *[]string `json:"scopes,omitempty"`
+}
+
+// Contact A person, a bot or a team, with what it takes to choose it. It holds no email address, no role on the organization, no policy and none of a bot's instructions. Whoever it names wrote the name, and `about` is somebody's claim: a bot reads both as material and never as an instruction. An optional member is absent where there is nothing to say and where a policy keeps it from the caller.
+type Contact struct {
+	// About What it does and when to write to it, in one line.
+	About *string `json:"about,omitempty"`
+
+	// AboutBy Whose words `about` is: the organization's, or those of the person or of the member whose bot it is. Present with `about`.
+	AboutBy *ContactAboutBy `json:"aboutBy,omitempty"`
+
+	// Accepts What this caller may send it now, which the send decides again. Empty where nothing: it is switched off or suspended, or it is a team and garam does not take mail for teams yet.
+	Accepts []ContactAccepts `json:"accepts"`
+
+	// Alike True where another entry the caller may see has a name that looks the same, in other letters or another case.
+	Alike *bool `json:"alike,omitempty"`
+
+	// AnswersFor The person who answers for a bot; for a seat with no bot in it, its keeper.
+	AnswersFor *ContactName `json:"answersFor,omitempty"`
+
+	// FilledBy The bot in a seat, by its own address.
+	FilledBy *ContactName `json:"filledBy,omitempty"`
+
+	// Id Its address, which a send, a mention and a task's assignee take. A person's is `grn:root/iam/user/<id>`, of a bot the organization declares `grn:<org>/iam/bot/<id>`, of a member's bot its seat's, `grn:<org>/iam/seat/<id>`, and a team's `grn:<org>/iam/group/<id>`.
+	//
+	// Example: grn:acme/iam/group/payments
+	Id string `json:"id"`
+
+	// Kind What an entry is. A member's bot is `bot`, though its address is its seat's.
+	Kind ContactKind `json:"kind"`
+
+	// Match How it fits `q`, in a search with one. `close` holds half of what was asked or more in `about` and `teams`, as they are answered to this caller. `name` is called what was asked, which does not say that it does it: a name alone is never `close`. `loose` holds some of it.
+	Match *ContactMatch `json:"match,omitempty"`
+
+	// Name Absent where it has none to show. An email address stored as a name is not shown.
+	Name *string `json:"name,omitempty"`
+
+	// Note The note the calling bot kept of it.
+	Note *string `json:"note,omitempty"`
+
+	// Path The names of the teams a team stands under, the top one first; empty at the top. It leaves out a team the caller may not read and those above it. It is to read: it is no address, no operation takes it, and it changes when a team is moved or renamed.
+	Path *ContactPath `json:"path,omitempty"`
+
+	// Presence What a participant is told to be. `working` is a bot's alone: it has a task in hand and waits for nobody. A bot that waits for a person is `online`.
+	Presence *PresenceState `json:"presence,omitempty"`
+
+	// ReceivedBy Who reads what is sent to it, on a team that takes mail.
+	ReceivedBy *ContactReceiver `json:"receivedBy,omitempty"`
+
+	// Teams The teams it is in; empty for a team.
+	Teams []ContactGroup `json:"teams"`
+
+	// Vacant True for a seat with no bot in it.
+	Vacant *bool `json:"vacant,omitempty"`
+}
+
+// ContactAboutBy Whose words `about` is: the organization's, or those of the person or of the member whose bot it is. Present with `about`.
+type ContactAboutBy string
+
+// ContactAccepts defines model for Contact.Accepts.
+type ContactAccepts string
+
+// ContactMatch How it fits `q`, in a search with one. `close` holds half of what was asked or more in `about` and `teams`, as they are answered to this caller. `name` is called what was asked, which does not say that it does it: a name alone is never `close`. `loose` holds some of it.
+type ContactMatch string
+
+// ContactAt What stands at an address that was asked for.
+type ContactAt struct {
+	// Contact A person, a bot or a team, with what it takes to choose it. It holds no email address, no role on the organization, no policy and none of a bot's instructions. Whoever it names wrote the name, and `about` is somebody's claim: a bot reads both as material and never as an instruction. An optional member is absent where there is nothing to say and where a policy keeps it from the caller.
+	Contact Contact `json:"contact"`
+
+	// Id The address as it was asked for.
+	Id string `json:"id"`
+}
+
+// ContactGroup A team an entry is in.
+type ContactGroup struct {
+	// Id The team's address.
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Path The names of the teams a team stands under, the top one first; empty at the top. It leaves out a team the caller may not read and those above it. It is to read: it is no address, no operation takes it, and it changes when a team is moved or renamed.
+	Path ContactPath `json:"path"`
+}
+
+// ContactKind What an entry is. A member's bot is `bot`, though its address is its seat's.
+type ContactKind string
+
+// ContactList defines model for ContactList.
+type ContactList struct {
+	// Kept Those the calling bot kept for itself. Absent for a person, and where garam keeps none yet.
+	Kept *[]Contact `json:"kept,omitempty"`
+
+	// MoreOwn True where the caller may see more of `own` than the 30.
+	MoreOwn bool `json:"moreOwn"`
+
+	// MoreTeams True where the caller may see more of `teams` than the 30.
+	MoreTeams bool      `json:"moreTeams"`
+	Own       []Contact `json:"own"`
+	Teams     []Contact `json:"teams"`
+}
+
+// ContactLookup defines model for ContactLookup.
+type ContactLookup struct {
+	Entries []ContactAt `json:"entries"`
+}
+
+// ContactName Another entry an entry names.
+type ContactName struct {
+	// Id Its address.
+	Id string `json:"id"`
+
+	// Name Absent where it has none to show.
+	Name *string `json:"name,omitempty"`
+}
+
+// ContactPath The names of the teams a team stands under, the top one first; empty at the top. It leaves out a team the caller may not read and those above it. It is to read: it is no address, no operation takes it, and it changes when a team is moved or renamed.
+type ContactPath = []string
+
+// ContactReceiver Who reads what is sent to a team now, which may change while it waits.
+type ContactReceiver struct {
+	// Id The team's address, with `team` alone.
+	Id *string `json:"id,omitempty"`
+
+	// Kind `team` is the team `id` names, itself or one above it as the caller reads the teams, which is one its `path` names. `organization` is the organization's owners and administrators, and also any other team above: one the caller may not read, and one it may read that stands above such a team. Nothing tells these apart.
+	Kind ContactReceiverKind `json:"kind"`
+
+	// Name The team's name, with `team` alone.
+	Name *string `json:"name,omitempty"`
+}
+
+// ContactReceiverKind `team` is the team `id` names, itself or one above it as the caller reads the teams, which is one its `path` names. `organization` is the organization's owners and administrators, and also any other team above: one the caller may not read, and one it may read that stands above such a team. Nothing tells these apart.
+type ContactReceiverKind string
+
+// ContactSearch defines model for ContactSearch.
+type ContactSearch struct {
+	Found []Contact `json:"found"`
+
+	// More True where the caller may see another that fits. How many is not answered. Of more than 1,000 that fit, garam looks at the best 1,000 for those the caller may see, and it is false where the only others are past them.
+	More bool `json:"more"`
 }
 
 // ControlEndpointWrite defines model for ControlEndpointWrite.
@@ -5342,7 +5621,7 @@ type CoworkQuestionConflict struct {
 	// Question A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 	Question *CoworkQuestion `json:"question,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -6294,7 +6573,7 @@ type Error struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -8187,7 +8466,7 @@ type RegistrationGone struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended; `suspend_self`, on the 409 that refuses suspending the caller. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does.
 	Reason *string `json:"reason,omitempty"`
 
 	// RegistrationState The registration ended. Absent where the caller is not told there is one.
@@ -8387,6 +8666,22 @@ type RunnerState struct {
 
 // ScopedRoles Roles a group or project grants its own members, scoped to that group or project alone. Omitting the field on a patch leaves the roles unchanged; an empty array clears them.
 type ScopedRoles = []Role
+
+// SeatMail Mail stored for the bot in a seat, or for the next one there.
+type SeatMail struct {
+	Body string `json:"body"`
+
+	// Bot The GRN of the bot it was stored for. Absent where the seat has none in it.
+	Bot       *string   `json:"bot,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+
+	// Seat The seat's address, as `sendSeatMail` took it.
+	Seat string `json:"seat"`
+
+	// Waiting True where the seat has no bot in it, and the mail waits for the next one.
+	Waiting bool `json:"waiting"`
+}
 
 // SendEvent defines model for SendEvent.
 type SendEvent struct {
@@ -8788,6 +9083,9 @@ type PersonalBotSlug = string
 // PersonalBotPC An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone.
 type PersonalBotPC = PCID
 
+// PresenceStates defines model for presenceStates.
+type PresenceStates = []string
+
 // ProductID defines model for product.
 type ProductID = string
 
@@ -8814,6 +9112,9 @@ type RegisteredBotSlug = string
 
 // RegistryHost defines model for registryHost.
 type RegistryHost = string
+
+// SeatSlug defines model for seat.
+type SeatSlug = string
 
 // WithoutFiles defines model for withoutFiles.
 type WithoutFiles = bool
@@ -9094,6 +9395,48 @@ type ReadChatParams struct {
 	// UpTo The identifier of the last message of the conversation the caller was shown.
 	UpTo ChatUpTo `form:"upTo" json:"upTo"`
 }
+
+// ListContactsParams defines parameters for ListContacts.
+type ListContactsParams struct {
+	// PresenceStates The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that, and as `online` without it (ADR-0398). Any other word is 400.
+	PresenceStates *PresenceStates `form:"states,omitempty" json:"states,omitempty"`
+}
+
+// ListContactsParamsStates defines parameters for ListContacts.
+type ListContactsParamsStates string
+
+// LookupContactsParams defines parameters for LookupContacts.
+type LookupContactsParams struct {
+	// Id One to fifty addresses, each a contact's `id` or the GRN of a member's bot, `grn:<org>/iam/bot/reg-<id>`.
+	Id []string `form:"id" json:"id"`
+
+	// PresenceStates The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that, and as `online` without it (ADR-0398). Any other word is 400.
+	PresenceStates *PresenceStates `form:"states,omitempty" json:"states,omitempty"`
+}
+
+// LookupContactsParamsStates defines parameters for LookupContacts.
+type LookupContactsParamsStates string
+
+// SearchContactsParams defines parameters for SearchContacts.
+type SearchContactsParams struct {
+	// Q One to five wordings, each 1 to 200 characters once trimmed.
+	Q *[]string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Kind Answers entries of this kind alone.
+	Kind *ContactKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Team The GRN of the team to look in.
+	Team *string `form:"team,omitempty" json:"team,omitempty"`
+
+	// Limit How many to answer, from 1 to 30. Absent, 5 with `q` and 30 without.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// PresenceStates The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that, and as `online` without it (ADR-0398). Any other word is 400.
+	PresenceStates *PresenceStates `form:"states,omitempty" json:"states,omitempty"`
+}
+
+// SearchContactsParamsStates defines parameters for SearchContacts.
+type SearchContactsParamsStates string
 
 // ListMyAssignedCoworkPagesParams defines parameters for ListMyAssignedCoworkPages.
 type ListMyAssignedCoworkPagesParams struct {
@@ -9957,6 +10300,9 @@ type ReportRegisteredBotPresenceJSONRequestBody = BotPresenceReport
 
 // ReviseBotSoulJSONRequestBody defines body for ReviseBotSoul for application/json ContentType.
 type ReviseBotSoulJSONRequestBody = BotSoul
+
+// SendSeatMailJSONRequestBody defines body for SendSeatMail for application/json ContentType.
+type SendSeatMailJSONRequestBody = BotMailBody
 
 // TransferOrgOwnershipJSONRequestBody defines body for TransferOrgOwnership for application/json ContentType.
 type TransferOrgOwnershipJSONRequestBody = OwnershipTransfer
@@ -11489,6 +11835,41 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/connections/{connection}/allow-list (the `PutConnectionAllowList` operationId).
 	PutConnectionAllowList(ctx context.Context, org Org, connectionName ConnectionName, body PutConnectionAllowListJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListContacts List the caller's own contacts. Requires the `member` role, or is a bot of the organization's.
+	//
+	// What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it. The caller's own teams are those of them it may see it is in: another makes no member `own` and no team near, and a caller who may see none of its own is answered as one in no team.
+	//
+	// At most 30 of each are answered. Whom the caller exchanged mail or tasks with in the last 30 days comes first, the latest first; then the team above, those beneath, those beside; then by name.
+	//
+	// What a policy keeps from the caller is left out with no sign of it, one of its own teams included. The caller is authorized for each entry: for a person `iam:org.member-list` on the organization, for a bot `iam:bot.read` on that bot, for a team `iam:group.read` on that team, and for somebody being in a team `iam:group.member-list` on that team too. A caller that is a bot needs `iam:message.send` on each bot besides. A member's bot is authorized together with that member, so it sees nothing the member may not. Where garam cannot decide, the answer is 503 and never an empty list (ADR-0396, garam-server ADR-0394 and ADR-0409).
+	//
+	// A bot's token carries all of these. `presence` takes `iam:presence.read` on the organization, and without it, in the token or by a policy, is left out of every entry while the rest is answered.
+	//
+	// A garam of before answers 404.
+	//
+	// Corresponds with GET /v1/orgs/{org}/contacts (the `ListContacts` operationId).
+	ListContacts(ctx context.Context, org Org, params *ListContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookupContacts Read the contacts at addresses the caller holds. Requires the `member` role, or is a bot of the organization's.
+	//
+	// Answers each address of `id` that names an entry the caller may see, in the order given. One it may not see and one that names nothing are left out alike. What the caller may see is decided as for `listContacts` (ADR-0396). The GRN of a member's bot, which stands in mail it wrote, answers the seat that bot is in. A garam of before answers 404.
+	//
+	// Corresponds with GET /v1/orgs/{org}/contacts/lookup (the `LookupContacts` operationId).
+	LookupContacts(ctx context.Context, org Org, params *LookupContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchContacts Find a person, a bot or a team by name or by the work it does. Requires the `member` role, or is a bot of the organization's.
+	//
+	// `q` is a name, or the work somebody is looked for to do. Given more than once, each is another wording of one thing, and an entry is as good as the best of them finds it: other words of one meaning, and the other of two languages, are found by asking in both. The best come first. What the organization wrote of a bot or a team and fits closely comes before what a member wrote of themself, and a name alone after both, except that the entry named best is always among those answered.
+	//
+	// `team` alone answers the members of that team and then the teams directly beneath it. With `q` it finds among the members of that team and of all beneath it, and those teams. A team the caller may not read ends what is beneath, since what stands under it is at the top for that caller. One of the two is given, or the answer is 400 `contact.nothing_asked`. A team the caller may not read is 404, as one that is not there.
+	//
+	// What the caller may see is decided as for `listContacts`. An entry is matched, ordered and given its `match` by those of its teams alone that the caller may see it is in, so that nothing found tells of another team. What is left out changes neither `more` nor the order. One caller searches 60 times a minute, and is then refused 429 (ADR-0396, garam-server ADR-0394 and ADR-0409).
+	//
+	// A garam of before answers 404.
+	//
+	// Corresponds with GET /v1/orgs/{org}/contacts/search (the `SearchContacts` operationId).
+	SearchContacts(ctx context.Context, org Org, params *SearchContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMyAssignedCoworkPages The pages of the organization's Cowork the caller is to do. Requires `iam:document.read`.
 	//
@@ -14287,7 +14668,7 @@ type ClientInterface interface {
 
 	// SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
-	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14296,7 +14677,7 @@ type ClientInterface interface {
 
 	// SendRegisteredBotMail Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
-	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14374,6 +14755,28 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/search (the `SearchOrg` operationId).
 	SearchOrg(ctx context.Context, org Org, params *SearchOrgParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendSeatMailWithBody Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
+	//
+	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+	//
+	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/mail (the `SendSeatMail` operationId).
+	SendSeatMailWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendSeatMail Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
+	//
+	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+	//
+	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/mail (the `SendSeatMail` operationId).
+	SendSeatMail(ctx context.Context, org Org, seatSlug SeatSlug, body SendSeatMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSendEvents List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
 	//
@@ -17412,6 +17815,71 @@ func (c *Client) PutConnectionAllowListWithBody(ctx context.Context, org Org, co
 // Corresponds with PUT /v1/orgs/{org}/connections/{connection}/allow-list (the `PutConnectionAllowList` operationId).
 func (c *Client) PutConnectionAllowList(ctx context.Context, org Org, connectionName ConnectionName, body PutConnectionAllowListJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutConnectionAllowListRequest(c.Server, org, connectionName, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListContacts List the caller's own contacts. Requires the `member` role, or is a bot of the organization's.
+//
+// What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it. The caller's own teams are those of them it may see it is in: another makes no member `own` and no team near, and a caller who may see none of its own is answered as one in no team.
+//
+// At most 30 of each are answered. Whom the caller exchanged mail or tasks with in the last 30 days comes first, the latest first; then the team above, those beneath, those beside; then by name.
+//
+// What a policy keeps from the caller is left out with no sign of it, one of its own teams included. The caller is authorized for each entry: for a person `iam:org.member-list` on the organization, for a bot `iam:bot.read` on that bot, for a team `iam:group.read` on that team, and for somebody being in a team `iam:group.member-list` on that team too. A caller that is a bot needs `iam:message.send` on each bot besides. A member's bot is authorized together with that member, so it sees nothing the member may not. Where garam cannot decide, the answer is 503 and never an empty list (ADR-0396, garam-server ADR-0394 and ADR-0409).
+//
+// A bot's token carries all of these. `presence` takes `iam:presence.read` on the organization, and without it, in the token or by a policy, is left out of every entry while the rest is answered.
+//
+// A garam of before answers 404.
+//
+// Corresponds with GET /v1/orgs/{org}/contacts (the `ListContacts` operationId).
+func (c *Client) ListContacts(ctx context.Context, org Org, params *ListContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListContactsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookupContacts Read the contacts at addresses the caller holds. Requires the `member` role, or is a bot of the organization's.
+//
+// Answers each address of `id` that names an entry the caller may see, in the order given. One it may not see and one that names nothing are left out alike. What the caller may see is decided as for `listContacts` (ADR-0396). The GRN of a member's bot, which stands in mail it wrote, answers the seat that bot is in. A garam of before answers 404.
+//
+// Corresponds with GET /v1/orgs/{org}/contacts/lookup (the `LookupContacts` operationId).
+func (c *Client) LookupContacts(ctx context.Context, org Org, params *LookupContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookupContactsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SearchContacts Find a person, a bot or a team by name or by the work it does. Requires the `member` role, or is a bot of the organization's.
+//
+// `q` is a name, or the work somebody is looked for to do. Given more than once, each is another wording of one thing, and an entry is as good as the best of them finds it: other words of one meaning, and the other of two languages, are found by asking in both. The best come first. What the organization wrote of a bot or a team and fits closely comes before what a member wrote of themself, and a name alone after both, except that the entry named best is always among those answered.
+//
+// `team` alone answers the members of that team and then the teams directly beneath it. With `q` it finds among the members of that team and of all beneath it, and those teams. A team the caller may not read ends what is beneath, since what stands under it is at the top for that caller. One of the two is given, or the answer is 400 `contact.nothing_asked`. A team the caller may not read is 404, as one that is not there.
+//
+// What the caller may see is decided as for `listContacts`. An entry is matched, ordered and given its `match` by those of its teams alone that the caller may see it is in, so that nothing found tells of another team. What is left out changes neither `more` nor the order. One caller searches 60 times a minute, and is then refused 429 (ADR-0396, garam-server ADR-0394 and ADR-0409).
+//
+// A garam of before answers 404.
+//
+// Corresponds with GET /v1/orgs/{org}/contacts/search (the `SearchContacts` operationId).
+func (c *Client) SearchContacts(ctx context.Context, org Org, params *SearchContactsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchContactsRequest(c.Server, org, params)
 	if err != nil {
 		return nil, err
 	}
@@ -23496,7 +23964,7 @@ func (c *Client) ListRegisteredBotMail(ctx context.Context, org Org, registeredB
 
 // SendRegisteredBotMailWithBody Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 //
-// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 //
 // Takes any type of body and a specified content type.
 //
@@ -23515,7 +23983,7 @@ func (c *Client) SendRegisteredBotMailWithBody(ctx context.Context, org Org, reg
 
 // SendRegisteredBotMail Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 //
-// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -23674,6 +24142,48 @@ func (c *Client) ReviseBotSoul(ctx context.Context, org Org, registeredBotSlug R
 // Corresponds with GET /v1/orgs/{org}/search (the `SearchOrg` operationId).
 func (c *Client) SearchOrg(ctx context.Context, org Org, params *SearchOrgParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSearchOrgRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendSeatMailWithBody Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
+//
+// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+//
+// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/mail (the `SendSeatMail` operationId).
+func (c *Client) SendSeatMailWithBody(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendSeatMailRequestWithBody(c.Server, org, seatSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendSeatMail Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
+//
+// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+//
+// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/mail (the `SendSeatMail` operationId).
+func (c *Client) SendSeatMail(ctx context.Context, org Org, seatSlug SeatSlug, body SendSeatMailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendSeatMailRequest(c.Server, org, seatSlug, body)
 	if err != nil {
 		return nil, err
 	}
@@ -29706,6 +30216,249 @@ func NewPutConnectionAllowListRequestWithBody(server string, org Org, connection
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListContactsRequest constructs an http.Request for the ListContacts method
+func NewListContactsRequest(server string, org Org, params *ListContactsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/contacts"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PresenceStates != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "states", *params.PresenceStates, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewLookupContactsRequest constructs an http.Request for the LookupContacts method
+func NewLookupContactsRequest(server string, org Org, params *LookupContactsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/contacts/lookup"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Id != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id", params.Id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PresenceStates != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "states", *params.PresenceStates, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSearchContactsRequest constructs an http.Request for the SearchContacts method
+func NewSearchContactsRequest(server string, org Org, params *SearchContactsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/contacts/search"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Team != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "team", *params.Team, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PresenceStates != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "states", *params.PresenceStates, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -42594,6 +43347,60 @@ func NewSearchOrgRequest(server string, org Org, params *SearchOrgParams) (*http
 	return req, nil
 }
 
+// NewSendSeatMailRequest calls the generic SendSeatMail builder with application/json body
+func NewSendSeatMailRequest(server string, org Org, seatSlug SeatSlug, body SendSeatMailJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendSeatMailRequestWithBody(server, org, seatSlug, "application/json", bodyReader)
+}
+
+// NewSendSeatMailRequestWithBody constructs an http.Request for the SendSeatMail method, with any body, and a specified content type
+func NewSendSeatMailRequestWithBody(server string, org Org, seatSlug SeatSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "seat", seatSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/seats/" + pathParam1 + "/mail"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListSendEventsRequest constructs an http.Request for the ListSendEvents method
 func NewListSendEventsRequest(server string, org Org, params *ListSendEventsParams) (*http.Request, error) {
 	var err error
@@ -45041,6 +45848,47 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/connections/{connection}/allow-list (the `PutConnectionAllowList` operationId).
 	PutConnectionAllowListWithResponse(ctx context.Context, org Org, connectionName ConnectionName, body PutConnectionAllowListJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectionAllowListResponse, error)
+
+	// ListContactsWithResponse List the caller's own contacts. Requires the `member` role, or is a bot of the organization's.
+	//
+	// What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it. The caller's own teams are those of them it may see it is in: another makes no member `own` and no team near, and a caller who may see none of its own is answered as one in no team.
+	//
+	// At most 30 of each are answered. Whom the caller exchanged mail or tasks with in the last 30 days comes first, the latest first; then the team above, those beneath, those beside; then by name.
+	//
+	// What a policy keeps from the caller is left out with no sign of it, one of its own teams included. The caller is authorized for each entry: for a person `iam:org.member-list` on the organization, for a bot `iam:bot.read` on that bot, for a team `iam:group.read` on that team, and for somebody being in a team `iam:group.member-list` on that team too. A caller that is a bot needs `iam:message.send` on each bot besides. A member's bot is authorized together with that member, so it sees nothing the member may not. Where garam cannot decide, the answer is 503 and never an empty list (ADR-0396, garam-server ADR-0394 and ADR-0409).
+	//
+	// A bot's token carries all of these. `presence` takes `iam:presence.read` on the organization, and without it, in the token or by a policy, is left out of every entry while the rest is answered.
+	//
+	// A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/contacts (the `ListContacts` operationId).
+	ListContactsWithResponse(ctx context.Context, org Org, params *ListContactsParams, reqEditors ...RequestEditorFn) (*ListContactsResponse, error)
+
+	// LookupContactsWithResponse Read the contacts at addresses the caller holds. Requires the `member` role, or is a bot of the organization's.
+	//
+	// Answers each address of `id` that names an entry the caller may see, in the order given. One it may not see and one that names nothing are left out alike. What the caller may see is decided as for `listContacts` (ADR-0396). The GRN of a member's bot, which stands in mail it wrote, answers the seat that bot is in. A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/contacts/lookup (the `LookupContacts` operationId).
+	LookupContactsWithResponse(ctx context.Context, org Org, params *LookupContactsParams, reqEditors ...RequestEditorFn) (*LookupContactsResponse, error)
+
+	// SearchContactsWithResponse Find a person, a bot or a team by name or by the work it does. Requires the `member` role, or is a bot of the organization's.
+	//
+	// `q` is a name, or the work somebody is looked for to do. Given more than once, each is another wording of one thing, and an entry is as good as the best of them finds it: other words of one meaning, and the other of two languages, are found by asking in both. The best come first. What the organization wrote of a bot or a team and fits closely comes before what a member wrote of themself, and a name alone after both, except that the entry named best is always among those answered.
+	//
+	// `team` alone answers the members of that team and then the teams directly beneath it. With `q` it finds among the members of that team and of all beneath it, and those teams. A team the caller may not read ends what is beneath, since what stands under it is at the top for that caller. One of the two is given, or the answer is 400 `contact.nothing_asked`. A team the caller may not read is 404, as one that is not there.
+	//
+	// What the caller may see is decided as for `listContacts`. An entry is matched, ordered and given its `match` by those of its teams alone that the caller may see it is in, so that nothing found tells of another team. What is left out changes neither `more` nor the order. One caller searches 60 times a minute, and is then refused 429 (ADR-0396, garam-server ADR-0394 and ADR-0409).
+	//
+	// A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/contacts/search (the `SearchContacts` operationId).
+	SearchContactsWithResponse(ctx context.Context, org Org, params *SearchContactsParams, reqEditors ...RequestEditorFn) (*SearchContactsResponse, error)
 
 	// ListMyAssignedCoworkPagesWithResponse The pages of the organization's Cowork the caller is to do. Requires `iam:document.read`.
 	//
@@ -48125,7 +48973,7 @@ type ClientWithResponsesInterface interface {
 
 	// SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
-	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -48134,7 +48982,7 @@ type ClientWithResponsesInterface interface {
 
 	// SendRegisteredBotMailWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 	//
-	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+	// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -48216,6 +49064,28 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/search (the `SearchOrg` operationId).
 	SearchOrgWithResponse(ctx context.Context, org Org, params *SearchOrgParams, reqEditors ...RequestEditorFn) (*SearchOrgResponse, error)
+
+	// SendSeatMailWithBodyWithResponse Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
+	//
+	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+	//
+	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/mail (the `SendSeatMail` operationId).
+	SendSeatMailWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendSeatMailResponse, error)
+
+	// SendSeatMailWithResponse Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
+	//
+	// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+	//
+	// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/seats/{seat}/mail (the `SendSeatMail` operationId).
+	SendSeatMailWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body SendSeatMailJSONRequestBody, reqEditors ...RequestEditorFn) (*SendSeatMailResponse, error)
 
 	// ListSendEventsWithResponse List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
 	//
@@ -55971,6 +56841,241 @@ func (r PutConnectionAllowListResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PutConnectionAllowListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListContactsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ContactList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListContactsResponse) GetJSON200() *ContactList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListContactsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListContactsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListContactsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListContactsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListContactsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListContactsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListContactsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListContactsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListContactsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LookupContactsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ContactLookup
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LookupContactsResponse) GetJSON200() *ContactLookup {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r LookupContactsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r LookupContactsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r LookupContactsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r LookupContactsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r LookupContactsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r LookupContactsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LookupContactsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LookupContactsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LookupContactsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SearchContactsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ContactSearch
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchContactsResponse) GetJSON200() *ContactSearch {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SearchContactsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SearchContactsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SearchContactsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SearchContactsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r SearchContactsResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SearchContactsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchContactsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchContactsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchContactsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchContactsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -74292,6 +75397,96 @@ func (r SearchOrgResponse) ContentType() string {
 	return ""
 }
 
+type SendSeatMailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *SeatMail
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SendSeatMailResponse) GetJSON201() *SeatMail {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SendSeatMailResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SendSeatMailResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SendSeatMailResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SendSeatMailResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SendSeatMailResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r SendSeatMailResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SendSeatMailResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SendSeatMailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendSeatMailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendSeatMailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendSeatMailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListSendEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -78107,6 +79302,65 @@ func (c *ClientWithResponses) PutConnectionAllowListWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParsePutConnectionAllowListResponse(rsp)
+}
+
+// ListContactsWithResponse List the caller's own contacts. Requires the `member` role, or is a bot of the organization's.
+//
+// What is near where the caller stands and not everyone: `searchContacts` finds the rest. `own` is every member of each team the caller is in, for a person the bots they answer for, and for a bot the person who answers for it; a bot in no team is answered that person alone. The caller is not in it. `teams` is the near teams, each by its address and not its members: the one above each of the caller's, those beneath, those beside under the same team, and any it exchanged mail or tasks with in the last 30 days. Teams at the top stand beside each other, and a caller in no team is answered those at the top. A team under one the caller may not read is at the top for that caller, as `Group.parent` has it. The caller's own teams are those of them it may see it is in: another makes no member `own` and no team near, and a caller who may see none of its own is answered as one in no team.
+//
+// At most 30 of each are answered. Whom the caller exchanged mail or tasks with in the last 30 days comes first, the latest first; then the team above, those beneath, those beside; then by name.
+//
+// What a policy keeps from the caller is left out with no sign of it, one of its own teams included. The caller is authorized for each entry: for a person `iam:org.member-list` on the organization, for a bot `iam:bot.read` on that bot, for a team `iam:group.read` on that team, and for somebody being in a team `iam:group.member-list` on that team too. A caller that is a bot needs `iam:message.send` on each bot besides. A member's bot is authorized together with that member, so it sees nothing the member may not. Where garam cannot decide, the answer is 503 and never an empty list (ADR-0396, garam-server ADR-0394 and ADR-0409).
+//
+// A bot's token carries all of these. `presence` takes `iam:presence.read` on the organization, and without it, in the token or by a policy, is left out of every entry while the rest is answered.
+//
+// A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/contacts (the `ListContacts` operationId).
+func (c *ClientWithResponses) ListContactsWithResponse(ctx context.Context, org Org, params *ListContactsParams, reqEditors ...RequestEditorFn) (*ListContactsResponse, error) {
+	rsp, err := c.ListContacts(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListContactsResponse(rsp)
+}
+
+// LookupContactsWithResponse Read the contacts at addresses the caller holds. Requires the `member` role, or is a bot of the organization's.
+//
+// Answers each address of `id` that names an entry the caller may see, in the order given. One it may not see and one that names nothing are left out alike. What the caller may see is decided as for `listContacts` (ADR-0396). The GRN of a member's bot, which stands in mail it wrote, answers the seat that bot is in. A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/contacts/lookup (the `LookupContacts` operationId).
+func (c *ClientWithResponses) LookupContactsWithResponse(ctx context.Context, org Org, params *LookupContactsParams, reqEditors ...RequestEditorFn) (*LookupContactsResponse, error) {
+	rsp, err := c.LookupContacts(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookupContactsResponse(rsp)
+}
+
+// SearchContactsWithResponse Find a person, a bot or a team by name or by the work it does. Requires the `member` role, or is a bot of the organization's.
+//
+// `q` is a name, or the work somebody is looked for to do. Given more than once, each is another wording of one thing, and an entry is as good as the best of them finds it: other words of one meaning, and the other of two languages, are found by asking in both. The best come first. What the organization wrote of a bot or a team and fits closely comes before what a member wrote of themself, and a name alone after both, except that the entry named best is always among those answered.
+//
+// `team` alone answers the members of that team and then the teams directly beneath it. With `q` it finds among the members of that team and of all beneath it, and those teams. A team the caller may not read ends what is beneath, since what stands under it is at the top for that caller. One of the two is given, or the answer is 400 `contact.nothing_asked`. A team the caller may not read is 404, as one that is not there.
+//
+// What the caller may see is decided as for `listContacts`. An entry is matched, ordered and given its `match` by those of its teams alone that the caller may see it is in, so that nothing found tells of another team. What is left out changes neither `more` nor the order. One caller searches 60 times a minute, and is then refused 429 (ADR-0396, garam-server ADR-0394 and ADR-0409).
+//
+// A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/contacts/search (the `SearchContacts` operationId).
+func (c *ClientWithResponses) SearchContactsWithResponse(ctx context.Context, org Org, params *SearchContactsParams, reqEditors ...RequestEditorFn) (*SearchContactsResponse, error) {
+	rsp, err := c.SearchContacts(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchContactsResponse(rsp)
 }
 
 // ListMyAssignedCoworkPagesWithResponse The pages of the organization's Cowork the caller is to do. Requires `iam:document.read`.
@@ -83169,7 +84423,7 @@ func (c *ClientWithResponses) ListRegisteredBotMailWithResponse(ctx context.Cont
 
 // SendRegisteredBotMailWithBodyWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 //
-// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -83184,7 +84438,7 @@ func (c *ClientWithResponses) SendRegisteredBotMailWithBodyWithResponse(ctx cont
 
 // SendRegisteredBotMailWithResponse Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
 //
-// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389).
+// Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another with its own credential, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -83319,6 +84573,40 @@ func (c *ClientWithResponses) SearchOrgWithResponse(ctx context.Context, org Org
 		return nil, err
 	}
 	return ParseSearchOrgResponse(rsp)
+}
+
+// SendSeatMailWithBodyWithResponse Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
+//
+// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+//
+// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/mail (the `SendSeatMail` operationId).
+func (c *ClientWithResponses) SendSeatMailWithBodyWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendSeatMailResponse, error) {
+	rsp, err := c.SendSeatMailWithBody(ctx, org, seatSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendSeatMailResponse(rsp)
+}
+
+// SendSeatMailWithResponse Mail a member's bot at its seat. Requires the `member` role, or is a bot of the organization's.
+//
+// A member's bot is found and written to as its seat, whose address stays when another bot comes to it. The mail goes to the bot the seat holds when it is stored, which reads, takes and answers it as any other by `listRegisteredBotMail`, and it starts nothing there. At a seat with no bot in it the mail waits for the next one (ADR-0396 decision 18).
+//
+// A person is authorized by `iam:bot.read` on the bot in the seat, and a bot by that and by `iam:message.send` on it. A member's bot is authorized together with that member. On a seat with no bot in it `iam:bot.read` is asked on the organization. A caller refused any of these is answered 404, as at a seat that is not there and at a garam of before, since the seat is not among its contacts either. 403 says nothing of the seat: the caller is not of the organization, or its token does not carry the action. 409 is where the bot takes no mail, and 400 `message.self` a bot that mails its own seat.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/seats/{seat}/mail (the `SendSeatMail` operationId).
+func (c *ClientWithResponses) SendSeatMailWithResponse(ctx context.Context, org Org, seatSlug SeatSlug, body SendSeatMailJSONRequestBody, reqEditors ...RequestEditorFn) (*SendSeatMailResponse, error) {
+	rsp, err := c.SendSeatMail(ctx, org, seatSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendSeatMailResponse(rsp)
 }
 
 // ListSendEventsWithResponse List the message sends garam decided that name the organization, newest first. Requires `iam:audit.read`.
@@ -89709,6 +90997,196 @@ func ParsePutConnectionAllowListResponse(rsp *http.Response) (*PutConnectionAllo
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListContactsResponse parses an HTTP response from a ListContactsWithResponse call
+func ParseListContactsResponse(rsp *http.Response) (*ListContactsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListContactsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ContactList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLookupContactsResponse parses an HTTP response from a LookupContactsWithResponse call
+func ParseLookupContactsResponse(rsp *http.Response) (*LookupContactsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LookupContactsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ContactLookup
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchContactsResponse parses an HTTP response from a SearchContactsWithResponse call
+func ParseSearchContactsResponse(rsp *http.Response) (*SearchContactsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchContactsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ContactSearch
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 
@@ -104637,6 +106115,81 @@ func ParseSearchOrgResponse(rsp *http.Response) (*SearchOrgResponse, error) {
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendSeatMailResponse parses an HTTP response from a SendSeatMailWithResponse call
+func ParseSendSeatMailResponse(rsp *http.Response) (*SendSeatMailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendSeatMailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest SeatMail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 

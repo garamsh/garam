@@ -5,6 +5,7 @@ package contacts
 
 import (
 	"cmp"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -18,13 +19,19 @@ type Entry struct {
 	Name string
 	// About is its introduction.
 	About string
-	// Teams are the names of the teams it is in, not of those above.
-	Teams []string
+	// Teams are those it is in, not those above.
+	Teams []Team
 	// Team says it is a team itself.
 	Team bool
 	// ByOrganization says its name and introduction are the
 	// organization's words and not those of a member.
 	ByOrganization bool
+}
+
+// Team is a team an entry is in.
+type Team struct {
+	ID   string
+	Name string
 }
 
 // Match is how an entry fits a query.
@@ -53,7 +60,12 @@ type Query struct {
 	// Wordings each say the same thing in other words. An entry is as
 	// good as the best of them finds it.
 	Wordings []string
-	// Own are the IDs of the asker's teams and of those in them.
+	// Teams are the IDs of the teams the asker may see the members of,
+	// of those Index.TeamsNamed answers. An entry is found by no other
+	// team of its, so what is found tells the asker of none.
+	Teams map[string]bool
+	// Own are the IDs of the asker's teams and of those in them, as far
+	// as the asker may see it.
 	Own map[string]bool
 	// Recent are the IDs the asker exchanged something with lately, and
 	// when last.
@@ -97,8 +109,15 @@ type indexed struct {
 type Index struct {
 	entries []indexed
 	byPiece map[string][]posting
-	byLook  map[string][]string
-	looks   map[string]string
+	// teams has the teams entries are in by the pieces of their names.
+	teams  map[string][]*team
+	byLook map[string][]string
+	looks  map[string]string
+}
+
+type team struct {
+	id      string
+	members []int32
 }
 
 // NewIndex prepares entries, whose IDs differ.
@@ -106,9 +125,11 @@ func NewIndex(entries []Entry) *Index {
 	ix := &Index{
 		entries: make([]indexed, len(entries)),
 		byPiece: map[string][]posting{},
+		teams:   map[string][]*team{},
 		byLook:  map[string][]string{},
 		looks:   make(map[string]string, len(entries)),
 	}
+	byID := map[string]*team{}
 	for i, e := range entries {
 		folded := strings.TrimSpace(fold(e.Name))
 		ix.entries[i] = indexed{Entry: e, folded: folded, runes: []rune(folded)}
@@ -116,11 +137,19 @@ func NewIndex(entries []Entry) *Index {
 		for _, p := range pieces(e.Name) {
 			parts[p.text] |= inName
 		}
-		// A pair is not made across what is not written together.
-		for _, text := range append([]string{e.About}, e.Teams...) {
-			for _, p := range pieces(text) {
-				parts[p.text] |= inWork
+		for _, p := range pieces(e.About) {
+			parts[p.text] |= inWork
+		}
+		for _, in := range e.Teams {
+			t, ok := byID[in.ID]
+			if !ok {
+				t = &team{id: in.ID}
+				byID[in.ID] = t
+				for _, p := range pieces(in.Name) {
+					ix.teams[p.text] = append(ix.teams[p.text], t)
+				}
 			}
+			t.members = append(t.members, int32(i))
 		}
 		for text, in := range parts {
 			ix.byPiece[text] = append(ix.byPiece[text], posting{int32(i), in})
@@ -138,6 +167,39 @@ func NewIndex(entries []Entry) *Index {
 // id is marked alike, is its caller's to ask.
 func (ix *Index) LookAlikes(id string) []string {
 	return slices.DeleteFunc(slices.Clone(ix.byLook[ix.looks[id]]), func(other string) bool { return other == id })
+}
+
+// teamsAsked is the most teams TeamsNamed answers, so that a word in the
+// names of many of them does not make a question of each.
+const teamsAsked = 200
+
+// TeamsNamed answers the IDs of the teams somebody is in whose name
+// holds a piece of one of wordings, the one that holds most of it first
+// and 200 at most. They are for its caller to ask which of them the
+// asker may see the members of. A team named by nothing but words every
+// duty shares is none of them.
+func (ix *Index) TeamsNamed(wordings ...string) []string {
+	most := map[string]float64{}
+	for _, wording := range wordings {
+		var total int
+		held, telling := map[string]int{}, map[string]bool{}
+		for _, p := range pieces(wording) {
+			total += p.weight
+			for _, t := range ix.teams[p.text] {
+				held[t.id] += p.weight
+				telling[t.id] = telling[t.id] || p.weight != weightCommon
+			}
+		}
+		for id := range telling {
+			if telling[id] {
+				most[id] = max(most[id], float64(held[id])/float64(total))
+			}
+		}
+	}
+	named := slices.SortedFunc(maps.Keys(most), func(a, b string) int {
+		return cmp.Or(cmp.Compare(most[b], most[a]), cmp.Compare(a, b))
+	})
+	return named[:min(len(named), teamsAsked)]
 }
 
 // rank is where an entry comes: a smaller one is answered before.
@@ -165,7 +227,7 @@ type candidate struct {
 func (ix *Index) Find(q Query) []Found {
 	best := map[int32]candidate{}
 	for _, wording := range q.Wordings {
-		ix.search(wording, q.Among, best)
+		ix.search(wording, q, best)
 	}
 	found := make([]candidate, 0, len(best))
 	for _, c := range best {
@@ -228,7 +290,7 @@ func bestNamed(found []Found) []int {
 }
 
 // search adds to best what one wording finds.
-func (ix *Index) search(wording string, among func(string) bool, best map[int32]candidate) {
+func (ix *Index) search(wording string, q Query, best map[int32]candidate) {
 	var total int
 	type held struct {
 		all, name, work int
@@ -237,19 +299,42 @@ func (ix *Index) search(wording string, among func(string) bool, best map[int32]
 		telling bool
 	}
 	sums := make([]held, len(ix.entries))
+	// A piece counts once for an entry, in however many of its parts and
+	// teams it stands.
+	parts := make([]uint8, len(ix.entries))
+	var holding []int32
+	add := func(entry int32, in uint8) {
+		if parts[entry] == 0 {
+			holding = append(holding, entry)
+		}
+		parts[entry] |= in
+	}
 	for _, p := range pieces(wording) {
 		total += p.weight
 		for _, at := range ix.byPiece[p.text] {
-			s := &sums[at.entry]
+			add(at.entry, at.parts)
+		}
+		for _, t := range ix.teams[p.text] {
+			if !q.Teams[t.id] {
+				continue
+			}
+			for _, member := range t.members {
+				add(member, inWork)
+			}
+		}
+		for _, entry := range holding {
+			s := &sums[entry]
 			s.all += p.weight
-			if at.parts&inName != 0 {
+			if parts[entry]&inName != 0 {
 				s.name += p.weight
 			}
-			if at.parts&inWork != 0 {
+			if parts[entry]&inWork != 0 {
 				s.work += p.weight
 				s.telling = s.telling || p.weight != weightCommon
 			}
+			parts[entry] = 0
 		}
+		holding = holding[:0]
 	}
 	share := func(sum int) float64 {
 		if total == 0 {
@@ -264,7 +349,7 @@ func (ix *Index) search(wording string, among func(string) bool, best map[int32]
 		c := candidate{entry: e, match: Loose, name: nameHit(query, e.folded, queryRunes, e.runes)}
 		all, work := share(sums[i].all), share(sums[i].work)
 		does := work >= closeAt && sums[i].telling
-		if all < floor && c.name == hitNothing || among != nil && !among(e.ID) {
+		if all < floor && c.name == hitNothing || q.Among != nil && !q.Among(e.ID) {
 			continue
 		}
 		c.score = all + nameShare*share(sums[i].name) + float64(c.name)

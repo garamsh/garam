@@ -35,6 +35,7 @@ const core = {
 const table = (rows: BotRow[], choose = vi.fn(), chosen?: string) => (
   <BotTable
     title="Bots"
+    held={{ org: "", screen: "bots" }}
     rows={rows}
     chosen={chosen}
     choose={choose}
@@ -65,6 +66,7 @@ test("Choose all says some are picked, and a new choice drops the last failures"
   render(
     <BotTable
       title="Bots"
+      held={{ org: "", screen: "bots" }}
       rows={[row("a"), row("b")]}
       choose={() => {}}
       core={{ ...core, stop }}

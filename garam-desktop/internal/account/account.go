@@ -73,18 +73,33 @@ type Client struct {
 	// limit is how long one call about a page's sharing or comments, or
 	// one organization's chats, may take; zero is each one's own.
 	limit time.Duration
+	// uploadLimit is how long one file's way up may take; zero is
+	// uploadLimit.
+	uploadLimit time.Duration
+	// unplaced holds the documents of orders that were not placed.
+	unplaced unplaced
 	// readsNoPC is what RegisteredBots.ReadsNoPC answers.
 	readsNoPC atomic.Bool
 }
 
 // callLimit bounds a call that other work waits for: about a page's
-// sharing or comments, and about what a bot may use.
+// sharing or comments, about what a bot may use, and sending what a
+// person wrote about an order.
 const callLimit = 30 * time.Second
 
 // bounded is ctx for one such call. A server that does not answer in
 // time is one that was not reached.
 func (c *Client) bounded(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ctx, cmp.Or(c.limit, callLimit))
+}
+
+// uploadLimit bounds one file's way up, which a slow line takes minutes
+// over at the sizes the platform keeps.
+const uploadLimit = 5 * time.Minute
+
+// uploading is ctx for one file's way up.
+func (c *Client) uploading(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, cmp.Or(c.uploadLimit, uploadLimit))
 }
 
 // New is a client calling with s.
@@ -695,8 +710,13 @@ func (r refused) Error() string     { return r.err.Error() }
 func (r refused) Kind() errorx.Kind { return r.err.Kind() }
 func (r refused) Unwrap() error     { return r.err }
 
-// codeUnsupported is the code of a route the server does not have.
-const codeUnsupported = "server.unsupported"
+const (
+	// codeUnsupported is the code of a route the server does not have.
+	codeUnsupported = "server.unsupported"
+	// codeUnseen is the API's reason for refusing a name, of whatever,
+	// that holds a character nobody sees.
+	codeUnseen = "name.unseen"
+)
 
 // refusal reads a refusal the API answered, an RFC 9457 problem, into
 // an error carrying its kind and its detail.
@@ -734,7 +754,11 @@ func refusal(resp *http.Response, body []byte) error {
 	case http.StatusServiceUnavailable:
 		kind = errorx.KindUnavailable
 	}
-	return refused{err: errorx.New(kind, *e.Detail), status: resp.StatusCode, code: text(e.Reason), detail: *e.Detail}
+	said := errorx.New(kind, *e.Detail)
+	if text(e.Reason) == codeUnseen {
+		said = errorx.NewWithCode(kind, codeUnseen, *e.Detail, nil)
+	}
+	return refused{err: said, status: resp.StatusCode, code: text(e.Reason), detail: *e.Detail}
 }
 
 // The environment the app reads, as the CLI reads it.

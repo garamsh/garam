@@ -2144,7 +2144,8 @@ ADRs:
   — the You space's Chat is one chat for each bot or person with files
   on a message, Inbox is a column of mailboxes and filters with what
   needs the owner, Documents is a searched tree, their lists in the column; Ctrl+T,
-  Ctrl+W and Ctrl+K; amends 0261; accepted (#2806, #2821)
+  Ctrl+W and Ctrl+K; amends 0261; accepted (#2806, #2821); decisions 5
+  and 6 superseded in part by 0404
 - [0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
   — a bot has one chat, and its screen shows the chat beside its work
   and settings; topic conversations are removed and migration 0039 folds
@@ -2998,6 +2999,11 @@ ADRs:
   — a declaration may carry the bot's `look`, the names of its colour and
   parts, which an errand keeps as it was picked and by which nothing is
   found or decided; adds to 0398 and 0401; accepted
+- [0404](./adr/0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)
+  — the desktop shows one screen at a time, with no tab bar, no Ctrl+T
+  and no Ctrl+W; a screen left holds what was chosen, typed and
+  scrolled, in memory alone; supersedes in part 0261, 0264, 0362 and
+  0398; accepted
 - [0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)
   — a page's sealed sheet holds `ownProperties`, definitions of the page
   alone which its children do not take, kept where the page goes and

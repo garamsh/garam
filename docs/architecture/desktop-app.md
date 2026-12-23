@@ -58,7 +58,9 @@ to open it there. It is a shell
 ([ADR-0362](./adr/0362-the-desktop-shell-is-one-column-holding-the-space-a-search-and-a-tree-menu-whose-shown-menu-folds-its-list-out-and-an-organization-opens-on-its-home.md),
 superseding the rail of
 [ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)):
-one column of 260 pixels, and a tab bar above one content column.
+one column of 260 pixels beside one content column, which shows one
+screen at a time
+([ADR-0404](./adr/0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)).
 
 The column is the menu the web console draws too
 ([Shared screens](./shared-screens.md)); `SpaceMenu.tsx` gives it the
@@ -96,8 +98,8 @@ before the role is read, and a role that could not be read is said, with
 a way to read it again. Picked while its row counts items waiting on the
 products' boards, an owner's or admin's Manage opens on the products. A screen of an
 organization stays that organization's: choosing another changes the
-lower group and leaves every tab as it was, and a screen of another
-organization than the chosen one marks no row and keeps its list beside
+lower group and leaves the screen shown as it was, and a screen of
+another organization than the chosen one marks no row and keeps its list beside
 itself. Opening something from the person's own group chooses nothing.
 The app opens on the chosen organization's home (`OrgHome.tsx`,
 [ADR-0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
@@ -134,23 +136,19 @@ dot while something is unread and its list is not out
 Up and Down walk the rows, Right folds out and Left folds in. The
 palette finds the pages of the screen's organization's Cowork, or on a
 screen of the person's own their documents, the person's bots, the chosen organization's people and
-the settings by name, and lists the menus, the Cowork's
-commands and the tab commands; the keys alone choose and open one.
+the settings by name, and lists the menus and
+the Cowork's commands; the keys alone choose and open one.
 Opened while the Cowork is shown it lists pages before a word is typed,
 each with the pages it is under
-([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)). Each screen opened keeps
-a tab in the tab bar, named by its menu behind the organization's mark
-or the person's initial, and closing the one
-shown opens its neighbour.
-A screen changes at once, and a dialog grows in over 120 ms unless the
+([ADR-0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)). A screen changes at once, and a dialog grows in over 120 ms unless the
 person asks for less motion; a screen's title is `lib/design`'s
 `screen-title`, and a pane with nothing in it says one line under one
 icon (`EmptyPane.tsx`), or nothing where there is nothing to choose
 (ADR-0364 decisions 1, 3 and 4).
-The tabs are a tab list: the arrows, Home and End move between them and
-open the one reached, Delete closes the one focused, and the screen is
-their tab panel. The tabs are kept in the page; none of the shell is
-kept in local storage. The core keeps the organizations this PC joined
+A screen
+left holds what was chosen, typed and scrolled on it
+([Shared screens](./shared-screens.md)); none of the shell is kept in
+local storage. The core keeps the organizations this PC joined
 and the current one, and binds them through `OrganizationService`
 ([desktop-hub.md](./desktop-hub.md) §Organizations, ADR-0225); the
 column's switch reads and changes the current one through it, and
@@ -344,8 +342,7 @@ A web or mail link in a page body, a chat, a mail, a room or a memory
 opens in the person's browser or mail program; where its words are not
 its address, hovering shows the address.
 A row's time reads as the time today, the weekday within
-six days, and a short date beyond. Ctrl+T opens the menu of a new tab,
-Ctrl+W closes the tab shown, and Ctrl+K lists the commands with their
+six days, and a short date beyond. Ctrl+K lists the commands with their
 keys (#2821).
 An organization's page is written whole over the version read, and the
 screen follows what others write.
@@ -1374,10 +1371,12 @@ account's places and bots are is the platform's.
 - [ADR-0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
   — the local hub, which supersedes decision 6 of ADR-0202 in part
 - [ADR-0261](./adr/0261-the-desktop-shell-is-a-rail-of-spaces-a-drill-down-list-column-a-tab-bar-and-a-floating-chat-dock.md)
-  — the space as the core's organization and the tab bar; its rail,
-  drill-down column and dock superseded by ADR-0362
+  — the space as the core's organization; its rail, drill-down column
+  and dock superseded by ADR-0362, its tab bar by ADR-0404
 - [ADR-0264](./adr/0264-the-you-space-screens-are-one-chat-for-each-bot-or-person-a-mailbox-with-what-needs-the-owner-and-a-tree-of-documents-with-search.md)
-  — the You space's Chat, Inbox and Documents, and the tab keys
+  — the You space's Chat, Inbox and Documents
+- [ADR-0404](./adr/0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)
+  — one screen at a time, and what a screen left holds
 - [ADR-0265](./adr/0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
   — a bot's one chat; its screen beside the chat superseded by
   ADR-0365

@@ -21,7 +21,13 @@ export function PartyChip({ who, size }: { who: Party; size?: number }) {
   const called = usePartyName()(who);
   return (
     <span className="inline-flex min-w-0 items-center gap-2.25">
-      <Face id={who.id} called={called} size={size} />
+      <Face
+        id={who.id}
+        called={called}
+        bot={who.bot}
+        look={who.look}
+        size={size}
+      />
       <span className="truncate">{called}</span>
     </span>
   );

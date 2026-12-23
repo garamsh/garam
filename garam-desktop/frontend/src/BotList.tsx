@@ -82,7 +82,7 @@ export function BotList({
     <>
       {notice}
       <BotTable
-        title={t("menu.bots")}
+        title={t("menu.mybots")}
         rows={rows}
         chosen={selected}
         choose={open}

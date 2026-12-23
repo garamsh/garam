@@ -3021,6 +3021,10 @@ ADRs:
   contact that changes who receives, asks `iam:group.member-add` too;
   `receivedBy` names a team the reader may read or nothing; supersedes
   0396 in part; accepted, not built
+- [0412](./adr/0412-a-screen-says-the-model-a-bot-runs-on-alone-and-not-that-its-pc-reported-it.md)
+  — a screen says a bot's AI as its model alone, with no company and
+  nothing of who reported it; the API and the record are unchanged;
+  supersedes in part 0394; accepted
 - [0413](./adr/0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)
   — a chat's name, archiving and deletion are kept where the chat is,
   and deleting it removes its words, files and the engine's records

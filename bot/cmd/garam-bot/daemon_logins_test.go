@@ -103,6 +103,7 @@ func TestLinkHostSandbox_BringsAPlaceOfBeforeToLoginFolders(t *testing.T) {
 	for range 2 {
 		linked, closeAll := open(cfg)
 		require.NotNil(t, linked.Logins)
+		assert.False(t, linked.Loginless)
 		for name, of := range map[workspace.Name]string{"gi-ada": "ada", "gb-kai": "kai"} {
 			require.Eventually(t, func() bool {
 				return linked.Logins.Ready(name, of, hostworkspace.ClaudeHarness, "0a1b") == ""

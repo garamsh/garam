@@ -169,7 +169,7 @@ func New(cfg Config) (*Provider, error) {
 			return nil, fmt.Errorf("hostworkspace: read-only path %q is not a clean absolute path below the root", p)
 		}
 		if other, ok := cfg.otherPrincipalsPath(p); ok {
-			return nil, fmt.Errorf("hostworkspace: read-only path %q holds or lies in %q, where other bots' folders are, and no workspace reaches another's by path", p, other)
+			return nil, fmt.Errorf("hostworkspace: read-only path %q holds or lies in %q, which holds what no workspace is shown by path: other bots' folders, or a login", p, other)
 		}
 	}
 	if cfg.ClaudeCommand != "" && (!filepath.IsAbs(cfg.ClaudeCommand) || filepath.Clean(cfg.ClaudeCommand) != cfg.ClaudeCommand) {
@@ -235,14 +235,19 @@ func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) 
 
 // otherPrincipalsPath answers the folder of the host that holds what belongs to more than one bot, or
 // to a bot other than the one that asks: the state folder with every workspace's data, the runtime
-// folder with their sockets, the engine accounts' folders and the egress gateway's folder with every
+// folder with their sockets, the engine accounts' folders, the person's own engine folders with their
+// login and conversations, and the egress gateway's folder with every
 // Bot's proxy and LLM sockets, its control socket and the desktop's token broker. It answers it
 // where path is that folder, holds it or lies in it, since a bind of such a path shows a workspace
 // what another bot keeps. Both are compared as written and as the host resolves them, since a bind
 // follows a link at its source.
 func (c Config) otherPrincipalsPath(path string) (string, bool) {
 	paths := []string{path, resolve(path)}
-	for _, dir := range []string{c.StateDir, c.RuntimeDir, c.ClaudeAccounts, c.Logins, c.EgressGateway} {
+	dirs := []string{c.StateDir, c.RuntimeDir, c.LoginDir, c.ClaudeAccounts, c.Logins, c.EgressGateway}
+	for _, e := range c.Engines {
+		dirs = append(dirs, e.LoginDir)
+	}
+	for _, dir := range dirs {
 		if dir == "" {
 			continue
 		}

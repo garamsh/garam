@@ -543,17 +543,26 @@ func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 }
 
 // TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders holds that an operator cannot bind the state,
-// the runtime or the accounts folder, or a folder holding or inside one, or a link that leads to one,
+// the runtime, the accounts or the person's own engine folders, or a folder holding or inside one, or a link that leads to one,
 // into every workspace.
 func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 	requireSandbox(t)
 	base := testConfig(t)
 	base.ClaudeAccounts = filepath.Join(filepath.Dir(base.StateDir), "accounts")
 	base.EgressGateway = filepath.Join(shortDir(t), "state", "garam", "egress")
-	for _, dir := range []string{base.StateDir, base.RuntimeDir, base.ClaudeAccounts, base.EgressGateway} {
+	home := shortDir(t)
+	codex, dotfiles := filepath.Join(home, ".codex"), filepath.Join(shortDir(t), "dotfiles")
+	base.LoginDir = filepath.Join(home, ".claude")
+	base.Engines = map[string]Engine{
+		"codex": {Entrypoint: base.Entrypoint, LoginDir: codex}, "opencode": {Entrypoint: base.Entrypoint, LoginDir: filepath.Join(home, ".local", "share", "opencode")},
+	}
+	for _, dir := range []string{base.StateDir, base.RuntimeDir, base.ClaudeAccounts, base.EgressGateway, codex, filepath.Join(dotfiles, "claude")} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.Symlink(filepath.Join(dotfiles, "claude"), base.LoginDir); err != nil {
+		t.Fatal(err)
 	}
 	links := shortDir(t)
 	link := func(name, target string) string {
@@ -576,6 +585,17 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 		"its sockets":                   egresssocket.Sockets(base.EgressGateway),
 		"holding the egress gateway":    filepath.Dir(filepath.Dir(base.EgressGateway)),
 		"a link to the egress gateway":  link("egress", base.EgressGateway),
+		"the person's Claude folder":    base.LoginDir,
+		"where a link has it":           filepath.Join(dotfiles, "claude"),
+		"holding where a link has it":   dotfiles,
+		"inside it":                     filepath.Join(base.LoginDir, "projects"),
+		"the person's Codex folder":     codex,
+		"a file in it":                  filepath.Join(codex, "auth.json"),
+		"a link to it":                  link("codex", codex),
+		"the person's opencode folder":  base.Engines["opencode"].LoginDir,
+		"holding it, not yet there":     filepath.Join(home, ".local", "share"),
+		"the person's home":             home,
+		"a link to the person's home":   link("home", home),
 	} {
 		cfg := base
 		cfg.ReadOnly = []string{path}
@@ -584,6 +604,16 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 			t.Errorf("%s as a read-only path: no refusal", name)
 		}
 	}
+	beside := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(beside, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	base.ReadOnly = []string{beside}
+	p, err := New(base)
+	if err != nil {
+		t.Fatalf("control: a folder beside them: %v", err)
+	}
+	_ = p.Close()
 }
 
 // TestNew_RefusesAnEgressGatewayEveryWorkspaceSees holds that the egress gateway's folder cannot lie

@@ -190,12 +190,24 @@ func TestNoDaemonPackageNamesACredentialFile(t *testing.T) {
 }
 
 func TestRename_NamesTheDefaultAccountToo_ACCT3(t *testing.T) {
-	records, logins := t.TempDir(), t.TempDir()
-	long := strings.Repeat("a", 128)
-	require.NoError(t, Open(nil).WithLogins(records, logins).Rename("codex", DefaultID, long))
-	list, err := Open(nil).WithLogins(records, logins).List("codex")
+	for _, letter := range []string{"a", "가"} {
+		records, logins := t.TempDir(), t.TempDir()
+		long := strings.Repeat(letter, 128)
+		require.NoError(t, Open(nil).WithLogins(records, logins).Rename("codex", DefaultID, long))
+		list, err := Open(nil).WithLogins(records, logins).List("codex")
+		require.NoError(t, err)
+		require.Len(t, list, 1)
+		assert.Equal(t, long, list[0].Label)
+		assert.ErrorIs(t, Open(nil).WithLogins(records, logins).Rename("codex", DefaultID, long+letter), ErrInvalid)
+	}
+}
+
+func TestCreate_TakesALabelOf128Characters_ACCT3(t *testing.T) {
+	s := Open(nil).WithLogins(t.TempDir(), t.TempDir())
+	long := strings.Repeat("가", 128)
+	a, err := s.Create(long)
 	require.NoError(t, err)
-	require.Len(t, list, 1)
-	assert.Equal(t, long, list[0].Label)
-	assert.ErrorIs(t, Open(nil).WithLogins(records, logins).Rename("codex", DefaultID, long+"a"), ErrInvalid)
+	assert.Equal(t, long, a.Label)
+	_, err = s.Create(long + "가")
+	assert.ErrorIs(t, err, ErrInvalid)
 }

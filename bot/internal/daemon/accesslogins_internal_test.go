@@ -220,3 +220,41 @@ func TestEngineAccount_ALoginFoldersRefusedAccountWaitsForASignIn(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, "default", got.ID)
 }
+
+// A place without login folders has no login for a Bot whose workspace of before still has its HOME: the
+// Bot waits with its messages, rather than fail each on an engine that is not signed in, and goes on by
+// itself on a login or a model key.
+func TestAccessServer_ABotWithNoLoginAndNoModelKeyWaitsUntilThePlaceHasOne(t *testing.T) {
+	keys := []egresssocket.Model{{Provider: "anthropic", Secret: "s", Placeholder: "p"}, {Provider: "openai", Secret: "s", Placeholder: "p"}}
+	for harness, account := range map[string]string{"claude-code": "default", "codex": "default", "opencode": "default", "antigravity": ""} {
+		for _, auth := range []declaration.AgentAuth{"", declaration.AuthSubscription} {
+			t.Run(harness+" "+string(auth), func(t *testing.T) {
+				s, place, svc := loginsAccess(t, newMovePlace(t), nil)
+				provider := s.providers["container"]
+				putAdaRuns(t, svc, harness, "anthropic/x")
+				svc.mu.Lock()
+				ada, ok := svc.botLocked("ada")
+				require.True(t, ok)
+				ada.Spec.Agent.Auth = auth
+				svc.mu.Unlock()
+				key := newKey(t)
+				accountOf(t, s, place, key)
+				logins := provider.Logins
+				provider.Logins, provider.Loginless = nil, true
+
+				answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")
+				assert.Equal(t, http.StatusServiceUnavailable, answer.Code, "%s", answer.Body)
+				assert.Contains(t, answer.Body.String(), noLogin)
+
+				if auth == "" && harness != "antigravity" {
+					require.NoError(t, egresssocket.WriteModels(provider.EgressGateway, "ada", keys))
+					assert.Equal(t, http.StatusOK, send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main").Code, "on a model key")
+					require.NoError(t, egresssocket.WriteModels(provider.EgressGateway, "ada", nil))
+				}
+				provider.Logins, provider.Loginless = logins, false
+				got, _ := accountOf(t, s, place, key)
+				assert.Equal(t, account, got)
+			})
+		}
+	}
+}

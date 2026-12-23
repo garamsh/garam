@@ -152,6 +152,7 @@ func TestLinkHostSandbox_SaysThatDeveloperModeRunsWorkspacesWithNoSandbox(t *tes
 		require.NoError(t, err)
 		require.NoError(t, closeAll())
 		assert.Equal(t, developer, linked.Unsandboxed, "what keeps a bot that requires a sandbox out (OBJ-10)")
+		assert.True(t, linked.Loginless, "what has a bot with no model key wait")
 	}
 }
 

@@ -126,15 +126,14 @@ func hostSandboxMissing(sb sandboxConfig) string {
 	return ""
 }
 
-// loginless is why the host sandbox's Bots on the person's own login are refused their sessions at
-// a PC with no login folders, and empty where it has them: their workspaces have no login to find, and
-// the adapter's refusal, which names that, reaches no log line.
+// loginless is why the host sandbox's Bots with no model key wait at a PC with no login folders, and
+// empty where it has them: their workspaces have no login to find.
 func loginless(cfg daemonConfig) string {
 	if cfg.options.Kind != v1alpha1.PlacePC || cfg.loginsDir != "" {
 		return ""
 	}
 
-	return "this place keeps no login folders: a Bot on the person's own login is refused its session"
+	return "this place keeps no login folders: a Bot that was given no model key waits"
 }
 
 // personsOwn fills in what the person's own service leaves unnamed (ADR 0100): a PC's daemon whose
@@ -222,7 +221,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 	if err != nil {
 		return daemon.WorkspaceProvider{}, nil, fmt.Errorf("link the host sandbox: %w", err)
 	}
-	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unsandboxed: sb.developerMode}
+	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unsandboxed: sb.developerMode, Loginless: cfg.loginsDir == ""}
 	if cfg.workspaceNetwork && !sb.developerMode {
 		isolated, err := link(place+isolatedPlaceSuffix, false)
 		if err != nil {

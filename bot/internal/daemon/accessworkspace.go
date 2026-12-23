@@ -228,9 +228,10 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 // loginAccount is the engine account the Bot's workspace runs on (bot ADR 0070), empty for none. A Bot
 // whose accounts all rest or were refused waits, and has no workspace until one resumes. Where the
 // workspaces run on login folders a Bot on a model key has none, and one of an engine that keeps its
-// login among its conversations has the person's own (bot ADR 0109).
+// login among its conversations has the person's own (bot ADR 0109). Where they have no login at all a
+// Bot on no model key waits, so that none of its messages is lost to a run that cannot reach a model.
 func (s *accessServer) loginAccount(c caller, t target) (string, error) {
-	if t.provider.Logins != nil {
+	if t.provider.Logins != nil || t.provider.Loginless {
 		_, key, err := gatewayModel(c, t)
 		if err != nil {
 			var wait keyWait
@@ -249,6 +250,10 @@ func (s *accessServer) loginAccount(c caller, t target) (string, error) {
 			c.place.LeaveEngineAccount(c.name)
 			return "", waiting("the place holds no model key for the bot, which declares that it runs on one")
 		}
+		if t.provider.Loginless {
+			c.place.LeaveEngineAccount(c.name)
+			return "", waiting(noLogin)
+		}
 		if t.provider.Logins.OwnLogin(c.bot.Harness) {
 			return hostworkspace.DefaultAccount, nil
 		}
@@ -260,6 +265,9 @@ func (s *accessServer) loginAccount(c caller, t target) (string, error) {
 
 	return account.ID, err
 }
+
+// noLogin is why a Bot waits whose workspace would have no login and no model key.
+const noLogin = "the place keeps no login for the bot, and it was given no model key"
 
 // remakeHeld judges the workspace the provider holds against the spec the Bot now declares and
 // answers whether spec asks for a workspace that differs from the one held, touching nothing. The

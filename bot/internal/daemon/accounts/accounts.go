@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -62,7 +63,7 @@ var (
 	ErrInvalid = errors.New("accounts: invalid value")
 )
 
-// maxLabel is the longest label of an account.
+// maxLabel is the longest label of an account, in characters.
 const maxLabel = 128
 
 // Account is one account as the API shows it. It carries no credential.
@@ -344,7 +345,7 @@ func (s *Store) create(label string, pending bool) (Account, error) {
 	if err := s.known(hostworkspace.ClaudeHarness); err != nil {
 		return Account{}, err
 	}
-	if len(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
+	if utf8.RuneCountInString(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
 		return Account{}, fmt.Errorf("%w: a label of at most %d characters on one line", ErrInvalid, maxLabel)
 	}
 	id, err := newID()
@@ -464,7 +465,7 @@ func (s *Store) dropFolder(harness, id string, m meta) error {
 func (s *Store) Rename(harness, id, label string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if label == "" || len(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
+	if label == "" || utf8.RuneCountInString(label) > maxLabel || strings.ContainsAny(label, "\r\n\x00") {
 		return fmt.Errorf("%w: a label of 1 to %d characters on one line", ErrInvalid, maxLabel)
 	}
 	list, err := s.listLocked(harness)

@@ -48,7 +48,8 @@ func (s *Store) Adopt(dir string) error {
 			}
 			m.Folder = name
 			if m.Label == "" {
-				m.Label = name[:min(len(name), maxLabel)]
+				runes := []rune(name)
+				m.Label = string(runes[:min(len(runes), maxLabel)])
 			}
 			renamed[name] = id
 		}

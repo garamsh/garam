@@ -37,13 +37,6 @@ var _ hubtool.Messages = messages{}
 // garamItself is who refuses a message.
 const garamItself = "garam"
 
-var (
-	errToSelf  = errors.New("a message goes to someone else, so nothing was sent")
-	errToWhom  = errors.New("a message goes to a member or a bot of your organization, named by the id garam gives them, so nothing was sent")
-	errMailing = errors.New("a person is mailed only in answer to mail of theirs: give its id as replyTo, or use " +
-		hubtool.SendChat + ". Nothing was sent")
-)
-
 type mailBody struct {
 	Body string `json:"body"`
 }
@@ -67,36 +60,21 @@ type mail struct {
 
 // Send implements hubtool.Messages.
 func (m messages) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, error) {
-	named, isName := strings.CutPrefix(d.To, "grn:")
-	route := "/registered-bots/{}/mail"
-	org, bot, isBot := strings.Cut(named, "/iam/bot/")
-	if !isBot {
-		// The address of a member's bot is its seat's.
-		if org, bot, isBot = strings.Cut(named, "/iam/seat/"); isBot {
-			route = "/seats/{}/mail"
-		}
-	}
-	isPerson := strings.Contains(named, "/iam/user/")
-	switch {
-	case d.To == "me" || d.To == m.as.grn:
-		return hubtool.Sent{}, errToSelf
-	case !isName, !isPerson && (!isBot || !strings.HasPrefix(m.as.grn, "grn:"+org+"/iam/bot/")):
-		return hubtool.Sent{}, errToWhom
-	case d.Kind == hubtool.KindChat && isBot:
-		return hubtool.Sent{}, hubtool.NotSent(d.Kind, d.To)
-	case d.Kind == hubtool.KindMail && isPerson && d.ReplyTo == "":
-		return hubtool.Sent{}, errMailing
+	to, err := hubtool.AddresseeOf(m.as.grn, d)
+	if err != nil {
+		return hubtool.Sent{}, err
 	}
 	c := call{method: http.MethodPost, scope: []string{scopeSend}, body: mailBody{d.Text}, by: garamItself}
-	var err error
 	switch {
 	case d.Kind == hubtool.KindChat:
 		c.path, err = m.as.path("/registered-bots/" + m.as.slug + "/chat/messages")
 		c.body = chatDraft{To: d.To, Body: d.Text, RepliedTo: d.ReplyTo}
 	case d.ReplyTo != "":
 		c.path, err = m.as.path("/registered-bots/"+m.as.slug+"/mail/{}/reply", d.ReplyTo)
+	case to.Seat:
+		c.path, err = m.as.path("/seats/{}/mail", to.Slug)
 	default:
-		c.path, err = m.as.path(route, bot)
+		c.path, err = m.as.path("/registered-bots/{}/mail", to.Slug)
 	}
 	if err != nil {
 		return hubtool.Sent{}, err

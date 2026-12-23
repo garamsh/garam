@@ -23,7 +23,8 @@ func toolsOver(t *testing.T, garam http.Handler) (func(name, arguments string) b
 	s := bottool.NewService(&post{}, nil, nil, nil, bottool.Coworks{
 		Organization: bots.Cowork(keeper{}), OrganizationTasks: bots.Tasks(keeper{}), OrganizationComments: bots.Comments(keeper{}),
 	}, nil, nil, func(context.Context, string) (bool, error) { return true, nil },
-		bottool.WithChannels(func(context.Context, string) (string, error) { return "acme-channel", nil }))
+		bottool.WithChannels(func(context.Context, string) (string, error) { return "acme-channel", nil }),
+		bottool.WithContacts(bots.Contacts(keeper{})))
 	return func(name, arguments string) bottool.Answer {
 		return s.Call(t.Context(), bottool.Call{Bot: hubtooltest.Slug, Task: "t1", Name: name, Arguments: json.RawMessage(arguments)})
 	}, taken

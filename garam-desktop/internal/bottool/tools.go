@@ -18,7 +18,8 @@ const (
 	SendMail         = hubtool.SendMail
 	ListInbox        = hubtool.ListInbox
 	ReadMail         = hubtool.ReadMail
-	ListParticipants = "list_participants"
+	ListContacts     = hubtool.ListContacts
+	FindContacts     = hubtool.FindContacts
 	ListConnectors   = "list_connectors"
 	AskForConnector  = "ask_for_connector"
 	AskOwner         = "ask_owner"
@@ -51,12 +52,7 @@ const (
 	ReadOrder        = "read_order"
 )
 
-var tools = slices.Concat(served(hubtool.MessageTools()), []Tool{
-	{
-		Name:        ListParticipants,
-		Description: "List the participants you can address: the owner and the other bots, with their roles.",
-		Schema:      json.RawMessage(`{"type":"object","additionalProperties":false}`),
-	},
+var tools = slices.Concat(served(hubtool.MessageTools()), served(hubtool.ContactTools()), []Tool{
 	{
 		Name: ListConnectors,
 		Description: "List the owner's connectors, the services the hub calls for you, and whether you are given each. " +
@@ -121,9 +117,8 @@ func isBoardTool(name string) bool {
 }
 
 // restrictedTools answers the tools a restricted bot is served: the
-// messaging tools, the board's, the Cowork's and the task tools, which
-// reach its organization's Cowork. It is not served ListParticipants:
-// the names and roles are the owner's.
+// messaging tools, its organization's contacts, the board's, the
+// Cowork's and the task tools, which reach its organization's Cowork.
 func restrictedTools() []Tool {
 	list := slices.DeleteFunc(slices.Clone(tools), func(t Tool) bool {
 		return !hubtool.Is(t.Name) && !tasktool.Is(t.Name)
@@ -154,8 +149,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	}
 	switch {
 	case hubtool.Is(c.Name):
-		// Either bot is served the Cowork's tools, each in its own
-		// Cowork.
+		// Either bot is served the contacts and the Cowork's tools, each
+		// its own.
 		return s.callHub(ctx, c, limited, nil)
 	case tasktool.Is(c.Name):
 		return coworkAnswer(s.callTask(ctx, c, limited))
@@ -166,8 +161,6 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	}
 	var value any
 	switch c.Name {
-	case ListParticipants:
-		value, err = s.list(ctx, c)
 	case ListConnectors:
 		value, err = s.listConnectors(ctx, c)
 	case AskOwner:
@@ -248,32 +241,6 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		return Answer{Text: answered(value).Text}
 	}
 	return answered(value)
-}
-
-// addressee is one participant as a bot sees it.
-type addressee struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Kind string `json:"kind"`
-	Role string `json:"role,omitempty"`
-}
-
-func (s *service) list(ctx context.Context, c Call) (any, error) {
-	if err := arguments(c, &struct{}{}); err != nil {
-		return nil, err
-	}
-	all, err := s.participants.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	listed := []addressee{}
-	for _, p := range all {
-		if p.ID == c.Bot {
-			continue
-		}
-		listed = append(listed, addressee{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Role: p.Role})
-	}
-	return map[string][]addressee{"participants": listed}, nil
 }
 
 // errArguments is a call whose arguments its tool's schema does not

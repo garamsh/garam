@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
@@ -18,7 +19,13 @@ import (
 // its messages alone: its inbox then says that the notices were not
 // read.
 func (s *service) callHub(ctx context.Context, c Call, limited bool, standing error) Answer {
-	place := hubtool.Place{Messages: messagesAs{service: s, call: c}}
+	place := hubtool.Place{Messages: messagesAs{service: s, call: c, limited: limited}}
+	switch {
+	case !limited:
+		place.Contacts = personalContacts{service: s, bot: c.Bot}
+	case s.contacts != nil:
+		place.Contacts = contactsAs{contacts: s.contacts, bot: c.Bot}
+	}
 	if w, err := s.coworkOf(limited); err == nil {
 		place.Cowork = coworkAs{cowork: w, tasks: s.coworks.tasks(limited), call: c}
 	}
@@ -53,12 +60,25 @@ func (u unreadComments) Notices(context.Context, bool) ([]hubtool.Notice, bool, 
 type messagesAs struct {
 	service *service
 	call    Call
+	limited bool
 }
 
 var _ hubtool.Messages = messagesAs{}
 
 // Send implements hubtool.Messages, from the task the bot has in hand.
 func (m messagesAs) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, error) {
+	if m.limited && strings.HasPrefix(d.To, "grn:") {
+		if d.Kind == hubtool.KindChat || d.ReplyTo == "" {
+			return m.write(ctx, d)
+		}
+		// The mail it answers came here from its organization's
+		// participant, which carries the answer back.
+		to, err := m.channel(ctx)
+		if err != nil {
+			return hubtool.Sent{}, err
+		}
+		d.To = to
+	}
 	kind := message.KindMail
 	if d.Kind == hubtool.KindChat {
 		kind = message.KindChat

@@ -138,7 +138,7 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 		return err
 	}
 	if line.Type == usageLine {
-		if usage := line.RateLimit.usage(); usage != nil && !reflect.DeepEqual(usage, s.usage) {
+		if usage := line.RateLimit.usage(s.usage); usage != nil && !reflect.DeepEqual(usage, s.usage) {
 			s.usage = usage
 			emit(v1alpha1.Event{Type: v1alpha1.EventUsage, Usage: usage})
 		}

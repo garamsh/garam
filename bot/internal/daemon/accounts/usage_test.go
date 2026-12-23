@@ -1,6 +1,7 @@
 package accounts
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -40,6 +41,7 @@ func TestUsed_KeepsEachWindowAsItWasLastSaidUntilItBeginsAnew(t *testing.T) {
 	assert.NotContains(t, windows(), WindowWeek)
 
 	assert.False(t, said(Usage{Window: WindowWeek, Percent: percent(90), ResetsAt: at(-time.Minute)}), "a window that ended")
+	assert.False(t, said(Usage{Window: "month", Percent: percent(90)}), "a window that is not known")
 	assert.True(t, said(Usage{Window: WindowWeek, Percent: percent(20)}))
 	*now = now.Add(5 * time.Hour)
 	assert.Equal(t, 20.0, *windows()[WindowWeek].Percent)
@@ -49,6 +51,72 @@ func TestUsed_KeepsEachWindowAsItWasLastSaidUntilItBeginsAnew(t *testing.T) {
 
 	_, err := s.Used("claude-code", "nobody", nil)
 	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+// A Bot may have its engine say any reset, and any window.
+func TestUsed_HoldsNoLimitPastItsWindow(t *testing.T) {
+	s, now := aPlace(t)
+	never := time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC)
+	_, err := s.Used("claude-code", DefaultID, []Usage{
+		{Window: WindowFiveHour, Limited: true, ResetsAt: &never, AsOf: *now},
+		{Window: WindowWeek, Limited: true, ResetsAt: &never, AsOf: *now},
+	})
+	require.NoError(t, err)
+	for _, want := range []struct {
+		after time.Duration
+		held  int
+	}{{5*time.Hour - time.Second, 2}, {5 * time.Hour, 1}, {LongestWindow, 0}} {
+		later := now.Add(want.after)
+		s.now = func() time.Time { return later }
+		list, err := s.List("claude-code")
+		require.NoError(t, err)
+		require.Len(t, list[0].Usage, want.held, want.after)
+		for _, u := range list[0].Usage {
+			assert.Equal(t, now.Add(WindowLength(u.Window)), *u.ResetsAt)
+		}
+	}
+}
+
+func TestKeepUsage_WritesWhatIsNewAloneAndAStoreOpenedAgainKnowsIt(t *testing.T) {
+	s, now := aPlace(t)
+	used := func(percent float64) {
+		t.Helper()
+		_, err := s.Used("claude-code", DefaultID, []Usage{{Window: WindowWeek, Percent: &percent, AsOf: *now}})
+		require.NoError(t, err)
+		require.NoError(t, s.KeepUsage("claude-code"))
+	}
+	used(10)
+	require.FileExists(t, s.usagePath("claude-code"))
+	again := Open(s.now).WithClaude(s.claudeLogin, s.claudeDir)
+	list, err := again.List("claude-code")
+	require.NoError(t, err)
+	require.Len(t, list, 1, "the file is no account")
+	require.Len(t, list[0].Usage, 1)
+
+	require.NoError(t, os.Remove(s.usagePath("claude-code")))
+	used(10)
+	assert.NoFileExists(t, s.usagePath("claude-code"), "the same value is not written again")
+	used(11)
+	assert.FileExists(t, s.usagePath("claude-code"))
+
+	require.NoError(t, s.SignedIn("claude-code", DefaultID))
+	list, err = Open(s.now).WithClaude(s.claudeLogin, s.claudeDir).List("claude-code")
+	require.NoError(t, err)
+	assert.Empty(t, list[0].Usage)
+}
+
+func TestSignedIn_EndsARestAndATaskThatRanDoesNot(t *testing.T) {
+	s, now := aPlace(t)
+	require.NoError(t, s.Rest("claude-code", DefaultID, now.Add(time.Hour)))
+	state := func() State {
+		list, err := s.List("claude-code")
+		require.NoError(t, err)
+		return list[0].State
+	}
+	require.NoError(t, s.Renewed("claude-code", DefaultID))
+	assert.Equal(t, StateResting, state())
+	require.NoError(t, s.SignedIn("claude-code", DefaultID))
+	assert.Equal(t, StateReady, state())
 }
 
 func TestSignedIn_ForgetsTheUsageAndATaskThatRanDoesNot(t *testing.T) {

@@ -37,24 +37,44 @@ var usageWindows = []struct{ theirs, ours string }{
 	{"seven_day", v1alpha1.UsageWeek},
 }
 
-// usage is what the line says as the interface reports it, nil where it says nothing.
-func (r rateLimit) usage() *v1alpha1.Usage {
+// usage is what the line says as the interface reports it, nil where it says nothing, last being what was
+// said before it. The account is refused where one of its own limits is what the line refuses over: a limit
+// of one model leaves the others, and what was said of the account stays.
+func (r rateLimit) usage(last *v1alpha1.Usage) *v1alpha1.Usage {
 	out := &v1alpha1.Usage{Limits: []v1alpha1.UsageLimit{}}
+	refused := r.Status == rateLimitRejected && !r.Overage
+	var resumes *time.Time
 	for _, w := range usageWindows {
 		one, ok := r.Windows[w.theirs]
-		if !ok && r.Type == w.theirs {
+		own := r.Type == w.theirs
+		if !ok && own {
 			one, ok = r.limitWindow, true
 		}
-		if ok {
-			out.Limits = append(out.Limits, v1alpha1.UsageLimit{
-				Window: w.ours, Percent: percent(one.Utilization), Limited: one.Status == rateLimitRejected, ResetsAt: unix(one.ResetsAt),
-			})
+		if !ok {
+			continue
+		}
+		limit := v1alpha1.UsageLimit{
+			Window: w.ours, Percent: percent(one.Utilization), Limited: one.Status == rateLimitRejected || own && r.Status == rateLimitRejected, ResetsAt: unix(one.ResetsAt),
+		}
+		if own && limit.ResetsAt == nil {
+			limit.ResetsAt = unix(r.ResetsAt)
+		}
+		out.Limits = append(out.Limits, limit)
+		if refused && limit.Limited {
+			out.Refused = true
+			if at := limit.ResetsAt; at != nil && (resumes == nil || at.After(*resumes)) {
+				resumes = at
+			}
 		}
 	}
-	if r.Status == rateLimitRejected && !r.Overage {
-		out.Refused, out.ResumesAt = true, unix(r.ResetsAt)
+	wasRefused := last != nil && last.Refused
+	switch {
+	case out.Refused:
+		out.ResumesAt = resumes
+	case r.Status == rateLimitRejected && wasRefused && !r.Overage:
+		out.Refused, out.ResumesAt = true, last.ResumesAt
 	}
-	if len(out.Limits) == 0 && !out.Refused {
+	if len(out.Limits) == 0 && out.Refused == wasRefused {
 		return nil
 	}
 

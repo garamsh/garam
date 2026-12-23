@@ -109,6 +109,7 @@ func TestCheckUsage_USAGE1(t *testing.T) {
 	for label, ok := range map[string]v1alpha1.Usage{
 		"both windows":     {Limits: []v1alpha1.UsageLimit{{Window: "fiveHour", Percent: part(0)}, {Window: "week", Percent: part(100), Limited: true, ResetsAt: &at}}},
 		"a refusal alone":  {Refused: true, ResumesAt: &at},
+		"a refusal's end":  {Limits: []v1alpha1.UsageLimit{}},
 		"a window to come": {Limits: []v1alpha1.UsageLimit{{Window: "month"}}},
 	} {
 		assert.NoError(t, v1alpha1.CheckUsage("t-1", ok), label)

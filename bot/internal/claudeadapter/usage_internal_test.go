@@ -32,7 +32,7 @@ func TestReadStream_ReportsTheUsageTheHarnessNames(t *testing.T) {
 			`"status":"rejected","resetsAt":1798000000,"rateLimitType":"five_hour","isUsingOverage":true`,
 			`{"limits":[{"window":"fiveHour","limited":true,"resetsAt":"2026-12-23T04:26:40Z"}]}`,
 		},
-		"refused over a limit of one model": {`"status":"rejected","resetsAt":1798000000,"rateLimitType":"seven_day_opus"`, `{"limits":[],"refused":true,"resumesAt":"2026-12-23T04:26:40Z"}`},
+		"refused over a limit of one model": {`"status":"rejected","resetsAt":1798000000,"rateLimitType":"seven_day_opus"`, ""},
 		"values that are none":              {`"status":"allowed","rateLimitType":"five_hour","utilization":-1,"resetsAt":999999999999999`, `{"limits":[{"window":"fiveHour"}]}`},
 		"nothing of the account":            {`"status":"allowed"`, ""},
 		"another shape":                     {`"status":["allowed"]`, ""},
@@ -54,6 +54,33 @@ func TestReadStream_ReportsTheUsageTheHarnessNames(t *testing.T) {
 			said, err := json.Marshal(got[0].Usage)
 			require.NoError(t, err)
 			assert.JSONEq(t, c.want, string(said))
+		})
+	}
+}
+
+func TestReadStream_LiftsARefusalTheHarnessNoLongerSays(t *testing.T) {
+	const refused = `"status":"rejected","resetsAt":1798000000,"rateLimitType":"five_hour"`
+	for name, c := range map[string]struct {
+		info string
+		want bool
+	}{
+		"allowed, of no window":           {`"status":"allowed"`, false},
+		"allowed, of one model":           {`"status":"allowed","rateLimitType":"seven_day_opus"`, false},
+		"going on past it, on credits":    {`"status":"rejected","isUsingOverage":true,"rateLimitType":"five_hour"`, false},
+		"refused over a limit of a model": {`"status":"rejected","resetsAt":1798400000,"rateLimitType":"seven_day_opus"`, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var last *v1alpha1.Usage
+			lines := ""
+			for _, info := range []string{refused, c.info} {
+				lines += `{"type":"rate_limit_event","rate_limit_info":{` + info + "}}\n"
+			}
+
+			readStream(strings.NewReader(lines), slog.New(slog.DiscardHandler), true, func(e v1alpha1.Event) { last = e.Usage })
+
+			require.NotNil(t, last)
+			assert.Equal(t, c.want, last.Refused)
+			assert.Equal(t, c.want, last.ResumesAt != nil)
 		})
 	}
 }

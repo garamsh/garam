@@ -500,8 +500,17 @@ function Row({
   const { signIn } = useAccounts();
   const [menu, setMenu] = useState(false);
   const needed = needsSignIn(account);
-  const clock = (at: string) =>
-    format.time(at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  // A time of another day carries its date.
+  const clock = (at: string) => {
+    const time = {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    } as const;
+    return new Date(at).toDateString() === new Date().toDateString()
+      ? format.time(at, time)
+      : format.date(at, { month: "short", day: "numeric", ...time });
+  };
   const again = signsIn ? () => signIn(harness, account.id) : undefined;
   const hasMenu = !!(again || remove || order);
   return (

@@ -566,7 +566,7 @@ func usageTaken(t *testing.T) {
 	report := v1alpha1.Usage{Limits: []v1alpha1.UsageLimit{{Window: "fiveHour", Percent: &used}}}
 	for label, body := range map[string]any{
 		"not JSON":          []byte("usage"),
-		"nothing said":      map[string]any{"limits": []any{}},
+		"nothing said":      map[string]any{},
 		"no window":         map[string]any{"limits": []any{map[string]any{"percent": 1}}},
 		"a part over all":   map[string]any{"limits": []any{map[string]any{"window": "week", "percent": 101}}},
 		"an unknown member": map[string]any{"limits": []any{map[string]any{"window": "week", "percent": 1}}, "account": "me"},

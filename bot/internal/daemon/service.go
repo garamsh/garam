@@ -269,6 +269,9 @@ type service struct {
 	// ranOn is the account of the Bot's task in hand, by Bot: the one the Bot used when the task
 	// started, which a failure of that task is charged to (bot ADR 0070).
 	ranOn map[string]taskAccount
+	// signIns is how many sign-ins an account's own folder was given, by harness/account; the guard counts
+	// those of a login folder.
+	signIns map[string]int
 	// held are the Bots that were refused an account when their workspaces were last asked for.
 	held map[string]bool
 	// switchers are the providers whose running workspaces move to the next account.
@@ -343,6 +346,7 @@ func NewService(opts Options) (Service, error) {
 		environments:  map[string]map[string]map[string]string{},
 		using:         map[string]string{},
 		ranOn:         map[string]taskAccount{},
+		signIns:       map[string]int{},
 		held:          map[string]bool{},
 		workspaces:    map[string]v1alpha1.Workspace{},
 		botUIDs:       map[string]string{},

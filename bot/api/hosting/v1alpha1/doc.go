@@ -311,8 +311,8 @@ func CheckUsage(task string, u Usage) error {
 		return fmt.Errorf("the task's identifier %q is not a DNS label", task)
 	case len(u.Limits) > MaxUsageLimits:
 		return fmt.Errorf("a report names at most %d limits", MaxUsageLimits)
-	case len(u.Limits) == 0 && !u.Refused:
-		return errors.New("a report names a limit or says that requests are refused")
+	case u.Limits == nil && !u.Refused:
+		return errors.New("a report has limits, none of them where it says alone that requests are refused no longer")
 	case u.ResumesAt != nil && !u.Refused:
 		return errors.New("resumesAt is of requests that are refused")
 	}

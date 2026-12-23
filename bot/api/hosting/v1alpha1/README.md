@@ -169,7 +169,7 @@ Since 0.7.0. What the harness of a Bot's task says of the usage limits of the ac
 
 - **USAGE-1.** `PUT .../bots/{name}/tasks/{task}/usage` takes a `Usage` for a Bot assigned to the instance, and answers 204.
   - **`{task}`** is the task whose harness said it, as TASK-1 names it.
-  - **The members.** `limits`, at most 16, each `window` once; of each `percent`, 0 to 100, `limited` and `resetsAt`, each absent where the harness did not say it; `refused`, true where the provider refuses the account's requests, and with it `resumesAt`.
+  - **The members.** `limits`, at most 16, each `window` once; of each `percent`, 0 to 100, `limited` and `resetsAt`, each absent where the harness did not say it; `refused`, true where the provider refuses the account's requests, and with it `resumesAt`. An empty `limits` with no `refused` says that requests are refused no longer.
   - **What is refused.** What `CheckUsage` refuses is answered 400 `invalid`, and nothing of it is taken. A name the place did not assign to the instance is answered 403 `unknown_bot`.
 - **USAGE-2.** The client MUST report what the adapter reports of the task in hand, in the one order of the bot's task reports, one at a time, as TASK-3 says, so that it is taken before the task's end, and MAY send only the latest of the reports still queued one after another. It adds nothing of its own. A client answered 404, as a server of an earlier release answers, MAY send no more usage reports for the instance's life.
 - **USAGE-3.** A place that keeps the accounts of the Bot's engine, as the daemon does (interface 12's ACCT-9), counts a report to the account the task started on, and none of a task that is not in hand. A place that keeps none takes the reports and answers 204.

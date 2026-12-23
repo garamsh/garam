@@ -96,8 +96,6 @@ type meta struct {
 	// Removed is set on an adopted account the person removed, whose earlier folder may still be there
 	// and is not adopted again.
 	Removed bool `json:"removed,omitempty"`
-	// Usage is what the account's engine last said of each usage limit.
-	Usage []Usage `json:"usage,omitempty"`
 }
 
 // Store is a place's Claude accounts. Its default account is the PC's own Claude Code configuration
@@ -117,6 +115,10 @@ type Store struct {
 	claudeLogin, claudeDir string
 	now                    func() time.Time
 	mu                     sync.Mutex
+	// usage is what the engines said of the accounts' usage limits, by harness.
+	usage map[string]*usageBook
+	// writing is held while usage is written, and never taken with mu held.
+	writing sync.Mutex
 }
 
 // Open returns an empty store. now is the clock; nil, time.Now.
@@ -125,7 +127,7 @@ func Open(now func() time.Time) *Store {
 		now = time.Now
 	}
 
-	return &Store{now: now}
+	return &Store{now: now, usage: map[string]*usageBook{}}
 }
 
 // WithClaude makes the store keep Claude accounts too: login is the PC's own Claude Code folder, the
@@ -223,12 +225,18 @@ func (s *Store) writeMeta(harness, id string, m meta) error {
 	if err := os.MkdirAll(s.Dir(harness), 0o700); err != nil {
 		return err
 	}
-	tmp := s.metaPath(harness, id) + ".tmp"
+
+	return writeWhole(s.metaPath(harness, id), raw)
+}
+
+// writeWhole writes the file so that a reader finds the old or the new one whole.
+func writeWhole(path string, raw []byte) error {
+	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
 		return err
 	}
 
-	return os.Rename(tmp, s.metaPath(harness, id))
+	return os.Rename(tmp, path)
 }
 
 func (s *Store) orderPath(harness string) string { return filepath.Join(s.Dir(harness), "order") }
@@ -309,7 +317,7 @@ func (s *Store) build(harness, id, label string, kind Kind) Account {
 	if id == DefaultID {
 		m.Label = label
 	}
-	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil, Usage: holding(m.Usage, s.now())}
+	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil, Usage: s.usageOfLocked(harness, id)}
 	if a.State == StateResting && m.RestUntil != nil && !m.RestUntil.After(s.now()) {
 		a.State, a.RestUntil = StateReady, nil
 	}
@@ -502,6 +510,16 @@ func (s *Store) SetOrder(harness string, ids []string) error {
 // for the person (bot ADR 0077). A folder the daemon created is deleted. What was set aside of an
 // account's earlier folder stays.
 func (s *Store) Remove(harness, id string) error {
+	if err := s.remove(harness, id); err != nil {
+		return err
+	}
+	// What is left of it in the file is of no account, and goes with the next one that is written.
+	_ = s.KeepUsage(harness)
+
+	return nil
+}
+
+func (s *Store) remove(harness, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.known(harness); err != nil {
@@ -524,6 +542,7 @@ func (s *Store) Remove(harness, id string) error {
 	if err := s.dropFolder(harness, id, m); err != nil {
 		return err
 	}
+	s.forgetUsageLocked(harness, id)
 	if m.Adopted {
 		m.Removed = true
 		if err := s.writeMeta(harness, id, m); err != nil {
@@ -613,29 +632,34 @@ func (s *Store) Rest(harness, id string, until time.Time) error {
 func (s *Store) Expire(harness, id string) error { return s.mark(harness, id, StateExpired, nil) }
 
 // Renewed records that the account's login works again, since a task ran on it: an expired one is ready.
-func (s *Store) Renewed(harness, id string) error { return s.renewed(harness, id, false) }
-
-// SignedIn records that the person signed the account in: an expired one is ready, and what was known of
-// its usage is forgotten, since the login may be another provider account's.
-func (s *Store) SignedIn(harness, id string) error { return s.renewed(harness, id, true) }
-
-func (s *Store) renewed(harness, id string, forget bool) error {
+func (s *Store) Renewed(harness, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	return s.readyLocked(harness, id, StateExpired)
+}
+
+// SignedIn records that the person signed the account in: one that is expired or rests is ready, and what
+// was known of its usage is forgotten, since the login may be another provider account's.
+func (s *Store) SignedIn(harness, id string) error {
+	s.mu.Lock()
+	s.forgetUsageLocked(harness, id)
+	err := s.readyLocked(harness, id, StateExpired, StateResting)
+	s.mu.Unlock()
+
+	return errors.Join(err, s.KeepUsage(harness))
+}
+
+// readyLocked makes the account ready where it is in one of the states. s.mu is held.
+func (s *Store) readyLocked(harness, id string, from ...State) error {
 	if err := s.known(harness); err != nil {
 		return err
 	}
 	m := s.readMeta(harness, id)
-	forget = forget && len(m.Usage) > 0
-	if m.State != StateExpired && !forget {
+	if !slices.Contains(from, m.State) {
 		return nil
 	}
-	if m.State == StateExpired {
-		m.State = StateReady
-	}
-	if forget {
-		m.Usage = nil
-	}
+	m.State, m.RestUntil = StateReady, nil
 
 	return s.writeMeta(harness, id, m)
 }

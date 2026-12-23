@@ -9,6 +9,7 @@ import type { Stage } from "../cowork/port/model";
 import { TaskFrame } from "../cowork/task/task-frame";
 import { Button } from "../ui/button";
 import type { RowLink } from "./row";
+import { StageGlyph } from "./stage-glyph";
 
 // A button of the head: it leads to an address, drawn with the app's
 // link, or does what the app does.
@@ -95,6 +96,7 @@ export function InboxTaskPane({
         <div className="shrink-0 wrap-anywhere">
           <TaskFrame
             stage={stage}
+            mark={<StageGlyph stage={stage} />}
             title={title}
             state={state}
             headingRef={headingRef}

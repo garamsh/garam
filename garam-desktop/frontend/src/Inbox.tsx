@@ -1,7 +1,11 @@
 import { InboxGroupHeading, InboxRule } from "@garam/design/components/inbox";
 import { InboxTabs } from "@garam/design/inbox/heading";
 import { InboxEmpty, NoticeList } from "@garam/design/inbox/notice-list";
-import { InboxChoose, InboxLetter } from "@garam/design/inbox/reading";
+import {
+  InboxChoose,
+  InboxReading,
+  InboxLetter,
+} from "@garam/design/inbox/reading";
 import type { RowAction } from "@garam/design/inbox/row";
 import { Button } from "@garam/design/ui/button";
 import {
@@ -1400,7 +1404,7 @@ function InboxOf({
               }
               note={noticeFrom(notice).note}
             />
-            <div className="flex max-w-3xl flex-col gap-3 overflow-y-auto px-7 py-7">
+            <InboxReading>
               {"ask" in notice && (
                 <OwnerAsk
                   key={notice.ask.id}
@@ -1518,7 +1522,7 @@ function InboxOf({
                   {t("inbox.pointsThere")}
                 </p>
               )}
-            </div>
+            </InboxReading>
           </div>
         ) : nothing ? null : (
           <InboxChoose

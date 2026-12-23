@@ -228,4 +228,4 @@ export function InboxDetailHead({
 
 // The classes of a button of the head, over the outline button.
 export const inboxHeadAction =
-  "h-auto rounded-action bg-transparent px-3 py-1.5 text-xs leading-4.75 font-normal touch:min-h-11 dark:bg-transparent";
+  "h-auto rounded-action border-edge bg-transparent px-3 py-1.5 text-xs leading-4.75 font-normal touch:min-h-11 dark:border-edge dark:bg-transparent";

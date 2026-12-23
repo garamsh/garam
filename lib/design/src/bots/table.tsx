@@ -39,6 +39,39 @@ export function usePicked(pickable: string[]) {
   return [picked, setPicked] as const;
 }
 
+// A row's bot: what opens its profile, or its name alone.
+function Name({
+  row,
+  chosen,
+  choose,
+}: {
+  row: Row;
+  chosen?: string;
+  choose?: (id: string, from: HTMLElement) => void;
+}) {
+  const style =
+    "mr-2 inline-flex items-center gap-2.5 rounded-md py-1 pr-2 align-middle font-medium";
+  const inside = (
+    <>
+      {row.avatar}
+      {row.name}
+      {row.mark}
+    </>
+  );
+  if (!choose) return <span className={style}>{inside}</span>;
+  return (
+    <button
+      type="button"
+      data-bot-opener={row.id}
+      onClick={(event) => choose(row.id, event.currentTarget)}
+      aria-current={row.id === chosen || undefined}
+      className={`${style} hover:underline`}
+    >
+      {inside}
+    </button>
+  );
+}
+
 // Every bot at once, how each is and where it runs (ADR-0365). Rows are
 // picked together where the app has something to do with several.
 export function BotsTable({
@@ -51,7 +84,8 @@ export function BotsTable({
   groups: Group[];
   // The row whose profile is open.
   chosen?: string;
-  choose: (id: string, from: HTMLElement) => void;
+  // Opens a row's profile; absent where a row holds all there is.
+  choose?: (id: string, from: HTMLElement) => void;
   selection?: {
     picked: ReadonlySet<string>;
     pick: (next: ReadonlySet<string>) => void;
@@ -171,17 +205,7 @@ export function BotsTable({
                   </td>
                 )}
                 <td className="px-3">
-                  <button
-                    type="button"
-                    data-bot-opener={row.id}
-                    onClick={(event) => choose(row.id, event.currentTarget)}
-                    aria-current={row.id === chosen || undefined}
-                    className="mr-2 inline-flex items-center gap-2.5 rounded-md py-1 pr-2 align-middle font-medium hover:underline"
-                  >
-                    {row.avatar}
-                    {row.name}
-                    {row.mark}
-                  </button>
+                  <Name row={row} chosen={chosen} choose={choose} />
                   {row.note && (
                     <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 align-middle text-xs font-medium text-muted-foreground">
                       {row.note}

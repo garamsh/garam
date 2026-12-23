@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	domain "github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -96,6 +97,10 @@ func (r *Repository) Conversations(
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the conversations")
 	}
+	settings, err := r.chatSettings(ctx)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the conversations")
+	}
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+" FROM messages m WHERE m.seq IN (SELECT MAX(seq) FROM messages "+
 			"WHERE (kind = 'chat' OR result = 1) AND state = 'sent' AND (sender = ?1 OR recipient = ?1) "+
@@ -115,6 +120,9 @@ func (r *Repository) Conversations(
 			c.With = c.Last.Recipient
 		}
 		c.Unread = unread[c.With]
+		if participant == domain.OwnerID {
+			c.Name, c.Archived = settings[c.With].Name, settings[c.With].Archived
+		}
 		all = append(all, c)
 	}
 	return all, rows.Err()

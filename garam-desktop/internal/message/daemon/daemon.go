@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 
@@ -81,6 +82,45 @@ func (b *Bots) Take(ctx context.Context, bot, id string) error {
 		return nil
 	}
 	return translate(err)
+}
+
+// stopWaits is how often a task is asked to have ended after its bot was
+// stopped, a second apart.
+const stopWaits = 30
+
+// Forget implements message.Bots. A task that runs is cut off by
+// stopping its bot at once, which is then started again.
+func (b *Bots) Forget(ctx context.Context, bot, id string) (string, error) {
+	kept, err := b.client.ForgetMessage(ctx, bot, id)
+	if errors.Is(err, place.ErrMessageNotDone) {
+		kept, err = b.forgetStopped(ctx, bot, id)
+	}
+	// A bot the daemon does not hold has no workspace of its own left.
+	if errors.Is(err, place.ErrNotFound) {
+		return "", nil
+	}
+	return kept, translate(err)
+}
+
+func (b *Bots) forgetStopped(ctx context.Context, bot, id string) (kept string, err error) {
+	if _, err := b.client.Stop(ctx, bot, place.StopNow); err != nil {
+		return "", err
+	}
+	// Started again whatever came of the forget, and past a caller who
+	// gave up: a bot stopped to delete a chat does not stay stopped.
+	defer func() {
+		_, started := b.client.Start(context.WithoutCancel(ctx), bot)
+		err = errors.Join(err, started)
+	}()
+	for range stopWaits {
+		if err := b.client.Wait(ctx, time.Second); err != nil {
+			return "", err
+		}
+		if kept, err = b.client.ForgetMessage(ctx, bot, id); !errors.Is(err, place.ErrMessageNotDone) {
+			return kept, err
+		}
+	}
+	return "", err
 }
 
 // translate names a client's error as the hub's.

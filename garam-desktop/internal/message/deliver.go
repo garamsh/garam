@@ -14,6 +14,8 @@ import (
 // Deliver implements Service. One bot's failure does not hold up
 // another's task.
 func (s *service) Deliver(ctx context.Context) ([]Message, error) {
+	s.delivering.Lock()
+	defer s.delivering.Unlock()
 	heads, err := s.repository.Heads(ctx)
 	if err != nil {
 		return nil, err

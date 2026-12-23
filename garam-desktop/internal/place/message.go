@@ -35,6 +35,9 @@ var (
 	// given one under before.
 	ErrMessageHeld = errorx.New(errorx.KindAlreadyExists,
 		"the Bot was given a message under that identifier")
+	// ErrMessageNotDone is a message whose task runs.
+	ErrMessageNotDone = errorx.New(errorx.KindFailedPrecondition,
+		"the message's task has not ended")
 	// ErrInvalid is a request the daemon will never admit.
 	ErrInvalid = errorx.New(errorx.KindInvalidArgument,
 		"the daemon refuses the request")
@@ -127,6 +130,36 @@ func (c *Client) Message(ctx context.Context, bot, id string) (v1alpha1.Message,
 func (c *Client) TakeMessage(ctx context.Context, bot, id string) error {
 	_, err := c.message(ctx, http.MethodDelete, bot, id, nil, http.StatusNoContent)
 	return err
+}
+
+// forgetSince is the release that removes a message's records (MSG-13,
+// VER-3).
+const forgetSince = "0.31.0"
+
+// ForgetMessage removes what the daemon and the Bot's workspaces keep of
+// the message id and its task, and answers the engine that keeps a
+// record the daemon cannot remove, empty where nothing is left. A task
+// that runs is ErrMessageNotDone.
+func (c *Client) ForgetMessage(ctx context.Context, bot, id string) (string, error) {
+	if err := c.requires(ctx, forgetSince); err != nil {
+		return "", err
+	}
+	path := objectPath(v1alpha1.KindBot, bot) + "/messages/" + url.PathEscape(id) + "/records"
+	a, err := send(ctx, http.MethodDelete, path, nil)
+	if err != nil {
+		return "", err
+	}
+	switch a.status {
+	case http.StatusNoContent:
+		return "", nil
+	case http.StatusOK:
+		var forgotten v1alpha1.MessageForgotten
+		if err := json.Unmarshal(a.body, &forgotten); err != nil {
+			return "", fmt.Errorf("read what was forgotten: %w", err)
+		}
+		return forgotten.KeptBy, nil
+	}
+	return "", a.failure(http.MethodDelete, path)
 }
 
 func (c *Client) message(ctx context.Context, method, bot, id string, body []byte, expect int) (answer, error) {

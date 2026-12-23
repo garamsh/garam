@@ -1,0 +1,81 @@
+package message_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+)
+
+func (h *hub) chat(t *testing.T) message.Conversation {
+	t.Helper()
+	all, err := h.Conversations(t.Context(), participant.OwnerID)
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	return all[0]
+}
+
+func TestDeleteChat_RemovesTheWordsTheirFilesAndTheDaemonsMessages(t *testing.T) {
+	h := newHub(t)
+	first, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "one", Own: true,
+		Files: []message.Upload{{Name: "a.txt", Data: []byte("a")}},
+	})
+	require.NoError(t, err)
+	h.deliver(t)
+	second := h.send(t, "two")
+	name := "Plans"
+	require.NoError(t, h.SetChat(t.Context(), "mira", message.ChatChange{Name: &name}))
+
+	deleted, err := h.DeleteChat(t.Context(), "mira")
+
+	require.NoError(t, err)
+	assert.Empty(t, deleted.KeptBy)
+	assert.Empty(t, h.said(t))
+	assert.False(t, h.waiting(t, first.ID))
+	h.deliver(t)
+	assert.False(t, h.waiting(t, second.ID), "a task that was waiting is given to nobody")
+	_, err = h.kept.File(t.Context(), first.ID, 0)
+	assert.ErrorIs(t, err, message.ErrNoFile)
+	h.send(t, "anew")
+	assert.Empty(t, h.chat(t).Name)
+}
+
+func TestDeleteChat_AForgetThatFailsKeepsTheWordsAndGivesNoMoreTasks(t *testing.T) {
+	h := newHub(t)
+	h.send(t, "one")
+	h.send(t, "two")
+	h.deliver(t)
+	h.unforgetting = message.ErrUnreachable
+
+	_, err := h.DeleteChat(t.Context(), "mira")
+
+	require.ErrorIs(t, err, message.ErrUnreachable)
+	assert.Equal(t, [][3]string{{"owner", "one", "given"}, {"owner", "two", "failed"}}, h.said(t))
+
+	h.unforgetting, h.keptBy = nil, "opencode"
+	deleted, err := h.DeleteChat(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, "opencode", deleted.KeptBy)
+	assert.Empty(t, h.said(t))
+}
+
+func TestSetChat_NamesAndArchivesAChatWhichAMessageTakesOutOfTheArchive(t *testing.T) {
+	h := newHub(t)
+	h.send(t, "one")
+	name, archived := "  Plans ", true
+
+	require.NoError(t, h.SetChat(t.Context(), "mira", message.ChatChange{Name: &name, Archived: &archived}))
+
+	assert.Equal(t, "Plans", h.chat(t).Name)
+	assert.True(t, h.chat(t).Archived)
+	h.send(t, "two")
+	assert.False(t, h.chat(t).Archived)
+	assert.Equal(t, "Plans", h.chat(t).Name)
+	long := strings.Repeat("a", message.MaxChatName+1)
+	assert.ErrorIs(t, h.SetChat(t.Context(), "mira", message.ChatChange{Name: &long}), message.ErrChatName)
+}

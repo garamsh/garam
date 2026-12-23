@@ -48,6 +48,9 @@ func (silentBots) Read(context.Context, string, string) (message.Result, error) 
 	return message.Result{}, message.ErrGone
 }
 func (silentBots) Take(context.Context, string, string) error { return nil }
+func (silentBots) Forget(context.Context, string, string) (string, error) {
+	return "", nil
+}
 
 // TestBotTasks_CountToTheHoursLimitWhatTheClustersDo holds the hub's check of a registered bot's tasks,
 // over the PC's own limit of mail, to the examples the cluster connector's is held to (ADR-0383).

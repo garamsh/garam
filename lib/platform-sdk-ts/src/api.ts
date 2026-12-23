@@ -1447,6 +1447,7 @@ export interface paths {
          *     `pc` says which PC the bot is of (ADR-0398 decision 15). With it, the person's bot of this name and this PC is answered 200 as it is, and otherwise a record of this name that names no PC takes this one and is answered 200. A bot of the same name on another PC is another bot. A declaration without `pc`, which is a desktop's of before, is 409 `bot.other_pc` where the person holds a bot of this name that names a PC. A garam of before does not read `pc` and answers no `pc`.
          *     A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
          *     A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
+         *     It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
          */
         post: operations["declarePersonalBot"];
         delete?: never;
@@ -7567,9 +7568,19 @@ export interface components {
             name: string;
             pc?: components["schemas"]["PCID"];
             displayName?: components["schemas"]["BotDisplayName"];
+            look?: components["schemas"]["BotLook"];
         };
         /** @description What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it. */
         BotDisplayName: string;
+        /** @description How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. garam drops a member it does not know, and answers without it. Nothing is found, matched or decided by it. */
+        BotLook: {
+            color: components["schemas"]["BotLookPart"];
+            head?: components["schemas"]["BotLookPart"];
+            face?: components["schemas"]["BotLookPart"];
+            tool?: components["schemas"]["BotLookPart"];
+        };
+        /** @description The name of a colour or a part. Which there are, the screens' kit says. */
+        BotLookPart: string;
         /** @description An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone. */
         PCID: string;
         PersonalBot: {
@@ -7577,6 +7588,7 @@ export interface components {
             grn: string;
             name: string;
             displayName?: components["schemas"]["BotDisplayName"];
+            look?: components["schemas"]["BotLook"];
             pc?: components["schemas"]["PCID"];
             /** @description The `device_name` the session that last declared the bot with this `pc` signed in with (ADR-0400), told to the bot's owner alone. It is a label to show: which PC a bot is of is `pc`'s to say. Absent where the session gave no name or the record has no `pc`, and a screen then shows none. */
             pcName?: string;
@@ -9099,7 +9111,7 @@ export interface components {
             /** @description Who it may be shared with. */
             recipients: components["schemas"]["CoworkRecipient"][];
         };
-        /** @description One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, absent on any other. */
+        /** @description One thing said about a page. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, and `look` that bot's as it was when it was picked, both absent on any other. */
         CoworkComment: {
             id: string;
             /** @description The conversation it is in, by its first comment's ID, which is this one's own where it began one. garam answers it on every comment once it serves ADR-0379. */
@@ -9108,6 +9120,7 @@ export interface components {
             /** @description The author's nickname or the bot's name, empty where neither is kept. */
             name: string;
             bot: boolean;
+            look?: components["schemas"]["BotLook"];
             for?: components["schemas"]["CoworkTaskPerson"];
             /** @description Markdown, with a mention as `[@name](person:<GRN>)`; empty where it was deleted. */
             body: string;
@@ -9612,12 +9625,14 @@ export interface components {
         CoworkPageTasks: {
             tasks: components["schemas"]["CoworkTask"][];
         };
+        /** @description A person or a bot. `look` is that of a bot on an errand, as it was when the bot was picked; absent on any other, and where its record held none. */
         CoworkTaskPerson: {
             /** @description The person's or the registered bot's GRN. */
             id: string;
             /** @description Their nickname or the bot's name, empty where neither is kept. */
             name: string;
             bot: boolean;
+            look?: components["schemas"]["BotLook"];
         };
         /** @description One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot in `by` made it on, absent on any other. */
         CoworkTaskMove: {

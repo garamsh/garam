@@ -27,7 +27,7 @@ func TestReadStream_NamesASubagentAndTheEventsOfItsRun(t *testing.T) {
 	}, "\n")
 	var got []v1alpha1.Event
 
-	readStream(strings.NewReader(stream), slog.New(slog.DiscardHandler), func(e v1alpha1.Event) { got = append(got, e) })
+	readStream(strings.NewReader(stream), slog.New(slog.DiscardHandler), false, func(e v1alpha1.Event) { got = append(got, e) })
 
 	require.Len(t, got, 7)
 	assert.Equal(t, "Explore", got[0].Call.Agent)
@@ -51,7 +51,7 @@ const (
 // read reads the stream and returns the texts said, how it ended and what was logged.
 func read(r io.Reader) (said []string, end outcome, logged string) {
 	var log bytes.Buffer
-	end = readStream(r, slog.New(slog.NewTextHandler(&log, nil)), func(e v1alpha1.Event) { said = append(said, e.Text) })
+	end = readStream(r, slog.New(slog.NewTextHandler(&log, nil)), false, func(e v1alpha1.Event) { said = append(said, e.Text) })
 
 	return said, end, log.String()
 }
@@ -72,7 +72,7 @@ func TestReadStream_ReadsOnPastALineItCannotReadAndLogsItWithoutItsWords(t *test
 			said, end, logged := read(strings.NewReader(line + "\n" + answerLine + "\n" + resultLine + "\n"))
 
 			assert.Equal(t, []string{"the answer"}, said)
-			assert.Equal(t, outcome{Seen: true, Outcome: v1alpha1.OutcomeCompleted}, end)
+			assert.Equal(t, outcome{Seen: true, Outcome: v1alpha1.OutcomeCompleted, Answered: end.Answered}, end)
 			assert.Equal(t, 1, strings.Count(logged, "level=WARN"), logged)
 			assert.Contains(t, logged, "bytes=")
 			assert.Contains(t, logged, "error=")

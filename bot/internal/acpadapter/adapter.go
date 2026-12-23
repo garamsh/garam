@@ -175,7 +175,9 @@ type agent struct {
 	// takesSystemPrompt is whether the agent offers session/new's system prompt, and instructions the
 	// text the current session was given: the session's, or under a home the task's (HOME-2).
 	takesSystemPrompt bool
-	instructions      string
+	// loads and deletes are whether the agent continues and removes a session it kept.
+	loads, deletes bool
+	instructions   string
 	// env is the environment of the task the agent was started for, which it and what it starts hold
 	// in their own (ENV-1).
 	env map[string]string
@@ -204,6 +206,19 @@ func (s *session) prepare() (err error) {
 		}
 	}
 	s.home = home
+	if records := s.cfg.Profile.Records; records != "" && agentHome != home {
+		// The agent keeps its sessions beside the configuration that is the adapter's, in the session's
+		// own folder, so that part alone is the volume's and outlives the session.
+		if err := os.MkdirAll(filepath.Join(agentHome, records), 0o700); err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(home, records)), 0o700); err != nil {
+			return err
+		}
+		if err := os.Symlink(filepath.Join(agentHome, records), filepath.Join(home, records)); err != nil {
+			return err
+		}
+	}
 	for _, t := range s.spec.Tools {
 		var p *harnessproxy.Proxy
 		if t.Socket != "" {
@@ -381,6 +396,7 @@ func (s *session) open(ctx context.Context, a *agent, model string) error {
 		return errors.New("the agent takes no MCP server over HTTP, which the session's tools are")
 	}
 	a.takesSystemPrompt = len(init.AgentCapabilities.SessionCapabilities.SystemPrompt) > 0
+	a.loads, a.deletes = init.AgentCapabilities.LoadSession, len(init.AgentCapabilities.SessionCapabilities.Delete) > 0
 	if s.spec.Home != nil {
 		// A session is made for each task, in the task's worktree (Run).
 		return nil
@@ -409,7 +425,13 @@ func (s *session) newSession(ctx context.Context, a *agent, dir, instructions, m
 		return fmt.Errorf("session/new: %w", err)
 	}
 	a.id = created.SessionID
-	for _, option := range created.ConfigOptions {
+
+	return s.chooseFrom(ctx, a, created, model)
+}
+
+// chooseFrom reads the model option of a session made or loaded, and has it run on model.
+func (s *session) chooseFrom(ctx context.Context, a *agent, opened newSessionResult, model string) error {
+	for _, option := range opened.ConfigOptions {
 		if option.Category == "model" {
 			a.modelOption, a.defaultModel = option.ID, option.CurrentValue
 		}
@@ -508,12 +530,22 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 		// the memory (HOME-2). The definition's config files are the claude harness's own, so the
 		// agent's configuration folder is the session's own, which the gateway points it at, and the
 		// definition's config files are written there, replacing each root whole.
-		made, err := agenthome.Prepare(s.cfg.DefaultDir, s.configFolder(), s.spec.Home, task.ID)
+		var made agenthome.Task
+		var err error
+		if task.Conversation != "" {
+			made, err = agenthome.PrepareConversation(s.cfg.DefaultDir, s.configFolder(), s.spec.Home, task.ID, s.conversation(task.Conversation))
+		} else {
+			made, err = agenthome.Prepare(s.cfg.DefaultDir, s.configFolder(), s.spec.Home, task.ID)
+		}
 		if err != nil {
 			return v1alpha1.OutcomeFailed, "the home cannot be made ready: " + err.Error()
 		}
 		open, cancel := context.WithTimeout(ctx, s.cfg.StartTimeout)
-		err = s.newSession(open, a, made.Dir, made.Prompt, model)
+		if task.Conversation != "" {
+			err = s.openConversation(open, a, task, made, model, emit)
+		} else {
+			err = s.newSession(open, a, made.Dir, made.Prompt, model)
+		}
 		cancel()
 		if err != nil {
 			return v1alpha1.OutcomeFailed, err.Error()

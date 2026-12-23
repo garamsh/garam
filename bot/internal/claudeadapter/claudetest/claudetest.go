@@ -58,6 +58,50 @@ func (r *Recorder) Seen() []Seen {
 // Gateway answers Anthropic Messages API requests with scripted text.
 type Gateway struct {
 	Recorder
+
+	route struct {
+		sync.Mutex
+		signature string
+		stubborn  bool
+	}
+}
+
+// RefusedThinking is the Messages API's refusal of a thinking block whose signature it does not take.
+const RefusedThinking = "messages.1.content.0: Invalid `signature` in `thinking` block"
+
+// Sign has each later answer begin with a thinking block signed signature, and each later request that
+// carries one signed otherwise refused with RefusedThinking, as when a bot's route to its model
+// changes. A stubborn gateway refuses every request that continues a conversation so, with a thinking
+// block or without.
+func (g *Gateway) Sign(signature string, stubborn bool) {
+	g.route.Lock()
+	defer g.route.Unlock()
+	g.route.signature, g.route.stubborn = signature, stubborn
+}
+
+// thinking returns the signature answers carry, and whether a message the harness sent back is refused.
+func (g *Gateway) thinking() (string, func(role string, content json.RawMessage) bool) {
+	g.route.Lock()
+	defer g.route.Unlock()
+	signature, stubborn := g.route.signature, g.route.stubborn
+
+	return signature, func(role string, content json.RawMessage) bool {
+		if signature == "" || role != "assistant" {
+			return false
+		}
+		var blocks []struct {
+			Type      string `json:"type"`
+			Signature string `json:"signature"`
+		}
+		_ = json.Unmarshal(content, &blocks) // content that is one string holds no thinking
+		for _, b := range blocks {
+			if b.Type == "thinking" && b.Signature != signature {
+				return true
+			}
+		}
+
+		return stubborn
+	}
 }
 
 // ServeHTTP serves POST /v1/messages and refuses everything else.
@@ -77,6 +121,15 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Messages) == 0 {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
+	}
+	signature, refused := g.thinking()
+	for _, m := range req.Messages {
+		if refused(m.Role, m.Content) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]any{"type": "error", "error": map[string]any{"type": "invalid_request_error", "message": RefusedThinking}})
+			return
+		}
 	}
 	// Claude Code puts its own context after the prompt, so the input is every message since the
 	// harness last spoke.
@@ -100,6 +153,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if blocks[0]["type"] == "tool_use" {
 		stop = "tool_use"
 	}
+	if signature != "" {
+		blocks = append([]map[string]any{{"type": "thinking", "thinking": "a thought", "signature": signature}}, blocks...)
+	}
 	message := map[string]any{"id": "msg_stub", "type": "message", "role": "assistant", "model": "stub", "content": blocks, "stop_reason": stop, "usage": map[string]any{"input_tokens": 1, "output_tokens": 1}}
 	if !req.Stream {
 		w.Header().Set("Content-Type", "application/json")
@@ -112,10 +168,14 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for i, b := range blocks {
 		empty := map[string]any{"type": b["type"]}
 		var delta map[string]any
-		if b["type"] == "text" {
+		switch b["type"] {
+		case "text":
 			empty["text"] = ""
 			delta = map[string]any{"type": "text_delta", "text": b["text"]}
-		} else {
+		case "thinking":
+			empty["thinking"], empty["signature"] = "", b["signature"]
+			delta = map[string]any{"type": "thinking_delta", "thinking": b["thinking"]}
+		default:
 			empty["id"], empty["name"], empty["input"] = b["id"], b["name"], map[string]any{}
 			raw, _ := json.Marshal(b["input"])
 			delta = map[string]any{"type": "input_json_delta", "partial_json": string(raw)}

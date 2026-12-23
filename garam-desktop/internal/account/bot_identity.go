@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
@@ -56,6 +57,9 @@ type PersonalBot struct {
 	// PC is the ID of the PC the record names, empty for a record of
 	// before, which the first PC that declares the name takes.
 	PC string
+	// DisplayName is what people read as the bot's name, empty for a
+	// record that has none and at a garam that keeps none.
+	DisplayName string
 }
 
 // PersonalBots answers this PC's personal bots at garam, oldest first
@@ -124,6 +128,9 @@ func personalBot(b platformsdk.PersonalBot) PersonalBot {
 	if b.Pc != nil {
 		bot.PC = *b.Pc
 	}
+	if b.DisplayName != nil {
+		bot.DisplayName = *b.DisplayName
+	}
 	return bot
 }
 
@@ -139,11 +146,37 @@ func personalSlug(grn string) (string, error) {
 
 const personalPrefix = "grn:root/iam/bot/"
 
+// displayNameMax is the most characters garam takes for a display name
+// (ADR-0401).
+const displayNameMax = 100
+
+// DisplayName is typed as garam takes it for what people read as a
+// bot's name: on one line, without what reorders the text around it, at
+// most displayNameMax characters and without white space around them.
+// It is empty where nothing is left. A garam refuses the whole
+// declaration of a name it does not take, so the name is made to fit
+// here.
+func DisplayName(typed string) string {
+	kept := strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r) && unicode.IsControl(r):
+			return ' '
+		case unicode.IsControl(r), unicode.Is(unicode.Bidi_Control, r):
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(typed, ""))
+	runes := []rune(strings.TrimSpace(kept))
+	return strings.TrimSpace(string(runes[:min(len(runes), displayNameMax)]))
+}
+
 // DeclarePersonalBot has garam hold a personal bot of the name for the
-// person on this PC and answers its GRN. Where this PC has declared it
+// person on this PC and answers its GRN. people read typed, the name the
+// person gave the bot, where it is not empty; a declaration without it
+// removes the one the record had. Where this PC has declared it
 // before, or a record of the name names no PC, garam answers that one.
 // A garam that reads no PC is asked for no second record of a name.
-func (p RegisteredBots) DeclarePersonalBot(ctx context.Context, name string) (string, error) {
+func (p RegisteredBots) DeclarePersonalBot(ctx context.Context, name, typed string) (string, error) {
 	if p.ReadsNoPC() {
 		held, found, err := p.heldAs(ctx, name)
 		if err != nil || found {
@@ -154,7 +187,11 @@ func (p RegisteredBots) DeclarePersonalBot(ctx context.Context, name string) (st
 	if err != nil {
 		return "", err
 	}
-	declared, err := api.DeclarePersonalBotWithResponse(ctx, platformsdk.PersonalBotDeclaration{Name: name, Pc: &p.PC})
+	declaration := platformsdk.PersonalBotDeclaration{Name: name, Pc: &p.PC}
+	if shown := DisplayName(typed); shown != "" {
+		declaration.DisplayName = &shown
+	}
+	declared, err := api.DeclarePersonalBotWithResponse(ctx, declaration)
 	if err != nil {
 		return "", errorx.Wrap(err, "declare the personal bot", errorx.KindUnavailable)
 	}

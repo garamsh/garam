@@ -56,19 +56,14 @@ test("words the worker model in Korean where the account speaks it", async () =>
 
   fireEvent.click(screen.getByRole("button", { name: "추가 설정" }));
 
-  expect(await screen.findByRole("combobox", { name: "모델" })).toBeDefined();
-  expect(
-    screen.getByRole("option", { name: "Claude Code 기본값" }),
-  ).toBeDefined();
+  const model = await screen.findByRole("combobox", { name: "모델" });
+  expect(model.textContent).toContain("Claude Code 기본값");
   expect(screen.getByLabelText("접속할 수 있는 다른 사이트")).toBeDefined();
   expect(
     screen.getByLabelText("작업 사이에도 파일과 기억을 유지합니다"),
   ).toBeDefined();
   const worker = screen.getByRole("combobox", { name: "작업에 쓸 모델" });
-  expect(worker).toBeDefined();
-  expect(
-    screen.getByRole("option", { name: "봇의 모델과 같게 합니다" }),
-  ).toBeDefined();
+  expect(worker.textContent).toContain("봇의 모델과 같게 합니다");
 });
 
 // A card on a PC whose only engine is Codex, in the language given.

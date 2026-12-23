@@ -43,11 +43,26 @@ type ConfigFolder struct {
 	InPrompt []string
 }
 
+// PrepareConversation is Prepare for the next task of conversation: the task works in the
+// conversation's worktree, where the tasks before it worked, in place of one of its own.
+func PrepareConversation(root string, config ConfigFolder, home *v1alpha1.Home, taskID string, conversation Conversation) (Task, error) {
+	return prepare(root, config, home, taskID, func() (string, error) {
+		return worktree(root, conversationsFolder, conversation.key, conversation.branch())
+	})
+}
+
 // Prepare writes the definition into root and the config folder, makes root/repo and the task's
 // worktree under root/tasks, and builds the prompt. It replaces a link at any path it writes rather
 // than following it, so a link the Bot planted cannot send a write elsewhere. A config file outside
 // the harness's roots, or any where the adapter has no folder, fails before anything is written.
 func Prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID string) (Task, error) {
+	return prepare(root, config, home, taskID, func() (string, error) {
+		return worktree(root, "tasks", taskID, "task/"+taskID)
+	})
+}
+
+// prepare is Prepare with the worktree tree makes.
+func prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID string, tree func() (string, error)) (Task, error) {
 	if home == nil {
 		return Task{}, errors.New("the session carries no home")
 	}
@@ -79,7 +94,7 @@ func Prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID strin
 			return Task{}, err
 		}
 	}
-	dir, err := worktree(root, taskID)
+	dir, err := tree()
 	if err != nil {
 		return Task{}, err
 	}
@@ -166,9 +181,9 @@ func writeConfig(configDir string, roots []string, files []v1alpha1.HomeFile) er
 	return nil
 }
 
-// worktree makes root/repo the first time and root/tasks/<id> on branch task/<id> from main. A task
-// given again keeps the worktree it has.
-func worktree(root, id string) (string, error) {
+// worktree makes root/repo the first time and root/<folder>/<id> on branch from main. One made before
+// is kept as it is.
+func worktree(root, folder, id, branch string) (string, error) {
 	repo := filepath.Join(root, "repo")
 	if _, err := os.Lstat(filepath.Join(repo, ".git")); err != nil {
 		if err := os.MkdirAll(repo, 0o755); err != nil {
@@ -181,11 +196,11 @@ func worktree(root, id string) (string, error) {
 			return "", err
 		}
 	}
-	tasks := filepath.Join(root, "tasks")
-	if err := replaceDir(tasks); err != nil {
+	trees := filepath.Join(root, folder)
+	if err := replaceDir(trees); err != nil {
 		return "", err
 	}
-	dir := filepath.Join(tasks, id)
+	dir := filepath.Join(trees, id)
 	if info, err := os.Lstat(dir); err == nil {
 		if !info.IsDir() {
 			return "", fmt.Errorf("%s is not a directory", dir)
@@ -195,7 +210,6 @@ func worktree(root, id string) (string, error) {
 	}
 	// A pruned worktree leaves its branch, which the next add takes up instead of making.
 	_ = git(repo, "worktree", "prune")
-	branch := "task/" + id
 	if git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch) == nil {
 		return dir, git(repo, "worktree", "add", dir, branch)
 	}

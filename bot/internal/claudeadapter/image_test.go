@@ -111,6 +111,58 @@ func TestImage_PassesTheConformanceSuite(t *testing.T) {
 	})
 }
 
+// TestImage_AConversationWhoseThinkingIsRefused holds the Claude Code of the image to what
+// runConversation counts on: it mends a conversation whose thinking blocks the model API refuses by
+// itself, so the conversation goes on, and says the API's words where it could not.
+func TestImage_AConversationWhoseThinkingIsRefused(t *testing.T) {
+	image := os.Getenv("CLAUDE_ADAPTER_IMAGE")
+	if image == "" {
+		t.Skip("CLAUDE_ADAPTER_IMAGE names the image to run; `make test-claude-code` builds and names it")
+	}
+	gateway := &claudetest.Gateway{}
+	gatewayURL := serveOnLoopback(t, gateway)
+	c := startContainer(t, image)
+	c.write(t, adapterTokenPath, "adapter-token")
+	c.write(t, modelKeyPath, "model-key-1")
+	c.waitReady(t, "adapter-token")
+	r := &rig{t: t, url: c.url, token: "adapter-token", spec: v1alpha1.SessionSpec{
+		Bot:   v1alpha1.Bot{Name: "bot"},
+		Model: v1alpha1.Model{BaseURL: gatewayURL, KeyFile: modelKeyPath},
+		Home:  &v1alpha1.Home{Soul: "I am Mira."},
+	}}
+	r.start("s")
+	requests := func(run func()) int {
+		before := len(gateway.Seen())
+		run()
+		n := 0
+		for _, s := range gateway.Seen()[before:] {
+			if s.Path == "/v1/messages" {
+				n++
+			}
+		}
+		return n
+	}
+	gateway.Sign("the old route's", false)
+	require.True(t, started(r.turn(oneChat, "one", "Reply with the word ready.")))
+
+	gateway.Sign("the new route's", false)
+	var mended, after []v1alpha1.Event
+	asked := requests(func() { mended = r.turn(oneChat, "two", "Reply with the word ready.") })
+	askedAfter := requests(func() { after = r.turn(oneChat, "three", "Reply with the word ready.") })
+
+	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, mended).Outcome)
+	assert.False(t, started(mended), "the conversation goes on")
+	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, after).Outcome)
+	assert.False(t, started(after))
+	assert.Greater(t, asked, askedAfter, "the old route's thinking was refused once, and is not sent again")
+
+	gateway.Sign("the new route's", true)
+	refused := r.turn(oneChat, "four", "Reply with the word ready.")
+
+	assert.Equal(t, v1alpha1.OutcomeCompleted, done(t, refused).Outcome)
+	assert.True(t, started(refused), "it could not be mended, so it begins anew")
+}
+
 // serveOnLoopback serves h where the container, which shares the host's network, reaches it, and
 // returns its base URL. A host's firewall may drop what a container sends to the host from the
 // bridge, so the container does not use the bridge.

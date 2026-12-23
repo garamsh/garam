@@ -36,6 +36,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// jsdom lays nothing out; the model list asks for both.
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+Element.prototype.scrollIntoView = () => {};
+
 const owner: Participant = {
   id: "owner",
   kind: Kind.KindPerson,
@@ -606,16 +614,15 @@ test("makes the assistant on the model chosen, and on none by default", async ()
   fill("What is it for?", "Plans my week");
 
   fireEvent.click(screen.getByRole("button", { name: "More settings" }));
-  const model = screen.getByRole<HTMLSelectElement>("combobox", {
-    name: "Model",
-  });
-  expect(model.value).toBe("");
+  const model = screen.getByRole("combobox", { name: "Model" });
+  expect(model.textContent).toBe("Claude Code’s own");
+  fireEvent.click(model);
   expect(
-    within(model)
+    within(screen.getByRole("listbox"))
       .getAllByRole("option")
       .map((option) => option.textContent),
-  ).toEqual(["Claude Code’s own", "Opus 5.5", "Sonnet 5.5"]);
-  fireEvent.change(model, { target: { value: "claude-sonnet-5-5" } });
+  ).toEqual(["Claude Code’s own", "Claude Opus 5.5", "Claude Sonnet 5.5"]);
+  fireEvent.click(screen.getByRole("option", { name: "Claude Sonnet 5.5" }));
   click("Create bot");
 
   await screen.findByLabelText("Message to Loa");
@@ -648,19 +655,17 @@ test("sends the model its tasks run on apart from the bot's own", async () => {
   fill("What is it for?", "Plans my week");
 
   fireEvent.click(screen.getByRole("button", { name: "More settings" }));
-  const worker = screen.getByRole<HTMLSelectElement>("combobox", {
-    name: "Model for its tasks",
-  });
-  expect(worker.value).toBe("");
+  const worker = screen.getByRole("combobox", { name: "Model for its tasks" });
+  expect(worker.textContent).toBe("Same as its model");
+  fireEvent.click(screen.getByRole("combobox", { name: "Model" }));
+  fireEvent.click(screen.getByRole("option", { name: "Claude Opus 5.5" }));
+  fireEvent.click(worker);
   expect(
-    within(worker)
+    within(screen.getByRole("listbox"))
       .getAllByRole("option")
       .map((option) => option.textContent),
-  ).toEqual(["Same as its model", "Opus 5.5", "Sonnet 5.5"]);
-  fireEvent.change(screen.getByRole("combobox", { name: "Model" }), {
-    target: { value: "claude-opus-5-5" },
-  });
-  fireEvent.change(worker, { target: { value: "claude-sonnet-5-5" } });
+  ).toEqual(["Same as its model", "Claude Opus 5.5", "Claude Sonnet 5.5"]);
+  fireEvent.click(screen.getByRole("option", { name: "Claude Sonnet 5.5" }));
   click("Create bot");
 
   await screen.findByLabelText("Message to Loa");

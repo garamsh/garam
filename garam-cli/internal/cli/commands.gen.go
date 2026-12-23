@@ -729,7 +729,7 @@ var apiOperations = []apiOperation{
 		ID: "listPersonalBots", Method: "GET", Path: "/v1/me/bots",
 		Words: []string{"me", "bots"}, Verb: "list", Short: "List the signed-in person's personal bots.",
 		Args: []string(nil), FromOrg: false,
-		Columns: []string{"grn", "name", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
+		Columns: []string{"grn", "name", "displayName", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListPersonalBotsRequest(server)
@@ -740,11 +740,12 @@ var apiOperations = []apiOperation{
 		Words: []string{"me", "bots"}, Verb: "declare", Short: "Declare a personal bot of the signed-in person.",
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
-			{Name: "name", In: "body", Kind: "string", Required: true, Help: "What the person calls the bot."},
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: "What names the bot among the person's bots, and what a screen shows for it where the record has no `displayName`."},
 			{Name: "pc", In: "body", Kind: "string", Required: false, Help: "An ID a PC drew once at random and keeps (ADR-0398 decision 15)."},
+			{Name: "displayName", In: "body", Kind: "string", Required: false, Help: "What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"grn", "name", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
+		Columns:  []string{"grn", "name", "displayName", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewDeclarePersonalBotRequestWithBody(server, contentType, body)
 		},
@@ -764,7 +765,7 @@ var apiOperations = []apiOperation{
 		ID: "switchOffPersonalBot", Method: "PUT", Path: "/v1/me/bots/{bot}/switch-off",
 		Words: []string{"me", "bots"}, Verb: "switch-off", Short: "Switch one of the signed-in person's personal bots off.",
 		Args: []string{"bot"}, FromOrg: false,
-		Columns: []string{"grn", "name", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
+		Columns: []string{"grn", "name", "displayName", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSwitchOffPersonalBotRequest(server, path[0])
 		},
@@ -773,7 +774,7 @@ var apiOperations = []apiOperation{
 		ID: "switchOnPersonalBot", Method: "DELETE", Path: "/v1/me/bots/{bot}/switch-off",
 		Words: []string{"me", "bots"}, Verb: "switch-on", Short: "Switch one of the signed-in person's personal bots on again.",
 		Args: []string{"bot"}, FromOrg: false,
-		Columns: []string{"grn", "name", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
+		Columns: []string{"grn", "name", "displayName", "pc", "pcName", "createdAt", "switchedOffAt", "status"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSwitchOnPersonalBotRequest(server, path[0])
 		},

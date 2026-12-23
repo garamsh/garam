@@ -143,7 +143,10 @@ func TestService_WorksInTheCoworkAsTheDesktopDoes(t *testing.T) {
 		handler, scopes := scoped(garam)
 		d := &delegation{}
 		s := serve(t, handler, both(), d, &clock{now: time.Now()})
-		return hubtooltest.Subject{Scopes: scopes, Call: func(tool, arguments string) (string, error) {
+		refuse := func() {
+			d.err = &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_scope"}
+		}
+		return hubtooltest.Subject{Scopes: scopes, RefuseScopes: refuse, Call: func(tool, arguments string) (string, error) {
 			text, failed := said(t, s, keeper, tool, arguments)
 			assert.Len(t, d.exchanges(), len(distinct(scopes())), "a tool call asks for one token of each scope")
 			if failed {

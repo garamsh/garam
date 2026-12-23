@@ -215,11 +215,14 @@ How garam-server stores, wakes and judges these is garam-server's
   connected cluster's connector applied, declared or not
   ([ADR-0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)).
   The same entry serves it `send_mail`, `send_chat`, `list_inbox` and
-  `read_mail`, the twelve tools of the Cowork and its memory, and those
+  `read_mail`, `list_contacts` and `find_contacts`, which garam answers
+  ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md)),
+  the twelve tools of the Cowork and its memory, and those
   for comments and notices, with the names, schemas and words a
   registered bot of a PC has, all from `bot/api/hubtool`
   ([ADR-0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)).
-  Mail to a bot goes by the registered bots' mail and starts nothing.
+  Mail to a bot goes by the registered bots' mail, or its seat's, and
+  starts nothing.
   A declared tool of that name with its own server is not reached there,
   and no Pod is replaced for it: a running bot takes it up when its
   Pod is next made. Its connector serves them with a delegated token

@@ -8,7 +8,7 @@ alike. The doc comments in the package are authoritative for each rule.
 
 - **To be imported by** garam-server's `platform/`, by version, for an
   organization's contacts, and by `garam-desktop/` for a person's own
-  bots. Neither imports it yet.
+  bots.
 - **It decides nothing of permission.** It ranks what it is given, and
   its caller shows only what the asker may see. An entry is found by a
   team of its only where `Query.Teams` names that team, so its caller

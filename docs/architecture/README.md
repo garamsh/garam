@@ -2960,7 +2960,8 @@ ADRs:
   nearest team's above, or the administrators, which the writer is told;
   an introduction and a name are material, and a name alone is no close
   match; what a policy forbids is not shown or counted; bounds on what a
-  bot sends; supersedes 0258 in part; accepted, not built
+  bot sends; supersedes 0258 in part; accepted, built for contacts and
+  not for a team's mail, what a bot keeps and the bounds
 - [0397](./adr/0397-the-desktop-keeps-this-pcs-groups-in-settings-and-its-manage-invites-and-confirms-in-dialogs.md)
   — Settings holds this PC's groups and Manage holds none; members are
   a table with one menu for each row; an invitation and a removal or
@@ -3007,7 +3008,12 @@ ADRs:
 - [0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)
   — a page's sealed sheet holds `ownProperties`, definitions of the page
   alone which its children do not take, kept where the page goes and
-  through a version put back and a copy; adds to 0363; accepted
+  through a version put back and a copy; adds to 0363; accepted,
+  superseded in part by 0410
+- [0410](./adr/0410-a-cowork-sheets-views-do-not-change-what-its-page-is-and-a-to-do-or-a-schedule-is-never-marked-a-drawer.md)
+  — a sheet's views do not change what its page is, a drawer turned
+  back is a page again, and a to-do, a schedule or a page in the trash
+  is not turned; supersedes in part 0409; accepted
 - [0412](./adr/0412-a-screen-says-the-model-a-bot-runs-on-alone-and-not-that-its-pc-reported-it.md)
   — a screen says a bot's AI as its model alone, with no company and
   nothing of who reported it; the API and the record are unchanged;

@@ -2960,7 +2960,8 @@ ADRs:
   nearest team's above, or the administrators, which the writer is told;
   an introduction and a name are material, and a name alone is no close
   match; what a policy forbids is not shown or counted; bounds on what a
-  bot sends; supersedes 0258 in part; accepted, not built
+  bot sends; supersedes 0258 in part; accepted, built for contacts and
+  not for a team's mail, what a bot keeps and the bounds
 - [0397](./adr/0397-the-desktop-keeps-this-pcs-groups-in-settings-and-its-manage-invites-and-confirms-in-dialogs.md)
   — Settings holds this PC's groups and Manage holds none; members are
   a table with one menu for each row; an invitation and a removal or

@@ -528,7 +528,7 @@ test("changes a model key's models and limits and keeps its value", async () => 
   const card = await screen.findByRole("article", { name: "Claude key" });
   expect(
     within(card).getByRole("list", { name: "Allowed models" }).textContent,
-  ).toBe("claude-sonnet-5-5");
+  ).toBe("Claude Sonnet 5.5");
   expect(within(card).getByText("30 requests per minute")).toBeTruthy();
   expect(
     within(card).getByText(/in normal mode they are not applied/),
@@ -538,7 +538,10 @@ test("changes a model key's models and limits and keeps its value", async () => 
   const form = within(card).getByRole("form", {
     name: "Change models and limits",
   });
-  type(form, "Allowed models (one per line, at least one)", "claude-opus-5-5");
+  const tick = (name: string) =>
+    fireEvent.click(within(form).getByRole("checkbox", { name }));
+  tick("Claude Opus 5.5");
+  tick("Claude Sonnet 5.5");
   type(form, "Tokens per day (none for no limit)", "5000");
   press(form, "Save");
 

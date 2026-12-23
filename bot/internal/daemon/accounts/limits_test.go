@@ -18,18 +18,22 @@ func TestClassify_ReadsEachEnginesUsageLimitAndItsReset(t *testing.T) {
 		harness, text string
 		resumes       time.Time
 	}{
-		"claude epoch":      {"claude-code", "Claude AI usage limit reached|1797080400", time.Unix(1797080400, 0)},
-		"claude clock":      {"claude-code", "You've hit your limit · resets 3pm", time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)},
-		"claude clock past": {"claude-code", "Weekly limit reached ∙ resets 9am", time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)},
-		"claude session":    {"claude-code", "You've hit your session limit · resets 3pm", time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)},
-		"claude zone":       {"claude-code", "You've hit your 5-hour limit · resets 9:10pm (Asia/Seoul)", time.Date(2026, 12, 12, 12, 10, 0, 0, time.UTC)},
-		"claude zone past":  {"claude-code", "You've hit your weekly limit · resets 8pm (Asia/Seoul)", time.Date(2026, 12, 13, 11, 0, 0, 0, time.UTC)},
-		"claude model":      {"claude-code", "Opus limit reached ∙ resets 3pm", time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)},
-		"claude none":       {"claude-code", "You've hit your usage limit", time.Time{}},
-		"codex duration":    {"codex", "You've hit your usage limit. Upgrade to Pro or try again in 4 days 5 hours 3 minutes.", noon.Add(4*24*time.Hour + 5*time.Hour + 3*time.Minute)},
-		"codex date":        {"codex", "You've hit your usage limit. Try again at Dec 14th, 2026 3:45 PM.", time.Date(2026, 12, 14, 15, 45, 0, 0, time.UTC)},
-		"codex code":        {"codex", `{"error":{"type":"usage_limit_reached","resets_in_seconds":100}}`, time.Time{}},
-		"opencode":          {"opencode", "Error: usage limit reached, try again in 2 hours", noon.Add(2 * time.Hour)},
+		"claude epoch":       {"claude-code", "Claude AI usage limit reached|1797080400", time.Unix(1797080400, 0)},
+		"claude clock":       {"claude-code", "You've hit your limit · resets 3pm", time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)},
+		"claude clock past":  {"claude-code", "Weekly limit reached ∙ resets 9am", time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)},
+		"claude session":     {"claude-code", "You've hit your session limit · resets 3pm", time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)},
+		"claude zone":        {"claude-code", "You've hit your 5-hour limit · resets 9:10pm (Asia/Seoul)", time.Date(2026, 12, 12, 12, 10, 0, 0, time.UTC)},
+		"claude zone past":   {"claude-code", "You've hit your weekly limit · resets 8pm (Asia/Seoul)", time.Date(2026, 12, 13, 11, 0, 0, 0, time.UTC)},
+		"claude model":       {"claude-code", "Opus limit reached ∙ resets 3pm", time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)},
+		"claude day":         {"claude-code", "You've hit your weekly limit · resets Dec 16, 9am", time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)},
+		"claude day zone":    {"claude-code", "You've hit your weekly limit · resets Dec 16 at 8:30pm (Asia/Seoul)", time.Date(2026, 12, 16, 11, 30, 0, 0, time.UTC)},
+		"claude day past":    {"claude-code", "You've hit your weekly limit · resets Dec 12, 9am", time.Time{}},
+		"claude day of none": {"claude-code", "You've hit your weekly limit · resets Foo 40, 9am", time.Time{}},
+		"claude none":        {"claude-code", "You've hit your usage limit", time.Time{}},
+		"codex duration":     {"codex", "You've hit your usage limit. Upgrade to Pro or try again in 4 days 5 hours 3 minutes.", noon.Add(4*24*time.Hour + 5*time.Hour + 3*time.Minute)},
+		"codex date":         {"codex", "You've hit your usage limit. Try again at Dec 14th, 2026 3:45 PM.", time.Date(2026, 12, 14, 15, 45, 0, 0, time.UTC)},
+		"codex code":         {"codex", `{"error":{"type":"usage_limit_reached","resets_in_seconds":100}}`, time.Time{}},
+		"opencode":           {"opencode", "Error: usage limit reached, try again in 2 hours", noon.Add(2 * time.Hour)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			v := accounts.Classify(c.harness, "stderr noise\n"+c.text+"\n", noon)
@@ -37,6 +41,12 @@ func TestClassify_ReadsEachEnginesUsageLimitAndItsReset(t *testing.T) {
 			assert.True(t, c.resumes.Equal(v.ResumesAt), "resumes at %v, want %v", v.ResumesAt, c.resumes)
 		})
 	}
+}
+
+func TestClassify_ReadsADayOfTheNextYear(t *testing.T) {
+	v := accounts.Classify("claude-code", "You've hit your weekly limit · resets Jan 2, 9am", time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC))
+
+	assert.Equal(t, time.Date(2027, 1, 2, 9, 0, 0, 0, time.UTC), v.ResumesAt)
 }
 
 func TestClassify_ReadsALoginItsProviderRefused(t *testing.T) {

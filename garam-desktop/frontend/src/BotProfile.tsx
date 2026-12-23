@@ -27,6 +27,7 @@ import { PlacedStatus } from "./PlacedStatus";
 import { type Bot, type Core, StopMode } from "./place";
 import { RestartDialog } from "./RestartDialog";
 import { StarButton } from "./StarButton";
+import { dayClock } from "./dayClock";
 import { clock, stateOf } from "./state";
 import type { Undoable } from "./Toast";
 
@@ -276,7 +277,12 @@ export function BotProfile({
     }, fail);
   };
   const closeDialog = () => setAsking(undefined);
-  const state = stateOf(bot, t, (at) => clock(at, format.time));
+  const state = stateOf(
+    bot,
+    t,
+    (at) => clock(at, format.time),
+    (at) => dayClock(at, format),
+  );
   return (
     <Panel name={name} close={close}>
       <Top

@@ -234,10 +234,10 @@ func TestAvailable_AllAccountsRestingSaysWhenTheFirstResumesAndAcquireWaits(t *t
 
 	reason, message := conditionOf(t, s, "mira")
 	assert.Equal(t, reasonAuthExhausted, reason)
-	assert.Equal(t, "auth exhausted, resumes 14:00", message)
+	assert.Equal(t, "auth exhausted, resumes 2026-12-12T14:00:00Z", message)
 	got, err := s.EngineAccount("mira")
 	assert.ErrorIs(t, err, ErrAuthExhausted)
-	assert.Equal(t, "auth exhausted, resumes 14:00", got.Message)
+	assert.Equal(t, "auth exhausted, resumes 2026-12-12T14:00:00Z", got.Message)
 
 	*now = now.Add(2 * time.Hour)
 	s.mu.Lock()

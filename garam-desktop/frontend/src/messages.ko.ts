@@ -104,6 +104,9 @@ export const ko: Record<Word, string> = {
   "transcript.keyNotUsable": "지금 이 봇이 쓸 수 없는 키라서 기다리고 있어요",
   "transcript.noKey": "이 봇에게 준 키가 없어 기다리고 있어요",
   "transcript.engineUnanswered": "AI가 답하지 않아 다시 확인하고 있어요",
+  "transcript.usageLimit": "사용 한도를 다 써서 기다리고 있어요",
+  "transcript.usageLimitUntil":
+    "사용 한도를 다 써서 기다리고 있어요. {time}에 이어서 할게요",
   "claude.invalid": "코드가 한 줄이 아닙니다. 확인한 뒤 다시 시도하세요.",
   "newBot.accountLogin":
     "이 봇은 이 PC의 {engine} 계정으로 일합니다. 아직 로그인하지 않았다면 설정의 AI 계정에서 로그인하세요.",

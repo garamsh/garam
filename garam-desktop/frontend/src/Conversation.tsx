@@ -75,6 +75,7 @@ export function Conversation({
   notice,
   files: attaches = true,
   cluster = false,
+  limitEnds,
   tasks,
 }: {
   core: HubCore;
@@ -105,6 +106,8 @@ export function Conversation({
   files?: boolean;
   // The other is a bot on a cluster, whose tasks the hub does not hold.
   cluster?: boolean;
+  // When the usage limit the other waits for ends, where it does.
+  limitEnds?: string;
   // How tasks are made from and drawn in the chat, where the app keeps
   // them.
   tasks?: ChatTasksProps;
@@ -257,6 +260,7 @@ export function Conversation({
       tasks={of}
       marks={marks}
       signInWaiting={signInWaiting}
+      limitEnds={limitEnds}
       again={sendAgain}
       resent={resent.ids}
       above={(entry) => {

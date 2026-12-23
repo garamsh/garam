@@ -127,7 +127,7 @@ func (s *service) LeaveEngineAccount(name string) {
 type EngineAccount struct {
 	// ID is the account, empty where the Bot's engine is not kept as accounts.
 	ID string
-	// Message says why none is usable ("auth exhausted, resumes 15:04"), with ErrAuthExhausted.
+	// Message says why none is usable ("auth exhausted, resumes 2026-12-23T11:00:00Z"), with ErrAuthExhausted.
 	Message string
 }
 
@@ -167,7 +167,7 @@ func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
 		return "", false
 	}
 	if choice.ResumesAt != nil {
-		return "auth exhausted, resumes " + choice.ResumesAt.In(s.opts.Now().Location()).Format("15:04"), true
+		return "auth exhausted, resumes " + choice.ResumesAt.UTC().Format(time.RFC3339), true
 	}
 	list, err := s.opts.Accounts.List(bot.Spec.Agent.Harness)
 	if err != nil || !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.State == accounts.StateExpired }) {
@@ -324,9 +324,6 @@ func (s *service) markFailureLocked(f accountFailure) bool {
 	switch f.verdict.Cause {
 	case accounts.CauseUsageLimit:
 		until := f.verdict.ResumesAt
-		if until.IsZero() {
-			until = s.opts.Now().Add(accounts.DefaultRest)
-		}
 		rest := func() error { return s.opts.Accounts.Rest(f.harness, f.account, until) }
 		if of := f.verdict.Model; of != "" {
 			rest = func() error { return s.opts.Accounts.RestModel(f.harness, f.account, of, f.model, until) }
@@ -335,7 +332,7 @@ func (s *service) markFailureLocked(f accountFailure) bool {
 			s.log.Warn("an account that reached its limit was not rested", "harness", f.harness, "account", f.account, "error", err)
 			return false
 		}
-		s.log.Info("an engine account reached its usage limit", "bot", f.bot, "harness", f.harness, "account", f.account, "models", f.verdict.Model, "resumes", until.UTC().Format(time.RFC3339))
+		s.log.Info("an engine account reached its usage limit", "bot", f.bot, "harness", f.harness, "account", f.account, "models", f.verdict.Model, "resetNamed", !until.IsZero())
 	case accounts.CauseUnauthorized:
 		if err := s.opts.Accounts.Expire(f.harness, f.account); err != nil {
 			s.log.Warn("an account its provider refused was not marked", "harness", f.harness, "account", f.account, "error", err)

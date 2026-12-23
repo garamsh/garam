@@ -63,6 +63,8 @@ export function stateOf(
   { stopped, stopping, fault, activity: { current }, available }: Bot,
   t: Say,
   time: (at: string) => string,
+  // A time that may be of another day.
+  day: (at: string) => string = time,
 ): BotState {
   const since = (at: string) => t("state.since", { time: time(at) });
   if (stopped) {
@@ -118,8 +120,13 @@ export function stateOf(
   if (reason === "Stopped") {
     return { kind: "notRunning", sentence: since(available.since) };
   }
-  // The daemon words an exhausted account itself ("auth exhausted,
-  // resumes 15:04").
+  const back = limitEnds(available);
+  if (back) {
+    return {
+      kind: "notReady",
+      sentence: t("state.usageLimit", { time: day(back) }),
+    };
+  }
   if (reason === "AuthExhausted" && available.message) {
     // Only Claude Code is looked for before a Bot runs on it.
     if (available.message.startsWith("the engine is not installed")) {
@@ -127,6 +134,12 @@ export function stateOf(
     }
     if (available.message.startsWith("the engine's version on this PC")) {
       return { kind: "notReady", sentence: t("blocker.EngineOutdated") };
+    }
+    if (available.message.startsWith("auth expired")) {
+      return { kind: "notReady", sentence: t("state.signInNeeded") };
+    }
+    if (available.message.startsWith("auth not confirmed")) {
+      return { kind: "notReady", sentence: t("state.signInUnsure") };
     }
     return { kind: "notReady", sentence: available.message };
   }
@@ -158,6 +171,16 @@ export function atWork({
   activity: { current },
 }: Bot): boolean {
   return !stopped && !fault && Boolean(current);
+}
+
+// limitEnds is when a Bot whose accounts all reached a usage limit goes
+// on, which the daemon says as "auth exhausted, resumes" and a time.
+export function limitEnds(available: Bot["available"]): string | undefined {
+  if (available?.status === "True" || available?.reason !== "AuthExhausted") {
+    return undefined;
+  }
+  const at = /^auth exhausted, resumes (\S+)$/.exec(available.message ?? "");
+  return at && !Number.isNaN(Date.parse(at[1]!)) ? at[1] : undefined;
 }
 
 // waitsForModel says the Bot is running and waits for its model: the

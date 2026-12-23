@@ -1,6 +1,8 @@
 package bot_test
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -291,6 +293,73 @@ func TestDriver_AMessageAskedAboutBeforeAHostRestartRunsFromItsFirstRunAndEndsOn
 	assert.Equal(t, agent.OutcomeCompleted, record.Outcome)
 	assert.Empty(t, record.Retry)
 	assert.Empty(t, record.Said)
+}
+
+// restsUntil is a source that gives a message's environment only while the Bot's accounts do not rest.
+type restsUntil struct {
+	rests   atomic.Bool
+	refused atomic.Int32
+}
+
+func (r *restsUntil) Environment(context.Context, string) (map[string]string, error) {
+	if r.rests.Load() {
+		r.refused.Add(1)
+		return nil, errors.New("every account rests")
+	}
+
+	return map[string]string{}, nil
+}
+
+func TestDriver_AMessageHeldAtALimitRunsOnceAfterAHostRestart(t *testing.T) {
+	inbox, dir := t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(inbox, "001-m"), "write the release notes")
+	require.NoError(t, bot.NewMessageRecords(dir).Create("001-m", time.Now()))
+	source := &restsUntil{}
+	// host runs one host over the message until its end is called, with a workspace of its own.
+	host := func(fails int32) (*bot.MessageRecords, *taskLog, func()) {
+		p, records, seen, waits := startAdapter(t), bot.NewMessageRecords(dir), &taskLog{}, &sleeps{}
+		logger := slog.New(slog.NewTextHandler(&logs{}, nil))
+		driver, err := bot.NewDriver(bot.DriverConfig{
+			Bot: driverBot(agentfake.Harness), Place: p, Messages: bot.NewInbox(inbox, 10*time.Millisecond, waits.sleep, logger),
+			Records: records, Tasks: seen, Environments: source, RetryWait: time.Minute, LoginFolders: true, Sleep: waits.sleep, Logger: logger,
+		})
+		require.NoError(t, err)
+		p.failFirst(fails)
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() { defer close(done); driver.Run(ctx) }()
+
+		return records, seen, func() { cancel(); <-done }
+	}
+	held := func() {
+		t.Helper()
+		before := source.refused.Load()
+		require.Eventually(t, func() bool { return source.refused.Load() > before }, 5*time.Second, time.Millisecond)
+	}
+
+	records, first, end := host(1)
+	require.Eventually(t, func() bool { r, err := records.Get("001-m"); return err == nil && r.Retry == bot.RetryAsked }, 5*time.Second, time.Millisecond)
+	source.rests.Store(true)
+	require.NoError(t, records.Answer("001-m", bot.RetryRun, []string{"a"}))
+	held()
+	assert.Equal(t, []string{"started", "failed", "started"}, first.seen())
+	end()
+
+	records, second, end := host(0)
+	defer end()
+	held()
+	r, err := records.Get("001-m")
+	require.NoError(t, err)
+	assert.Empty(t, r.Outcome, "it waits, and is not failed")
+	source.rests.Store(false)
+	require.Eventually(t, func() bool { return slices.Contains(second.seen(), "done") }, 5*time.Second, time.Millisecond)
+	// Another pass over the inbox takes nothing of it again.
+	time.Sleep(100 * time.Millisecond)
+	assert.Equal(t, []string{"started", "done"}, second.seen())
+	r, err = records.Get("001-m")
+	require.NoError(t, err)
+	assert.Equal(t, agent.OutcomeCompleted, r.Outcome)
+	assert.Equal(t, []string{"a"}, r.Tried)
 }
 
 func TestDriver_LogsWhyATaskFailedAndNothingOfOneThatCompleted(t *testing.T) {

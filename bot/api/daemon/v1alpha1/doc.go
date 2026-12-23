@@ -7,7 +7,7 @@ package v1alpha1
 import "time"
 
 // SpecRelease is the release of this version's specification that this package implements (VER-1).
-const SpecRelease = "0.31.0"
+const SpecRelease = "0.32.0"
 
 // Version is this version's name, as discovery answers it (VER-2).
 const Version = "v1alpha1"
@@ -256,6 +256,8 @@ const (
 	// ReasonEngineUnanswered is that of a Bot that waits for its engine, which has not said for long whose
 	// the login is. Since 0.30.0.
 	ReasonEngineUnanswered = "engineUnanswered"
+	// ReasonUsageLimit is that of a Bot whose accounts all rest at a usage limit. Since 0.32.0.
+	ReasonUsageLimit = "usageLimit"
 )
 
 // The auth kinds of a Bot (OBJ-9). The enumeration is open (VER-5).

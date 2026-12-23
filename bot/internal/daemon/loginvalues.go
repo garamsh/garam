@@ -51,6 +51,9 @@ func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 	if s.waitsForEngineLocked(bot) {
 		return v1alpha1.ReasonEngineUnanswered
 	}
+	if s.usesLoginLocked(bot) && !s.goesOnLocked(bot) && s.restsLocked(bot.Name) {
+		return v1alpha1.ReasonUsageLimit
+	}
 	loginless := s.loginless && provider != "" || s.moves != nil && s.moves.LacksLogin(agent.Harness)
 	loginless = loginless && needsLogin(agent.Harness, agent.Model)
 	if s.modelKeys == "" || agent.Auth == declaration.AuthSubscription {

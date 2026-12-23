@@ -591,7 +591,7 @@ func (s *Store) Email(harness, id, owner, email string) (news bool, err error) {
 }
 
 // mark records the state of an account.
-func (s *Store) mark(harness, id string, state State, until *time.Time) error {
+func (s *Store) mark(harness, id string, state State) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	list, err := s.listLocked(harness)
@@ -602,24 +602,42 @@ func (s *Store) mark(harness, id string, state State, until *time.Time) error {
 		return ErrNotFound
 	}
 	m := s.readMeta(harness, id)
-	m.State, m.RestUntil = state, until
+	m.State, m.RestUntil = state, nil
 
 	return s.writeMeta(harness, id, m)
 }
 
-// Rest records that the account reached its usage limit and is usable again at until.
+// Rest records that the account reached its usage limit and is usable again at until, or after DefaultRest
+// where until is zero and it rests no longer already.
 func (s *Store) Rest(harness, id string, until time.Time) error {
-	if !until.After(s.now()) {
-		return fmt.Errorf("%w: a limit's reset is in the future", ErrInvalid)
-	}
-
-	return s.mark(harness, id, StateResting, &until)
+	return s.rest(harness, id, until, func(m *meta, until func(time.Time) time.Time) {
+		var before time.Time
+		if m.State == StateResting && m.RestUntil != nil {
+			before = *m.RestUntil
+		}
+		at := until(before)
+		m.State, m.RestUntil = StateResting, &at
+	})
 }
 
 // RestModel records that the account reached its limit of the models named by family, and is usable for
-// them again at until. ran is the model of the task that met it, which may name none of the family.
+// them again at until, as Rest reads it. ran is the model of the task that met it, which may name none of the
+// family.
 func (s *Store) RestModel(harness, id, family, ran string, until time.Time) error {
-	if !until.After(s.now()) {
+	return s.rest(harness, id, until, func(m *meta, until func(time.Time) time.Time) {
+		m.ModelRests = s.running(m.ModelRests)
+		at := until(m.ModelRests[family])
+		m.ModelRests[family] = at
+		if !isOf(ran, family) {
+			m.ModelRests[strings.ToLower(ran)] = at
+		}
+	})
+}
+
+// rest has keep write a rest down in the account's record. keep asks when it ends with the end of the rest
+// that is written there, zero for none.
+func (s *Store) rest(harness, id string, until time.Time, keep func(m *meta, until func(before time.Time) time.Time)) error {
+	if !until.IsZero() && !until.After(s.now()) {
 		return fmt.Errorf("%w: a limit's reset is in the future", ErrInvalid)
 	}
 	s.mu.Lock()
@@ -632,11 +650,16 @@ func (s *Store) RestModel(harness, id, family, ran string, until time.Time) erro
 		return ErrNotFound
 	}
 	m := s.readMeta(harness, id)
-	m.ModelRests = s.running(m.ModelRests)
-	m.ModelRests[family] = until
-	if !isOf(ran, family) {
-		m.ModelRests[strings.ToLower(ran)] = until
-	}
+	keep(&m, func(before time.Time) time.Time {
+		if !until.IsZero() {
+			return until
+		}
+		if usual := s.now().Add(DefaultRest); usual.After(before) {
+			return usual
+		}
+
+		return before
+	})
 
 	return s.writeMeta(harness, id, m)
 }
@@ -654,7 +677,7 @@ func (s *Store) running(rests map[string]time.Time) map[string]time.Time {
 }
 
 // Expire records that the account's provider refused its login.
-func (s *Store) Expire(harness, id string) error { return s.mark(harness, id, StateExpired, nil) }
+func (s *Store) Expire(harness, id string) error { return s.mark(harness, id, StateExpired) }
 
 // Renewed records that the account's login works again, since a task ran on it: an expired one is ready.
 func (s *Store) Renewed(harness, id string) error {

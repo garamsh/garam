@@ -120,6 +120,34 @@ func TestRest_RefusesAResetThatIsNotInTheFuture(t *testing.T) {
 	assert.ErrorIs(t, s.Rest("claude-code", "nope", t0.Add(time.Hour)), ErrNotFound)
 }
 
+func TestRest_OfNoNamedResetShortensNone(t *testing.T) {
+	for name, rest := range map[string]func(*Store, time.Time) error{
+		"account": func(s *Store, until time.Time) error { return s.Rest("claude-code", DefaultID, until) },
+		"model":   func(s *Store, until time.Time) error { return s.RestModel("claude-code", DefaultID, "opus", "opus", until) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, now := aPlace(t)
+			resumes := func() time.Time {
+				t.Helper()
+				c, err := s.Choose("claude-code", nil, false, "opus")
+				require.NoError(t, err)
+				require.NotNil(t, c.ResumesAt)
+				return *c.ResumesAt
+			}
+			require.NoError(t, rest(s, time.Time{}))
+			assert.Equal(t, t0.Add(DefaultRest), resumes())
+
+			require.NoError(t, rest(s, t0.Add(5*time.Hour)))
+			require.NoError(t, rest(s, time.Time{}))
+			assert.Equal(t, t0.Add(5*time.Hour), resumes(), "the later one stands")
+
+			*now = t0.Add(4*time.Hour + 30*time.Minute)
+			require.NoError(t, rest(s, time.Time{}))
+			assert.Equal(t, now.Add(DefaultRest), resumes())
+		})
+	}
+}
+
 func TestOpen_KeepsNoAccountsWithoutLoginFolders(t *testing.T) {
 	assert.False(t, Open(nil).Keeps("claude-code"))
 	_, err := Open(nil).Create("")

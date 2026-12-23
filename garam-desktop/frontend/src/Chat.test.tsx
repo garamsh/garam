@@ -804,7 +804,13 @@ test("keeps a draft per conversation and follows the bot chosen", async () => {
   // Left for another screen and come back to.
   view.rerender(signedIn(false));
   view.rerender(signedIn(true));
-  fireEvent.click(await screen.findByRole("button", { name: /^Ada/ }));
+  // The head of an open chat names Ada too, so the row is found in the list.
+  fireEvent.click(
+    within(await screen.findByRole("list", { name: "Chats" })).getByRole(
+      "button",
+      { name: /^Ada/ },
+    ),
+  );
   expect(
     (await screen.findByLabelText<HTMLTextAreaElement>("Message to Ada")).value,
   ).toBe("For Ada");

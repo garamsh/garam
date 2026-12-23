@@ -96,6 +96,8 @@ func (daemon) Read(context.Context, string, string) (message.Result, error) {
 
 func (daemon) Take(context.Context, string, string) error { return nil }
 
+func (daemon) Forget(context.Context, string, string) (string, error) { return "", message.ErrGone }
+
 // client is a connector's server that notes what it is asked, and
 // refuses the tokens in refused.
 type client struct {

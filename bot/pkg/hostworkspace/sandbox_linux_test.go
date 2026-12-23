@@ -633,6 +633,22 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 		}
 		_ = p.Close()
 	}
+
+	// Developer mode shows the folder whether or not it is named, and writable where it is not.
+	cfg, log := base, &bytes.Buffer{}
+	cfg.ReadOnly, cfg.Unsandboxed = []string{codex}, true
+	cfg.Logger = slog.New(slog.NewTextHandler(log, nil))
+	p, err := New(cfg)
+	if err != nil {
+		t.Fatalf("developer mode: %v", err)
+	}
+	defer p.Close()
+	if !slices.Equal(p.cfg.ReadOnly, []string{codex}) {
+		t.Errorf("developer mode leaves %s writable: %v", codex, p.cfg.ReadOnly)
+	}
+	if strings.Contains(log.String(), "no workspace is shown") || !strings.Contains(log.String(), codex) {
+		t.Errorf("developer mode: logged %q", log)
+	}
 }
 
 // TestNew_RefusesAnEgressGatewayEveryWorkspaceSees holds that the egress gateway's folder cannot lie

@@ -130,8 +130,6 @@ type sandboxSpec struct {
 	placeholders []string
 	// loginHosts are the engine's own sign-in and model hosts its egress proxy lets through.
 	loginHosts []string
-	// renewsAt is the one of them where the engine renews its login (AccountLogin.RenewsAt).
-	renewsAt string
 	// trust names the file of trusted roots in its egress proxy's folder to its tools, where it
 	// reaches the PC's egress gateway (trustBundleName).
 	trust bool

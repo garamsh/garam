@@ -43,7 +43,7 @@ type Config struct {
 	// ReadOnly are host paths a workspace sees read-only at the same path beside the system's, such as
 	// the folder the harness is installed in. New refuses one that is, holds or lies in a folder of the
 	// place's own, and leaves out and logs one of which that is true of an engine folder of the person's:
-	// it names no workspace, so which of them needs the path cannot be told.
+	// it names no workspace, so which of them needs the path cannot be told. Developer mode leaves none out.
 	ReadOnly []string
 	// Env is the environment every workspace starts with, beneath what its spec sets.
 	Env map[string]string
@@ -180,7 +180,13 @@ func New(cfg Config) (*Provider, error) {
 		if other, ok := overlapping(p, cfg.placeFolders()); ok {
 			return nil, fmt.Errorf("hostworkspace: read-only path %q holds or lies in %q, which holds what no workspace is shown by path: other bots' folders", p, other)
 		}
-		if other, ok := overlapping(p, cfg.personsFolders()); ok {
+		// Developer mode shows a workspace the person's folders whether or not the path is named, and
+		// writable where it is not.
+		other, ok := overlapping(p, cfg.personsFolders())
+		switch {
+		case ok && cfg.Unsandboxed:
+			cfg.Logger.Warn("developer mode: every workspace sees the person's own engine folder, with their login and conversations, and this path of it read-only", "path", p, "folder", other)
+		case ok:
 			cfg.Logger.Error("no workspace is shown this read-only path: it holds or lies in the person's own engine folder, with their login and conversations", "path", p, "folder", other)
 			continue
 		}

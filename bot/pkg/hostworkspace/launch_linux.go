@@ -3,6 +3,7 @@ package hostworkspace
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
 	"os/exec"
@@ -103,7 +104,10 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 		}
 		rules := newEgressRules(spec.Egress, p.cfg.PublicNetwork)
 		rules.any = p.cfg.Unsandboxed
-		rules.login, rules.renewsAt, rules.renewals = sb.loginHosts, sb.renewsAt, &p.renewals
+		rules.login = sb.loginHosts
+		if account := profileOf(spec).Account; account != nil && sb.login != "" {
+			rules.renewing = p.renewing(*account, name, sb.login)
+		}
 		if bot := p.gatewayBot(spec); bot != "" {
 			trust, err := newGatewayTrust(l.egress, p.cfg.EgressGateway, bot, hostRoots(hostRootFiles))
 			if err != nil {
@@ -148,6 +152,16 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 	go p.awaitReady(name, proc)
 
 	return proc, nil
+}
+
+// changeTime is when the file was last written, replaced or renamed, which no program can set.
+func changeTime(info fs.FileInfo) time.Time {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return time.Time{}
+	}
+
+	return time.Unix(stat.Ctim.Unix())
 }
 
 // placeholdersFile is where a run records the mount points of its missing configuration entries,

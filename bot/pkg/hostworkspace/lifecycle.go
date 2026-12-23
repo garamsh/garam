@@ -28,6 +28,8 @@ type process struct {
 	ready  atomic.Bool
 	ending atomic.Bool // a stop or a delete ended it
 	guest  *guestClient
+	// hurried is set once the run is to end whatever its engine does.
+	hurried atomic.Bool
 }
 
 func (pr *process) alive() bool {
@@ -88,6 +90,11 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	start := p.starts.of(string(name))
 	start.Lock()
 	defer start.Unlock()
+	if p.replaces(name, spec) {
+		if err := p.renewed(ctx, name, nil); err != nil {
+			return v1alpha1.Workspace{}, false, err
+		}
+	}
 	made, err := p.record(name, spec)
 	if err != nil {
 		return v1alpha1.Workspace{}, false, err
@@ -98,6 +105,15 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	ws, err := p.Get(ctx, name)
 
 	return ws, made, err
+}
+
+// replaces reports whether record would end a run of the workspace.
+func (p *Provider) replaces(name v1alpha1.Name, spec v1alpha1.Spec) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	rec, err := p.cfg.load(name)
+
+	return err == nil && p.live[name] != nil && !v1alpha1.SameSpec(rec.Spec, spec)
 }
 
 // record records the workspace of spec, new or in place of another, and ends the run of a spec it
@@ -295,7 +311,14 @@ func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (boo
 // Stop sets the workspace to stop and asks its helper to end every process it started, SIGTERM
 // then, past grace, SIGKILL; past a margin beyond that, the provider ends the sandbox (LIFE-3). The
 // workspace's folder stays.
+//
+// An engine that is renewing its login ends once it has.
 func (p *Provider) Stop(_ context.Context, name v1alpha1.Name, grace time.Duration) (v1alpha1.Workspace, error) {
+	return p.stop(name, grace, true)
+}
+
+// stop is Stop, which with renewed waits for a renewal of the workspace's engine.
+func (p *Provider) stop(name v1alpha1.Name, grace time.Duration, renewed bool) (v1alpha1.Workspace, error) {
 	p.mu.Lock()
 	rec, err := p.cfg.load(name)
 	if err != nil {
@@ -312,8 +335,18 @@ func (p *Provider) Stop(_ context.Context, name v1alpha1.Name, grace time.Durati
 	proc := p.live[name]
 	ws := p.workspaceLocked(name, rec)
 	p.mu.Unlock()
-	if proc != nil && proc.alive() && !proc.ending.Swap(true) {
-		go p.end(proc, grace)
+	if proc == nil || !proc.alive() {
+		return ws, nil
+	}
+	if !renewed {
+		// A stop before this one may still wait for the engine.
+		proc.hurried.Store(true)
+	}
+	if !proc.ending.Swap(true) {
+		go func() {
+			_ = p.renewed(context.Background(), name, proc)
+			p.end(proc, grace)
+		}()
 	}
 	return ws, nil
 }
@@ -336,13 +369,16 @@ func (p *Provider) end(proc *process, grace time.Duration) {
 }
 
 // Delete ends the workspace and removes its folder (LIFE-4). A name with no workspace is done.
-func (p *Provider) Delete(_ context.Context, name v1alpha1.Name) error {
+func (p *Provider) Delete(ctx context.Context, name v1alpha1.Name) error {
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {
 		return err
 	}
 	start := p.starts.of(string(name))
 	start.Lock()
 	defer start.Unlock()
+	if err := p.renewed(ctx, name, nil); err != nil {
+		return err
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if proc := p.live[name]; proc != nil {

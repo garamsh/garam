@@ -442,7 +442,8 @@ func (p *Provider) StopAccount(ctx context.Context, harness, account string, gra
 			continue
 		}
 		p.loginStops(ws.Name, ws.Spec.Labels[LabelBotName])
-		if _, err := p.Stop(ctx, ws.Name, grace); err != nil && !errors.Is(err, v1alpha1.ErrNotFound) {
+		// The login is another's or is replaced, so no renewal of it is waited for.
+		if _, err := p.stop(ws.Name, grace, false); err != nil && !errors.Is(err, v1alpha1.ErrNotFound) {
 			return err
 		}
 		stopped = append(stopped, ws.Name)
@@ -479,7 +480,7 @@ func (p *Provider) runEngineOn(ctx context.Context, c EngineCommand, dir string,
 	if err != nil {
 		return 0, err
 	}
-	rules := egressRules{login: hosts, renewsAt: Profiles[c.Harness].Account.RenewsAt, renewals: &p.renewals}
+	rules := egressRules{login: hosts, renewing: p.renewing(*Profiles[c.Harness].Account, "", dir)}
 	egress, err := startEgress(filepath.Join(spec.egressDir, egressSocketName), rules, p.log.With("engine", c.Harness), p.network)
 	if err != nil {
 		return 0, fmt.Errorf("the egress proxy: %w", err)

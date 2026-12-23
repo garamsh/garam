@@ -227,6 +227,11 @@ func (p *Provider) readyRequest(spec v1alpha1.Spec, l layout) (guest.PrepareRequ
 	return req, binds, nil
 }
 
+// renewing is what the egress proxy of an engine on the login folder login is told of its renewals.
+func (p *Provider) renewing(a AccountLogin, name v1alpha1.Name, login string) renewing {
+	return renewing{in: &p.renewals, host: a.RenewsAt, workspace: name, file: filepath.Join(login, a.Folder, a.File)}
+}
+
 // folder is the account's login folder as the guest helper readies it at path.
 func (a AccountLogin) folder(path string) *guest.LoginFolder {
 	return &guest.LoginFolder{Path: path, Folder: a.Folder, File: filepath.Join(a.Folder, a.File), Keep: a.Kept, LockFiles: a.LockFiles, Locks: a.Locks}
@@ -245,9 +250,6 @@ func (p *Provider) ownMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error
 	s.binds = append(s.binds, "--bind", l.home, homePath)
 	if login != "" {
 		s.loginHosts = profile.Hosts
-		if profile.Account != nil {
-			s.renewsAt = profile.Account.RenewsAt
-		}
 	}
 	if profile.Login == "" {
 		return nil

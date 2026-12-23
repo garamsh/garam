@@ -130,7 +130,7 @@ export function BotTable({
     <div className="flex min-h-0 flex-1">
       <div
         ref={scrolled}
-        className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-8 py-7"
+        className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-7 sm:px-10"
       >
         <div className="flex items-center gap-3">
           <h1 className="screen-title">{title}</h1>

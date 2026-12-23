@@ -252,7 +252,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "claude.login": "Claude 로그인",
   "claude.shared": "이 PC의 모든 봇이 같은 로그인을 사용합니다.",
   "claude.name": "Claude",
-  "claude.step": "봇을 위해 Claude에 로그인",
   "claude.sessionStarting": "로그인을 시작하는 중…",
   "claude.verifying": "Claude에서 코드를 확인하는 중…",
   "claude.failed": "로그인에 실패했습니다. 다시 시작해 주세요.",

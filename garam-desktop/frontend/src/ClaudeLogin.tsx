@@ -46,22 +46,18 @@ const REFUSALS: Partial<Record<LoginAnswer["state"], Word>> = {
   invalid: "claude.invalid",
 };
 
-// The step that signs the PC's bots in to Claude. It shows where the
-// login needs a sign-in, or where a bot waits for one; where a bot is
-// being made it always shows, and offers this PC's login or another
-// account's. The code the person pastes lives in this component's state
+// The step that signs the PC's bots in to Claude: an account of the
+// person's AI accounts, or, where a bot is being made, the choice of this
+// PC's login or another account's. The code the person pastes lives in this component's state
 // until it is sent, and nowhere after: Claude Code writes the login
 // into its own folder, and neither the app nor the daemon reads it.
 export function ClaudeLogin({
   core,
-  waiting,
   choose,
   always,
   checked,
 }: {
   core: Core;
-  // A bot reports it waits for its model (WaitingForGateway).
-  waiting: boolean;
   // Given where a bot is being made: told whether the daemon holds no
   // usable login, which the new bot would wait for.
   choose?: (needsSignIn: boolean) => void;
@@ -78,8 +74,6 @@ export function ClaudeLogin({
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
-  // Whether a sign-in ran from this step, so its end is shown.
-  const [ran, setRan] = useState(false);
   // Why the daemon refused the latest start or code.
   const [refusal, setRefusal] = useState<string>();
   // Whether another account was chosen over the PC's login.
@@ -101,7 +95,7 @@ export function ClaudeLogin({
   );
   useEffect(() => {
     void read();
-  }, [read, waiting, place]);
+  }, [read, place]);
 
   useEffect(() => {
     if (!choose) return;
@@ -135,7 +129,6 @@ export function ClaudeLogin({
     setBusy(true);
     setFailure(undefined);
     setRefusal(undefined);
-    setRan(true);
     return call()
       .then((next) => {
         const refused = REFUSALS[next.state];
@@ -173,9 +166,8 @@ export function ClaudeLogin({
   };
   const cancel = () => void act(core.cancelLogin);
 
-  const Frame = always ? Account : choose ? Choice : Step;
+  const Frame = always ? Account : Choice;
   if (answer === undefined || answer.state !== "read") {
-    if (!waiting && !choose && !always) return null;
     const why = answer && UNAVAILABLE[answer.state];
     if (!why && !failure) return null;
     return (
@@ -187,8 +179,6 @@ export function ClaudeLogin({
     );
   }
   const signedIn = login?.state === "loggedIn";
-  if (!choose && !always && signedIn && !running(session) && !ran && !waiting)
-    return null;
 
   const signIn = (
     <Button
@@ -339,19 +329,6 @@ function Account({ children }: { children: ReactNode }) {
       className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
     >
       <h2 className="text-sm font-semibold">{t("claude.name")}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Step({ children }: { children: ReactNode }) {
-  const t = useT();
-  return (
-    <section
-      aria-label={t("claude.step")}
-      className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3"
-    >
-      <h2 className="text-sm font-semibold">{t("claude.step")}</h2>
       {children}
     </section>
   );

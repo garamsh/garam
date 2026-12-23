@@ -59,15 +59,24 @@ type LoginAnswer struct {
 	State LoginState `json:"state"`
 	// Login is set where State is read.
 	Login *place.Login `json:"login,omitempty"`
+	// WaitingNamed says the daemon names each Bot that waits for a
+	// sign-in with its account, set by LoginService.Login.
+	WaitingNamed bool `json:"waitingNamed,omitempty"`
 	// Detail is the core's error, where State is not read.
 	Detail string `json:"detail"`
 }
 
 // Login reads the place's Claude login.
 func (s *LoginService) Login(ctx context.Context) (LoginAnswer, error) {
-	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
+	var named bool
+	answer, err := s.answer(ctx, func(ctx context.Context) (login place.Login, err error) {
+		if named, err = s.client.NamesWaiting(ctx); err != nil {
+			return place.Login{}, err
+		}
 		return s.client.Login(ctx, place.ClaudeCode)
 	})
+	answer.WaitingNamed = named
+	return answer, err
 }
 
 // Start starts a sign-in and answers the address to open.

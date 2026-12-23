@@ -252,7 +252,6 @@ export const settingsEn = {
   "claude.login": "Claude login",
   "claude.shared": "Every bot on this PC uses the same one.",
   "claude.name": "Claude",
-  "claude.step": "Sign in to Claude for your bots",
   "claude.sessionStarting": "Starting the sign-in…",
   "claude.verifying": "Checking the code with Claude…",
   "claude.failed": "The sign-in failed. Start again.",

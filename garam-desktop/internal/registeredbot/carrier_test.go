@@ -91,6 +91,11 @@ func TestDeliver_KeepsWhoWroteEachMailAndTheTeamThatAnswers(t *testing.T) {
 		assert.Equal(t, want.closed, closed)
 		assert.Equal(t, want.ok, ok)
 	}
+	for _, writer := range []string{"grn:/iam/user/bea", "grn:acme/iam/bot/helper", "bea"} {
+		got, closed, ok := registeredbot.TeamOf(writer + ":\nHi")
+		assert.False(t, ok || closed, writer)
+		assert.Empty(t, got)
+	}
 	_, ok := registeredbot.WriterOf("hi")
 	assert.False(t, ok)
 

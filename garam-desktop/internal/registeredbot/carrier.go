@@ -8,6 +8,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/grn"
 )
 
 func (s *service) Deliver(ctx context.Context) error {
@@ -114,12 +115,18 @@ func WriterOf(body string) (string, bool) {
 	return line, ok
 }
 
+// IsTeam says whether address is a team's, and no person's or bot's.
+func IsTeam(address string) bool {
+	g, err := grn.Parse(address)
+	return err == nil && g.ServiceType == "group"
+}
+
 // TeamOf answers the team whose answer the hub keeps as body, and
 // whether garam wrote it for one that was deleted. It is false of any
 // other mail.
 func TeamOf(body string) (team string, closed, ok bool) {
 	writer, ok := WriterOf(body)
-	if !ok || !strings.HasPrefix(writer, "grn:") {
+	if !ok || !IsTeam(writer) {
 		return "", false, false
 	}
 	return writer, strings.HasPrefix(body, writer+closedMark+":\n"), true

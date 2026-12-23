@@ -89,7 +89,7 @@ func (m messagesAs) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, 
 		if err := hubtool.CheckAnswer(writer, d); err != nil {
 			return hubtool.Sent{}, err
 		}
-		if strings.HasPrefix(writer, "grn:") {
+		if registeredbot.IsTeam(writer) {
 			return m.writeBack(ctx, d)
 		}
 		// The mail came here from the organization's participant, which

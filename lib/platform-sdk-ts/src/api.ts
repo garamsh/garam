@@ -975,7 +975,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a group or move it under another. Requires the `admin` role.
-         * @description Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does a `contact` after which another receives it: naming one, the caller included, and taking one away (ADR-0411). A bot's token changes no `parent`, `about` or `contact`.
+         * @description Authorized on `iam:group.update` on the group. With `parent`, the same is asked on the group it names, whether there is one or not, so a caller who may not change it is refused 403 and learns no more; moving to the top asks it of the group alone. A change of `parent` asks `iam:group.member-add` on the group too, the top included, since who stands above receives the group's mail once its contact no longer can. So does every change of `contact`: naming another than the group's, the caller included, and taking one away, even one that can no longer receive (ADR-0411). Naming the one the group has asks nothing more. A caller without the right is 403 before anything is said of whether the contact named could receive. A bot's token changes no `parent`, `about` or `contact`.
          *     A move takes every group beneath along and changes no identifier, member, role, grant or share: a group gives nothing to the groups beneath it (garam-server ADR-0394 decisions 15 to 17). `parent` is refused with 400 and changes nothing where it is the group itself or one beneath it, `group.parent_beneath`; where a group would come to stand deeper than the fifth level, the lowest beneath the moved one counted, `group.too_deep`; and where the organization has no such group, another organization's included, `group.parent_not_found`.
          *     `contact` is refused with 400 `group.contact_cannot_receive` where it could not receive the group's mail now, as `GroupContact` says who can, and one the caller may not see is refused the same. `about` is refused as `putContactIntro` refuses it.
          */
@@ -1776,7 +1776,7 @@ export interface paths {
         };
         /**
          * List the replies registered bots sent the signed-in person.
-         * @description Newest first, at most 100 to a page.
+         * @description Newest first, at most 100 to a page, while the person is a member of the bot's organization and not suspended there.
          */
         get: operations["listMyBotReplies"];
         put?: never;
@@ -1818,7 +1818,7 @@ export interface paths {
         };
         /**
          * List what teams answered the signed-in person.
-         * @description Newest first, at most 100 to a page, while the person is a member of the team's organization. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
+         * @description Newest first, at most 100 to a page, while the person is a member of the team's organization and not suspended there. A team that is deleted leaves an answer of garam's to each piece nobody had answered, `byGaram`.
          */
         get: operations["listMyTeamReplies"];
         put?: never;
@@ -7995,7 +7995,7 @@ export interface components {
             direction: "in" | "out";
             /** @description Present where it is mail of a team's. */
             team?: components["schemas"]["BotMailTeam"];
-            /** @description Who took a piece written to a team, as `TeamMail.holder`. */
+            /** @description Who took a piece written to a team, as `TeamMail.holder`. A bot that holds it itself is named whatever its token carries. */
             holder?: components["schemas"]["ContactName"];
             /**
              * Format: date-time
@@ -8047,7 +8047,7 @@ export interface components {
             from: components["schemas"]["ContactName"];
             /** @description The answer of the team's it writes back on. */
             inReplyTo?: string;
-            /** @description Who took it. Absent where nobody holds it, and with `heldAt` where the reader may not see who does. */
+            /** @description Who took it. Absent where nobody holds it, and with `heldAt` where the reader may not see who does. A reader who holds it is always named, so one they are not named on is another's. */
             holder?: components["schemas"]["ContactName"];
             /**
              * Format: date-time

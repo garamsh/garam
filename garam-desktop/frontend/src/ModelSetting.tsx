@@ -95,8 +95,8 @@ export function ModelSetting({
       {declared && (hasChoice || current !== "") && (
         <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
           {hasChoice ? (
-            <div className="flex flex-1 items-center justify-between gap-3">
-              <div className="flex flex-col">
+            <div className="flex flex-1 flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-40 flex-1 flex-col">
                 <label htmlFor={id} className="font-semibold">
                   {t("model.label")}
                 </label>

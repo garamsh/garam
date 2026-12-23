@@ -58,14 +58,14 @@ export function BotSettings({
       <Section title={t("settings.model")}>
         {waitsForModel(bot) && <ClaudeLogin core={core} waiting />}
         <EngineSetting
-          key={name}
+          key={`engine-${name}`}
           core={core}
           bot={bot}
           now={now}
           changed={changed}
         />
         <ModelSetting
-          key={name}
+          key={`model-${name}`}
           core={core}
           bot={bot}
           now={now}

@@ -1,19 +1,20 @@
-import { Button } from "@garam/design/ui/button";
+import { Button } from "../ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
-} from "@garam/design/ui/dialog";
-import { Input } from "@garam/design/ui/input";
+} from "../ui/dialog";
+import { Input } from "../ui/input";
 import { useState } from "react";
 
-import { SELECT } from "./Groups";
-import { useT } from "./i18n";
-import { message } from "./message";
-import type { Core } from "./place";
-import type { Team } from "./teams";
-import type { Teamwork } from "./useTeams";
+import { useEnv } from "./env";
+import type { TeamsPort } from "./port";
+import type { Team } from "./port";
+import type { Teamwork } from "./use-teams";
+
+// The look of a select, as the desktop's other forms draw it.
+const SELECT = "h-9 rounded-md border bg-background px-2 text-sm font-normal";
 
 // A change to the teams that asks for something first. `parent` is the
 // GRN of the team a new one is made under, empty at the top.
@@ -24,14 +25,14 @@ export type TeamChange =
 // Asks for what a change takes and makes it. The platform decides who
 // may; its refusal is said here and the dialog stays.
 export function TeamDialog({
-  core,
+  port,
   org,
   work,
   change,
   close,
   done,
 }: {
-  core: Core;
+  port: TeamsPort;
   org: string;
   work: Teamwork;
   change: TeamChange;
@@ -39,7 +40,7 @@ export function TeamDialog({
   // Called once the change is made.
   done: (change: TeamChange) => void;
 }) {
-  const t = useT();
+  const { t, why } = useEnv();
   const teams = work.teams ?? [];
   const [name, setName] = useState(
     change.kind === "rename" ? change.team.name : "",
@@ -58,15 +59,15 @@ export function TeamDialog({
   const run = () => {
     switch (change.kind) {
       case "create":
-        return core.createTeam(org, name.trim(), change.parent);
+        return port.createTeam(org, name.trim(), change.parent);
       case "rename":
-        return core.renameTeam(org, change.team.id, name.trim());
+        return port.renameTeam(org, change.team.id, name.trim());
       case "move":
-        return core.moveTeam(org, change.team.id, to);
+        return port.moveTeam(org, change.team.id, to);
       case "add":
-        return core.addTeamMember(org, change.team.id, to);
+        return port.addTeamMember(org, change.team.id, to);
       case "delete":
-        return core.deleteTeam(org, change.team.id);
+        return port.deleteTeam(org, change.team.id);
     }
   };
   const complete =
@@ -83,7 +84,7 @@ export function TeamDialog({
     run().then(
       () => done(change),
       (error: unknown) => {
-        setFailure(message(error, t));
+        setFailure(why(error));
         setBusy(false);
       },
     );

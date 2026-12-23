@@ -1,11 +1,13 @@
-import { StatusMark } from "@garam/design/components/status-mark";
+import { StatusMark } from "../components/status-mark";
 
-import { useT } from "./i18n";
-import type { TeamChange } from "./TeamDialog";
-import { Faces } from "./TeamFaces";
-import { TeamMenu } from "./TeamMenu";
-import { rollOf, type Team } from "./teams";
-import type { Teamwork } from "./useTeams";
+import { openMore } from "./context-menu";
+import { useT } from "./env";
+import type { TeamChange } from "./dialog";
+import { Faces } from "./faces";
+import { TeamMenu } from "./menu";
+import type { Team } from "./port";
+import { rollOf } from "./tree";
+import type { Teamwork } from "./use-teams";
 
 // How much of a team a card shows.
 const CARD_FACES = 5;
@@ -42,6 +44,7 @@ export function TeamDashboard({
         return (
           <li
             key={team.id}
+            onContextMenu={openMore}
             className="relative flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-5 [--status-surface:var(--card)]"
           >
             <div className="flex items-center gap-2">

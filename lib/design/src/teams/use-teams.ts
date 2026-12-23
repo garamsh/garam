@@ -1,12 +1,9 @@
-import type { BotStatus } from "@garam/design/components/status-mark";
-import { Stage } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { message } from "./message";
-import type { Core } from "./place";
-import { answeredInTime } from "./tasks";
-import { type Presence, readMembers, type Team, teamTree } from "./teams";
-import { useT } from "./i18n";
+import type { BotStatus } from "../components/status-mark";
+import { useEnv } from "./env";
+import type { Team, TeamsPort } from "./port";
+import { readMembers, teamTree } from "./tree";
 
 // Who a team may hold, as the screens draw them.
 export interface Person {
@@ -26,7 +23,7 @@ interface Read {
   teams: Team[];
   people: Person[];
   botsUnread: boolean;
-  presence: Presence[];
+  presence: { who: string; status: string }[];
   doing: ReadonlyMap<string, string>;
 }
 
@@ -35,8 +32,8 @@ const STATUSES = ["online", "away", "offline", "working"] as const;
 // An organization's teams and who they hold, read once and again when
 // something here changes them. Each team's members are a read of their
 // own, which fills in as it answers.
-export function useTeams(core: Core, org: string) {
-  const t = useT();
+export function useTeams(port: TeamsPort, org: string) {
+  const { why } = useEnv();
   const [data, setData] = useState<Read>();
   const [failure, setFailure] = useState<string>();
   const [members, setMembers] = useState<ReadonlyMap<string, string[] | null>>(
@@ -50,29 +47,20 @@ export function useTeams(core: Core, org: string) {
     const stale = () => !current;
     // What is not the teams themselves leaves them drawn where it did
     // not answer: a face with no name or no mark.
-    const or = <T>(work: Promise<T>, none: T) =>
-      answeredInTime(work).catch(() => none);
+    const or = <T>(work: Promise<T>, none: T) => work.catch(() => none);
     Promise.all([
-      answeredInTime(core.teams(org)),
-      answeredInTime(core.members(org)),
-      or(core.teamBots(org), null),
-      or(core.presence(org), []),
-      core.tasks ? or(core.tasks.inbox(), undefined) : undefined,
+      port.teams(org),
+      port.members(org),
+      or(port.teamBots(org), null),
+      or(port.presence(org), []),
+      port.doing ? or(port.doing(org), undefined) : undefined,
     ]).then(
-      ([teams, people, bots, presence, inbox]) => {
+      ([teams, people, bots, presence, doing]) => {
         if (!current) return;
-        // The inbox holds the tasks that name the viewer, so this says
-        // what a person is on of those alone.
-        const doing = new Map<string, string>();
-        for (const task of inbox?.tasks ?? []) {
-          if (task.org !== org || task.stage !== Stage.StageDoing) continue;
-          if (!task.assignee.bot && !doing.has(task.assignee.id))
-            doing.set(task.assignee.id, task.title);
-        }
         setData({
           teams,
           presence,
-          doing,
+          doing: doing ?? new Map(),
           botsUnread: !bots,
           people: [
             ...(people ?? []).map((one) => ({
@@ -103,17 +91,17 @@ export function useTeams(core: Core, org: string) {
         );
         void readMembers(
           teams,
-          (team) => core.teamMembers(org, team),
+          (team) => port.teamMembers(org, team),
           (team, found) => setMembers((now) => new Map(now).set(team, found)),
           stale,
         );
       },
-      (error) => current && setFailure(message(error, t)),
+      (error) => current && setFailure(why(error)),
     );
     return () => {
       current = false;
     };
-  }, [core, org, asked, t]);
+  }, [port, org, asked, why]);
 
   const refresh = useCallback(() => setAsked((n) => n + 1), []);
 

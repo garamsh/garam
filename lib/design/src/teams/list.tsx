@@ -1,12 +1,14 @@
-import { Button } from "@garam/design/ui/button";
+import { Button } from "../ui/button";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 
-import { useT } from "./i18n";
-import type { TeamChange } from "./TeamDialog";
-import { Faces } from "./TeamFaces";
-import { TeamMenu } from "./TeamMenu";
-import { rollOf, type Team } from "./teams";
-import type { Teamwork } from "./useTeams";
+import { openMore } from "./context-menu";
+import { useT } from "./env";
+import type { TeamChange } from "./dialog";
+import { Faces } from "./faces";
+import { TeamMenu } from "./menu";
+import type { Team } from "./port";
+import { rollOf } from "./tree";
+import type { Teamwork } from "./use-teams";
 
 const LIST_FACES = 3;
 // A tree this small starts with its top level open; a bigger one, which
@@ -64,7 +66,11 @@ export function TeamList({
         {rows.map(({ team, depth, folds }) => {
           const roll = rollOf(work.tree.within(team), work.members);
           return (
-            <li key={team.id} className={`${COLUMNS} min-h-14 border-t`}>
+            <li
+              key={team.id}
+              onContextMenu={openMore}
+              className={`${COLUMNS} min-h-14 border-t`}
+            >
               <div
                 className={`flex min-w-0 items-center gap-1 ${INDENT[Math.min(depth, INDENT.length - 1)]}`}
               >

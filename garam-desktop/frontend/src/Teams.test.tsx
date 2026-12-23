@@ -12,7 +12,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { Core } from "./place";
 import { stubCore } from "./stubCore";
 import { Teams, type TeamsPart } from "./Teams";
-import { readMembers, type Team } from "./teams";
+import { readMembers } from "@garam/design/teams/tree";
+import type { Team } from "./teams";
 
 afterEach(cleanup);
 
@@ -69,6 +70,17 @@ const unassigned = () => screen.findByRole("region", { name: "In no team" });
 
 const card = async (name: string) =>
   (await screen.findByRole("heading", { level: 2, name })).closest("li")!;
+
+test("opens a team’s ⋯ menu on a right click on its card", async () => {
+  show(acme([team("dev")], { dev: [] }));
+  const dev = await card("dev");
+
+  fireEvent.contextMenu(dev);
+
+  expect(
+    await screen.findByRole("menuitem", { name: "Rename" }),
+  ).toBeDefined();
+});
 
 test("counts those of the teams under a team on its card, and lists who is in none", async () => {
   show(

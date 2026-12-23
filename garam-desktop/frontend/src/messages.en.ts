@@ -21,6 +21,7 @@ export const en = {
   "menu.mybots": "My bots",
   "menu.documents": "My documents",
   "menu.teams": "Teams",
+  "team.reading": "Reading the teams…",
   "menu.bots": "Bots",
   "chat.myBot": "My bot",
   "chat.moreTeams": "+{count}",

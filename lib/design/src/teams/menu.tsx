@@ -1,15 +1,15 @@
-import { Button } from "@garam/design/ui/button";
+import { Button } from "../ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@garam/design/ui/dropdown-menu";
+} from "../ui/dropdown-menu";
 import { EllipsisIcon } from "lucide-react";
 
-import { useT } from "./i18n";
-import type { TeamChange } from "./TeamDialog";
-import type { Team } from "./teams";
+import { useT } from "./env";
+import type { TeamChange } from "./dialog";
+import type { Team } from "./port";
 
 // The ⋯ of a team.
 export function TeamMenu({
@@ -24,6 +24,7 @@ export function TeamMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
+          data-more
           variant="ghost"
           size="icon-sm"
           aria-label={t("team.actions", { name: team.name })}

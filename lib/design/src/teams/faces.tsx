@@ -1,17 +1,22 @@
-import { StatusFace } from "@garam/design/components/status-mark";
-import { Avatar, AvatarFallback } from "@garam/design/ui/avatar";
+import { StatusFace } from "../components/status-mark";
+import { Avatar, AvatarFallback } from "../ui/avatar";
 
-import { HubAvatar } from "./HubAvatar";
-import { useT } from "./i18n";
-import type { Person, Teamwork } from "./useTeams";
+import { BotAvatar } from "../components/bot-avatar";
+import { parseBotLook } from "../lib/bot-look";
+import { useEnv, useT } from "./env";
+import type { Person, Teamwork } from "./use-teams";
 
 // A member or a bot with the mark of what they last reported; none
 // where they reported nothing.
 export function Face({ person, size }: { person: Person; size: 24 | 32 | 40 }) {
-  const t = useT();
+  const { t, looks } = useEnv();
   const face = person.bot ? (
     <span className="overflow-hidden rounded-full bg-muted">
-      <HubAvatar id={person.id} size={size} />
+      <BotAvatar
+        botId={person.id}
+        look={parseBotLook(looks.get(person.id) ?? "", person.id)}
+        size={size}
+      />
     </span>
   ) : (
     <Avatar size={size === 24 ? "sm" : size === 32 ? "default" : "lg"}>

@@ -1,289 +1,69 @@
-import { Button } from "@garam/design/ui/button";
-import { Input } from "@garam/design/ui/input";
-import { Tabs, TabsList, TabsTrigger } from "@garam/design/ui/tabs";
-import { useEffect, useRef, useState } from "react";
+import { TeamsProvider } from "@garam/design/teams/env";
+import type { TeamsPort } from "@garam/design/teams/port";
+import { TeamsScreen, type TeamsPart } from "@garam/design/teams/teams";
+import { useContext, useMemo } from "react";
 
+import { Stage } from "../bindings/github.com/garamsh/garam/lib/cowork";
+import { LooksContext } from "./HubAvatar";
 import { useT } from "./i18n";
-import { RowsLoading } from "./Loading";
+import { message } from "./message";
 import type { Core } from "./place";
-import { TeamDashboard } from "./TeamDashboard";
-import { type TeamChange, TeamDialog } from "./TeamDialog";
-import { TeamList } from "./TeamList";
-import { TeamMember } from "./TeamMember";
-import { TeamPage } from "./TeamPage";
-import { rollOf, type Team } from "./teams";
-import { type Teamwork, useTeams } from "./useTeams";
+import { answeredInTime } from "./tasks";
 
-// What the Teams screen shows: the teams as cards, or a list of the
-// teams, the people or the bots.
-export type TeamsPart = "dashboard" | "teams" | "people" | "bots";
+export type { TeamsPart };
 
-const KINDS = ["teams", "people", "bots"] as const;
-
-// The names are found without asking, above this many.
-const FINDS = 10;
-
-// The organization's Teams screen (ADR-0398).
-export function Teams({
-  core,
-  org,
-  part,
-  show,
-  showMember,
-  children,
-}: {
-  core: Core;
-  org: string;
-  part: TeamsPart;
-  show: (part: TeamsPart) => void;
-  // Opens someone in the list of people or of bots.
-  showMember: (id: string, bot: boolean) => void;
-  // The list of the people or of the bots, where one is shown.
-  children: React.ReactNode;
-}) {
-  const t = useT();
-  const work = useTeams(core, org);
-  const [chosen, setChosen] = useState<string>();
-  const [find, setFind] = useState("");
-  const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
-  const turn = (id: string) =>
-    setTurned((now) => {
-      const next = new Set(now);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  const [change, setChange] = useState<TeamChange>();
-  // The card pressed on each screen, by the team it showed, "" at the
-  // top, and the one the focus goes back to.
-  const pressed = useRef(new Map<string, string>());
-  const [back, setBack] = useState<string>();
-  const screen = useRef<HTMLDivElement>(null);
-  const teams = work.teams ?? [];
-  const team = chosen ? work.tree.find(chosen) : undefined;
-  const ofTeams = part === "dashboard" || part === "teams";
-  const wanted = find.trim().toLocaleLowerCase();
-  const found = wanted
-    ? teams.filter((one) => one.name.toLocaleLowerCase().includes(wanted))
-    : work.tree.top;
-  const open = (to?: Team) => {
-    const returns = !to || (!!team && work.tree.above(team).includes(to));
-    setBack(returns ? pressed.current.get(to?.id ?? "") : undefined);
-    if (!returns) pressed.current.set(team?.id ?? "", to.id);
-    setChosen(to?.id);
+// The desktop's answers to the Teams screen, each read given its time.
+function teamsPort(core: Core): TeamsPort {
+  const tasks = core.tasks;
+  return {
+    teams: (org) => answeredInTime(core.teams(org)),
+    teamMembers: (org, team) => answeredInTime(core.teamMembers(org, team)),
+    members: async (org) =>
+      (await answeredInTime(core.members(org))) ?? undefined,
+    teamBots: (org) => answeredInTime(core.teamBots(org)),
+    presence: (org) => answeredInTime(core.presence(org)),
+    // The inbox holds the tasks that name the viewer, so this says what
+    // a person is on of those alone.
+    doing:
+      tasks &&
+      (async (org) => {
+        const doing = new Map<string, string>();
+        const inbox = await answeredInTime(tasks.inbox());
+        for (const task of inbox?.tasks ?? []) {
+          if (task.org !== org || task.stage !== Stage.StageDoing) continue;
+          if (!task.assignee.bot && !doing.has(task.assignee.id))
+            doing.set(task.assignee.id, task.title);
+        }
+        return doing;
+      }),
+    createTeam: (org, name, parent) => core.createTeam(org, name, parent),
+    renameTeam: (org, team, name) => core.renameTeam(org, team, name),
+    moveTeam: (org, team, parent) => core.moveTeam(org, team, parent),
+    deleteTeam: (org, team) => core.deleteTeam(org, team),
+    addTeamMember: (org, team, id) => core.addTeamMember(org, team, id),
+    removeTeamMember: (org, team, id) => core.removeTeamMember(org, team, id),
   };
-  useEffect(() => {
-    if (!back) return;
-    [...(screen.current?.querySelectorAll<HTMLElement>("[data-team]") ?? [])]
-      .find((one) => one.dataset.team === back)
-      ?.focus();
-  }, [back]);
-  const done = (made: TeamChange) => {
-    setChange(undefined);
-    if (made.kind === "delete" && made.team.id === chosen) setChosen(undefined);
-    work.refresh();
-  };
-  const views = (
-    <Tabs
-      value={part === "dashboard" ? "dashboard" : "list"}
-      onValueChange={(to) => show(to === "dashboard" ? "dashboard" : "teams")}
-    >
-      <TabsList aria-label={t("team.view")}>
-        <TabsTrigger value="dashboard">{t("team.view.dashboard")}</TabsTrigger>
-        <TabsTrigger value="list">{t("team.view.list")}</TabsTrigger>
-      </TabsList>
-    </Tabs>
-  );
-  // With no team the two views are one empty screen, so the people's and
-  // the bots' lists are offered there in their place.
-  const none = !!work.teams && teams.length === 0;
-  const kinds = (part !== "dashboard" || none) && (
-    <div role="group" aria-label={t("team.kind")} className="flex gap-1">
-      {KINDS.map((one) => (
-        <Button
-          key={one}
-          size="sm"
-          variant={part === one ? "secondary" : "ghost"}
-          aria-pressed={part === one}
-          onClick={() => show(one)}
-        >
-          {one === "teams" ? t("menu.teams") : t(`team.kind.${one}`)}
-        </Button>
-      ))}
-    </div>
-  );
-
-  if (!ofTeams) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex shrink-0 flex-wrap items-center gap-3 border-b px-6 py-2">
-          {kinds}
-          <span className="ml-auto">{views}</span>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-      </div>
-    );
-  }
-  return (
-    <div
-      ref={screen}
-      className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-10 py-7"
-    >
-      {!team && (
-        <header className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="screen-title flex flex-1 items-baseline gap-2">
-              {t("menu.teams")}
-              {teams.length > 0 && (
-                <span className="text-base font-normal text-muted-foreground">
-                  {teams.length}
-                </span>
-              )}
-            </h1>
-            {teams.length > FINDS && (
-              <Input
-                type="search"
-                className="w-48"
-                value={find}
-                onChange={(event) => setFind(event.target.value)}
-                placeholder={t("team.find")}
-                aria-label={t("team.find")}
-              />
-            )}
-            {/* With no team there is no view of the teams to choose. */}
-            {!none && views}
-            {teams.length > 0 && (
-              <Button
-                variant="outline"
-                onClick={() => setChange({ kind: "create", parent: "" })}
-              >
-                {t("team.create.new")}
-              </Button>
-            )}
-          </div>
-          {kinds}
-        </header>
-      )}
-      {work.failure && (
-        <p role="alert" className="text-xs text-danger">
-          {t("team.readFailed", { reason: work.failure })}
-        </p>
-      )}
-      {work.botsUnread && (
-        <p role="alert" className="text-xs text-danger">
-          {t("team.botsUnread")}
-        </p>
-      )}
-      {!work.teams ? (
-        !work.failure && <RowsLoading />
-      ) : teams.length === 0 ? (
-        <>
-          <div className="flex flex-1 flex-col items-center justify-center gap-4">
-            <p className="text-sm text-muted-foreground">{t("team.none")}</p>
-            <Button
-              variant="outline"
-              onClick={() => setChange({ kind: "create", parent: "" })}
-            >
-              {t("team.create.new")}
-            </Button>
-          </div>
-          {/* The people and bots, and with them their lists. */}
-          <Unassigned work={work} show={showMember} />
-        </>
-      ) : team ? (
-        <TeamPage
-          key={team.id}
-          core={core}
-          org={org}
-          work={work}
-          team={team}
-          back={back}
-          open={open}
-          ask={setChange}
-          show={showMember}
-        />
-      ) : (
-        <>
-          {found.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("team.noneFound")}
-            </p>
-          ) : part === "dashboard" ? (
-            <TeamDashboard
-              work={work}
-              teams={found}
-              open={open}
-              ask={setChange}
-            />
-          ) : (
-            <TeamList
-              work={work}
-              teams={found}
-              flat={!!wanted}
-              turned={turned}
-              turn={turn}
-              open={open}
-              ask={setChange}
-            />
-          )}
-          {!wanted && <Unassigned work={work} show={showMember} />}
-        </>
-      )}
-      {change && (
-        <TeamDialog
-          core={core}
-          org={org}
-          work={work}
-          change={change}
-          close={() => setChange(undefined)}
-          done={done}
-        />
-      )}
-    </div>
-  );
 }
 
-// The people and bots no team holds, known only once every team's
-// members are read.
-function Unassigned({
-  work,
-  show,
-}: {
-  work: Teamwork;
-  show: (id: string, bot: boolean) => void;
-}) {
+// The organization's Teams screen (ADR-0398), the one the web draws too.
+export function Teams({
+  core,
+  ...screen
+}: Omit<React.ComponentProps<typeof TeamsScreen>, "port"> & { core: Core }) {
   const t = useT();
-  const roll = rollOf(work.teams ?? [], work.members);
-  const held = new Set(roll.state === "read" ? roll.members : []);
-  const rest =
-    roll.state === "read"
-      ? [...work.people.values()].filter((one) => !held.has(one.id))
-      : [];
-  if (roll.state === "read" && rest.length === 0) return null;
+  const looks = useContext(LooksContext);
+  const env = useMemo(
+    () => ({
+      t,
+      why: (error: unknown) => message(error, t),
+      looks,
+    }),
+    [t, looks],
+  );
+  const port = useMemo(() => teamsPort(core), [core]);
   return (
-    <section aria-label={t("team.unassigned")} className="flex flex-col gap-2">
-      <h2 className="text-sm font-semibold">
-        {t("team.unassigned")}
-        {roll.state === "read" && !work.botsUnread && ` ${rest.length}`}
-      </h2>
-      {roll.state !== "read" && (
-        <p
-          role={roll.state === "unread" ? "alert" : "status"}
-          className="text-xs text-muted-foreground"
-        >
-          {t(`team.unassigned.${roll.state}`)}
-        </p>
-      )}
-      <ul>
-        {rest.map((person) => (
-          <TeamMember
-            key={person.id}
-            person={person}
-            actions={[
-              { label: t("team.show"), run: () => show(person.id, person.bot) },
-            ]}
-          />
-        ))}
-      </ul>
-    </section>
+    <TeamsProvider env={env}>
+      <TeamsScreen port={port} {...screen} />
+    </TeamsProvider>
   );
 }

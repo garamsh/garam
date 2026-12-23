@@ -5,20 +5,21 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@garam/design/ui/breadcrumb";
-import { Button } from "@garam/design/ui/button";
-import { Input } from "@garam/design/ui/input";
+} from "../ui/breadcrumb";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
 import { Fragment, useEffect, useRef, useState } from "react";
 
-import { useT } from "./i18n";
-import { message } from "./message";
-import type { Core } from "./place";
-import type { TeamChange } from "./TeamDialog";
-import { Faces } from "./TeamFaces";
-import { TeamMember } from "./TeamMember";
-import { TeamMenu } from "./TeamMenu";
-import { rollOf, type Team } from "./teams";
-import type { Teamwork } from "./useTeams";
+import { openMore } from "./context-menu";
+import { useEnv } from "./env";
+import type { TeamsPort } from "./port";
+import type { TeamChange } from "./dialog";
+import { Faces } from "./faces";
+import { TeamMember } from "./member";
+import { TeamMenu } from "./menu";
+import type { Team } from "./port";
+import { rollOf } from "./tree";
+import type { Teamwork } from "./use-teams";
 
 // How many of the teams under one are shown before asking for all.
 const SUBTEAMS = 4;
@@ -27,7 +28,7 @@ const KINDS = ["all", "people", "bots"] as const;
 
 // One team: the teams under it and everyone in it or in them.
 export function TeamPage({
-  core,
+  port,
   org,
   work,
   team,
@@ -36,7 +37,7 @@ export function TeamPage({
   ask,
   show,
 }: {
-  core: Core;
+  port: TeamsPort;
   org: string;
   work: Teamwork;
   team: Team;
@@ -48,7 +49,7 @@ export function TeamPage({
   // Opens someone in the list of people or of bots.
   show: (id: string, bot: boolean) => void;
 }) {
-  const t = useT();
+  const { t, why } = useEnv();
   const [all, setAll] = useState(
     () => work.tree.under(team).findIndex((one) => one.id === back) >= SUBTEAMS,
   );
@@ -76,10 +77,10 @@ export function TeamPage({
     );
   const remove = (from: Team, id: string) => {
     setFailure(undefined);
-    core
+    port
       .removeTeamMember(org, from.id, id)
       .then(work.refresh, (error) =>
-        setFailure(t("team.changeFailed", { reason: message(error, t) })),
+        setFailure(t("team.changeFailed", { reason: why(error) })),
       );
   };
   return (
@@ -104,7 +105,7 @@ export function TeamPage({
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-3" onContextMenu={openMore}>
           <h1
             ref={title}
             tabIndex={-1}

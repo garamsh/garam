@@ -1,16 +1,17 @@
-import { Button } from "@garam/design/ui/button";
+import { Button } from "../ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@garam/design/ui/dropdown-menu";
+} from "../ui/dropdown-menu";
 import { EllipsisIcon } from "lucide-react";
 
-import { useT } from "./i18n";
-import type { Word } from "./messages.en";
-import { Face } from "./TeamFaces";
-import type { Person } from "./useTeams";
+import { openMore } from "./context-menu";
+import { useT } from "./env";
+import type { Word } from "./words";
+import { Face } from "./faces";
+import type { Person } from "./use-teams";
 
 const ROLES: Record<string, Word> = {
   owner: "membership.owner",
@@ -32,7 +33,10 @@ export function TeamMember({
   const t = useT();
   const role = person.role && ROLES[person.role];
   return (
-    <li className="flex min-h-14 items-center gap-4 border-t px-2 py-2">
+    <li
+      onContextMenu={openMore}
+      className="flex min-h-14 items-center gap-4 border-t px-2 py-2"
+    >
       <Face person={person} size={40} />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-semibold">
@@ -52,6 +56,7 @@ export function TeamMember({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
+            data-more
             variant="ghost"
             size="icon-sm"
             aria-label={t("team.actions", { name: person.name || person.id })}

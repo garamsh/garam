@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -60,11 +61,19 @@ type agentSeen struct {
 	MCPServers   json.RawMessage `json:"mcpServers"`
 	SystemPrompt json.RawMessage `json:"systemPrompt"`
 	Model        string          `json:"model"`
-	Prompt       []string        `json:"prompt"`
-	Version      int             `json:"version"`
+	// Loaded is the session session/load named, empty for a new one.
+	Loaded  string   `json:"loaded"`
+	Prompt  []string `json:"prompt"`
+	Version int      `json:"version"`
 	// PID is the agent process's, so a test sees whether it was started again.
 	PID int `json:"pid"`
 }
+
+// fakeKept is the file the fake agent keeps the session id in.
+func fakeKept(id string) string { return filepath.Join(os.Getenv("HOME"), id) }
+
+// fakeNoLoad has the fake agent take no session/load.
+const fakeNoLoad = "ACPADAPTER_FAKE_NO_LOAD"
 
 type fakeMessage struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -176,7 +185,7 @@ func (f *fakeAgent) request(m fakeMessage) {
 		if v := os.Getenv(fakeProtocol); v != "" {
 			_, _ = fmt.Sscan(v, &version)
 		}
-		sessionCapabilities := map[string]any{}
+		sessionCapabilities := map[string]any{"delete": map[string]any{}}
 		if os.Getenv(fakeNoSystemPrompt) == "" {
 			sessionCapabilities["systemPrompt"] = map[string]any{}
 		}
@@ -186,6 +195,7 @@ func (f *fakeAgent) request(m fakeMessage) {
 			"agentCapabilities": map[string]any{
 				"mcpCapabilities":     map[string]any{"http": os.Getenv(fakeNoHTTP) == "", "sse": false},
 				"sessionCapabilities": sessionCapabilities,
+				"loadSession":         os.Getenv(fakeNoLoad) == "",
 			},
 			"authMethods": []any{map[string]any{"id": "fake-login", "name": "Log in"}},
 		})
@@ -214,7 +224,33 @@ func (f *fakeAgent) request(m fakeMessage) {
 		}
 		// An update outside a prompt, as an agent's greeting is, which no task reports.
 		f.say("greeting outside a prompt")
+		if strings.Contains(p.Cwd, "conversations") {
+			_ = os.WriteFile(fakeKept("fake-session"), nil, 0o600)
+		}
 		f.result(m.ID, map[string]any{"sessionId": "fake-session", "configOptions": options})
+	case "session/load":
+		var p struct {
+			SessionID string `json:"sessionId"`
+			Cwd       string `json:"cwd"`
+		}
+		_ = json.Unmarshal(m.Params, &p)
+		if _, err := os.Stat(fakeKept(p.SessionID)); err != nil {
+			f.refuse(m.ID, -32002, "session not found")
+			return
+		}
+		f.mu.Lock()
+		f.seen.Cwd, f.seen.Loaded = p.Cwd, p.SessionID
+		f.mu.Unlock()
+		// The conversation is replayed before the answer, which no task reports.
+		f.say("a turn of before")
+		f.result(m.ID, map[string]any{})
+	case "session/delete":
+		var p struct {
+			SessionID string `json:"sessionId"`
+		}
+		_ = json.Unmarshal(m.Params, &p)
+		_ = os.Remove(fakeKept(p.SessionID))
+		f.result(m.ID, map[string]any{})
 	case "session/set_config_option":
 		var p struct {
 			ConfigID string `json:"configId"`

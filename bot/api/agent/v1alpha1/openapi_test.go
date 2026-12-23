@@ -27,7 +27,7 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 	c.Struct("EventPage", v1alpha1.EventPage{})
 	c.Struct("ErrorBody", v1alpha1.ErrorBody{})
 	c.Enum("SessionState", string(v1alpha1.SessionIdle), string(v1alpha1.SessionWorking), string(v1alpha1.SessionUnknown))
-	c.Enum("EventType", string(v1alpha1.EventMessage), string(v1alpha1.EventToolCall), string(v1alpha1.EventToolResult), string(v1alpha1.EventTaskDone))
+	c.Enum("EventType", string(v1alpha1.EventMessage), string(v1alpha1.EventToolCall), string(v1alpha1.EventToolResult), string(v1alpha1.EventConversationStarted), string(v1alpha1.EventTaskDone))
 	c.Enum("Outcome", string(v1alpha1.OutcomeCompleted), string(v1alpha1.OutcomeFailed), string(v1alpha1.OutcomeStopped))
 	c.Enum("Code", string(v1alpha1.CodeInvalid), string(v1alpha1.CodeUnauthorized), string(v1alpha1.CodeNotFound),
 		string(v1alpha1.CodeConflict), string(v1alpha1.CodeBusy), string(v1alpha1.CodeInternal))
@@ -39,6 +39,7 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 		"DELETE "+sessions,
 		"POST "+sessions+"/tasks",
 		"POST "+sessions+"/tasks/{task}/stop",
+		"POST "+sessions+"/conversations/{conversation}/forget",
 		"GET "+sessions+"/events",
 	)
 	c.Done()

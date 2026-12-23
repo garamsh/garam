@@ -54,6 +54,8 @@ func Cases() []Case {
 		{Requirement: "ENV-1", Name: "a task whose environment breaks a rule is refused naming no value", run: environmentRefused},
 		{Requirement: "ENV-1", Name: "a task given again with another environment is the same task", run: environmentSameTask},
 		{Requirement: "WMODEL-1", Name: "a task whose model is malformed is refused", run: taskModelRefused},
+		{Requirement: "CONV-1", Name: "a task that names a conversation is refused without a home, and one whose name is malformed is refused", run: conversationRefused},
+		{Requirement: "CONV-3", Name: "forgetting a conversation the workspace does not hold answers 204, and 409 while a task runs", run: conversationForgotten},
 		{Requirement: "ENV-2", Name: "no answer or event holds a value of a task's environment", run: environmentKept},
 	}
 }
@@ -94,6 +96,26 @@ func taskModelRefused(t *testing.T, s *Subject) {
 		body.Model = model
 		s.call(t, http.MethodPost, "sessions/modelrefused/tasks", body).want(t, "POST a task with the model "+model, http.StatusBadRequest, v1alpha1.CodeInvalid)
 	}
+}
+
+func conversationRefused(t *testing.T, s *Subject) {
+	s.session(t, "convrefused")
+	for _, name := range []string{"conformance-conversation-1", "short", "../../../../etc/passwd", strings.Repeat("c", 129)} {
+		body := task("bad", "Reply with the word ready.")
+		body.Conversation = name
+		s.call(t, http.MethodPost, "sessions/convrefused/tasks", body).want(t, "POST a task of the conversation "+name, http.StatusBadRequest, v1alpha1.CodeInvalid)
+	}
+}
+
+func conversationForgotten(t *testing.T, s *Subject) {
+	s.session(t, "convforget")
+	const forget = "sessions/convforget/conversations/conformance-conversation-1/forget"
+	s.call(t, http.MethodPost, forget, nil).want(t, "forget", http.StatusNoContent, "")
+	s.task(t, "convforget", "hold", HoldInput)
+	s.call(t, http.MethodPost, forget, nil).want(t, "forget while a task runs", http.StatusConflict, v1alpha1.CodeBusy)
+	s.call(t, http.MethodPost, "sessions/convforget/tasks/hold/stop", nil).want(t, "stop hold", http.StatusAccepted, "")
+	s.until(t, "convforget", 0, doneOf("hold"))
+	s.call(t, http.MethodPost, "sessions/convforget/conversations/short/forget", nil).want(t, "forget a malformed name", http.StatusBadRequest, v1alpha1.CodeInvalid)
 }
 
 func environmentSameTask(t *testing.T, s *Subject) {

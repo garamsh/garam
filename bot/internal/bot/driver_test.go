@@ -57,6 +57,8 @@ type adapterPlace struct {
 	refuseInfo atomic.Bool
 	// release, where set, is the specRelease the adapter's info answers in place of agentfake's.
 	release atomic.Pointer[string]
+	// cutForget has the connection of a forget cut with no answer.
+	cutForget atomic.Bool
 	// holding is the number of events reads the adapter holds open, held how many it has held, and
 	// broken how many it had held at the test's last break.
 	holding, held atomic.Int32
@@ -113,6 +115,9 @@ func startAdapter(t *testing.T) *adapterPlace {
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(agent.Info{Harness: agentfake.Harness, SpecRelease: *release, Services: p.serves})
 			return
+		}
+		if p.cutForget.Load() && strings.HasSuffix(r.URL.Path, "/forget") {
+			panic(http.ErrAbortHandler)
 		}
 		if p.refuseInfo.Load() && strings.HasSuffix(r.URL.Path, "/info") {
 			w.Header().Set("Content-Type", "application/json")

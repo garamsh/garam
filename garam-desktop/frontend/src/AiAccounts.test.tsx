@@ -18,6 +18,7 @@ import {
   LoginState,
 } from "./place";
 import type { ShownAccount } from "./accounts";
+import { LanguageProvider } from "./i18n";
 import { AccountsProvider, SignInNeeded } from "./SignIns";
 import { stubCore } from "./stubCore";
 import { Transcript } from "./Transcript";
@@ -106,6 +107,27 @@ test("draws nothing a daemon did not answer: no switch, no usage, no in use", as
   expect(screen.queryByText("In use")).toBeNull();
   expect(screen.queryByRole("button", { name: "Switch" })).toBeNull();
   expect(screen.queryByRole("button", { name: /^Move / })).toBeNull();
+});
+
+test("names a login whose owner is not known yet in the app's language, and no other by it", async () => {
+  localStorage.setItem("garam-desktop:language", "ko");
+  render(
+    <LanguageProvider
+      core={{ language: async () => "ko", setLanguage: async (l) => l }}
+    >
+      <AccountsProvider
+        core={core([account({ label: "This PC's login" }), second])}
+      >
+        <AiAccounts
+          core={core([account({ label: "This PC's login" }), second])}
+        />
+      </AccountsProvider>
+    </LanguageProvider>,
+  );
+
+  expect(await screen.findByText("이 PC의 로그인")).toBeDefined();
+  expect(screen.queryByText("This PC's login")).toBeNull();
+  expect(screen.getByText("team@example.com")).toBeDefined();
 });
 
 test("shows the usage, the limit's end and the account in use", async () => {

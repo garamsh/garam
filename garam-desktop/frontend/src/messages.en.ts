@@ -70,6 +70,7 @@ export const en = {
   "aiAccounts.needed": "{engine} needs a sign-in",
   "aiAccounts.settingsNeeded": "Settings, sign-in needed",
   "aiAccounts.add": "Add an account",
+  "aiAccounts.ofPc": "This PC's login",
   "aiAccounts.risk":
     "Bots can read this login. Use an API key if you would rather they did not.",
   "aiAccounts.apiKey": "API key",

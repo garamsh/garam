@@ -69,6 +69,8 @@ func TestService_SendsAsTheBotAtTheMailAndChatRoutes(t *testing.T) {
 	cases := map[string]struct{ tool, arguments, sent, told string }{
 		"mail to a bot": {hubtool.SendMail, `{"to":"` + otherGRN + `","text":"hi"}`,
 			base + `other/mail {"body":"hi"}`, `{"id":"m2","state":"sent"}`},
+		"mail to a member's bot": {hubtool.SendMail, `{"to":"grn:acme/iam/seat/helper","text":"hi"}`,
+			`POST /v1/orgs/acme/seats/helper/mail {"body":"hi"}`, `{"id":"m2","state":"sent"}`},
 		"an answer": {hubtool.SendMail, `{"to":"` + otherGRN + `","text":"yes","replyTo":"m1"}`,
 			base + `keeper/mail/m1/reply {"body":"yes"}`, `{"id":"m2","state":"sent"}`},
 		"an answer that named someone else": {hubtool.SendMail, `{"to":"` + kim + `","text":"yes","replyTo":"m1"}`,
@@ -99,7 +101,11 @@ func TestService_SendsAsTheBotAtTheMailAndChatRoutes(t *testing.T) {
 func TestService_RefusesAMessageBeforeItIsSent(t *testing.T) {
 	const toWhom = "a member or a bot of your organization"
 	cases := map[string]struct{ tool, to, want string }{
-		"a chat to a bot":             {hubtool.SendChat, otherGRN, hubtool.NotSent(hubtool.KindChat, otherGRN).Error()},
+		"a chat to a bot": {hubtool.SendChat, otherGRN, hubtool.NotSent(hubtool.KindChat, otherGRN).Error()},
+		"a chat to a member's bot": {hubtool.SendChat, "grn:acme/iam/seat/helper",
+			hubtool.NotSent(hubtool.KindChat, "grn:acme/iam/seat/helper").Error()},
+		"another organization's seat": {hubtool.SendMail, "grn:globex/iam/seat/helper", toWhom},
+		"a seat that names a route":   {hubtool.SendMail, "grn:acme/iam/seat/..", "no identifier"},
 		"mail to itself":              {hubtool.SendMail, keeperGRN, "a message goes to someone else"},
 		"mail to me":                  {hubtool.SendMail, "me", "a message goes to someone else"},
 		"another organization's bot":  {hubtool.SendMail, "grn:globex/iam/bot/other", toWhom},

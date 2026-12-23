@@ -26,6 +26,12 @@ const (
 	scopeSend    = "iam:message.send"
 )
 
+// scopeContacts is what reading whom a bot can write to needs: each kind of entry, its teams, whether it may
+// be written to and whether it is there (garam-server ADR-0394).
+var scopeContacts = []string{
+	"iam:org.member-list", "iam:bot.read", "iam:group.read", "iam:group.member-list", "iam:presence.read", scopeSend,
+}
+
 // pageSize is the query that says how many a list answers at most.
 const pageSize = "pageSize"
 
@@ -60,6 +66,8 @@ type call struct {
 	// organization's Cowork and hubtool.ErrUnsure.
 	by     string
 	unsure error
+	// absent is what a garam that serves no such route is told as, nil where every garam does.
+	absent error
 }
 
 // tokens are the delegated tokens of one tool call, by their scope. A tool call that reads many pages asks for
@@ -140,10 +148,15 @@ func (s *Service) send(ctx context.Context, bot string, held tokens, c call, out
 		return nil
 	default:
 		var problem struct {
+			Kind   string `json:"kind"`
 			Reason string `json:"reason"`
 			Detail string `json:"detail"`
 		}
 		_ = json.Unmarshal(read, &problem)
+		// Only a route garam serves answers what it could not find.
+		if c.absent != nil && response.StatusCode == http.StatusNotFound && problem.Kind == "" {
+			return c.absent
+		}
 		why := hubtool.Refused(c.by, response.StatusCode, problem.Reason, problem.Detail)
 		// Only a refusal says nothing was written.
 		if writes && (response.StatusCode < http.StatusBadRequest || response.StatusCode >= http.StatusInternalServerError) {

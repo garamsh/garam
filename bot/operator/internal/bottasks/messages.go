@@ -13,7 +13,7 @@ import (
 
 // place is what the tools of hubtool reach as the bot, whose posts in a room are signed name.
 func (t tasks) place(name string) hubtool.Place {
-	return hubtool.Place{Messages: messages{t}, Cowork: cowork{as: t, name: name}, Comments: comments{t}}
+	return hubtool.Place{Messages: messages{t}, Contacts: contacts{t}, Cowork: cowork{as: t, name: name}, Comments: comments{t}}
 }
 
 // path is route below the organization's, with each {} the next of ids as one segment.
@@ -68,7 +68,14 @@ type mail struct {
 // Send implements hubtool.Messages.
 func (m messages) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, error) {
 	named, isName := strings.CutPrefix(d.To, "grn:")
+	route := "/registered-bots/{}/mail"
 	org, bot, isBot := strings.Cut(named, "/iam/bot/")
+	if !isBot {
+		// The address of a member's bot is its seat's.
+		if org, bot, isBot = strings.Cut(named, "/iam/seat/"); isBot {
+			route = "/seats/{}/mail"
+		}
+	}
 	isPerson := strings.Contains(named, "/iam/user/")
 	switch {
 	case d.To == "me" || d.To == m.as.grn:
@@ -89,7 +96,7 @@ func (m messages) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, er
 	case d.ReplyTo != "":
 		c.path, err = m.as.path("/registered-bots/"+m.as.slug+"/mail/{}/reply", d.ReplyTo)
 	default:
-		c.path, err = m.as.path("/registered-bots/{}/mail", bot)
+		c.path, err = m.as.path(route, bot)
 	}
 	if err != nil {
 		return hubtool.Sent{}, err

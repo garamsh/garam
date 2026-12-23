@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -102,9 +103,11 @@ func serving(t *testing.T, w tokenbroker.Workspaces, g tokenbroker.Garam, with .
 		cancel()
 		require.NoError(t, <-done)
 	})
+	// The socket's file appears when it is bound, before it listens, and a
+	// call made in between is refused: what is waited on is a connection.
 	require.Eventually(t, func() bool {
-		_, err := os.Stat(egresssocket.TokenBroker(dir))
-		return err == nil
+		c, err := net.Dial("unix", egresssocket.TokenBroker(dir))
+		return err == nil && c.Close() == nil
 	}, 5*time.Second, 10*time.Millisecond)
 	conn, err := grpc.NewClient("unix://"+egresssocket.TokenBroker(dir), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	require.NoError(t, err)

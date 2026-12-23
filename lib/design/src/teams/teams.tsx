@@ -29,8 +29,6 @@ import { type Teamwork, useTeams } from "./use-teams";
 // teams, the people or the bots.
 export type TeamsPart = "dashboard" | "teams" | "people" | "bots";
 
-const KINDS = ["people", "bots"] as const;
-
 // The names are found without asking, above this many.
 const FINDS = 10;
 // No team turned, before any is.
@@ -233,7 +231,7 @@ export function TeamsScreen({
             <>
               {/* The people and bots no team holds. */}
               <Unassigned work={work} show={showMember} />
-              {part === "teams" && <Rosters show={show} />}
+              {part === "teams" && <Bots show={show} />}
             </>
           ) : team ? (
             <TeamPage
@@ -270,7 +268,7 @@ export function TeamsScreen({
                 />
               )}
               {!wanted && <Unassigned work={work} show={showMember} />}
-              {part === "teams" && <Rosters show={show} />}
+              {part === "teams" && <Bots show={show} />}
             </>
           )}
           {change && (
@@ -289,23 +287,20 @@ export function TeamsScreen({
   );
 }
 
-// The way from the list of teams to everyone of a kind, in a team or not.
-function Rosters({ show }: { show: (part: TeamsPart) => void }) {
+// The way from the list of teams to the organization's bots, in a team
+// or not: a bot is offered to the organization there, and no other
+// screen does that. People are invited and given roles under Admin.
+function Bots({ show }: { show: (part: TeamsPart) => void }) {
   const t = useT();
   return (
-    <div className="flex gap-4">
-      {KINDS.map((one) => (
-        <Button
-          key={one}
-          variant="link"
-          size="sm"
-          className="px-0 text-muted-foreground"
-          onClick={() => show(one)}
-        >
-          {t(`team.all.${one}`)}
-        </Button>
-      ))}
-    </div>
+    <Button
+      variant="link"
+      size="sm"
+      className="self-start px-0 text-muted-foreground"
+      onClick={() => show("bots")}
+    >
+      {t("team.all.bots")}
+    </Button>
   );
 }
 

@@ -589,9 +589,9 @@ test("draws a bot's saved look in the chats and saves a new one", async () => {
 
   toMenu("My bots");
   fireEvent.click(
-    await within(
-      await screen.findByRole("navigation", { name: "My bots" }),
-    ).findByRole("button", { name: /^Loa/ }),
+    await within(await screen.findByRole("table")).findByRole("button", {
+      name: /^Loa/,
+    }),
   );
   fireEvent.click(screen.getByRole("button", { name: "Instructions" }));
   fireEvent.click(await screen.findByRole("button", { name: "Change look" }));

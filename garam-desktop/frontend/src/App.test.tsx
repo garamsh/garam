@@ -172,19 +172,19 @@ function show(bots: Bot[]) {
 }
 
 const pick = (name: RegExp) =>
-  within(screen.getByRole("navigation", { name: "My bots" })).getByRole(
-    "button",
-    {
-      name,
-    },
-  );
+  within(screen.getByRole("table")).getByRole("button", {
+    name,
+  });
 
+// Each bot's name and state, as the table says them.
 const rows = () =>
-  [
-    ...within(screen.getByRole("navigation", { name: "My bots" })).getByRole(
-      "list",
-    ).children,
-  ].map((row) => row.textContent);
+  within(screen.getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => {
+      const [, name, state] = within(row).getAllByRole("cell");
+      return `${name.textContent}${state.textContent}`;
+    });
 
 test("lists each bot with one state word", async () => {
   await show([
@@ -388,9 +388,9 @@ test("carries no bot's failure to the next bot opened", async () => {
   );
   await toBots();
   fireEvent.click(
-    await within(
-      await screen.findByRole("navigation", { name: "My bots" }),
-    ).findByRole("button", { name: /^first/ }),
+    await within(await screen.findByRole("table")).findByRole("button", {
+      name: /^first/,
+    }),
   );
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
   expect((await screen.findByRole("alert")).textContent).toBe("no room");

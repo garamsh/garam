@@ -176,7 +176,6 @@ export const orgEn = {
   "team.add.title": "Add to {name}",
   "team.add.action": "Add member",
   "team.all.bots": "All bots",
-  "team.all.people": "All people",
   "team.add.who": "Who",
   "team.add.choose": "Choose",
   "team.delete.title": "Delete {name}?",

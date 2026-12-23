@@ -176,7 +176,6 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "team.add.title": "{name}에 추가",
   "team.add.action": "멤버 추가",
   "team.all.bots": "봇 전체 보기",
-  "team.all.people": "사람 전체 보기",
   "team.add.who": "누구",
   "team.add.choose": "고르기",
   "team.delete.title": "{name} 팀을 삭제할까요?",

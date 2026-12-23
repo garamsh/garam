@@ -1,6 +1,5 @@
 import { Button } from "@garam/design/ui/button";
 import { BotIcon } from "lucide-react";
-import type { ReactNode } from "react";
 
 import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile } from "./BotProfile";
@@ -28,7 +27,6 @@ export function BotList({
   changed,
   paused,
   chat,
-  signIn,
 }: {
   core: Core;
   bots: Bot[];
@@ -41,8 +39,6 @@ export function BotList({
   paused: (done: Undoable) => void;
   // Opens the chat with a bot.
   chat: (name: string) => void;
-  // The login the bots wait for, drawn under the screen's header.
-  signIn?: ReactNode;
 }) {
   const t = useT();
   const format = useFormat();
@@ -71,7 +67,6 @@ export function BotList({
             </Button>
           }
         />
-        <div className="px-6 pb-4 empty:hidden">{signIn}</div>
       </>
     );
   }
@@ -101,7 +96,6 @@ export function BotList({
         core={core}
         changed={changed}
         newBot={newBot}
-        above={signIn && <div className="empty:hidden">{signIn}</div>}
       >
         {selected !== undefined && (
           <BotProfile

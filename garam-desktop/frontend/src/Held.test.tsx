@@ -14,7 +14,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { App } from "./App";
 import { dropCowork } from "./Cowork";
 import { NodeType } from "./coworkCore";
-import { spaceMenu, toMenu, toTeamsList } from "./shellTesting";
+import { spaceMenu, toMenu, toPeople } from "./shellTesting";
 import { stubCore } from "./stubCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 import { organizationsOf } from "./stubOrganization";
@@ -27,6 +27,14 @@ afterEach(() => {
   forgetHeld();
   localStorage.clear();
 });
+
+const sam = {
+  id: "u1",
+  name: "Sam",
+  since: "2026-12-01T00:00:00Z",
+  role: "owner",
+  you: false,
+};
 
 async function show(over: Parameters<typeof stubCore>[0] = {}) {
   render(
@@ -98,9 +106,9 @@ test("what was typed to find a team is there as Teams is come back to", async ()
 });
 
 test("the filter chosen among the people stays as Teams is come back to", async () => {
-  await show();
+  await show({ members: async () => [sam] });
   toMenu("Teams");
-  await toTeamsList("People");
+  await toPeople("Sam");
   const bots = () =>
     within(screen.getByRole("group", { name: "People and bots" })).getByRole(
       "button",

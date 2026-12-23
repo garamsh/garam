@@ -13,18 +13,24 @@ export function toMenu(name: string) {
   if (row.getAttribute("aria-current") !== "page") fireEvent.click(row);
 }
 
-// Goes to the list of teams, or from it to everyone of a kind.
-export async function toTeamsList(kind: "Teams" | "People" | "Bots") {
+// Goes to the list of teams, or from it to the organization's bots.
+export async function toTeamsList(kind: "Teams" | "Bots") {
   await screen.findByRole("heading", { name: /^Teams/ });
   fireEvent.mouseDown(await screen.findByRole("tab", { name: "List" }), {
     button: 0,
   });
   if (kind === "Teams") return;
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: kind === "People" ? "All people" : "All bots",
-    }),
+  fireEvent.click(await screen.findByRole("button", { name: "All bots" }));
+}
+
+// Goes from the list of teams to the people, through a person's row.
+export async function toPeople(name: string) {
+  await toTeamsList("Teams");
+  fireEvent.keyDown(
+    await screen.findByRole("button", { name: `Actions for ${name}` }),
+    { key: "Enter" },
   );
+  fireEvent.click(screen.getByRole("menuitem", { name: "Show in list" }));
 }
 
 // Chooses an organization from the column's top.

@@ -2,14 +2,13 @@ import { BotsTable, usePicked } from "@garam/design/bots/table";
 import { Button } from "@garam/design/ui/button";
 import { type HeldAbout, useHeldScroll } from "@garam/design/hooks/use-held";
 import { PauseIcon, PlayIcon } from "lucide-react";
-import { Fragment, type ReactNode, useState, useContext } from "react";
+import { type ReactNode, useState } from "react";
 
 import { PlaceTag } from "./BotProfile";
 import { BotWords } from "./BotWords";
 import { StarMark, useFavorites } from "./favorites";
 import { HubAvatar } from "./HubAvatar";
 import { useT } from "./i18n";
-import { InColumn, ListSlot } from "./ListColumn";
 import { message } from "./message";
 import { type Bot, type Core, StopMode } from "./place";
 
@@ -36,7 +35,7 @@ export type BotRow = {
 // The Bots screen (ADR-0365): every bot at once, how each is, which AI
 // runs it and where, with several chosen to start or pause together. A
 // bot is opened in its profile, which children draw beside the list;
-// there is no chat here. The list also folds out under the menu's row.
+// there is no chat here.
 export function BotTable({
   title,
   rows,
@@ -127,49 +126,8 @@ export function BotTable({
       const answer = await core.stop(bot.name, StopMode.StopAfterCurrent);
       return answer.afterCurrentUnsupported ? t("pause.tooOld") : undefined;
     });
-  const listed = useContext(ListSlot);
   return (
     <div className="flex min-h-0 flex-1">
-      {/* Under the menu's row alone: beside the table it would say
-          the same twice. */}
-      {listed && (
-        <InColumn>
-          {/* The table below opens the same profiles, so a row here is
-              no second stop in the tab order. */}
-          <nav aria-label={title} className="flex shrink-0 flex-col">
-            {groups.map((group) => (
-              <Fragment key={group.label ?? ""}>
-                {group.label && (
-                  <p className="px-2 py-1 text-caption text-muted-foreground">
-                    {group.label}
-                  </p>
-                )}
-                <ul aria-label={group.label} className="flex flex-col gap-0.5">
-                  {group.rows.map((row) => (
-                    <li key={row.id}>
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        onClick={() => choose(row.id)}
-                        aria-current={row.id === chosen || undefined}
-                        className={`flex w-full items-center gap-2 min-h-8 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-sidebar-accent ${row.id === chosen ? "bg-sidebar-accent font-medium" : ""}`}
-                      >
-                        <HubAvatar id={row.avatar} size={20} />
-                        <span className="min-w-0 flex-1 truncate">
-                          {row.name}
-                        </span>
-                        {group.starred && <StarMark />}
-                        {row.dot}
-                        <span className="sr-only">{row.word}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </Fragment>
-            ))}
-          </nav>
-        </InColumn>
-      )}
       <div
         ref={scrolled}
         className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-8 py-7"

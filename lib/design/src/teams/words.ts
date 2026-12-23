@@ -11,7 +11,6 @@ export type Word =
   | "team.actions"
   | "team.add.action"
   | "team.all.bots"
-  | "team.all.people"
   | "team.add.choose"
   | "team.add.title"
   | "team.add.who"

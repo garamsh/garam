@@ -27,6 +27,9 @@ type Page struct {
 	// Sheet is what the page says of its children, nil for a page
 	// that says nothing.
 	Sheet *cowork.Sheet `json:"sheet,omitempty"`
+	// OwnSheet marks a sheet made for the page's own properties alone,
+	// which does not make the page a drawer (ADR-0409).
+	OwnSheet bool `json:"ownSheet,omitempty"`
 	// TrashedAt marks the page in the trash.
 	TrashedAt *time.Time `json:"trashedAt,omitempty"`
 	File      *FileInfo  `json:"file,omitempty"`

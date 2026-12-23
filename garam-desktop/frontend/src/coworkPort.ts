@@ -24,7 +24,7 @@ import {
   type Sheet,
   type StoredPage,
   type PageSharing,
-} from "./cowork";
+} from "./coworkCore";
 import { answeredInTime } from "./tasks";
 
 // The shared screens' one door to a space's pages (ADR-0370), over the
@@ -71,8 +71,11 @@ const span = (v: Span, time: (at: string) => string): Span => ({
   ...(v.end && { end: time(v.end) }),
 });
 
-export const propDefs = (sheet: Sheet | undefined): PropDef[] =>
-  (sheet?.properties ?? []).map((d) => ({
+export const propDefs = (
+  sheet: Sheet | undefined,
+  list: "properties" | "ownProperties" = "properties",
+): PropDef[] =>
+  (sheet?.[list] ?? []).map((d) => ({
     id: d.id,
     name: d.name,
     kind: KINDS.includes(d.kind) ? (d.kind as Kind) : "unknown",
@@ -256,6 +259,9 @@ export function coworkPort(
       values: valuesOf(stored),
       valueBy: {},
       sheet: propDefs(sheet),
+      ...(sheet?.ownProperties && {
+        own: propDefs(sheet, "ownProperties"),
+      }),
       view: opens ?? (sheet?.properties?.length ? "table" : "list"),
       collection,
       ...choice,

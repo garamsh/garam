@@ -1,7 +1,7 @@
 import { CalendarIcon, SquareCheckBigIcon } from "lucide-react";
 
 import { statusWord, useDue, usePersonName } from "./CoworkItem";
-import { type CoworkNode, type Person, TodoStatus } from "./cowork";
+import { type CoworkNode, type Person, TodoStatus } from "./coworkCore";
 import { useFormat, useT } from "./i18n";
 import type { Word } from "./messages.en";
 

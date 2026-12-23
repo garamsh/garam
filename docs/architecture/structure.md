@@ -74,7 +74,10 @@ edges no workspace file declares.
     ([ADR-0396](./adr/0396-each-bot-has-contacts-that-are-its-teams-members-and-the-other-teams-addresses-the-rest-is-searched-and-a-team-is-written-to-at-an-address-that-outlives-who-answers.md));
   - `lib/cowork/`, the rules of a Cowork page the platform and the
     desktop app's personal store both apply: the kinds of a property
-    and their checks, a page's sheet, the filter, sort and grouping
+    and their checks, a page's sheet, what a page's values name (what
+    its parent defines and what it defines for itself,
+    [ADR-0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)),
+    the filter, sort and grouping
     of its views, the roles a share names
     ([ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)),
     a task's stages, moves and questions

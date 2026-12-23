@@ -1,4 +1,4 @@
-import type { TeamCore } from "./teams";
+import type { TeamCore } from "./teamCore";
 
 // An organization with no team, for a test to override.
 export const stubTeams: TeamCore = {

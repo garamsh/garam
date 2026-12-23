@@ -19,7 +19,7 @@ import { orgColor, orgInitial } from "@garam/design/lib/org-color";
 import { stubCore } from "./stubCore";
 import { TASK_WAIT, taskCalls } from "./tasks";
 import { coworkNode, fakeCowork } from "./stubCowork";
-import { NodeType } from "./cowork";
+import { NodeType } from "./coworkCore";
 import { organizationsOf } from "./stubOrganization";
 
 stubLocalStorage();

@@ -321,7 +321,10 @@ meetings, a schedule's or a to-do's fields and runs, comments, pins,
 backlinks, canvases, export and publishing. The view
 a person picks of a page's children is theirs until they make it the
 page's, which writes it first in the page's sheet; a list, which a sheet
-has no layout for, is kept on this PC.
+has no layout for, is kept on this PC. A property added on a page with
+no parent is the page's own and no child's; under a parent it is added
+to the parent's
+([ADR-0409](./adr/0409-a-cowork-page-has-properties-of-its-own-beside-those-its-parent-gives-kept-in-its-sealed-sheet.md)).
 A space's `CoworkPort` is kept for as long as the app runs, beyond the
 screen, so what was written and not yet kept, a refused write and a
 conflict left undecided are there when the page is opened again. An

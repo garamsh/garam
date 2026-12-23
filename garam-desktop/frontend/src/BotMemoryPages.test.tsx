@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { BotMemoryPages } from "./BotMemoryPages";
-import { NodeType } from "./cowork";
+import { NodeType } from "./coworkCore";
 import { coworkNode, fakeCowork } from "./stubCowork";
 
 afterEach(cleanup);

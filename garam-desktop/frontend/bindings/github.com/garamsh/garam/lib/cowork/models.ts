@@ -335,7 +335,8 @@ export enum PropertyID {
 /**
  * Sheet is what a page says of its children: the properties they have
  * beside the built-in ones, how it shows them, and the body a new
- * child starts with.
+ * child starts with. It also holds the properties of the page itself
+ * that no parent gives it (ADR-0409).
  */
 export interface Sheet {
     "properties": Definition[] | null;
@@ -347,6 +348,13 @@ export interface Sheet {
      * out says nothing of the mark: see [Sheet.Keep].
      */
     "drawer"?: boolean | null;
+
+    /**
+     * Own are the properties this page alone has, which its children
+     * do not. A write that leaves them out keeps them and an empty list
+     * takes them away: see [Sheet.Keep].
+     */
+    "ownProperties"?: Definition[] | null;
 }
 
 /**

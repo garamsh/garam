@@ -16,7 +16,7 @@ import {
   NodeType,
   type PageSharing,
   TRASH,
-} from "./cowork";
+} from "./coworkCore";
 import { useFormat, useT } from "./i18n";
 import { message } from "./message";
 

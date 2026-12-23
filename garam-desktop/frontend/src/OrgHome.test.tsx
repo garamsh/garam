@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { NodeType } from "./cowork";
+import { NodeType } from "./coworkCore";
 import { OrgHome } from "./OrgHome";
 import { RegistrationState } from "./registeredBots";
 import { stubCore } from "./stubCore";

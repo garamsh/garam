@@ -2,6 +2,8 @@ package cowork_test
 
 import (
 	"encoding/json"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -229,4 +231,105 @@ func TestSheetAddList_KeepsAListAndTakesAFreeID(t *testing.T) {
 	got := sheet.AddList(nil)
 	require.Equal(t, "list2", got.Views[0].ID)
 	require.NoError(t, got.Check(nil))
+}
+
+func TestPageDefinitions_APageHasItsOwnBesideItsParents(t *testing.T) {
+	parent := &cowork.Sheet{Properties: []cowork.Definition{{ID: "a", Name: "Theirs", Kind: cowork.KindText}}}
+	own := &cowork.Sheet{
+		Properties: []cowork.Definition{{ID: "c", Name: "For children", Kind: cowork.KindText}},
+		Own: []cowork.Definition{
+			{ID: "a", Name: "Mine", Kind: cowork.KindNumber},
+			{ID: "b", Name: "Mine too", Kind: cowork.KindText},
+		},
+	}
+	got := cowork.PageDefinitions(parent, own)
+
+	assert.Equal(t, "Theirs", got["a"].Name)
+	assert.Equal(t, "Mine too", got["b"].Name)
+	assert.NotContains(t, got, cowork.PropertyID("c"), "the page has what it gives its children")
+	assert.NotContains(t, cowork.Definitions(own), cowork.PropertyID("b"), "a child has what the page keeps")
+}
+
+func TestSheet_Keep_OwnPropertiesStayUnlessSaid(t *testing.T) {
+	cur := &cowork.Sheet{Own: []cowork.Definition{{ID: "b", Name: "Mine", Kind: cowork.KindText}}}
+	var silent, emptied, again cowork.Sheet
+	require.NoError(t, json.Unmarshal([]byte(`{"properties":[],"views":[]}`), &silent))
+	require.NoError(t, json.Unmarshal([]byte(`{"properties":[],"views":[],"ownProperties":[]}`), &emptied))
+
+	assert.Len(t, silent.Keep(cur).Own, 1, "a write that says nothing of it keeps it")
+	assert.Empty(t, emptied.Keep(cur).Own)
+	out, err := json.Marshal(emptied)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(out, &again))
+	assert.NotNil(t, again.Own, "an empty list does not survive encoding: %s", out)
+}
+
+func TestSheet_Check_OwnPropertiesHoldTheCollectionsRules(t *testing.T) {
+	text := cowork.Definition{ID: "b", Name: "Mine", Kind: cowork.KindText}
+	many := make([]cowork.Definition, cowork.MaxProperties+1)
+	for i := range many {
+		many[i] = cowork.Definition{ID: cowork.PropertyID("p" + strconv.Itoa(i)), Name: "n", Kind: cowork.KindText}
+	}
+	for _, tc := range []struct {
+		name string
+		next []cowork.Definition
+		want error
+	}{
+		{"too many", many, cowork.ErrSheet},
+		{"twice", []cowork.Definition{text, text}, cowork.ErrSheet},
+		{"a built-in", []cowork.Definition{{ID: cowork.PropertyStatus, Name: "s", Kind: cowork.KindText}}, cowork.ErrSheet},
+		{"another kind", []cowork.Definition{{ID: "b", Name: "Mine", Kind: cowork.KindNumber}}, cowork.ErrKindChanged},
+		{"as it was", []cowork.Definition{text}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := cowork.Sheet{Own: tc.next}.Check(&cowork.Sheet{Own: []cowork.Definition{text}})
+			assert.ErrorIs(t, err, tc.want)
+		})
+	}
+}
+
+func TestWithoutRemoved_DropsTheValuesOfThePagesOwnDefinitionsTakenAway(t *testing.T) {
+	text := func(id cowork.PropertyID) cowork.Definition {
+		return cowork.Definition{ID: id, Name: string(id), Kind: cowork.KindText}
+	}
+	old := cowork.NewSheet()
+	old.Own = []cowork.Definition{text("kept"), text("gone"), text("given")}
+	next := cowork.NewSheet()
+	next.Own = []cowork.Definition{text("kept")}
+	parent := cowork.NewSheet()
+	parent.Properties = []cowork.Definition{text("given")}
+	values := map[cowork.PropertyID]json.RawMessage{
+		"kept": []byte(`"a"`), "gone": []byte(`"b"`), "given": []byte(`"c"`), "other": []byte(`"d"`),
+	}
+
+	got := cowork.WithoutRemoved(values, &parent, &old, &next)
+
+	assert.Equal(t, map[cowork.PropertyID]json.RawMessage{
+		"kept": []byte(`"a"`), "given": []byte(`"c"`), "other": []byte(`"d"`),
+	}, got)
+	assert.Len(t, values, 4, "what it was given stays as it was")
+}
+
+func TestMadeForOwn(t *testing.T) {
+	own := cowork.NewSheet()
+	own.Own = []cowork.Definition{{ID: "a", Name: "A", Kind: cowork.KindText}}
+	// As a screen sends a new sheet back: empty lists for none.
+	sentBack := own
+	sentBack.Views = slices.Clone(own.Views)
+	for i := range sentBack.Views {
+		sentBack.Views[i].Filter, sentBack.Views[i].Sort = []cowork.Condition{}, []cowork.SortKey{}
+	}
+	gives := own
+	gives.Properties = []cowork.Definition{{ID: "b", Name: "B", Kind: cowork.KindText}}
+	empty := cowork.NewSheet()
+	drawer := cowork.NewDrawer()
+	drawer.Own = own.Own
+
+	assert.True(t, cowork.MadeForOwn(false, nil, own), "a first sheet of its own properties")
+	assert.True(t, cowork.MadeForOwn(false, nil, sentBack))
+	assert.True(t, cowork.MadeForOwn(true, &own, empty), "with the property gone again")
+	assert.False(t, cowork.MadeForOwn(false, &empty, own), "a sheet the page already had")
+	assert.False(t, cowork.MadeForOwn(false, nil, empty), "a drawer with no property")
+	assert.False(t, cowork.MadeForOwn(true, &own, gives), "one that now gives a field")
+	assert.False(t, cowork.MadeForOwn(true, &own, drawer), "one now marked")
 }

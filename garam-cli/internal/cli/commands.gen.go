@@ -2671,7 +2671,7 @@ var apiOperations = []apiOperation{
 		Args: []string{"page"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The version the sheet was written over."},
-			{Name: "sheet", In: "body", Kind: "json", Required: true, Help: "What a page says of its children (ADR-0356 decision 2)."},
+			{Name: "sheet", In: "body", Kind: "json", Required: true, Help: "What a page says of its children (ADR-0356 decision 2), and the properties it has of its own (ADR-0409)."},
 		},
 		BodyType: "application/json",
 		Columns:  []string{"bot", "at", "outcome", "note"},

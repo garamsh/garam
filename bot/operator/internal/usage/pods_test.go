@@ -77,11 +77,16 @@ func sluiceLimit(id, workspace string) sluiceEvent {
 			Limit: "tokensPerDay", At: at, RetryAfter: at.Add(14 * time.Hour)}}
 }
 
-// send posts events as the gateway does, one batch under its token.
+// send posts events as the gateway does, one batch under its token, and takes a 202.
 func (f *fixture) send(events ...sluiceEvent) {
 	f.t.Helper()
+	require.Equal(f.t, http.StatusAccepted, f.answer(events...))
+}
+
+func (f *fixture) answer(events ...sluiceEvent) int {
+	f.t.Helper()
 	token := f.token("system:serviceaccount:egress-system:sluice", usage.DefaultAudience)
-	require.Equal(f.t, http.StatusAccepted, f.post(token, "application/cloudevents-batch+json", events))
+	return f.post(token, "application/cloudevents-batch+json", events)
 }
 
 // reported are the ids of the events a report would carry.
@@ -157,16 +162,27 @@ func TestReceiver_ListsAgainForAPodMadeAfterTheLastList(t *testing.T) {
 	assert.Equal(t, []string{firstEvent}, f.reported())
 }
 
-func TestReceiver_AsksAgainOfAUIDAfterAListThatFailed(t *testing.T) {
+func TestReceiver_AnswersAPostWhoseWorkspaceItCouldNotReadToBeSentAgain(t *testing.T) {
 	f := newFixture(t)
-	f.listed = map[string]usage.Workspace{uidA: {BotNamespace: botNamespace, BotName: "a", BotUID: uidOfA}}
+	bot := usage.Workspace{BotNamespace: botNamespace, BotName: "a", BotUID: uidOfA}
+	f.listed = map[string]usage.Workspace{uidA: bot}
+	f.runOnce()
+	f.listed = map[string]usage.Workspace{uidA: bot, uidMoved: bot}
 	f.listErr = errors.New("the API server is away")
-	f.send(sluiceUsage(firstEvent, uidA))
-	require.Empty(t, f.reported())
+	batch := []sluiceEvent{sluiceUsage(firstEvent, uidA), sluiceUsage("e-2", uidMoved), sluiceUsage("e-3", uidNowhere)}
 
+	require.Equal(t, http.StatusServiceUnavailable, f.answer(batch...))
+	assert.Equal(t, []string{firstEvent}, f.reported(), "what it could name is held")
+	assert.Equal(t, 2, f.lists, "one list that failed answers the whole post")
+
+	// garam accepts a report before the gateway sends the batch again.
+	_, _, mark := f.buffer.Pending(connection.MaxUsagePerReport)
+	f.buffer.Taken(mark)
 	f.listErr = nil
-	f.send(sluiceUsage("e-2", uidA))
-	assert.Equal(t, []string{"e-2"}, f.reported(), "a list that failed remembers no UID as naming no Pod")
+
+	f.send(batch...)
+	assert.Equal(t, []string{"e-2"}, f.reported(),
+		"the failed list remembers no UID as naming no Pod, and the accepted event is not reported again")
 }
 
 func TestPods_ForgetsTheLongestUnseenPastMaxPods(t *testing.T) {

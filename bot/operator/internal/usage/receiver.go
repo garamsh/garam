@@ -136,12 +136,18 @@ func (r *Receiver) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	held, skipped := r.name(req.Context(), events)
+	held, skipped, unread := r.name(req.Context(), events)
 	r.cfg.Buffer.Hold(held)
 	if skipped != (dropCounts{}) {
 		r.cfg.Log.Info("usage events dropped", "sender", sender,
 			"unknownType", skipped.unknownType, "unreadable", skipped.unreadable,
 			"unknownWorkspace", skipped.unknownWorkspace, "undeclaredBot", skipped.undeclaredBot)
+	}
+	// The gateway posts the whole batch again after a 503, and the Buffer leaves out what it took.
+	if unread != nil {
+		r.cfg.Log.Warn("a usage event's workspace was not read", "sender", sender, "error", unread)
+		http.Error(w, "a workspace was not read", http.StatusServiceUnavailable)
+		return
 	}
 	w.WriteHeader(http.StatusAccepted)
 }
@@ -220,46 +226,59 @@ type dropCounts struct {
 }
 
 // name answers the events of a known type whose workspace runs a garam-owned Bot of this record, as a
-// report carries them, and how many it left out.
-func (r *Receiver) name(ctx context.Context, events []cloudEvent) ([]connection.UsageEvent, dropCounts) {
+// report carries them, how many it left out, and why a workspace was not read, where one was not.
+func (r *Receiver) name(ctx context.Context, events []cloudEvent) ([]connection.UsageEvent, dropCounts, error) {
 	out := make([]connection.UsageEvent, 0, len(events))
 	var dropped dropCounts
-	var mark uint64
+	var (
+		mark   uint64
+		unread error
+	)
 	if r.cfg.Pods != nil {
 		mark = r.cfg.Pods.mark()
 	}
 	for _, e := range events {
-		if item, ok := r.item(ctx, e, mark, &dropped); ok {
+		item, ok, err := r.item(ctx, e, mark, &dropped)
+		if err != nil {
+			unread = err
+		}
+		if ok {
 			out = append(out, item)
 		}
 	}
-	return out, dropped
+	return out, dropped, unread
 }
 
-// item is e as a report carries it, and false where it is left out, counted in dropped.
-func (r *Receiver) item(ctx context.Context, e cloudEvent, mark uint64, dropped *dropCounts) (connection.UsageEvent, bool) {
+// item is e as a report carries it, and false where it is left out: counted in dropped, or answered as an
+// error where its workspace was not read.
+func (r *Receiver) item(
+	ctx context.Context, e cloudEvent, mark uint64, dropped *dropCounts,
+) (connection.UsageEvent, bool, error) {
 	if e.Type != typeUsage && e.Type != typeLimit {
 		dropped.unknownType++
-		return connection.UsageEvent{}, false
+		return connection.UsageEvent{}, false, nil
 	}
 	var d gatewayData
 	if json.Unmarshal(e.Data, &d) != nil || d.Model == "" || d.Secret.Name == "" || e.Time.IsZero() {
 		dropped.unreadable++
-		return connection.UsageEvent{}, false
+		return connection.UsageEvent{}, false, nil
 	}
 	workspace := d.Workspace
 	if workspace == "" {
 		workspace = e.Subject
 	}
-	w, ok := r.workspaceOf(ctx, workspace, mark)
+	w, ok, err := r.workspaceOf(ctx, workspace, mark)
+	if err != nil {
+		return connection.UsageEvent{}, false, err
+	}
 	if !ok {
 		dropped.unknownWorkspace++
-		return connection.UsageEvent{}, false
+		return connection.UsageEvent{}, false, nil
 	}
 	declarationID, uid, ok := r.cfg.Bot(w.BotNamespace, w.BotName)
 	if !ok || uid != w.BotUID {
 		dropped.undeclaredBot++
-		return connection.UsageEvent{}, false
+		return connection.UsageEvent{}, false, nil
 	}
 	data := connection.UsageData{DeclarationID: declarationID, Route: d.Secret.Name, Model: d.Model}
 	if e.Type == typeUsage {
@@ -271,31 +290,22 @@ func (r *Receiver) item(ctx context.Context, e cloudEvent, mark uint64, dropped 
 	// What garam would refuse is not held: a report carrying it would be refused whole (REP-14).
 	if _, err := connection.CheckUsage([]connection.UsageEvent{item}); err != nil {
 		dropped.unreadable++
-		return connection.UsageEvent{}, false
+		return connection.UsageEvent{}, false, nil
 	}
-	return item, true
+	return item, true, nil
 }
 
 // workspaceOf answers the Bot the workspace runs, which the gateway names by its Pod's UID and may name
 // <namespace>/<name>, where the workspace is this release's.
-func (r *Receiver) workspaceOf(ctx context.Context, workspace string, mark uint64) (Workspace, bool) {
-	var (
-		w   Workspace
-		ok  bool
-		err error
-	)
+func (r *Receiver) workspaceOf(ctx context.Context, workspace string, mark uint64) (Workspace, bool, error) {
 	namespace, name, named := strings.Cut(workspace, "/")
 	switch {
 	case !named && workspace != "" && r.cfg.Pods != nil:
-		w, ok, err = r.cfg.Pods.lookup(ctx, workspace, mark)
+		return r.cfg.Pods.lookup(ctx, workspace, mark)
 	case named && namespace != "" && name != "" && !strings.Contains(name, "/"):
-		w, ok, err = r.cfg.Workspace(ctx, namespace, name)
+		return r.cfg.Workspace(ctx, namespace, name)
 	}
-	if err != nil {
-		r.cfg.Log.Warn("a usage event's workspace was not read", "workspace", workspace, "error", err)
-		return Workspace{}, false
-	}
-	return w, ok
+	return Workspace{}, false, nil
 }
 
 // serviceAccountPrefix begins the sub of every ServiceAccount token.

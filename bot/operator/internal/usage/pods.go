@@ -44,6 +44,9 @@ type Pods struct {
 	// reading holds one list at a time and guards readAt, when the last one started.
 	reading sync.Mutex
 	readAt  time.Time
+	// failed is the number of the last list that failed, with failure.
+	failed  uint64
+	failure error
 
 	mu sync.Mutex
 	// started and listed number the lists: the last one begun, and the last one that answered.
@@ -106,7 +109,8 @@ func (p *Pods) mark() uint64 {
 }
 
 // lookup answers the Bot the Pod of uid runs, listing the Pods where uid is not remembered and no list
-// begun since mark answered.
+// begun since mark answered. Where one begun since mark failed, it answers that failure and lists no
+// more, so the events of one post wait for one list.
 func (p *Pods) lookup(ctx context.Context, uid string, mark uint64) (Workspace, bool, error) {
 	if len(uid) > maxUID {
 		return Workspace{}, false, nil
@@ -119,6 +123,9 @@ func (p *Pods) lookup(ctx context.Context, uid string, mark uint64) (Workspace, 
 	// Another lookup may have listed while this one waited.
 	if w, ok, known := p.remembered(uid, mark); known {
 		return w, ok, nil
+	}
+	if p.failed > mark {
+		return Workspace{}, false, p.failure
 	}
 	if err := p.read(ctx); err != nil {
 		return Workspace{}, false, err
@@ -160,6 +167,7 @@ func (p *Pods) read(ctx context.Context) error {
 	p.mu.Unlock()
 	pods, err := p.cfg.List(ctx)
 	if err != nil {
+		p.failed, p.failure = number, err
 		return err
 	}
 	now := p.cfg.Now()

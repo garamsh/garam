@@ -3,9 +3,9 @@
 > Status: accepted; supersedes in part ADR-0119
 > Date: 2026-12-23
 
-It replaces the form of a workspace's name in ADR-0119 decision 3. What
-ADR-0119 decides about which events are kept, the reports and the
-senders stands.
+It replaces the form of a workspace's name in ADR-0119 decision 3, and
+adds to its answers to a post in decision 1. What ADR-0119 decides about
+which events are kept, the reports and the senders stands.
 
 ## Context
 
@@ -43,9 +43,20 @@ senders stands.
    take or an event that does not read, a workspace it does not hold,
    and a Bot it holds no declaration of.
 
+7. **A post whose workspace it could not read is answered 503**, after
+   it holds the events it could name. The gateway posts the batch again,
+   waiting 1 second doubling to 1 minute. One failed list answers the
+   whole post.
+8. **It remembers the source and id of the last 10,000 events a report
+   garam accepted carried**, and does not hold one of them again, as
+   REP-14 asks of a client.
+
 ## Consequences
 
 - The usage the gateway sends reaches the reports.
+- While the API server does not answer a read, the gateway's later
+  batches wait behind the one refused, and it drops its oldest records
+  past 10,000.
 - An event that waits for a list holds its post for at most the time to
   the next list and the list's 10-second bound, within the gateway's 30
   seconds.

@@ -118,6 +118,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
 
   "state.takesNoWork": "작업을 받지 않습니다",
   "state.since": "{time}부터",
+  "state.usageLimit": "사용 한도를 다 썼어요. {time}에 풀려요",
+  "state.signInNeeded": "설정의 AI 계정에서 다시 로그인해야 해요",
   "state.noWord": "{time} 이후 응답이 없습니다",
   "state.noWordDuring": "{time} 이후 응답이 없습니다. 진행 중이던 작업: {task}",
   "state.invalid": "설정이 올바르지 않습니다",

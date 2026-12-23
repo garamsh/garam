@@ -37,14 +37,14 @@ func TestSetOrder_NamesEveryAccountOnceAndChoiceFollowsIt(t *testing.T) {
 	require.Error(t, s.SetOrder("claude-code", []string{a.ID}))
 	require.Error(t, s.SetOrder("claude-code", []string{a.ID, a.ID}))
 	require.Error(t, s.SetOrder("claude-code", []string{a.ID, "nope"}))
-	c, err := s.Choose("claude-code", nil, false)
+	c, err := s.Choose("claude-code", nil, false, "")
 	require.NoError(t, err)
 	assert.Equal(t, DefaultID, c.ID)
 
 	require.NoError(t, s.SetOrder("claude-code", []string{a.ID, DefaultID}))
 	list, _ := s.List("claude-code")
 	assert.Equal(t, []string{a.ID, DefaultID}, ids(list))
-	c, _ = s.Choose("claude-code", nil, false)
+	c, _ = s.Choose("claude-code", nil, false, "")
 	assert.Equal(t, a.ID, c.ID)
 }
 
@@ -53,22 +53,22 @@ func TestChoose_SkipsARestingAccountUntilItsResetAndAnExpiredOneAlways(t *testin
 	a, _ := s.Create("")
 	require.NoError(t, s.Rest("claude-code", DefaultID, t0.Add(2*time.Hour)))
 
-	c, err := s.Choose("claude-code", nil, false)
+	c, err := s.Choose("claude-code", nil, false, "")
 	require.NoError(t, err)
 	assert.Equal(t, a.ID, c.ID, "the next account takes over")
 
 	require.NoError(t, s.Rest("claude-code", a.ID, t0.Add(time.Hour)))
-	c, _ = s.Choose("claude-code", nil, false)
+	c, _ = s.Choose("claude-code", nil, false, "")
 	assert.Empty(t, c.ID)
 	require.NotNil(t, c.ResumesAt)
 	assert.Equal(t, t0.Add(time.Hour), *c.ResumesAt, "the first reset is when it resumes")
 
 	*now = t0.Add(time.Hour + time.Second)
-	c, _ = s.Choose("claude-code", nil, false)
+	c, _ = s.Choose("claude-code", nil, false, "")
 	assert.Equal(t, a.ID, c.ID, "a reset account is ready again")
 
 	require.NoError(t, s.Expire("claude-code", a.ID))
-	c, _ = s.Choose("claude-code", nil, false)
+	c, _ = s.Choose("claude-code", nil, false, "")
 	assert.Empty(t, c.ID)
 	assert.Equal(t, t0.Add(2*time.Hour), *c.ResumesAt, "an expired account is never waited for")
 }
@@ -76,12 +76,12 @@ func TestChoose_SkipsARestingAccountUntilItsResetAndAnExpiredOneAlways(t *testin
 func TestChoose_UsesABotsOwnListAndSkipsWhatItDoesNotName(t *testing.T) {
 	s, _ := aPlace(t)
 	a, _ := s.Create("")
-	c, _ := s.Choose("claude-code", []string{a.ID}, false)
+	c, _ := s.Choose("claude-code", []string{a.ID}, false, "")
 	assert.Equal(t, a.ID, c.ID)
-	c, _ = s.Choose("claude-code", []string{"gone", a.ID, DefaultID}, false)
+	c, _ = s.Choose("claude-code", []string{"gone", a.ID, DefaultID}, false, "")
 	assert.Equal(t, a.ID, c.ID, "an account that does not exist is skipped")
 	require.NoError(t, s.Rest("claude-code", a.ID, t0.Add(time.Hour)))
-	c, _ = s.Choose("claude-code", []string{a.ID}, false)
+	c, _ = s.Choose("claude-code", []string{a.ID}, false, "")
 	assert.Empty(t, c.ID, "the default is not the Bot's to use")
 }
 
@@ -118,6 +118,42 @@ func TestRest_RefusesAResetThatIsNotInTheFuture(t *testing.T) {
 	s, _ := aPlace(t)
 	assert.ErrorIs(t, s.Rest("claude-code", DefaultID, t0), ErrInvalid)
 	assert.ErrorIs(t, s.Rest("claude-code", "nope", t0.Add(time.Hour)), ErrNotFound)
+}
+
+func TestRest_OfNoNamedResetShortensNone(t *testing.T) {
+	for name, rest := range map[string]func(*Store, time.Time) error{
+		"account": func(s *Store, until time.Time) error { return s.Rest("claude-code", DefaultID, until) },
+		"model": func(s *Store, until time.Time) error {
+			return s.RestModel("claude-code", DefaultID, "opus", "opus", until)
+		},
+		// A Bot that names no model met the limit on the engine's own.
+		"unnamed": func(s *Store, until time.Time) error { return s.RestModel("claude-code", DefaultID, "opus", "", until) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, now := aPlace(t)
+			resumes := func() time.Time {
+				t.Helper()
+				model := "opus"
+				if name == "unnamed" {
+					model = ""
+				}
+				c, err := s.Choose("claude-code", nil, false, model)
+				require.NoError(t, err)
+				require.NotNil(t, c.ResumesAt)
+				return *c.ResumesAt
+			}
+			require.NoError(t, rest(s, time.Time{}))
+			assert.Equal(t, t0.Add(DefaultRest), resumes())
+
+			require.NoError(t, rest(s, t0.Add(5*time.Hour)))
+			require.NoError(t, rest(s, time.Time{}))
+			assert.Equal(t, t0.Add(5*time.Hour), resumes(), "the later one stands")
+
+			*now = t0.Add(4*time.Hour + 30*time.Minute)
+			require.NoError(t, rest(s, time.Time{}))
+			assert.Equal(t, now.Add(DefaultRest), resumes())
+		})
+	}
 }
 
 func TestOpen_KeepsNoAccountsWithoutLoginFolders(t *testing.T) {
@@ -271,4 +307,49 @@ func TestCreate_TakesALabelOf128Characters_ACCT3(t *testing.T) {
 	assert.Equal(t, long, a.Label)
 	_, err = s.Create(long + "가")
 	assert.ErrorIs(t, err, ErrInvalid)
+}
+
+func TestRestModel_RestsTheAccountForTheModelsNamedAloneUntilASignIn(t *testing.T) {
+	records, logins := t.TempDir(), t.TempDir()
+	now := time.Now()
+	s := Open(func() time.Time { return now }).WithLogins(records, logins)
+	usable := func(model string) bool {
+		t.Helper()
+		c, err := s.Choose("claude-code", nil, false, model)
+		require.NoError(t, err)
+		return c.ID == DefaultID
+	}
+	rest := func(ran string, d time.Duration) {
+		t.Helper()
+		require.NoError(t, s.RestModel("claude-code", DefaultID, "opus", ran, now.Add(d)))
+	}
+	rest("claude-opus-5-6", time.Hour)
+	assert.False(t, usable("Opus"))
+	assert.False(t, usable("claude-opus-4-1"))
+	assert.True(t, usable("claude-sonnet-5-6"))
+	assert.True(t, usable(""))
+
+	// A task may meet the limit of a model its Bot does not name.
+	rest("", 2*time.Hour)
+	assert.False(t, usable(""))
+	assert.True(t, usable("claude-sonnet-5-6"))
+	s = Open(func() time.Time { return now }).WithLogins(records, logins)
+	assert.False(t, usable(""), "a store opened again knows it")
+
+	c, err := s.Choose("claude-code", nil, false, "opus")
+	require.NoError(t, err)
+	require.NotNil(t, c.ResumesAt)
+	assert.WithinDuration(t, now.Add(2*time.Hour), *c.ResumesAt, 0)
+	require.NoError(t, s.Rest("claude-code", DefaultID, now.Add(3*time.Hour)))
+	c, err = s.Choose("claude-code", nil, false, "opus")
+	require.NoError(t, err)
+	assert.WithinDuration(t, now.Add(3*time.Hour), *c.ResumesAt, 0, "the later of the two")
+
+	require.NoError(t, s.SignedIn("claude-code", DefaultID))
+	assert.True(t, usable("opus"))
+	rest("opus", time.Hour)
+	now = now.Add(time.Hour)
+	assert.True(t, usable("opus"))
+	assert.ErrorIs(t, s.RestModel("claude-code", "nobody", "opus", "", now.Add(time.Hour)), ErrNotFound)
+	assert.ErrorIs(t, s.RestModel("claude-code", DefaultID, "opus", "", now), ErrInvalid)
 }

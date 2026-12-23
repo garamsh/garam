@@ -76,6 +76,7 @@ export function Conversation({
   files: attaches = true,
   cluster = false,
   gone = false,
+  limitEnds,
   tasks,
 }: {
   core: HubCore;
@@ -108,6 +109,8 @@ export function Conversation({
   cluster?: boolean;
   // The other is deleted: the chat is read and nothing is written.
   gone?: boolean;
+  // When the usage limit the other waits for ends, where it does.
+  limitEnds?: string;
   // How tasks are made from and drawn in the chat, where the app keeps
   // them.
   tasks?: ChatTasksProps;
@@ -260,6 +263,7 @@ export function Conversation({
       tasks={of}
       marks={marks}
       signInWaiting={signInWaiting}
+      limitEnds={limitEnds}
       again={gone ? undefined : sendAgain}
       resent={resent.ids}
       above={(entry) => {

@@ -77,6 +77,26 @@ type Account struct {
 	RestUntil *time.Time `json:"restUntil,omitempty"`
 	// Usage is what the account's engine last said of its usage limits that still holds.
 	Usage []Usage `json:"usage,omitempty"`
+	// rests is meta's ModelRests, those that are not over.
+	rests map[string]time.Time
+}
+
+// For is the account as it is to a Bot whose tasks run on model, empty for the engine's own default: it
+// rests too while its limit of that model is reached.
+func (a Account) For(model string) Account {
+	for of, until := range a.rests {
+		if !isOf(model, of) || a.State != StateReady && (a.State != StateResting || !a.RestUntil.Before(until)) {
+			continue
+		}
+		a.State, a.RestUntil = StateResting, &until
+	}
+
+	return a
+}
+
+// isOf reports whether model is of, or of the models named by a part of their names, as "opus" is.
+func isOf(model, of string) bool {
+	return model == of || of != "" && strings.Contains(strings.ToLower(model), of)
 }
 
 type meta struct {
@@ -88,6 +108,8 @@ type meta struct {
 	EmailOf   string     `json:"emailOf,omitempty"`
 	State     State      `json:"state"`
 	RestUntil *time.Time `json:"restUntil,omitempty"`
+	// ModelRests is until when the account rests for the Bots on one model alone, by isOf's names.
+	ModelRests map[string]time.Time `json:"modelRests,omitempty"`
 	// Made is set on a Claude folder the daemon created, which Remove deletes; a folder the person
 	// made is theirs, and Remove sets it aside instead.
 	Made bool `json:"made,omitempty"`
@@ -278,6 +300,7 @@ func (s *Store) build(harness, id, label string, kind Kind) Account {
 	if a.State == StateResting && m.RestUntil != nil && !m.RestUntil.After(s.now()) {
 		a.State, a.RestUntil = StateReady, nil
 	}
+	a.rests = s.running(m.ModelRests)
 
 	return a
 }
@@ -568,7 +591,7 @@ func (s *Store) Email(harness, id, owner, email string) (news bool, err error) {
 }
 
 // mark records the state of an account.
-func (s *Store) mark(harness, id string, state State, until *time.Time) error {
+func (s *Store) mark(harness, id string, state State) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	list, err := s.listLocked(harness)
@@ -579,22 +602,81 @@ func (s *Store) mark(harness, id string, state State, until *time.Time) error {
 		return ErrNotFound
 	}
 	m := s.readMeta(harness, id)
-	m.State, m.RestUntil = state, until
+	m.State, m.RestUntil = state, nil
 
 	return s.writeMeta(harness, id, m)
 }
 
-// Rest records that the account reached its usage limit and is usable again at until.
+// Rest records that the account reached its usage limit and is usable again at until, or after DefaultRest
+// where until is zero and it rests no longer already.
 func (s *Store) Rest(harness, id string, until time.Time) error {
-	if !until.After(s.now()) {
+	return s.rest(harness, id, until, func(m *meta, until func(time.Time) time.Time) {
+		var before time.Time
+		if m.State == StateResting && m.RestUntil != nil {
+			before = *m.RestUntil
+		}
+		at := until(before)
+		m.State, m.RestUntil = StateResting, &at
+	})
+}
+
+// RestModel records that the account reached its limit of the models named by family, and is usable for
+// them again at until, as Rest reads it. ran is the model of the task that met it, which may name none of the
+// family.
+func (s *Store) RestModel(harness, id, family, ran string, until time.Time) error {
+	return s.rest(harness, id, until, func(m *meta, until func(time.Time) time.Time) {
+		m.ModelRests = s.running(m.ModelRests)
+		m.ModelRests[family] = until(m.ModelRests[family])
+		if ran = strings.ToLower(ran); !isOf(ran, family) {
+			m.ModelRests[ran] = until(m.ModelRests[ran])
+		}
+	})
+}
+
+// rest has keep write a rest down in the account's record. keep asks when it ends with the end of the rest
+// that is written there, zero for none.
+func (s *Store) rest(harness, id string, until time.Time, keep func(m *meta, until func(before time.Time) time.Time)) error {
+	if !until.IsZero() && !until.After(s.now()) {
 		return fmt.Errorf("%w: a limit's reset is in the future", ErrInvalid)
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.listLocked(harness)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(list, func(a Account) bool { return a.ID == id }) {
+		return ErrNotFound
+	}
+	m := s.readMeta(harness, id)
+	keep(&m, func(before time.Time) time.Time {
+		if !until.IsZero() {
+			return until
+		}
+		if usual := s.now().Add(DefaultRest); usual.After(before) {
+			return usual
+		}
 
-	return s.mark(harness, id, StateResting, &until)
+		return before
+	})
+
+	return s.writeMeta(harness, id, m)
+}
+
+// running are the rests that are not over.
+func (s *Store) running(rests map[string]time.Time) map[string]time.Time {
+	out := map[string]time.Time{}
+	for of, until := range rests {
+		if until.After(s.now()) {
+			out[of] = until
+		}
+	}
+
+	return out
 }
 
 // Expire records that the account's provider refused its login.
-func (s *Store) Expire(harness, id string) error { return s.mark(harness, id, StateExpired, nil) }
+func (s *Store) Expire(harness, id string) error { return s.mark(harness, id, StateExpired) }
 
 // Renewed records that the account's login works again, since a task ran on it: an expired one is ready.
 func (s *Store) Renewed(harness, id string) error {
@@ -610,6 +692,10 @@ func (s *Store) SignedIn(harness, id string) error {
 	s.mu.Lock()
 	s.forgetUsageLocked(harness, id)
 	err := s.readyLocked(harness, id, StateExpired, StateResting)
+	if m := s.readMeta(harness, id); err == nil && len(m.ModelRests) > 0 {
+		m.ModelRests = nil
+		err = s.writeMeta(harness, id, m)
+	}
 	s.mu.Unlock()
 
 	return errors.Join(err, s.KeepUsage(harness))
@@ -639,8 +725,8 @@ type Choice struct {
 }
 
 // Ordered are the accounts of the Bot's own list in its order, or all in the place's order where the
-// list is empty.
-func (s *Store) Ordered(harness string, wanted []string) ([]Account, error) {
+// list is empty, each as it is to a Bot on the model (For).
+func (s *Store) Ordered(harness string, wanted []string, model string) ([]Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	list, err := s.listLocked(harness)
@@ -648,10 +734,14 @@ func (s *Store) Ordered(harness string, wanted []string) ([]Account, error) {
 		return nil, err
 	}
 
-	return s.orderedLocked(harness, list, wanted), nil
+	return s.orderedLocked(harness, list, wanted, model), nil
 }
 
-func (s *Store) orderedLocked(harness string, list []Account, wanted []string) []Account {
+func (s *Store) orderedLocked(harness string, list []Account, wanted []string, model string) []Account {
+	list = slices.Clone(list)
+	for i := range list {
+		list[i] = list[i].For(model)
+	}
 	if len(wanted) == 0 {
 		return list
 	}
@@ -676,8 +766,9 @@ func (s *Store) orderedLocked(harness string, list []Account, wanted []string) [
 
 // Choose answers the account a Bot uses: the first account that is ready in the order of the Bot's
 // own list, or in the place's order where the list is empty. An account of a kind apiKey is used only
-// where paidKeys is true. A listed account that does not exist is skipped.
-func (s *Store) Choose(harness string, wanted []string, paidKeys bool) (Choice, error) {
+// where paidKeys is true. A listed account that does not exist is skipped. model is the one the Bot's tasks
+// run on, for which an account may rest that is ready for others.
+func (s *Store) Choose(harness string, wanted []string, paidKeys bool, model string) (Choice, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	list, err := s.listLocked(harness)
@@ -685,7 +776,7 @@ func (s *Store) Choose(harness string, wanted []string, paidKeys bool) (Choice, 
 		return Choice{}, err
 	}
 	var out Choice
-	for _, a := range s.orderedLocked(harness, list, wanted) {
+	for _, a := range s.orderedLocked(harness, list, wanted, model) {
 		switch {
 		case a.Kind == KindAPIKey && !paidKeys, a.State == StateExpired:
 		case a.State == StateReady:

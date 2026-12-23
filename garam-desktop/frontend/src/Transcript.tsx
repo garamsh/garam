@@ -9,6 +9,7 @@ import { HubAvatar } from "./HubAvatar";
 import { useFormat, useT } from "./i18n";
 import { Markdown } from "./Markdown";
 import type { Names } from "./names";
+import { dayClock } from "./dayClock";
 import type { Unanswered } from "./unanswered";
 
 // Whether a sign-in holds this message. Nothing is said under it: the
@@ -26,6 +27,7 @@ const WAITS = {
   modelKeyRefused: "transcript.keyNotUsable",
   noModelKey: "transcript.noKey",
   engineUnanswered: "transcript.engineUnanswered",
+  usageLimit: "transcript.usageLimit",
 } as const;
 
 function awaits(entry: Entry) {
@@ -50,6 +52,7 @@ export function Transcript({
   again,
   resent,
   signInWaiting,
+  limitEnds,
 }: {
   entries: Entry[];
   left: string;
@@ -70,6 +73,8 @@ export function Transcript({
   resent?: ReadonlySet<string>;
   // The other waits for a sign-in, so what it holds waits with it.
   signInWaiting?: boolean;
+  // When the usage limit the other waits for ends, where it does.
+  limitEnds?: string;
 }) {
   const t = useT();
   const format = useFormat();
@@ -128,7 +133,13 @@ export function Transcript({
             </span>
           )}
           {wait && (
-            <span className="text-xs text-muted-foreground">{t(wait)}</span>
+            <span className="text-xs text-muted-foreground">
+              {wait === "transcript.usageLimit" && limitEnds
+                ? t("transcript.usageLimitUntil", {
+                    time: dayClock(limitEnds, format),
+                  })
+                : t(wait)}
+            </span>
           )}
           {!held && !lost && mark && (
             <span

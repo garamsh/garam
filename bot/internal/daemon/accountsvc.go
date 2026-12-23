@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -42,10 +43,15 @@ func (s *service) accountEngine(harness string) bool {
 	return s.opts.Accounts.Keeps(harness)
 }
 
+// taskModel is the model the Bot's tasks run on, empty for the engine's own default (bot ADR 0071).
+func taskModel(bot *declaration.Bot) string {
+	return cmp.Or(bot.Spec.Agent.WorkerModel, bot.Spec.Agent.Model)
+}
+
 // accountChoiceLocked is the account the Bot runs on now, from its declared list and the place's
 // order, and when the first resting one resumes where none is usable. s.mu is held.
 func (s *service) accountChoiceLocked(bot *declaration.Bot) (accounts.Choice, error) {
-	order, err := s.opts.Accounts.Ordered(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts)
+	order, err := s.opts.Accounts.Ordered(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts, taskModel(bot))
 	if err != nil {
 		return accounts.Choice{}, err
 	}
@@ -61,7 +67,7 @@ func (s *service) accountChoiceLocked(bot *declaration.Bot) (accounts.Choice, er
 		}
 	}
 
-	return s.opts.Accounts.Choose(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts, bot.Spec.Agent.PaidKeys)
+	return s.opts.Accounts.Choose(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts, bot.Spec.Agent.PaidKeys, taskModel(bot))
 }
 
 // EngineAccount chooses the account the Bot's workspace is seeded from, and remembers it as the
@@ -121,7 +127,7 @@ func (s *service) LeaveEngineAccount(name string) {
 type EngineAccount struct {
 	// ID is the account, empty where the Bot's engine is not kept as accounts.
 	ID string
-	// Message says why none is usable ("auth exhausted, resumes 15:04"), with ErrAuthExhausted.
+	// Message says why none is usable ("auth exhausted, resumes 2026-12-23T11:00:00Z"), with ErrAuthExhausted.
 	Message string
 }
 
@@ -161,7 +167,7 @@ func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
 		return "", false
 	}
 	if choice.ResumesAt != nil {
-		return "auth exhausted, resumes " + choice.ResumesAt.In(s.opts.Now().Location()).Format("15:04"), true
+		return "auth exhausted, resumes " + choice.ResumesAt.UTC().Format(time.RFC3339), true
 	}
 	list, err := s.opts.Accounts.List(bot.Spec.Agent.Harness)
 	if err != nil || !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.State == accounts.StateExpired }) {
@@ -174,12 +180,15 @@ func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
 // taskAccount is the account a Bot's task started on.
 type taskAccount struct {
 	task, account string
+	// model is the one the task runs on, empty for the engine's own default.
+	model string
 	// signIns is how many sign-ins to the account the guard had seen when the task was let run.
 	signIns int
 	// letRun is set once the guard let the task run, and no longer once the Bot was found to wait.
 	letRun bool
-	// refusedUntil is set while the engine's last word is that the account's requests are refused over a
-	// limit (interface 9's USAGE-1): when it is to be tried again.
+	// refused is set while the engine's last word is that the account's requests are refused over a limit
+	// (interface 9's USAGE-1), and refusedUntil is when it is to be tried again, zero where it said no time.
+	refused      bool
 	refusedUntil time.Time
 }
 
@@ -189,7 +198,7 @@ type taskAccount struct {
 func (s *service) taskStartedLocked(name, task string) {
 	decl, held := s.botLocked(name)
 	if id, ok := s.using[name]; ok && held {
-		s.ranOn[name] = taskAccount{task: task, account: id, signIns: s.guard.signInsTo(decl.Spec.Agent.Harness, id)}
+		s.ranOn[name] = taskAccount{task: task, account: id, model: taskModel(decl), signIns: s.guard.signInsTo(decl.Spec.Agent.Harness, id)}
 		return
 	}
 	delete(s.ranOn, name)
@@ -223,7 +232,7 @@ func (s *service) accountFailedLocked(decl *declaration.Bot, name, task, message
 
 // accountFailure is a failed task's word of the account it started on.
 type accountFailure struct {
-	bot, message, harness, account string
+	bot, message, harness, account, model string
 	// tried are the accounts the message ran on, account last.
 	tried   []string
 	verdict accounts.Verdict
@@ -255,12 +264,24 @@ func (s *service) answerRetryLocked(f accountFailure, moved bool) {
 		return
 	}
 	retry := bot.RetryNot
-	if next, ok := s.using[f.bot]; f.renewed || moved && ok && !slices.Contains(f.tried, next) {
+	if next, ok := s.using[f.bot]; f.renewed || moved && (ok && !slices.Contains(f.tried, next) || s.restsLocked(f.bot)) {
 		retry = bot.RetryRun
 	}
 	if err := records.Answer(f.message, retry, f.tried); err != nil {
 		s.log.Warn("a host's question of a retry was not answered", "bot", f.bot, "message", f.message, "error", err)
 	}
+}
+
+// restsLocked reports whether the Bot waits for a usage limit to end, with no other account to run on, so
+// that a task given to it is held until then (LoginWaits). s.mu is held.
+func (s *service) restsLocked(name string) bool {
+	decl, ok := s.botLocked(name)
+	if !ok || s.guard == nil {
+		return false
+	}
+	choice, err := s.accountChoiceLocked(decl)
+
+	return err == nil && choice.ID == "" && choice.ResumesAt != nil
 }
 
 // accountFailureLocked reads what the failed task says of the account it started on, and false where it
@@ -287,9 +308,9 @@ func (s *service) accountFailureLocked(decl *declaration.Bot, name, task, messag
 	if record.Retry == bot.RetryAsked {
 		said = record.Said
 	}
-	f.account, f.tried = ran.account, append(slices.Clone(record.Tried), ran.account)
+	f.account, f.model, f.tried = ran.account, ran.model, append(slices.Clone(record.Tried), ran.account)
 	f.verdict = accounts.Classify(f.harness, said, s.opts.Now())
-	if ran.refusedUntil.After(s.opts.Now()) && f.verdict.Cause != accounts.CauseUnauthorized {
+	if ran.refused && (ran.refusedUntil.IsZero() || ran.refusedUntil.After(s.opts.Now())) && f.verdict.Cause != accounts.CauseUnauthorized {
 		// What the provider answered is surer than the engine's words of it.
 		f.verdict = accounts.Verdict{Cause: accounts.CauseUsageLimit, ResumesAt: ran.refusedUntil}
 	}
@@ -304,14 +325,15 @@ func (s *service) markFailureLocked(f accountFailure) bool {
 	switch f.verdict.Cause {
 	case accounts.CauseUsageLimit:
 		until := f.verdict.ResumesAt
-		if until.IsZero() {
-			until = s.opts.Now().Add(accounts.DefaultRest)
+		rest := func() error { return s.opts.Accounts.Rest(f.harness, f.account, until) }
+		if of := f.verdict.Model; of != "" {
+			rest = func() error { return s.opts.Accounts.RestModel(f.harness, f.account, of, f.model, until) }
 		}
-		if err := s.opts.Accounts.Rest(f.harness, f.account, until); err != nil {
+		if err := rest(); err != nil {
 			s.log.Warn("an account that reached its limit was not rested", "harness", f.harness, "account", f.account, "error", err)
 			return false
 		}
-		s.log.Info("an engine account reached its usage limit", "bot", f.bot, "harness", f.harness, "account", f.account, "resumes", until.UTC().Format(time.RFC3339))
+		s.log.Info("an engine account reached its usage limit", "bot", f.bot, "harness", f.harness, "account", f.account, "models", f.verdict.Model, "resetNamed", !until.IsZero())
 	case accounts.CauseUnauthorized:
 		if err := s.opts.Accounts.Expire(f.harness, f.account); err != nil {
 			s.log.Warn("an account its provider refused was not marked", "harness", f.harness, "account", f.account, "error", err)

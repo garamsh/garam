@@ -115,7 +115,7 @@ func (s *service) signInWaitLocked(bot *declaration.Bot) string {
 	case err != nil, choice.ResumesAt != nil, choice.ID != "":
 		return ""
 	}
-	order, err := s.opts.Accounts.Ordered(harness, bot.Spec.Agent.Accounts)
+	order, err := s.opts.Accounts.Ordered(harness, bot.Spec.Agent.Accounts, taskModel(bot))
 	if err != nil {
 		return ""
 	}

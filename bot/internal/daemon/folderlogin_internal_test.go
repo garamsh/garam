@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -353,16 +354,16 @@ func TestFolderLogin_AnAccountMadeForASignInStaysOnlyWhereItCompletes(t *testing
 
 const refusedLogin = `API Error: 401 {"type":"authentication_error","message":"OAuth token has expired"}`
 
-// askedOf runs ada's message until the provider refuses its login, with between run before the failure is
-// reported, and answers what her host is told of a run again.
-func askedOf(t *testing.T, s *service, id string, between func()) string {
+// askedOf runs ada's message until it fails with what the engine said, with between run before the failure
+// is reported, and answers what her host is told of a run again.
+func askedOf(t *testing.T, s *service, id string, between func(), said string) string {
 	t.Helper()
 	records := bot.NewMessageRecords(filepath.Join(MessagesDir(s.opts.StateDir), "ada"))
 	require.NoError(t, records.Create(id, time.Now()))
 	require.NoError(t, s.ReportTask("instance-1", "ada", "t-"+id, hosting.Task{Summary: "review", Message: id}))
 	require.Equal(t, http.StatusOK, environmentOf(t, s).Code)
 	between()
-	require.NoError(t, records.Ask(id, refusedLogin))
+	require.NoError(t, records.Ask(id, said))
 	require.NoError(t, s.ReportTask("instance-1", "ada", "t-"+id, hosting.Task{Summary: "review", Outcome: v1alpha1.OutcomeFailed, Message: id}))
 	var retry string
 	require.Eventually(t, func() bool {
@@ -383,7 +384,7 @@ func TestFolderLogin_ATaskWhoseLoginIsRefusedWaitsForTheSignInAndRunsAgain(t *te
 	_, err := s.EngineAccount("ada")
 	require.NoError(t, err)
 
-	assert.Equal(t, bot.RetryRun, askedOf(t, s, "m1", func() { e.set(func() { e.owner = "" }) }))
+	assert.Equal(t, bot.RetryRun, askedOf(t, s, "m1", func() { e.set(func() { e.owner = "" }) }, refusedLogin))
 	loginState(t, s, v1alpha1.LoginExpired)
 	held := environmentOf(t, s)
 	assert.Equal(t, http.StatusServiceUnavailable, held.Code, "the run again is held until the person signs in, though the file is as it was")
@@ -394,7 +395,7 @@ func TestFolderLogin_ATaskWhoseLoginIsRefusedWaitsForTheSignInAndRunsAgain(t *te
 	// A run refused on the login of before does not take the one the person has signed in since.
 	assert.Equal(t, bot.RetryRun, askedOf(t, s, "m2", func() {
 		require.Equal(t, v1alpha1.SessionSucceeded, answerCode(t, s, "", "good").State)
-	}))
+	}, refusedLogin))
 	assert.Equal(t, http.StatusOK, environmentOf(t, s).Code)
 	loginState(t, s, v1alpha1.LoginLoggedIn)
 }
@@ -878,4 +879,89 @@ func TestFolderLogin_ACheckAsksForTheUsageOnceAndKeepsItWhereItAsksWhoseTheLogin
 	require.NoError(t, err)
 	require.Len(t, list[0].Usage, 1)
 	assert.Equal(t, percent, *list[0].Usage[0].Percent)
+}
+
+func TestFolderLogin_ALimitOfOneModelMovesTheBotsOnItAloneAndHoldsTheirMessagesUntilItEnds(t *testing.T) {
+	const harness = hostworkspace.ClaudeHarness
+	s, _, _, second := twoAccounts(t)
+	var clock atomic.Int64
+	clock.Store(time.Now().UnixNano())
+	now := func() time.Time { return time.Unix(0, clock.Load()) }
+	s.opts.Now = now
+	s.opts.Accounts = accounts.Open(now).WithLogins(AccountsDir(s.opts.StateDir), filepath.Join(s.opts.StateDir, "logins"))
+	for name, model := range map[string]string{"kai": "claude-opus-5-6", "mina": "opus", "lee": "claude-sonnet-5-6"} {
+		putRuns(t, s, name, harness, model)
+	}
+	runsOn := func(name string) string {
+		t.Helper()
+		account, err := s.EngineAccount(name)
+		if err != nil {
+			require.ErrorIs(t, err, ErrAuthExhausted)
+			return account.Message
+		}
+		return account.ID
+	}
+	bots := []string{"ada", "kai", "mina", "lee"}
+	all := func() map[string]string {
+		on := map[string]string{}
+		for _, name := range bots {
+			on[name] = runsOn(name)
+		}
+		return on
+	}
+	// fails has a task of the Bot's fail over its model's limit, and answers what its host is told.
+	fails := func(name, id, said string) string {
+		t.Helper()
+		startTask(t, s, name, id)
+		require.Empty(t, s.LoginWaits(t.Context(), name))
+		records := askTask(t, s, name, id, said)
+		var retry string
+		require.Eventually(t, func() bool {
+			record, err := records.Get(id)
+			require.NoError(t, err)
+			retry = record.Retry
+			return retry != bot.RetryAsked
+		}, 5*time.Second, time.Millisecond)
+		return retry
+	}
+	const first, said = accounts.DefaultID, "You've hit your Opus limit. Try again in 2 days."
+	require.Equal(t, map[string]string{"ada": first, "kai": first, "mina": first, "lee": first}, all())
+
+	assert.Equal(t, bot.RetryRun, fails("kai", "m1", said))
+	assert.Equal(t, map[string]string{"ada": first, "kai": second, "mina": second, "lee": first}, all())
+	list, err := s.Accounts(harness)
+	require.NoError(t, err)
+	assert.Equal(t, string(accounts.StateReady), list[0].State)
+
+	// No account is left for the model: a message is held, and fails no more.
+	assert.Equal(t, bot.RetryRun, fails("kai", "m2", said))
+	startTask(t, s, "kai", "m2")
+	assert.Equal(t, "the account rests", s.LoginWaits(t.Context(), "kai"))
+	on := all()
+	assert.Contains(t, on["kai"], "resumes")
+	assert.Contains(t, on["mina"], "resumes")
+	assert.Equal(t, first, on["lee"])
+	assert.Empty(t, s.LoginWaits(t.Context(), "lee"))
+
+	// ada names no model, and the engine's own is the one of the limit.
+	require.Equal(t, first, on["ada"])
+	assert.Equal(t, bot.RetryRun, fails("ada", "m3", said))
+	assert.Equal(t, second, runsOn("ada"))
+
+	clock.Add(int64(2*24*time.Hour + time.Minute))
+	require.Equal(t, map[string]string{"ada": first, "kai": first, "mina": first, "lee": first}, all())
+	assert.Eventually(t, func() bool { return s.LoginWaits(t.Context(), "kai") == "" }, 5*time.Second, time.Millisecond)
+}
+
+func TestFolderLogin_AMessageAtTheLimitOfTheLastAccountIsHeldUntilItEnds(t *testing.T) {
+	e := &loginEngine{}
+	e.put("owner")
+	s, _ := guardedPlace(t, e)
+	s.SetHost(v1alpha1.HostRunning, "instance-1", "")
+	loginState(t, s, v1alpha1.LoginLoggedIn)
+	_, err := s.EngineAccount("ada")
+	require.NoError(t, err)
+
+	assert.Equal(t, bot.RetryRun, askedOf(t, s, "m1", func() {}, saidLimit))
+	assert.Equal(t, http.StatusServiceUnavailable, environmentOf(t, s).Code)
 }

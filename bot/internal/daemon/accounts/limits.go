@@ -35,6 +35,8 @@ type Verdict struct {
 	// ResumesAt is when a usage limit is lifted, where the text names it, no later than the limit's window
 	// is long; the zero time where it does not.
 	ResumesAt time.Time
+	// Model names the models a usage limit is of, as isOf reads it, empty for one of the account.
+	Model string
 }
 
 // matcher is what one engine says. The wording is the engine's own and changes with it: each is
@@ -78,6 +80,8 @@ var (
 	// fiveHourLimit is a limit that says it is of the five-hour window, which Claude Code calls a session's
 	// too. Any other may be of the week.
 	fiveHourLimit = regexp.MustCompile(`(?i)\b(?:5-hour|session) limit\b`)
+	// modelLimit is a limit of one of the engine's models alone.
+	modelLimit = regexp.MustCompile(`(?i)\b(opus|sonnet) limit\b`)
 	// durationIn is "try again in 4 days 5 hours 3 minutes".
 	durationIn   = regexp.MustCompile(`(?i)(?:try again|resets?) in ((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\s*(?:and\s*)?)+)`)
 	durationPart = regexp.MustCompile(`(?i)(\d+)\s*(days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b`)
@@ -110,7 +114,12 @@ func Classify(harness, text string, now time.Time) Verdict {
 			at = longest
 		}
 
-		return Verdict{Cause: CauseUsageLimit, ResumesAt: at}
+		verdict := Verdict{Cause: CauseUsageLimit, ResumesAt: at}
+		if of := modelLimit.FindStringSubmatch(m.limit.FindString(text)); of != nil {
+			verdict.Model = strings.ToLower(of[1])
+		}
+
+		return verdict
 	case m.unauthorized.MatchString(text):
 		return Verdict{Cause: CauseUnauthorized}
 	}

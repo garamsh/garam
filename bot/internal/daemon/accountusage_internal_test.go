@@ -141,10 +141,12 @@ func TestAccountFailed_ARefusalTheEngineReportedRestsTheAccountNoLongerThanItsWi
 
 			list, err := store.List("claude-code")
 			require.NoError(t, err)
-			assert.Equal(t, c.state, list[0].State)
+			// mira names no model, so a limit of one model is of the engine's own.
+			account := list[0].For("")
+			assert.Equal(t, c.state, account.State)
 			if c.rests > 0 {
-				require.NotNil(t, list[0].RestUntil)
-				assert.Equal(t, now.Add(c.rests), *list[0].RestUntil)
+				require.NotNil(t, account.RestUntil)
+				assert.Equal(t, now.Add(c.rests), *account.RestUntil)
 			}
 		})
 	}

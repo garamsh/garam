@@ -191,7 +191,7 @@ func (s *service) goesOnLocked(bot *declaration.Bot) bool {
 	if _, refused := s.guard.Refused(harness)[using]; refused {
 		return false
 	}
-	order, err := s.opts.Accounts.Ordered(harness, bot.Spec.Agent.Accounts)
+	order, err := s.opts.Accounts.Ordered(harness, bot.Spec.Agent.Accounts, taskModel(bot))
 
 	return err == nil && slices.ContainsFunc(order, func(a accounts.Account) bool { return a.ID == using && a.State == accounts.StateReady })
 }
@@ -247,7 +247,7 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 		return "the bot's account changed meanwhile"
 	}
 	if ran, ok := s.ranOn[name]; ok {
-		s.ranOn[name] = taskAccount{task: ran.task, account: account, signIns: signIns, letRun: true}
+		s.ranOn[name] = taskAccount{task: ran.task, account: account, model: taskModel(bot), signIns: signIns, letRun: true}
 	}
 
 	return ""
@@ -293,7 +293,9 @@ func (s *service) restWaits(name, account string) string {
 	if err != nil {
 		return "the accounts of the engine cannot be read"
 	}
-	if !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == account && a.State == accounts.StateResting }) {
+	if !slices.ContainsFunc(list, func(a accounts.Account) bool {
+		return a.ID == account && a.For(taskModel(bot)).State == accounts.StateResting
+	}) {
 		return ""
 	}
 	s.moveBotLocked(bot)

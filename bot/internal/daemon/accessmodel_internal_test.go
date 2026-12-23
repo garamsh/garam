@@ -32,11 +32,16 @@ func gatewayAccess(t *testing.T, permissions string, models []egresssocket.Model
 // desktop's declaration of her does.
 func putAdaRuns(t *testing.T, svc Service, harness, model string) {
 	t.Helper()
+	putRuns(t, svc, "ada", harness, model)
+}
+
+func putRuns(t *testing.T, svc Service, name, harness, model string) {
+	t.Helper()
 	agent := `"harness":"` + harness + `"`
 	if model != "" {
 		agent += `,"model":"` + model + `"`
 	}
-	_, _, err := svc.PutObject(v1alpha1.KindBot, "ada", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"ada"},`+
+	_, _, err := svc.PutObject(v1alpha1.KindBot, name, []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"`+name+`"},`+
 		`"spec":{"persona":{"role":"Helper"},"agent":{`+agent+`},`+
 		`"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`), Precondition{})
 	require.NoError(t, err)

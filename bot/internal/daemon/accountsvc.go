@@ -97,15 +97,30 @@ func (s *service) EngineAccount(name string) (EngineAccount, error) {
 		if login {
 			s.loginWaiters[name] = true
 		}
-		if guard.goodsOf(harness, account.ID) != goods {
-			// The answer, or a sign-in, came after the wait for it was given up and before the Bot was
-			// noted, so nothing else would wake it.
+		moved := s.movedOnLocked(name, account.ID)
+		if moved {
+			s.loginWaiters[name] = true
+		}
+		if moved || guard.goodsOf(harness, account.ID) != goods {
+			// The answer, a sign-in or a switch came after the account was asked about and before the Bot
+			// was noted, so nothing else would wake it.
 			s.wakeLocked(harness)
 		}
 		return EngineAccount{Message: why}, ErrAuthExhausted
 	}
 
 	return account, nil
+}
+
+// movedOnLocked reports whether the Bot is to run on another account than the one it was given. s.mu is held.
+func (s *service) movedOnLocked(name, account string) bool {
+	bot, ok := s.botLocked(name)
+	if !ok {
+		return false
+	}
+	choice, err := s.accountChoiceLocked(bot)
+
+	return err == nil && choice.ID != "" && choice.ID != account
 }
 
 func (s *service) engineAccount(name string) (EngineAccount, error) {

@@ -594,6 +594,12 @@ export function Chat({
         open.kind === "bot" && !placed && signsHere.has(engine)
           ? noClaude
           : undefined;
+      // An old Claude Code holds up the bots on this PC's logins alone. A
+      // daemon that says which account is in use names those bots.
+      const listed = accounts?.accounts ?? [];
+      const onLogin =
+        !listed.some((each) => each.inUse) ||
+        listed.some((each) => each.bots?.includes(open.id));
       return (
         <Conversation
           key={open.id}
@@ -650,7 +656,9 @@ export function Chat({
               ? "none"
               : claude && !modelKey(engine, claude.keys, open.id)
                 ? claude.old
-                  ? "update"
+                  ? onLogin
+                    ? "update"
+                    : undefined
                   : signInToClaude
                 : undefined
           }

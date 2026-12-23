@@ -177,7 +177,7 @@ func (s *Store) Back(harness, id string, wanted []string) error {
 }
 
 // Reach are the accounts a Bot may have come to: those of its own list, or all where that is empty, but for
-// the ones the person had the Bots leave.
+// the ones the person had it leave.
 func (s *Store) Reach(harness string, wanted []string) ([]Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -185,9 +185,20 @@ func (s *Store) Reach(harness string, wanted []string) ([]Account, error) {
 	if err != nil {
 		return nil, err
 	}
-	left := s.inUseLocked(harness, list).Left
+	own := s.ownLocked(harness, list, wanted)
+	left := s.inUseLocked(harness, list).leftBy(own)
 
-	return slices.DeleteFunc(s.ownLocked(harness, list, wanted), func(a Account) bool { return slices.Contains(left, a.ID) }), nil
+	return slices.DeleteFunc(own, func(a Account) bool { return slices.Contains(left, a.ID) }), nil
+}
+
+// leftBy are the accounts the person had a Bot leave that has the accounts own: Left where one of those is
+// in use, and none where the Bot's own list keeps it from the account in use, so that no switch moved it.
+func (u inUse) leftBy(own []Account) []string {
+	if !slices.ContainsFunc(own, func(a Account) bool { return a.ID == u.Account }) {
+		return nil
+	}
+
+	return u.Left
 }
 
 // Follows reports whether a Bot runs on the account in use: its own list is empty or has it.

@@ -81,9 +81,7 @@ test("opens a team’s ⋯ menu on a right click on its card", async () => {
 });
 
 test("opens a team’s ⋯ menu on a right click on its row in the list", async () => {
-  show(acme([team("dev")], { dev: [] }));
-  await card("dev");
-  fireEvent.mouseDown(screen.getByRole("tab", { name: "List" }));
+  show(acme([team("dev")], { dev: [] }), "teams");
   const row = (await screen.findByRole("button", { name: "dev" })).closest(
     "li",
   )!;

@@ -73,7 +73,7 @@ settings are its own to send and what they bring is not known.
 - One switched off at garam does none either.
 - A run that failed says why where the PC knows, as a limit or a key
   that is missing.
-- The daemon leaves a deleted Bot's folder on the disk (bot ADR 0116).
+- The daemon leaves a deleted Bot's folder on the disk.
   An errand's folder is to be deleted, and never put in the trash, once
   the daemon has a way to.
 - People on a company's plan can give no task to their bots yet.

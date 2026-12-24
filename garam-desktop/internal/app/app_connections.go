@@ -232,9 +232,9 @@ func (p personalBots) shownByID(ctx context.Context) (shownBots, error) {
 }
 
 // declare has garam hold the personal bot name, with the name the person
-// gave it, the look it is drawn with and what it runs on, and answers its GRN. Where the
-// hub is not read, nothing is declared: a declaration without them
-// would remove those garam holds.
+// gave it, the look it is drawn with and what it runs on, and answers
+// its GRN. Where the hub is not read, nothing is declared: a declaration
+// without them would remove those garam holds.
 func (p personalBots) declare(ctx context.Context, name string) (string, error) {
 	looks, err := p.shownByID(ctx)
 	if err != nil {

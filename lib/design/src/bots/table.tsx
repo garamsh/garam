@@ -357,8 +357,8 @@ export function BotsTable({
                   </span>
                 </td>
                 {withAI && (
-                  // Beside an open profile there is room for it only on a
-                  // wide window, and the profile says it.
+                  // Beside an open profile there is room for it
+                  // only on a wide window; the profile says it.
                   <td
                     className={`px-2 text-muted-foreground max-md:hidden sm:px-3 ${chosen ? "max-xl:hidden" : ""}`}
                   >

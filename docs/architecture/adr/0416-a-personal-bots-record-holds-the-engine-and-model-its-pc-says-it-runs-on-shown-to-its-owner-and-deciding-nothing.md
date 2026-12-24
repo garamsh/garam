@@ -31,8 +31,8 @@ organization's registrations already carry what their PC reported
 - A change of model shows on the web once the PC next binds its bots.
 
 Rejected: reading it from the bot's declaration, which a personal bot
-has none of on garam; and an operation of its own, as a registration has,
-where the declaration already says what the record shows of a bot.
+has none of on garam; and an operation of its own, as a registration
+has, where the declaration already says what the record shows of a bot.
 
 ## Signs the decision was wrong
 

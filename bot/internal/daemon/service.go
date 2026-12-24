@@ -189,6 +189,8 @@ type Service interface {
 	// AccessBot is a Bot the host child is assigned, as interface 7's server reads it, and false for
 	// one it is not assigned.
 	AccessBot(name string) (AccessBot, bool, error)
+	// BotUID is the identity the Bot name holds, assigned now or not, and false for one that holds none.
+	BotUID(name string) (string, bool)
 	// EgressRules resolves the egress hosts the Bot name declares to interface 3 rules, keeping only
 	// the addresses the place's rule allows (NET-1), and answers the hosts that did not resolve. It
 	// is what acquire writes into the spec.

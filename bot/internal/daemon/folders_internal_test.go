@@ -27,9 +27,15 @@ func (p *folderPlace) Object(_, name string) (v1alpha1.Entry, error) {
 	return v1alpha1.Entry{Stopped: p.stopped}, nil
 }
 
+// AccessBot answers none for a stopped Bot, which still holds its identity.
 func (p *folderPlace) AccessBot(string) (AccessBot, bool, error) {
+	if p.stopped {
+		return AccessBot{}, false, nil
+	}
 	return AccessBot{UID: "now"}, true, nil
 }
+
+func (p *folderPlace) BotUID(string) (string, bool) { return "now", true }
 
 func (p *folderPlace) HoldTasks(string) func() { return func() {} }
 

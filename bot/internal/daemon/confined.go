@@ -33,6 +33,14 @@ func (s *service) otherwiseConfinedLocked(o *object) bool {
 	return ok && held && bot.Spec.Agent.Confined != s.botConfined[o.name]
 }
 
+// BotUID is the identity the Bot name holds, which it keeps while stopped.
+func (s *service) BotUID(name string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	uid, held := s.botUIDs[name]
+	return uid, held
+}
+
 // forgetUIDLocked drops the identity of a Bot, so one made under its name has new workspaces. s.mu is held.
 func (s *service) forgetUIDLocked(name string) {
 	delete(s.botUIDs, name)

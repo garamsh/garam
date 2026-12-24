@@ -113,11 +113,13 @@ func (b *botFolders) left(f keptFolder) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	bot, ok, err := b.svc.AccessBot(f.Bot)
-	if err != nil {
+	// AccessBot gives a running Bot its identity, and answers none for a stopped one, whose identity
+	// is read as held.
+	if _, _, err := b.svc.AccessBot(f.Bot); err != nil {
 		return false, err
 	}
-	return ok && bot.UID != f.UID, nil
+	uid, held := b.svc.BotUID(f.Bot)
+	return held && uid != f.UID, nil
 }
 
 // matching lists the folders keep answers for, which is asked whether each is left.

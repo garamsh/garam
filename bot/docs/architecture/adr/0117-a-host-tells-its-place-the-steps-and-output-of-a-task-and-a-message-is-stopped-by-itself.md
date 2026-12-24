@@ -18,7 +18,7 @@
 ## Decision
 
 1. **Interface 2 carries what a call does.** All of it is optional, so an adapter of an earlier release stays conformant:
-   - `call` gains `kind`, an open enumeration (`read`, `edit`, `create`, `search`, `command`, `fetch`, `webSearch`, `subagent`, `skill`, `other`), `server`, true for a tool of a tool server, `label`, the phrase the model wrote for the call, `title`, the tool's own, and `subject`, what it acts on. The adapter reads the kind off the harness's own tool by its name, never off ACP's `kind`: a call to a tool server, and OpenCode's `execute`, are `other`;
+   - `call` gains `kind`, an open enumeration (`read`, `edit`, `create`, `search`, `command`, `fetch`, `webSearch`, `subagent`, `skill`, `other`), `server`, true for a tool of a tool server, `label`, the phrase the model wrote for the call, `title`, the tool's own, and `subject`, what it acts on. The adapter reads the kind off the harness's own tool by its name, never off ACP's `kind`: a call to a tool server, and OpenCode's `execute`, are `other`, and so is a tool with no name or one the adapter does not know. A title is shown and decides no kind;
    - `toolResult` gains `output` and `exitCode`;
    - a new event `toolUpdate` carries what became known of a call while it runs: its input, or the next piece of its output.
    A caller skips an event it does not know (VER-2).
@@ -46,7 +46,12 @@
    - A confined Bot (ADR 0115) that does a task for an organization is not served it.
 10. **On a cluster the Bot's own process reports to garam,** by the routes of garam-server's ADR-0418, with the token and proof of its chat polls.
     - **It sends the output of `command`, `read`, `edit`, `create` and `search` alone.** The output of every other kind, one it does not know among them, and of any call of a tool server is never sent. The person who chats may not be allowed what a connector answered the Bot.
-    - Of those five kinds it withholds the whole output where the call's input names the directory a harness saves results in, or where the output has 24 characters in a row that a tool server answered in the same conversation while the process ran; a command that has them is shown as its kind alone. A run of characters is compared and no whole line, since a read puts numbers before lines and a saved file may hold them escaped. The process keeps fingerprints and no words, up to a bound past which the conversation sends no output. The step says that its output is not shown. The adapter names those directories, and an engine whose directory is not known sends no output.
+    - Of those five kinds it withholds the whole output where the call's input names the directory a harness saves results in, or where the output has 24 characters in a row that a tool server answered. The step says that its output is not shown. The adapter names those directories, and an engine whose directory is not known sends no output.
+    - **It compares with what tool servers answered in every conversation of the Bot while the process ran,** not in the turn's own alone. The conversations are worktrees of one workspace (ADR 0110 decision 3), so what one person's turn saved, another's can read.
+    - It compares both sides after it has undone escapes, `\uXXXX` among them, and taken out line numbers and all white space, so a wrapped, numbered or escaped copy is still found.
+    - Output that comes in pieces has its last 23 characters, counted so, held back until the next piece or the end.
+    - The work's name and a step's label, title, subject and command are held to the same rule. A name that has such a run is dropped, and a step is shown as its kind alone.
+    - It keeps fingerprints and no words, in at most 64 MiB of memory, about 4 million characters of answers. Past that it sends no output, label, title, subject, command or name of any conversation until it ends, and forgets none to make room.
     - It gathers what changed and sends it at most once in 2 seconds, and sends the last of it before the turn's answer. Reports are counted by garam apart from the answer, so one refused for its rate costs no answer. It keeps what was refused and sends it with the next.
     - It holds one request for the turn it runs, which answers whether the turn is watched and whether to stop it. A stopped turn is answered with what the Bot said, and with nothing where it said nothing: the line for a task that ended without an answer is not posted for it.
     - A garam that answers 404 is asked again after an hour, and the Bot works as it did.
@@ -57,7 +62,7 @@
 - The operator, the connector and the images change for a cluster: the image for the adapter, the connector for the tool. The custom resources do not.
 - A task's steps are on the PC's disk twice for a moment, in the daemon's record and the client's store, until the client takes the message.
 - A daemon that restarts keeps the steps it had written, and loses the live output of the step in hand.
-- The rule of decision 10 follows a connector's words that were saved, copied or searched. It does not follow words the Bot rewrote or encoded, words it copied into a file before the process last started, or what a program of its shell fetched by itself. Those the Bot could as well have written in its answer.
+- The rule of decision 10 follows a connector's words that were saved, copied or searched. It does not follow words the Bot rewrote or encoded, words it copied into a file before the process last started, a piece shorter than 24 characters, as `grep`, `jq` or `cut` may print one, or what a program of its shell fetched by itself. Those the Bot could as well have written in its answer.
 - Codex and OpenCode offer no way to mark a tool as always sent, so a name depends on their model seeing the tool in its list.
 
 ## Rejected

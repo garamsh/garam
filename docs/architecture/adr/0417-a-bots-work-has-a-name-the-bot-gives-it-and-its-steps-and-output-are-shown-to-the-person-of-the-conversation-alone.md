@@ -69,8 +69,9 @@ call of it.
      words are dropped, never kept open.
    - In an organization's chat the output of the bot's own shell and
      file tools is shown and no other, and not where it repeats what a
-     garam tool or a connector answered: its reader may not be allowed
-     what the bot is.
+     garam tool or a connector answered the bot, in this conversation or
+     another's: its reader may not be allowed what the bot is. A name
+     and the words of a step are held to the same.
    - Where garam has no output while a command runs, the step says that
      the output comes at the end. So it does for Claude Code, whose
      running output is in a file it does not document; reading it is
@@ -195,7 +196,8 @@ who may read it.
   Claude Code give it at the end.
 - What a bot rewrote of a connector's answer, copied to a file before
   its process last started, or fetched with a program of its shell, is
-  not recognised as the connector's.
+  not recognised as the connector's, nor is a piece of it shorter than
+  24 characters.
 - A list can be 15 seconds behind.
 
 ## Signs the decision was wrong

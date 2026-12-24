@@ -188,12 +188,17 @@ export function Transcript({
         </>
       ),
       below: under,
+      text: entry.body,
     };
   });
   return (
     <ChatTranscript
       label={t("transcript.title")}
       lines={lines}
+      copy={{
+        label: t("transcript.copy"),
+        write: (text) => navigator.clipboard.writeText(text),
+      }}
       currentRef={markedRef}
       direct
     />

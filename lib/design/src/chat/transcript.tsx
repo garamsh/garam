@@ -1,7 +1,9 @@
-import { Fragment, type ReactNode, type Ref } from "react";
+import { CheckIcon, CopyIcon } from "lucide-react";
+import { Fragment, type ReactNode, type Ref, useState } from "react";
 
 import { useLongPress } from "../hooks/use-long-press";
 import { cn } from "../lib/utils";
+import { Button } from "../ui/button";
 
 /**
  * One message as the transcript draws it. The app formats its times and
@@ -27,15 +29,16 @@ export interface ChatLine {
   // Whether that day is today, for the reader.
   today?: boolean;
   body: ReactNode;
+  // What was written, which the message's copy button takes.
+  text?: string;
   // Whether it is the message asked for, which stands out.
   current?: boolean;
   // What stands over the message and under it, and below the whole
   // row, within its item of the list.
   above?: ReactNode;
   under?: ReactNode;
-  // The message's ⋯, a button marked data-more that opens its menu. It
-  // shows while the message is pointed at or holds the focus; a right
-  // click and a long press open it.
+  // The message's ⋯, a button marked data-more that opens its menu. A
+  // right click and a long press on the message open it.
   menu?: ReactNode;
   below?: ReactNode;
   // A list item of the app's own that follows this message's.
@@ -44,16 +47,17 @@ export interface ChatLine {
 
 /**
  * The messages of a chat, the oldest first: another's on the left, the
- * reader's own in a bubble on the right. A message's time and ⋯ show
- * while it is pointed at or holds the focus; a screen reader always has
- * the time. Each day opens with its date, except where every message is
- * of today.
+ * reader's own in a bubble on the right. Under another's message stand
+ * its time, copy and ⋯; under the reader's own they show while it is
+ * pointed at or holds the focus, and a screen reader always has them.
+ * Each day opens with its date, except where every message is of today.
  */
 export function ChatTranscript({
   lines,
   label,
   currentRef,
   direct = false,
+  copy,
 }: {
   lines: readonly ChatLine[];
   // What the list is called.
@@ -63,32 +67,40 @@ export function ChatTranscript({
   // A chat of two, where another's face and name are not drawn: the
   // head says who it is.
   direct?: boolean;
+  // How a message's words are copied, and what that button is called.
+  // Without it, no message has one.
+  copy?: CopyWords;
 }) {
   const press = useLongPress();
   const dated = lines.some((line) => !line.today);
   return (
-    <ol aria-label={label} className="flex flex-col gap-5.5">
+    <ol aria-label={label} className="flex flex-col gap-3.5">
       {lines.map((line, at) => {
         const named = !line.mine && !direct;
         const meta = (
           <span
             className={cn(
-              "pointer-events-none absolute flex items-center gap-1 whitespace-nowrap opacity-0 group-focus-within/said:pointer-events-auto group-focus-within/said:opacity-100 group-hover/said:pointer-events-auto group-hover/said:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100",
-              // Beside a bubble, one over the other where a phone has no
-              // room for both; over another's words, in the space
-              // between messages.
+              "flex h-7.5 items-center gap-0.5 whitespace-nowrap text-muted-foreground max-md:h-10 [&_[data-more]]:size-7 max-md:[&_[data-more]]:size-10",
+              // Under the reader's own it takes no room, and lies over
+              // the space between messages while it shows.
               line.mine
-                ? "top-1.5 right-full pr-1 max-md:top-0 max-md:flex-col-reverse max-md:items-end max-md:gap-0"
-                : "-top-5.5 right-0 rounded-md bg-background pl-1 [&_[data-more]]:h-5.5 touch:-top-11 touch:[&_[data-more]]:size-11",
+                ? "pointer-events-none absolute top-full right-0 z-10 -mt-3 rounded-md opacity-0 max-md:mt-0 max-md:bg-background group-focus-within/said:pointer-events-auto group-focus-within/said:opacity-100 group-hover/said:pointer-events-auto group-hover/said:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100"
+                : "mt-1",
             )}
           >
             <time
               dateTime={line.sentAt}
               title={line.title}
-              className="text-caption text-muted-foreground"
+              className={cn(
+                "text-caption",
+                line.mine ? "order-last pl-1.5" : "pr-1.5",
+              )}
             >
               {line.time}
             </time>
+            {copy && line.text !== undefined && (
+              <CopyButton text={line.text} copy={copy} />
+            )}
             {line.menu}
           </span>
         );
@@ -116,7 +128,7 @@ export function ChatTranscript({
                   tabIndex={-1}
                   {...press}
                   className={cn(
-                    "group/said relative flex min-w-0 flex-col gap-1 outline-none",
+                    "group/said relative flex min-w-0 flex-col outline-none",
                     !!line.menu &&
                       "touch:select-none touch:[-webkit-touch-callout:none]",
                     line.mine
@@ -126,7 +138,7 @@ export function ChatTranscript({
                 >
                   {line.said && <span className="sr-only">{line.said}</span>}
                   {named && (
-                    <p className="-mb-0.5 max-w-full truncate pr-11">
+                    <p className="mb-0.5 max-w-full truncate">
                       <span
                         aria-hidden={line.said ? true : undefined}
                         className="font-name"
@@ -171,5 +183,38 @@ export function ChatTranscript({
         );
       })}
     </ol>
+  );
+}
+
+export interface CopyWords {
+  label: string;
+  write: (text: string) => Promise<unknown>;
+}
+
+// Copies a message's words, and says so by its icon for a moment. A
+// refused copy leaves the icon as it was.
+function CopyButton({ text, copy }: { text: string; copy: CopyWords }) {
+  const [done, setDone] = useState(false);
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      className="rounded-action max-md:size-10"
+      aria-label={copy.label}
+      title={copy.label}
+      onClick={() => {
+        // A write that throws at once is caught as a refused one is.
+        void new Promise((resolve) => resolve(copy.write(text))).then(
+          () => {
+            setDone(true);
+            setTimeout(() => setDone(false), 1500);
+          },
+          () => setDone(false),
+        );
+      }}
+    >
+      {done ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+    </Button>
   );
 }

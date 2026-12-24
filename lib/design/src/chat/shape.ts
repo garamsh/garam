@@ -12,6 +12,7 @@ export const CHAT_FACE = 38;
 export const chatFace = "flex shrink-0 max-md:[zoom:calc(36/38)]";
 
 export const chatColumn =
-  "mx-auto flex w-full max-w-190 flex-col gap-5.5 pt-9 pb-2 max-md:pt-5";
+  "mx-auto flex w-full max-w-184 flex-col gap-3.5 py-8.5 max-md:py-4.5";
 
-export const chatFoot = "shrink-0 px-8 pt-2 pb-7 max-md:px-4 max-md:pb-4";
+export const chatFoot =
+  "mx-auto w-full max-w-204 shrink-0 px-10 pb-6 max-md:px-3 max-md:pb-3";

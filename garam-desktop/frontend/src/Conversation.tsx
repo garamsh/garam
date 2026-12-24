@@ -7,7 +7,7 @@ import {
 } from "@garam/design/chat/shape";
 import { StatusFace } from "@garam/design/components/status-mark";
 import { Button } from "@garam/design/ui/button";
-import { PaperclipIcon, XIcon } from "lucide-react";
+import { PlusIcon, XIcon } from "lucide-react";
 import { useHeldAct } from "@garam/design/hooks/use-held";
 import {
   type Dispatch,
@@ -96,8 +96,9 @@ export function Conversation({
   setDraft: Dispatch<SetStateAction<string>>;
   // How the other stands and whose it is, as its row in the list says.
   row?: ChatRow;
-  // The company and model the other runs on, in words.
-  ai?: string;
+  // The model the other runs on, named in the message box, with the
+  // choice of another where there is one.
+  ai?: ReactNode;
   profile?: () => void;
   // The other's profile is open beside the chat.
   profiled?: boolean;
@@ -465,11 +466,12 @@ export function Conversation({
                         type="button"
                         variant="ghost"
                         size="icon-sm"
+                        className="-ml-1.25 max-md:size-11 max-md:-ml-3"
                         aria-label={t("conversation.attach")}
                         title={t("conversation.attach")}
                         onClick={() => picker.current?.click()}
                       >
-                        <PaperclipIcon aria-hidden />
+                        <PlusIcon aria-hidden className="size-4.5" />
                       </Button>
                     </>
                   )

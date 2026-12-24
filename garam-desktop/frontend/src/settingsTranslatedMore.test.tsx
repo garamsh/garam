@@ -201,7 +201,7 @@ test("the model and engine settings are in Korean", async () => {
     </>,
   );
 
-  expect(await screen.findByText("모델")).toBeTruthy();
+  expect(await screen.findByRole("combobox", { name: "모델" })).toBeTruthy();
   expect(screen.getByText("변경하면 봇이 다시 시작됩니다.")).toBeTruthy();
   expect(screen.getByText("엔진")).toBeTruthy();
   expect(

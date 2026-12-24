@@ -1,7 +1,6 @@
 import { ArrowUpIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
-import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 
@@ -22,60 +21,49 @@ export function MessageBox({
   above?: ReactNode;
   // What stands at the foot's start, such as a button that adds files.
   start?: ReactNode;
-  // What is said beside the send button.
+  // What stands before the send button, such as the model that answers.
   note?: ReactNode;
 } & Omit<ComponentProps<"textarea">, "className" | "onKeyDown">) {
   return (
-    <div
-      className={cn(
-        "flex flex-col rounded-xl border border-edge py-1.75 pr-1.75 pl-3.75 focus-within:border-ring max-md:py-px max-md:pr-px",
-        start ? "pl-1.75 max-md:pl-px" : "max-md:pl-3.75",
-      )}
-    >
+    <div className="flex flex-col rounded-composer border border-input py-2.5 pr-3 pl-4 focus-within:border-ring">
       {above}
-      {/* One row: what stands beside the words keeps to its foot. */}
-      <div className="flex items-end gap-2">
-        {start && (
-          <span className="flex h-8 items-center max-md:h-11">{start}</span>
-        )}
-        <Textarea
-          {...field}
-          variant="bare"
-          rows={1}
-          className="max-h-40 min-h-8 min-w-0 flex-1 py-1.5 leading-5 max-md:min-h-11 max-md:py-2.5 max-md:leading-6"
-          onKeyDown={(event) => {
-            if (
-              event.key !== "Enter" ||
-              event.shiftKey ||
-              event.nativeEvent.isComposing ||
-              // Safari reports the Enter that ends a composition with
-              // isComposing already false and this key code.
-              event.keyCode === 229
-            )
-              return;
-            event.preventDefault();
-            if (!send.disabled) event.currentTarget.form?.requestSubmit();
-          }}
-        />
-        {note && (
-          <span className="flex h-8 max-w-48 min-w-0 items-center max-md:h-11">
-            <span className="truncate text-xs text-muted-foreground">
-              {note}
-            </span>
-          </span>
-        )}
-        <Button
-          type="submit"
-          size="icon"
-          // The blue of the chosen design in both apps: an app may override
-          // what the primary colour is.
-          className="bg-brand text-brand-foreground hover:bg-brand/90 max-md:size-11"
-          aria-label={send.label}
-          title={send.title}
-          disabled={send.disabled}
-        >
-          <ArrowUpIcon aria-hidden />
-        </Button>
+      <Textarea
+        {...field}
+        variant="bare"
+        rows={1}
+        className="max-h-40 min-h-7 py-1 leading-5"
+        onKeyDown={(event) => {
+          if (
+            event.key !== "Enter" ||
+            event.shiftKey ||
+            event.nativeEvent.isComposing ||
+            // Safari reports the Enter that ends a composition with
+            // isComposing already false and this key code.
+            event.keyCode === 229
+          )
+            return;
+          event.preventDefault();
+          if (!send.disabled) event.currentTarget.form?.requestSubmit();
+        }}
+      />
+      <div className="flex h-8.5 items-center gap-3 text-muted-foreground">
+        {start}
+        <span className="ml-auto flex min-w-0 items-center gap-3">
+          {note && (
+            <span className="min-w-0 truncate text-caption">{note}</span>
+          )}
+          <Button
+            type="submit"
+            size="icon"
+            // The mock's send is the ink of the page, not its blue.
+            className="relative rounded-row bg-foreground text-background hover:bg-foreground/90 touch:after:absolute touch:after:-inset-1.5"
+            aria-label={send.label}
+            title={send.title}
+            disabled={send.disabled}
+          >
+            <ArrowUpIcon aria-hidden />
+          </Button>
+        </span>
       </div>
     </div>
   );

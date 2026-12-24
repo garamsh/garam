@@ -83,8 +83,8 @@ export function Transcript({
   told?: boolean;
   // The messages that reason was said of, once it is gone.
   explained?: ReadonlySet<string>;
-  // The messages a reply's quote is looked for in, where entries is a part
-  // of them.
+  // The messages a reply's quote is looked for in, where entries is only
+  // a part of them.
   all?: Entry[];
   // Starts a reply that quotes a message; absent where none is written.
   reply?: (id: string) => void;
@@ -93,8 +93,8 @@ export function Transcript({
   const format = useFormat();
   const today = new Date().toDateString();
   const byId = new Map(all.map((entry) => [entry.id, entry]));
-  // What the reader's own message quotes. An answer replies to the message
-  // it answers, which is not a quote.
+  // What the reader's own message quotes. An answer replies to the
+  // message it answers, which is not a quote.
   const quoted = (entry: Entry): ChatLine["quote"] => {
     if (entry.sender === left) return undefined;
     const said = quoteOf(entry, (id) => byId.get(id));

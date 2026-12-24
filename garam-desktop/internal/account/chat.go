@@ -57,8 +57,8 @@ type ChatMessage struct {
 	SentAt time.Time
 }
 
-// ChatQuote is the message a reply answers: who wrote it, how it starts,
-// and whether the reply only says it again.
+// ChatQuote is the message a reply answers: who wrote it, how it
+// starts, and whether the reply only says it again.
 type ChatQuote struct {
 	Sender string
 	Body   string

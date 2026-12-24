@@ -25,8 +25,8 @@ export type Unanswered = {
 
 // Which of the owner's messages in entries, oldest first, have no answer
 // at now. A message sent again, which the later one names as the message
-// it replies to and repeats, is marked no more: the later one has its own
-// outcome. A later one that only quotes it changes nothing.
+// it replies to and repeats, is marked no more: the later one has its
+// own outcome. A later one that only quotes it changes nothing.
 //
 // The hub tells each message's task. For a bot on a cluster only the
 // chat tells: each of its answers names its message, and its turns are
@@ -53,7 +53,8 @@ export function unanswered(
       continue;
     }
     const sentAgain = again.has(id);
-    // A reply in the same words says the message again; any other quotes it.
+    // A reply in the same words says the message again; any other one
+    // quotes it.
     const first = said.get(repliedTo);
     if (first?.sender === OWNER && first.body === body) again.add(repliedTo);
     const ended = answered.has(id) || noticed.has(id);

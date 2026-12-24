@@ -2458,6 +2458,22 @@ test.each([
   expect(scrolled.length > before).toBe(follows);
 });
 
+test("draws what a message quotes on it, and nothing on the answer", async () => {
+  openPlaced({
+    conversation: async () => [
+      asked("1", "report"),
+      replied("2", "1"),
+      asked("3", "why?", { repliedTo: "2" }),
+      replied("4", "3"),
+    ],
+  });
+  await screen.findByText("why?");
+
+  // Once as the answer itself and once as the quote of it.
+  expect(screen.getAllByText("done", { exact: false })).toHaveLength(3);
+  expect(screen.getAllByText("report", { exact: false })).toHaveLength(1);
+});
+
 test("quotes the message chosen to reply to, and sends it with the next one", async () => {
   const send = vi.fn(async () => {});
   openPlaced({

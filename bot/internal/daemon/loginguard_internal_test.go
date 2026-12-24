@@ -24,7 +24,8 @@ type loginEngine struct {
 	// owner is whose the login is, empty for a file the engine takes no login from; file.Present is
 	// false where there is none.
 	owner    string
-	email    string // what the owner is known by
+	email    string               // what the owner is known by
+	plans    map[string]LoginPlan // by account
 	usage    []accounts.Usage
 	file     hostworkspace.LoginFile
 	err      error // why the engine does not answer
@@ -43,6 +44,41 @@ type loginEngine struct {
 	left     []string      // the accounts of the sign-ins that were killed
 	unfit    error         // why it takes no login folder
 	onTakes  func()        // run once it is read whether it takes one, with no lock held
+
+	program int           // the one installed now, which an update adds to
+	loose   map[int]error // by program, why it keeps no Bot confined
+	saw     int           // the program that was looked at last, -1 for none
+	looks   int           // how often one was looked at
+	onLook  func()        // run while one is looked at, with no lock held
+}
+
+func (e *loginEngine) Confines(ctx context.Context, _ string) error {
+	e.mu.Lock()
+	program, then := e.program, e.onLook
+	seen := e.saw == program && (e.loose[program] == nil || errors.Is(e.loose[program], ErrNotConfined))
+	e.mu.Unlock()
+	if !seen && then != nil {
+		then()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !seen {
+		e.looks++
+	}
+	e.saw = program
+	return e.loose[program]
+}
+
+func (e *loginEngine) Confined(string) (err error, looked bool) { //nolint:revive // as LoginEngine has it
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.saw != e.program {
+		return nil, false
+	}
+	return e.loose[e.program], true
 }
 
 func (e *loginEngine) Takes(context.Context, string) error {
@@ -66,7 +102,7 @@ func (e *loginEngine) put(owner string) {
 	e.set(func() { e.owner, e.file.Present, e.file.Inode = owner, true, e.file.Inode+1 })
 }
 
-func (e *loginEngine) Owner(ctx context.Context, _, _ string, ask OwnerQuestion) (LoginOwner, error) {
+func (e *loginEngine) Owner(ctx context.Context, _, account string, ask OwnerQuestion) (LoginOwner, error) {
 	e.mu.Lock()
 	waits := e.onWait
 	e.mu.Unlock()
@@ -99,7 +135,7 @@ func (e *loginEngine) Owner(ctx context.Context, _, _ string, ask OwnerQuestion)
 	if owner == "" {
 		return LoginOwner{}, ErrSignedOut
 	}
-	said := LoginOwner{ID: owner, Email: e.email}
+	said := LoginOwner{ID: owner, Email: e.email, Plan: e.plans[account]}
 	if ask.Usage {
 		said.Usage = slices.Clone(e.usage)
 	}

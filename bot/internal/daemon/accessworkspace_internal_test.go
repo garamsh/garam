@@ -12,19 +12,25 @@ import (
 )
 
 func TestAccessServer_ABotThatRequiresASandboxRunsInNoWorkspaceWithout_OBJ10(t *testing.T) {
-	for value, runs := range map[string]bool{"": true, `"true"`: false, `"a later value"`: false, `""`: false, `"false"`: true} {
+	const confined = "confined"
+	for value, runs := range map[string]bool{"": true, `"true"`: false, `"a later value"`: false, `""`: false, `"false"`: true, confined: false} {
 		t.Run(value, func(t *testing.T) {
 			s, place, _, svc := socketAccess(t, v1alpha1.PlacePC, "")
 			kept := svc.(*service)
 			kept.opts.UnsandboxedProvider = "container"
 			s.providers["container"].Unsandboxed = true
-			annotations := ""
-			if value != "" {
+			annotations, agent := "", `{"harness":"claude-code"}`
+			switch value {
+			case "":
+			case confined:
+				agent = `{"harness":"claude-code"},"permissions":{"egress":[{"host":"api.anthropic.com"}]}`
+			default:
 				annotations = `,"annotations":{"` + v1alpha1.SandboxAnnotation + `":` + value + `}`
 			}
 			_, _, err := svc.PutObject(v1alpha1.KindBot, "ada", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"ada"`+annotations+`},`+
-				`"spec":{"persona":{"role":"Helper"},"agent":{"harness":"claude-code"},"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`), Precondition{})
+				`"spec":{"persona":{"role":"Helper"},"agent":`+agent+`,"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]}}`), Precondition{})
 			require.NoError(t, err)
+			bornConfined(kept, "ada", value == confined)
 			key := newKey(t)
 			reason, message := conditionOf(t, kept, "ada")
 			answer := send(t, s, place, key, http.MethodPut, access.WorkspacesPath+"main")

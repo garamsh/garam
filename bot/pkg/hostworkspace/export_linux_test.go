@@ -202,6 +202,11 @@ func (p EnginePlace) Start(t *testing.T, name v1alpha1.Name) func() error {
 	return func() error { return p.engine.answers(t, p.Provider, name) }
 }
 
+// SetAdapter has the workspaces of Claude Code, and what looks at it, run the adapter of that file.
+func SetAdapter(p *Provider, file string) {
+	p.cfg.Entrypoint, p.cfg.ReadOnly = []string{file}, append(p.cfg.ReadOnly, file)
+}
+
 // NewProgramPlace is a place of login folders whose Claude Code is the file program alone, and whose
 // sandboxes see the readable paths too.
 func NewProgramPlace(t *testing.T, program string, readable ...string) *Provider {

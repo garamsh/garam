@@ -57,6 +57,9 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec) (*process, err
 	if sb.err != nil {
 		return nil, sb.err
 	}
+	if err := p.confinable(spec, sb); err != nil {
+		return nil, err
+	}
 	if err := writePlaceholders(filepath.Join(dir, placeholdersFile), sb.placeholders); err != nil {
 		return nil, err
 	}

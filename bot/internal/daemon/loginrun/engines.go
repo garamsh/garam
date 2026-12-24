@@ -17,6 +17,7 @@ import (
 
 	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/claudeadapter"
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
@@ -47,6 +48,12 @@ type Engines struct {
 	mu sync.Mutex
 	// fits is the Claude Code that was last seen to take a login from a login folder.
 	fits *claudeProgram
+
+	// looking is held by the one look at Claude Code's confinement, and seen, which confined guards, is what
+	// the last one found.
+	looking  turn
+	confined sync.Mutex
+	seen     *confinement
 }
 
 // claudeProgram is one installed Claude Code: an update writes another file or changes this one. Where
@@ -58,8 +65,12 @@ type claudeProgram struct {
 }
 
 func (c *claudeProgram) is(other claudeProgram) bool {
-	return c != nil && c.file == other.file && c.version == other.version && os.SameFile(c.info, other.info) &&
-		c.info.Size() == other.info.Size() && c.info.ModTime().Equal(other.info.ModTime())
+	return c != nil && c.version == other.version && c.isFile(other.file, other.info)
+}
+
+// isFile is is of what the file system says alone.
+func (c *claudeProgram) isFile(file string, info os.FileInfo) bool {
+	return c.file == file && os.SameFile(c.info, info) && c.info.Size() == info.Size() && c.info.ModTime().Equal(info.ModTime())
 }
 
 // madeUpLogin is a login of nobody's, in the form Claude Code (2.1.354) keeps one.
@@ -75,17 +86,10 @@ func (e *Engines) Takes(ctx context.Context, harness string) error {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	file, info, err := e.Provider.ClaudeProgram()
-	if errors.Is(err, hostworkspace.ErrNoProgram) {
-		return daemon.ErrNoEngine
-	}
-	if err != nil {
-		return err
-	}
 	ctx, cancel := context.WithTimeout(ctx, ownerTimeout)
 	defer cancel()
-	program := claudeProgram{file: file, info: info}
-	if program.version, err = e.scriptVersion(ctx, file); err != nil {
+	program, err := e.installed(ctx)
+	if err != nil {
 		return err
 	}
 	if e.fits.is(program) {
@@ -108,6 +112,27 @@ func (e *Engines) Takes(ctx context.Context, harness string) error {
 	e.fits = &program
 
 	return nil
+}
+
+// claudeFile is the file of the Claude Code installed now, and daemon.ErrNoEngine where there is none.
+func (e *Engines) claudeFile() (claudeProgram, error) {
+	file, info, err := e.Provider.ClaudeProgram()
+	if errors.Is(err, hostworkspace.ErrNoProgram) {
+		err = daemon.ErrNoEngine
+	}
+
+	return claudeProgram{file: file, info: info}, err
+}
+
+// installed is the Claude Code installed now.
+func (e *Engines) installed(ctx context.Context) (claudeProgram, error) {
+	program, err := e.claudeFile()
+	if err != nil {
+		return claudeProgram{}, err
+	}
+	program.version, err = e.scriptVersion(ctx, program.file)
+
+	return program, err
 }
 
 // scriptVersion is what Claude Code answers for its version where its file is a script, and empty where
@@ -300,7 +325,7 @@ func claudeAnswer(run func(stdout, stderr io.Writer) error) (daemon.LoginOwner, 
 		return daemon.LoginOwner{}, errUnnamed
 	}
 
-	return daemon.LoginOwner{ID: status.Email + "\x00" + status.OrgID, Email: status.Email}, nil
+	return daemon.LoginOwner{ID: status.Email + "\x00" + status.OrgID, Email: status.Email, Plan: status.plan()}, nil
 }
 
 // claudeStatus is an answer of `claude auth status --json`, whose LoggedIn is set.
@@ -308,6 +333,16 @@ type claudeStatus struct {
 	LoggedIn     *bool  `json:"loggedIn"`
 	AuthMethod   string `json:"authMethod"`
 	Email, OrgID string
+	// SubscriptionType is the login's plan.
+	SubscriptionType string `json:"subscriptionType"`
+}
+
+func (s claudeStatus) plan() daemon.LoginPlan {
+	if slices.Contains(claudeadapter.PersonalPlans, s.SubscriptionType) {
+		return daemon.LoginPersonal
+	}
+
+	return daemon.LoginShared
 }
 
 func askStatus(run func(stdout io.Writer) error) (claudeStatus, error) {

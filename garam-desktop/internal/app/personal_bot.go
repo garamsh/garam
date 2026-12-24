@@ -27,7 +27,7 @@ type PersonalBotService struct {
 	mu      sync.Mutex
 	removed *PersonalRemovals
 	// gone are told of a personal bot deleted here.
-	gone []func()
+	gone []func(bot string)
 
 	// over ends with the app, by end, and with it every call to garam
 	// that no page waits for. ending keeps a look from being sent once
@@ -44,7 +44,7 @@ type PersonalBotService struct {
 // removals are the deleted bots whose record garam still holds; nil
 // keeps none, which only a test wants. gone are told of each personal
 // bot deleted here.
-func NewPersonalBotService(bots localBots, names typedNames, registered registeredbot.Service, identity botIdentity, removals *PersonalRemovals, gone ...func()) *PersonalBotService {
+func NewPersonalBotService(bots localBots, names typedNames, registered registeredbot.Service, identity botIdentity, removals *PersonalRemovals, gone ...func(bot string)) *PersonalBotService {
 	if removals == nil {
 		removals = OpenPersonalRemovals("")
 	}
@@ -299,7 +299,7 @@ func (s *PersonalBotService) isPersonal(ctx context.Context, name string) bool {
 
 func (s *PersonalBotService) deleted(ctx context.Context, name string) {
 	for _, told := range s.gone {
-		told()
+		told(name)
 	}
 	ctx, stop := s.whileOpen(ctx)
 	defer stop()

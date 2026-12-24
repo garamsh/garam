@@ -503,8 +503,27 @@ func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = l.Close() })
 	}
+	link := egresssocket.LLM(gateway, "gamma")
+	if err := os.Symlink(filepath.Base(egresssocket.LLM(gateway, "beta")), link); err != nil {
+		t.Fatal(err)
+	}
 	cfg.EgressGateway = gateway
 	p := newTestProvider(t, cfg)
+	running(t, p, "gamma", v1alpha1.Spec{Labels: map[string]string{LabelBotName: "gamma"}})
+	for _, argv := range [][]string{
+		{guestHelperPath, "unix-connect", link}, {guestHelperPath, "unix-connect", egresssocket.LLM(gateway, "beta")},
+		{"ls", egresssocket.Sockets(gateway)}, {"rm", link},
+	} {
+		if code, out := run(t, p, "gamma", argv...); code == 0 {
+			t.Errorf("gamma, whose LLM socket is a link to beta's, runs %q: exit 0, want a refusal; it printed %q", argv, out)
+		}
+	}
+	if code, out := run(t, p, "gamma", guestHelperPath, "egress-connect", "203.0.113.7:443"); code != exitRefused {
+		t.Errorf("gamma reaches beta's destination: exit %d, want %d: %s", code, exitRefused, out)
+	}
+	if at, err := os.Readlink(link); err != nil || at != filepath.Base(egresssocket.LLM(gateway, "beta")) {
+		t.Errorf("gamma's link is %q, %v; want it untouched", at, err)
+	}
 	running(t, p, "alpha", v1alpha1.Spec{Labels: map[string]string{LabelBotName: "alpha"}})
 	running(t, p, "beta", v1alpha1.Spec{Labels: map[string]string{LabelBotName: "beta"}})
 

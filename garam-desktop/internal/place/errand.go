@@ -59,12 +59,14 @@ func (d Described) Files() (skills map[string]string, guide string) {
 // errandBot is the Bot name that does errands of the owner's Bot of: who
 // it is, its skills, its engine and its accounts, and nothing else it
 // has. Each field is named, so one added to a Bot is not carried unseen.
-func errandBot(name string, of Described, instructions string) declared.Bot {
+// It works where the host sandbox keeps it, whatever place the owner's
+// Bot works in.
+func errandBot(name string, of Described, soul, instructions string) declared.Bot {
 	was := of.object.Spec
 	bot := declared.Bot{}
 	bot.Name = name
 	bot.Annotations = map[string]string{annotationErrand: of.Name}
-	bot.Spec.Persona = declared.Persona{Role: was.Persona.Role, Soul: was.Persona.Soul, Instructions: instructions}
+	bot.Spec.Persona = declared.Persona{Role: was.Persona.Role, Soul: soul, Instructions: instructions}
 	for _, f := range was.Persona.Config {
 		if f.Path == guideFile || strings.HasPrefix(f.Path, skillsFolder) {
 			bot.Spec.Persona.Config = append(bot.Spec.Persona.Config, f)
@@ -79,16 +81,16 @@ func errandBot(name string, of Described, instructions string) declared.Bot {
 		bot.Spec.Permissions.Egress = append(bot.Spec.Permissions.Egress, declared.EgressPermission{Host: host})
 	}
 	bot.Spec.Workspaces = []declared.WorkspaceAttachment{{Name: homeWorkspace, Template: &declared.WorkspaceTemplate{
-		Class: of.Settings.Environment.Size, Lifetime: declared.LifetimeBot,
+		Class: KindHostSandbox.Class(), Lifetime: declared.LifetimeBot,
 	}}}
 	bot.Spec.Placement = declared.PlacementShared
 	return bot
 }
 
 // DeclareErrand writes the Bot name that does errands of the owner's Bot
-// of, with instructions, as that Bot is now. A Bot of the name is
-// stopped first, and keeps its workspace.
-func (c *Client) DeclareErrand(ctx context.Context, name, of, instructions string) error {
+// of, with soul and instructions, as that Bot is now. A Bot of the name
+// is stopped first, and keeps its workspace.
+func (c *Client) DeclareErrand(ctx context.Context, name, of, soul, instructions string) error {
 	if err := c.requires(ctx, confinedSince); err != nil {
 		return err
 	}
@@ -96,7 +98,7 @@ func (c *Client) DeclareErrand(ctx context.Context, name, of, instructions strin
 	if err != nil {
 		return err
 	}
-	bot := errandBot(name, owners, instructions)
+	bot := errandBot(name, owners, soul, instructions)
 	held, err := c.Describe(ctx, name)
 	if errors.Is(err, ErrNotFound) {
 		_, err = c.Create(ctx, OfBot(bot))

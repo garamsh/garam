@@ -37,6 +37,13 @@ type run struct {
 	// garam's.
 	once    sync.Once
 	settled chan struct{}
+	// stopped is closed once the bot's owner ended the run, for why, or
+	// deleted the bot, which orphaned says, or the run failed. why is
+	// written before that. The service's lock guards orphaned.
+	stop     sync.Once
+	stopped  chan struct{}
+	why      Reason
+	orphaned bool
 }
 
 func (r *run) settle() { r.once.Do(func() { close(r.settled) }) }
@@ -50,6 +57,37 @@ func (r *run) isSettled() bool {
 	}
 }
 
+// cut has the run end now, for why.
+func (r *run) cut(why Reason) {
+	r.stop.Do(func() {
+		r.why = why
+		close(r.stopped)
+	})
+}
+
+func (r *run) isCut() bool {
+	select {
+	case <-r.stopped:
+		return true
+	default:
+		return false
+	}
+}
+
+// orphan is cut for a bot that was deleted, whose workspaces go once the
+// run is over.
+func (r *run) orphan() {
+	r.service.mu.Lock()
+	r.orphaned = true
+	r.service.mu.Unlock()
+	r.cut("")
+}
+
+// waits is a Bot that cannot go on, for the reason it is.
+type waits Reason
+
+func (w waits) Error() string { return "the errand's bot cannot go on: " + string(w) }
+
 // errFailed is a run whose bot ended its turn with nothing finished,
 // asked, put off or given back.
 var errFailed = errors.New("the bot ended its turn with the task as it was")
@@ -58,21 +96,88 @@ var errFailed = errors.New("the bot ended its turn with the task as it was")
 // it answers, and one the app quits in is told when the app next runs.
 func (r *run) work(ctx context.Context) {
 	defer r.service.left(r)
-	err := r.do(ctx)
+	err := r.whileWanted(ctx)
 	r.settleBot(ctx)
-	if err == nil || ctx.Err() != nil || r.isSettled() {
+	// A call that is being answered may be the bot's word that ends the
+	// run.
+	r.calls.Lock()
+	over := r.isSettled()
+	if err != nil && ctx.Err() == nil {
+		r.settle()
+	}
+	r.calls.Unlock()
+	if err == nil || ctx.Err() != nil || over {
 		return
 	}
+	why := WhyFailed
+	if r.isCut() {
+		why = WhyCutOff
+	} else {
+		r.cut(r.reason(ctx, err))
+	}
 	// The task is named by its ID: a title and an answer are others'.
-	slog.WarnContext(ctx, "an errand's run failed", "errand", r.errand.ID, "run", r.number, "error", err)
-	r.settle()
+	slog.WarnContext(ctx, "an errand's run ended", "errand", r.errand.ID, "run", r.number, "why", why, "reason", r.why, "error", err)
+	r.keepWhy(ctx)
 	for {
-		if err := r.service.garam.End(ctx, r.errand.ID, r.number, WhyFailed); err == nil || answered(err) {
+		if err := r.service.garam.End(ctx, r.errand.ID, r.number, why); err == nil || answered(err) {
 			return
 		}
 		if pause(ctx, retryAfter) != nil {
 			return
 		}
+	}
+}
+
+// errCut is a run its bot's owner ended.
+var errCut = errors.New("the bot's owner paused or deleted it")
+
+// whileWanted does the run until its end or a cut.
+func (r *run) whileWanted(ctx context.Context) error {
+	ctx, end := context.WithCancelCause(ctx)
+	defer end(nil)
+	go func() {
+		select {
+		case <-r.stopped:
+			end(errCut)
+		case <-ctx.Done():
+		}
+	}()
+	err := r.do(ctx)
+	if err != nil && context.Cause(ctx) == errCut {
+		return errCut
+	}
+	return err
+}
+
+// reason is why the run failed with err, as far as its owner can do
+// something about it.
+func (r *run) reason(ctx context.Context, err error) Reason {
+	var held waits
+	if errors.As(err, &held) {
+		return Reason(held)
+	}
+	spent, err := r.service.keys.Spent(ctx, r.bot)
+	if err != nil {
+		slog.WarnContext(ctx, "what an errand's bot used of its key was not read", "error", err)
+	}
+	if spent {
+		return ReasonKeyLimit
+	}
+	return ""
+}
+
+// keepWhy keeps why the run ended, for the owner to read.
+func (r *run) keepWhy(ctx context.Context) {
+	if r.workspace.Name == "" || r.why == "" {
+		return
+	}
+	w, found, err := r.service.repository.Workspace(ctx, r.workspace.Name)
+	if err == nil && found {
+		w.Why = r.why
+		err = r.service.repository.Keep(ctx, w)
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "why an errand's run ended was not kept", "errand", r.errand.ID, "run", r.number, "error", err)
 	}
 }
 
@@ -186,6 +291,7 @@ func (r *run) follow(ctx context.Context) error {
 	defer read.Stop()
 	began := time.Now()
 	heard, able := began, began
+	var stopped time.Time
 	settled := r.settled
 	var end <-chan time.Time
 	for {
@@ -227,11 +333,25 @@ func (r *run) follow(ctx context.Context) error {
 				return errFailed
 			}
 			heard = time.Now()
-			if p.Started || !p.Waits {
+			if p.Waits == "" {
 				able = heard
 			}
-			if !p.Started && (heard.Sub(able) >= waitLimit || heard.Sub(began) >= startLimit) {
+			if heard.Sub(able) >= waitLimit {
+				return waits(p.Waits)
+			}
+			if !p.Started && heard.Sub(began) >= startLimit {
 				return errors.New("the errand's bot could not begin")
+			}
+			switch now, err := r.service.place.Paused(ctx, r.bot); {
+			case errors.Is(err, ErrGone):
+				r.orphan()
+			case err != nil:
+			case !now:
+				stopped = time.Time{}
+			case stopped.IsZero():
+				stopped = heard
+			case heard.Sub(stopped) >= pausedLimit:
+				r.cut(ReasonPaused)
 			}
 		}
 	}

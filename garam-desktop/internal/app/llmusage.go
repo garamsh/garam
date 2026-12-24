@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/egress"
@@ -33,6 +34,8 @@ type LLMUsage struct {
 	records RecordReader
 	ledger  *secret.Ledger
 	log     *slog.Logger
+	// mu keeps one read at a time.
+	mu sync.Mutex
 	// epoch and after are where the next read starts: the gateway's
 	// epoch and the sequence of the last record kept, empty and 0
 	// before the first.
@@ -66,6 +69,8 @@ func (u *LLMUsage) Run(ctx context.Context) {
 // counted, so no record is counted twice; a forget that fails is asked
 // again with the next page.
 func (u *LLMUsage) Step(ctx context.Context) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
 	for range maxRecordPages {
 		page, err := u.records.Usage(ctx, u.epoch, u.after)
 		if err != nil {

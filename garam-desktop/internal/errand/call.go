@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -37,6 +38,8 @@ var (
 		"nothing was written: a line changed since you read it. Read the page again and decide by what it says now")
 	errWriting = errorx.New(errorx.KindAborted,
 		"nothing was written: another bot is writing one of the lines. Read the page again in a while")
+	errUntold = errorx.New(errorx.KindUnavailable,
+		"the task waits, but your owner was not told: ask them with ask_about_task to say when it can go on")
 	errNoSkill = errorx.New(errorx.KindNotFound, "you have no such skill")
 )
 
@@ -45,7 +48,7 @@ var (
 func (r *run) Call(ctx context.Context, name string, arguments json.RawMessage) (hubtool.Answer, error) {
 	r.calls.Lock()
 	defer r.calls.Unlock()
-	if r.isSettled() {
+	if r.isSettled() || r.isCut() {
 		return hubtool.Answer{}, errRunOver
 	}
 	a, err := r.call(ctx, name, arguments)
@@ -96,13 +99,23 @@ func (r *run) may(ctx context.Context, texts ...string) error {
 		return nil
 	}
 	skill := r.sources[n].skill
-	if err := r.service.repository.AddPassage(ctx, r.workspace.Name, Passage{Skill: skill, Text: passage}); err != nil {
+	id, err := r.service.repository.AddPassage(ctx, r.workspace.Name, Passage{Skill: skill, Text: passage})
+	if err != nil {
 		return err
 	}
 	if err := r.cowork.Ask(ctx, Question{Kind: KindCopy, Length: length, Skill: skill}); err != nil {
 		return err
 	}
 	r.settle()
+	question, err := r.service.garam.Question(ctx, r.errand)
+	if err == nil && question != "" {
+		err = r.service.repository.AskPassage(ctx, id, question)
+	}
+	if err != nil {
+		// The owner is asked again then: an answer is about a passage only
+		// where it is known to be.
+		slog.WarnContext(ctx, "the question about a copied passage was not kept", "errand", r.errand.ID, "run", r.number, "error", err)
+	}
 	return errCopied
 }
 
@@ -114,17 +127,21 @@ func (r *run) let(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if last := len(kept) - 1; last >= 0 && !kept[last].Let && !r.letRead {
+	asks := func(p Passage) bool { return !p.Let && p.Question != "" }
+	if !r.letRead && slices.ContainsFunc(kept, asks) {
 		_, asked, err := r.cowork.Task(ctx)
 		if err != nil {
 			return nil, err
 		}
 		r.letRead = true
-		if asked != nil && asked.about(kept[last]) && asked.Let {
-			if err := r.service.repository.LetPassage(ctx, kept[last].ID); err != nil {
+		for i, p := range kept {
+			if !asks(p) || asked == nil || !asked.Let || asked.Kind != KindCopy || asked.Question.ID != p.Question {
+				continue
+			}
+			if err := r.service.repository.LetPassage(ctx, p.ID); err != nil {
 				return nil, err
 			}
-			kept[last].Let = true
+			kept[i].Let = true
 		}
 	}
 	var out []string
@@ -134,11 +151,6 @@ func (r *run) let(ctx context.Context) ([]string, error) {
 		}
 	}
 	return out, nil
-}
-
-// about says whether a is the question whether p may be written.
-func (a Asked) about(p Passage) bool {
-	return a.Kind == KindCopy && a.Skill == p.Skill && a.Length == plainOf(p.Text).runes()
 }
 
 // asked ends the run on a question the owner has now.
@@ -397,8 +409,10 @@ func (t tasks) Read(ctx context.Context, id string) (tasktool.Page, error) {
 // ends are the moves a run ends with.
 var ends = []string{tasktool.MoveWait, tasktool.MoveReturn, tasktool.MoveFinish}
 
-// Move implements tasktool.Tasks. The errand of a task put off stays at
-// work at garam, so the run is remembered as ended.
+// Move implements tasktool.Tasks. garam keeps the errand of a task put
+// off at work and takes a run it hears nothing of for 10 minutes for one
+// that broke off, so what the bot waits for is asked of its owner, who
+// has it go on.
 func (t tasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (tasktool.Task, error) {
 	if err := t.one(id); err != nil {
 		return tasktool.Task{}, err
@@ -410,10 +424,30 @@ func (t tasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (taskt
 		return tasktool.Task{}, err
 	}
 	out, err := t.run.cowork.Move(ctx, d)
-	if err == nil && slices.Contains(ends, d.Move) {
+	if err != nil {
+		return out, err
+	}
+	if d.Move == tasktool.MoveWait {
+		if err := t.run.cowork.Ask(ctx, Question{Kind: KindQuestion, Text: short(d.Note)}); err != nil {
+			return out, errors.Join(errUntold, err)
+		}
+	}
+	if slices.Contains(ends, d.Move) {
 		t.run.settle()
 	}
-	return out, err
+	return out, nil
+}
+
+// askedRunes is how long a question on an errand may be.
+const askedRunes = 200
+
+// short is text as a question, its beginning where it is longer.
+func short(text string) string {
+	text = strings.TrimSpace(text)
+	if r := []rune(text); len(r) > askedRunes {
+		return string(r[:askedRunes-1]) + "…"
+	}
+	return text
 }
 
 // Self, List, Give and Answer implement tasktool.Tasks. No tool of an

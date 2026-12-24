@@ -11,6 +11,7 @@ import { QuestionSettled, type TaskPort } from "@garam/design/cowork/port/port";
 import {
   CoworkTaskService,
   CoworkUnsentService,
+  PlaceService,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type {
   TaskInbox as InboxTaskList,
@@ -62,6 +63,7 @@ export interface TaskCalls {
     space: string,
     page: string,
     bot: string,
+    question: string,
   ) => Promise<string | undefined>;
   answerErrand: (
     errand: string,
@@ -69,6 +71,9 @@ export interface TaskCalls {
     draft: document.ErrandAnswerDraft,
   ) => Promise<document.Task>;
   restartErrand: (errand: string, run: number) => Promise<document.Task>;
+  // The PC's word for why the run ended, empty where it knows none.
+  errandStopped: (errand: string, run: number) => Promise<string>;
+  startBot: (name: string) => Promise<void>;
   drafts: (space: string, page: string) => Promise<TaskDraft[]>;
   keepDraft: (space: string, draft: TaskDraft) => Promise<void>;
   dropDraft: (space: string, id: string) => Promise<void>;
@@ -144,13 +149,15 @@ export const taskCalls: TaskCalls = {
     CoworkTaskService.AssignErrand(space, page, draft),
   releaseErrand: (space, page) => CoworkTaskService.ReleaseErrand(space, page),
   errandBots: () => CoworkTaskService.ErrandBots().then((bots) => bots ?? []),
-  errandPassage: (space, page, bot) =>
-    CoworkTaskService.ErrandPassage(space, page, bot).then(
+  errandPassage: (space, page, bot, question) =>
+    CoworkTaskService.ErrandPassage(space, page, bot, question).then(
       (kept) => kept?.text,
     ),
   answerErrand: (errand, question, draft) =>
     CoworkTaskService.AnswerErrand(errand, question, draft),
   restartErrand: (errand, run) => CoworkTaskService.RestartErrand(errand, run),
+  errandStopped: (errand, run) => CoworkTaskService.ErrandStopped(errand, run),
+  startBot: (name) => PlaceService.Start(name),
   drafts: (space, page) =>
     CoworkUnsentService.Drafts(space, page).then((all) => all ?? []),
   keepDraft: (space, draft) => CoworkUnsentService.KeepDraft(space, draft),

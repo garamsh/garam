@@ -34,7 +34,8 @@ const (
 	// WhyFailed is a run that ended with nothing finished, asked, put
 	// off or given back.
 	WhyFailed Why = "failed"
-	// WhyCutOff is a run whose key no process holds.
+	// WhyCutOff is a run whose key no process holds, or whose owner
+	// paused or deleted the bot.
 	WhyCutOff Why = "cut_off"
 )
 
@@ -96,6 +97,9 @@ type Garam interface {
 	// End says that the run ended with no word of its bot's. A run that
 	// is not the errand's last, or not at work, is left as it is.
 	End(ctx context.Context, id string, run int, why Why) error
+	// Question answers the id of what the errand's owner is asked now,
+	// empty where it asks nothing.
+	Question(ctx context.Context, e Errand) (string, error)
 	// Bots answers the person's personal bots of this PC.
 	Bots(ctx context.Context) ([]OwnBot, error)
 }
@@ -219,7 +223,8 @@ type Persona struct {
 	Skills []Skill
 }
 
-// Reason is why a bot of this PC can do no errand.
+// Reason is why a bot of this PC can do no errand, or why its last run
+// ended.
 type Reason string
 
 // The reasons of this PC. Those of the bot's engine and its accounts are
@@ -229,15 +234,30 @@ const (
 	ReasonDeveloperMode Reason = "developerMode"
 	// ReasonDaemonOlder is a daemon that says nothing of errands.
 	ReasonDaemonOlder Reason = "daemonOlder"
+	// ReasonPaused is a bot its owner paused.
+	ReasonPaused Reason = "paused"
+	// ReasonWorkspace is a bot that works in a place of its owner's own
+	// making, which nothing is known to keep an errand in.
+	ReasonWorkspace Reason = "workspace"
+	// ReasonKeyGiven is a bot that runs on a key its owner gave the
+	// engine itself.
+	ReasonKeyGiven Reason = "keyGiven"
+	// ReasonKeyLimit is a bot that used up its model key's tokens for
+	// the day.
+	ReasonKeyLimit Reason = "keyLimit"
+	// ReasonUnanswered is the daemon's of an engine it does not know
+	// yet, and ReasonChecking is that while it has just begun to ask.
+	ReasonUnanswered Reason = "engineUnanswered"
+	ReasonChecking   Reason = "checking"
 )
 
 // Progress is how the message a run gave its Bot stands.
 type Progress struct {
 	Started bool
 	Ended   bool
-	// Waits says that the Bot cannot begin, for want of an account or
-	// the like.
-	Waits bool
+	// Waits is why the Bot cannot go on, for want of an account or the
+	// like, and empty where it can.
+	Waits Reason
 }
 
 // Place is the PC's own place as errands use it.
@@ -245,6 +265,8 @@ type Place interface {
 	// Unable answers why the bot can do no errand now, empty where it
 	// can. A reason it does not know is one.
 	Unable(ctx context.Context, bot string) (Reason, error)
+	// Paused says whether the owner's bot is stopped, or answers ErrGone.
+	Paused(ctx context.Context, bot string) (bool, error)
 	// Persona reads what the owner wrote of the bot.
 	Persona(ctx context.Context, bot string) (Persona, error)
 	// Declare writes the errand Bot name after the owner's bot as it is
@@ -272,6 +294,9 @@ type Keys interface {
 	// Follow gives every errand Bot kept now its owner's bot's model
 	// key, and has the place know of them.
 	Follow(ctx context.Context) error
+	// Spent says whether the bot used up a model key's tokens for the
+	// day, its errands' among them.
+	Spent(ctx context.Context, bot string) (bool, error)
 }
 
 // Workspace is the Bot one task and bot works in, kept while its
@@ -291,14 +316,20 @@ type Workspace struct {
 	Run     int
 	Message string
 	LastRun time.Time
+	// Why is why the last run ended without a word of its bot's, empty
+	// where it did not or nothing is known of it.
+	Why Reason
 }
 
 // Passage is a part of the owner's own words that a bot was to write
 // where others read. Text is as the bot wrote it.
 type Passage struct {
-	ID    int64  `json:"-"`
-	Skill string `json:"skill"`
-	Text  string `json:"text"`
+	ID int64 `json:"-"`
+	// Question is garam's id of the question whether it may be written,
+	// empty where that was not read: no answer is about it then.
+	Question string `json:"-"`
+	Skill    string `json:"skill"`
+	Text     string `json:"text"`
 	// Let says the owner let it be written.
 	Let bool `json:"-"`
 }
@@ -315,7 +346,9 @@ type Repository interface {
 	Forget(ctx context.Context, name string) error
 	// Passages answers the workspace's, the latest last.
 	Passages(ctx context.Context, name string) ([]Passage, error)
-	AddPassage(ctx context.Context, name string, p Passage) error
+	AddPassage(ctx context.Context, name string, p Passage) (id int64, err error)
+	// AskPassage keeps that the question is about the passage id.
+	AskPassage(ctx context.Context, id int64, question string) error
 	// LetPassage marks the passage id as one the owner let be written.
 	LetPassage(ctx context.Context, id int64) error
 }

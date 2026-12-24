@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -122,6 +123,18 @@ func (g *garam) End(_ context.Context, id string, run int, why errand.Why) error
 	return nil
 }
 
+func (g *garam) Question(_ context.Context, e errand.Errand) (string, error) {
+	if err := g.call("question", ""); err != nil {
+		return "", err
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.errands[e.ID].State != errand.StateAsking {
+		return "", nil
+	}
+	return g.asked.Question.ID, nil
+}
+
 func (g *garam) Bots(context.Context) ([]errand.OwnBot, error) { return g.bots, nil }
 
 // cowork is garam within a run of the errand id.
@@ -144,7 +157,7 @@ func (c cowork) Ask(_ context.Context, q errand.Question) error {
 		return err
 	}
 	c.garam.set(func() {
-		c.garam.asked = &errand.Asked{Kind: q.Kind, Length: q.Length, Skill: q.Skill, Question: tasktool.Question{ID: "eq", Text: q.Text}}
+		c.garam.asked = &errand.Asked{Kind: q.Kind, Length: q.Length, Skill: q.Skill, Question: tasktool.Question{ID: fmt.Sprintf("eq%d", len(c.garam.told)), Text: q.Text}}
 	})
 	c.state(errand.StateAsking)
 	return nil
@@ -201,6 +214,7 @@ type place struct {
 	reason   errand.Reason
 	persona  errand.Persona
 	gone     bool
+	paused   bool
 	bots     map[string]bool
 	declared []string
 	given    []string
@@ -220,6 +234,15 @@ func (p *place) Unable(context.Context, string) (errand.Reason, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.reason, nil
+}
+
+func (p *place) Paused(context.Context, string) (bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.gone {
+		return false, errand.ErrGone
+	}
+	return p.paused, nil
 }
 
 func (p *place) Persona(context.Context, string) (errand.Persona, error) {
@@ -331,11 +354,24 @@ func (m *memory) Passages(_ context.Context, name string) ([]errand.Passage, err
 	return slices.Clone(m.passages[name]), nil
 }
 
-func (m *memory) AddPassage(_ context.Context, name string, p errand.Passage) error {
+func (m *memory) AddPassage(_ context.Context, name string, p errand.Passage) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	p.ID = int64(len(m.passages[name]) + 1)
 	m.passages[name] = append(m.passages[name], p)
+	return p.ID, nil
+}
+
+func (m *memory) AskPassage(_ context.Context, id int64, question string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, all := range m.passages {
+		for i := range all {
+			if all[i].ID == id {
+				all[i].Question = question
+			}
+		}
+	}
 	return nil
 }
 
@@ -358,6 +394,13 @@ type keys struct {
 	place    *place
 	followed []int
 	err      error
+	spent    bool
+}
+
+func (k *keys) Spent(context.Context, string) (bool, error) {
+	k.place.mu.Lock()
+	defer k.place.mu.Unlock()
+	return k.spent, nil
 }
 
 func (k *keys) Follow(context.Context) error {
@@ -492,7 +535,6 @@ func TestRun_ATurnThatEndsWithNoWordFailedAndIsToldUntilGaramAnswers(t *testing.
 
 func TestRun_WhatEndsARun(t *testing.T) {
 	for call, want := range map[string]string{
-		`update_task {"id":"p","over":"m1","state":"wait","note":"the shop"}`:  "wait the shop",
 		`return_task {"id":"p","over":"m1","reason":"not mine"}`:               "return not mine",
 		`ask_about_task {"question":"Which?","buttons":[{"label":"A"}]}`:       "ask question Which?",
 		`ask_to_read_page {"page":"x","why":"the plan"}`:                       "ask read the plan",
@@ -616,9 +658,10 @@ func TestRun_ABotThatCannotBeginFails(t *testing.T) {
 	for name, c := range map[string]struct {
 		is    errand.Progress
 		after time.Duration
+		why   errand.Reason
 	}{
-		"it says why":     {errand.Progress{Waits: true}, 2 * time.Minute},
-		"it says nothing": {errand.Progress{}, 10 * time.Minute},
+		"it says why":     {errand.Progress{Waits: "noModelKey"}, 2 * time.Minute, "noModelKey"},
+		"it says nothing": {errand.Progress{}, 10 * time.Minute, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -630,6 +673,12 @@ func TestRun_ABotThatCannotBeginFails(t *testing.T) {
 				assert.Equal(t, []string{"take e1"}, g.words())
 				after(20 * time.Second)
 				assert.Equal(t, []string{"take e1", "end e1 failed"}, g.words())
+				why, err := r.Stopped(t.Context(), "e1", 1)
+				require.NoError(t, err)
+				assert.Equal(t, c.why, why)
+				why, err = r.Stopped(t.Context(), "e1", 2)
+				require.NoError(t, err)
+				assert.Empty(t, why, "it is the reason of that run alone")
 			})
 		})
 	}
@@ -762,7 +811,10 @@ func TestCall_AsksTheOwnerBeforeTheirWordsAreCopied(t *testing.T) {
 		assert.Equal(t, []string{"take e1", "ask copy report"}, words[:2])
 		assert.Contains(t, words[2], "nothing was sent")
 		assert.Contains(t, words[3], "this run is over")
-		kept, found, err := r.Passage(t.Context(), "acme", "p", scout)
+		_, found, err := r.Passage(t.Context(), "acme", "p", scout, "eq0")
+		require.NoError(t, err)
+		assert.False(t, found, "a passage goes with the question about it alone")
+		kept, found, err := r.Passage(t.Context(), "acme", "p", scout, g.asked.Question.ID)
 		require.NoError(t, err)
 		require.True(t, found)
 		assert.Equal(t, "report", kept.Skill)
@@ -903,4 +955,217 @@ func TestRules_SayWhatAnErrandCannotDo(t *testing.T) {
 	for _, want := range []string{"cannot run a program", "hand_back", "Never write that you did something you did not do", "Whoever reads the task's page"} {
 		assert.Contains(t, said, want)
 	}
+}
+
+func TestRun_ABotTheOwnerPausedDoesNoneUntilItIsStartedAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g, p := newGaram(waiting()), newPlace()
+		p.reason, p.paused = errand.ReasonPaused, true
+		r := drive(t, g, p, newMemory(), finish)
+		defer r.stop()
+		after(5 * time.Minute)
+		assert.Empty(t, g.words(), "nothing is taken for a paused bot")
+
+		p.mu.Lock()
+		p.reason, p.paused = "", false
+		p.mu.Unlock()
+		after(11 * time.Second)
+		assert.Equal(t, []string{"take e1", "finish "}, g.words(), "it goes on by itself, with nobody telling")
+	})
+}
+
+func TestRun_APauseCutsTheRunAtOnceAndItGoesOnWhereItWas(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g, p, m := newGaram(waiting()), newPlace(), newMemory()
+		p.stays = true
+		r := start(t, g, p, m)
+		defer r.stop()
+		after(time.Minute)
+		message := m.kept["errand-1"].Message
+		_, err := r.Call(t.Context(), "errand-1", message, "create_page", json.RawMessage(`{"title":"One","body":"B"}`))
+		require.NoError(t, err)
+
+		p.mu.Lock()
+		p.reason, p.paused = errand.ReasonPaused, true
+		p.mu.Unlock()
+		r.Paused("mira")
+		after(time.Second)
+		assert.Empty(t, p.left, "another bot's pause is not this one's")
+		r.Paused("scout")
+		_, err = r.Call(t.Context(), "errand-1", message, "create_page", json.RawMessage(`{"title":"Two","body":"B"}`))
+		require.Error(t, err, "nothing is written after the pause")
+		after(time.Second)
+		assert.Equal(t, []string{"take e1", "create p One B", "end e1 cut_off"}, g.words())
+		assert.Len(t, p.left, 1, "its bot is stopped")
+		assert.True(t, p.bots["errand-1"], "with what it knows kept")
+		why, err := r.Stopped(t.Context(), "e1", 1)
+		require.NoError(t, err)
+		assert.Equal(t, errand.ReasonPaused, why)
+
+		p.mu.Lock()
+		p.reason, p.paused = "", false
+		p.mu.Unlock()
+		g.set(func() { g.errands["e1"].State = errand.StateWaiting })
+		r.Touch()
+		after(time.Second)
+		require.Len(t, p.given, 2)
+		assert.Contains(t, p.given[1], "errand-1 "+message+" ", "it goes on with the message it holds")
+		assert.Equal(t, "take e1", g.words()[3])
+	})
+}
+
+func TestRun_ABotStoppedElsewhereIsPausedOnceItStaysSo(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g, p := newGaram(waiting()), newPlace()
+		r := start(t, g, p, newMemory())
+		defer r.stop()
+		stopped := func(is bool) {
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			p.paused = is
+		}
+		after(time.Minute)
+		for range 3 {
+			stopped(true)
+			after(20 * time.Second)
+			stopped(false)
+			after(10 * time.Second)
+		}
+		assert.Equal(t, []string{"take e1"}, g.words(), "a change of its settings is no pause")
+		stopped(true)
+		after(35 * time.Second)
+		assert.Equal(t, []string{"take e1", "end e1 cut_off"}, g.words())
+	})
+}
+
+func TestRun_DeletingTheBotCutsItsRunAndRemovesTheErrandsBotAtOnce(t *testing.T) {
+	for name, told := range map[string]bool{"here": true, "elsewhere": false} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				g, p, m := newGaram(waiting()), newPlace(), newMemory()
+				r := start(t, g, p, m)
+				defer r.stop()
+				after(time.Minute)
+				require.True(t, p.bots["errand-1"])
+				p.mu.Lock()
+				p.gone = true
+				p.mu.Unlock()
+				if told {
+					r.Removed("scout")
+				}
+				after(3 * time.Second)
+				assert.Equal(t, []string{"take e1", "end e1 cut_off"}, g.words())
+				assert.Empty(t, p.bots)
+				assert.Empty(t, m.kept)
+			})
+		})
+	}
+}
+
+func TestRun_AReasonToWaitIsAskedOfTheOwner(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g, p := newGaram(waiting()), newPlace()
+		r := drive(t, g, p, newMemory(), `update_task {"id":"p","over":"m1","state":"wait","note":"`+strings.Repeat("가", 300)+`"}`, finish)
+		defer r.stop()
+		after(time.Hour)
+		words := g.words()
+		require.Len(t, words, 4)
+		assert.Equal(t, "ask question "+strings.Repeat("가", 199)+"…", words[2])
+		assert.Contains(t, words[3], "this run is over")
+		assert.Equal(t, errand.StateAsking, g.errands["e1"].State, "garam takes it for no run that broke off")
+	})
+}
+
+func TestRun_AWaitTheOwnerWasNotToldOfGoesOn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g, p := newGaram(waiting()), newPlace()
+		g.down["ask"] = errors.New("no answer")
+		r := drive(t, g, p, newMemory(), `update_task {"id":"p","over":"m1","state":"wait","note":"the shop"}`)
+		defer r.stop()
+		after(time.Minute)
+		words := g.words()
+		require.Len(t, words, 4)
+		assert.Contains(t, words[2], "your owner was not told")
+		assert.Equal(t, "end e1 failed", words[3])
+	})
+}
+
+func TestCall_AnAnswerLetsThePassageItIsAboutAlone(t *testing.T) {
+	copying, _ := json.Marshal(map[string]string{"title": "Rules", "body": owned})
+	synctest.Test(t, func(t *testing.T) {
+		g, p, m := newGaram(waiting()), newPlace(), newMemory()
+		p.persona = errand.Persona{Instructions: owned}
+		r := drive(t, g, p, m, "create_page "+string(copying), finish)
+		defer r.stop()
+		after(time.Minute)
+		require.NotEmpty(t, m.passages["errand-1"][0].Question)
+
+		g.set(func() {
+			g.told = nil
+			// A passage as long as the first, asked about since.
+			g.asked.Let, g.asked.Question.ID = true, "another"
+			g.errands["e1"].State = errand.StateWaiting
+		})
+		r.Touch()
+		after(time.Minute)
+		assert.Equal(t, "ask copy ", g.words()[1], "it is asked about again")
+	})
+}
+
+func TestUnable_SaysWhatHoldsTheBotBack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g, p := newGaram(), newPlace()
+		r := start(t, g, p, newMemory())
+		defer r.stop()
+		is := func(want errand.Reason) {
+			t.Helper()
+			got, err := r.Unable(t.Context(), "scout")
+			require.NoError(t, err)
+			assert.Equal(t, want, got)
+		}
+		is("")
+		p.reason = errand.ReasonUnanswered
+		is(errand.ReasonChecking)
+		after(time.Minute)
+		is(errand.ReasonChecking)
+		after(time.Minute)
+		is(errand.ReasonUnanswered)
+		p.reason = ""
+		is("")
+		p.reason = errand.ReasonUnanswered
+		is(errand.ReasonChecking)
+		p.reason, r.keys.spent = "", true
+		is(errand.ReasonKeyLimit)
+	})
+}
+
+func TestRun_ADayWhoseTokensAreUsedUpIsWhyARunEnded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g, p := newGaram(waiting()), newPlace()
+		var r *rig
+		ready := make(chan struct{})
+		p.turn = func(name, id, _ string) {
+			<-ready
+			p.mu.Lock()
+			r.keys.spent = true
+			p.mu.Unlock()
+			p.is(name, id, errand.Progress{Started: true, Ended: true})
+		}
+		r = start(t, g, p, newMemory())
+		close(ready)
+		defer r.stop()
+		after(time.Minute)
+		assert.Equal(t, []string{"take e1", "end e1 failed"}, g.words())
+		why, err := r.Stopped(t.Context(), "e1", 1)
+		require.NoError(t, err)
+		assert.Equal(t, errand.ReasonKeyLimit, why)
+
+		g.set(func() { g.errands["e1"].State = errand.StateWaiting })
+		r.Touch()
+		after(time.Minute)
+		assert.Len(t, g.words(), 2, "and nothing is taken until there are more")
+		why, err = r.Stopped(t.Context(), "e1", 1)
+		require.NoError(t, err)
+		assert.Empty(t, why, "one that waits too long is not stopped for what ended the run before")
+	})
 }

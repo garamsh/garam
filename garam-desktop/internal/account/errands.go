@@ -160,6 +160,16 @@ func (e Errands) End(ctx context.Context, id string, run int, why errand.Why) er
 	return nil
 }
 
+// Question implements errand.Garam. It is the person who reads it: a run
+// that asked may read nothing more.
+func (e Errands) Question(ctx context.Context, one errand.Errand) (string, error) {
+	t, err := e.bots.Client.OrgTask(ctx, one.Org, one.Page)
+	if err != nil || t.Errand == nil || t.Errand.ID != one.ID || t.Errand.Question == nil {
+		return "", err
+	}
+	return t.Errand.Question.ID, nil
+}
+
 // Bots implements errand.Garam.
 func (e Errands) Bots(ctx context.Context) ([]errand.OwnBot, error) {
 	all, err := e.bots.PersonalBots(ctx)

@@ -76,12 +76,20 @@ export function ErrandBots(): $CancellablePromise<document$0.ErrandBot[] | null>
 }
 
 /**
- * ErrandPassage answers what the bot, a GRN, was last not let write on
- * the task at page: the person's own words, which this PC alone keeps.
- * It is nil where this PC keeps none.
+ * ErrandPassage answers what question asks the person to let the bot, a
+ * GRN, write on the task at page: their own words, which this PC alone
+ * keeps. It is nil where this PC does not know them.
  */
-export function ErrandPassage(space: string, page: string, bot: string): $CancellablePromise<errand$0.Passage | null> {
-    return $Call.ByID(3583712065, space, page, bot);
+export function ErrandPassage(space: string, page: string, bot: string, question: string): $CancellablePromise<errand$0.Passage | null> {
+    return $Call.ByID(3583712065, space, page, bot, question);
+}
+
+/**
+ * ErrandStopped answers why the errand's last run ended without a word
+ * of its bot's, empty where this PC does not know it.
+ */
+export function ErrandStopped(id: string, run: number): $CancellablePromise<string> {
+    return $Call.ByID(1813362352, id, run);
 }
 
 /**

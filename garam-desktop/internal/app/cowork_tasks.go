@@ -66,7 +66,8 @@ type CoworkTaskService struct {
 // errand.Service is it.
 type Errands interface {
 	Unable(ctx context.Context, bot string) (errand.Reason, error)
-	Passage(ctx context.Context, org, page, bot string) (errand.Passage, bool, error)
+	Passage(ctx context.Context, org, page, bot, question string) (errand.Passage, bool, error)
+	Stopped(ctx context.Context, id string, run int) (errand.Reason, error)
 	Touch()
 }
 
@@ -268,14 +269,24 @@ func (s *CoworkTaskService) ErrandBots(ctx context.Context) ([]document.ErrandBo
 	return bots, nil
 }
 
-// ErrandPassage answers what the bot, a GRN, was last not let write on
-// the task at page: the person's own words, which this PC alone keeps.
-// It is nil where this PC keeps none.
-func (s *CoworkTaskService) ErrandPassage(ctx context.Context, space, page, bot string) (*errand.Passage, error) {
+// ErrandStopped answers why the errand's last run ended without a word
+// of its bot's, empty where this PC does not know it.
+func (s *CoworkTaskService) ErrandStopped(ctx context.Context, id string, run int) (string, error) {
+	if s.errands == nil {
+		return "", nil
+	}
+	reason, err := s.errands.Stopped(ctx, id, run)
+	return string(reason), err
+}
+
+// ErrandPassage answers what question asks the person to let the bot, a
+// GRN, write on the task at page: their own words, which this PC alone
+// keeps. It is nil where this PC does not know them.
+func (s *CoworkTaskService) ErrandPassage(ctx context.Context, space, page, bot, question string) (*errand.Passage, error) {
 	if s.errands == nil {
 		return nil, nil
 	}
-	p, found, err := s.errands.Passage(ctx, space, page, bot)
+	p, found, err := s.errands.Passage(ctx, space, page, bot, question)
 	if err != nil || !found {
 		return nil, err
 	}

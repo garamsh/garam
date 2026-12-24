@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Button } from "../../ui/button";
 import { ErrandFace, type ErrandFaceOf } from "./face";
 import { particles } from "./josa";
@@ -19,13 +21,15 @@ const STATES: ErrandState[] = [
 
 // What stands of an errand, under its task: the bot's face and a line
 // saying where it is, which names its owner to anybody else (ADR-0398
-// decision 9). A stopped one is started again by its owner.
+// decision 9). Its owner starts a stopped one again, and one whose bot
+// they paused with the bot.
 export function ErrandLine({
   errand,
   mine,
   status,
   why,
   restart,
+  paused,
   busy,
   face,
   t,
@@ -35,18 +39,21 @@ export function ErrandLine({
   mine: boolean;
   // The bot's status, where the reader knows it.
   status?: ErrandBotStatus;
-  // Why a waiting one does not start, where the reader's PC says it.
-  why?: string;
-  // Given to the owner alone.
+  // Why a waiting one does not start, or a stopped one stopped, where
+  // the reader's PC says it.
+  why?: ReactNode;
+  // Given to the owner alone, for one that is stopped or whose bot is.
   restart?: () => void;
+  // Its owner paused the bot, which restart starts.
+  paused?: boolean;
   busy?: boolean;
   face: ErrandFaceOf;
   t: ErrandT;
 }) {
   const known = STATES.includes(errand.state) ? errand.state : "given";
-  const held = known === "waiting" ? why : undefined;
+  const said = known === "waiting" || known === "stopped" ? why : undefined;
   // One that is held does not start as its bot comes on.
-  const state = held ? "given" : known;
+  const state = known === "waiting" && said ? "given" : known;
   const { name } = errand.bot;
   const [before, after] = t(`errand.${mine ? "state" : "others"}.${state}`, {
     name: HERE,
@@ -71,9 +78,9 @@ export function ErrandLine({
             {after}
           </>
         )}
-        {held && <span className="block text-xs">{held}</span>}
+        {said && <span className="block text-xs empty:hidden">{said}</span>}
       </span>
-      {state === "stopped" && mine && restart && (
+      {mine && restart && (
         <Button
           variant="outline"
           size="sm"
@@ -81,7 +88,7 @@ export function ErrandLine({
           onClick={restart}
           className="shrink-0 touch:min-h-11"
         >
-          {t("errand.restart")}
+          {t(paused ? "errand.resume" : "errand.restart")}
         </Button>
       )}
     </div>

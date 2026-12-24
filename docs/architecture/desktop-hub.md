@@ -739,7 +739,7 @@ once the registered bot's record carries the value (#2779;
   and writing back to it goes by garam, to the team.
 - **A personal bot does a task its owner is the assignee of**
   ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md),
-  [ADR-0415](./adr/0415-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)).
+  [ADR-0419](./adr/0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)).
   `internal/errand` takes what waits at garam for a bot of this PC, when
   garam's answer to the PC's report says that something does, when the
   owner presses here, and once an hour. The work is done by a Bot of its
@@ -757,15 +757,24 @@ once the registered bot's record carries the value (#2779;
     on and tells garam of one that failed. As the app starts, and before
     it takes any, it tells garam of each run it holds no key of.
   - The daemon says why a bot can do none (its plan, its engine, a
-    managed PC), and developer mode and an older daemon are reasons too.
+    managed PC). Developer mode, an older daemon, another kind of
+    workspace, a paused bot and a day's tokens used up are reasons too.
     Such an errand waits, and the bot's row in the list and the errand
     under the task say why. A reason the hub does not know holds it back.
-  - The Bot has copies of the model keys its owner's bot is given and no
-    other secret. The copies are at the gateway before the Bot is
-    declared, and go when the bot's do.
+  - A bot that is paused or deleted has its run cut at once. A paused one
+    goes on where it was once its owner starts it again, by the button on
+    the errand too. One that is stopped elsewhere counts as paused after
+    30 seconds, since a change of its settings stops it for a moment.
+  - The Bot's LLM socket is a link to its owner's bot's, made by the app,
+    so the model keys and their limits are that bot's, and no other secret
+    is reached. The list of keys is there before the Bot is declared.
   - A write that holds 80 characters in a row of the instructions or a
     skill is not sent. The owner is asked, and sees the passage on this
-    PC, which alone keeps it.
+    PC, which alone keeps it. The answer lets the passage the question was
+    about.
+  - What a bot says it waits for is asked of its owner, which ends the
+    run. Why a run failed is kept beside the workspace and said under the
+    task.
   - The workspace goes 7 days after the task is over for its owner, 90
     days after its last run, and at once with the bot. An answer that
     does not come deletes nothing.

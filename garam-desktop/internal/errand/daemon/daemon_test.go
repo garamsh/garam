@@ -29,6 +29,9 @@ import (
 type served struct {
 	*reference.Server
 	tell func(path string, answer map[string]any)
+	// accounts are those of the claude-code engine, which the reference
+	// keeps none for.
+	accounts []v1alpha1.Account
 	// written is the last Bot written by its name.
 	written map[string]declared.Bot
 }
@@ -52,6 +55,11 @@ func serve(t *testing.T) *served {
 				s.written[bot.Name] = bot
 			}
 			r.Body = io.NopCloser(&body)
+		}
+		if s.accounts != nil && r.Method == http.MethodGet && r.URL.Path == v1alpha1.Prefix+"/accounts/claude-code" {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(v1alpha1.List[v1alpha1.Account]{Items: s.accounts})
+			return
 		}
 		if s.tell == nil || r.Method != http.MethodGet {
 			api.ServeHTTP(w, r)
@@ -213,6 +221,76 @@ func TestDeclare_TakesNoNameOfTheOwnersBot(t *testing.T) {
 	assert.False(t, got.Stopped)
 }
 
+// A bot written before its soul had a field of its own keeps it in its
+// instructions, before what the app wrote there.
+func TestDeclare_GivesTheSoulOfABotWrittenInTheFormOfBefore(t *testing.T) {
+	s := serve(t)
+	client := place.New(nil)
+	scout(t, client)
+	s.tell = func(path string, answer map[string]any) {
+		if path != v1alpha1.Prefix+"/objects/Bot/scout" {
+			return
+		}
+		object, _ := answer["object"].(map[string]any)
+		spec, _ := object["spec"].(map[string]any)
+		persona, _ := spec["persona"].(map[string]any)
+		delete(persona, "soul")
+		persona["instructions"] = "Calm.\n\n" + participant.MemoryNote
+	}
+	p := daemon.New(client)
+	persona, err := p.Persona(t.Context(), "scout")
+	require.NoError(t, err)
+	assert.Equal(t, "Calm.", persona.Soul)
+	assert.Empty(t, persona.Instructions)
+	require.NoError(t, p.Declare(t.Context(), "errand-1", "scout", persona, errand.Tools()))
+	assert.Equal(t, "Calm.", s.written["errand-1"].Spec.Persona.Soul)
+}
+
+func TestDeclare_WorksInTheHostSandboxWhateverPlaceItsOwnersBotWorksIn(t *testing.T) {
+	s := serve(t)
+	client := place.New(nil)
+	scout(t, client)
+	p := daemon.New(client)
+	persona, err := p.Persona(t.Context(), "scout")
+	require.NoError(t, err)
+	s.tell = func(path string, answer map[string]any) { elsewhere(path, answer) }
+	require.NoError(t, p.Declare(t.Context(), "errand-1", "scout", persona, errand.Tools()))
+	assert.Equal(t, place.StandardClass, s.written["errand-1"].Spec.Workspaces[0].Template.Class)
+}
+
+// elsewhere has scout work in a place this app did not make.
+func elsewhere(path string, answer map[string]any) {
+	if path != v1alpha1.Prefix+"/objects/Bot/scout" {
+		return
+	}
+	object, _ := answer["object"].(map[string]any)
+	spec, _ := object["spec"].(map[string]any)
+	workspaces, _ := spec["workspaces"].([]any)
+	first, _ := workspaces[0].(map[string]any)
+	template, _ := first["template"].(map[string]any)
+	template["class"] = "somebody-elses"
+}
+
+func TestPaused_IsWhatTheOwnerStopped(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	scout(t, client)
+	p := daemon.New(client)
+	paused, err := p.Paused(t.Context(), "scout")
+	require.NoError(t, err)
+	assert.False(t, paused)
+	_, err = client.StopErrand(t.Context(), "scout")
+	require.NoError(t, err)
+	paused, err = p.Paused(t.Context(), "scout")
+	require.NoError(t, err)
+	assert.True(t, paused)
+	reason, err := p.Unable(t.Context(), "scout")
+	require.NoError(t, err)
+	assert.Equal(t, errand.ReasonPaused, reason)
+	_, err = p.Paused(t.Context(), "nobody")
+	require.ErrorIs(t, err, errand.ErrGone)
+}
+
 func TestUnable_SaysWhyAndNeverVouchesForWhatItDoesNotKnow(t *testing.T) {
 	bot := func(reason string) func(string, map[string]any) {
 		return func(path string, answer map[string]any) {
@@ -225,10 +303,11 @@ func TestUnable_SaysWhyAndNeverVouchesForWhatItDoesNotKnow(t *testing.T) {
 		tell func(string, map[string]any)
 		want errand.Reason
 	}{
-		"able":         {bot(""), ""},
-		"company plan": {bot(v1alpha1.ReasonPlanNotPersonal), v1alpha1.ReasonPlanNotPersonal},
-		"other engine": {bot(v1alpha1.ReasonEngineNotConfined), v1alpha1.ReasonEngineNotConfined},
-		"a later word": {bot("someLaterReason"), "someLaterReason"},
+		"able":          {bot(""), ""},
+		"company plan":  {bot(v1alpha1.ReasonPlanNotPersonal), v1alpha1.ReasonPlanNotPersonal},
+		"another place": {elsewhere, errand.ReasonWorkspace},
+		"other engine":  {bot(v1alpha1.ReasonEngineNotConfined), v1alpha1.ReasonEngineNotConfined},
+		"a later word":  {bot("someLaterReason"), "someLaterReason"},
 		"developer mode": {func(path string, answer map[string]any) {
 			if path == v1alpha1.Prefix+"/place" {
 				answer["developerMode"] = true
@@ -245,6 +324,33 @@ func TestUnable_SaysWhyAndNeverVouchesForWhatItDoesNotKnow(t *testing.T) {
 			client := place.New(nil)
 			scout(t, client)
 			s.tell = c.tell
+			got, err := daemon.New(client).Unable(t.Context(), "scout")
+			require.NoError(t, err)
+			assert.Equal(t, c.want, got)
+		})
+	}
+}
+
+func TestUnable_TellsAKeyFromACompanysPlan(t *testing.T) {
+	key, login := v1alpha1.Account{ID: "k", Kind: v1alpha1.AuthKindAPIKey}, v1alpha1.Account{ID: "l", Kind: "subscription"}
+	for name, c := range map[string]struct {
+		accounts []v1alpha1.Account
+		want     errand.Reason
+	}{
+		"keys alone":       {[]v1alpha1.Account{key}, errand.ReasonKeyGiven},
+		"a sign-in beside": {[]v1alpha1.Account{key, login}, v1alpha1.ReasonPlanNotPersonal},
+		"none":             {[]v1alpha1.Account{}, v1alpha1.ReasonPlanNotPersonal},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := serve(t)
+			client := place.New(nil)
+			scout(t, client)
+			s.accounts = c.accounts
+			s.tell = func(path string, answer map[string]any) {
+				if path == v1alpha1.Prefix+"/objects/Bot/scout" {
+					answer["confinedReason"] = v1alpha1.ReasonPlanNotPersonal
+				}
+			}
 			got, err := daemon.New(client).Unable(t.Context(), "scout")
 			require.NoError(t, err)
 			assert.Equal(t, c.want, got)

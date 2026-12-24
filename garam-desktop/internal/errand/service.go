@@ -37,6 +37,15 @@ const (
 	// settleLimit bounds stopping a Bot, and quitLimit that while the
 	// app quits.
 	settleLimit = time.Minute
+	// lookEvery is how often a bot whose errand is held back here is
+	// looked at again.
+	lookEvery = 10 * time.Second
+	// checkLimit is how long an engine may take to say what the daemon
+	// asks of it before it counts as one that does not answer.
+	checkLimit = 2 * time.Minute
+	// pausedLimit is how long a bot at work may be stopped before that
+	// is a pause: a change of its settings stops it for a moment.
+	pausedLimit = 30 * time.Second
 	quitLimit   = 5 * time.Second
 )
 
@@ -61,8 +70,13 @@ type Service struct {
 	// tidied says that what an earlier process left running was stopped.
 	// The loop alone reads it.
 	tidied bool
+	// held are the bots an errand waits for that could do none in the
+	// last round. The loop alone uses it.
+	held []string
 
 	mu sync.Mutex
+	// checking is since when each bot's engine has not answered.
+	checking map[string]time.Time
 	// swept is when what is due was last removed.
 	swept time.Time
 	// live are the runs at work by their bot's GRN: a bot does one
@@ -78,7 +92,7 @@ type Service struct {
 func NewService(garam Garam, place Place, keys Keys, repository Repository, name func() string) *Service {
 	return &Service{
 		garam: garam, place: place, keys: keys, repository: repository, name: name,
-		touch: make(chan struct{}, 1), live: map[string]*run{}, done: map[string]int{},
+		touch: make(chan struct{}, 1), live: map[string]*run{}, done: map[string]int{}, checking: map[string]time.Time{},
 	}
 }
 
@@ -113,14 +127,32 @@ func (s *Service) Run(ctx context.Context, failed func(error)) {
 				failed(err)
 			}
 		}
-		timer := time.NewTimer(wait)
+		if !s.wait(ctx, wait) {
+			return
+		}
+	}
+}
+
+// wait waits for d, for a touch, or for a bot that was held back to be
+// able to do its errand, and is false once ctx ends.
+func (s *Service) wait(ctx context.Context, d time.Duration) bool {
+	timer, look := time.NewTimer(d), time.NewTicker(lookEvery)
+	defer timer.Stop()
+	defer look.Stop()
+	for {
 		select {
 		case <-ctx.Done():
-			timer.Stop()
-			return
+			return false
 		case <-s.touch:
-			timer.Stop()
+			return true
 		case <-timer.C:
+			return true
+		case <-look.C:
+			for _, bot := range s.held {
+				if reason, err := s.Unable(ctx, bot); err == nil && reason == "" {
+					return true
+				}
+			}
 		}
 	}
 }
@@ -203,8 +235,12 @@ func (s *Service) busy(bot string) bool {
 // take begins the errands that wait for a bot of this PC that can do
 // one and does none.
 func (s *Service) take(ctx context.Context, all []Errand, running *sync.WaitGroup) error {
+	s.held = nil
 	if !slices.ContainsFunc(all, func(e Errand) bool { return e.State == StateWaiting }) {
 		return nil
+	}
+	if err := s.forgetWhy(ctx, all); err != nil {
+		return err
 	}
 	bots, err := s.garam.Bots(ctx)
 	if err != nil {
@@ -227,15 +263,37 @@ func (s *Service) take(ctx context.Context, all []Errand, running *sync.WaitGrou
 	return errors.Join(failures...)
 }
 
+// forgetWhy forgets why the last run of each errand that waits again
+// ended: one that then waits too long is stopped for no such reason.
+func (s *Service) forgetWhy(ctx context.Context, all []Errand) error {
+	kept, err := s.repository.Workspaces(ctx)
+	if err != nil {
+		return err
+	}
+	for _, w := range kept {
+		waits := func(e Errand) bool { return e.ID == w.Errand && e.State == StateWaiting }
+		if w.Why == "" || !slices.ContainsFunc(all, waits) {
+			continue
+		}
+		w.Why = ""
+		if err := s.repository.Keep(ctx, w); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // begin takes e for bot, and answers no run where it is not this PC's
 // to do now.
 func (s *Service) begin(ctx context.Context, e Errand, bot string) (*run, error) {
-	reason, err := s.place.Unable(ctx, bot)
-	if errors.Is(err, ErrGone) || err == nil && reason != "" {
+	switch reason, err := s.Unable(ctx, bot); {
+	case errors.Is(err, ErrGone):
 		return nil, nil
-	}
-	if err != nil {
+	case err != nil:
 		return nil, fmt.Errorf("read whether the bot can do an errand: %w", err)
+	case reason != "":
+		s.held = append(s.held, bot)
+		return nil, nil
 	}
 	persona, err := s.place.Persona(ctx, bot)
 	if err != nil {
@@ -251,7 +309,7 @@ func (s *Service) begin(ctx context.Context, e Errand, bot string) (*run, error)
 	r := &run{
 		service: s, errand: e, number: taken.Run, cowork: taken.Cowork, persona: persona,
 		sources: persona.sources(), conversation: taken.Conversation, fresh: taken.Fresh, bot: bot,
-		settled: make(chan struct{}),
+		settled: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	for _, o := range r.sources {
 		r.plain = append(r.plain, plainOf(o.text))
@@ -267,6 +325,9 @@ func (s *Service) left(r *run) {
 	s.mu.Lock()
 	delete(s.live, r.errand.Bot)
 	s.done[r.errand.ID] = r.number
+	if r.orphaned {
+		s.swept = time.Time{}
+	}
 	s.mu.Unlock()
 	s.Touch()
 }
@@ -357,12 +418,36 @@ func (s *Service) at(name string) *run {
 	return nil
 }
 
-// Removed has what was a deleted bot's removed now.
-func (s *Service) Removed() {
+// Removed ends what the deleted bot does, and has all that was its
+// errands' removed now.
+func (s *Service) Removed(bot string) {
 	s.mu.Lock()
 	s.swept = time.Time{}
 	s.mu.Unlock()
+	if r := s.does(bot); r != nil {
+		r.orphan()
+	}
 	s.Touch()
+}
+
+// Paused ends what the bot does, which its owner paused. What it wrote
+// stays, and it goes on from there once it is started again.
+func (s *Service) Paused(bot string) {
+	if r := s.does(bot); r != nil {
+		r.cut(ReasonPaused)
+	}
+}
+
+// does is the run at work of the bot by its name on this PC.
+func (s *Service) does(bot string) *run {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for r := range maps.Values(s.live) {
+		if r.bot == bot {
+			return r
+		}
+	}
+	return nil
 }
 
 // Holds says whether bot is an errand's, whose calls are Call's alone.
@@ -381,10 +466,10 @@ func (s *Service) Call(ctx context.Context, bot, task, name string, arguments js
 	return r.Call(ctx, name, arguments)
 }
 
-// Passage answers the passage of the owner's own words the bot of the
-// task at page was last not let write, for the owner to see on this PC,
-// and false for none.
-func (s *Service) Passage(ctx context.Context, org, page, bot string) (Passage, bool, error) {
+// Passage answers the passage of the owner's own words that question
+// asks the owner of the bot of the task at page to let it write, and
+// false where this PC does not know it.
+func (s *Service) Passage(ctx context.Context, org, page, bot, question string) (Passage, bool, error) {
 	kept, err := s.repository.Workspaces(ctx)
 	if err != nil {
 		return Passage{}, false, err
@@ -394,15 +479,66 @@ func (s *Service) Passage(ctx context.Context, org, page, bot string) (Passage, 
 			continue
 		}
 		all, err := s.repository.Passages(ctx, w.Name)
-		if err != nil || len(all) == 0 {
+		if err != nil {
 			return Passage{}, false, err
 		}
-		return all[len(all)-1], true, nil
+		for _, p := range all {
+			if p.Question != "" && p.Question == question {
+				return p, true, nil
+			}
+		}
 	}
 	return Passage{}, false, nil
 }
 
+// Stopped answers why the errand's last run, run, ended without a word
+// of its bot's, empty where this PC does not know it.
+func (s *Service) Stopped(ctx context.Context, id string, run int) (Reason, error) {
+	kept, err := s.repository.Workspaces(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, w := range kept {
+		if w.Errand == id && w.Run == run {
+			return w.Why, nil
+		}
+	}
+	return "", nil
+}
+
 // Unable answers why the bot can do no errand on this PC now.
 func (s *Service) Unable(ctx context.Context, bot string) (Reason, error) {
-	return s.place.Unable(ctx, bot)
+	reason, err := s.place.Unable(ctx, bot)
+	if err != nil {
+		return "", err
+	}
+	if s.begins(bot, reason == ReasonUnanswered) {
+		return ReasonChecking, nil
+	}
+	if reason != "" {
+		return reason, nil
+	}
+	spent, err := s.keys.Spent(ctx, bot)
+	if err != nil {
+		return "", fmt.Errorf("read what the bot used of its key: %w", err)
+	}
+	if spent {
+		return ReasonKeyLimit, nil
+	}
+	return "", nil
+}
+
+// begins says whether the bot's engine, where it has not answered, was
+// asked just now.
+func (s *Service) begins(bot string, unanswered bool) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !unanswered {
+		delete(s.checking, bot)
+		return false
+	}
+	if s.checking[bot].IsZero() {
+		s.checking[bot] = time.Now()
+	}
+	return time.Since(s.checking[bot]) < checkLimit
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
@@ -65,4 +66,49 @@ func TestList_ShowsEachBotsModelUsageOfAModelKey(t *testing.T) {
 		byID[key.ID].Uses[0].Usage, "ann's binding")
 	assert.Equal(t, []secret.ModelUsage{}, byID[key.ID].Uses[1].Usage, "bob's binding reported nothing")
 	assert.Nil(t, byID[http.ID].Uses[0].Usage, "an HTTP secret carries no model usage")
+}
+
+// A bot has used up its day once its own binding reached the limit of
+// tokens a day, until the day is over or the key is given another limit.
+func TestSpent_IsABotThatUsedUpTheTokensOfItsDay(t *testing.T) {
+	assert.Equal(t, connection.LimitTokensPerDay, secret.LimitTokensPerDay)
+	ledger := secret.NewLedger()
+	now := noon
+	secrets, _ := withGateway(t, &gateway{held: map[string]kept{}}, secret.WithUsage(ledger), secret.WithClock(func() time.Time { return now }))
+	key, err := secrets.Add(t.Context(), secret.NewSecret{
+		Name: "Claude key", Value: value, Kind: secret.KindModel, Provider: secret.ProviderAnthropic, AllowedModels: []string{"claude-opus-5-5"},
+		Limits: secret.Limits{TokensPerDay: 1000},
+	})
+	require.NoError(t, err)
+	for _, bot := range []string{"ann", "bob"} {
+		require.NoError(t, secrets.Give(t.Context(), key.ID, bot))
+	}
+	is := func(want map[string]bool) {
+		t.Helper()
+		got, err := secrets.Spent(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
+	}
+	reached := func(limit string) {
+		ledger.Add(secret.UsageEvent{Binding: secret.GatewayName(key.ID, "ann"), Model: "claude-opus", At: now, Reached: true, Limit: limit})
+	}
+	is(map[string]bool{})
+	reached(connection.LimitRequestsPerMinute)
+	is(map[string]bool{})
+	reached(connection.LimitTokensPerDay)
+	is(map[string]bool{"ann": true})
+
+	before := now
+	now = now.Add(24 * time.Hour)
+	is(map[string]bool{})
+	now = before
+	is(map[string]bool{"ann": true})
+	_, err = secrets.Change(t.Context(), key.ID, secret.Change{Name: "Claude key", Limits: secret.Limits{TokensPerDay: 2000}, AllowedModels: []string{"claude-opus-5-5"}})
+	require.NoError(t, err)
+	is(map[string]bool{})
+	reached(connection.LimitTokensPerDay)
+	is(map[string]bool{})
+	now = now.Add(time.Second)
+	reached(connection.LimitTokensPerDay)
+	is(map[string]bool{"ann": true})
 }

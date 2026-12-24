@@ -5,7 +5,7 @@
 > ADR-0377 (decision 18's last sentence) and ADR-0373 (decision 1's
 > deletion of a record by its name); decision 12's sign-ins superseded in
 > part by
-> [ADR-0415](./0415-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md);
+> [ADR-0419](./0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md);
 > the desktop tab of decision 1 superseded by
 > [ADR-0404](./0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)
 > Date: 2026-12-23

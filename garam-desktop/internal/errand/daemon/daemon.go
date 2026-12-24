@@ -32,8 +32,16 @@ func translate(err error) error {
 }
 
 // Unable implements errand.Place. A daemon that does not say whether it
-// runs in developer mode is not vouched for.
+// runs in developer mode is not vouched for. A bot that is to stop after
+// its task counts as paused, which is what its owner asked for.
 func (p *Place) Unable(ctx context.Context, bot string) (errand.Reason, error) {
+	d, err := p.client.Describe(ctx, bot)
+	if err != nil {
+		return "", translate(err)
+	}
+	if d.Stopped || d.Stopping {
+		return errand.ReasonPaused, nil
+	}
 	reason, err := p.client.ConfinedReason(ctx, bot)
 	if errors.Is(err, place.ErrUnsupported) {
 		return errand.ReasonDaemonOlder, nil
@@ -48,7 +56,48 @@ func (p *Place) Unable(ctx context.Context, bot string) (errand.Reason, error) {
 	if !status.DeveloperModeKnown || status.DeveloperMode {
 		return errand.ReasonDeveloperMode, nil
 	}
+	if d.Settings.Environment.Kind != place.KindHostSandbox {
+		return errand.ReasonWorkspace, nil
+	}
+	if reason == v1alpha1.ReasonPlanNotPersonal {
+		keys, err := p.keysAlone(ctx, d)
+		if err != nil {
+			return "", err
+		}
+		if keys {
+			return errand.ReasonKeyGiven, nil
+		}
+	}
 	return errand.Reason(reason), nil
+}
+
+// keysAlone says whether every account the bot may use is a key its
+// owner gave the engine, and none a sign-in.
+func (p *Place) keysAlone(ctx context.Context, d place.Described) (bool, error) {
+	all, err := p.client.EngineAccounts(ctx, d.Settings.Definition.Harness)
+	if errors.Is(err, place.ErrNoAccounts) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	keys := false
+	for _, a := range all {
+		if len(d.Accounts) > 0 && !slices.Contains(d.Accounts, a.ID) {
+			continue
+		}
+		if a.Kind != v1alpha1.AuthKindAPIKey {
+			return false, nil
+		}
+		keys = true
+	}
+	return keys, nil
+}
+
+// Paused implements errand.Place.
+func (p *Place) Paused(ctx context.Context, bot string) (bool, error) {
+	d, err := p.client.Describe(ctx, bot)
+	return d.Stopped, translate(err)
 }
 
 // Persona implements errand.Place. What the app wrote in the bot's
@@ -89,7 +138,7 @@ func persona(d place.Described) errand.Persona {
 
 // Declare implements errand.Place.
 func (p *Place) Declare(ctx context.Context, name, bot string, persona errand.Persona, tools []tasktool.Tool) error {
-	if err := p.client.DeclareErrand(ctx, name, bot, persona.Declared()); err != nil {
+	if err := p.client.DeclareErrand(ctx, name, bot, persona.Soul, persona.Declared()); err != nil {
 		return err
 	}
 	list := v1alpha1.ToolList{}
@@ -118,7 +167,7 @@ func (p *Place) Read(ctx context.Context, name, id string) (errand.Progress, err
 		return errand.Progress{}, translate(err)
 	}
 	return errand.Progress{
-		Started: m.StartedAt != nil, Ended: m.State == v1alpha1.MessageDone, Waits: m.Reason != "",
+		Started: m.StartedAt != nil, Ended: m.State == v1alpha1.MessageDone, Waits: errand.Reason(m.Reason),
 	}, nil
 }
 

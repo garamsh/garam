@@ -27,6 +27,7 @@ func TestRepository_KeepsEachWorkspaceWithItsPassages(t *testing.T) {
 	require.NoError(t, r.Keep(t.Context(), second))
 	require.NoError(t, r.Keep(t.Context(), first))
 	first.BotName, first.Errand, first.Run, first.Message, first.LastRun = "scouter", "e2", 4, "", time.Unix(9, 0).UTC()
+	first.Why = errand.ReasonKeyLimit
 	require.NoError(t, r.Keep(t.Context(), first))
 
 	all, err := r.Workspaces(t.Context())
@@ -40,16 +41,22 @@ func TestRepository_KeepsEachWorkspaceWithItsPassages(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, found)
 
-	require.NoError(t, r.AddPassage(t.Context(), "errand-a", errand.Passage{Skill: "report", Text: "one"}))
-	require.NoError(t, r.AddPassage(t.Context(), "errand-a", errand.Passage{Text: "two"}))
-	require.NoError(t, r.AddPassage(t.Context(), "errand-b", errand.Passage{Text: "three"}))
+	add := func(name string, p errand.Passage) int64 {
+		id, err := r.AddPassage(t.Context(), name, p)
+		require.NoError(t, err)
+		return id
+	}
+	one := add("errand-a", errand.Passage{Skill: "report", Text: "one"})
+	two := add("errand-a", errand.Passage{Text: "two"})
+	add("errand-b", errand.Passage{Text: "three"})
+	require.NoError(t, r.AskPassage(t.Context(), one, "q1"))
 	kept, err := r.Passages(t.Context(), "errand-a")
 	require.NoError(t, err)
 	require.Len(t, kept, 2)
-	require.NoError(t, r.LetPassage(t.Context(), kept[1].ID))
+	require.NoError(t, r.LetPassage(t.Context(), two))
 	kept, err = r.Passages(t.Context(), "errand-a")
 	require.NoError(t, err)
-	assert.Equal(t, []errand.Passage{{ID: kept[0].ID, Skill: "report", Text: "one"}, {ID: kept[1].ID, Text: "two", Let: true}}, kept)
+	assert.Equal(t, []errand.Passage{{ID: one, Skill: "report", Text: "one", Question: "q1"}, {ID: two, Text: "two", Let: true}}, kept)
 
 	require.NoError(t, r.Forget(t.Context(), "errand-a"))
 	kept, err = r.Passages(t.Context(), "errand-a")

@@ -45,8 +45,24 @@ func (h *here) Unable(_ context.Context, bot string) (errand.Reason, error) {
 	return map[string]errand.Reason{"scout": "planNotPersonal"}[bot], map[string]error{"lost": errors.New("no answer")}[bot]
 }
 
-func (h *here) Passage(_ context.Context, org, page, bot string) (errand.Passage, bool, error) {
-	return errand.Passage{Text: "How to report."}, org == "acme" && page == "p" && bot == "grn:scout", nil
+func (h *here) Passage(_ context.Context, org, page, bot, question string) (errand.Passage, bool, error) {
+	return errand.Passage{Text: "How to report."}, org == "acme" && page == "p" && bot == "grn:scout" && question == "q1", nil
+}
+
+func (h *here) Stopped(_ context.Context, id string, run int) (errand.Reason, error) {
+	return map[string]errand.Reason{"e1": errand.ReasonKeyLimit}[id], map[int]error{9: errors.New("no store")}[run]
+}
+
+func TestCoworkTaskService_SaysWhyARunEnded(t *testing.T) {
+	s := app.NewCoworkTaskService(ownTasks(t), orgErrands{}, app.WithErrands(&here{}, "here"))
+	why, err := s.ErrandStopped(t.Context(), "e1", 1)
+	require.NoError(t, err)
+	assert.Equal(t, "keyLimit", why)
+	why, err = s.ErrandStopped(t.Context(), "e2", 1)
+	require.NoError(t, err)
+	assert.Empty(t, why)
+	_, err = s.ErrandStopped(t.Context(), "e1", 9)
+	require.Error(t, err)
 }
 
 func TestCoworkTaskService_ABotOfThisPCSaysWhyItCanDoNoErrand(t *testing.T) {
@@ -59,12 +75,12 @@ func TestCoworkTaskService_ABotOfThisPCSaysWhyItCanDoNoErrand(t *testing.T) {
 	}
 	assert.Equal(t, []string{"planNotPersonal", "", "", ""}, said, "nothing is said of another PC's bot, nor of one that did not answer")
 
-	p, err := s.ErrandPassage(t.Context(), "acme", "p", "grn:scout")
+	p, err := s.ErrandPassage(t.Context(), "acme", "p", "grn:scout", "q1")
 	require.NoError(t, err)
 	assert.Equal(t, &errand.Passage{Text: "How to report."}, p)
-	p, err = s.ErrandPassage(t.Context(), "acme", "q", "grn:scout")
+	p, err = s.ErrandPassage(t.Context(), "acme", "p", "grn:scout", "q2")
 	require.NoError(t, err)
-	assert.Nil(t, p)
+	assert.Nil(t, p, "a passage is shown for the question about it alone")
 }
 
 func TestCoworkTaskService_WhatThePersonLetsWaitIsTakenAtOnce(t *testing.T) {

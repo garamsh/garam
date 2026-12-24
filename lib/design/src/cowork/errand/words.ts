@@ -25,6 +25,10 @@ export type ErrandWord =
   // The same to anybody else, naming `{owner}` in one sentence.
   | `errand.others.${ErrandState}`
   | "errand.restart"
+  // Starts the bot its owner paused, and goes on with its task.
+  | "errand.resume"
+  // Why one that no PC took in seven days stopped.
+  | "errand.waitedOut"
   // `{name}` of the bot.
   | "errand.answerTo"
   | "errand.send"

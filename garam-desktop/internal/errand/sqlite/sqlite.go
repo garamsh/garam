@@ -19,7 +19,7 @@ var _ errand.Repository = (*Repository)(nil)
 // New returns the repository over db, which store opened.
 func New(db *sql.DB) *Repository { return &Repository{db: db} }
 
-const columns = "name, org, page, bot, bot_name, conversation, errand, run, message, last_run_at"
+const columns = "name, org, page, bot, bot_name, conversation, errand, run, message, last_run_at, why"
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -28,7 +28,7 @@ func scan(s scanner) (errand.Workspace, error) {
 		w    errand.Workspace
 		last int64
 	)
-	if err := s.Scan(&w.Name, &w.Org, &w.Page, &w.Bot, &w.BotName, &w.Conversation, &w.Errand, &w.Run, &w.Message, &last); err != nil {
+	if err := s.Scan(&w.Name, &w.Org, &w.Page, &w.Bot, &w.BotName, &w.Conversation, &w.Errand, &w.Run, &w.Message, &last, &w.Why); err != nil {
 		return errand.Workspace{}, err
 	}
 	w.LastRun = time.Unix(0, last).UTC()
@@ -66,10 +66,10 @@ func (r *Repository) Workspace(ctx context.Context, name string) (errand.Workspa
 
 // Keep implements errand.Repository.
 func (r *Repository) Keep(ctx context.Context, w errand.Workspace) error {
-	_, err := r.db.ExecContext(ctx, "INSERT INTO errand_workspaces ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "+
+	_, err := r.db.ExecContext(ctx, "INSERT INTO errand_workspaces ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "+
 		"ON CONFLICT (name) DO UPDATE SET bot_name = excluded.bot_name, errand = excluded.errand, run = excluded.run, "+
-		"message = excluded.message, last_run_at = excluded.last_run_at",
-		w.Name, w.Org, w.Page, w.Bot, w.BotName, w.Conversation, w.Errand, w.Run, w.Message, w.LastRun.UnixNano())
+		"message = excluded.message, last_run_at = excluded.last_run_at, why = excluded.why",
+		w.Name, w.Org, w.Page, w.Bot, w.BotName, w.Conversation, w.Errand, w.Run, w.Message, w.LastRun.UnixNano(), w.Why)
 	if err != nil {
 		return errorx.Wrap(err, "keep the errand's workspace")
 	}
@@ -86,14 +86,14 @@ func (r *Repository) Forget(ctx context.Context, name string) error {
 
 // Passages implements errand.Repository.
 func (r *Repository) Passages(ctx context.Context, name string) (all []errand.Passage, err error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, skill, text, let FROM errand_passages WHERE workspace = ? ORDER BY id", name)
+	rows, err := r.db.QueryContext(ctx, "SELECT id, question, skill, text, let FROM errand_passages WHERE workspace = ? ORDER BY id", name)
 	if err != nil {
 		return nil, errorx.Wrap(err, "read the errand's passages")
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var p errand.Passage
-		if err := rows.Scan(&p.ID, &p.Skill, &p.Text, &p.Let); err != nil {
+		if err := rows.Scan(&p.ID, &p.Question, &p.Skill, &p.Text, &p.Let); err != nil {
 			return nil, errorx.Wrap(err, "read the errand's passages")
 		}
 		all = append(all, p)
@@ -102,10 +102,23 @@ func (r *Repository) Passages(ctx context.Context, name string) (all []errand.Pa
 }
 
 // AddPassage implements errand.Repository.
-func (r *Repository) AddPassage(ctx context.Context, name string, p errand.Passage) error {
-	if _, err := r.db.ExecContext(ctx, "INSERT INTO errand_passages (workspace, skill, text, let) VALUES (?, ?, ?, ?)",
-		name, p.Skill, p.Text, p.Let); err != nil {
-		return errorx.Wrap(err, "keep the errand's passage")
+func (r *Repository) AddPassage(ctx context.Context, name string, p errand.Passage) (int64, error) {
+	added, err := r.db.ExecContext(ctx, "INSERT INTO errand_passages (workspace, question, skill, text, let) VALUES (?, ?, ?, ?, ?)",
+		name, p.Question, p.Skill, p.Text, p.Let)
+	if err != nil {
+		return 0, errorx.Wrap(err, "keep the errand's passage")
+	}
+	id, err := added.LastInsertId()
+	if err != nil {
+		return 0, errorx.Wrap(err, "keep the errand's passage")
+	}
+	return id, nil
+}
+
+// AskPassage implements errand.Repository.
+func (r *Repository) AskPassage(ctx context.Context, id int64, question string) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE errand_passages SET question = ? WHERE id = ?", question, id); err != nil {
+		return errorx.Wrap(err, "keep the question about a passage")
 	}
 	return nil
 }

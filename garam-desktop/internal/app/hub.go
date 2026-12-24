@@ -328,10 +328,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		}, parts.Now)
 		toolOptions = append(toolOptions, bottool.WithHeldTasks(held))
 	}
+	usage := llmUsageOf(gateway, ledger)
 	var errands *errand.Service
 	var served []bottooldaemon.Option
 	if parts.Errands != nil {
-		errands = errand.NewService(parts.Errands, erranddaemon.New(parts.Daemon), errandKeys{secrets}, workspaces, errand.NewName)
+		errands = errand.NewService(parts.Errands, erranddaemon.New(parts.Daemon), errandKeys{secrets: secrets, usage: usage}, workspaces, errand.NewName)
 		served = append(served, bottooldaemon.WithErrands(errands))
 	}
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
@@ -356,7 +357,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		BotComments:      botComments,
 		Connectors:       connected,
 		Secrets:          secrets,
-		LLMUsage:         llmUsageOf(gateway, ledger),
+		LLMUsage:         usage,
 		Apps:             apps,
 		Broker:           broker,
 		Errands:          errands,

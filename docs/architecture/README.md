@@ -3035,9 +3035,10 @@ ADRs:
   and deleting it removes its words, files and the engine's records
   while the bot, its memory and Cowork stay; adds to 0264 and 0274;
   accepted
-- [0415](./adr/0415-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)
+- [0419](./adr/0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)
   — an errand is done by a confined Bot of its own that no list shows,
-  with its bot's role, skills, engine and copies of its model keys; it
+  with its bot's role, skills and engine, and that bot's model keys and
+  limits by a link to its LLM socket; a paused bot does none; it
   runs on a `max` or `pro` login or a key behind the gateway, as the
   daemon judges before each run, and a bot that cannot says why in a
   line; its run's token opens the errand alone, and what it asked to

@@ -97,6 +97,9 @@ type Bot struct {
 	Available *Availability `json:"available,omitempty"`
 	// Fault is read from Stopped and Available.
 	Fault Fault `json:"fault"`
+	// KeySpent says the Bot has no tokens of its model key left for the
+	// day, which the hub knows and the daemon does not.
+	KeySpent bool `json:"keySpent,omitempty"`
 	// Garam names the garam declaration a Bot garam applied comes from,
 	// nil for the place's own Bot.
 	Garam *GaramBot `json:"garam,omitempty"`

@@ -95,6 +95,8 @@ function show(
     ]),
     assignErrand: vi.fn(async () => of),
     releaseErrand: vi.fn(async () => {}),
+    errandStopped: vi.fn(async () => ""),
+    startBot: vi.fn(async () => {}),
     ...over,
   };
   const changed = vi.fn();
@@ -169,7 +171,15 @@ const unable = (reason: string) => ({
 });
 
 test.each([
-  ["planNotPersonal", "Can’t do this on a company plan yet"],
+  ["planNotPersonal", "Only a personal Max or Pro account can do this"],
+  ["keyGiven", "Can’t do this on an API key added under AI accounts yet"],
+  ["paused", "The bot is paused"],
+  ["workspace", "Can’t do this in this bot’s workspace yet"],
+  ["keyLimit", "Today’s limit is used up"],
+  ["usageLimit", "The usage limit is used up"],
+  ["checking", "Checking whether this bot can do this"],
+  ["noModelKey", "This bot has no API key to use"],
+  ["modelKeysUnlisted", "This bot’s API key could not be checked"],
   ["engineManaged", "Can’t do this on a PC a company manages yet"],
   ["engineNotConfined", "Its engine can’t do this yet"],
   ["signInNeeded", "Sign in under AI accounts in Settings"],
@@ -189,16 +199,20 @@ test("says why a task given to such a bot waits", async () => {
   const waiting = task({ errand: errand({ state: "waiting" }) });
   show(waiting, unable("planNotPersonal"));
   expect(
-    await screen.findByText("Can’t do this on a company plan yet"),
+    await screen.findByText("Only a personal Max or Pro account can do this"),
   ).toBeTruthy();
-  expect(line("Given to loaCan’t do this on a company plan yet")).toBeTruthy();
+  expect(
+    line("Given to loaOnly a personal Max or Pro account can do this"),
+  ).toBeTruthy();
   cleanup();
 
   // Another's bot of the same name says nothing of this PC's.
   const calls = unable("planNotPersonal");
   show(waiting, calls, undefined, "u-2");
   await waitFor(() => expect(calls.errandBots).toHaveBeenCalled());
-  expect(screen.queryByText("Can’t do this on a company plan yet")).toBeNull();
+  expect(
+    screen.queryByText("Only a personal Max or Pro account can do this"),
+  ).toBeNull();
 });
 
 test("shows the owner their own words a bot asks to copy", async () => {
@@ -220,7 +234,12 @@ test("shows the owner their own words a bot asks to copy", async () => {
   const errandPassage = vi.fn(async () => "Weigh every figure.");
   show(asking(true), { errandPassage });
   expect(await screen.findByText("Weigh every figure.")).toBeTruthy();
-  expect(errandPassage).toHaveBeenCalledExactlyOnceWith("acme", "p", "grn:loa");
+  expect(errandPassage).toHaveBeenCalledExactlyOnceWith(
+    "acme",
+    "p",
+    "grn:loa",
+    "q1",
+  );
   cleanup();
 
   errandPassage.mockClear();
@@ -342,7 +361,7 @@ test("keeps another's bot apart from this PC's bot of the same id", () => {
 test.each([
   ["waiting", "loa starts when its PC is on"],
   ["asking", "loa has a question"],
-  ["stopped", "loa stopped"],
+  ["stopped", "What loa was given has stopped"],
   ["given", "Given to loa"],
   ["something new", "Given to loa"],
 ])("says of an errand that is %s", (state, said) => {
@@ -589,6 +608,98 @@ test("starts a stopped errand again at the run it was at", async () => {
   await waitFor(() =>
     expect(restartErrand).toHaveBeenCalledExactlyOnceWith("e1", 3),
   );
+});
+
+test("starts the paused bot of a task that waits, which then goes on", async () => {
+  const startBot = vi.fn(async () => {});
+  const restartErrand = vi.fn(async () => task());
+  show(task({ errand: errand({ state: "waiting", run: 0 }) }), {
+    ...unable("paused"),
+    startBot,
+    restartErrand,
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
+  await waitFor(() => expect(startBot).toHaveBeenCalledExactlyOnceWith("loa"));
+  expect(line("Given to loaThe bot is paused")).toBeTruthy();
+  expect(restartErrand).not.toHaveBeenCalled();
+});
+
+test("starts the bot and then the errand its pause stopped", async () => {
+  const done: string[] = [];
+  show(task({ errand: errand({ state: "stopped", run: 2 }) }), {
+    ...unable("paused"),
+    errandStopped: vi.fn(async () => "paused"),
+    startBot: vi.fn(async () => void done.push("bot")),
+    restartErrand: vi.fn(async () => {
+      done.push("errand");
+      return task();
+    }),
+  });
+  const button = await screen.findByRole("button", { name: "Resume" });
+  expect(line("What loa was given has stoppedThe bot is paused")).toBeTruthy();
+  fireEvent.click(button);
+  await waitFor(() => expect(done).toEqual(["bot", "errand"]));
+});
+
+test("starts no errand again where the bot could not be started", async () => {
+  const restartErrand = vi.fn(async () => task());
+  show(task({ errand: errand({ state: "stopped", run: 2 }) }), {
+    ...unable("paused"),
+    errandStopped: vi.fn(async () => ""),
+    startBot: vi.fn(async () => {
+      throw new Error("no daemon");
+    }),
+    restartErrand,
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "That did not go through. Try again.",
+  );
+  expect(restartErrand).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["paused", "It stopped when the bot was paused"],
+  ["keyLimit", "It used up the day’s limit"],
+  ["usageLimit", "It used up the usage limit"],
+  ["noModelKey", "This bot has no API key to use"],
+])("says a run ended for %s", async (why, said) => {
+  const errandStopped = vi.fn(async () => why);
+  show(task({ errand: errand({ state: "stopped", run: 2 }) }), {
+    errandStopped,
+  });
+  expect(await screen.findByText(said)).toBeTruthy();
+  expect(errandStopped).toHaveBeenCalledExactlyOnceWith("e1", 2);
+  expect(screen.getByRole("button", { name: "Start again" })).toBeTruthy();
+});
+
+test("says that a task no PC began in seven days could not start", () => {
+  const errandStopped = vi.fn(async () => "paused");
+  show(task({ errand: errand({ state: "stopped", run: 0 }) }), {
+    errandStopped,
+  });
+  expect(screen.getByText("It could not start for 7 days")).toBeTruthy();
+  expect(errandStopped).not.toHaveBeenCalled();
+});
+
+test("looks again at a bot that is being checked", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const errandBots = vi
+    .fn()
+    .mockResolvedValue([{ grn: "grn:loa", name: "loa", off: false }])
+    .mockResolvedValueOnce([
+      { grn: "grn:loa", name: "loa", off: false, unable: "checking" },
+    ]);
+  show(task({ errand: errand({ state: "waiting" }) }), { errandBots });
+  await screen.findByText("Checking whether this bot can do this");
+  await vi.advanceTimersByTimeAsync(5000);
+  await waitFor(() => expect(errandBots).toHaveBeenCalledTimes(2));
+  await waitFor(() =>
+    expect(line("loa starts when its PC is on")).toBeTruthy(),
+  );
+  await vi.advanceTimersByTimeAsync(20000);
+  expect(errandBots).toHaveBeenCalledTimes(2);
+  vi.useRealTimers();
 });
 
 test("says the task moved where the question was answered already", async () => {

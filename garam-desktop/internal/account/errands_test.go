@@ -52,8 +52,11 @@ func (g *errandGaram) handle(w http.ResponseWriter, r *http.Request, path string
 	body, _ := io.ReadAll(r.Body)
 	route := r.Method + " " + path
 	var claims struct{ JTI string }
-	payload, _ := base64.RawURLEncoding.DecodeString(strings.Split(r.Header.Get("Authorization"), ".")[1])
-	_ = json.Unmarshal(payload, &claims)
+	// The person's own token names no exchange.
+	if parts := strings.Split(r.Header.Get("Authorization"), "."); len(parts) > 1 {
+		payload, _ := base64.RawURLEncoding.DecodeString(parts[1])
+		_ = json.Unmarshal(payload, &claims)
+	}
 	n, _ := strconv.Atoi(strings.TrimPrefix(claims.JTI, "d-"))
 	g.mu.Lock()
 	g.calls = append(g.calls, errandCall{route: route, exchange: n - 1})
@@ -223,4 +226,21 @@ func TestErrands_ReadsWhatGaramRefusesARun(t *testing.T) {
 		bots.issuer.Refuses = func(string) bool { return true }
 		require.ErrorIs(t, run.Keep(t.Context()), errand.ErrOver)
 	})
+}
+
+// A passage goes with the question the errand holds now: that of another
+// errand, or none, is no question of it.
+func TestErrands_ReadsTheIDOfTheQuestionItAsked(t *testing.T) {
+	_, g, bots, c := errandRun(t)
+	bots.person = func(w http.ResponseWriter, r *http.Request, path string) {
+		w.Header().Set("Content-Type", "application/json")
+		g.handle(w, r, path)
+	}
+	garam := account.RegisteredBots{Client: c, PC: "pc1"}.Errands()
+	id, err := garam.Question(t.Context(), errand.Errand{ID: errandID, Org: "acme", Page: "p"})
+	require.NoError(t, err)
+	assert.Equal(t, "eq", id)
+	id, err = garam.Question(t.Context(), errand.Errand{ID: "another", Org: "acme", Page: "p"})
+	require.NoError(t, err)
+	assert.Empty(t, id)
 }

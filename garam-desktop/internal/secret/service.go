@@ -65,6 +65,9 @@ type Service interface {
 	// errands now, and answers no error for a key that is left out: the
 	// place is told of it, and runs no bot of it.
 	FollowErrands(ctx context.Context) error
+	// Spent answers the bots that used up the tokens a model key of
+	// theirs has for the day, as far as the gateway's records were read.
+	Spent(ctx context.Context) (map[string]bool, error)
 	// ForgetDecisions forgets what the bots were allowed by their
 	// organizations' decisions, those asked for now included, as at a
 	// sign-in and a sign-out. The next SyncGateway, which GatewayBehind

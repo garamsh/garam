@@ -2,16 +2,33 @@ package app
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/garamsh/garam/garam-desktop/internal/errand"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
-// errandKeys is the errand.Keys over the owner's secrets.
-type errandKeys struct{ secrets secret.Service }
+// errandKeys is the errand.Keys over the owner's secrets. usage, nil
+// where the hub runs no gateway, reads what was used until now.
+type errandKeys struct {
+	secrets secret.Service
+	usage   *LLMUsage
+}
 
 // Follow implements errand.Keys.
 func (k errandKeys) Follow(ctx context.Context) error { return k.secrets.FollowErrands(ctx) }
+
+// Spent implements errand.Keys. A gateway that does not answer lets no
+// request of a key through either, which the bot is told.
+func (k errandKeys) Spent(ctx context.Context, bot string) (bool, error) {
+	if k.usage != nil {
+		if err := k.usage.Step(ctx); err != nil {
+			slog.WarnContext(ctx, "read the egress gateway's model usage", "error", err)
+		}
+	}
+	spent, err := k.secrets.Spent(ctx)
+	return spent[bot], err
+}
 
 // errandBots reads the errands' Bots by the owner's bot each does them
 // for, whose model keys they are given.

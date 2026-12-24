@@ -124,7 +124,13 @@ func TestSet_SealsEachCopyAndSetsEachBotsWorkspaceAndDestinations(t *testing.T) 
 	assert.Equal(t, egresssocket.ID("ann"), w.ID)
 	assert.Equal(t, egresssocket.Proxy(dir, "ann"), w.Socket)
 	assert.Equal(t, egresssocket.LLM(dir, "ann"), w.LLMSocket)
-	assert.Equal(t, []string{"api.github.com"}, w.Hosts, "a model key's host is not the proxy's")
+	assert.Equal(t, []string{"api.github.com", "api.anthropic.com"}, w.Hosts, "the LLM listener refuses a host that is not here")
+	rules, err := c.table.Check()
+	require.NoError(t, err)
+	for a := range rules.All() {
+		assert.True(t, a.Intercepts("api.github.com", 443))
+		assert.False(t, a.Intercepts("api.anthropic.com", 443), "no secret is put in on the way of a model key's host")
+	}
 	assert.Equal(t, []egressapi.Binding{
 		{Placeholder: gh.Placeholder, Secret: egressapi.SecretRef{Caller: egress.Caller, Name: gh.Gateway}},
 		{Placeholder: model.Placeholder, Secret: egressapi.SecretRef{Caller: egress.Caller, Name: model.Gateway}},
@@ -145,7 +151,7 @@ func TestSet_SealsEachCopyAndSetsEachBotsWorkspaceAndDestinations(t *testing.T) 
 
 	hosts, err := egresssocket.ReadHosts(dir, "ann")
 	require.NoError(t, err)
-	assert.Equal(t, []string{"api.github.com"}, hosts)
+	assert.Equal(t, []string{"api.github.com"}, hosts, "the daemon sends the bot's own requests to a model key's host as before")
 	gone, err := egresssocket.ReadHosts(dir, "gone")
 	require.NoError(t, err)
 	assert.Empty(t, gone, "a bot the table no longer holds has no destination list")

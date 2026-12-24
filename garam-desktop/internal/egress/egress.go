@@ -307,6 +307,9 @@ func (g *Gateway) put(ctx context.Context, table egressapi.Table) error {
 // botFiles are what the desktop writes beside a bot's sockets for the
 // daemon (package egresssocket).
 type botFiles struct {
+	// hosts are those the daemon sends to the bot's proxy socket. A model
+	// key's is none of them, though the gateway's workspace has it: the
+	// bot reaches it by its LLM socket, or as one without a gateway.
 	hosts  []string
 	models []egresssocket.Model
 	// of is the bot whose errands this one does, whose LLM socket it has
@@ -367,14 +370,16 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 		w := workspace(c.Bot)
 		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: c.Binding.Placeholder, Secret: s.SecretRef})
 		if c.LLM != nil {
-			// A model key is put in at the LLM listener alone, and its host
-			// is not intercepted: the bot reaches it through its LLM socket.
+			// A model key is put in at the LLM listener alone, which refuses
+			// a host the workspace does not have.
+			w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
 			files[c.Bot].models = append(files[c.Bot].models, egresssocket.Model{
 				Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder,
 			})
 			continue
 		}
 		w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
+		files[c.Bot].hosts = addHosts(files[c.Bot].hosts, c.Binding.Sites)
 	}
 	brokered := map[egressapi.SecretRef]bool{}
 	for _, a := range apps {
@@ -392,11 +397,10 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App) (e
 		w.Sandbox = &egressapi.Sandbox{Namespace: SandboxNamespace, Name: w.ID, UID: a.Registration}
 		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: AppStandIn(a.Connection), Secret: ref})
 		w.Hosts = addHosts(w.Hosts, a.Hosts)
+		files[a.Bot].hosts = addHosts(files[a.Bot].hosts, a.Hosts)
 	}
 	for _, bot := range bots {
-		w := byBot[bot]
-		table.Workspaces = append(table.Workspaces, *w)
-		files[bot].hosts = slices.Clone(w.Hosts)
+		table.Workspaces = append(table.Workspaces, *byBot[bot])
 	}
 	return table, files, left
 }
@@ -425,7 +429,7 @@ func copyFits(w *egressapi.Workspace, c secret.Copy, s egressapi.Secret) error {
 	if w == nil {
 		w = &egressapi.Workspace{}
 	}
-	if len(w.Bindings) >= egressapi.MaxBindings || c.LLM == nil && len(addHosts(slices.Clone(w.Hosts), c.Binding.Sites)) > egressapi.MaxHosts {
+	if len(w.Bindings) >= egressapi.MaxBindings || len(addHosts(slices.Clone(w.Hosts), c.Binding.Sites)) > egressapi.MaxHosts {
 		return errorx.Wrap(ErrRefused, "the bot has more secrets or sites than the gateway takes for one")
 	}
 	return nil

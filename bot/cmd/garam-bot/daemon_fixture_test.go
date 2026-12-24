@@ -504,12 +504,12 @@ func (h *homeProvider) ReadFileBounded(ctx context.Context, name workspace.Name,
 // page of one frame, so the conformance suite reads what the daemon does with a target and not a browser.
 type fixtureScreens struct{}
 
-func (fixtureScreens) Launch(context.Context, string, []string) (screen.Target, error) {
+func (fixtureScreens) Launch(context.Context, string, string, []string) (screen.Target, error) {
 	return &fixtureBrowser{}, nil
 }
 
 // Clear has nothing to empty: the stand-in keeps no profile.
-func (fixtureScreens) Clear(context.Context, string) error { return nil }
+func (fixtureScreens) Clear(context.Context, string, string) error { return nil }
 
 type fixtureBrowser struct{}
 

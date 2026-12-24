@@ -3,6 +3,7 @@ package daemon
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -20,26 +21,35 @@ var (
 	ErrFoldersForbidden = errors.New("the Bots' folders are the place owner's")
 	// ErrTrashUnavailable is a folder with no trash it can be moved to (DIR-4).
 	ErrTrashUnavailable = errors.New("there is no trash for the folder")
+	// ErrFolderMounted is a folder with something mounted inside it, which is not reached into (DIR-4).
+	ErrFolderMounted = errors.New("something is mounted inside the folder")
 )
+
+// FolderStore is what holds folders of the Bots on this PC.
+type FolderStore interface {
+	// Removable reports, as trash.ErrUnavailable, that what is kept of the folder name cannot go to
+	// the trash.
+	Removable(name workspace.Name) error
+	// Holds reports, as hostworkspace.ErrMounted, that something is mounted inside the folder.
+	Holds(name workspace.Name) error
+	Size(ctx context.Context, name workspace.Name) (int64, error)
+	RemoveFolder(ctx context.Context, name workspace.Name, r hostworkspace.Removal) error
+}
 
 // FolderProvider is a workspace provider that keeps each workspace's files in a folder of this PC
 // (hostworkspace.Provider is one).
 type FolderProvider interface {
 	workspace.Provider
+	FolderStore
 	Folders(ctx context.Context) ([]hostworkspace.Folder, error)
-	Removable(name workspace.Name) error
-	Size(ctx context.Context, name workspace.Name) (int64, error)
-	RemoveFolder(ctx context.Context, name workspace.Name, r hostworkspace.Removal) error
 }
 
-// BrowserFolders are what the daemon keeps of the Bots' browsers, by their names.
+// BrowserFolders are what the daemon keeps of the Bots' browsers, one folder for each identity.
 type BrowserFolders interface {
-	// Removable reports, as trash.ErrUnavailable, that what the Bot's browser saved cannot go to the
-	// trash.
-	Removable(bot string) error
-	// Remove removes the Bot's browser folder: its profile for good, and what it saved to the trash
-	// unless permanent.
-	Remove(bot string, permanent bool) error
+	FolderStore
+	// Folders lists them. A folder that records no owner is answered under an identity of its own,
+	// which no Bot holds, and under the one of names it is the folder of, where one is.
+	Folders(ctx context.Context, names []string) ([]hostworkspace.Folder, error)
 }
 
 // Folders are the folders the Bots' workspaces keep on this PC (bot ADR 0116).
@@ -72,13 +82,14 @@ type botFolders struct {
 	screens   *ScreenHub
 }
 
-// keptFolder is one workspace's folder, and the provider that holds it.
+// keptFolder is one folder of a Bot, and what holds it.
 type keptFolder struct {
 	hostworkspace.Folder
-	provider FolderProvider
+	store   FolderStore
+	browser bool
 }
 
-// all lists the folder of every workspace a Bot was given.
+// all lists the folder of every workspace a Bot was given, and of every Bot's browser.
 func (b *botFolders) all(ctx context.Context) ([]keptFolder, error) {
 	var folders []keptFolder
 	for _, p := range b.providers {
@@ -96,9 +107,38 @@ func (b *botFolders) all(ctx context.Context) ([]keptFolder, error) {
 				if f.Bot == "" || slices.ContainsFunc(folders, func(h keptFolder) bool { return h.Name == f.Name }) {
 					continue
 				}
-				folders = append(folders, keptFolder{Folder: f, provider: keeper})
+				folders = append(folders, keptFolder{Folder: f, store: keeper})
 			}
 		}
+	}
+	if b.browsers == nil {
+		return folders, nil
+	}
+	entries, err := b.svc.Objects(v1alpha1.KindBot)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		var object struct {
+			Metadata struct {
+				Name string `json:"name"`
+			} `json:"metadata"`
+		}
+		if err := json.Unmarshal(e.Object, &object); err != nil {
+			return nil, err
+		}
+		names = append(names, object.Metadata.Name)
+	}
+	for _, f := range folders {
+		names = append(names, f.Bot)
+	}
+	listed, err := b.browsers.Folders(ctx, names)
+	if err != nil {
+		return nil, fmt.Errorf("list the folders of the Bots' browsers: %w", err)
+	}
+	for _, f := range listed {
+		folders = append(folders, keptFolder{Folder: f, store: b.browsers, browser: true})
 	}
 	return folders, nil
 }
@@ -119,7 +159,8 @@ func (b *botFolders) left(f keptFolder) (bool, error) {
 		return false, err
 	}
 	uid, held := b.svc.BotUID(f.Bot)
-	return held && uid != f.UID, nil
+	// A Bot with no identity has been given no workspace, so a folder of its name is an earlier one's.
+	return !held || uid != f.UID, nil
 }
 
 // matching lists the folders keep answers for, which is asked whether each is left.
@@ -155,7 +196,9 @@ func (b *botFolders) Of(ctx context.Context, name string) ([]v1alpha1.BotFolder,
 	}
 	answer := make([]v1alpha1.BotFolder, 0, len(folders))
 	for _, f := range folders {
-		answer = append(answer, v1alpha1.BotFolder{Path: f.Path})
+		if !f.browser {
+			answer = append(answer, v1alpha1.BotFolder{Path: f.Path})
+		}
 	}
 	return answer, nil
 }
@@ -175,7 +218,10 @@ func (b *botFolders) Remove(ctx context.Context, name string, r v1alpha1.FolderR
 	if err != nil {
 		return err
 	}
-	return b.remove(ctx, folders, name, hostworkspace.Removal{Permanent: r.Permanent, Conversations: r.Conversations})
+	if b.screens != nil {
+		b.screens.drop(name)
+	}
+	return b.remove(ctx, folders, hostworkspace.Removal{Permanent: r.Permanent, Conversations: r.Conversations})
 }
 
 func (b *botFolders) Left(ctx context.Context) ([]v1alpha1.LeftFolder, error) {
@@ -201,7 +247,7 @@ func (b *botFolders) Check(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	return b.removable(folders, name)
+	return b.removable(folders)
 }
 
 func (b *botFolders) LeftSize(ctx context.Context, uid string) (int64, error) {
@@ -211,7 +257,7 @@ func (b *botFolders) LeftSize(ctx context.Context, uid string) (int64, error) {
 	}
 	var total int64
 	for _, f := range folders {
-		size, err := f.provider.Size(ctx, f.Name)
+		size, err := f.store.Size(ctx, f.Name)
 		if err != nil {
 			return 0, fmt.Errorf("measure the folder of %s: %w", f.Name, err)
 		}
@@ -220,17 +266,15 @@ func (b *botFolders) LeftSize(ctx context.Context, uid string) (int64, error) {
 	return total, nil
 }
 
-// removable reports, as ErrTrashUnavailable, that one of folders, or the browser folder of the Bot
-// browser, none where it is empty, cannot go to the trash.
-func (b *botFolders) removable(folders []keptFolder, browser string) error {
+// removable reports, as ErrTrashUnavailable or ErrFolderMounted, that one of folders cannot go to
+// the trash.
+func (b *botFolders) removable(folders []keptFolder) error {
 	for _, f := range folders {
-		if err := f.provider.Removable(f.Name); err != nil {
-			return trashRefusal(err)
+		if err := f.store.Holds(f.Name); err != nil {
+			return removalRefusal(err)
 		}
-	}
-	if browser != "" && b.browsers != nil {
-		if err := b.browsers.Removable(browser); err != nil {
-			return trashRefusal(err)
+		if err := f.store.Removable(f.Name); err != nil {
+			return removalRefusal(err)
 		}
 	}
 	return nil
@@ -238,48 +282,47 @@ func (b *botFolders) removable(folders []keptFolder, browser string) error {
 
 func (b *botFolders) RemoveLeft(ctx context.Context, r v1alpha1.LeftFolderRemoval) error {
 	folders, err := b.matching(ctx, func(f keptFolder, left bool) bool { return left && f.UID == r.UID })
-	if err != nil || len(folders) == 0 {
+	if err != nil {
 		return err
 	}
-	// The browser's folder goes by the Bot's name, so it stays where another Bot has the name now.
-	browser := folders[0].Bot
-	if _, err := b.svc.Object(v1alpha1.KindBot, browser); !errors.Is(err, ErrNotFound) {
-		browser = ""
-	}
-	return b.remove(ctx, folders, browser, hostworkspace.Removal{Permanent: r.Permanent})
+	return b.remove(ctx, folders, hostworkspace.Removal{Permanent: r.Permanent})
 }
 
-// remove stops each workspace of folders and removes it, and the browser folder of the Bot browser,
-// none where it is empty. Each is asked whether it can go to the trash before any is changed.
-func (b *botFolders) remove(ctx context.Context, folders []keptFolder, browser string, r hostworkspace.Removal) error {
+// remove stops each workspace of folders and removes them. Each is asked whether it can go before
+// any is changed.
+func (b *botFolders) remove(ctx context.Context, folders []keptFolder, r hostworkspace.Removal) error {
 	for _, f := range folders {
-		if err := halt(ctx, f.provider, f.Name); err != nil {
+		provider, ok := f.store.(workspace.Provider)
+		if !ok {
+			continue
+		}
+		if err := halt(ctx, provider, f.Name); err != nil {
 			return fmt.Errorf("%w: the workspace could not be seen to stop: %v", ErrNotKept, err)
 		}
 	}
+	for _, f := range folders {
+		if err := f.store.Holds(f.Name); err != nil {
+			return removalRefusal(err)
+		}
+	}
 	if !r.Permanent {
-		if err := b.removable(folders, browser); err != nil {
+		if err := b.removable(folders); err != nil {
 			return err
 		}
 	}
-	if browser != "" && b.screens != nil {
-		b.screens.drop(browser)
-	}
 	for _, f := range folders {
-		if err := f.provider.RemoveFolder(ctx, f.Name, r); err != nil {
-			return trashRefusal(err)
-		}
-	}
-	if browser != "" && b.browsers != nil {
-		if err := b.browsers.Remove(browser, r.Permanent); err != nil {
-			return trashRefusal(err)
+		if err := f.store.RemoveFolder(ctx, f.Name, r); err != nil {
+			return removalRefusal(err)
 		}
 	}
 	return nil
 }
 
-func trashRefusal(err error) error {
-	if errors.Is(err, trash.ErrUnavailable) {
+func removalRefusal(err error) error {
+	switch {
+	case errors.Is(err, hostworkspace.ErrMounted):
+		return fmt.Errorf("%w: %v", ErrFolderMounted, err)
+	case errors.Is(err, trash.ErrUnavailable):
 		return fmt.Errorf("%w: %v", ErrTrashUnavailable, err)
 	}
 	return fmt.Errorf("%w: %v", ErrNotKept, err)

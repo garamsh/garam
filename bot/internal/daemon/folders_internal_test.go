@@ -18,6 +18,12 @@ import (
 type folderPlace struct {
 	Service
 	stopped bool
+	// unidentified is that the Bot was given no identity.
+	unidentified bool
+}
+
+func (p *folderPlace) Objects(string) ([]v1alpha1.Entry, error) {
+	return []v1alpha1.Entry{{Object: []byte(`{"metadata":{"name":"ada"}}`)}}, nil
 }
 
 func (p *folderPlace) Object(_, name string) (v1alpha1.Entry, error) {
@@ -35,7 +41,12 @@ func (p *folderPlace) AccessBot(string) (AccessBot, bool, error) {
 	return AccessBot{UID: "now"}, true, nil
 }
 
-func (p *folderPlace) BotUID(string) (string, bool) { return "now", true }
+func (p *folderPlace) BotUID(string) (string, bool) {
+	if p.unidentified {
+		return "", false
+	}
+	return "now", true
+}
 
 func (p *folderPlace) HoldTasks(string) func() { return func() {} }
 
@@ -44,6 +55,8 @@ type folderKeeper struct {
 	folders []hostworkspace.Folder
 	// noTrash names the workspace whose folder has none.
 	noTrash workspace.Name
+	// mounted names the workspace with something mounted in its folder.
+	mounted workspace.Name
 	removed map[workspace.Name]hostworkspace.Removal
 	sizes   map[workspace.Name]int64
 }
@@ -63,6 +76,13 @@ func (k *folderKeeper) Get(context.Context, workspace.Name) (workspace.Workspace
 func (k *folderKeeper) Removable(name workspace.Name) error {
 	if name == k.noTrash {
 		return trash.ErrUnavailable
+	}
+	return nil
+}
+
+func (k *folderKeeper) Holds(name workspace.Name) error {
+	if name == k.mounted {
+		return hostworkspace.ErrMounted
 	}
 	return nil
 }
@@ -143,4 +163,28 @@ func TestFolders_CheckChangesNothingOfARunningBot(t *testing.T) {
 
 	assert.ErrorIs(t, err, ErrTrashUnavailable)
 	assert.Empty(t, keeper.removed)
+}
+
+func TestFolders_ABotWithNoIdentityHoldsNoFolderOfItsName(t *testing.T) {
+	place, keeper, folders := folderFixture()
+	place.unidentified = true
+
+	require.NoError(t, folders.Remove(t.Context(), "ada", v1alpha1.FolderRemoval{}))
+
+	assert.Empty(t, keeper.removed)
+	left, err := folders.Left(t.Context())
+	require.NoError(t, err)
+	assert.Len(t, left, 3)
+}
+
+func TestFolders_WithSomethingMountedInOneNoneIsRemoved(t *testing.T) {
+	_, keeper, folders := folderFixture()
+	keeper.mounted = "gone-2"
+
+	for _, permanent := range []bool{false, true} {
+		err := folders.RemoveLeft(t.Context(), v1alpha1.LeftFolderRemoval{UID: "g", Permanent: permanent})
+
+		require.ErrorIs(t, err, ErrFolderMounted)
+		assert.Empty(t, keeper.removed)
+	}
 }

@@ -95,6 +95,8 @@ const (
 	ErrBotBusy                = "bot_busy"
 	ErrFoldersForbidden       = "folders_forbidden"
 	ErrTrashUnavailable       = "trash_unavailable"
+	// ErrFolderMounted is a folder with something mounted inside it (DIR-4).
+	ErrFolderMounted = "folder_mounted"
 )
 
 // ForbidAnnotation is the annotation of a Bot's declaration that lists, comma separated, the connectors

@@ -41,6 +41,19 @@ func (s *service) BotUID(name string) (string, bool) {
 	return uid, held
 }
 
+// StoppedBot is what a stopped Bot's workspaces are found by, which AccessBot answers none of: its
+// identity, empty where it was given none and so has no workspace, its engine and what it attaches.
+func (s *service) StoppedBot(name string) (AccessBot, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bot, ok := s.botLocked(name)
+	if !ok || s.assignedLocked(name) {
+		return AccessBot{}, false
+	}
+
+	return AccessBot{UID: s.botUIDs[name], Harness: bot.Spec.Agent.Harness, Attachments: slices.Clone(bot.Spec.Workspaces)}, true
+}
+
 // forgetUIDLocked drops the identity of a Bot, so one made under its name has new workspaces. s.mu is held.
 func (s *service) forgetUIDLocked(name string) {
 	delete(s.botUIDs, name)

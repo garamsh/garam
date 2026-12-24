@@ -82,6 +82,9 @@ func (p *Provider) Size(ctx context.Context, name v1alpha1.Name) (int64, error) 
 	return total, nil
 }
 
+// SizeOf is what the files of the folder dir hold, as Size counts them.
+func SizeOf(ctx context.Context, dir string) (int64, error) { return sizeOf(ctx, dir) }
+
 // sizeOf is what the files of the folder dir hold, following no link. What the account cannot
 // read, and a folder that is not there, count as nothing.
 func sizeOf(ctx context.Context, dir string) (int64, error) {
@@ -124,6 +127,16 @@ func (p *Provider) Removable(name v1alpha1.Name) error {
 	return trash.Available(filepath.Join(p.cfg.dir(name), "removed"))
 }
 
+// Holds answers ErrMounted where something is mounted inside the folder of the workspace name, which
+// a removal would reach into.
+func (p *Provider) Holds(name v1alpha1.Name) error {
+	if _, err := v1alpha1.ParseName(string(name)); err != nil {
+		return err
+	}
+
+	return Mounted(p.cfg.dir(name))
+}
+
 // RemoveFolder removes the stopped workspace name. Unless r is permanent, the parts of its folder
 // that hold what the Bot made go to the trash, as one folder named after the Bot, once every secret
 // in them is removed for good (bot ADR 0116). A move that fails leaves the workspace, and done again
@@ -149,6 +162,9 @@ func (p *Provider) RemoveFolder(ctx context.Context, name v1alpha1.Name, r Remov
 	}
 	if rec.Running || proc != nil && proc.alive() {
 		return fmt.Errorf("remove %s: it has not stopped", name)
+	}
+	if err := Mounted(p.cfg.dir(name)); err != nil {
+		return fmt.Errorf("remove %s: %w", name, err)
 	}
 	if !r.Permanent {
 		if err := keep(p.cfg.dir(name), rec.Spec.Labels[LabelBotName], r.Conversations); err != nil {

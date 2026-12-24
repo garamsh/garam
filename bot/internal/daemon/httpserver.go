@@ -287,6 +287,7 @@ var refusals = []refusal{
 	{ErrBotBusy, http.StatusConflict, v1alpha1.ErrBotBusy},
 	{ErrFoldersForbidden, http.StatusForbidden, v1alpha1.ErrFoldersForbidden},
 	{ErrTrashUnavailable, http.StatusConflict, v1alpha1.ErrTrashUnavailable},
+	{ErrFolderMounted, http.StatusConflict, v1alpha1.ErrFolderMounted},
 }
 
 // fail answers err with its status and code. A body past MaxBody is 413 (T-7), a failure of no

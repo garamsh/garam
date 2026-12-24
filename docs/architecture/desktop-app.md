@@ -285,12 +285,17 @@ The button stands in the task's head and the errand's state under the
 task, and neither is drawn where the server says nothing of errands. The
 window lists the person's bots, each with its PC's name where garam has
 one. A bot of this PC on Codex or OpenCode is shown and cannot be picked;
-the engine of a bot on another PC is not known here.
+the engine of a bot on another PC is not known here. Nor can one be that
+this PC's daemon says can do none, as on a company's plan. Each says why
+in a line, and an errand that waits for such a bot says the same
+([ADR-0415](./adr/0415-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)).
 What the bot asks is answered under the task, by its button or in the
 person's own words, and a stopped errand is started again there. A task
-a bot of this PC hands back opens that bot's chat. The errand's screen
-is `lib/design`'s (`cowork/errand`), which the web can use too; the app
-gives it the calls on the errand and what this PC knows of its bots.
+a bot of this PC hands back opens that bot's chat, and one that asks to
+copy the person's own words shows them, where this PC keeps them. The
+errand's screen is `lib/design`'s (`cowork/errand`), which the web can
+use too; the app gives it the calls on the errand and what this PC knows
+of its bots.
 Cowork, in every space
 ([ADR-0291](./adr/0291-the-desktop-cowork-is-a-node-tree-in-the-column-with-pins-on-top-and-the-memory-and-trash-below-and-a-drawer-shown-as-cards-a-table-a-board-or-a-calendar.md),
 [ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)),

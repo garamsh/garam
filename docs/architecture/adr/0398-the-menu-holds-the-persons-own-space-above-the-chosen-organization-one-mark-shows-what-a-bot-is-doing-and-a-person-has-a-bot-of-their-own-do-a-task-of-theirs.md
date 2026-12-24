@@ -3,8 +3,10 @@
 > Status: accepted, not built; supersedes in part ADR-0362 (decision 2's
 > menu for each space), ADR-0365 (Bots as an organization's menu),
 > ADR-0377 (decision 18's last sentence) and ADR-0373 (decision 1's
-> deletion of a record by its name); the desktop tab of decision 1
-> superseded by
+> deletion of a record by its name); decision 12's sign-ins superseded in
+> part by
+> [ADR-0415](./0415-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md);
+> the desktop tab of decision 1 superseded by
 > [ADR-0404](./0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)
 > Date: 2026-12-23
 

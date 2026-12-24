@@ -1286,6 +1286,10 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
+  — not built: the hub serves `name_work`, which names the work of the
+  message its call comes from, and keeps each work's name, steps and
+  output in `hub.db` with the chat
 - [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
   — not built: a personal bot does its owner's task in an organization,
   apart from the person's things

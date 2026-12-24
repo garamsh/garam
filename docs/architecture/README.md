@@ -3034,4 +3034,9 @@ ADRs:
   — a chat's name, archiving and deletion are kept where the chat is,
   and deleting it removes its words, files and the engine's records
   while the bot, its memory and Cowork stay; adds to 0264 and 0274;
-  accepted
+  accepted, superseded in part by 0417
+- [0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
+  — a bot names its work with a tool of garam's, its steps and capped
+  output are shown to the person of the conversation alone, a stop ends
+  one conversation's work, and an ended work stays with its chat; adds
+  to 0398 and supersedes in part 0413 (decision 7); accepted, not built

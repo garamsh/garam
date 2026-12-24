@@ -1,0 +1,153 @@
+# ADR 0417: A bot's work has a name the bot gives it, and its steps and output are shown to the person of the conversation alone
+
+> Status: accepted, not built; adds to
+> [ADR-0398](./0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
+> and supersedes in part
+> [ADR-0413](./0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)
+> (decision 7)
+> Date: 2026-12-24
+
+This is the whole decision. The bot's contracts are bot ADR-0117's and
+the server's part is garam-server's ADR-0418.
+
+## Context
+
+A person sees that a bot works and not what it does, for how long, or
+whether it still moves, and cannot stop one piece of work without
+stopping the bot. The engines tell a different amount: all say which
+tool runs, Claude Code and OpenCode also a phrase the model wrote for a
+command, and none counts the progress of a running command.
+
+## Decision
+
+A **work** is what a bot does for one message. A **step** is one tool
+call of it.
+
+1. **The bot names its work** with a tool of garam's, `name_work`,
+   called together with its first other tool: a short phrase in the
+   person's language and, where the bot knows them, how many are done of
+   how many. garam starts no model to write a name.
+   - The tool's description is one or two lines and says to copy no
+     other person's name or text. It changes nothing, so it is marked as
+     such and no engine reviews it, and an automation's list of allowed
+     tools always admits it.
+   - Without a name, the conversation's own screen shows the first line
+     of the person's message, which it already holds. A list shows
+     "Working". That line is never sent to garam as a name.
+   - A bot doing a task of its owner's organization (ADR-0398
+     decision 13) is not given the tool: its list is closed, and its
+     work is named by the task's title.
+2. **A step is said in a person's words**: the phrase the call carries,
+   or the word of the table below with what it acts on, such as "Edit
+   file retry.yaml". A tool that is not in the table is shown by the
+   title or name it gives itself, and one with neither as "Working".
+   - Its times are read off the clock of the place that runs the bot.
+   - It failed where the engine says so or its command ended with a code
+     other than 0, which is shown.
+   - A count is shown only where the bot gave one with `name_work` or
+     the engine sent a plan. garam reads none out of an output.
+   - The card shows the newest five steps and one line for those before.
+     `name_work` is no step.
+3. **A step's output is kept, capped and with secrets taken out.** One
+   step keeps 32 KiB, its beginning and its end, one work 256 KiB and
+   200 steps.
+   - Output is kept 7 days. A work's name, steps and times are kept as
+     long as the chat, and all of it goes with the chat in the same
+     deletion.
+   - Secrets are taken out before anything leaves the bot's own process
+     or daemon: the values the place gave the bot, whatever has the form
+     of a key or token, and the whole content of a file that holds
+     secrets. It covers names and commands too, and a secret that
+     arrives in two pieces.
+   - What garam-server keeps of a name, a step and an output is sealed
+     under the organization's space key. Where the key cannot be had the
+     words are dropped, never kept open.
+   - In an organization's chat the output of a garam tool or a connector
+     is not shown, as its reader may not be allowed what the bot is.
+   - Where an engine gives no output while a command runs, the step says
+     that the output comes at the end.
+4. **Who sees what** is the table below. A work is of one conversation,
+   and only the person of that conversation is shown its words.
+5. **A number beside a work is the number of rows it opens**, always.
+   The rows are the work in hand, its running subagents, the works that
+   wait, and those that ended within the last hour. With one running and
+   none other there is no number and no arrow. A bot still does one work
+   at a time; doing several at once is a decision of its own.
+6. **Stop ends the work of that conversation alone.** While the bot
+   works and the message box is empty its button stops; with text in it,
+   it sends, and the message waits its turn. The bot goes on with what
+   waits, and what it had said is kept. Stopping the whole bot stays
+   where it is. Deleting a chat stops its work first, on a cluster too,
+   which replaces ADR-0413 decision 7.
+7. **An ended work is a line above its answer**, how many steps and how
+   long, and an entry of the chat's work record in the side panel. Both
+   are kept where the chat is: this PC's store or garam-server. They
+   outlive a restart of the daemon and of the app.
+8. **"No news for 3 minutes"** is shown once the engine has sent nothing
+   for 3 minutes: no message, no tool call or result, no output. The
+   time is the place's, sent with the work. It says nothing of the
+   connection: a daemon that has not answered for 15 seconds, or a bot
+   whose report to garam ran out after 90 (ADR-0398), is shown as
+   disconnected.
+9. **Words go only to an opened conversation.** Steps and output are
+   sent while its person has it open, at most once in 2 seconds, and
+   once whole at the end. Otherwise a work sends its start, its name and
+   its end. The presence of a bot stays without words, for everyone.
+10. **An older daemon or bot process shows what it shows today**,
+    "Working" with no card, and nothing fails for it.
+
+### The words of a step
+
+| What the tool does  | Korean        | English         | What it acts on   |
+| ------------------- | ------------- | --------------- | ----------------- |
+| Reads a file        | 파일 읽기     | Read file       | the file's name   |
+| Changes a file      | 파일 고치기   | Edit file       | the file's name   |
+| Makes a file        | 파일 만들기   | Create file     | the file's name   |
+| Searches files      | 파일에서 찾기 | Search files    | what it looks for |
+| Runs a command      | 명령 실행     | Run command     | the command       |
+| Reads a web page    | 웹 페이지 읽기 | Read web page  | the host          |
+| Searches the web    | 웹에서 찾기   | Search the web  | what it looks for |
+| Starts a subagent   | 보조 작업     | Subtask         | its description   |
+| Uses a skill        | 스킬 쓰기     | Use skill       | the skill's name  |
+
+garam's own tools have their words where the app that serves them has
+them.
+
+### Who sees what
+
+| Where                | The person of the conversation                  | Everyone else who may see the bot |
+| -------------------- | ----------------------------------------------- | --------------------------------- |
+| The chat, its panel  | name, steps, output, record                     | nothing: the chat is not theirs   |
+| The chat list        | name, number, times                             | the working mark                  |
+| My bots, on the PC that runs the bot | name, number, times             | not shown                         |
+| My bots, elsewhere   | "Working", for a bot of another PC              | not shown                         |
+| Teams and profiles   | "Working"                                       | "Working"                         |
+
+The page a bot works on is told as ADR-0398 has it, its title to those
+who may read it. The report of a PC's bots has room for one more member,
+the name its bot gave, sealed and shown to the bot's owner alone.
+Nothing sends or reads it until that is decided, and the first line of a
+message never takes its place.
+
+## Consequences
+
+- A name costs the tokens of one short tool call for each work, and the
+  tool's definition in every request.
+- An engine that skips the tool leaves its work named by the person's
+  own message in the chat, and unnamed in the lists.
+- A person who may chat with an organization's bot reads what its shell
+  printed, with secrets taken out. A secret of no known form that the
+  place did not give the bot is not recognised.
+- garam-server holds output for 7 days. Asking the bot's place for it
+  when it is opened was considered: a bot that is off would answer
+  nothing, and every opening would wait on the place.
+- Live output differs by engine. OpenCode gives it at the end alone, and
+  Claude Code's is read from a file it does not document, which may go.
+
+## Signs the decision was wrong
+
+- Most works of an engine have no name of the bot's.
+- A secret is found in a kept step.
+- "No news" stands over works that end well, or a stuck work never has
+  it.
+- People stop the whole bot to end one work.

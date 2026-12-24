@@ -84,7 +84,7 @@ export function ChatTranscript({
               // Under the reader's own it takes no room, and lies over
               // the space between messages while it shows.
               line.mine
-                ? "pointer-events-none absolute top-full right-0 z-10 -mt-3 rounded-md opacity-0 max-md:mt-0 max-md:bg-background group-focus-within/said:pointer-events-auto group-focus-within/said:opacity-100 group-hover/said:pointer-events-auto group-hover/said:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100"
+                ? "pointer-events-none absolute top-full right-0 z-10 -mt-3 rounded-md opacity-0 max-md:static max-md:mt-0 max-md:h-1 max-md:overflow-hidden max-md:group-focus-within/said:h-10 max-md:has-aria-expanded:h-10 group-focus-within/said:pointer-events-auto group-focus-within/said:opacity-100 group-hover/said:pointer-events-auto group-hover/said:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100"
                 : "mt-1",
             )}
           >

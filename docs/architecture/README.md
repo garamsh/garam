@@ -2311,7 +2311,8 @@ ADRs:
   the person's own schedule and to-dos, and the views read the fixed
   fields first; extends 0287 and 0290, amends 0291; accepted (#2886);
   superseded in part by 0336, on decision 2: the accountable may be a
-  bot and the default is the assignee
+  bot and the default is the assignee, and by 0415, on the Cowork home
+  listing the person's own
 - [0295](./adr/0295-a-bot-finds-acts-wakes-and-remembers-in-cowork-through-typed-tools.md)
   — a bot finds, acts, wakes and remembers in Cowork through fifteen
   hub tools, in the personal Cowork as a participant and in its
@@ -2913,7 +2914,8 @@ ADRs:
 - [0390](./adr/0390-the-coworks-column-holds-its-pins-and-pages-alone-and-the-rest-is-reached-from-the-row-the-palette-and-the-pages-command-menu.md)
   — the Cowork's column holds its pins and pages alone; the trash, the
   home and new nodes are reached from its row, the palette and a page's
-  command menu; supersedes 0291 in part; accepted
+  command menu; supersedes 0291 in part; accepted, superseded in part
+  by 0415
 - [0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)
   — the desktop's Chat rows and menu row are marked unread with a dot
   from read state the core keeps and a chat starts in a dialog; amends
@@ -3034,4 +3036,9 @@ ADRs:
   — a chat's name, archiving and deletion are kept where the chat is,
   and deleting it removes its words, files and the engine's records
   while the bot, its memory and Cowork stay; adds to 0264 and 0274;
+  accepted
+- [0415](./adr/0415-cowork-opens-on-what-changed-last-drawn-once-and-the-server-lists-it-with-a-bounded-question.md)
+  — the Cowork and a person's own documents open on the pages that
+  changed last under their day, drawn once; the palette lists the
+  person's schedules and to-dos; supersedes 0390 and 0294 in part;
   accepted

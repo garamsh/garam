@@ -212,12 +212,16 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 		if err := os.RemoveAll(s.homeConfigDir()); err != nil {
 			return failed("the home cannot be made ready: " + err.Error())
 		}
-		folder := agenthome.ConfigFolder{Dir: s.homeConfigDir(), Harness: Harness, InPrompt: []string{"CLAUDE.md"}}
+		folder := agenthome.ConfigFolder{Dir: s.homeConfigDir(), Harness: Harness, InPrompt: []string{"CLAUDE.md"}, NoMemory: s.spec.Confined}
+		definition := s.spec.Home
+		if s.spec.Confined {
+			definition = confinedHome(definition)
+		}
 		var err error
 		if task.Conversation != "" {
-			home, err = agenthome.PrepareConversation(s.cfg.DefaultDir, folder, s.spec.Home, task.ID, s.conversation(task.Conversation))
+			home, err = agenthome.PrepareConversation(s.cfg.DefaultDir, folder, definition, task.ID, s.conversation(task.Conversation))
 		} else {
-			home, err = agenthome.Prepare(s.cfg.DefaultDir, folder, s.spec.Home, task.ID)
+			home, err = agenthome.Prepare(s.cfg.DefaultDir, folder, definition, task.ID)
 		}
 		if err != nil {
 			return failed("the home cannot be made ready: " + err.Error())
@@ -231,7 +235,7 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 	}
 
 	args := []string{"-p", "--output-format", "stream-json", "--verbose"}
-	args = append(args, limitArgs(s.settingsPath(), filepath.Join(s.dir, "mcp.json"))...)
+	args = append(args, limitArgs(s.builtinTools(), s.settingsPath(), filepath.Join(s.dir, "mcp.json"))...)
 	args = append(args, homeArgs...)
 	if resume {
 		args = append(args, "--resume", claudeID)
@@ -250,8 +254,11 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 		instructions, dir = home.Prompt, home.Dir
 		// --restricted confines the file tools to the working directories, and the home's memory
 		// folder and MEMORY.md, which the prompt tells the harness to write, sit beside the task's
-		// worktree under the home's root, so the root is one of them.
-		args = append(args, "--add-dir", s.cfg.DefaultDir)
+		// worktree under the home's root, so the root is one of them. A confined session has no file
+		// tool to reach it with.
+		if !s.spec.Confined {
+			args = append(args, "--add-dir", s.cfg.DefaultDir)
+		}
 	}
 	if lean() {
 		instructions = strings.TrimSpace(instructions + "\n\n" + leanRules)
@@ -352,6 +359,9 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 	)
 	if lean() {
 		env = append(env, leanEnv...)
+	}
+	if s.spec.Confined {
+		env = append(env, confinedEnv...)
 	}
 	if s.spec.Model.UserLogin {
 		// The harness finds its login in the folder the place bound for it, apart from its configuration

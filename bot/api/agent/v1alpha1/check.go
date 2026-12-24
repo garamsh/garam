@@ -51,6 +51,10 @@ func CheckSession(id string, spec SessionSpec) error {
 		return fmt.Errorf("workingDir %q is not an absolute, clean path", spec.WorkingDir)
 	}
 
+	if spec.Confined && spec.Home == nil {
+		return errors.New("confined is named without home")
+	}
+
 	return checkHome(spec)
 }
 

@@ -29,6 +29,10 @@ type fixtureEngine struct {
 	device *fixtureDeviceRun
 }
 
+func (e *fixtureEngine) Confines(context.Context, string) error { return nil }
+
+func (e *fixtureEngine) Confined(string) (error, bool) { return nil, true } //nolint:revive // as daemon.LoginEngine has it
+
 func (e *fixtureEngine) Takes(context.Context, string) error { return nil }
 
 func (e *fixtureEngine) Owner(context.Context, string, string, daemon.OwnerQuestion) (daemon.LoginOwner, error) {

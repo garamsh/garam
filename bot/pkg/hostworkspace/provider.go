@@ -112,6 +112,8 @@ type Provider struct {
 	live map[v1alpha1.Name]*process
 	// admitLogin is AdmitLogins's, guarded by mu.
 	admitLogin func(harness, account, bot string) error
+	// admitConfined is AdmitConfined's, guarded by mu.
+	admitConfined func(file string) error
 	// closed is set once Close ended the workspaces: a start that was making folders ready then ends.
 	closed bool
 	// starts is held by the one call that makes, starts or deletes a workspace, by its name, and

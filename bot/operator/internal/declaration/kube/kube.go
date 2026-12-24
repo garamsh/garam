@@ -374,6 +374,8 @@ func (o *Objects) watched(namespace string) error {
 
 // replace sets live's spec to object's whole, by one JSON patch under live's resourceVersion, so a field
 // another manager added is removed as well as one it changed. A patch that changes nothing writes nothing.
+// One with a field the cluster's definition does not know is refused, as a create is: dropped in silence, it
+// could be the one that limits a Bot.
 func (o *Objects) replace(ctx context.Context, live, object *unstructured.Unstructured) error {
 	patch, err := json.Marshal([]map[string]any{
 		{"op": "replace", "path": "/metadata/resourceVersion", "value": live.GetResourceVersion()},
@@ -382,7 +384,7 @@ func (o *Objects) replace(ctx context.Context, live, object *unstructured.Unstru
 	if err != nil {
 		return fmt.Errorf("encode the patch of %s/%s: %w", live.GetNamespace(), live.GetName(), err)
 	}
-	err = o.client.Patch(ctx, live, client.RawPatch(types.JSONPatchType, patch), client.FieldOwner(FieldManager))
+	err = o.client.Patch(ctx, live, client.RawPatch(types.JSONPatchType, patch), client.FieldOwner(FieldManager), client.FieldValidation("Strict"))
 	if apierrors.IsConflict(err) || apierrors.IsNotFound(err) {
 		return declaration.ErrChanged
 	}

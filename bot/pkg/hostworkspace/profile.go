@@ -1,7 +1,9 @@
 package hostworkspace
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,6 +43,12 @@ type Profile struct {
 	// them, on port 443, whatever the spec's rules say, and tunnels them unopened, so a
 	// subscription's traffic is never read or changed (bot ADR 0099 decision 5).
 	Hosts []string
+	// Managed is the folder the engine reads its PC's administrator's settings from, before any other and
+	// whatever a run turned off.
+	Managed string
+	// WorkHosts are those of Hosts the engine needs to answer and to renew its login, which are all a
+	// confined workspace reaches (LabelConfined). Empty, a confined workspace reaches none of Hosts.
+	WorkHosts []string
 	// Account is how the engine shares one login folder among workspaces that each have an engine
 	// folder of their own (bot ADR 0109). Nil, the engine keeps its login among its conversations or
 	// where no sandbox shows it, and has no such folder.
@@ -101,6 +109,9 @@ var Profiles = map[string]Profile{
 		},
 		Cleared: []string{"remote-settings.json", "scheduled_tasks.json"},
 		Hosts:   []string{"api.anthropic.com", "claude.ai", "platform.claude.com"},
+		// It signs in at claude.ai, and works and renews its login at the other two.
+		WorkHosts: []string{"api.anthropic.com", "platform.claude.com"},
+		Managed:   "/etc/claude-code",
 		Account: &AccountLogin{
 			Folder: "login",
 			File:   ".credentials.json",
@@ -282,4 +293,17 @@ func removePlaceholders(paths []string) {
 			_ = os.Remove(path)
 		}
 	}
+}
+
+// EngineManaged reports whether the PC's administrator left settings of the engine. A folder that cannot be
+// read may hold some.
+func EngineManaged(harness string) bool { return managed(Profiles[harness].Managed) }
+
+func managed(dir string) bool {
+	if dir == "" {
+		return false
+	}
+	entries, err := os.ReadDir(dir)
+
+	return len(entries) > 0 || err != nil && !errors.Is(err, fs.ErrNotExist)
 }

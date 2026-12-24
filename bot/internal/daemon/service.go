@@ -263,6 +263,10 @@ type service struct {
 	hostReason string
 	workspaces map[string]v1alpha1.Workspace
 	botUIDs    map[string]string
+	// botConfined names the Bots of botUIDs that are confined, and withheld those that a declaration file
+	// declares with another confinement than theirs, which the place does not hold.
+	botConfined map[string]bool
+	withheld    map[string]bool
 	// egress is each Bot's resolved egress, so its condition and acquire answer from one resolution.
 	egress map[string]egressEntry
 	// egressRemade names the Bots whose workspace was remade to change its egress, so its condition
@@ -373,6 +377,8 @@ func NewService(opts Options) (Service, error) {
 		wakes:         map[string]int64{},
 		workspaces:    map[string]v1alpha1.Workspace{},
 		botUIDs:       map[string]string{},
+		botConfined:   map[string]bool{},
+		withheld:      map[string]bool{},
 		egress:        map[string]egressEntry{},
 		egressRemade:  map[string]bool{},
 		providers:     map[string]v1alpha1.Provider{},
@@ -414,14 +420,20 @@ func (s *service) start() error {
 	if s.placeID = kept.PlaceID; s.placeID == "" {
 		s.placeID = newUUID()
 	}
+	if kept.BotUIDs != nil {
+		s.botUIDs = kept.BotUIDs
+	}
+	for _, name := range kept.ConfinedBots {
+		s.botConfined[name] = true
+	}
 	dropped := s.scanBindingsLocked()
 	dropped = s.restoreBindingsLocked(kept.Bindings) || dropped
 	dropped = s.scanDeclarationsLocked() || dropped
 	dropped = s.restoreObjectsLocked(kept.Objects) || dropped
 	dropped = s.restoreStoppedLocked(kept.Stopped) || dropped
-	for name, uid := range kept.BotUIDs {
-		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok {
-			s.botUIDs[name] = uid
+	for name := range s.botUIDs {
+		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; !ok && !s.withheld[name] {
+			s.forgetUIDLocked(name)
 		}
 	}
 	dropped = s.restoreToolsLocked(kept.Tools) || dropped

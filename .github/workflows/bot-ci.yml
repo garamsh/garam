@@ -15,6 +15,9 @@ name: bot-ci
 on:
   pull_request:
     branches: [main, dev, "goal/**"]
+    # A draft is not checked: `changes` is skipped, so `bot-ok` fails
+    # until the pull request is ready for review (ci.yml states why).
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 permissions: read-all
 
@@ -41,6 +44,7 @@ jobs:
   # the operator's own checks read: its tree, bot/api it requires, and
   # the workflow that defines them.
   changes:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     defaults:
       run:

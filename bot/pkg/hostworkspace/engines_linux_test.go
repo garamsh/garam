@@ -14,6 +14,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
+	"maps"
 	"math/big"
 	"net"
 	"net/http"
@@ -376,6 +377,66 @@ func TestEngines_FourWorkspacesRenewOneLoginTogether(t *testing.T) {
 			assert.NoError(t, e.answers(t, p, "later"))
 		})
 	}
+}
+
+// TestEngines_AConfinedClaudeRenewsItsLoginWithinItsHosts holds the hosts of a confined workspace to be
+// all that Claude Code needs to work and to renew an ended login, and not the one it signs in at.
+func TestEngines_AConfinedClaudeRenewsItsLoginWithinItsHosts(t *testing.T) {
+	e := realEngineOf(t, ClaudeHarness)
+	own := aProvider(t)
+	p := e.aPlaceOf(t, ClaudeHarness, own)
+	p.cfg.PublicNetwork = true
+	raw, err := json.Marshal(e.expired)
+	require.NoError(t, err)
+	writeFiles(t, filepath.Join(p.cfg.Logins, ClaudeHarness, DefaultAccount), map[string]string{e.file: string(raw)})
+	reaches := func(name v1alpha1.Name, host string) bool {
+		t.Helper()
+		res, err := p.Exec(t.Context(), name, v1alpha1.ExecRequest{Timeout: 20 * time.Second,
+			Command: []string{"sh", "-c", "curl -s -o /dev/null -w '%{http_connect}' https://" + host + "/"}})
+		require.NoError(t, err)
+		return string(res.Stdout) == "200"
+	}
+
+	// The rule is of an address no name resolves to here, so only the engine's own hosts are open.
+	spec := engineSpec(ClaudeHarness, DefaultAccount)
+	spec.Egress = []v1alpha1.EgressRule{{Prefix: netip.MustParsePrefix("192.0.2.7/32"), Protocol: v1alpha1.ProtocolTCP}}
+	running(t, p, "open", spec)
+	spec.Labels = maps.Clone(spec.Labels)
+	spec.Labels[LabelConfined] = "true"
+	p.AdmitConfined(func(string) error { return nil })
+	running(t, p, "confined", spec)
+
+	assert.NoError(t, e.answers(t, p, "confined"))
+	assert.Equal(t, 1, own.renewed)
+	assert.True(t, reaches("confined", "platform.claude.com"))
+	assert.False(t, reaches("confined", "claude.ai"))
+	assert.False(t, reaches("confined", "example.com"))
+	assert.True(t, reaches("open", "claude.ai"), "control: a Bot that is not confined reaches where it signs in")
+}
+
+// TestLogins_NoRunFindsTheOrganizationsSettingsOneBeforeLeft holds that the settings of an organization that
+// Claude Code kept on one account's login are gone at the workspace's next start.
+func TestLogins_NoRunFindsTheOrganizationsSettingsOneBeforeLeft(t *testing.T) {
+	requireSandbox(t)
+	const kept = "~/.claude/remote-settings.json"
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	running(t, p, "one", engineSpec(ClaudeHarness, DefaultAccount))
+	shell := func(command string) string {
+		t.Helper()
+		res, err := p.Exec(t.Context(), "one", v1alpha1.ExecRequest{Command: []string{"sh", "-c", command}, Timeout: 20 * time.Second})
+		require.NoError(t, err)
+		return strings.TrimSpace(string(res.Stdout))
+	}
+	look := "[ -e " + kept + " ] && echo there || echo gone"
+	require.Equal(t, "there", shell("echo '{}' > "+kept+"; "+look))
+
+	_, err := p.Stop(t.Context(), "one", 0)
+	require.NoError(t, err)
+	_, err = p.Start(t.Context(), "one")
+	require.NoError(t, err)
+	waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+
+	assert.Equal(t, "gone", shell(look))
 }
 
 // signInLink is the address an engine prints for the person, which carries the state its code ends in.

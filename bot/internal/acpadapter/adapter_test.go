@@ -929,3 +929,13 @@ func TestAdapter_WritesOpencodesDeclaredConfigIntoItsFolderAndRefusesWhatIsNotIt
 		assert.Contains(t, string(body), "home.config", path)
 	}
 }
+
+func TestAdapter_RefusesToConfineAHarnessNotKnownToWorkWithItsToolServersAlone(t *testing.T) {
+	r := newRigIn(t, fakeProfile(), t.TempDir())
+	r.homeWith()
+	r.spec.Confined = true
+	status, body := r.do(http.MethodPut, "sessions/s", r.spec)
+
+	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Contains(t, string(body), "confined")
+}

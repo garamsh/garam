@@ -48,6 +48,7 @@ func (s *service) entry(o *object) v1alpha1.Entry {
 		entry.Stopped, entry.Stopping, entry.Activity = s.stops[o.name] == stopDone, s.stops[o.name] == stopPending, &activity
 		if bot, ok := o.value.(*declaration.Bot); ok {
 			entry.AuthKind = s.authKindLocked(bot)
+			entry.ConfinedReason = s.confinableLocked(bot)
 		}
 	}
 	return entry
@@ -189,6 +190,13 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition) (v
 	}
 	if err := pre.check(revision, present); err != nil {
 		return v1alpha1.Entry{}, false, err
+	}
+	if present {
+		if err := manifest.CheckChange(old.value, o.value); err != nil {
+			return v1alpha1.Entry{}, false, fmt.Errorf("%w: %w", ErrInvalidObject, err)
+		}
+	} else if s.otherwiseConfinedLocked(o) {
+		return v1alpha1.Entry{}, false, fmt.Errorf("%w: %w", ErrInvalidObject, errConfinedOtherwise)
 	}
 	o.origin = v1alpha1.OriginAPI
 	s.put(o, old)

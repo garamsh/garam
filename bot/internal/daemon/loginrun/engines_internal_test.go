@@ -61,10 +61,25 @@ func TestClaudeAnswer_KeepsAnOwnerThatWasNamedBeforeTheRunWasCutShort(t *testing
 	}
 	of, err := ask(`{"loggedIn":true,"authMethod":"claude.ai","email":"sam@example.com","orgId":"org"}`)
 	require.NoError(t, err)
-	assert.Equal(t, daemon.LoginOwner{ID: "sam@example.com\x00org", Email: "sam@example.com"}, of)
+	assert.Equal(t, daemon.LoginOwner{ID: "sam@example.com\x00org", Email: "sam@example.com", Plan: daemon.LoginShared}, of)
 	for _, answer := range []string{"", `{"loggedIn":true,"authMethod":"claude.ai"`, `{"loggedIn":true,"authMethod":"claude.ai"}`, `{"loggedIn":false}`} {
 		_, err := ask(answer)
 		assert.ErrorIs(t, err, cut, answer)
+	}
+}
+
+func TestClaudeAnswer_TakesAPlanForPersonalWhereItIsKnownToBe_OBJ11(t *testing.T) {
+	for plan, want := range map[string]daemon.LoginPlan{
+		`"max"`: daemon.LoginPersonal, `"pro"`: daemon.LoginPersonal,
+		`"team"`: daemon.LoginShared, `"enterprise"`: daemon.LoginShared, `"Max"`: daemon.LoginShared,
+		`"a later one"`: daemon.LoginShared, `""`: daemon.LoginShared, "null": daemon.LoginShared,
+	} {
+		of, err := claudeAnswer(func(stdout, _ io.Writer) error {
+			_, err := io.WriteString(stdout, `{"loggedIn":true,"authMethod":"claude.ai","email":"sam@example.com","orgId":"org","subscriptionType":`+plan+`}`)
+			return err
+		})
+		require.NoError(t, err)
+		assert.Equal(t, want, of.Plan, plan)
 	}
 }
 

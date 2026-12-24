@@ -199,7 +199,7 @@ func (s *service) heldBackLocked(bot *declaration.Bot, order []accounts.Account)
 			return order[0].ID
 		}
 	}
-	reach, err := s.opts.Accounts.Reach(bot.Spec.Agent.Harness, bot.Spec.Agent.Accounts)
+	reach, err := s.opts.Accounts.Reach(bot.Spec.Agent.Harness, s.wantedLocked(bot))
 	if err != nil {
 		s.log.Warn("the accounts of an engine could not be read", "harness", bot.Spec.Agent.Harness, "error", err)
 		return ""
@@ -223,7 +223,7 @@ func (s *service) goesOnLocked(bot *declaration.Bot) bool {
 	if _, refused := s.guard.Refused(harness)[using]; refused {
 		return false
 	}
-	order, err := s.opts.Accounts.Ordered(harness, bot.Spec.Agent.Accounts, taskModel(bot))
+	order, err := s.opts.Accounts.Ordered(harness, s.wantedLocked(bot), taskModel(bot))
 
 	return err == nil && slices.ContainsFunc(order, func(a accounts.Account) bool { return a.ID == using && a.State == accounts.StateReady })
 }
@@ -263,7 +263,8 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 	bot, ok := s.botLocked(name)
 	if !ok || guard == nil || account == "" {
 		s.mu.Unlock()
-		return ""
+		why, _ := s.confinedWaits(ctx, name, "")
+		return why
 	}
 	harness := bot.Spec.Agent.Harness
 	signIns := guard.signInsTo(harness, account)
@@ -279,7 +280,7 @@ func (s *service) LoginWaits(ctx context.Context, name string) string {
 		return "the bot's account changed meanwhile"
 	}
 	if ran, ok := s.ranOn[name]; ok {
-		if err := s.opts.Accounts.Back(harness, account, bot.Spec.Agent.Accounts); err != nil {
+		if err := s.opts.Accounts.Back(harness, account, s.wantedLocked(bot)); err != nil {
 			s.log.Warn("that a Bot runs on an account again was not kept", "bot", name, "account", account, "error", err)
 		}
 		s.ranOn[name] = taskAccount{task: ran.task, account: account, model: taskModel(bot), signIns: signIns, letRun: true}
@@ -295,7 +296,7 @@ func (s *service) runsOnLocked(decl *declaration.Bot, account string) {
 	if !bot.ValidTaskID(id) {
 		return
 	}
-	home, err := s.opts.Accounts.Home(decl.Spec.Agent.Harness, decl.Spec.Agent.Accounts)
+	home, err := s.opts.Accounts.Home(decl.Spec.Agent.Harness, s.wantedLocked(decl))
 	if err == nil {
 		var records *bot.MessageRecords
 		if records, err = s.recordsLocked(decl.Name); err == nil {
@@ -309,7 +310,7 @@ func (s *service) runsOnLocked(decl *declaration.Bot, account string) {
 
 // loginWaits answers why the Bot does not run on the account: its provider refused the login, or the
 // guard does not let it run. login is set where it waits for the login itself, for a sign-in or for the
-// engine to say that it is good, and not for another reason.
+// engine to say that it is good or that it keeps the Bot confined, and not for another reason.
 func (s *service) loginWaits(ctx context.Context, name, account string) (why string, login bool) {
 	s.mu.Lock()
 	guard := s.guard
@@ -331,7 +332,11 @@ func (s *service) loginWaits(ctx context.Context, name, account string) (why str
 		return why, login
 	}
 
-	return s.otherWaits(name, account), false
+	if why := s.otherWaits(name, account); why != "" {
+		return why, false
+	}
+
+	return s.confinedWaits(ctx, name, account)
 }
 
 // otherWaits answers why the Bot does not run on the account though the login is good: it is to run on

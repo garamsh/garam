@@ -87,7 +87,7 @@ export function CoworkHome({
 }) {
   const empty = rows?.length === 0 && !schedule.length && !todos.length;
   return (
-    <div className="flex min-h-full flex-col gap-6 px-10 py-7.5 max-md:gap-4 max-md:px-4 max-md:pt-0 max-md:pb-4">
+    <div className="flex min-h-full flex-1 flex-col gap-6 px-10 py-7.5 max-md:gap-4 max-md:px-4 max-md:pt-0 max-md:pb-4">
       <ScreenHead title={title} lead={lead}>
         {newPage && !empty && (
           <ScreenAction disabled={making} onClick={newPage}>
@@ -148,7 +148,7 @@ export function CoworkHome({
                           {row.title || words.untitled}
                         </span>
                         {row.parent && (
-                          <span className="max-w-2/5 truncate text-[0.8125rem] text-muted-foreground">
+                          <span className="max-w-2/5 shrink-0 truncate text-[0.8125rem] text-muted-foreground">
                             {row.parent}
                           </span>
                         )}

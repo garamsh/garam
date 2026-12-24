@@ -278,7 +278,7 @@ export function BotsTable({
                       ? "descending"
                       : "ascending"
                 }
-                className={`px-2 font-medium sm:px-3 ${WIDTHS[column]} ${column === "bots.name" ? "" : "max-md:hidden"}`}
+                className={`px-2 font-medium sm:px-3 ${WIDTHS[column]} ${column === "bots.name" ? "" : "max-md:hidden"} ${column === "bots.ai" && chosen ? "max-xl:hidden" : ""}`}
               >
                 <button
                   type="button"
@@ -288,7 +288,9 @@ export function BotsTable({
                       down: sort?.column === column && !sort.down,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-sm whitespace-nowrap hover:text-foreground"
+                  // The name column gives way to the others, down to a
+                  // width that still tells one bot from another.
+                  className={`inline-flex items-center gap-1.5 rounded-sm whitespace-nowrap hover:text-foreground ${column === "bots.name" ? "md:min-w-28" : ""}`}
                 >
                   {t(column)}
                   {sort?.column !== column ? (
@@ -302,7 +304,7 @@ export function BotsTable({
               </th>
             ))}
             {/* The end of each row, where a row's own menu stands. */}
-            <th aria-hidden className="w-12 max-md:hidden" />
+            <th aria-hidden className="w-12 max-xl:hidden" />
           </tr>
         </thead>
         {shown.map((group) => (
@@ -355,7 +357,11 @@ export function BotsTable({
                   </span>
                 </td>
                 {withAI && (
-                  <td className="px-2 text-muted-foreground max-md:hidden sm:px-3">
+                  // Beside an open profile there is room for it only on a
+                  // wide window, and the profile says it.
+                  <td
+                    className={`px-2 text-muted-foreground max-md:hidden sm:px-3 ${chosen ? "max-xl:hidden" : ""}`}
+                  >
                     <div title={row.ai} className="max-w-52 truncate">
                       {row.ai}
                     </div>
@@ -364,7 +370,7 @@ export function BotsTable({
                 <td className="px-2 sm:px-3 max-md:mt-2 max-md:ml-3 max-md:min-w-0 max-md:px-0">
                   <div className="flex max-w-56">{row.place}</div>
                 </td>
-                <td aria-hidden className="max-md:hidden" />
+                <td aria-hidden className="max-xl:hidden" />
               </tr>
             ))}
           </tbody>

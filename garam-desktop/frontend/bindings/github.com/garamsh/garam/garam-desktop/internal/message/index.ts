@@ -23,6 +23,7 @@ export type {
     Mail,
     Message,
     Offer,
+    Quoted,
     Request,
     Upload
 } from "./models.js";

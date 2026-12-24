@@ -181,10 +181,18 @@ func clusterMessage(m account.ChatMessage, bot string) message.Message {
 	if m.Sender == bot {
 		sender, recipient = bot, participant.OwnerID
 	}
-	return message.Message{
+	out := message.Message{
 		ID: m.ID, Kind: message.KindChat, Sender: sender, Recipient: recipient, Body: m.Body,
 		RepliedTo: m.RepliedTo, SentAt: m.SentAt, State: message.StateSent,
 	}
+	if q := m.Quoted; q != nil {
+		writer := participant.OwnerID
+		if q.Sender == bot {
+			writer = bot
+		}
+		out.Quoted = &message.Quoted{Sender: writer, Body: q.Body, Again: q.Again}
+	}
+	return out
 }
 
 // NewMessageService returns the service over messages.
@@ -219,14 +227,15 @@ func (s *MessageService) opened(ctx context.Context, bot string, target botacces
 }
 
 // SendMessage keeps the owner's chat to the bot, which the courier
-// gives it as a task. A bot placed on a cluster of an organization,
+// gives it as a task. repliedTo is the message of the chat it quotes,
+// empty for none. A bot placed on a cluster of an organization,
 // named by its GRN, is chatted with on the platform, where the
 // organization decides whether the owner may (ADR-0303).
-func (s *MessageService) SendMessage(ctx context.Context, bot, body string) (message.Message, error) {
+func (s *MessageService) SendMessage(ctx context.Context, bot, body, repliedTo string) (message.Message, error) {
 	if org, ok := clusterBot(bot); ok {
-		return s.sendCluster(ctx, org, bot, body, "")
+		return s.sendCluster(ctx, org, bot, body, repliedTo)
 	}
-	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body})
+	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body, RepliedTo: repliedTo})
 }
 
 // CheckTasks has the bot look at its tasks now, by instruction, the
@@ -270,16 +279,16 @@ func (s *MessageService) SendAgain(ctx context.Context, bot, id string) (message
 // SendMessageWithFiles keeps the owner's chat to the bot with the
 // files attached to it. The core keeps their bytes.
 func (s *MessageService) SendMessageWithFiles(
-	ctx context.Context, bot, body string, files []message.Upload,
+	ctx context.Context, bot, body, repliedTo string, files []message.Upload,
 ) (message.Message, error) {
 	if org, ok := clusterBot(bot); ok {
 		if len(files) > 0 {
 			return message.Message{}, ErrClusterBotFiles
 		}
-		return s.sendCluster(ctx, org, bot, body, "")
+		return s.sendCluster(ctx, org, bot, body, repliedTo)
 	}
 	return s.send(ctx, message.Draft{
-		Kind: message.KindChat, Recipient: bot, Body: body, Files: files,
+		Kind: message.KindChat, Recipient: bot, Body: body, RepliedTo: repliedTo, Files: files,
 	})
 }
 

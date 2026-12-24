@@ -138,6 +138,13 @@ export interface Entry {
      */
     "repliedTo": string;
     "sentAt": string;
+
+    /**
+     * Quoted is the message RepliedTo names, as a chat on a platform
+     * gives it with the reply, so that one page of the chat needs no
+     * other. A message the hub keeps has none: its chat is read whole.
+     */
+    "quoted"?: Quoted | null;
     "state": State;
 
     /**
@@ -302,6 +309,13 @@ export interface Mail {
      */
     "repliedTo": string;
     "sentAt": string;
+
+    /**
+     * Quoted is the message RepliedTo names, as a chat on a platform
+     * gives it with the reply, so that one page of the chat needs no
+     * other. A message the hub keeps has none: its chat is read whole.
+     */
+    "quoted"?: Quoted | null;
     "state": State;
 
     /**
@@ -346,6 +360,13 @@ export interface Message {
      */
     "repliedTo": string;
     "sentAt": string;
+
+    /**
+     * Quoted is the message RepliedTo names, as a chat on a platform
+     * gives it with the reply, so that one page of the chat needs no
+     * other. A message the hub keeps has none: its chat is read whole.
+     */
+    "quoted"?: Quoted | null;
     "state": State;
 
     /**
@@ -380,6 +401,21 @@ export interface Offer {
     "bot": string;
     "name": string;
     "soul": string;
+}
+
+/**
+ * Quoted is the message a reply answers, as ChatQuote of the browser
+ * API has it.
+ */
+export interface Quoted {
+    "sender": string;
+    "body": string;
+
+    /**
+     * Again says the reply says this message's words again, and quotes
+     * nothing.
+     */
+    "again": boolean;
 }
 
 /**

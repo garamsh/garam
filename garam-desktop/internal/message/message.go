@@ -57,6 +57,16 @@ const (
 	StateRefused State = "refused"
 )
 
+// Quoted is the message a reply answers, as ChatQuote of the browser
+// API has it.
+type Quoted struct {
+	Sender string `json:"sender"`
+	Body   string `json:"body"`
+	// Again says the reply says this message's words again, and quotes
+	// nothing.
+	Again bool `json:"again"`
+}
+
 // Message is one thing a participant said to another.
 type Message struct {
 	// ID is also the identifier of the message's task, where it has one.
@@ -71,7 +81,11 @@ type Message struct {
 	// RepliedTo is the message this one answers, empty for none.
 	RepliedTo string    `json:"repliedTo"`
 	SentAt    time.Time `json:"sentAt"`
-	State     State     `json:"state"`
+	// Quoted is the message RepliedTo names, as a chat on a platform
+	// gives it with the reply, so that one page of the chat needs no
+	// other. A message the hub keeps has none: its chat is read whole.
+	Quoted *Quoted `json:"quoted,omitempty"`
+	State  State   `json:"state"`
 	// Chain names the wake chain by the message that started it, and
 	// Depth is that of what sent this one: a wake it causes is one
 	// deeper.

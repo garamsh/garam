@@ -83,7 +83,7 @@ func TestMessageService_CheckTasksAsksForTheOrganizationsWorkAndAChatDoesNot(t *
 
 	_, err := s.CheckTasks(t.Context(), "seat", "look at your tasks")
 	require.NoError(t, err)
-	_, err = s.SendMessage(t.Context(), "seat", "summarize the release")
+	_, err = s.SendMessage(t.Context(), "seat", "summarize the release", "")
 	require.NoError(t, err)
 
 	require.Len(t, hub.sent, 2)

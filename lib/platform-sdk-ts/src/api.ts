@@ -9858,9 +9858,20 @@ export interface components {
             recipient: string;
             toGroup: boolean;
             body: string;
+            /** @description The identifier of the message of this chat this one replies to. */
             repliedTo?: string;
+            quoted?: components["schemas"]["ChatQuote"];
             /** Format: date-time */
             sentAt: string;
+        };
+        /** @description The message `repliedTo` names, given with the reply so that a reader of one page needs no other. Present where `repliedTo` is and that message is still kept. */
+        ChatQuote: {
+            /** @description The GRN of the member or bot who wrote it. */
+            sender: string;
+            /** @description Its first 200 characters. */
+            body: string;
+            /** @description Whether the reply has the same sender and the same whole body as this message: it says it again, and quotes nothing (garam ADR-0418). */
+            again: boolean;
         };
         ChatMessageList: {
             messages: components["schemas"]["ChatMessage"][];

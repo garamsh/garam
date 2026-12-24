@@ -21662,9 +21662,32 @@ components:
           type: string
         repliedTo:
           type: string
+          description: The identifier of the message of this chat this one replies to.
+        quoted:
+          $ref: '#/components/schemas/ChatQuote'
         sentAt:
           type: string
           format: date-time
+    ChatQuote:
+      type: object
+      description: >-
+        The message `repliedTo` names, given with the reply so that a
+        reader of one page needs no other. Present where `repliedTo` is
+        and that message is still kept.
+      required: [sender, body, again]
+      properties:
+        sender:
+          type: string
+          description: The GRN of the member or bot who wrote it.
+        body:
+          type: string
+          description: Its first 200 characters.
+        again:
+          type: boolean
+          description: >-
+            Whether the reply has the same sender and the same whole body
+            as this message: it says it again, and quotes nothing (garam
+            ADR-0418).
     ChatMessageList:
       type: object
       required: [messages, canPost]

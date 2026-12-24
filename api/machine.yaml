@@ -3129,6 +3129,8 @@ components:
         body:
           type: string
           description: What the person wrote.
+        quoted:
+          $ref: '#/components/schemas/BotChatQuote'
         sentAt:
           type: string
           format: date-time
@@ -3154,6 +3156,22 @@ components:
           description: >-
             Whether the bot answered an earlier turn of the conversation, so
             a process that holds nothing of it tells the person. Absent, false.
+    BotChatQuote:
+      type: object
+      description: >-
+        The earlier message of the chat the person's message quotes, so
+        that the bot knows what they mean. It is something to read, not
+        part of the instruction. Absent where the message replies to
+        none, and where it only says that one's words again (garam
+        ADR-0418).
+      required: [sender, body]
+      properties:
+        sender:
+          type: string
+          description: The GRN of the person or the bot who wrote it.
+        body:
+          type: string
+          description: What it said.
     BotChatReplySubmission:
       type: object
       required: [body]

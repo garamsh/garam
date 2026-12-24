@@ -1,3 +1,4 @@
+import { quoteOf } from "@garam/design/chat/quote";
 import { type ChatLine, ChatTranscript } from "@garam/design/chat/transcript";
 import { Button } from "@garam/design/ui/button";
 import { RotateCwIcon } from "lucide-react";
@@ -54,6 +55,8 @@ export function Transcript({
   limitEnds,
   told,
   explained,
+  all = entries,
+  reply,
 }: {
   entries: Entry[];
   left: string;
@@ -80,10 +83,24 @@ export function Transcript({
   told?: boolean;
   // The messages that reason was said of, once it is gone.
   explained?: ReadonlySet<string>;
+  // The messages a reply's quote is looked for in, where entries is a part
+  // of them.
+  all?: Entry[];
+  // Starts a reply that quotes a message; absent where none is written.
+  reply?: (id: string) => void;
 }) {
   const t = useT();
   const format = useFormat();
   const today = new Date().toDateString();
+  const byId = new Map(all.map((entry) => [entry.id, entry]));
+  // What the reader's own message quotes. An answer replies to the message
+  // it answers, which is not a quote.
+  const quoted = (entry: Entry): ChatLine["quote"] => {
+    if (entry.sender === left) return undefined;
+    const said = quoteOf(entry, (id) => byId.get(id));
+    if (said === "gone") return { text: t("transcript.quoteGone") };
+    return said && { author: names(said.sender), text: said.body };
+  };
   const lines = entries.map((entry): ChatLine => {
     const theirs = entry.sender === left;
     const task = tasks?.(entry);
@@ -113,6 +130,7 @@ export function Transcript({
           ? t("transcript.today")
           : format.date(entry.sentAt, { month: "short", day: "numeric" }),
       body: <Markdown text={entry.body} />,
+      quote: quoted(entry),
       current: entry.id === marked,
       above: above?.(entry),
       menu: task?.menu,
@@ -199,6 +217,7 @@ export function Transcript({
         label: t("transcript.copy"),
         write: (text) => navigator.clipboard.writeText(text),
       }}
+      reply={reply && { label: t("transcript.reply"), start: reply }}
       currentRef={markedRef}
       direct
     />

@@ -143,8 +143,9 @@ export const hubCore = {
   },
   // bot is a bot of this PC, or the grn of a bot placed on a cluster of
   // an organization, which the platform keeps the chat with.
-  send: async (bot: string, body: string) => {
-    await MessageService.SendMessage(bot, body);
+  // repliedTo is the message of the chat it quotes, empty for none.
+  send: async (bot: string, body: string, repliedTo = "") => {
+    await MessageService.SendMessage(bot, body, repliedTo);
   },
   // Sends the owner's message id to bot once more, as a reply to it
   // that keeps what the message was sent as.
@@ -180,8 +181,13 @@ export const hubCore = {
     ),
   // Sends the chat with files attached; the core keeps each file's bytes
   // and lists its name, type and size on the entry.
-  sendWithFiles: async (bot: string, body: string, files: Upload[]) => {
-    await MessageService.SendMessageWithFiles(bot, body, files);
+  sendWithFiles: async (
+    bot: string,
+    body: string,
+    files: Upload[],
+    repliedTo = "",
+  ) => {
+    await MessageService.SendMessageWithFiles(bot, body, repliedTo, files);
   },
   // The file at index of a message, in the order it was attached.
   messageFile: async (message: string, index: number) =>

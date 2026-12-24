@@ -2457,3 +2457,30 @@ test.each([
   expect(screen.getByLabelText("Paste the code")).toBeDefined();
   expect(scrolled.length > before).toBe(follows);
 });
+
+test("quotes the message chosen to reply to, and sends it with the next one", async () => {
+  const send = vi.fn(async () => {});
+  openPlaced({
+    send,
+    conversation: async () => [asked("1", "report"), replied("2", "1")],
+  });
+  await screen.findByText("done");
+
+  // The answer is not drawn as a quote of what it answers.
+  expect(screen.queryByRole("button", { name: "Do not reply" })).toBeNull();
+  fireEvent.click(screen.getAllByRole("button", { name: "Reply" })[1]);
+  fireEvent.click(screen.getByRole("button", { name: "Do not reply" }));
+  expect(screen.queryByRole("button", { name: "Do not reply" })).toBeNull();
+  fireEvent.click(screen.getAllByRole("button", { name: "Reply" })[1]);
+  fireEvent.change(screen.getByLabelText(`Message to ${placed.name}`), {
+    target: { value: "why?" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  await waitFor(() =>
+    expect(send).toHaveBeenCalledWith(placed.grn, "why?", "2"),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Do not reply" })).toBeNull(),
+  );
+});

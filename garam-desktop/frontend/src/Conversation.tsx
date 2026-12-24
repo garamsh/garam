@@ -1,4 +1,5 @@
 import { MessageBox } from "@garam/design/chat/message-box";
+import { ChatQuote } from "@garam/design/chat/quote";
 import {
   CHAT_FACE,
   chatColumn,
@@ -159,6 +160,9 @@ export function Conversation({
   const resent = useResent(core, other.id);
   // The files chosen to go with the next message.
   const [files, setFiles] = useState<File[]>([]);
+  // The message the next one quotes, in the chat it was chosen in.
+  const [chosen, setChosen] = useState<{ chat: string; id: string }>();
+  const box = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const marked = useRef<HTMLLIElement>(null);
@@ -236,17 +240,24 @@ export function Conversation({
     if (sending || !sendable) return;
     setSendFailure(undefined);
     const going = files;
+    const replied = chosen;
+    const repliedTo = quoting?.id;
     act(
       () =>
         (going.length
           ? Promise.all(going.map(upload)).then((all) =>
-              core.sendWithFiles(other.id, draft, all),
+              repliedTo
+                ? core.sendWithFiles(other.id, draft, all, repliedTo)
+                : core.sendWithFiles(other.id, draft, all),
             )
-          : core.send(other.id, draft)
+          : repliedTo
+            ? core.send(other.id, draft, repliedTo)
+            : core.send(other.id, draft)
         ).then(() => {
           // What was typed meanwhile stays.
           setDraft((now) => (now === draft ? "" : now));
           setFiles((now) => (now === going ? [] : now));
+          setChosen((now) => (now === replied ? undefined : now));
           refresh();
           sent();
           onWrote?.();
@@ -274,6 +285,16 @@ export function Conversation({
 
   // Another bot's answer is said under its id, which is its name.
   const nameOf = (id: string) => (id === other.id ? other.name : id);
+  const writer = (id: string) =>
+    id === other.id ? other.name : t("conversation.you");
+  const quoting =
+    chosen?.chat === other.id
+      ? entries?.find((entry) => entry.id === chosen.id)
+      : undefined;
+  const reply = (id: string) => {
+    setChosen({ chat: other.id, id });
+    box.current?.querySelector("textarea")?.focus();
+  };
   const work = activity(entries ?? [], events ?? [], other.id, working);
   const transcript = (
     shownEntries: Entry[],
@@ -281,8 +302,10 @@ export function Conversation({
   ) => (
     <Transcript
       entries={shownEntries}
+      all={entries}
+      reply={gone ? undefined : reply}
       left={other.id}
-      names={(id) => (id === other.id ? other.name : t("conversation.you"))}
+      names={writer}
       marked={shown?.message}
       markedRef={marked}
       tasks={of}
@@ -399,6 +422,7 @@ export function Conversation({
               </p>
             )}
             <form
+              ref={box}
               onSubmit={(event) => {
                 event.preventDefault();
                 send();
@@ -417,35 +441,50 @@ export function Conversation({
                 }}
                 note={ai}
                 above={
-                  files.length > 0 && (
-                    <ul
-                      aria-label={t("conversation.files")}
-                      className="flex flex-wrap gap-1.5 px-1"
-                    >
-                      {files.map((file, index) => (
-                        <li
-                          key={`${file.name}/${index}`}
-                          className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs"
-                        >
-                          <span className="max-w-40 truncate">{file.name}</span>
-                          <button
-                            type="button"
-                            aria-label={t("conversation.detach", {
-                              name: file.name,
-                            })}
-                            onClick={() =>
-                              setFiles((now) =>
-                                now.filter((_, at) => at !== index),
-                              )
-                            }
-                            className="flex size-5 items-center justify-center rounded-sm hover:bg-background"
+                  <>
+                    {quoting && (
+                      <ChatQuote
+                        author={writer(quoting.sender)}
+                        text={quoting.body}
+                        className="mt-0.5 mb-2.5"
+                        remove={{
+                          label: t("conversation.unreply"),
+                          press: () => setChosen(undefined),
+                        }}
+                      />
+                    )}
+                    {files.length > 0 && (
+                      <ul
+                        aria-label={t("conversation.files")}
+                        className="flex flex-wrap gap-1.5 px-1"
+                      >
+                        {files.map((file, index) => (
+                          <li
+                            key={`${file.name}/${index}`}
+                            className="flex items-center gap-1 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs"
                           >
-                            <XIcon aria-hidden className="size-3" />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )
+                            <span className="max-w-40 truncate">
+                              {file.name}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={t("conversation.detach", {
+                                name: file.name,
+                              })}
+                              onClick={() =>
+                                setFiles((now) =>
+                                  now.filter((_, at) => at !== index),
+                                )
+                              }
+                              className="flex size-5 items-center justify-center rounded-sm hover:bg-background"
+                            >
+                              <XIcon aria-hidden className="size-3" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
                 }
                 start={
                   attaches && (

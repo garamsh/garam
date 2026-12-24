@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { quoteOf } from "../quote";
 import { type ChatLine, ChatTranscript } from "../transcript";
 
 afterEach(cleanup);
@@ -117,5 +118,46 @@ describe("the line under a message", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
+  });
+});
+
+describe("a reply's quote", () => {
+  test("is drawn in the message, and a message's reply button names it", () => {
+    const start = vi.fn();
+    render(
+      <ChatTranscript
+        lines={[
+          line({
+            mine: true,
+            text: "why?",
+            quote: { author: "Scout", text: "sales rose" },
+          }),
+        ]}
+        reply={{ label: "Reply", start }}
+      />,
+    );
+    expect(screen.getByText("sales rose")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(start).toHaveBeenCalledWith("m1");
+  });
+
+  test("is the message replied to, or gone, and none for a message said again", () => {
+    const first = { sender: "me", body: "report" };
+    const find = (id: string) => (id === "1" ? first : undefined);
+    const mine = (body: string, repliedTo?: string) => ({
+      sender: "me",
+      body,
+      repliedTo,
+    });
+
+    expect(quoteOf(mine("why?"), find)).toBeUndefined();
+    expect(quoteOf(mine("why?", "1"), find)).toBe(first);
+    expect(quoteOf(mine("report", "1"), find)).toBeUndefined();
+    expect(quoteOf(mine("why?", "0"), find)).toBe("gone");
+    const older = { sender: "bot", body: "sales", again: false };
+    expect(quoteOf({ ...mine("why?", "0"), quoted: older }, find)).toBe(older);
+    expect(
+      quoteOf({ ...mine("x", "0"), quoted: { ...older, again: true } }, find),
+    ).toBeUndefined();
   });
 });

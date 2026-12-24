@@ -3035,3 +3035,7 @@ ADRs:
   and deleting it removes its words, files and the engine's records
   while the bot, its memory and Cowork stay; adds to 0264 and 0274;
   accepted
+- [0418](./adr/0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md)
+  — a person's reply quotes the message it names unless it says the
+  same words again; the browser API and a cluster bot's turn carry the
+  quote; adds to 0274 and 0413; accepted

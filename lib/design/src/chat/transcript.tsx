@@ -1,9 +1,10 @@
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, ReplyIcon } from "lucide-react";
 import { Fragment, type ReactNode, type Ref, useState } from "react";
 
 import { useLongPress } from "../hooks/use-long-press";
 import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
+import { ChatQuote } from "./quote";
 
 /**
  * One message as the transcript draws it. The app formats its times and
@@ -29,6 +30,8 @@ export interface ChatLine {
   // Whether that day is today, for the reader.
   today?: boolean;
   body: ReactNode;
+  // The earlier message this one quotes, drawn at its head.
+  quote?: { author?: string; text: string };
   // What was written, which the message's copy button takes.
   text?: string;
   // Whether it is the message asked for, which stands out.
@@ -58,6 +61,7 @@ export function ChatTranscript({
   currentRef,
   direct = false,
   copy,
+  reply,
 }: {
   lines: readonly ChatLine[];
   // What the list is called.
@@ -70,6 +74,9 @@ export function ChatTranscript({
   // How a message's words are copied, and what that button is called.
   // Without it, no message has one.
   copy?: CopyWords;
+  // Starts a reply that quotes a message, and what that button is
+  // called. Without it, no message has one.
+  reply?: { label: string; start: (id: string) => void };
 }) {
   const press = useLongPress();
   const dated = lines.some((line) => !line.today);
@@ -100,6 +107,19 @@ export function ChatTranscript({
             </time>
             {copy && line.text !== undefined && (
               <CopyButton text={line.text} copy={copy} />
+            )}
+            {reply && line.text !== undefined && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="rounded-action max-md:size-10"
+                aria-label={reply.label}
+                title={reply.label}
+                onClick={() => reply.start(line.id)}
+              >
+                <ReplyIcon aria-hidden />
+              </Button>
             )}
             {line.menu}
           </span>
@@ -156,6 +176,12 @@ export function ChatTranscript({
                           line.current && "ring-2 ring-ring",
                         )}
                       >
+                        {line.quote && (
+                          <ChatQuote
+                            {...line.quote}
+                            className="mb-2 max-w-115"
+                          />
+                        )}
                         {line.body}
                       </div>
                       {meta}
@@ -168,6 +194,12 @@ export function ChatTranscript({
                           line.current && "ring-2 ring-ring",
                         )}
                       >
+                        {line.quote && (
+                          <ChatQuote
+                            {...line.quote}
+                            className="mb-2 max-w-115"
+                          />
+                        )}
                         {line.body}
                       </div>
                       {meta}

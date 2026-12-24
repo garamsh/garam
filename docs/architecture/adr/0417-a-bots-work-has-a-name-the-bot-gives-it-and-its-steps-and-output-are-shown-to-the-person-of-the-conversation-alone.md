@@ -1,8 +1,8 @@
 # ADR 0417: A bot's work has a name the bot gives it, and its steps and output are shown to the person of the conversation alone
 
-> Status: accepted, not built; adds to
+> Status: accepted, not built; supersedes in part
 > [ADR-0398](./0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
-> and supersedes in part
+> (decision 6, "never in words", for a bot's owner alone) and
 > [ADR-0413](./0413-a-chat-is-named-archived-and-deleted-where-it-lives-and-deleting-it-removes-the-engines-record.md)
 > (decision 7)
 > Date: 2026-12-24
@@ -27,10 +27,14 @@ call of it.
    called together with its first other tool: a short phrase in the
    person's language and, where the bot knows them, how many are done of
    how many. garam starts no model to write a name.
-   - The tool's description is one or two lines and says to copy no
-     other person's name or text. It changes nothing, so it is marked as
-     such and no engine reviews it, and an automation's list of allowed
-     tools always admits it.
+   - The tool's description is one or two lines and says to write
+     nothing personal, such as a person's name, a contact or a secret
+     value, and to copy nobody's text. The tool changes nothing, so it
+     is marked as such and no engine reviews it, and an automation's
+     list of allowed tools always admits it.
+   - A name is one line of at most 60 characters, and a longer one is
+     cut. One that holds what has the form of a secret is dropped, and
+     the work has no name.
    - Without a name, the conversation's own screen shows the first line
      of the person's message, which it already holds. A list shows
      "Working". That line is never sent to garam as a name.
@@ -93,7 +97,31 @@ call of it.
    sent while its person has it open, at most once in 2 seconds, and
    once whole at the end. Otherwise a work sends its start, its name and
    its end. The presence of a bot stays without words, for everyone.
-10. **An older daemon or bot process shows what it shows today**,
+10. **The owner of a PC's bot sees its works by name wherever they are
+    signed in**, in the app on another PC and on the web, and nobody
+    else does.
+    - The one word that leaves the PC is the short name the bot gave.
+      With it go the bot, a random number for the work, whether it runs
+      and when it began and ended. No text of a chat, no step, no
+      command and no output is sent.
+    - A work with no name is not sent. It shows as "Working", never by
+      the first line of a message.
+    - garam-server keeps the name sealed under the owner's own space key
+      and answers it to the owner alone, by a route of its own. An
+      organization's admins, teammates and bots get it in no list, no
+      error, no log and no audit record, and the presence of the bot
+      stays without words.
+    - A name is kept while its work runs and for one hour after it
+      ends, and one hour after its PC was last heard at the longest.
+      Deleting the bot deletes its names in the same deletion. Deleting
+      the chat on the PC, or signing the PC out, takes them back.
+    - ADR-0398 decision 6 keeps the daemon's summary at home, as it can
+      hold a chat's first line. That stays: the summary is not sent, and
+      a name comes from the bot's own call alone.
+    - These are tests of the change that builds it, not only words here:
+      one name made for the test is looked for in every answer, error,
+      log line and audit record that anyone but the owner can reach.
+11. **An older daemon or bot process shows what it shows today**,
     "Working" with no card, and nothing fails for it.
 
 ### The words of a step
@@ -120,14 +148,11 @@ them.
 | The chat, its panel  | name, steps, output, record                     | nothing: the chat is not theirs   |
 | The chat list        | name, number, times                             | the working mark                  |
 | My bots, on the PC that runs the bot | name, number, times             | not shown                         |
-| My bots, elsewhere   | "Working", for a bot of another PC              | not shown                         |
+| My bots, elsewhere   | name, number, times of the named works, or "Working" | not shown                    |
 | Teams and profiles   | "Working"                                       | "Working"                         |
 
 The page a bot works on is told as ADR-0398 has it, its title to those
-who may read it. The report of a PC's bots has room for one more member,
-the name its bot gave, sealed and shown to the bot's owner alone.
-Nothing sends or reads it until that is decided, and the first line of a
-message never takes its place.
+who may read it.
 
 ## Consequences
 
@@ -138,6 +163,12 @@ message never takes its place.
 - A person who may chat with an organization's bot reads what its shell
   printed, with secrets taken out. A secret of no known form that the
   place did not give the bot is not recognised.
+- Away from the PC the owner sees the works their bots named and no
+  others, so the number there can be smaller than on the PC.
+- A name can still hold something personal that the bot wrote against
+  the tool's description; no rule recognises a person's name. The seal
+  keeps it from a reader of the database. garam-server opens it to
+  answer the owner, so whoever runs garam-server with its keys could.
 - garam-server holds output for 7 days. Asking the bot's place for it
   when it is opened was considered: a bot that is off would answer
   nothing, and every opening would wait on the place.
@@ -147,7 +178,8 @@ message never takes its place.
 ## Signs the decision was wrong
 
 - Most works of an engine have no name of the bot's.
-- A secret is found in a kept step.
+- A secret is found in a kept step, or a person's name in the name of a
+  work.
 - "No news" stands over works that end well, or a stuck work never has
   it.
 - People stop the whole bot to end one work.

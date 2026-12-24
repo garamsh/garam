@@ -208,6 +208,7 @@ components:
           items: { $ref: "#/components/schemas/Service" }
           description: The services the harness reaches with its own client, through the egress gateway's connection of the service's name (SVC-1). Added in release 0.5.0.
         home: { $ref: "#/components/schemas/Home" }
+        confined: { type: boolean, description: "The harness works with its tool servers and its skills alone (CONF-1). It is named only with home. Added in release 0.15.0." }
     Home:
       type: object
       description: "The Bot's definition, which the adapter writes into the Bot's home at every task's start, and the sign that the adapter works in the home: a worktree and a new conversation for each task (HOME-1, HOME-2). With it, instructions and workingDir are absent. Added in release 0.9.0."

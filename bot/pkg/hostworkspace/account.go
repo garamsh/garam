@@ -15,6 +15,10 @@ const LabelBotName = "bot.garam.sh/bot-name"
 // it, whose login folder it is shown (bot ADR 0109). A spec without it is given no login.
 const LabelAccount = "bot.garam.sh/engine-account"
 
+// LabelConfined is the label of a workspace's spec whose Bot is confined (interface 1's CONF-1): it
+// reaches the engine's WorkHosts and what the spec's egress names, and no other host.
+const LabelConfined = "bot.garam.sh/confined"
+
 // DefaultAccount is the account every engine has.
 const DefaultAccount = "default"
 

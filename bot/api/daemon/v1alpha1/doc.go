@@ -260,6 +260,12 @@ const (
 	ReasonEngineUnanswered = "engineUnanswered"
 	// ReasonUsageLimit is that of a Bot whose accounts all rest at a usage limit. Since 0.33.0.
 	ReasonUsageLimit = "usageLimit"
+	// ReasonPlanNotPersonal is that of a confined Bot none of whose accounts is on a personal plan, and
+	// ReasonEngineManaged that of one at a PC whose administrator set its engine up. Since 0.36.0.
+	ReasonPlanNotPersonal = "planNotPersonal"
+	ReasonEngineManaged   = "engineManaged"
+	// ReasonEngineNotConfined is that of a confined Bot whose engine confines none. Since 0.36.0.
+	ReasonEngineNotConfined = "engineNotConfined"
 )
 
 // The auth kinds of a Bot (OBJ-9). The enumeration is open (VER-5).

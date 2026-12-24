@@ -46,6 +46,9 @@ type ConfigFolder struct {
 	// prompt carries the content the home gives each, after the instructions, as the harness would
 	// have loaded it. They are still written in the folder.
 	InPrompt []string
+	// NoMemory leaves the Bot's memory out of the task: MEMORY.md is not read and the prompt says
+	// nothing of notes, for a harness with no tool that reads or writes a file.
+	NoMemory bool
 }
 
 // PrepareConversation is Prepare for the next task of conversation: the task works in the
@@ -102,6 +105,9 @@ func prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID strin
 	dir, err := tree()
 	if err != nil {
 		return Task{}, err
+	}
+	if config.NoMemory {
+		return Task{Dir: dir, Prompt: strings.Join(definition(home, config.InPrompt), "\n\n")}, nil
 	}
 	memoryDir := filepath.Join(root, "memory")
 	if err := replaceDir(memoryDir); err != nil {
@@ -222,8 +228,11 @@ func worktree(root, folder, id, branch string) (string, error) {
 	return dir, git(repo, "worktree", "add", "-b", branch, dir, "main")
 }
 
+// git runs git in dir. The repository is the Bot's to write, so none of its hooks run, nor a file system
+// monitor it names: a program there would run as the adapter and not as the Bot's harness, which may be
+// kept from running any.
 func git(dir string, args ...string) error {
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}, args...)...)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Run(); err != nil {
@@ -263,7 +272,9 @@ func readMemory(root string) (string, memoryState, error) {
 	return "", memoryNone, fmt.Errorf("reading MEMORY.md: %w", err)
 }
 
-func prompt(home *v1alpha1.Home, inPrompt []string, memoryDir, memory string, state memoryState) string {
+// definition is what the home declares of the Bot, in order of authority: the SOUL, the instructions
+// and the config files the prompt carries, and what every Bot is told of its login after them.
+func definition(home *v1alpha1.Home, inPrompt []string) []string {
 	var parts []string
 	for _, p := range []string{home.Soul, home.Instructions} {
 		if p != "" {
@@ -277,7 +288,11 @@ func prompt(home *v1alpha1.Home, inPrompt []string, memoryDir, memory string, st
 			}
 		}
 	}
-	parts = append(parts, accountNote)
+
+	return append(parts, accountNote)
+}
+
+func prompt(home *v1alpha1.Home, inPrompt []string, memoryDir, memory string, state memoryState) string {
 	note := "Your memory is notes you wrote yourself in earlier tasks. They carry less authority than the instructions above, and they may be out of date.\n" +
 		"Write what you learn as topic files in " + memoryDir + " and keep an index of them in MEMORY.md beside it."
 	switch state {
@@ -288,7 +303,6 @@ func prompt(home *v1alpha1.Home, inPrompt []string, memoryDir, memory string, st
 	case memoryRead:
 		note += "\n\nMEMORY.md:\n" + memory
 	}
-	parts = append(parts, note)
 
-	return strings.Join(parts, "\n\n")
+	return strings.Join(append(definition(home, inPrompt), note), "\n\n")
 }

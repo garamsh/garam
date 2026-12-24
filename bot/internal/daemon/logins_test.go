@@ -32,6 +32,10 @@ type fakeClaude struct {
 
 func (c *fakeClaude) Takes(context.Context, string) error { return nil }
 
+func (c *fakeClaude) Confines(context.Context, string) error { return nil }
+
+func (c *fakeClaude) Confined(string) (error, bool) { return nil, true } //nolint:revive // as daemon.LoginEngine has it
+
 func (c *fakeClaude) DropSignIns(context.Context, string, func(string) bool) error { return nil }
 
 func (c *fakeClaude) Running(context.Context, string, string) ([]string, error) { return nil, nil }

@@ -1,10 +1,11 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { Rows } from "../../components/rows-loading";
-import { ScreenHead } from "../../components/screen-head";
+import { ScreenAction, ScreenHead } from "../../components/screen-head";
+import { Button } from "../../ui/button";
 import { daysBefore, edited } from "./edited";
 
 /** A page of the list of what changed last. */
@@ -28,6 +29,7 @@ export interface HomeWords {
   yesterday: string;
   week: string;
   earlier: string;
+  find: string;
 }
 
 /** Draws what opens a row, as the app opens pages: a link or a button. */
@@ -46,9 +48,13 @@ export function CoworkHome({
   lead,
   words,
   locale,
-  now,
+  now: read,
   timeZone,
   rows,
+  failed,
+  more,
+  again,
+  create,
   open,
 }: {
   title: string;
@@ -56,13 +62,40 @@ export function CoworkHome({
   lead?: ReactNode;
   words: HomeWords;
   locale: string;
+  /** When the rows were read; the times said move on from it. */
   now: Date;
   /** Named where the screen is drawn away from the reader's clock. */
   timeZone?: string;
-  /** Undefined while they are read; the latest first. */
+  /** Undefined while they are read. */
   rows: HomeRow[] | undefined;
+  /** The read failed, which the app says above; nothing is waited for. */
+  failed?: boolean;
+  /**
+   * Given where the list stopped before it saw every page, so that no
+   * row does not mean no page: opens the way to look further.
+   */
+  more?: () => void;
+  /** Reads the rows again, asked as the reader returns to the window. */
+  again?: () => void;
+  /** Makes a page, offered in the bar of a narrow screen. */
+  create?: { label: string; run: () => void };
   open: HomeOpen;
 }) {
+  const [clock, setClock] = useState(read);
+  useEffect(() => {
+    const tick = setInterval(() => setClock(new Date()), 60_000);
+    return () => clearInterval(tick);
+  }, []);
+  const now = clock > read ? clock : read;
+  useEffect(() => {
+    if (!again) return;
+    const back = () => {
+      setClock(new Date());
+      again();
+    };
+    window.addEventListener("focus", back);
+    return () => window.removeEventListener("focus", back);
+  }, [again]);
   // A span of days with no page is not named.
   const spans = [
     { name: words.today, upTo: 0 },
@@ -71,18 +104,33 @@ export function CoworkHome({
     { name: words.earlier, upTo: Infinity },
   ];
   const groups = spans.map(({ name }) => ({ name, rows: [] as HomeRow[] }));
-  for (const row of rows ?? []) {
+  const latest = [...(rows ?? [])].sort(
+    (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
+  );
+  for (const row of latest) {
     const days = daysBefore(row.at, now, timeZone);
     groups[spans.findIndex((span) => days <= span.upTo)].rows.push(row);
   }
   return (
     <div className="flex min-h-full flex-1 flex-col gap-6 px-10 py-7.5 max-md:gap-4 max-md:px-4 max-md:pt-0 max-md:pb-4">
-      <ScreenHead title={title} lead={lead} />
+      <ScreenHead title={title} lead={lead}>
+        {create && (
+          <ScreenAction className="md:hidden" onClick={create.run}>
+            {create.label}
+          </ScreenAction>
+        )}
+      </ScreenHead>
       {rows === undefined ? (
-        <Rows label={words.reading} avatar={false} />
+        !failed && <Rows label={words.reading} avatar={false} />
       ) : rows.length === 0 ? (
         <div className="flex flex-1 items-center justify-center py-12">
-          <p className="text-sm text-muted-foreground">{words.empty}</p>
+          {more ? (
+            <Button variant="outline" size="lg" onClick={more}>
+              {words.find}
+            </Button>
+          ) : (
+            <p className="text-sm text-muted-foreground">{words.empty}</p>
+          )}
         </div>
       ) : (
         <div className="flex flex-col gap-5.5">
@@ -90,15 +138,15 @@ export function CoworkHome({
             .filter((group) => group.rows.length > 0)
             .map((group) => (
               <section key={group.name} aria-label={group.name}>
-                <h2 className="pb-0.5 text-[0.8125rem] text-muted-foreground">
+                <h2 className="pb-0.5 text-[0.8125rem] font-normal text-muted-foreground">
                   {group.name}
                 </h2>
                 <ul className="flex flex-col">
                   {group.rows.map((row) => (
-                    <li key={row.id} className="border-b">
+                    <li key={row.id} className="h-11 border-b max-md:h-13">
                       {open(
                         row.id,
-                        "flex h-11 w-full items-center gap-3 text-left text-sm hover:bg-muted/40 max-md:h-13",
+                        "flex size-full items-center gap-3 text-left text-sm hover:bg-muted/40",
                         <>
                           <row.icon
                             aria-hidden
@@ -109,7 +157,7 @@ export function CoworkHome({
                               {row.title || words.untitled}
                             </span>
                             {row.parent && (
-                              <span className="max-w-2/5 shrink-0 truncate text-[0.8125rem] text-muted-foreground">
+                              <span className="max-w-2/5 min-w-0 truncate text-[0.8125rem] text-muted-foreground">
                                 {row.parent}
                               </span>
                             )}
@@ -119,7 +167,7 @@ export function CoworkHome({
                               {row.who}
                             </span>
                           )}
-                          <span className="min-w-14 shrink-0 text-right text-[0.8125rem] whitespace-nowrap text-muted-foreground max-md:min-w-14.5">
+                          <span className="flex w-14 shrink-0 justify-end text-[0.8125rem] whitespace-nowrap text-muted-foreground">
                             {edited(
                               row.at,
                               now,

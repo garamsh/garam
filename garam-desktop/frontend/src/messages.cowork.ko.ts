@@ -51,6 +51,7 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.yesterday": "어제",
   "cowork.pastWeek": "지난 7일",
   "cowork.earlier": "이전",
+  "cowork.findPage": "페이지 찾기",
   "cowork.drawerDefault": "이 서랍 기본",
   "cowork.tooDeep": "서랍은 {max}단계까지만 겹칩니다",
   "cowork.type": "종류",

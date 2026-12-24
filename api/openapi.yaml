@@ -10902,7 +10902,8 @@ paths:
             under a page or page in the trash, and `parentTitle` where the
             caller may read the page above. Answered in one page of at most
             `pageSize` (20 where absent, at most 50) with no token; a caller
-            who may read few of the latest is answered fewer (ADR-0415).
+            who may read few of the latest is answered fewer, marked
+            `partial` (ADR-0415).
             Not with `parent` or `trashed`.
           schema:
             type: boolean
@@ -23478,6 +23479,11 @@ components:
           description: >-
             Sent `true` by a server that knows drawers (ADR-0388). Absent
             means it is not known whether the server does.
+        partial:
+          type: boolean
+          description: >-
+            Sent `true` where `recent` stopped before it saw every page, so
+            that an empty or short list does not say there is no other.
     CoworkPageDraft:
       type: object
       description: A new page; every field may be left out.

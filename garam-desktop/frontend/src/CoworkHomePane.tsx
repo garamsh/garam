@@ -6,7 +6,7 @@ import type { Person } from "./coworkCore";
 import { useLanguage, useT } from "./i18n";
 
 // The most pages the home lists, as the web's does (ADR-0415).
-const LATEST = 50;
+const LATEST = 20;
 
 // The desktop's data for the shared home of a space: its pages that
 // changed last.
@@ -17,6 +17,9 @@ export function HomePane({
   kindOf,
   people,
   ours,
+  failed,
+  again,
+  create,
   open,
 }: {
   title: string;
@@ -27,6 +30,10 @@ export function HomePane({
   people: Person[];
   // An organization's space, whose rows say who changed them.
   ours: boolean;
+  // The pages could not be read, which the screen above says.
+  failed: boolean;
+  again: () => void;
+  create: () => void;
   open: (id: string) => void;
 }) {
   const t = useT();
@@ -60,8 +67,12 @@ export function HomePane({
         yesterday: t("cowork.yesterday"),
         week: t("cowork.pastWeek"),
         earlier: t("cowork.earlier"),
+        find: t("cowork.findPage"),
       }}
       rows={read ? rows : undefined}
+      failed={failed}
+      again={again}
+      create={{ label: t("cowork.newPage"), run: create }}
       open={(id, className, children) => (
         <button type="button" className={className} onClick={() => open(id)}>
           {children}

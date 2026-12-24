@@ -10818,6 +10818,8 @@ export interface components {
             nextPageToken?: string;
             /** @description Sent `true` by a server that knows drawers (ADR-0388). Absent means it is not known whether the server does. */
             drawers?: boolean;
+            /** @description Sent `true` where `recent` stopped before it saw every page, so that an empty or short list does not say there is no other. */
+            partial?: boolean;
         };
         /** @description A new page; every field may be left out. */
         CoworkPageDraft: {
@@ -21045,7 +21047,7 @@ export interface operations {
                 parent?: string;
                 /** @description List the trash rather than a page's children. */
                 trashed?: boolean;
-                /** @description List the organization's pages that changed last, the latest first, rather than a page's children: no drawer, task, file under a page or page in the trash, and `parentTitle` where the caller may read the page above. Answered in one page of at most `pageSize` (20 where absent, at most 50) with no token; a caller who may read few of the latest is answered fewer (ADR-0415). Not with `parent` or `trashed`. */
+                /** @description List the organization's pages that changed last, the latest first, rather than a page's children: no drawer, task, file under a page or page in the trash, and `parentTitle` where the caller may read the page above. Answered in one page of at most `pageSize` (20 where absent, at most 50) with no token; a caller who may read few of the latest is answered fewer, marked `partial` (ADR-0415). Not with `parent` or `trashed`. */
                 recent?: boolean;
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];

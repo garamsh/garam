@@ -873,6 +873,9 @@ function SpaceCowork({
             kindOf={(id) => port.stored(id)?.kind}
             people={people.data ?? []}
             ours={space !== ""}
+            failed={!read && failure !== undefined}
+            again={changed}
+            create={() => void newPage(null)}
             open={(id) => go(id)}
           />
         )}

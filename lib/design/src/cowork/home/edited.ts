@@ -39,7 +39,10 @@ export function edited(
   const parts = dayParts(timeZone);
   const days = daysBefore(at, now, timeZone);
   const year = (d: Date) => parts.format(d).slice(0, 4);
-  const ago = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  const ago = new Intl.RelativeTimeFormat(locale, {
+    numeric: "auto",
+    style: "narrow",
+  });
   if (days <= 0) {
     const minutes = Math.floor((now.getTime() - then.getTime()) / 60_000);
     if (minutes < 1) return justNow;
@@ -52,7 +55,7 @@ export function edited(
     days < 7
       ? { weekday: "long", timeZone }
       : {
-          month: "long",
+          month: "short",
           day: "numeric",
           year: year(then) === year(now) ? undefined : "numeric",
           timeZone,

@@ -30,7 +30,9 @@ must not ask the policy service about every page to find a few.
 1. **The screen is `lib/design/src/cowork/home/`,** and a person's own
    documents open on the same rows. It takes its rows, its words and how
    a row opens as props. Each app reads them its own way. A day with no
-   page is not named, and with no page the screen says one line.
+   page is not named, and with no page the screen says one line. In the
+   bar of a narrow screen a `+` makes a page. The rows are read again as
+   the reader returns to the window, and the times said move on.
 2. **Entering the Cowork turns the menu into its own**: an arrow back,
    its name and one `+` that makes a page; a search; Recent, files,
    favourites and the pages. A row's `+` and `⋯` show as it is pointed
@@ -48,12 +50,14 @@ must not ask the policy service about every page to find a few.
    read that page.** It is asked in one batch for the rows answered.
 7. **The list asks about a bounded number of pages**, however many the
    organization holds. A caller who may read few of the latest is
-   answered fewer rows rather than asked about every page.
+   answered fewer rows rather than asked about every page, and the
+   answer says `partial`. An empty list so marked offers the way to find
+   a page instead of saying there is none.
 
 ## Consequences
 
-- Someone who may read only old pages may find the list short or empty
-  while their pages are still in the tree.
+- Someone who may read only old pages may find the list short, or empty
+  with a way to find a page, while their pages are still in the tree.
 - Schedules and to-dos are seen together only by asking the palette for
   them.
 - The web's home no longer lists the pages at the top nor offers their

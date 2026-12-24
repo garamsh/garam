@@ -758,6 +758,8 @@ function Screens({ core }: { core: Core }) {
       icon: <CalendarIcon />,
       where: node.schedule
         ? format.dateTime(node.schedule.start, {
+            month: "short",
+            day: "numeric",
             weekday: "short",
             hour: "2-digit",
             minute: "2-digit",

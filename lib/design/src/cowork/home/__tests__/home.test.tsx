@@ -7,13 +7,14 @@ import { edited } from "../edited";
 import { CoworkHome, type HomeWords } from "../home";
 
 const words: HomeWords = {
-  newPage: "New page",
   empty: "No pages yet",
   untitled: "Untitled",
   justNow: "just now",
-  mySchedule: "My schedule",
-  myTodos: "My to-dos",
   reading: "Reading",
+  today: "Today",
+  yesterday: "Yesterday",
+  week: "Past 7 days",
+  earlier: "Earlier",
 };
 
 const now = new Date(2026, 11, 24, 12, 0);
@@ -59,30 +60,50 @@ it("counts days in the named time zone", () => {
   expect(edited(at, later, "en", "just now", "Asia/Seoul")).toBe("yesterday");
 });
 
+const page = (id: string, title: string, at: Date) => ({
+  id,
+  icon: FileTextIcon,
+  title,
+  at: at.getTime(),
+});
+
 describe("CoworkHome", () => {
-  it("says there is no page and offers one in the middle alone", async () => {
-    const newPage = vi.fn();
-    draw({ newPage });
+  it("says there is no page", () => {
+    draw();
     screen.getByText("No pages yet");
-    await userEvent.click(screen.getByRole("button", { name: "New page" }));
-    expect(newPage).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("offers no page to who may make none", () => {
-    draw();
-    expect(screen.queryByRole("button")).toBeNull();
+  it("puts each page under the day it changed", () => {
+    draw({
+      rows: [
+        page("a", "Now", new Date(2026, 11, 24, 9, 0)),
+        page("b", "Night", new Date(2026, 11, 23, 23, 0)),
+        page("c", "Week", new Date(2026, 11, 17, 8, 0)),
+        page("d", "Old", new Date(2026, 11, 16, 8, 0)),
+      ],
+    });
+    for (const [day, title] of [
+      ["Today", "Now"],
+      ["Yesterday", "Night"],
+      ["Past 7 days", "Week"],
+      ["Earlier", "Old"],
+    ])
+      within(screen.getByRole("region", { name: day })).getByText(title);
+  });
+
+  it("names no day without a page", () => {
+    draw({ rows: [page("a", "Now", new Date(2026, 11, 24, 9, 0))] });
+    expect(screen.getAllByRole("region")).toHaveLength(1);
   });
 
   it("opens a row that says its page above, its writer and when", async () => {
     const go = draw({
       rows: [
         {
-          id: "a",
-          icon: FileTextIcon,
-          title: "Minutes",
+          ...page("a", "Minutes", new Date(2026, 11, 24, 11, 55)),
           parent: "Meetings",
           who: "Sam",
-          at: new Date(2026, 11, 24, 11, 55).getTime(),
         },
       ],
     });
@@ -91,14 +112,5 @@ describe("CoworkHome", () => {
       within(row).getByText(said);
     await userEvent.click(row);
     expect(go).toHaveBeenCalledWith("a");
-  });
-
-  it("draws a card only for what the reader has", () => {
-    draw({
-      schedule: [{ id: "s", when: "Wed 14:00", title: "Weekly", aside: "" }],
-    });
-    screen.getByRole("region", { name: "My schedule" });
-    expect(screen.queryByRole("region", { name: "My to-dos" })).toBeNull();
-    expect(screen.queryByText("No pages yet")).toBeNull();
   });
 });

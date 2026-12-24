@@ -360,8 +360,6 @@ function SpaceCowork({
   const port = own.port;
   const tree = useRead(cowork.tree);
   const pins = useRead(cowork.pins);
-  const mySchedule = useRead(cowork.mySchedule);
-  const myTodos = useRead(cowork.myTodos);
   const readNotices = useCallback(() => cowork.pages.notices(), [cowork]);
   const notices = useRead(readNotices).data;
   const [place, setPlace] = useState<Place>(() => own.place);
@@ -421,8 +419,6 @@ function SpaceCowork({
     load();
     tree.refresh();
     pins.refresh();
-    mySchedule.refresh();
-    myTodos.refresh();
   };
   useEffect(load, [load]);
   // A file sent into a drawer is a new page, and the drawer may not be
@@ -801,18 +797,10 @@ function SpaceCowork({
             {t("cowork.damaged", { reason: notices.damaged })}
           </p>
         )}
-        {(tree.failure ??
-          pins.failure ??
-          mySchedule.failure ??
-          myTodos.failure) && (
+        {(tree.failure ?? pins.failure) && (
           <p role="alert" className="px-6 pt-2 text-xs text-danger">
             {t("cowork.readFailed", {
-              reason:
-                tree.failure ??
-                pins.failure ??
-                mySchedule.failure ??
-                myTodos.failure ??
-                "",
+              reason: tree.failure ?? pins.failure ?? "",
             })}
           </p>
         )}
@@ -879,16 +867,13 @@ function SpaceCowork({
           </div>
         ) : (
           <HomePane
-            title={space === "" ? title : t("menu.cowork")}
+            title={space === "" ? title : t("cowork.home")}
             pages={Object.values(plain)}
             read={read}
             kindOf={(id) => port.stored(id)?.kind}
             people={people.data ?? []}
             ours={space !== ""}
-            schedule={mySchedule.data ?? []}
-            todos={myTodos.data ?? []}
             open={(id) => go(id)}
-            newPage={() => void newPage(null)}
           />
         )}
       </div>

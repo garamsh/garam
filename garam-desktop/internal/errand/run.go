@@ -203,9 +203,13 @@ func (r *run) follow(ctx context.Context) error {
 			}
 			// A garam that does not answer is asked again: it ends a run it
 			// hears nothing of, and says so then.
-			if err := r.cowork.Keep(ctx); errors.Is(err, ErrOver) {
+			switch err := r.cowork.Keep(ctx); {
+			case errors.Is(err, ErrOver):
 				r.settle()
 				return nil
+			case err != nil && ctx.Err() == nil:
+				slog.WarnContext(ctx, "garam was not told that an errand goes on",
+					"errand", r.errand.ID, "run", r.number, "error", err)
 			}
 		case <-read.C:
 			p, err := r.service.place.Read(ctx, r.workspace.Name, r.workspace.Message)

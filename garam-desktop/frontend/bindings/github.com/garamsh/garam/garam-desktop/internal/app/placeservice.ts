@@ -44,6 +44,14 @@ export function ChangePending(name: string): $CancellablePromise<boolean> {
 }
 
 /**
+ * CheckDelete answers whether the Bot name can be deleted as asked, its
+ * folders to the trash or for good. It stops and changes nothing.
+ */
+export function CheckDelete(name: string, permanent: boolean): $CancellablePromise<$models.DeleteCheck> {
+    return $Call.ByID(3037208961, name, permanent);
+}
+
+/**
  * CreateBot writes a new Bot of this PC's own from the form. A name any
  * Bot of the place holds is refused with place.ErrExists.
  */
@@ -68,8 +76,16 @@ export function DeleteAfterTask(name: string, removal: place$0.FolderRemoval): $
 }
 
 /**
+ * LeftFolderSize is what is left of the bot uid holds. It reads every
+ * file's size, so it has no time limit of its own.
+ */
+export function LeftFolderSize(uid: string): $CancellablePromise<number> {
+    return $Call.ByID(385373406, uid);
+}
+
+/**
  * LeftFolders reads what the PC keeps of bots deleted before, none where
- * the daemon says of none: one too old, down or not this account's.
+ * the daemon says of none: one too old or not this account's.
  */
 export function LeftFolders(): $CancellablePromise<place$0.LeftFolder[] | null> {
     return $Call.ByID(1295834620);

@@ -342,11 +342,14 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "delete.body": "봇의 기억과 만든 파일을 휴지통으로 옮깁니다.",
   "delete.withChat": "대화도 함께 삭제",
   "delete.tooOld":
-    "데몬이 오래되어 {name} 봇을 그대로 두었습니다. 데몬을 업데이트해 주세요.",
+    "garam 봇 서비스가 오래되어 {name} 봇을 그대로 두었습니다. 서비스를 업데이트해 주세요.",
   "delete.openFolder": "폴더 열기",
+  "delete.secrets": "로그인과 키는 영구히 삭제됩니다.",
   "delete.noTrash": "이 PC에서는 휴지통을 쓸 수 없습니다. 영구히 삭제할까요?",
   "delete.permanent": "영구 삭제",
   "left.title": "지운 봇의 폴더",
   "left.toTrash": "휴지통으로 옮기기",
+  "left.unread":
+    "지운 봇의 폴더를 읽지 못했습니다. garam 봇 서비스를 확인해 주세요.",
   "left.noTrash": "휴지통을 쓸 수 없습니다.",
 };

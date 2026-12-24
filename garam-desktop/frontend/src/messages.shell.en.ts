@@ -115,6 +115,7 @@ export const shellEn = {
   "error.message.refused": "The daemon refuses the message.",
   "error.place.unreachable": "The garam bot service on this PC isn’t running.",
   "error.place.not_admitted": "This account can’t use the garam bot service.",
+  "error.place.folders_kept": "Couldn’t remove the bot’s folders. Try again.",
   "error.workspace.kind_unknown": "That is not a kind of workspace.",
   "error.workspace.kind_not_ready": "This PC can’t run that kind of workspace.",
   "error.engine.unknown": "garam supports no such engine.",

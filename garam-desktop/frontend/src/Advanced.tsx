@@ -18,6 +18,7 @@ export function Advanced({
     | "startService"
     | "setDeveloperMode"
     | "leftFolders"
+    | "leftFolderSize"
     | "removeLeftFolders"
   >;
 }) {

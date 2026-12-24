@@ -28,6 +28,7 @@ type FolderProvider interface {
 	workspace.Provider
 	Folders(ctx context.Context) ([]hostworkspace.Folder, error)
 	Removable(name workspace.Name) error
+	Size(ctx context.Context, name workspace.Name) (int64, error)
 	RemoveFolder(ctx context.Context, name workspace.Name, r hostworkspace.Removal) error
 }
 
@@ -45,6 +46,11 @@ type BrowserFolders interface {
 type Folders interface {
 	// Of lists the folders of the Bot name.
 	Of(ctx context.Context, name string) ([]v1alpha1.BotFolder, error)
+	// Check reports, as ErrTrashUnavailable, that the folders of the Bot name cannot go to the trash.
+	// It changes nothing of the Bot, which may be running.
+	Check(ctx context.Context, name string) error
+	// LeftSize is what is left of the Bot uid holds.
+	LeftSize(ctx context.Context, uid string) (int64, error)
 	// Remove removes the folders of the stopped Bot name.
 	Remove(ctx context.Context, name string, r v1alpha1.FolderRemoval) error
 	// Left lists the folders of the Bots the place no longer holds.
@@ -147,7 +153,7 @@ func (b *botFolders) Of(ctx context.Context, name string) ([]v1alpha1.BotFolder,
 	}
 	answer := make([]v1alpha1.BotFolder, 0, len(folders))
 	for _, f := range folders {
-		answer = append(answer, v1alpha1.BotFolder{Path: f.Path, Bytes: f.Bytes})
+		answer = append(answer, v1alpha1.BotFolder{Path: f.Path})
 	}
 	return answer, nil
 }
@@ -181,12 +187,51 @@ func (b *botFolders) Left(ctx context.Context) ([]v1alpha1.LeftFolder, error) {
 	answer := []v1alpha1.LeftFolder{}
 	for _, f := range folders {
 		if n := len(answer); n > 0 && answer[n-1].Bot == f.Bot && answer[n-1].UID == f.UID {
-			answer[n-1].Bytes += f.Bytes
 			continue
 		}
-		answer = append(answer, v1alpha1.LeftFolder{Bot: f.Bot, UID: f.UID, Path: f.Path, Bytes: f.Bytes})
+		answer = append(answer, v1alpha1.LeftFolder{Bot: f.Bot, UID: f.UID, Path: f.Path})
 	}
 	return answer, nil
+}
+
+func (b *botFolders) Check(ctx context.Context, name string) error {
+	folders, err := b.of(ctx, name)
+	if err != nil {
+		return err
+	}
+	return b.removable(folders, name)
+}
+
+func (b *botFolders) LeftSize(ctx context.Context, uid string) (int64, error) {
+	folders, err := b.matching(ctx, func(f keptFolder, left bool) bool { return left && f.UID == uid })
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	for _, f := range folders {
+		size, err := f.provider.Size(ctx, f.Name)
+		if err != nil {
+			return 0, fmt.Errorf("measure the folder of %s: %w", f.Name, err)
+		}
+		total += size
+	}
+	return total, nil
+}
+
+// removable reports, as ErrTrashUnavailable, that one of folders, or the browser folder of the Bot
+// browser, none where it is empty, cannot go to the trash.
+func (b *botFolders) removable(folders []keptFolder, browser string) error {
+	for _, f := range folders {
+		if err := f.provider.Removable(f.Name); err != nil {
+			return trashRefusal(err)
+		}
+	}
+	if browser != "" && b.browsers != nil {
+		if err := b.browsers.Removable(browser); err != nil {
+			return trashRefusal(err)
+		}
+	}
+	return nil
 }
 
 func (b *botFolders) RemoveLeft(ctx context.Context, r v1alpha1.LeftFolderRemoval) error {
@@ -210,20 +255,13 @@ func (b *botFolders) remove(ctx context.Context, folders []keptFolder, browser s
 			return fmt.Errorf("%w: the workspace could not be seen to stop: %v", ErrNotKept, err)
 		}
 	}
+	if !r.Permanent {
+		if err := b.removable(folders, browser); err != nil {
+			return err
+		}
+	}
 	if browser != "" && b.screens != nil {
 		b.screens.drop(browser)
-	}
-	if !r.Permanent {
-		for _, f := range folders {
-			if err := f.provider.Removable(f.Name); err != nil {
-				return trashRefusal(err)
-			}
-		}
-		if browser != "" && b.browsers != nil {
-			if err := b.browsers.Removable(browser); err != nil {
-				return trashRefusal(err)
-			}
-		}
 	}
 	for _, f := range folders {
 		if err := f.provider.RemoveFolder(ctx, f.Name, r); err != nil {
@@ -277,6 +315,35 @@ func (h *handler) botFolderList(w http.ResponseWriter, r *http.Request) {
 		list.Folders = folders
 	}
 	answer(w, http.StatusOK, list)
+}
+
+// checkBotFolders answers whether the folders of one Bot can go to the trash (DIR-7).
+func (h *handler) checkBotFolders(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	var err error
+	if h.folders == nil {
+		_, err = h.svc.Object(v1alpha1.KindBot, name)
+	} else {
+		err = h.folders.Check(r.Context(), name)
+	}
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// leftFolderSize answers what is left of one Bot holds (DIR-8).
+func (h *handler) leftFolderSize(w http.ResponseWriter, r *http.Request) {
+	var size v1alpha1.LeftFolderSize
+	if h.folders != nil {
+		var err error
+		if size.Bytes, err = h.folders.LeftSize(r.Context(), r.PathValue("uid")); err != nil {
+			h.fail(w, r, err)
+			return
+		}
+	}
+	answer(w, http.StatusOK, size)
 }
 
 // removeBotFolders removes the folders of one Bot (DIR-3).

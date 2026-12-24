@@ -90,6 +90,7 @@ export function DeleteDialog({
               {t("delete.openFolder")}
             </Button>
           </div>
+          <p className="text-sm text-danger">{t("delete.secrets")}</p>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"

@@ -21,6 +21,7 @@ import (
 type keeping struct {
 	asked   []string
 	noTrash bool
+	broken  bool
 }
 
 func serveKeeping(t *testing.T) *keeping {
@@ -41,6 +42,11 @@ func serveKeeping(t *testing.T) *keeping {
 		body, err := io.ReadAll(r.Body)
 		assert.NoError(t, err)
 		k.asked = append(k.asked, r.URL.Path+" "+string(body))
+		if k.broken {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"error":"` + v1alpha1.ErrTemporarilyUnavailable + `","message":"the disk failed"}`))
+			return
+		}
 		if k.noTrash && string(body) == `{}` {
 			w.WriteHeader(http.StatusConflict)
 			_, _ = w.Write([]byte(`{"error":"` + v1alpha1.ErrTrashUnavailable + `","message":"no trash"}`))
@@ -96,4 +102,31 @@ func TestDeleteNow_LeavesTheFolders(t *testing.T) {
 	require.NoError(t, client.DeleteNow(t.Context(), "mira"))
 
 	assert.Empty(t, daemon.asked, "nobody was asked about them")
+}
+
+func TestDeleteAfterTask_KeepsTheBotWhereTheMoveFails(t *testing.T) {
+	daemon := serveKeeping(t)
+	daemon.broken = true
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+
+	_, err = client.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{})
+
+	require.ErrorIs(t, err, place.ErrFoldersKept)
+	_, err = client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+}
+
+func TestCheckRemoval_StopsNothing(t *testing.T) {
+	serveKeeping(t)
+	client := place.New(nil)
+	_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+	require.NoError(t, err)
+
+	require.NoError(t, client.CheckRemoval(t.Context(), "mira", false))
+
+	bot, err := client.Describe(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.False(t, bot.Stopped || bot.Stopping)
 }

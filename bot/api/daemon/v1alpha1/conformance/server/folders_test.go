@@ -41,7 +41,9 @@ func foldersAreTheOwnersAlone(t *testing.T) {
 	for _, route := range []struct{ method, path, body string }{
 		{http.MethodGet, "/objects/Bot/" + bot + "/folders", ""},
 		{http.MethodPost, "/objects/Bot/" + bot + "/folders/remove", "{}"},
+		{http.MethodPost, "/objects/Bot/" + bot + "/folders/check", ""},
 		{http.MethodGet, "/folders", ""},
+		{http.MethodGet, "/folders/none/size", ""},
 		{http.MethodPost, "/folders/remove", `{"uid":"none"}`},
 	} {
 		got := do(t, controller.Socket, route.method, v1alpha1.Prefix+route.path, []byte(route.body))
@@ -50,7 +52,7 @@ func foldersAreTheOwnersAlone(t *testing.T) {
 	}
 }
 
-// foldersRefusals holds what of DIR-2, DIR-3 and DIR-6 needs no folder on the PC.
+// foldersRefusals holds what of DIR-2, DIR-3, DIR-6, DIR-7 and DIR-8 needs no folder on the PC.
 func foldersRefusals(t *testing.T) {
 	bot := unique("folders")
 	putBot(t, bot, "")
@@ -63,6 +65,12 @@ func foldersRefusals(t *testing.T) {
 
 	listed := api(t, http.MethodGet, path, nil)
 	assert.Equal(t, http.StatusOK, listed.status, listed.raw)
+	checked := api(t, http.MethodPost, path+"/check", nil)
+	assert.Equal(t, http.StatusNoContent, checked.status, checked.raw)
+	unknown = api(t, http.MethodPost, "/objects/Bot/"+unique("folders")+"/folders/check", nil)
+	assert.Equal(t, http.StatusNotFound, unknown.status, unknown.raw)
+	sized := api(t, http.MethodGet, "/folders/none/size", nil)
+	assert.Equal(t, http.StatusOK, sized.status, sized.raw)
 	running := api(t, http.MethodPost, path+"/remove", []byte("{}"))
 	assert.Equal(t, v1alpha1.ErrBotBusy, running.code, running.raw)
 

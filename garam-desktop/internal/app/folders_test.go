@@ -29,8 +29,11 @@ func serveFolders(t *testing.T) {
 	daemon := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}})
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch filepath.Base(r.URL.Path) {
+		case "check":
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`{"error":"` + v1alpha1.ErrTrashUnavailable + `","message":"no trash"}`))
 		case "folders":
-			_, _ = w.Write([]byte(`{"folders":[{"path":"/state/mira/data","bytes":1}]}`))
+			_, _ = w.Write([]byte(`{"folders":[{"path":"/state/mira/data"}]}`))
 		case "remove":
 			w.WriteHeader(http.StatusConflict)
 			_, _ = w.Write([]byte(`{"error":"` + v1alpha1.ErrTrashUnavailable + `","message":"no trash"}`))
@@ -51,6 +54,14 @@ func TestBotFolders_WithNoTrashTheDeleteAsksAgain(t *testing.T) {
 		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
 		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
 	}))
+
+	checked, err := service.CheckDelete(t.Context(), "mira", false)
+	require.NoError(t, err)
+	assert.Equal(t, app.DeleteCheck{TrashUnavailable: true}, checked)
+	// For good needs no trash.
+	checked, err = service.CheckDelete(t.Context(), "mira", true)
+	require.NoError(t, err)
+	assert.Equal(t, app.DeleteCheck{}, checked)
 
 	deleted, err := service.DeleteAfterTask(t.Context(), "mira", place.FolderRemoval{})
 
@@ -74,11 +85,11 @@ func TestBotFolders_OpensTheFoldersTheDaemonNames(t *testing.T) {
 	assert.Equal(t, []string{"/state/mira/data"}, opened)
 }
 
-func TestBotFolders_LeftOnesOfADaemonThatIsNotThereAreNone(t *testing.T) {
+// A screen that hid what it could not read would say nothing is left.
+func TestBotFolders_LeftOnesOfADaemonThatIsNotThereAreAFailure(t *testing.T) {
 	t.Setenv(v1alpha1.SocketEnv, filepath.Join(t.TempDir(), "none.sock"))
 
-	left, err := app.NewPlaceService(place.New(nil), nil, nil).LeftFolders(t.Context())
+	_, err := app.NewPlaceService(place.New(nil), nil, nil).LeftFolders(t.Context())
 
-	require.NoError(t, err)
-	assert.Empty(t, left)
+	require.ErrorIs(t, err, place.ErrUnreachable)
 }

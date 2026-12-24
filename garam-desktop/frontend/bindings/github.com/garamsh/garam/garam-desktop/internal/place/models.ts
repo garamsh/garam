@@ -342,7 +342,6 @@ export interface LeftFolder {
      */
     "bot": string;
     "uid": string;
-    "bytes": number;
 }
 
 /**

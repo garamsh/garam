@@ -25,8 +25,6 @@ type Folder struct {
 	Bot, UID string
 	// Path is the folder that holds the workspace's data.
 	Path string
-	// Bytes is what the parts a removal keeps hold.
-	Bytes int64
 }
 
 // Removal says how a workspace's folder is removed.
@@ -49,26 +47,49 @@ func (p *Provider) Folders(ctx context.Context) ([]Folder, error) {
 	}
 	folders := make([]Folder, 0, len(workspaces))
 	for _, ws := range workspaces {
-		dir := p.cfg.dir(ws.Name)
-		f := Folder{Name: ws.Name, Bot: ws.Spec.Labels[LabelBotName], UID: ws.Spec.Labels[LabelBotUID], Path: filepath.Join(dir, "data")}
-		for _, part := range folderParts {
-			used, err := sizeOf(filepath.Join(dir, part))
-			if err != nil {
-				return nil, err
-			}
-			f.Bytes += used
-		}
-		folders = append(folders, f)
+		folders = append(folders, Folder{
+			Name: ws.Name, Bot: ws.Spec.Labels[LabelBotName], UID: ws.Spec.Labels[LabelBotUID],
+			Path: filepath.Join(p.cfg.dir(ws.Name), "data"),
+		})
 	}
 
 	return folders, nil
 }
 
+// Size is what the parts of the workspace name that a removal keeps hold. It reads every file's size,
+// so it takes as long as the folder is large, and ends where ctx does.
+func (p *Provider) Size(ctx context.Context, name v1alpha1.Name) (int64, error) {
+	if _, err := v1alpha1.ParseName(string(name)); err != nil {
+		return 0, err
+	}
+	rec, err := p.cfg.load(name)
+	if err != nil {
+		return 0, err
+	}
+	dir := p.cfg.dir(name)
+	var total int64
+	// A move cut short left parts where they were to go from.
+	for _, from := range []string{dir, stagedIn(dir, rec.Spec.Labels[LabelBotName])} {
+		for _, part := range folderParts {
+			used, err := sizeOf(ctx, filepath.Join(from, part))
+			if err != nil {
+				return 0, err
+			}
+			total += used
+		}
+	}
+
+	return total, nil
+}
+
 // sizeOf is what the files of the folder dir hold, following no link. What the account cannot
 // read, and a folder that is not there, count as nothing.
-func sizeOf(dir string) (int64, error) {
+func sizeOf(ctx context.Context, dir string) (int64, error) {
 	var total int64
 	err := filepath.WalkDir(dir, func(_ string, entry fs.DirEntry, err error) error {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
 			return nil
 		}
@@ -138,22 +159,75 @@ func (p *Provider) RemoveFolder(ctx context.Context, name v1alpha1.Name, r Remov
 	return p.remove(name)
 }
 
-// keep moves what the Bot made in the workspace's folder dir to the trash.
-func keep(dir, bot string, conversations bool) error {
-	// A name that no part of the folder has, and that says whose it was in the trash.
-	staged := filepath.Join(dir, "bot-"+strings.ReplaceAll(bot, string(filepath.Separator), "-"))
-	if err := trash.Available(staged); err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(dir)
+// moveToTrash is the move of a folder into the trash, which a test makes fail.
+var moveToTrash = trash.Move
+
+// stagedIn is where the parts of the workspace's folder dir are put together to go to the trash: a
+// name no part of the folder has, and that says in the trash whose it was.
+func stagedIn(dir, bot string) string {
+	return filepath.Join(dir, "bot-"+strings.ReplaceAll(bot, string(filepath.Separator), "-"))
+}
+
+// restore puts back what a move to the trash that was cut short left staged in the workspace name.
+// The caller holds the workspace's lock of p.starts.
+func (p *Provider) restore(name v1alpha1.Name) error {
+	p.mu.Lock()
+	rec, err := p.cfg.load(name)
+	p.mu.Unlock()
 	if err != nil {
 		return err
 	}
-	defer func() { _ = root.Close() }()
+	dir := p.cfg.dir(name)
+
+	return unstage(dir, stagedIn(dir, rec.Spec.Labels[LabelBotName]))
+}
+
+// keep moves what the Bot made in the workspace's folder dir to the trash. Every rename that can be
+// taken back is made before anything is removed for good.
+func keep(dir, bot string, conversations bool) error {
+	staged := stagedIn(dir, bot)
 	// A move cut short left parts where they were to go from, which are put back first.
 	if err := unstage(dir, staged); err != nil {
 		return err
 	}
+	if err := trash.Available(staged); err != nil {
+		return err
+	}
+	if err := os.Mkdir(staged, 0o700); err != nil {
+		return err
+	}
+	moved := false
+	for _, part := range folderParts {
+		err := os.Rename(filepath.Join(dir, part), filepath.Join(staged, part))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return errors.Join(err, unstage(dir, staged))
+		}
+		moved = true
+	}
+	// Nothing is left where an earlier removal ended after its move.
+	if !moved {
+		return os.Remove(staged)
+	}
+	if err := strip(staged, conversations); err != nil {
+		return errors.Join(err, unstage(dir, staged))
+	}
+	if err := moveToTrash(staged, time.Now()); err != nil {
+		return errors.Join(err, unstage(dir, staged))
+	}
+
+	return nil
+}
+
+// strip removes for good what in the folder staged does not go to the trash.
+func strip(staged string, conversations bool) error {
+	root, err := os.OpenRoot(staged)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
 	if err := removeSecrets(root); err != nil {
 		return fmt.Errorf("remove the secrets: %w", err)
 	}
@@ -161,18 +235,6 @@ func keep(dir, bot string, conversations bool) error {
 		if err := removeRecords(root); err != nil {
 			return fmt.Errorf("remove the conversations: %w", err)
 		}
-	}
-	if err := os.Mkdir(staged, 0o700); err != nil {
-		return err
-	}
-	for _, part := range folderParts {
-		err := os.Rename(filepath.Join(dir, part), filepath.Join(staged, part))
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return errors.Join(err, unstage(dir, staged))
-		}
-	}
-	if err := trash.Move(staged, time.Now()); err != nil {
-		return errors.Join(err, unstage(dir, staged))
 	}
 
 	return nil

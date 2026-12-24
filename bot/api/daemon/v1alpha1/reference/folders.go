@@ -8,7 +8,7 @@ import (
 )
 
 // The reference daemon makes no workspace on a PC, so it keeps no folder: what is left to serve of
-// DIR-1 to DIR-6 is who is answered and what is refused.
+// DIR-1 to DIR-8 is who is answered and what is refused.
 
 func ownerFolders(owners []int, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -28,6 +28,20 @@ func (s *Server) botFolders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer(w, http.StatusOK, v1alpha1.BotFolderList{Folders: []v1alpha1.BotFolder{}})
+}
+
+func (s *Server) checkBotFolders(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.objects[v1alpha1.KindBot+"/"+r.PathValue("name")]; !ok {
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "no such Bot")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) leftFolderSize(w http.ResponseWriter, _ *http.Request) {
+	answer(w, http.StatusOK, v1alpha1.LeftFolderSize{})
 }
 
 func (s *Server) removeBotFolders(w http.ResponseWriter, r *http.Request) {

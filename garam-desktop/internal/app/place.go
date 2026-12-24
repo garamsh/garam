@@ -221,6 +221,30 @@ type DeleteAnswer struct {
 	TrashUnavailable bool `json:"trashUnavailable"`
 }
 
+// DeleteCheck is what stands against deleting a Bot, asked before
+// anything of it is deleted.
+type DeleteCheck struct {
+	// TooOld says the daemon cannot remove the Bot's folders.
+	TooOld bool `json:"tooOld"`
+	// TrashUnavailable says the PC has no trash for them.
+	TrashUnavailable bool `json:"trashUnavailable"`
+}
+
+// CheckDelete answers whether the Bot name can be deleted as asked, its
+// folders to the trash or for good. It stops and changes nothing.
+func (s *PlaceService) CheckDelete(ctx context.Context, name string, permanent bool) (DeleteCheck, error) {
+	ctx, cancel := context.WithTimeout(ctx, listWait)
+	defer cancel()
+	err := s.client.CheckRemoval(ctx, name, permanent)
+	switch {
+	case errors.Is(err, place.ErrUnsupported):
+		return DeleteCheck{TooOld: true}, nil
+	case errors.Is(err, place.ErrTrashUnavailable):
+		return DeleteCheck{TrashUnavailable: true}, nil
+	}
+	return DeleteCheck{}, err
+}
+
 // DeleteAfterTask deletes the Bot name once its current task has ended,
 // and returns then. Start undoes it until it has been deleted. Its
 // folders go first, as removal says.
@@ -259,16 +283,21 @@ func (s *PlaceService) OpenBotFolders(ctx context.Context, name string) error {
 }
 
 // LeftFolders reads what the PC keeps of bots deleted before, none where
-// the daemon says of none: one too old, down or not this account's.
+// the daemon says of none: one too old or not this account's.
 func (s *PlaceService) LeftFolders(ctx context.Context) ([]place.LeftFolder, error) {
 	ctx, cancel := context.WithTimeout(ctx, listWait)
 	defer cancel()
 	left, err := s.client.LeftFolders(ctx)
-	if errors.Is(err, place.ErrUnsupported) || errors.Is(err, place.ErrNotAdmitted) ||
-		errors.Is(err, place.ErrUnreachable) {
+	if errors.Is(err, place.ErrUnsupported) || errors.Is(err, place.ErrNotAdmitted) {
 		return []place.LeftFolder{}, nil
 	}
 	return left, err
+}
+
+// LeftFolderSize is what is left of the bot uid holds. It reads every
+// file's size, so it has no time limit of its own.
+func (s *PlaceService) LeftFolderSize(ctx context.Context, uid string) (int64, error) {
+	return s.client.LeftFolderSize(ctx, uid)
 }
 
 // LeftAnswer is what moving what is left of a bot came to.

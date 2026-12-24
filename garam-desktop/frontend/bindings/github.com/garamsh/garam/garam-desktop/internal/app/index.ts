@@ -109,6 +109,7 @@ export type {
     DaemonStart,
     DaemonStatus,
     DeleteAnswer,
+    DeleteCheck,
     Disconnected,
     LeftAnswer,
     Listing,

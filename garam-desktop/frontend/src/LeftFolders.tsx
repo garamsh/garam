@@ -12,10 +12,12 @@ import type { Core, LeftFolder } from "./place";
 export function LeftFolders({
   core,
 }: {
-  core: Pick<Core, "leftFolders" | "removeLeftFolders">;
+  core: Pick<Core, "leftFolders" | "leftFolderSize" | "removeLeftFolders">;
 }) {
   const t = useT();
   const [left, setLeft] = useState<LeftFolder[]>([]);
+  const [sizes, setSizes] = useState<Record<string, number>>({});
+  const [unread, setUnread] = useState(false);
   // The one being removed, and the one there is no trash for.
   const [working, setWorking] = useState<string>();
   const [noTrash, setNoTrash] = useState<string>();
@@ -23,12 +25,20 @@ export function LeftFolders({
   const read = useCallback(
     () =>
       core.leftFolders().then(
-        (found) => setLeft(found ?? []),
-        (error: unknown) => {
-          setFailure(message(error, t));
+        (found) => {
+          setLeft(found ?? []);
+          setUnread(false);
+          // Each is measured apart, so that no name waits for a size; one
+          // that cannot be measured shows none.
+          for (const { uid } of found ?? [])
+            core.leftFolderSize(uid).then(
+              (bytes) => setSizes((known) => ({ ...known, [uid]: bytes })),
+              () => undefined,
+            );
         },
+        () => setUnread(true),
       ),
-    [core, t],
+    [core],
   );
   useEffect(() => void read(), [read]);
   const remove = (uid: string, permanent: boolean) => {
@@ -45,26 +55,34 @@ export function LeftFolders({
       )
       .finally(() => setWorking(undefined));
   };
-  if (left.length === 0 && !failure) return null;
+  if (left.length === 0 && !failure && !unread) return null;
   return (
     <section
       aria-label={t("left.title")}
       className="flex flex-col gap-2 border-t pt-4"
     >
       <h2 className="text-lg font-semibold">{t("left.title")}</h2>
+      {unread && (
+        <p role="alert" className="text-xs text-danger">
+          {t("left.unread")}
+        </p>
+      )}
+      {left.length > 0 && (
+        <p className="text-xs text-muted-foreground">{t("delete.secrets")}</p>
+      )}
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {failure}
         </p>
       )}
       <ul className="flex flex-col divide-y">
-        {left.map(({ bot, uid, bytes }) => (
+        {left.map(({ bot, uid }) => (
           <li key={uid} className="flex flex-wrap items-center gap-3 py-2">
             <span className="min-w-0 flex-1 truncate text-sm font-medium">
               {bot}
             </span>
             <span className="text-xs text-muted-foreground">
-              {sizeOf(bytes)}
+              {uid in sizes && sizeOf(sizes[uid])}
             </span>
             {noTrash === uid ? (
               <>

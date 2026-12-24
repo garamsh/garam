@@ -418,6 +418,11 @@ export function BotProfile({
           now={now}
           openFolders={() => core.openBotFolders(name)}
           remove={async (withChat, permanent) => {
+            // Asked before anything is deleted or stopped, so that a bot
+            // that has to be kept stays as it was.
+            const check = await core.checkDelete(name, permanent);
+            if (check.tooOld) return "tooOld";
+            if (check.trashUnavailable) return "noTrash";
             // The chat goes first, while the bot is there to stop and
             // to forget what it keeps of it (ADR-0413). One kept is
             // archived, to be read only.

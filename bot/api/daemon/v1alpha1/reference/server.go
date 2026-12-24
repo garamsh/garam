@@ -229,6 +229,8 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	})
 	route(p+"/objects/Bot/{name}/forget-messages", map[string]http.HandlerFunc{http.MethodPost: s.forgetMessages})
 	route(p+"/objects/Bot/{name}/folders", map[string]http.HandlerFunc{http.MethodGet: ownerFolders(owners, s.botFolders)})
+	route(p+"/objects/Bot/{name}/folders/check", map[string]http.HandlerFunc{http.MethodPost: ownerFolders(owners, s.checkBotFolders)})
+	route(p+"/folders/{uid}/size", map[string]http.HandlerFunc{http.MethodGet: ownerFolders(owners, s.leftFolderSize)})
 	route(p+"/objects/Bot/{name}/folders/remove", map[string]http.HandlerFunc{http.MethodPost: ownerFolders(owners, s.removeBotFolders)})
 	route(p+"/folders", map[string]http.HandlerFunc{http.MethodGet: ownerFolders(owners, s.leftFolders)})
 	route(p+"/folders/remove", map[string]http.HandlerFunc{http.MethodPost: ownerFolders(owners, s.removeLeftFolders)})

@@ -542,8 +542,7 @@ type ScreenInput struct {
 // BotFolder is one folder a Bot's workspace keeps on the PC (DIR-2).
 type BotFolder struct {
 	// Path is the folder that holds what the Bot made.
-	Path  string `json:"path"`
-	Bytes int64  `json:"bytes"`
+	Path string `json:"path"`
 }
 
 // BotFolderList is the folders of one Bot (DIR-2).
@@ -561,10 +560,14 @@ type FolderRemoval struct {
 
 // LeftFolder is what is left of a Bot the place no longer holds (DIR-5).
 type LeftFolder struct {
-	Bot   string `json:"bot"`
-	UID   string `json:"uid"`
-	Path  string `json:"path"`
-	Bytes int64  `json:"bytes"`
+	Bot  string `json:"bot"`
+	UID  string `json:"uid"`
+	Path string `json:"path"`
+}
+
+// LeftFolderSize is what is left of one such Bot holds (DIR-8).
+type LeftFolderSize struct {
+	Bytes int64 `json:"bytes"`
 }
 
 // LeftFolderList is every such Bot's (DIR-5).

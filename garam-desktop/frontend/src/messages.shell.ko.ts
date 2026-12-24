@@ -114,6 +114,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.message.refused": "데몬이 메시지를 거부했습니다.",
   "error.place.unreachable": "이 PC의 garam 봇 서비스가 꺼져 있습니다.",
   "error.place.not_admitted": "이 계정으로는 garam 봇 서비스를 쓸 수 없습니다.",
+  "error.place.folders_kept":
+    "봇의 폴더를 지우지 못했습니다. 다시 시도해 주세요.",
   "error.workspace.kind_unknown": "작업 공간의 종류가 아닙니다.",
   "error.workspace.kind_not_ready":
     "이 PC에서는 그 종류의 작업 공간을 실행할 수 없습니다.",

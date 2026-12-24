@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 
@@ -22,6 +23,11 @@ const foldersSince = "0.37.0"
 var ErrTrashUnavailable = errorx.New(errorx.KindFailedPrecondition,
 	"the folders cannot be moved to the trash")
 
+// ErrFoldersKept is a removal the daemon could not carry out: the folders
+// and the Bot stay, and it can be asked again.
+var ErrFoldersKept = errorx.NewWithCode(errorx.KindUnavailable,
+	"place.folders_kept", "remove the bot's folders", nil)
+
 // FolderRemoval says how a Bot's folders are removed. The zero value
 // moves them to the trash.
 type FolderRemoval struct {
@@ -35,9 +41,19 @@ type FolderRemoval struct {
 // LeftFolder is what the PC keeps of a Bot the place no longer holds.
 type LeftFolder struct {
 	// Bot is the name the Bot had, and UID its identity.
-	Bot   string `json:"bot"`
-	UID   string `json:"uid"`
-	Bytes int64  `json:"bytes"`
+	Bot string `json:"bot"`
+	UID string `json:"uid"`
+}
+
+// CheckRemoval reports, before anything of the Bot name is deleted,
+// whether its folders can be removed as asked: ErrUnsupported where the
+// daemon is too old, and ErrTrashUnavailable where they are to go to a
+// trash that cannot take them (DIR-7). It stops and changes nothing.
+func (c *Client) CheckRemoval(ctx context.Context, name string, permanent bool) error {
+	if permanent {
+		return c.requires(ctx, foldersSince)
+	}
+	return c.folders(ctx, http.MethodPost, objectPath(v1alpha1.KindBot, name)+"/folders/check", nil, nil)
 }
 
 // BotFolders lists the folders that hold the data of the Bot name
@@ -56,8 +72,22 @@ func (c *Client) BotFolders(ctx context.Context, name string) ([]string, error) 
 
 // removeBotFolders removes the folders of the stopped Bot name (DIR-3).
 func (c *Client) removeBotFolders(ctx context.Context, name string, r FolderRemoval) error {
-	return c.folders(ctx, http.MethodPost, objectPath(v1alpha1.KindBot, name)+"/folders/remove",
-		v1alpha1.FolderRemoval{Permanent: r.Permanent, Conversations: r.Conversations}, nil)
+	return kept(c.folders(ctx, http.MethodPost, objectPath(v1alpha1.KindBot, name)+"/folders/remove",
+		v1alpha1.FolderRemoval{Permanent: r.Permanent, Conversations: r.Conversations}, nil))
+}
+
+// kept is err as ErrFoldersKept, unless it already says what the person
+// can do about it.
+func kept(err error) error {
+	if err == nil {
+		return nil
+	}
+	for _, known := range []error{ErrTrashUnavailable, ErrUnsupported, ErrNotAdmitted, ErrUnreachable, ErrNotFound} {
+		if errors.Is(err, known) {
+			return err
+		}
+	}
+	return fmt.Errorf("%w: %w", ErrFoldersKept, err)
 }
 
 // LeftFolders lists what is left of the Bots the place no longer holds
@@ -69,15 +99,25 @@ func (c *Client) LeftFolders(ctx context.Context) ([]LeftFolder, error) {
 	}
 	left := make([]LeftFolder, 0, len(list.Items))
 	for _, f := range list.Items {
-		left = append(left, LeftFolder{Bot: f.Bot, UID: f.UID, Bytes: f.Bytes})
+		left = append(left, LeftFolder{Bot: f.Bot, UID: f.UID})
 	}
 	return left, nil
 }
 
+// LeftFolderSize is what is left of the Bot uid holds (DIR-8).
+func (c *Client) LeftFolderSize(ctx context.Context, uid string) (int64, error) {
+	var size v1alpha1.LeftFolderSize
+	path := v1alpha1.Prefix + "/folders/" + url.PathEscape(uid) + "/size"
+	if err := c.folders(ctx, http.MethodGet, path, nil, &size); err != nil {
+		return 0, err
+	}
+	return size.Bytes, nil
+}
+
 // RemoveLeftFolders removes what is left of the Bot uid (DIR-6).
 func (c *Client) RemoveLeftFolders(ctx context.Context, uid string, permanent bool) error {
-	return c.folders(ctx, http.MethodPost, v1alpha1.Prefix+"/folders/remove",
-		v1alpha1.LeftFolderRemoval{UID: uid, Permanent: permanent}, nil)
+	return kept(c.folders(ctx, http.MethodPost, v1alpha1.Prefix+"/folders/remove",
+		v1alpha1.LeftFolderRemoval{UID: uid, Permanent: permanent}, nil))
 }
 
 // folders makes one call of the folders' routes, giving it body where

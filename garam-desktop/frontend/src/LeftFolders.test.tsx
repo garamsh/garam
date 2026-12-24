@@ -3,13 +3,15 @@ import { expect, test, vi } from "vitest";
 
 import { LeftFolders } from "./LeftFolders";
 
-const old = { bot: "reviewer", uid: "uid-1", bytes: 3 * 1024 * 1024 };
+const old = { bot: "reviewer", uid: "uid-1" };
+const leftFolderSize = async () => 3 * 1024 * 1024;
 
 test("shows nothing where nothing is left", async () => {
   const leftFolders = vi.fn(async () => []);
   const { container } = render(
     <LeftFolders
       core={{
+        leftFolderSize,
         leftFolders,
         removeLeftFolders: async () => ({ trashUnavailable: false }),
       }}
@@ -27,7 +29,9 @@ test("moves a deleted bot's folders to the trash", async () => {
     .mockResolvedValueOnce([old])
     .mockResolvedValue([]);
   const removeLeftFolders = vi.fn(async () => ({ trashUnavailable: false }));
-  render(<LeftFolders core={{ leftFolders, removeLeftFolders }} />);
+  render(
+    <LeftFolders core={{ leftFolders, leftFolderSize, removeLeftFolders }} />,
+  );
   await screen.findByText("3.0 MB");
 
   fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
@@ -42,7 +46,11 @@ test("removes for good only where asked again for want of a trash", async () => 
   }));
   render(
     <LeftFolders
-      core={{ leftFolders: async () => [old], removeLeftFolders }}
+      core={{
+        leftFolders: async () => [old],
+        leftFolderSize,
+        removeLeftFolders,
+      }}
     />,
   );
   await screen.findByText("reviewer");
@@ -54,5 +62,38 @@ test("removes for good only where asked again for want of a trash", async () => 
 
   await waitFor(() =>
     expect(removeLeftFolders).toHaveBeenLastCalledWith("uid-1", true),
+  );
+});
+
+test("names a bot before its folders are measured", async () => {
+  render(
+    <LeftFolders
+      core={{
+        leftFolders: async () => [old],
+        leftFolderSize: () => new Promise<number>(() => {}),
+        removeLeftFolders: async () => ({ trashUnavailable: false }),
+      }}
+    />,
+  );
+
+  await screen.findByText("reviewer");
+  expect(screen.getByRole("button", { name: "Move to trash" })).toBeDefined();
+});
+
+test("says so where the folders cannot be read", async () => {
+  render(
+    <LeftFolders
+      core={{
+        leftFolders: async () => {
+          throw new Error("POST /daemon/v1alpha1/folders: 503");
+        },
+        leftFolderSize,
+        removeLeftFolders: async () => ({ trashUnavailable: false }),
+      }}
+    />,
+  );
+
+  await screen.findByText(
+    "Couldn’t read the folders of deleted bots. Check the garam bot service.",
   );
 });

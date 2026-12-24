@@ -39,6 +39,7 @@ type folderKeeper struct {
 	// noTrash names the workspace whose folder has none.
 	noTrash workspace.Name
 	removed map[workspace.Name]hostworkspace.Removal
+	sizes   map[workspace.Name]int64
 }
 
 func (k *folderKeeper) Folders(context.Context) ([]hostworkspace.Folder, error) {
@@ -60,6 +61,10 @@ func (k *folderKeeper) Removable(name workspace.Name) error {
 	return nil
 }
 
+func (k *folderKeeper) Size(_ context.Context, name workspace.Name) (int64, error) {
+	return k.sizes[name], nil
+}
+
 func (k *folderKeeper) RemoveFolder(_ context.Context, name workspace.Name, r hostworkspace.Removal) error {
 	k.removed[name] = r
 	return nil
@@ -67,12 +72,13 @@ func (k *folderKeeper) RemoveFolder(_ context.Context, name workspace.Name, r ho
 
 func folderFixture() (*folderPlace, *folderKeeper, Folders) {
 	place := &folderPlace{stopped: true}
-	keeper := &folderKeeper{removed: map[workspace.Name]hostworkspace.Removal{}, folders: []hostworkspace.Folder{
-		{Name: "a-main", Bot: "ada", UID: "now", Path: "/a", Bytes: 1},
-		{Name: "a-before", Bot: "ada", UID: "before", Path: "/b", Bytes: 2},
-		{Name: "gone-1", Bot: "gone", UID: "g", Path: "/c", Bytes: 3},
-		{Name: "gone-2", Bot: "gone", UID: "g", Path: "/d", Bytes: 4},
-	}}
+	keeper := &folderKeeper{removed: map[workspace.Name]hostworkspace.Removal{},
+		sizes: map[workspace.Name]int64{"gone-1": 3, "gone-2": 4}, folders: []hostworkspace.Folder{
+			{Name: "a-main", Bot: "ada", UID: "now", Path: "/a"},
+			{Name: "a-before", Bot: "ada", UID: "before", Path: "/b"},
+			{Name: "gone-1", Bot: "gone", UID: "g", Path: "/c"},
+			{Name: "gone-2", Bot: "gone", UID: "g", Path: "/d"},
+		}}
 	return place, keeper, NewFolders(place, []WorkspaceProvider{{Name: "host", Provider: keeper}}, nil, nil)
 }
 
@@ -113,7 +119,22 @@ func TestFolders_LeftAreThoseOfBotsNoLongerHeld(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []v1alpha1.LeftFolder{
-		{Bot: "ada", UID: "before", Path: "/b", Bytes: 2},
-		{Bot: "gone", UID: "g", Path: "/c", Bytes: 7},
+		{Bot: "ada", UID: "before", Path: "/b"},
+		{Bot: "gone", UID: "g", Path: "/c"},
 	}, left)
+	size, err := folders.LeftSize(t.Context(), "g")
+	require.NoError(t, err)
+	assert.Equal(t, int64(7), size)
+}
+
+func TestFolders_CheckChangesNothingOfARunningBot(t *testing.T) {
+	place, keeper, folders := folderFixture()
+	place.stopped = false
+	require.NoError(t, folders.Check(t.Context(), "ada"))
+	keeper.noTrash = "a-main"
+
+	err := folders.Check(t.Context(), "ada")
+
+	assert.ErrorIs(t, err, ErrTrashUnavailable)
+	assert.Empty(t, keeper.removed)
 }

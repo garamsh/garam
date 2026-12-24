@@ -1,12 +1,17 @@
 package hostworkspace
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/trash"
 )
 
 func TestKeep(t *testing.T) {
@@ -78,4 +83,157 @@ func TestKeep_WithNoTrashChangesNothing(t *testing.T) {
 	require.Error(t, keep(dir, "helper", true))
 
 	assert.FileExists(t, secret)
+}
+
+// aFolder is a workspace's folder below a trash of the test's own, and writes into it.
+func aFolder(t *testing.T) (dir, trashed string, write func(at, content string)) {
+	t.Helper()
+	root := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", filepath.Join(root, "xdg"))
+	dir = filepath.Join(root, "workspace")
+	write = func(at, content string) {
+		t.Helper()
+		at = filepath.Join(dir, at)
+		require.NoError(t, os.MkdirAll(filepath.Dir(at), 0o700))
+		require.NoError(t, os.WriteFile(at, []byte(content), 0o600))
+	}
+
+	return dir, filepath.Join(root, "xdg/Trash/files/bot-helper"), write
+}
+
+func TestKeep_TellsASecretByWhatItHolds(t *testing.T) {
+	dir, trashed, write := aFolder(t)
+	const key = "-----BEGIN OPENSSH PRIVATE KEY-----\nx\n"
+	secrets := map[string]string{
+		"home/.pypirc": "x", "home/.pgpass": "x", "home/.config/gcloud/credentials.db": "x", "home/.azure/token": "x",
+		"home/.cargo/credentials.toml": "x", "home/.cargo/credentials": "x", "data/server.pem": key, "home/keys/id_work": key,
+		"data/.npmrc": "registry=https://r\n//r/:_authToken=abc\n", "data/old/.npmrc": "_password = abc\n",
+		"engine/opencode.db": "x", "home/.local/share/opencode/opencode-dev.db-wal": "x",
+	}
+	kept := map[string]string{
+		"data/cert.pem": "-----BEGIN CERTIFICATE-----\n", "home/keys/id_work.pub": "ssh-ed25519 x",
+		"home/.npmrc": "registry=https://r\n# _authToken=\n", "data/.env.sample": "x", "data/.env.template": "x",
+		"data/opencode.db": "a file the Bot made",
+	}
+	for at, content := range secrets {
+		write(at, content)
+	}
+	for at, content := range kept {
+		write(at, content)
+	}
+
+	require.NoError(t, keep(dir, "helper", false))
+
+	for at := range secrets {
+		assert.NoFileExists(t, filepath.Join(trashed, at), at)
+	}
+	for at := range kept {
+		assert.FileExists(t, filepath.Join(trashed, at), at)
+	}
+}
+
+func TestKeep_RemovesEveryRecordWithTheChat(t *testing.T) {
+	dir, trashed, write := aFolder(t)
+	records := []string{
+		"home/.codex/archived_sessions/a.jsonl", "home/.codex/session_index.jsonl", "engine/plans/one.md",
+		"engine/paste-cache/one.txt", "engine/transcripts/one.jsonl",
+	}
+	for _, at := range records {
+		write(at, "x")
+	}
+	write("data/kept", "x")
+
+	require.NoError(t, keep(dir, "helper", true))
+
+	for _, at := range records {
+		assert.NoFileExists(t, filepath.Join(trashed, at), at)
+	}
+}
+
+// A name that is not UTF-8, as an archive made with another code page unpacks.
+func TestKeep_TakesNamesThatAreNotUTF8(t *testing.T) {
+	dir, trashed, write := aFolder(t)
+	const name = "\xc7\xd1\xb1\xdb"
+	write("data/"+name+"/"+name, "x")
+	write("data/"+name+"/.env", "x")
+	write("engine/projects/"+name+"/"+name+".jsonl", "x")
+
+	require.NoError(t, keep(dir, "helper", true))
+
+	assert.FileExists(t, filepath.Join(trashed, "data", name, name))
+	assert.NoFileExists(t, filepath.Join(trashed, "data", name, ".env"))
+	assert.NoFileExists(t, filepath.Join(trashed, "engine/projects", name, name+".jsonl"))
+}
+
+func TestKeep_ARefusedRenameRemovesNothing(t *testing.T) {
+	dir, trashed, write := aFolder(t)
+	write("data/made", "x")
+	write("data/.env", "x")
+	require.NoError(t, trash.Available(filepath.Join(dir, "x")))
+	files := filepath.Dir(trashed)
+	require.NoError(t, os.Chmod(files, 0o500))
+	t.Cleanup(func() { _ = os.Chmod(files, 0o700) })
+
+	require.ErrorIs(t, keep(dir, "helper", true), trash.ErrUnavailable)
+
+	assert.FileExists(t, filepath.Join(dir, "data/made"))
+	assert.FileExists(t, filepath.Join(dir, "data/.env"))
+}
+
+func TestKeep_AFailedMoveIsTakenBack(t *testing.T) {
+	dir, trashed, write := aFolder(t)
+	write("data/made", "x")
+	write("home/made", "x")
+	moveToTrash = func(string, time.Time) error { return errors.New("the disk failed") }
+	t.Cleanup(func() { moveToTrash = trash.Move })
+
+	require.Error(t, keep(dir, "helper", false))
+
+	assert.FileExists(t, filepath.Join(dir, "data/made"))
+	assert.FileExists(t, filepath.Join(dir, "home/made"))
+	assert.NoDirExists(t, filepath.Join(dir, "bot-helper"))
+	moveToTrash = trash.Move
+	require.NoError(t, keep(dir, "helper", false))
+	assert.FileExists(t, filepath.Join(trashed, "data/made"))
+}
+
+// A removal that ended with the daemon, at each step, is done again.
+func TestKeep_GoesOnAfterEachStep(t *testing.T) {
+	for step, left := range map[string][]string{
+		"the folder was made":           {"data/made", "home/made"},
+		"one part was staged":           {"bot-helper/data/made", "home/made"},
+		"every part was staged":         {"bot-helper/data/made", "bot-helper/home/made"},
+		"the parts were being stripped": {"bot-helper/data/made", "bot-helper/home/made", "bot-helper/home/.netrc"},
+	} {
+		t.Run(step, func(t *testing.T) {
+			dir, trashed, write := aFolder(t)
+			require.NoError(t, os.MkdirAll(filepath.Join(dir, "bot-helper"), 0o700))
+			for _, at := range left {
+				write(at, "x")
+			}
+
+			require.NoError(t, keep(dir, "helper", false))
+
+			assert.FileExists(t, filepath.Join(trashed, "data/made"))
+			assert.FileExists(t, filepath.Join(trashed, "home/made"))
+			assert.NoFileExists(t, filepath.Join(trashed, "home/.netrc"))
+			// The move done, only the record is left to remove.
+			require.NoError(t, keep(dir, "helper", false))
+			assert.NoDirExists(t, trashed+".2")
+		})
+	}
+}
+
+func TestRun_TakesBackAMoveCutShortBeforeTheWorkspaceStarts(t *testing.T) {
+	p := &Provider{cfg: Config{Place: "place", StateDir: t.TempDir()}}
+	const name = v1alpha1.Name("ws")
+	dir := p.cfg.dir(name)
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "bot-helper/data"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "bot-helper/data/made"), nil, 0o600))
+	require.NoError(t, p.cfg.save(name, record{Spec: v1alpha1.Spec{Labels: map[string]string{LabelBotName: "helper"}}}))
+
+	require.NoError(t, p.run(name, false))
+
+	assert.FileExists(t, filepath.Join(dir, "data/made"))
+	assert.NoDirExists(t, filepath.Join(dir, "bot-helper"))
 }

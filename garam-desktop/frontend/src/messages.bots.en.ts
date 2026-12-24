@@ -339,11 +339,14 @@ export const botsEn = {
   "delete.body": "The bot's memory and the files it made go to the trash.",
   "delete.withChat": "Delete the chat too",
   "delete.tooOld":
-    "The daemon is too old, so {name} was left as it was. Update the daemon.",
+    "The garam bot service is too old, so {name} was left as it was. Update the service.",
   "delete.openFolder": "Open folder",
+  "delete.secrets": "Its logins and keys are deleted for good.",
   "delete.noTrash": "This PC has no trash to use. Delete for good?",
   "delete.permanent": "Delete for good",
   "left.title": "Folders of deleted bots",
   "left.toTrash": "Move to trash",
+  "left.unread":
+    "Couldn’t read the folders of deleted bots. Check the garam bot service.",
   "left.noTrash": "There is no trash to use.",
 } as const;

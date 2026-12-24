@@ -19,12 +19,43 @@ import (
 // ErrUnavailable is that a path's filesystem has no trash it can be renamed into.
 var ErrUnavailable = errors.New("there is no trash for this folder")
 
-// Available reports, as ErrUnavailable, that path cannot be moved to the trash. It makes the trash's
-// folders where they are missing.
+// Available reports, as ErrUnavailable, that path cannot be moved to the trash. It tries the move
+// with an empty file made beside path, since two folders of one device can still refuse a rename
+// between them, as two bind mounts of one filesystem do. It makes the trash's folders where they are
+// missing.
 func Available(path string) error {
-	_, err := binFor(path)
+	b, err := binFor(path)
+	if err != nil {
+		return err
+	}
+	probe, err := emptyFile(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	moved := filepath.Join(b.dir, "files", filepath.Base(probe))
+	if err := os.Rename(probe, moved); err != nil {
+		return errors.Join(fmt.Errorf("%w: %v", ErrUnavailable, err), os.Remove(probe))
+	}
+	if err := os.Remove(moved); err != nil {
+		return err
+	}
+	// A move records the file too, so the records have to take one.
+	record, err := emptyFile(filepath.Join(b.dir, "info"))
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
 
-	return err
+	return os.Remove(record)
+}
+
+// emptyFile makes an empty file of a name nothing has in the folder dir.
+func emptyFile(dir string) (string, error) {
+	f, err := os.CreateTemp(dir, ".trash-probe-*")
+	if err != nil {
+		return "", err
+	}
+
+	return f.Name(), f.Close()
 }
 
 // Move moves path into the trash of its filesystem, saying it was deleted at now.
@@ -167,7 +198,10 @@ func deviceOfNearest(path string) (uint64, error) {
 	}
 }
 
-func deviceOf(path string) (uint64, error) {
+// deviceOf is the filesystem path is on, which a test makes another one.
+var deviceOf = statDevice
+
+func statDevice(path string) (uint64, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return 0, err

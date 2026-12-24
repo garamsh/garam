@@ -75,6 +75,8 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   }),
   openBotFolders: async () => {},
   leftFolders: async () => [],
+  checkDelete: async () => ({ tooOld: false, trashUnavailable: false }),
+  leftFolderSize: async () => 0,
   removeLeftFolders: async () => ({ trashUnavailable: false }),
   memory: async () => ({
     state: MemoryState.MemoryRead,

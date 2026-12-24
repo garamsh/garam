@@ -314,6 +314,22 @@ export interface DeleteAnswer {
 }
 
 /**
+ * DeleteCheck is what stands against deleting a Bot, asked before
+ * anything of it is deleted.
+ */
+export interface DeleteCheck {
+    /**
+     * TooOld says the daemon cannot remove the Bot's folders.
+     */
+    "tooOld": boolean;
+
+    /**
+     * TrashUnavailable says the PC has no trash for them.
+     */
+    "trashUnavailable": boolean;
+}
+
+/**
  * DeveloperOutcome says what asking for the daemon's developer mode
  * to change came to.
  */

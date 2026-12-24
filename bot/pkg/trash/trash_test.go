@@ -61,3 +61,19 @@ func TestMoveFollowsNoLink(t *testing.T) {
 	require.NoError(t, trash.Move(link, time.Now()))
 	assert.DirExists(t, outside)
 }
+
+func TestAvailableWhereTheRenameIsRefused(t *testing.T) {
+	root := t.TempDir()
+	data := filepath.Join(root, "data")
+	t.Setenv("XDG_DATA_HOME", data)
+	folder := filepath.Join(root, "folder")
+	require.NoError(t, trash.Available(folder))
+	files := filepath.Join(data, "Trash/files")
+	require.NoError(t, os.Chmod(files, 0o500))
+	t.Cleanup(func() { _ = os.Chmod(files, 0o700) })
+
+	assert.ErrorIs(t, trash.Available(folder), trash.ErrUnavailable)
+	left, err := filepath.Glob(filepath.Join(root, ".trash-probe-*"))
+	require.NoError(t, err)
+	assert.Empty(t, left, "the file the move was tried with is gone")
+}

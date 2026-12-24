@@ -34,7 +34,10 @@ type Gateway interface {
 	// forgotten. A copy the gateway does not take is left out, and
 	// answered with why; a model key's is told to the daemon as
 	// MissingRefused. The error is nil where every other copy is set.
-	Set(ctx context.Context, copies []Copy) (LeftOut, error)
+	// errands are the bots that do errands, by whose they are: each
+	// reaches its model as that bot does, with its model keys and against
+	// its limits, and with none of its other secrets.
+	Set(ctx context.Context, copies []Copy, errands map[string][]string) (LeftOut, error)
 	// Drop takes the copy of the secret id for bot out of those Set was
 	// last given, and leaves the others as they are. It is false where
 	// Set was given none yet.
@@ -137,11 +140,11 @@ func WithGateway(gateway Gateway) Option {
 // noGateway is the Gateway of a PC without one.
 type noGateway struct{}
 
-func (noGateway) Ready(context.Context) (bool, error)                { return false, nil }
-func (noGateway) Set(context.Context, []Copy) (LeftOut, error)       { return nil, nil }
-func (noGateway) Drop(context.Context, string, string) (bool, error) { return false, nil }
-func (noGateway) UnlistModelKeys(context.Context) error              { return nil }
-func (noGateway) HoldNoModelKeys(context.Context) error              { return nil }
+func (noGateway) Ready(context.Context) (bool, error)                               { return false, nil }
+func (noGateway) Set(context.Context, []Copy, map[string][]string) (LeftOut, error) { return nil, nil }
+func (noGateway) Drop(context.Context, string, string) (bool, error)                { return false, nil }
+func (noGateway) UnlistModelKeys(context.Context) error                             { return nil }
+func (noGateway) HoldNoModelKeys(context.Context) error                             { return nil }
 
 // gatewayFailed reads a gateway's failure as ErrGateway, with what the
 // gateway said.
@@ -202,37 +205,10 @@ func WithOrganizations(decides func(ctx context.Context, bot string) (bool, erro
 }
 
 // WithErrands has the bots that errands answers by the bot whose errands
-// they do each be given that bot's model keys, as copies of their own,
-// and no other secret of it. They follow the bot's own: one it has no
-// use of now they have none of either.
+// they do each reach its model with that bot's model keys, as that bot
+// would: what they use is its use, held to its limits.
 func WithErrands(errands func(ctx context.Context) (map[string][]string, error)) Option {
 	return func(s *service) { s.errands = errands }
-}
-
-// errandsOf are the bots that do errands, by whose they are.
-func (s *service) errandsOf(ctx context.Context) (map[string][]string, error) {
-	if s.errands == nil {
-		return nil, nil
-	}
-	return s.errands(ctx)
-}
-
-// forErrands are the copies of a model key for the bots that do errands
-// of the one c is for: c's own but for the bot and the names.
-func forErrands(c Copy, bots []string) []Copy {
-	if c.Binding.Model == "" {
-		return nil
-	}
-	var all []Copy
-	for _, bot := range slices.Sorted(slices.Values(bots)) {
-		one := c
-		one.Bot = bot
-		if c.Missing == "" {
-			one.Binding.Gateway, one.Binding.Placeholder = GatewayName(c.Binding.Secret, bot), StandIn(c.Binding.Secret, bot)
-		}
-		all = append(all, one)
-	}
-	return all
 }
 
 // WithClock sets what tells how long an allowance stands, in place of
@@ -260,10 +236,6 @@ type gathered struct {
 // leave out that copy alone. It asks no check itself. s.step is held.
 func (s *service) copies(ctx context.Context) (gathered, error) {
 	kept, err := s.repository.List(ctx)
-	if err != nil {
-		return gathered{}, err
-	}
-	errands, err := s.errandsOf(ctx)
 	if err != nil {
 		return gathered{}, err
 	}
@@ -306,9 +278,6 @@ func (s *service) copies(ctx context.Context) (gathered, error) {
 			}
 			all.copies = append(all.copies, copyFor(k, bot, value))
 		}
-	}
-	for _, c := range slices.Clone(all.copies) {
-		all.copies = append(all.copies, forErrands(c, errands[c.Bot])...)
 	}
 	return all, nil
 }
@@ -613,7 +582,13 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	for _, c := range all.copies {
 		s.given[use{bot: c.Bot, secret: c.Binding.Secret}] = true
 	}
-	unset, err := s.gateway.Set(ctx, all.copies)
+	errands := map[string][]string{}
+	if s.errands != nil {
+		if errands, err = s.errands(ctx); err != nil {
+			return nil, err
+		}
+	}
+	unset, err := s.gateway.Set(ctx, all.copies, errands)
 	if err != nil {
 		return nil, gatewayFailed(err)
 	}
@@ -641,16 +616,9 @@ func (s *service) dropDenied(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	errands, err := s.errandsOf(ctx)
-	if err != nil {
-		return err
-	}
 	stays := map[use]bool{}
 	for _, u := range all {
 		stays[u] = s.stands(u).ok
-		for _, bot := range errands[u.bot] {
-			stays[use{bot: bot, secret: u.secret}] = stays[u]
-		}
 	}
 	for u := range s.given {
 		if stays[u] {

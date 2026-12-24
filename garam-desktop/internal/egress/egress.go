@@ -134,6 +134,9 @@ type Gateway struct {
 	copies []secret.Copy
 	set    bool
 	apps   []App
+	// errands are the bots that do errands Set was last given, by whose
+	// they are.
+	errands map[string][]string
 	// listed says that the lists of model keys made of copies are the
 	// hub's: the last Set succeeded, and no UnlistModelKeys came since.
 	listed bool
@@ -167,8 +170,10 @@ func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 // (bot files): its destination list, so the daemon sends a bot's
 // requests to the gateway for the sites its table holds alone, its
 // model keys, which the daemon hands the bot's engine, and the CA the
-// gateway makes for it, which the bot trusts.
-func (g *Gateway) Set(ctx context.Context, copies []secret.Copy) (secret.LeftOut, error) {
+// gateway makes for it, which the bot trusts. An errand's bot has the
+// list of model keys of the bot it is of, and a link to that bot's LLM
+// socket for its own.
+func (g *Gateway) Set(ctx context.Context, copies []secret.Copy, errands map[string][]string) (secret.LeftOut, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if err := g.unlist(); err != nil {
@@ -176,7 +181,7 @@ func (g *Gateway) Set(ctx context.Context, copies []secret.Copy) (secret.LeftOut
 	}
 	// They are kept before the gateway takes them, so that no SetApps puts
 	// a copy left out of them back where this fails part way.
-	g.copies, g.set = slices.Clone(copies), true
+	g.copies, g.errands, g.set = slices.Clone(copies), errands, true
 	left, err := g.setTable(ctx, g.apps)
 	if err != nil {
 		return nil, err
@@ -266,6 +271,17 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		return nil, ErrNoKey
 	}
 	table, files, left := tableOf(g.dir, keys[0], g.copies, apps)
+	for bot, errands := range g.errands {
+		f := files[bot]
+		if f == nil || len(f.models) == 0 {
+			continue
+		}
+		// The gateway counts a limit by the workspace a request came for, so
+		// an errand's comes by its bot's own socket.
+		for _, errand := range errands {
+			files[errand] = &botFiles{models: f.models, of: bot}
+		}
+	}
 	err = called(g.put(ctx, table))
 	if !errors.Is(err, ErrRefused) {
 		g.apps = apps
@@ -293,6 +309,9 @@ func (g *Gateway) put(ctx context.Context, table egressapi.Table) error {
 type botFiles struct {
 	hosts  []string
 	models []egresssocket.Model
+	// of is the bot whose errands this one does, whose LLM socket it has
+	// a link to; empty for any other.
+	of string
 }
 
 // tableOf is the table of copies and apps of the gateway in dir, each
@@ -495,13 +514,42 @@ func (g *Gateway) writeEach(ctx context.Context, files map[string]*botFiles) err
 		for _, path := range []string{egresssocket.HostsFile(g.dir, bot), egresssocket.ModelsFile(g.dir, bot), egresssocket.CAFile(g.dir, bot)} {
 			keep[filepath.Base(path)] = true
 		}
+		if f.of != "" {
+			keep[filepath.Base(egresssocket.LLM(g.dir, bot))] = true
+			failed = append(failed, linkLLM(g.dir, bot, f.of))
+		}
 		failed = append(failed, egresssocket.WriteHosts(g.dir, bot, f.hosts), egresssocket.WriteModels(g.dir, bot, f.models),
 			g.writeCA(ctx, bot))
 	}
-	failed = append(failed, g.removeFiles(func(name string) bool {
+	failed = append(failed, g.removeLinks(keep), g.removeFiles(func(name string) bool {
 		return !keep[name] && slices.ContainsFunc(botFileSuffixes, func(s string) bool { return strings.HasSuffix(name, s) })
 	}))
 	return errors.Join(failed...)
+}
+
+// linkLLM makes bot's LLM socket in dir a link to that of the bot of.
+func linkLLM(dir, bot, of string) error {
+	path, target := egresssocket.LLM(dir, bot), filepath.Base(egresssocket.LLM(dir, of))
+	if at, err := os.Readlink(path); err == nil && at == target {
+		return nil
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return os.Symlink(target, path)
+}
+
+// removeLinks removes each link of linkLLM that keep does not name.
+func (g *Gateway) removeLinks(keep map[string]bool) error {
+	entries, err := os.ReadDir(egresssocket.Sockets(g.dir))
+	if err != nil {
+		return err
+	}
+	links := map[string]bool{}
+	for _, e := range entries {
+		links[e.Name()] = e.Type() == fs.ModeSymlink && !keep[e.Name()]
+	}
+	return g.removeFiles(func(name string) bool { return links[name] })
 }
 
 // removeFiles removes each file of the gateway's sockets' folder whose

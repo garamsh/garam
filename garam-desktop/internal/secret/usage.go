@@ -101,39 +101,22 @@ func (l *Ledger) Add(events ...UsageEvent) {
 	}
 }
 
-// Of answers the usage of bindings together by model, in model order,
-// and none where no event named one.
-func (l *Ledger) Of(bindings ...string) []ModelUsage {
+// Of answers the usage of binding by model, in model order, and none
+// where no event named it.
+func (l *Ledger) Of(binding string) []ModelUsage {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	usage := []ModelUsage{}
-	for _, binding := range bindings {
-		for _, u := range l.by[binding] {
-			at := slices.IndexFunc(usage, func(c ModelUsage) bool { return c.Model == u.Model })
-			if at < 0 {
-				at = len(usage)
-				usage = append(usage, ModelUsage{Model: u.Model, Since: u.Since})
-			}
-			usage[at].add(*u)
+	for _, u := range l.by[binding] {
+		c := *u
+		if u.LimitAt != nil {
+			at := *u.LimitAt
+			c.LimitAt = &at
 		}
+		usage = append(usage, c)
 	}
 	slices.SortFunc(usage, func(a, b ModelUsage) int { return strings.Compare(a.Model, b.Model) })
 	return usage
-}
-
-// add counts what u did in with c, the latest limit reached standing.
-func (c *ModelUsage) add(u ModelUsage) {
-	c.Requests += u.Requests
-	c.InputTokens += u.InputTokens
-	c.OutputTokens += u.OutputTokens
-	c.Refused += u.Refused
-	if u.Since.Before(c.Since) {
-		c.Since = u.Since
-	}
-	if u.LimitAt != nil && (c.LimitAt == nil || u.LimitAt.After(*c.LimitAt)) {
-		at := *u.LimitAt
-		c.Limit, c.LimitAt = u.Limit, &at
-	}
 }
 
 // WithUsage answers, on each bot given a model key, the usage ledger

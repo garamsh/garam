@@ -1052,8 +1052,10 @@ func TestRun_DeletingTheBotCutsItsRunAndRemovesTheErrandsBotAtOnce(t *testing.T)
 				p.mu.Unlock()
 				if told {
 					r.Removed("scout")
+					after(time.Second)
+				} else {
+					after(3 * time.Second)
 				}
-				after(3 * time.Second)
 				assert.Equal(t, []string{"take e1", "end e1 cut_off"}, g.words())
 				assert.Empty(t, p.bots)
 				assert.Empty(t, m.kept)

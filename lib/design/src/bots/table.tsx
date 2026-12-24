@@ -368,7 +368,9 @@ export function BotsTable({
                   </td>
                 )}
                 <td className="px-2 sm:px-3 max-md:mt-2 max-md:ml-3 max-md:min-w-0 max-md:px-0">
-                  <div className="flex max-w-56">{row.place}</div>
+                  {/* Its own width, or the name column takes all
+                      but a letter of it. */}
+                  <div className="flex max-w-56 md:w-max">{row.place}</div>
                 </td>
                 <td aria-hidden className="max-xl:hidden" />
               </tr>

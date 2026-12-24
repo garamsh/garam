@@ -108,12 +108,14 @@ function sorted(rows: Row[], sort?: Sort) {
   );
 }
 
-// The columns' widths where there is room; the name takes the rest.
+// The least each column takes where there is room, its padding not
+// counted; the name takes the rest. It is the heading that carries it:
+// a width on the cell gives way to the name's.
 const WIDTHS: Record<Column, string> = {
-  "bots.name": "",
-  "bots.state": "xl:w-45.5",
-  "bots.ai": "xl:w-45.5",
-  "bots.where": "xl:w-65.5",
+  "bots.name": "md:min-w-28",
+  "bots.state": "xl:min-w-39.5",
+  "bots.ai": "xl:min-w-39.5",
+  "bots.where": "xl:min-w-59.5",
 };
 
 // Which place's bots are listed; no value of a select may be empty, so
@@ -278,7 +280,7 @@ export function BotsTable({
                       ? "descending"
                       : "ascending"
                 }
-                className={`px-2 font-medium sm:px-3 ${WIDTHS[column]} ${column === "bots.name" ? "" : "max-md:hidden"} ${column === "bots.ai" && chosen ? "max-xl:hidden" : ""}`}
+                className={`px-2 font-medium sm:px-3 ${column === "bots.name" ? "" : "max-md:hidden"} ${column === "bots.ai" && chosen ? "max-xl:hidden" : ""}`}
               >
                 <button
                   type="button"
@@ -288,9 +290,9 @@ export function BotsTable({
                       down: sort?.column === column && !sort.down,
                     })
                   }
-                  // The name column gives way to the others, down to a
-                  // width that still tells one bot from another.
-                  className={`inline-flex items-center gap-1.5 rounded-sm whitespace-nowrap hover:text-foreground ${column === "bots.name" ? "md:min-w-28" : ""}`}
+                  // Beside an open profile there is only the room the
+                  // names need.
+                  className={`inline-flex items-center gap-1.5 rounded-sm whitespace-nowrap hover:text-foreground ${column === "bots.name" || !chosen ? WIDTHS[column] : ""}`}
                 >
                   {t(column)}
                   {sort?.column !== column ? (

@@ -84,7 +84,7 @@ export function ChatTranscript({
               // Under the reader's own it takes no room, and lies over
               // the space between messages while it shows.
               line.mine
-                ? "pointer-events-none absolute top-full right-0 z-10 -mt-3 rounded-md opacity-0 max-md:static max-md:mt-0 max-md:h-1 max-md:overflow-hidden max-md:group-focus-within/said:h-10 max-md:has-aria-expanded:h-10 group-focus-within/said:pointer-events-auto group-focus-within/said:opacity-100 group-hover/said:pointer-events-auto group-hover/said:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100"
+                ? "pointer-events-none absolute top-full right-0 z-10 -mt-4 rounded-md opacity-0 max-md:static max-md:mt-0 max-md:h-1 max-md:overflow-hidden max-md:group-focus-within/said:h-10 max-md:has-aria-expanded:h-10 group-focus-within/said:pointer-events-auto group-focus-within/said:opacity-100 group-hover/said:pointer-events-auto group-hover/said:opacity-100 has-aria-expanded:pointer-events-auto has-aria-expanded:opacity-100"
                 : "mt-1",
             )}
           >
@@ -149,7 +149,7 @@ export function ChatTranscript({
                   )}
                   {line.above}
                   {line.mine ? (
-                    <div className="relative flex max-w-full min-w-0 justify-end">
+                    <div className="relative flex max-w-full min-w-0 flex-col items-end md:pb-1">
                       <div
                         className={cn(
                           "max-w-full min-w-0 rounded-composer bg-muted px-4.25 py-2.75 text-read break-keep wrap-anywhere",

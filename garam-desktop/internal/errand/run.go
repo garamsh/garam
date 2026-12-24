@@ -96,7 +96,12 @@ var errFailed = errors.New("the bot ended its turn with the task as it was")
 // it answers, and one the app quits in is told when the app next runs.
 func (r *run) work(ctx context.Context) {
 	defer r.service.left(r)
-	err := r.whileWanted(ctx)
+	// The workspace is opened before all that may be cut, so that why the
+	// run ended is kept beside it.
+	err := r.open(ctx)
+	if err == nil {
+		err = r.whileWanted(ctx)
+	}
 	r.settleBot(ctx)
 	// A call that is being answered may be the bot's word that ends the
 	// run.
@@ -213,8 +218,17 @@ func (r *run) settleBot(ctx context.Context) {
 // do starts the run's Bot and stays with it until its turn ends.
 func (r *run) do(ctx context.Context) error {
 	s := r.service
-	if err := r.open(ctx); err != nil {
-		return err
+	// A pause between the look at the bot and the run's being known here
+	// was told to nobody.
+	switch reason, err := s.place.Unable(ctx, r.bot); {
+	case errors.Is(err, ErrGone):
+		r.orphan()
+		return errCut
+	case err != nil:
+		return fmt.Errorf("read whether the bot is paused: %w", err)
+	case reason == ReasonPaused:
+		r.cut(ReasonPaused)
+		return errCut
 	}
 	// The Bot is declared after its key is known: one the place knows of
 	// no key for would run on the owner's login.

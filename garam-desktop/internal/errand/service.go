@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -160,6 +161,7 @@ func (s *Service) wait(ctx context.Context, d time.Duration) bool {
 // round ends the runs garam holds that no process has the key of, and
 // takes what waits only once garam answered every one of them.
 func (s *Service) round(ctx context.Context, running *sync.WaitGroup) error {
+	s.held = nil
 	if err := s.tidy(ctx); err != nil {
 		return err
 	}
@@ -175,7 +177,60 @@ func (s *Service) round(ctx context.Context, running *sync.WaitGroup) error {
 			return fmt.Errorf("tell garam that a run was cut off: %w", err)
 		}
 	}
-	return s.take(ctx, all, running)
+	resumed, failed := s.resume(ctx)
+	if resumed {
+		if all, err = s.garam.List(ctx); err != nil {
+			return errors.Join(failed, err)
+		}
+	}
+	return errors.Join(failed, s.take(ctx, all, running))
+}
+
+// resume has the errands whose run ended for what has passed since wait
+// again, and says whether one does. They are then taken in turn as any
+// other. A bot made anew under its name is another by its GRN.
+func (s *Service) resume(ctx context.Context) (bool, error) {
+	kept, err := s.repository.Workspaces(ctx)
+	if err != nil {
+		return false, err
+	}
+	kept = slices.DeleteFunc(kept, func(w Workspace) bool { return !w.Why.passes() || s.busy(w.Bot) })
+	if len(kept) == 0 {
+		return false, nil
+	}
+	bots, err := s.garam.Bots(ctx)
+	if err != nil {
+		return false, err
+	}
+	resumed := false
+	var failures []error
+	for _, w := range kept {
+		at := slices.IndexFunc(bots, func(b OwnBot) bool { return b.GRN == w.Bot && !b.Off })
+		if at < 0 {
+			continue
+		}
+		switch reason, err := s.Unable(ctx, bots[at].Name); {
+		case errors.Is(err, ErrGone):
+			continue
+		case err != nil:
+			failures = append(failures, fmt.Errorf("read whether the bot can go on: %w", err))
+			continue
+		case reason != "":
+			s.held = append(s.held, bots[at].Name)
+			continue
+		}
+		err := s.garam.Restart(ctx, w.Errand, w.Run)
+		if err != nil && !answered(err) {
+			failures = append(failures, fmt.Errorf("go on with an errand: %w", err))
+			continue
+		}
+		// One that garam does not have go on is over, or was started again
+		// by its owner.
+		resumed = resumed || err == nil
+		w.Why = ""
+		failures = append(failures, s.repository.Keep(ctx, w))
+	}
+	return resumed, errors.Join(failures...)
 }
 
 // answered says whether err is garam's word that there is no such run to
@@ -235,7 +290,6 @@ func (s *Service) busy(bot string) bool {
 // take begins the errands that wait for a bot of this PC that can do
 // one and does none.
 func (s *Service) take(ctx context.Context, all []Errand, running *sync.WaitGroup) error {
-	s.held = nil
 	if !slices.ContainsFunc(all, func(e Errand) bool { return e.State == StateWaiting }) {
 		return nil
 	}
@@ -352,11 +406,16 @@ func (s *Service) sweep(ctx context.Context) error {
 		return err
 	}
 	var failures []error
+	// Bots that are not known say nothing of a workspace.
+	var bots []OwnBot
+	if len(kept) > 0 {
+		bots, _ = s.garam.Bots(ctx)
+	}
 	for _, w := range kept {
 		if s.busy(w.Bot) {
 			continue
 		}
-		due, err := s.due(ctx, w)
+		due, err := s.due(ctx, w, bots)
 		if err == nil && due {
 			err = s.remove(ctx, w.Name)
 		}
@@ -376,9 +435,14 @@ func (s *Service) sweep(ctx context.Context) error {
 	return nil
 }
 
-// due says whether w is to go: at once with its owner's bot, and else
-// some time after its task is over or was last worked on.
-func (s *Service) due(ctx context.Context, w Workspace) (bool, error) {
+// due says whether w is to go: at once with its owner's bot, one made
+// anew under its name being another, and else some time after its task
+// is over or was last worked on.
+func (s *Service) due(ctx context.Context, w Workspace, bots []OwnBot) (bool, error) {
+	if slices.ContainsFunc(bots, func(b OwnBot) bool { return b.Name == w.BotName && b.GRN != w.Bot && ownerOf(b.GRN) == ownerOf(w.Bot) }) &&
+		!slices.ContainsFunc(bots, func(b OwnBot) bool { return b.GRN == w.Bot }) {
+		return true, nil
+	}
 	switch _, err := s.place.Persona(ctx, w.BotName); {
 	case errors.Is(err, ErrGone):
 		return true, nil
@@ -393,6 +457,13 @@ func (s *Service) due(ctx context.Context, w Workspace) (bool, error) {
 		return false, nil
 	}
 	return err == nil && !at.IsZero() && time.Since(at) >= keptClosed, err
+}
+
+// ownerOf is the part of a bot's GRN that names whose it is. Another
+// person who signs in here has bots of their own by the same names.
+func ownerOf(grn string) string {
+	owner, _, _ := strings.Cut(grn, "/")
+	return owner
 }
 
 // remove deletes the errand Bot name and then its record, which is what

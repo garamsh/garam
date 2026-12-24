@@ -72,7 +72,7 @@ func (g *errandGaram) handle(w http.ResponseWriter, r *http.Request, path string
 	kim := taskJSON()["assignee"]
 	var answer any
 	switch {
-	case strings.Contains(path, "/me/errands/") || strings.HasSuffix(path, "/messages"):
+	case !strings.HasSuffix(path, "/restart") && strings.Contains(path, "/me/errands/") || strings.HasSuffix(path, "/messages"):
 		w.WriteHeader(http.StatusNoContent)
 		return
 	case strings.HasSuffix(path, "/comments"):
@@ -243,4 +243,18 @@ func TestErrands_ReadsTheIDOfTheQuestionItAsked(t *testing.T) {
 	id, err = garam.Question(t.Context(), errand.Errand{ID: "another", Org: "acme", Page: "p"})
 	require.NoError(t, err)
 	assert.Empty(t, id)
+}
+
+func TestErrands_StartsAnErrandAgainAtTheRunItStoppedAt(t *testing.T) {
+	_, g, bots, c := errandRun(t)
+	bots.person = func(w http.ResponseWriter, r *http.Request, path string) {
+		w.Header().Set("Content-Type", "application/json")
+		g.handle(w, r, path)
+	}
+	garam := account.RegisteredBots{Client: c, PC: "pc1"}.Errands()
+	route := "POST /v1/me/errands/" + errandID + "/restart"
+	require.NoError(t, garam.Restart(t.Context(), errandID, 2))
+	assert.JSONEq(t, `{"run":2}`, g.bodies[route])
+	g.refuse[route] = "cowork.errand_over"
+	require.ErrorIs(t, garam.Restart(t.Context(), errandID, 2), errand.ErrOver)
 }

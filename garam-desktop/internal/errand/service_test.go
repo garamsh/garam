@@ -123,6 +123,18 @@ func (g *garam) End(_ context.Context, id string, run int, why errand.Why) error
 	return nil
 }
 
+func (g *garam) Restart(_ context.Context, id string, run int) error {
+	if err := g.call("restart", "restart "+id); err != nil {
+		return err
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if e := g.errands[id]; e.State == errand.StateStopped && e.Run == run {
+		e.State = errand.StateWaiting
+	}
+	return nil
+}
+
 func (g *garam) Question(_ context.Context, e errand.Errand) (string, error) {
 	if err := g.call("question", ""); err != nil {
 		return "", err
@@ -224,6 +236,8 @@ type place struct {
 	// stays has a message whose turn was cut short stay with its Bot.
 	stays bool
 	turn  func(name, id, text string)
+	// read is called as the bot's persona is read, before it is answered.
+	read func()
 }
 
 func newPlace() *place {
@@ -233,6 +247,12 @@ func newPlace() *place {
 func (p *place) Unable(context.Context, string) (errand.Reason, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	switch {
+	case p.gone:
+		return "", errand.ErrGone
+	case p.paused:
+		return errand.ReasonPaused, nil
+	}
 	return p.reason, nil
 }
 
@@ -250,6 +270,9 @@ func (p *place) Persona(context.Context, string) (errand.Persona, error) {
 	defer p.mu.Unlock()
 	if p.gone {
 		return errand.Persona{}, errand.ErrGone
+	}
+	if p.read != nil {
+		p.read()
 	}
 	return p.persona, nil
 }
@@ -1005,12 +1028,10 @@ func TestRun_APauseCutsTheRunAtOnceAndItGoesOnWhereItWas(t *testing.T) {
 		p.mu.Lock()
 		p.reason, p.paused = "", false
 		p.mu.Unlock()
-		g.set(func() { g.errands["e1"].State = errand.StateWaiting })
-		r.Touch()
-		after(time.Second)
-		require.Len(t, p.given, 2)
+		after(11 * time.Second)
+		require.Len(t, p.given, 2, "it goes on by itself, wherever its bot was started")
 		assert.Contains(t, p.given[1], "errand-1 "+message+" ", "it goes on with the message it holds")
-		assert.Equal(t, "take e1", g.words()[3])
+		assert.Equal(t, []string{"restart e1", "take e1"}, g.words()[3:])
 	})
 }
 
@@ -1162,12 +1183,143 @@ func TestRun_ADayWhoseTokensAreUsedUpIsWhyARunEnded(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, errand.ReasonKeyLimit, why)
 
-		g.set(func() { g.errands["e1"].State = errand.StateWaiting })
-		r.Touch()
-		after(time.Minute)
-		assert.Len(t, g.words(), 2, "and nothing is taken until there are more")
+		after(23 * time.Hour)
+		assert.Len(t, g.words(), 2, "nothing goes on until there are more")
+		p.mu.Lock()
+		r.keys.spent = false
+		p.turn = r.says(t, finish)
+		p.mu.Unlock()
+		after(11 * time.Second)
+		assert.Equal(t, []string{"restart e1", "take e1", "finish "}, g.words()[2:], "and then it goes on by itself")
 		why, err = r.Stopped(t.Context(), "e1", 1)
 		require.NoError(t, err)
 		assert.Empty(t, why, "one that waits too long is not stopped for what ended the run before")
+	})
+}
+
+func TestRun_WhatPassedLetsNoErrandGoOnThatIsNotToBe(t *testing.T) {
+	paused := func() errand.Workspace {
+		return errand.Workspace{Name: "errand-0", Org: "acme", Page: "p", Bot: scout, BotName: "scout", Conversation: 1,
+			Errand: "e1", Run: 1, Why: errand.ReasonPaused, LastRun: time.Now()}
+	}
+	for name, c := range map[string]struct {
+		change func(*garam, *errand.Workspace)
+		words  []string
+		// asks is whether the reason is kept, to be looked at again.
+		asks bool
+	}{
+		"its task was taken back":     {func(g *garam, _ *errand.Workspace) { g.down["restart"] = errand.ErrOver }, nil, false},
+		"garam does not answer":       {func(g *garam, _ *errand.Workspace) { g.down["restart"] = errors.New("no answer") }, nil, true},
+		"its bot is switched off":     {func(g *garam, _ *errand.Workspace) { g.bots[0].Off = true }, nil, true},
+		"it failed for another thing": {func(_ *garam, w *errand.Workspace) { w.Why = "noModelKey" }, nil, true},
+		"the owner started it again": {func(g *garam, _ *errand.Workspace) {
+			g.errands["e1"].State, g.errands["e1"].Run = errand.StateOver, 2
+		}, []string{"restart e1"}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				e := waiting()
+				e.State, e.Run = errand.StateStopped, 1
+				g, w := newGaram(e), paused()
+				c.change(g, &w)
+				m := newMemory(w)
+				r := drive(t, g, newPlace(), m, finish)
+				defer r.stop()
+				after(2 * time.Minute)
+				assert.Equal(t, c.words, g.words())
+				assert.Equal(t, c.asks, m.kept["errand-0"].Why != "")
+			})
+		})
+	}
+}
+
+func TestRun_ErrandsThatGoOnTakeTheirTurns(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var all []errand.Errand
+		m := newMemory()
+		for _, id := range []string{"e1", "e2"} {
+			all = append(all, errand.Errand{ID: id, Org: "acme", Page: id, Bot: scout, Run: 1, State: errand.StateStopped})
+			m.kept["errand-"+id] = errand.Workspace{Name: "errand-" + id, Org: "acme", Page: id, Bot: scout, BotName: "scout", Conversation: 1,
+				Errand: id, Run: 1, Why: errand.ReasonPaused, LastRun: time.Now()}
+		}
+		g := newGaram(all...)
+		r := start(t, g, newPlace(), m)
+		defer r.stop()
+		after(time.Minute)
+		assert.Equal(t, []string{"restart e1", "restart e2", "take e1"}, g.words(), "one at a time")
+	})
+}
+
+// The owner pauses the bot after it was looked at and before its run is
+// known here, so nobody told the run.
+func TestRun_APauseJustBeforeTheRunIsSeenAsItBegins(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g, p := newGaram(waiting()), newPlace()
+		p.read = func() { p.paused = true }
+		r := start(t, g, p, newMemory())
+		defer r.stop()
+		after(time.Second)
+		assert.Equal(t, []string{"take e1", "end e1 cut_off"}, g.words())
+		assert.Empty(t, p.declared, "no bot is made for it")
+		p.mu.Lock()
+		p.read, p.paused = nil, false
+		p.mu.Unlock()
+		after(11 * time.Second)
+		assert.Equal(t, []string{"restart e1", "take e1"}, g.words()[2:])
+	})
+}
+
+// A bot deleted and made again under its name is another: it has
+// nothing of the one before, whose errands' Bots go.
+func TestRun_ABotMadeAgainUnderItsNameGoesOnWithNothingOfTheOneBefore(t *testing.T) {
+	kept := errand.Workspace{Name: "errand-0", Org: "acme", Page: "p", Bot: scout, BotName: "scout", Conversation: 1,
+		Errand: "e1", Run: 1, Message: "m0", Why: errand.ReasonPaused}
+	for name, c := range map[string]struct {
+		grn   string
+		stays bool
+	}{
+		"made again":              {scout + "-2", false},
+		"of another who signs in": {"grn:user-lee/iam/bot/scout", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				old := waiting()
+				old.State, old.Run = errand.StateStopped, 1
+				given := waiting()
+				given.ID, given.Bot = "e2", c.grn
+				g, p := newGaram(old, given), newPlace()
+				g.bots = []errand.OwnBot{{Name: "scout", GRN: c.grn}}
+				p.bots["errand-0"] = true
+				w := kept
+				w.LastRun = time.Now()
+				m := newMemory(w)
+				r := drive(t, g, p, m, finish)
+				defer r.stop()
+				after(2 * time.Hour)
+				assert.Equal(t, []string{"take e2", "finish "}, g.words())
+				assert.Equal(t, c.stays, p.bots["errand-0"])
+				require.Len(t, p.given, 1)
+				assert.True(t, strings.HasPrefix(p.given[0], "errand-1 "), "it works in a workspace of its own")
+			})
+		})
+	}
+}
+
+// One the owner started again and that then waits too long is not said
+// to have stopped for what ended the run before.
+func TestRun_WhyARunEndedIsForgottenOnceTheErrandWaitsAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := waiting()
+		e.Run = 1
+		g, p := newGaram(e), newPlace()
+		p.reason = "noModelKey"
+		r := start(t, g, p, newMemory(errand.Workspace{Name: "errand-0", Org: "acme", Page: "p", Bot: scout, BotName: "scout",
+			Conversation: 1, Errand: "e1", Run: 1, Why: "noModelKey", LastRun: time.Now()}))
+		defer r.stop()
+		after(time.Minute)
+		assert.Empty(t, g.words())
+		why, err := r.Stopped(t.Context(), "e1", 1)
+		require.NoError(t, err)
+		assert.Empty(t, why)
 	})
 }

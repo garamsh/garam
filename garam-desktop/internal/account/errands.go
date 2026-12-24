@@ -160,6 +160,26 @@ func (e Errands) End(ctx context.Context, id string, run int, why errand.Why) er
 	return nil
 }
 
+// Restart implements errand.Garam.
+func (e Errands) Restart(ctx context.Context, id string, run int) error {
+	parsed, err := errandID(id)
+	if err != nil {
+		return err
+	}
+	api, err := e.bots.Client.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.RestartMyErrandWithResponse(ctx, parsed, platformsdk.ErrandRestart{Run: run})
+	if err != nil {
+		return errorx.Wrap(err, "start the errand again", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return errandRefusal(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
 // Question implements errand.Garam. It is the person who reads it: a run
 // that asked may read nothing more.
 func (e Errands) Question(ctx context.Context, one errand.Errand) (string, error) {

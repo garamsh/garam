@@ -97,6 +97,9 @@ type Garam interface {
 	// End says that the run ended with no word of its bot's. A run that
 	// is not the errand's last, or not at work, is left as it is.
 	End(ctx context.Context, id string, run int, why Why) error
+	// Restart has the errand, stopped at its run run, wait for this PC
+	// again. ErrOver and ErrUnknown say that it is not to be.
+	Restart(ctx context.Context, id string, run int) error
 	// Question answers the id of what the errand's owner is asked now,
 	// empty where it asks nothing.
 	Question(ctx context.Context, e Errand) (string, error)
@@ -226,6 +229,10 @@ type Persona struct {
 // Reason is why a bot of this PC can do no errand, or why its last run
 // ended.
 type Reason string
+
+// passes says whether what ended a run for r goes by without its owner
+// starting the errand again, which then goes on by itself.
+func (r Reason) passes() bool { return r == ReasonPaused || r == ReasonKeyLimit }
 
 // The reasons of this PC. Those of the bot's engine and its accounts are
 // the daemon's own, passed on as it names them.

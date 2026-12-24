@@ -513,6 +513,7 @@ func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 	for _, argv := range [][]string{
 		{guestHelperPath, "unix-connect", link}, {guestHelperPath, "unix-connect", egresssocket.LLM(gateway, "beta")},
 		{"ls", egresssocket.Sockets(gateway)}, {"rm", link},
+		{"ln", "-sfn", filepath.Base(egresssocket.LLM(gateway, "alpha")), link}, {"ln", "-s", egresssocket.LLM(gateway, "alpha"), egresssocket.LLM(gateway, "delta")},
 	} {
 		if code, out := run(t, p, "gamma", argv...); code == 0 {
 			t.Errorf("gamma, whose LLM socket is a link to beta's, runs %q: exit 0, want a refusal; it printed %q", argv, out)
@@ -520,6 +521,9 @@ func TestSandbox_ReachesTheGatewayThroughItsOwnBotsSocketsAlone(t *testing.T) {
 	}
 	if code, out := run(t, p, "gamma", guestHelperPath, "egress-connect", "203.0.113.7:443"); code != exitRefused {
 		t.Errorf("gamma reaches beta's destination: exit %d, want %d: %s", code, exitRefused, out)
+	}
+	if made, err := os.Lstat(egresssocket.LLM(gateway, "delta")); err == nil {
+		t.Errorf("gamma made %v in the gateway's folder", made)
 	}
 	if at, err := os.Readlink(link); err != nil || at != filepath.Base(egresssocket.LLM(gateway, "beta")) {
 		t.Errorf("gamma's link is %q, %v; want it untouched", at, err)

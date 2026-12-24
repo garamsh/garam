@@ -762,9 +762,12 @@ once the registered bot's record carries the value (#2779;
     Such an errand waits, and the bot's row in the list and the errand
     under the task say why. A reason the hub does not know holds it back.
   - A bot that is paused or deleted has its run cut at once. A paused one
-    goes on where it was once its owner starts it again, by the button on
-    the errand too. One that is stopped elsewhere counts as paused after
-    30 seconds, since a change of its settings stops it for a moment.
+    goes on where it was by itself once its owner starts it again,
+    wherever they do, and one that a day's limit ended goes on once the
+    limit lets it. Both take their turn among what waits. A bot made
+    again under the name of a deleted one goes on with nothing. One that
+    is stopped elsewhere counts as paused after 30 seconds, since a change
+    of its settings stops it for a moment.
   - The Bot's LLM socket is a link to its owner's bot's, made by the app,
     so the model keys and their limits are that bot's, and no other secret
     is reached. The list of keys is there before the Bot is declared.

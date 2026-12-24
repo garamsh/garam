@@ -35,8 +35,10 @@ settings are its own to send and what they bring is not known.
 4. **A bot its owner paused does none.** Its errands wait, and the line
    that says so has a button that starts it. A bot paused, or deleted,
    while it does one has the run cut at once: what it wrote stays,
-   nothing is written after, and it goes on in its workspace once its
-   owner starts it again.
+   nothing is written after, and it goes on in its workspace by itself
+   once its owner starts it again, wherever they do. A run that a day's
+   limit ended goes on by itself too, once the limit lets it. A run that
+   ended for anything else waits for its owner to start it.
 5. **An errand reaches its bot's own model keys, by a link to that bot's
    LLM socket**, and no other secret. A limit the owner set on a key is
    for all the bot uses, and the gateway counts by the workspace a

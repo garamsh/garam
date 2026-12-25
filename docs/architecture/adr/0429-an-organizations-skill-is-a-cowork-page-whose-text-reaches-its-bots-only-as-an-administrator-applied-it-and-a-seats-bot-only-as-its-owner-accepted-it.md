@@ -80,7 +80,8 @@ This is the whole decision, garam-server's part included.
      was compared with. Where either has changed since it is refused
      with 409, and the dialog shows what is there now. Every other
      change of a skill names the version in use it saw, and is refused
-     the same way.
+     the same way, but for one: switching a skill off, with nothing else
+     asked, names none and is always taken.
    - **A later edit of the page changes nothing for a bot.** The
      settings and the page say that there are changes and which version
      the bots use.
@@ -94,13 +95,14 @@ This is the whole decision, garam-server's part included.
      that joins has the skill and one that leaves has not.
    - A team the reader may not read is left out of what they are told,
      which says only that there are others. A change they make to the
-     teams leaves those as they are.
+     teams, in applying a version too, leaves those as they are. A team
+     that was deleted is not counted among them.
    - No bot is named by itself. A team of one does it.
-5. **A switch stops a skill at once, and is the only thing that does.**
-   Off, no bot is given any version of it, one that a seat's owner
-   accepted among them. A corrected version is no quick stop: a seat's
-   bot keeps the one it has until its owner accepts the new one. Off
-   deletes nothing, and on, the skill is as it was. It asks
+5. **A switch takes a whole skill from every bot at once, and nothing
+   else does.** Off, no bot is given any version of it, one that a
+   seat's owner accepted among them. A corrected version is no quick
+   stop: a seat's bot keeps the one it has until its owner accepts the
+   new one. Off deletes nothing, and on, the skill is as it was. It asks
    `iam:bot.configure` on the organization, from a person's session.
 6. **A bot reads the skills through `hub`, at garam, each time.**
    - Two tools join `bot/api/hubtool`: `list_skills` answers the name
@@ -146,6 +148,9 @@ This is the whole decision, garam-server's part included.
      skill.** An older version taken up again so takes the newer one
      from every bot at once. A bot whose owner accepted only the newer
      one has none until they accept the one in use.
+   - Taking an older version up again deletes, in the same transaction,
+     every acceptance of a newer one. A version applied later does so
+     not bring back one that was taken from the bots.
    - There is no answer that declines: not accepting is that.
    - The owner has a row in the Inbox with how many skills wait, and no
      name of one. The row goes when nothing waits any more: accepted,

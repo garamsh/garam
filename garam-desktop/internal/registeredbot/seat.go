@@ -183,9 +183,11 @@ var (
 	// comes from its seat (ADR-0394 decision 10).
 	ErrSeatInstructions = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.seat_instructions",
 		"a seat's bot takes its instructions from the seat", nil)
+	// ErrBotBusy is a bot that cannot be asked to require a sandbox now,
+	// as a change of it is under way or it is being deleted.
+	ErrBotBusy = errorx.New(errorx.KindFailedPrecondition, "a change of the bot is under way")
 	// ErrDeveloperMode is a PC that runs bots with no sandbox, or one
 	// that cannot say whether it does.
-	ErrBotBusy       = errorx.New(errorx.KindFailedPrecondition, "a change of the bot is under way")
 	ErrDeveloperMode = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.developer_mode",
 		"a PC that runs bots with no sandbox accepts no seat", nil)
 	// ErrDaemonOld is a daemon too old to keep a bot that requires a

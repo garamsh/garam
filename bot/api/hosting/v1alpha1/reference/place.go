@@ -84,6 +84,10 @@ type instance struct {
 	// and noHome the bots that have no workspace to put them in (FILES-3).
 	files  map[string]map[string][]v1alpha1.MessageFile
 	noHome map[string]bool
+	// steps holds each bot's messages' steps, and stops the messages whose task the host is to stop, by
+	// bot (STEPS-2, STEPS-4).
+	steps map[string]map[string]*messageSteps
+	stops map[string][]string
 }
 
 // activityOf answers the bot's activity, made where none is held. The caller holds mu.
@@ -114,8 +118,12 @@ func (i *instance) take(name, id string, t v1alpha1.Task, at time.Time) {
 	case a.ended[id]:
 		return
 	case t.Outcome != "":
+		if id == a.current {
+			i.ended(name, a.message, at)
+		}
 		a.finish(id, t.Summary, t.Outcome, t.Links, at)
 	case a.current != id:
+		i.ended(name, a.message, at)
 		a.cancel(at)
 		a.current, a.message, a.tasks.Current = id, t.Message, &daemon.CurrentTask{Summary: t.Summary, StartedAt: at}
 	}
@@ -130,8 +138,12 @@ func (i *instance) remove(name string, at time.Time) {
 	if _, ok := i.bots[name]; !ok {
 		return
 	}
-	i.activityOf(name).cancel(at.UTC().Truncate(time.Second))
+	a := i.activityOf(name)
+	i.ended(name, a.message, at.UTC().Truncate(time.Second))
+	a.cancel(at.UTC().Truncate(time.Second))
 	delete(i.bots, name)
+	delete(i.steps, name)
+	delete(i.stops, name)
 	delete(i.reports, name)
 	delete(i.draining, name)
 	delete(i.environments, name)
@@ -144,6 +156,9 @@ func (i *instance) remove(name string, at time.Time) {
 // (TASK-5, DRAIN-2). The caller holds mu.
 func (i *instance) stopped(at time.Time) {
 	for name, a := range i.activity {
+		if a.current != "" {
+			i.ended(name, a.message, at.UTC().Truncate(time.Second))
+		}
 		a.cancel(at.UTC().Truncate(time.Second))
 		if i.draining[name] {
 			i.remove(name, at)
@@ -168,7 +183,8 @@ func (i *instance) assignment() v1alpha1.Assignment {
 	answer := v1alpha1.Assignment{Cursor: i.cursor(), Namespace: i.namespace, PC: i.pc, Bots: []v1alpha1.AssignedBot{}}
 	for _, name := range slices.Sorted(maps.Keys(i.bots)) {
 		a := i.bots[name]
-		answer.Bots = append(answer.Bots, v1alpha1.AssignedBot{Bot: a.bot, Binding: a.binding, Drain: i.draining[name], Resume: i.resumes(name)})
+		answer.Bots = append(answer.Bots, v1alpha1.AssignedBot{Bot: a.bot, Binding: a.binding, Drain: i.draining[name], Resume: i.resumes(name),
+			StopMessages: slices.Clone(i.stops[name])})
 	}
 	return answer
 }

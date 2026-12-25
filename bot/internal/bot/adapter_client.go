@@ -225,7 +225,7 @@ func (c *adapterClient) events(ctx context.Context, session string, after uint64
 	kept := make([]agent.Event, 0, len(events))
 	for _, event := range events {
 		switch event.Type {
-		case agent.EventMessage, agent.EventToolCall, agent.EventToolResult, agent.EventConversationStarted, agent.EventUsage, agent.EventSuggestion, agent.EventTaskDone:
+		case agent.EventMessage, agent.EventToolCall, agent.EventToolUpdate, agent.EventToolResult, agent.EventConversationStarted, agent.EventUsage, agent.EventSuggestion, agent.EventTaskDone:
 			kept = append(kept, event)
 		}
 	}

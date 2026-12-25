@@ -64,6 +64,13 @@ type Service interface {
 	Message(name, id string) (v1alpha1.Message, error)
 	// TakeMessage drops a message whose task has ended (MSG-7).
 	TakeMessage(name, id string) error
+	// MessageSteps is a message's steps that changed after after, held up to wait for a change
+	// (STEPS-1).
+	MessageSteps(ctx context.Context, name, id string, after *int64, wait time.Duration) (v1alpha1.Steps, error)
+	// StopMessage stops the task of one message (STEPS-4).
+	StopMessage(name, id string) (v1alpha1.Message, error)
+	// ReportSteps takes the steps of a task and reports whether somebody reads them (STEPS-1).
+	ReportSteps(instance, name, task string, body hosting.StepsReport) (bool, error)
 	// HoldTasks lets no message of the Bot name begin a task until release is called.
 	HoldTasks(name string) (release func())
 	// HoldNewTasks is HoldTasks but for the messages whose task began already, whose host may ask again.
@@ -325,6 +332,11 @@ type service struct {
 	// environments holds each Bot's messages' variables, in memory alone and never in the state
 	// directory, a log or an answer of interface 12 (MSG-9).
 	environments map[string]map[string]map[string]string
+	// steps are the messages' steps read or reported since they were last swept, by Bot and message.
+	steps      map[string]*stepLog
+	stepsSwept time.Time
+	// stopping are the messages whose task the host is to stop, by Bot.
+	stopping map[string][]string
 	// suggestions holds, per Bot and message, what the harness suggests the person says next. It is in
 	// memory alone, so a restart of the daemon forgets it.
 	suggestions map[string]map[string]string

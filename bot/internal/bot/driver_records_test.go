@@ -21,6 +21,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/agentfake"
+	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/bot"
 )
 
@@ -171,6 +172,9 @@ func (l *taskLog) TaskEnded(o bot.TaskOutcome, _ []bot.TaskLink) {
 	l.note(string(o))
 }
 func (l *taskLog) Item(string, string, bot.TaskOutcome, []string) {}
+func (l *taskLog) Step(daemon.StepContent)                        {}
+func (l *taskLog) Output(daemon.StepContent)                      {}
+func (l *taskLog) Heard()                                         {}
 func (l *taskLog) Usage(agent.Usage)                              {}
 func (l *taskLog) note(s string) {
 	l.mu.Lock()

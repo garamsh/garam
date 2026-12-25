@@ -1237,6 +1237,19 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listMyWorkNames", Method: "GET", Path: "/v1/me/work-names",
+		Words: []string{"me", "work-names"}, Verb: "list", Short: "List the names the works of the caller's own bots have.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "bot", In: "query", Kind: "string", Required: false, Help: "The GRN of one bot; absent is every bot of the caller's."},
+		},
+		Columns: []string{"bot", "id", "name", "state", "startedAt", "endedAt"},
+		Rows:    "works",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyWorkNamesRequest(server, nil)
+		},
+	},
+	{
 		ID: "listMyChats", Method: "GET", Path: "/v1/me/chats",
 		Words: []string{"me", "chats"}, Verb: "list", Short: "List the caller's conversations in every organization.",
 		Args: []string(nil), FromOrg: false,
@@ -2322,6 +2335,39 @@ var apiOperations = []apiOperation{
 		Rows:    "bots",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListChatBotsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "listChatWorks", Method: "GET", Path: "/v1/orgs/{org}/chat/works",
+		Words: []string{"chat", "works"}, Verb: "list", Short: "List the works of one conversation. Requires `iam:chat.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The GRN of the other member or bot, or of the group."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"message", "answer", "name", "state", "startedAt", "endedAt", "newsAt", "progress.done", "progress.count", "stepCount"},
+		Rows:    "works",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListChatWorksRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "getChatWork", Method: "GET", Path: "/v1/orgs/{org}/chat/works/{message}",
+		Words: []string{"chat", "works"}, Verb: "get", Short: "Read one work with its steps. Requires `iam:chat.read` and `iam:bot.chat`.",
+		Args: []string{"message"}, FromOrg: true,
+		Columns: []string{"id", "parent", "kind", "server", "name", "tool", "label", "title", "subject", "command", "state", "startedAt", "endedAt", "output", "outputCut.at", "outputCut.bytes", "outputWithheld", "exitCode"},
+		Rows:    "steps",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetChatWorkRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "stopChatWork", Method: "POST", Path: "/v1/orgs/{org}/chat/works/{message}/stop",
+		Words: []string{"chat", "works"}, Verb: "stop", Short: "Stop the work of one message. Requires `iam:chat.read`.",
+		Args: []string{"message"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewStopChatWorkRequest(server, path[0], path[1])
 		},
 	},
 	{

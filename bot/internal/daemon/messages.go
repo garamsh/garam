@@ -57,6 +57,8 @@ func (s *service) GiveMessage(name, id, content string, env map[string]string, f
 	} else if err != nil {
 		return v1alpha1.Message{}, fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
+	// The identifier was forgotten and given again.
+	s.forgetStepsLocked(name, id)
 	// The files come before the inbox file, so the host child never finds a message whose files are
 	// not kept (MSG-10).
 	inbox := filepath.Join(InboxDir(s.opts.StateDir), name)
@@ -103,6 +105,13 @@ func (s *service) MessageEnvironment(name, id string) (map[string]string, error)
 		s.forgetEnvironmentLocked(name, id)
 		return nil, fmt.Errorf("%w: %s", ErrMessageDone, id)
 	}
+	// A message asked to stop begins no task again, a restarted host's included (STEPS-4).
+	if slices.Contains(s.stoppingLocked(name), id) {
+		if err := s.endStoppedLocked(records, name, id); err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%w: %s", ErrMessageDone, id)
+	}
 	if s.holding[name] > 0 {
 		return nil, fmt.Errorf("%w: %s begins no task while records of it are removed", ErrNotKept, name)
 	}
@@ -135,6 +144,7 @@ func (s *service) Message(name, id string) (v1alpha1.Message, error) {
 		return v1alpha1.Message{}, err
 	}
 	m := message(record)
+	m.NewsAt = s.newsLocked(records, name, id)
 	if bot, ok := s.botLocked(name); ok && record.Outcome == "" && !s.runsLocked(records, name, id) {
 		m.Reason = s.waitReasonLocked(bot)
 	}
@@ -199,6 +209,7 @@ func (s *service) TakeMessage(name, id string) error {
 	if err := records.Take(id); err != nil {
 		return fmt.Errorf("%w: %v", ErrNotKept, err)
 	}
+	s.forgetStepsLocked(name, id)
 	return nil
 }
 
@@ -425,6 +436,12 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 // directory stays, since a host part may still read it. s.mu is held.
 func (s *service) dropMessagesLocked(name string) {
 	delete(s.environments, name)
+	delete(s.stopping, name)
+	for key := range s.steps {
+		if of, id, _ := strings.Cut(key, "/"); of == name {
+			s.forgetStepsLocked(name, id)
+		}
+	}
 	delete(s.suggestions, name)
 	if err := os.RemoveAll(filepath.Join(AttachmentsDir(s.opts.StateDir), name)); err != nil {
 		s.log.Error("a deleted Bot's files are not dropped", "bot", name, "error", err)
@@ -465,6 +482,16 @@ func (s *service) sweepMessagesLocked() error {
 		files, err := os.ReadDir(filepath.Join(MessagesDir(s.opts.StateDir), name))
 		if err != nil {
 			return fmt.Errorf("read the messages of %s: %w", name, err)
+		}
+		stops, err := records.StopsAsked()
+		if err != nil {
+			return err
+		}
+		if len(stops) > 0 {
+			if s.stopping == nil {
+				s.stopping = map[string][]string{}
+			}
+			s.stopping[name] = stops
 		}
 		for _, file := range files {
 			id, ok := strings.CutSuffix(file.Name(), ".json")

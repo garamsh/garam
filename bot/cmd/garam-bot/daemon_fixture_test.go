@@ -273,6 +273,10 @@ func (f *fixturePlace) control(ctx context.Context) http.Handler {
 		q := r.URL.Query()
 		done(w, f.finishMessage(q.Get("bot"), q.Get("id"), q.Get("outcome"), q.Get("result")))
 	})
+	mux.HandleFunc("POST /step", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		done(w, f.reportStep(q.Get("bot"), v1alpha1.StepContent{ID: q.Get("step"), Name: "Read", State: q.Get("state"), Output: q.Get("output")}))
+	})
 	mux.HandleFunc("POST /tool/call", func(w http.ResponseWriter, r *http.Request) {
 		f.callTool(w, r)
 	})
@@ -423,6 +427,20 @@ func (f *fixturePlace) endTask(bot, outcome string, links []v1alpha1.Link, ago t
 	f.offset.Store(int64(-ago))
 	defer f.offset.Store(0)
 	return f.report(bot, id, hosting.Task{Summary: activity.Current.Summary, Outcome: outcome, Links: links})
+}
+
+// reportStep is the host child saying what a step of a Bot's task in hand became.
+func (f *fixturePlace) reportStep(bot string, step v1alpha1.StepContent) error {
+	f.mu.Lock()
+	id := f.tasks[bot]
+	f.mu.Unlock()
+	report := hosting.StepsReport{Steps: []v1alpha1.StepContent{step}}
+	if err := hosting.CheckSteps(id, report); err != nil {
+		return err
+	}
+	svc, _, _, _ := f.current()
+	_, err := svc.ReportSteps(svc.Place().Host.Instance, bot, id, report)
+	return err
 }
 
 // finishMessage is the host child ending the task of a Bot's message: its outcome and result recorded,

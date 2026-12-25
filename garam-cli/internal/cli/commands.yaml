@@ -24,6 +24,8 @@ exclude:
   watchBot: a server-sent event stream the console renders, not an answer a command prints
   streamCoworkLive: a server-sent event stream the editor renders, not an answer a command prints
   streamPresence: a server-sent event stream the apps draw, not an answer a command prints
+  followChatWork: a server-sent event stream the apps draw, not an answer a command prints
+  reportMyWorkNames: a PC's word for the works its bots named, which only the app that runs them knows
   reportMyRunner: a PC's word for the bots it runs, which only the app that runs them knows
   listMyErrands: the errands a PC is to run, by the ID the app drew for it (ADR-0398)
   getMyErrand: what a PC deletes an errand's workspace by (ADR-0398)
@@ -91,6 +93,7 @@ rows:
   acceptBotSeatTerms: ""
   applyForBotSeat: ""
   declineBotSeatTerms: ""
+  getChatWork: steps
   listBotCoworkNotices: notices
   listBotCoworkTasks: tasks
   listContacts: own

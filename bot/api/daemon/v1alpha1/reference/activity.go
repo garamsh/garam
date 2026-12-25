@@ -87,6 +87,7 @@ func (s *Server) endTaskLocked(name, outcome string, links []v1alpha1.Link) {
 
 // finishLocked moves the current task into the finished ones, newest first (ACT-2, ACT-5). s.mu is held.
 func (s *Server) finishLocked(name, outcome string, links []v1alpha1.Link, at time.Time) {
+	s.endStepsLocked(name)
 	a := s.activity[name]
 	// Prepended, so of two tasks that finished in one second the later recorded stays first.
 	a.Finished = slices.Insert(a.Finished, 0, v1alpha1.FinishedTask{Summary: a.Current.Summary, FinishedAt: at, Outcome: outcome, Links: links})

@@ -795,6 +795,12 @@ once the registered bot's record carries the value (#2779;
   - The workspace goes 7 days after the task is over for its owner, 90
     days after its last run, and at once with the bot. An answer that
     does not come deletes nothing.
+- **Decided, not built: a seat's bot reads its organization's skills
+  through the hub**
+  ([ADR-0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)).
+  The hub asks garam as the bot at each call and keeps no text. What an
+  administrator applied waits beside changed terms until the owner
+  accepts it here, and an errand's Bot is served neither tool.
 - **The core tells garam what its bots are doing** (ADR-0398 decisions
   5 and 6): one function reads each bot's state off the daemon
   (`internal/presence`), and `reportMyRunner` carries what changed, at
@@ -864,6 +870,13 @@ hub decides is how a bot reaches them:
   garam carried here that meets their condition, kept as markdown
   files whose head is the spec, held to an allow list (ADR-0320, which
   supersedes decision 17; ADR-0321 offers them the messages).
+- **Decided, not built: a request from outside starts an automation** in
+  place of a schedule
+  ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)),
+  for a personal bot on an API key. garam-server takes it and checks its
+  signature, and the PC fetches one at a time for each bot. A confined
+  Bot of its own reads it as material, with the outputs the automation
+  allows and no other tool.
 - A bot's own permissions are the Bots screen's Permissions tab, served
   by `BotPermissionService` over `internal/permission/`: who holds a
   standing allow to chat with, mail and wake the bot, made or taken back

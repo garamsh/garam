@@ -287,8 +287,11 @@ func (s *service) setStopLocked(o *object, to stop, awaits string) error {
 	if to == stopDone || was == stopDone {
 		delete(s.reports, o.name)
 	}
-	if a := s.activity[o.name]; to == stopDone && a != nil {
-		a.cancel(s.clock())
+	if to == stopDone {
+		if a := s.activity[o.name]; a != nil {
+			a.cancel(s.clock())
+		}
+		s.endBegunStepsLocked(o.name)
 	}
 	s.writeStatus(o)
 	return nil

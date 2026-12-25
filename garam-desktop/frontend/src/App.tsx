@@ -769,7 +769,6 @@ function Screens({ core }: { core: Core }) {
           nodes
             .filter(
               (n) =>
-                n.type !== NodeType.NodeDrawer &&
                 !n.path.startsWith(`${TRASH}/`) &&
                 !n.path.startsWith(`${MEMORY}/`),
             )

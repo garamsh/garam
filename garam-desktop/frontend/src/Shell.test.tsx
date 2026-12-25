@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import {
   act,
   cleanup,
@@ -601,8 +602,10 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
       ["New chat roomCowork", "false"],
     ]);
   });
-  // A drawer is no page, so it is not found as one.
+  // A drawer is found too, as the menu shows it among the pages.
   typeIn("plans");
+  expect(options()).toEqual([["PlansCowork", "true"]]);
+  typeIn("zzz");
   expect(options()).toEqual([]);
   expect(within(palette()).getByText("Nothing found")).toBeDefined();
 
@@ -884,11 +887,34 @@ test("Cowork's search finds its pages and nothing else", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Find in Cowork" }));
   const found = await screen.findByRole("dialog", { name: "Find in Cowork" });
   await within(found).findAllByRole("option");
+  expect(within(found).getByRole("option", { name: /Plans/ })).toBeDefined();
   fireEvent.change(within(found).getByRole("combobox"), {
     target: { value: "trash" },
   });
   expect(within(found).queryByRole("option", { name: /Trash/ })).toBeNull();
 });
+
+// What has the focus once the row's menu entered Cowork: the way back,
+// or the title of the drawer it made.
+test.each([
+  ["Trash", "button", "Back"],
+  ["New drawer", "textbox", "Title"],
+])(
+  "keeps the focus where the row's menu enters Cowork by %s",
+  async (item, role, name) => {
+    await show(searched());
+    const user = userEvent.setup();
+    await user.click(
+      within(spaceMenu()).getByRole("button", { name: "Cowork menu" }),
+    );
+
+    await user.click(await screen.findByRole("menuitem", { name: item }));
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole(role, { name })),
+    );
+  },
+);
 
 test("the search opened in Cowork lists pages before a word is typed", async () => {
   await show(searched());

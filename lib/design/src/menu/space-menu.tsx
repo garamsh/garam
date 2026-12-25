@@ -223,7 +223,8 @@ export function SpaceMenu({
   // way, on the row of the screen come back to.
   const root = useRef<HTMLDivElement>(null);
   const by = useRef<string>(undefined);
-  // A row was pressed, and nothing outside the menu has been since.
+  // A row or a row's menu was pressed, and nothing outside the column
+  // has been since.
   const asked = useRef(false);
   useEffect(() => {
     const away = (event: Event) => {
@@ -292,7 +293,12 @@ export function SpaceMenu({
       ref={root}
       className="flex min-h-0 flex-1 flex-col"
       onClickCapture={(event) => {
-        const row = (event.target as Element).closest?.("[data-row]");
+        const target = event.target as Element;
+        // A row's menu is drawn outside the column, and its items are
+        // the column's still.
+        if (!inside && !event.currentTarget.contains(target))
+          asked.current = true;
+        const row = target.closest?.("[data-row]");
         const key = row?.getAttribute("data-row");
         if (!inside && key) {
           by.current = key;

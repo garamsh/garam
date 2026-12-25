@@ -143,7 +143,9 @@ the window's own change was not tried.
 - A bot may work for up to two minutes with no daemon, under the rules
   last in force. Until now it stopped at once. A stop pressed in that
   time takes effect when a daemon is back or the time is up. The owner's
-  way to stop at once is `systemctl --user stop garam-bots.slice`.
+  way to stop at once is `systemctl --user stop
+  garam-bot-daemon.service` and then `systemctl --user stop
+  garam-bots.slice`: a daemon that runs starts the bots again.
 - A bot may go on running the version before for the length of its task,
   and new runners do for the trial's ten minutes, so a fix to the
   sandbox reaches a bot late, an urgent one too. The app names the bots
@@ -162,6 +164,8 @@ the window's own change was not tried.
   the package's version alone.
 - Two versions take some 260 MB in each person's folder.
 - Stopping the daemon's unit by hand stops the bots two minutes later.
+- Putting back a package from before this design ends the bots' tasks,
+  since its daemon would start each bot again beside the one at work.
 - The AppImage of the app alone is not updated this way: it carries no
   daemon.
 

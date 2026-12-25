@@ -5,7 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
-	"sync/atomic"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -108,8 +109,9 @@ func TestDriver_AMessageStoppedWhileItsRetryIsAwaitedEndsStopped(t *testing.T) {
 // steps the task already took.
 func TestDriver_ReportsTheStepsOfATaskGivenBeforeIt(t *testing.T) {
 	p := startAdapter(t)
-	// The fake harness calls its tool only where it calls a model.
+	// The fake harness calls its tool only where it calls a model, and reaches the session's servers.
 	p.failFirst(0)
+	p.adapter.(*agentfake.Adapter).WithTools(func(string) ([]byte, error) { return []byte("token"), nil }, &http.Client{Transport: answersEverything{}})
 	mailbox := newFakeMailbox()
 	first, err := bot.NewDriver(bot.DriverConfig{Bot: driverBot(agentfake.Harness), Place: p, Messages: mailbox, Sleep: (&sleeps{}).sleep})
 	require.NoError(t, err)
@@ -130,19 +132,39 @@ func TestDriver_ReportsTheStepsOfATaskGivenBeforeIt(t *testing.T) {
 	second := newFakeMailbox()
 	driver, err := bot.NewDriver(bot.DriverConfig{
 		Bot: driverBot(agentfake.Harness), Place: p, Messages: second, Tasks: told,
-		Environments: &environments{}, Sleep: (&sleeps{}).sleep,
+		// The task's environment holds, as a secret, the name of the tool its step is of.
+		Environments: &environments{byMessage: map[string]map[string]string{"1": {"TOKEN": tool}}}, Sleep: (&sleeps{}).sleep,
 	})
 	require.NoError(t, err)
 	runUntilCleanup(t, driver)
 	second.order("1", agentfake.BuiltinToolText)
 
-	require.Eventually(t, func() bool { return told.stepped.Load() > 0 }, 5*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { return slices.Contains(told.tools(), "[redacted]") }, 5*time.Second, time.Millisecond)
+	assert.NotContains(t, told.tools(), tool)
 }
 
-// steppedLog counts the steps reported.
+// answersEverything is an MCP server that takes every request.
+type answersEverything struct{}
+
+func (answersEverything) RoundTrip(r *http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Request: r}, nil
+}
+
+// steppedLog keeps the tool of each step reported.
 type steppedLog struct {
 	taskLog
-	stepped atomic.Int32
+	mu    sync.Mutex
+	named []string
 }
 
-func (l *steppedLog) Step(daemon.StepContent) { l.stepped.Add(1) }
+func (l *steppedLog) Step(step daemon.StepContent) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.named = append(l.named, step.Tool)
+}
+
+func (l *steppedLog) tools() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.named)
+}

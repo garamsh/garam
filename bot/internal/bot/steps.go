@@ -85,7 +85,7 @@ func (d *Driver) trackStep(event agent.Event) {
 		}
 		step := s.open[i]
 		step.secret = step.secret || readsSecrets("", event.Update.Input) ||
-			step.content.Kind == agent.ToolKindSearch && leftOut(event.Update.Input, event.Update.InputBytes)
+			step.content.Kind == agent.ToolKindSearch && event.Update.InputBytes > 0
 		if event.Update.Output == "" || step.secret {
 			return
 		}
@@ -163,10 +163,10 @@ func (s *runSteps) begin(run string, call *agent.ToolCall, parent string) *openS
 	}
 	return &openStep{
 		content: content,
-		// A command that came cut may name a file of secrets in what was left out, and so may the
-		// arguments of a search that were left out whole.
+		// A command, or the arguments of a search, that came cut may name a file of secrets in what
+		// was left out.
 		secret: readsSecrets(subject, call.Input) || kind == agent.ToolKindCommand && cut ||
-			kind == agent.ToolKindSearch && leftOut(call.Input, call.InputBytes),
+			kind == agent.ToolKindSearch && call.InputBytes > 0,
 	}
 }
 
@@ -376,9 +376,6 @@ func knownKind(kind agent.ToolKind) bool {
 		agent.ToolKindSkill, agent.ToolKindOther,
 	}, kind)
 }
-
-// leftOut reports whether a call's arguments, of bytes bytes, were left out.
-func leftOut(input json.RawMessage, bytes int) bool { return bytes > 0 && len(input) == 0 }
 
 // commandOf is the command a call's arguments name, empty where they name none. A command of words is
 // joined by spaces.

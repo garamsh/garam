@@ -273,6 +273,7 @@ func TestSteps_WithholdsTheOutputOfACommandOrASearchItCannotSeeWhole(t *testing.
 	for name, call := range map[string]agent.ToolCall{
 		"a command that came cut":           {Name: "Bash", Kind: agent.ToolKindCommand, Subject: "grep a…b", SubjectBytes: 4000},
 		"a search whose arguments were out": {Name: "Grep", Kind: agent.ToolKindSearch, InputBytes: 100000},
+		"a search whose arguments came cut": {Name: "Grep", Kind: agent.ToolKindSearch, Input: json.RawMessage(`{}`), InputBytes: 100000},
 	} {
 		d, told := stepping()
 		call.ID = "c1"

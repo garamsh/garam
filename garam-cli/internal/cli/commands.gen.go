@@ -2356,8 +2356,7 @@ var apiOperations = []apiOperation{
 		ID: "getChatWork", Method: "GET", Path: "/v1/orgs/{org}/chat/works/{message}",
 		Words: []string{"chat", "works"}, Verb: "get", Short: "Read one work with its steps. Requires `iam:chat.read` and `iam:bot.chat`.",
 		Args: []string{"message"}, FromOrg: true,
-		Columns: []string{"id", "parent", "kind", "server", "name", "tool", "label", "title", "subject", "command", "state", "startedAt", "endedAt", "output", "outputCut.at", "outputCut.bytes", "outputWithheld", "exitCode"},
-		Rows:    "steps",
+		Columns: []string{"work.message", "work.answer", "work.name", "work.state", "work.startedAt", "work.endedAt", "work.newsAt", "work.stepCount", "now"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetChatWorkRequest(server, path[0], path[1])
 		},

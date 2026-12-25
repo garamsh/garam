@@ -878,7 +878,7 @@ type BotChatWorkReport struct {
 	// Failed True where the task failed. Absent, a turn that takes its answer is done.
 	Failed *bool `json:"failed,omitempty"`
 
-	// Name The short name the bot gave the work, one line. garam cuts it to 60 characters.
+	// Name The short name the bot gave the work. garam makes it one line, leaves out every character that draws nothing (a control or format character, a line or paragraph separator, a private or unassigned code point, a variation selector, a filler drawn as a blank, U+2800) and cuts it to 60 characters. It refuses no report for a name; one with nothing left is no name.
 	Name *string `json:"name,omitempty"`
 
 	// NewsAt When the engine last sent anything, by the process's clock.
@@ -1894,7 +1894,8 @@ type ClientInterface interface {
 	// WatchBotChatTurn Wait until a running chat turn is watched, unwatched or to be stopped.
 	//
 	// The process holds one of these for the turn it runs, and none while it has no turn in hand (garam-server ADR-0418). It names the `claim_id` the turn was handed out under and what it last heard of `watched`. garam answers as soon as `watched` is other than that, the turn is to be stopped, or it went with its chat's deletion, and after 25 seconds otherwise. A client reads it for at least 35 seconds and then asks again.
-	// A turn is watched while the person of its conversation has its work open. A process told `stop` stops the task, sends its last report and replies with what the bot had said, if anything, within 30 seconds of the stop. One told `gone` stops the task and sends nothing.
+	// A turn is watched while the person of its conversation has its work open. A process told `stop` stops the task, sends its last report and replies with what the bot had said, if anything, within 30 seconds of the stop. One told `gone` stops the task and sends nothing. A process told either asks no more for that turn.
+	// A turn that went with its chat's deletion is answered 200 with `gone`, never 404. A replica holds at most two of these requests of one bot at once, one more being 429 with `Retry-After`.
 	// A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn the bot was never handed, or one of another bot, is 404, as is a garam of before. These requests are counted apart from the polls and the reports. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 	//
 	// Corresponds with GET /bots/{bot}/chat/turns/{turn}/watch (the `WatchBotChatTurn` operationId).
@@ -1904,8 +1905,9 @@ type ClientInterface interface {
 	//
 	// What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
 	// A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
-	// garam refuses no report for a size. It cuts a label and a title to 120 characters, a subject to 200 and a command to 2 KiB, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
-	// A turn that went with its chat's deletion is answered 200 with `gone`. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+	// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+	// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1916,8 +1918,9 @@ type ClientInterface interface {
 	//
 	// What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
 	// A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
-	// garam refuses no report for a size. It cuts a label and a title to 120 characters, a subject to 200 and a command to 2 KiB, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
-	// A turn that went with its chat's deletion is answered 200 with `gone`. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+	// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+	// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2626,7 +2629,8 @@ func (c *Client) ReplyBotChat(ctx context.Context, botGrn BotGrn, turn string, b
 // WatchBotChatTurn Wait until a running chat turn is watched, unwatched or to be stopped.
 //
 // The process holds one of these for the turn it runs, and none while it has no turn in hand (garam-server ADR-0418). It names the `claim_id` the turn was handed out under and what it last heard of `watched`. garam answers as soon as `watched` is other than that, the turn is to be stopped, or it went with its chat's deletion, and after 25 seconds otherwise. A client reads it for at least 35 seconds and then asks again.
-// A turn is watched while the person of its conversation has its work open. A process told `stop` stops the task, sends its last report and replies with what the bot had said, if anything, within 30 seconds of the stop. One told `gone` stops the task and sends nothing.
+// A turn is watched while the person of its conversation has its work open. A process told `stop` stops the task, sends its last report and replies with what the bot had said, if anything, within 30 seconds of the stop. One told `gone` stops the task and sends nothing. A process told either asks no more for that turn.
+// A turn that went with its chat's deletion is answered 200 with `gone`, never 404. A replica holds at most two of these requests of one bot at once, one more being 429 with `Retry-After`.
 // A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn the bot was never handed, or one of another bot, is 404, as is a garam of before. These requests are counted apart from the polls and the reports. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 //
 // Corresponds with GET /bots/{bot}/chat/turns/{turn}/watch (the `WatchBotChatTurn` operationId).
@@ -2646,8 +2650,9 @@ func (c *Client) WatchBotChatTurn(ctx context.Context, botGrn BotGrn, turn strin
 //
 // What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
 // A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
-// garam refuses no report for a size. It cuts a label and a title to 120 characters, a subject to 200 and a command to 2 KiB, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
-// A turn that went with its chat's deletion is answered 200 with `gone`. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2668,8 +2673,9 @@ func (c *Client) ReportBotChatWorkWithBody(ctx context.Context, botGrn BotGrn, t
 //
 // What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
 // A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
-// garam refuses no report for a size. It cuts a label and a title to 120 characters, a subject to 200 and a command to 2 KiB, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
-// A turn that went with its chat's deletion is answered 200 with `gone`. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -5411,7 +5417,8 @@ type ClientWithResponsesInterface interface {
 	// WatchBotChatTurnWithResponse Wait until a running chat turn is watched, unwatched or to be stopped.
 	//
 	// The process holds one of these for the turn it runs, and none while it has no turn in hand (garam-server ADR-0418). It names the `claim_id` the turn was handed out under and what it last heard of `watched`. garam answers as soon as `watched` is other than that, the turn is to be stopped, or it went with its chat's deletion, and after 25 seconds otherwise. A client reads it for at least 35 seconds and then asks again.
-	// A turn is watched while the person of its conversation has its work open. A process told `stop` stops the task, sends its last report and replies with what the bot had said, if anything, within 30 seconds of the stop. One told `gone` stops the task and sends nothing.
+	// A turn is watched while the person of its conversation has its work open. A process told `stop` stops the task, sends its last report and replies with what the bot had said, if anything, within 30 seconds of the stop. One told `gone` stops the task and sends nothing. A process told either asks no more for that turn.
+	// A turn that went with its chat's deletion is answered 200 with `gone`, never 404. A replica holds at most two of these requests of one bot at once, one more being 429 with `Retry-After`.
 	// A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn the bot was never handed, or one of another bot, is 404, as is a garam of before. These requests are counted apart from the polls and the reports. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -5423,8 +5430,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
 	// A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
-	// garam refuses no report for a size. It cuts a label and a title to 120 characters, a subject to 200 and a command to 2 KiB, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
-	// A turn that went with its chat's deletion is answered 200 with `gone`. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+	// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+	// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -5435,8 +5443,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
 	// A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
-	// garam refuses no report for a size. It cuts a label and a title to 120 characters, a subject to 200 and a command to 2 KiB, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
-	// A turn that went with its chat's deletion is answered 200 with `gone`. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+	// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+	// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -6989,6 +6998,8 @@ type ReportBotChatWorkResponse struct {
 	JSON404 *Error
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *Error
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *Error
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -7027,6 +7038,11 @@ func (r ReportBotChatWorkResponse) GetJSON404() *Error {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r ReportBotChatWorkResponse) GetJSON409() *Error {
 	return r.JSON409
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r ReportBotChatWorkResponse) GetJSON413() *Error {
+	return r.JSON413
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -9297,7 +9313,8 @@ func (c *ClientWithResponses) ReplyBotChatWithResponse(ctx context.Context, botG
 // WatchBotChatTurnWithResponse Wait until a running chat turn is watched, unwatched or to be stopped.
 //
 // The process holds one of these for the turn it runs, and none while it has no turn in hand (garam-server ADR-0418). It names the `claim_id` the turn was handed out under and what it last heard of `watched`. garam answers as soon as `watched` is other than that, the turn is to be stopped, or it went with its chat's deletion, and after 25 seconds otherwise. A client reads it for at least 35 seconds and then asks again.
-// A turn is watched while the person of its conversation has its work open. A process told `stop` stops the task, sends its last report and replies with what the bot had said, if anything, within 30 seconds of the stop. One told `gone` stops the task and sends nothing.
+// A turn is watched while the person of its conversation has its work open. A process told `stop` stops the task, sends its last report and replies with what the bot had said, if anything, within 30 seconds of the stop. One told `gone` stops the task and sends nothing. A process told either asks no more for that turn.
+// A turn that went with its chat's deletion is answered 200 with `gone`, never 404. A replica holds at most two of these requests of one bot at once, one more being 429 with `Retry-After`.
 // A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn the bot was never handed, or one of another bot, is 404, as is a garam of before. These requests are counted apart from the polls and the reports. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -9315,8 +9332,9 @@ func (c *ClientWithResponses) WatchBotChatTurnWithResponse(ctx context.Context, 
 //
 // What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
 // A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
-// garam refuses no report for a size. It cuts a label and a title to 120 characters, a subject to 200 and a command to 2 KiB, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
-// A turn that went with its chat's deletion is answered 200 with `gone`. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -9333,8 +9351,9 @@ func (c *ClientWithResponses) ReportBotChatWorkWithBodyWithResponse(ctx context.
 //
 // What the bot does for one message is the turn's work, and one tool call of it a step (garam ADR-0417, garam-server ADR-0418). The process reports the work of the turn it runs in batches: a step as it starts and ends, and the output of a running step only while the turn is watched, at most once in 2 seconds. It sends the last report before the turn's answer. It takes secrets and what tool servers answered out before it sends a word (bot ADR-0117 decisions 4 and 10).
 // A report names the `claim_id` the turn was handed out under, and is taken while that is the turn's, its lease run out or not. One of a turn handed out again since is 409 `failed_precondition` and nothing of it is kept; the new hand-out begins the work anew. Of a turn to be stopped, reports are taken for 30 seconds from the stop and are 409 after.
-// garam refuses no report for a size. It cuts a label and a title to 120 characters, a subject to 200 and a command to 2 KiB, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
-// A turn that went with its chat's deletion is answered 200 with `gone`. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+// garam refuses no word and no output for its size: it cuts them. It cuts a label and a title to 120 characters, a subject to 200, a command to 2 KiB and a `name` and `tool` of a step to 128 bytes, keeps 32 KiB of a step's output, its beginning and its end, and 256 KiB of output and 200 steps of a work, the oldest ended going first, and counts every step the work had.
+// A report holds at most 200 steps and its body at most 1 MiB, past which it is 413 and nothing of it is kept. A process with more to say sends it in several reports.
+// A turn that went with its chat's deletion is answered 200 with `gone`, never 404, which a process takes for a garam of before: garam remembers such a turn longer than a process works on one. A turn the bot was never handed, or one of another bot, is 404. A garam of before answers 404 too; a process answered 404 asks again after an hour. A bot has 60 of these reports a minute, counted apart from its polls and replies. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -11150,6 +11169,13 @@ func ParseReportBotChatWorkResponse(rsp *http.Response) (*ReportBotChatWorkRespo
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest Error

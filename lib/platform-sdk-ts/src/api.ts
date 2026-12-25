@@ -2370,11 +2370,11 @@ export interface paths {
          * Tell the names the bots of the caller's PC gave their works.
          * @description The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
          *
-         *     The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+         *     The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
          *
          *     The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
          *
-         *     The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+         *     The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
          */
         put: operations["reportMyWorkNames"];
         post?: never;
@@ -4065,7 +4065,7 @@ export interface paths {
         };
         /**
          * Follow the works of an opened conversation. Requires `iam:chat.read` and `iam:bot.chat`.
-         * @description A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A work that ends is sent once whole. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
+         * @description A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A step in either is whole, its output with it: one with no `output` has none that is kept. A step that is no longer kept, past a work's 200, is named in `removed`. A work that ends is sent once whole. The stream ends where the chat is deleted, and opening it again is answered 404. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
          *
          *     While it is held, and for 15 seconds after it was last heard of, the turn in hand is watched, which is when its process sends the output of a running step. A caller holds it only while the conversation is on screen. Both permissions and the session are asked again each minute, and the stream ends where one does not hold.
          *
@@ -10274,6 +10274,11 @@ export interface components {
             name: string;
         };
         MyChatList: {
+            /**
+             * Format: date-time
+             * @description garam's present time, against which a screen reads the times of the works here, so that its own clock does not matter.
+             */
+            now?: string;
             conversations: components["schemas"]["MyChat"][];
             /** @description How many messages in the conversations of every organization that was read the caller has not read. */
             unread: number;
@@ -10282,6 +10287,11 @@ export interface components {
             nextPageToken?: string;
         };
         ChatList: {
+            /**
+             * Format: date-time
+             * @description garam's present time, against which a screen reads the times of the works here, so that its own clock does not matter.
+             */
+            now?: string;
             conversations: components["schemas"]["Conversation"][];
             /** @description How many messages across all the caller's conversations the caller has not read. */
             unread: number;
@@ -10381,14 +10391,31 @@ export interface components {
         };
         ChatWorkDetail: {
             work: components["schemas"]["ChatWork"];
-            /** @description Its steps, or in a `change` event those that changed. */
+            /** @description Its steps, or in a `change` event those that changed. Each is whole, its output with it. */
             steps: components["schemas"]["ChatStep"][];
+            /** @description In a `change` event, the `id`s of the steps sent before that the work no longer keeps. */
+            removed?: string[];
+            /**
+             * Format: date-time
+             * @description garam's present time, which `newsAt` and the other times of garam are read against.
+             */
+            now?: string;
         };
         /** @description What the `works` event of `followChatWork` holds. */
         ChatWorkSnapshot: {
+            /**
+             * Format: date-time
+             * @description garam's present time, against which a screen reads the times of the works here, so that its own clock does not matter.
+             */
+            now?: string;
             works: components["schemas"]["ChatWorkDetail"][];
         };
         ChatWorkList: {
+            /**
+             * Format: date-time
+             * @description garam's present time, against which a screen reads the times of the works here, so that its own clock does not matter.
+             */
+            now?: string;
             works: components["schemas"]["ChatWork"][];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
@@ -10399,7 +10426,7 @@ export interface components {
              * @description The PC's count of its changes: with `changes` or `removed`, the count these make it; with `all`, the one it is at.
              */
             revision: number;
-            /** @description The works that came, changed or ended, or with `all` every one the PC has. */
+            /** @description The works that came, changed or ended. With `all`, those the PC has, up to 200: the running ones first, then the latest ended. */
             changes?: components["schemas"]["WorkName"][];
             /** @description The `id`s of works to take back, as those of a deleted chat are. */
             removed?: string[];
@@ -10415,7 +10442,7 @@ export interface components {
             bot: string;
             /** @description Drawn at random by the PC, and derived from nothing. */
             id: string;
-            /** @description The name the bot gave the work, one line. */
+            /** @description The name the bot gave the work, one line. Every character of it draws something: a control or format character, a line or paragraph separator, a private or unassigned code point, a variation selector, a filler drawn as a blank and U+2800 are refused 400, so a PC leaves them out before it sends. */
             name: string;
             /** @enum {string} */
             state: "running" | "done" | "failed" | "stopped";
@@ -16766,6 +16793,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

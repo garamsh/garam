@@ -4540,6 +4540,9 @@ type ChatList struct {
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 
+	// Now garam's present time, against which a screen reads the times of the works here, so that its own clock does not matter.
+	Now *time.Time `json:"now,omitempty"`
+
 	// Unread How many messages across all the caller's conversations the caller has not read.
 	Unread int `json:"unread"`
 }
@@ -4705,7 +4708,13 @@ type ChatWorkState string
 
 // ChatWorkDetail defines model for ChatWorkDetail.
 type ChatWorkDetail struct {
-	// Steps Its steps, or in a `change` event those that changed.
+	// Now garam's present time, which `newsAt` and the other times of garam are read against.
+	Now *time.Time `json:"now,omitempty"`
+
+	// Removed In a `change` event, the `id`s of the steps sent before that the work no longer keeps.
+	Removed *[]string `json:"removed,omitempty"`
+
+	// Steps Its steps, or in a `change` event those that changed. Each is whole, its output with it.
 	Steps []ChatStep `json:"steps"`
 
 	// Work What a bot does for one message (garam ADR-0417). Its words are absent where the organization's key could not be had.
@@ -4715,12 +4724,17 @@ type ChatWorkDetail struct {
 // ChatWorkList defines model for ChatWorkList.
 type ChatWorkList struct {
 	// NextPageToken Reads the next page; absent at the end.
-	NextPageToken *string    `json:"nextPageToken,omitempty"`
-	Works         []ChatWork `json:"works"`
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// Now garam's present time, against which a screen reads the times of the works here, so that its own clock does not matter.
+	Now   *time.Time `json:"now,omitempty"`
+	Works []ChatWork `json:"works"`
 }
 
 // ChatWorkSnapshot What the `works` event of `followChatWork` holds.
 type ChatWorkSnapshot struct {
+	// Now garam's present time, against which a screen reads the times of the works here, so that its own clock does not matter.
+	Now   *time.Time       `json:"now,omitempty"`
 	Works []ChatWorkDetail `json:"works"`
 }
 
@@ -8167,6 +8181,9 @@ type MyChatList struct {
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 
+	// Now garam's present time, against which a screen reads the times of the works here, so that its own clock does not matter.
+	Now *time.Time `json:"now,omitempty"`
+
 	// Orgs One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
 	Orgs *OrgReads `json:"orgs,omitempty"`
 
@@ -10059,7 +10076,7 @@ type WorkName struct {
 	// Id Drawn at random by the PC, and derived from nothing.
 	Id string `json:"id"`
 
-	// Name The name the bot gave the work, one line.
+	// Name The name the bot gave the work, one line. Every character of it draws something: a control or format character, a line or paragraph separator, a private or unassigned code point, a variation selector, a filler drawn as a blank and U+2800 are refused 400, so a PC leaves them out before it sends.
 	Name string `json:"name"`
 
 	// StartedSecondsAgo How long before this request the work began.
@@ -10075,7 +10092,7 @@ type WorkNamesReport struct {
 	// All True where `changes` replaces all that garam holds of the PC.
 	All *bool `json:"all,omitempty"`
 
-	// Changes The works that came, changed or ended, or with `all` every one the PC has.
+	// Changes The works that came, changed or ended. With `all`, those the PC has, up to 200: the running ones first, then the latest ended.
 	Changes *[]WorkName `json:"changes,omitempty"`
 
 	// Removed The `id`s of works to take back, as those of a deleted chat are.
@@ -12878,11 +12895,11 @@ type ClientInterface interface {
 	//
 	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 	//
-	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
 	//
 	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 	//
-	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12893,11 +12910,11 @@ type ClientInterface interface {
 	//
 	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 	//
-	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
 	//
 	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 	//
-	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -13346,7 +13363,7 @@ type ClientInterface interface {
 
 	// FollowChatWork Follow the works of an opened conversation. Requires `iam:chat.read` and `iam:bot.chat`.
 	//
-	// A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A work that ends is sent once whole. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
+	// A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A step in either is whole, its output with it: one with no `output` has none that is kept. A step that is no longer kept, past a work's 200, is named in `removed`. A work that ends is sent once whole. The stream ends where the chat is deleted, and opening it again is answered 404. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
 	//
 	// While it is held, and for 15 seconds after it was last heard of, the turn in hand is watched, which is when its process sends the output of a running step. A caller holds it only while the conversation is on screen. Both permissions and the session are asked again each minute, and the stream ends where one does not hold.
 	//
@@ -19139,11 +19156,11 @@ func (c *Client) ListMyWorkNames(ctx context.Context, params *ListMyWorkNamesPar
 //
 // The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 //
-// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
 //
 // The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 //
-// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19164,11 +19181,11 @@ func (c *Client) ReportMyWorkNamesWithBody(ctx context.Context, contentType stri
 //
 // The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 //
-// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
 //
 // The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 //
-// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -20176,7 +20193,7 @@ func (c *Client) SetChatSettings(ctx context.Context, org Org, params *SetChatSe
 
 // FollowChatWork Follow the works of an opened conversation. Requires `iam:chat.read` and `iam:bot.chat`.
 //
-// A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A work that ends is sent once whole. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
+// A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A step in either is whole, its output with it: one with no `output` has none that is kept. A step that is no longer kept, past a work's 200, is named in `removed`. A work that ends is sent once whole. The stream ends where the chat is deleted, and opening it again is answered 404. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
 //
 // While it is held, and for 15 seconds after it was last heard of, the turn in hand is watched, which is when its process sends the output of a running step. A caller holds it only while the conversation is on screen. Both permissions and the session are asked again each minute, and the stream ends where one does not hold.
 //
@@ -51588,11 +51605,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 	//
-	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
 	//
 	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 	//
-	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -51603,11 +51620,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 	//
-	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
 	//
 	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 	//
-	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -52122,7 +52139,7 @@ type ClientWithResponsesInterface interface {
 
 	// FollowChatWorkWithResponse Follow the works of an opened conversation. Requires `iam:chat.read` and `iam:bot.chat`.
 	//
-	// A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A work that ends is sent once whole. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
+	// A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A step in either is whole, its output with it: one with no `output` has none that is kept. A step that is no longer kept, past a work's 200, is named in `removed`. A work that ends is sent once whole. The stream ends where the chat is deleted, and opening it again is answered 404. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
 	//
 	// While it is held, and for 15 seconds after it was last heard of, the turn in hand is watched, which is when its process sends the output of a running step. A caller holds it only while the conversation is on screen. Both permissions and the session are asked again each minute, and the stream ends where one does not hold.
 	//
@@ -61261,6 +61278,8 @@ type ReportMyWorkNamesResponse struct {
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -61278,6 +61297,11 @@ func (r ReportMyWorkNamesResponse) GetApplicationproblemJSON400() *Error {
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
 func (r ReportMyWorkNamesResponse) GetApplicationproblemJSON401() *Error {
 	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ReportMyWorkNamesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -89158,11 +89182,11 @@ func (c *ClientWithResponses) ListMyWorkNamesWithResponse(ctx context.Context, p
 //
 // The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 //
-// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
 //
 // The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 //
-// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -89179,11 +89203,11 @@ func (c *ClientWithResponses) ReportMyWorkNamesWithBodyWithResponse(ctx context.
 //
 // The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
 //
-// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either.
+// The body is read strictly: a member the schema does not name, and a name of more than 60 characters, of more than one line or holding a character that draws nothing, are refused 400, and the refusal quotes no part of either.
 //
 // The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
 //
-// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A garam of before answers 404; a PC answered 404 asks again after an hour.
+// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -90034,7 +90058,7 @@ func (c *ClientWithResponses) SetChatSettingsWithResponse(ctx context.Context, o
 
 // FollowChatWorkWithResponse Follow the works of an opened conversation. Requires `iam:chat.read` and `iam:bot.chat`.
 //
-// A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A work that ends is sent once whole. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
+// A `text/event-stream` that begins with one `works` event, a `ChatWorkSnapshot` of the work in hand, whole with its steps, those that wait and those that ended within the last hour, and then sends a `change` event, a `ChatWorkDetail` holding a work and the steps of it that changed, gathered for 2 seconds. A step in either is whole, its output with it: one with no `output` has none that is kept. A step that is no longer kept, past a work's 200, is named in `removed`. A work that ends is sent once whole. The stream ends where the chat is deleted, and opening it again is answered 404. garam writes a comment line every 30 seconds besides, so a caller that hears nothing for 90 seconds opens it again, which begins with a new snapshot.
 //
 // While it is held, and for 15 seconds after it was last heard of, the turn in hand is watched, which is when its process sends the output of a running step. A caller holds it only while the conversation is on screen. Both permissions and the session are asked again each minute, and the stream ends where one does not hold.
 //
@@ -100766,6 +100790,13 @@ func ParseReportMyWorkNamesResponse(rsp *http.Response) (*ReportMyWorkNamesRespo
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

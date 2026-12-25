@@ -5402,8 +5402,9 @@ paths:
 
 
         The body is read strictly: a member the schema does not name, and
-        a name of more than 60 characters or of more than one line, are
-        refused 400, and the refusal quotes no part of either.
+        a name of more than 60 characters, of more than one line or
+        holding a character that draws nothing, are refused 400, and the
+        refusal quotes no part of either.
 
 
         The PC counts its changes in `revision`, as `reportMyRunner`
@@ -5421,7 +5422,8 @@ paths:
         in `refused` and the rest is kept. garam keeps 200 entries of a
         PC, its oldest ended going first, each while its work runs and
         for one hour after garam first took its end, and for one hour
-        after the PC was last heard. A garam of before answers 404; a PC
+        after the PC was last heard. A bot's token and a delegated one
+        are refused 403. A garam of before answers 404; a PC
         answered 404 asks again after an hour.
       requestBody:
         required: true
@@ -5439,6 +5441,8 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '403':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -9234,8 +9238,12 @@ paths:
         `ChatWorkSnapshot` of the work in hand, whole with its steps,
         those that wait and those that ended within the last hour, and
         then sends a `change` event, a `ChatWorkDetail` holding a work
-        and the steps of it that changed, gathered for 2 seconds. A work
-        that ends is sent once whole. garam writes a comment line every
+        and the steps of it that changed, gathered for 2 seconds. A step
+        in either is whole, its output with it: one with no `output` has
+        none that is kept. A step that is no longer kept, past a work's
+        200, is named in `removed`. A work that ends is sent once whole.
+        The stream ends where the chat is deleted, and opening it again
+        is answered 404. garam writes a comment line every
         30 seconds besides, so a caller that hears nothing for 90 seconds
         opens it again, which begins with a new snapshot.
 
@@ -22686,6 +22694,12 @@ components:
       type: object
       required: [conversations, unread]
       properties:
+        now:
+          type: string
+          format: date-time
+          description: >-
+            garam's present time, against which a screen reads the times
+            of the works here, so that its own clock does not matter.
         conversations:
           type: array
           items:
@@ -22703,6 +22717,12 @@ components:
       type: object
       required: [conversations, unread]
       properties:
+        now:
+          type: string
+          format: date-time
+          description: >-
+            garam's present time, against which a screen reads the times
+            of the works here, so that its own clock does not matter.
         conversations:
           type: array
           items:
@@ -22869,14 +22889,33 @@ components:
           $ref: '#/components/schemas/ChatWork'
         steps:
           type: array
-          description: Its steps, or in a `change` event those that changed.
+          description: >-
+            Its steps, or in a `change` event those that changed. Each is
+            whole, its output with it.
           items:
             $ref: '#/components/schemas/ChatStep'
+        removed:
+          type: array
+          description: >-
+            In a `change` event, the `id`s of the steps sent before that
+            the work no longer keeps.
+          items:
+            type: string
+        now:
+          type: string
+          format: date-time
+          description: garam's present time, which `newsAt` and the other times of garam are read against.
     ChatWorkSnapshot:
       type: object
       description: What the `works` event of `followChatWork` holds.
       required: [works]
       properties:
+        now:
+          type: string
+          format: date-time
+          description: >-
+            garam's present time, against which a screen reads the times
+            of the works here, so that its own clock does not matter.
         works:
           type: array
           items:
@@ -22885,6 +22924,12 @@ components:
       type: object
       required: [works]
       properties:
+        now:
+          type: string
+          format: date-time
+          description: >-
+            garam's present time, against which a screen reads the times
+            of the works here, so that its own clock does not matter.
         works:
           type: array
           items:
@@ -22907,7 +22952,10 @@ components:
         changes:
           type: array
           maxItems: 200
-          description: The works that came, changed or ended, or with `all` every one the PC has.
+          description: >-
+            The works that came, changed or ended. With `all`, those the
+            PC has, up to 200: the running ones first, then the latest
+            ended.
           items:
             $ref: '#/components/schemas/WorkName'
         removed:
@@ -22916,6 +22964,7 @@ components:
           description: The `id`s of works to take back, as those of a deleted chat are.
           items:
             type: string
+            pattern: "^[A-Za-z0-9_-]{16,64}$"
         all:
           type: boolean
           default: false
@@ -22939,7 +22988,13 @@ components:
           type: string
           minLength: 1
           maxLength: 60
-          description: The name the bot gave the work, one line.
+          pattern: "^[^\\p{Cc}\\p{Zl}\\p{Zp}]+$"
+          description: >-
+            The name the bot gave the work, one line. Every character of
+            it draws something: a control or format character, a line or
+            paragraph separator, a private or unassigned code point, a
+            variation selector, a filler drawn as a blank and U+2800 are
+            refused 400, so a PC leaves them out before it sends.
         state:
           type: string
           enum: [running, done, failed, stopped]

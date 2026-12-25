@@ -1528,14 +1528,22 @@ paths:
         a turn to be stopped, reports are taken for 30 seconds from the
         stop and are 409 after.
 
-        garam refuses no report for a size. It cuts a label and a title
-        to 120 characters, a subject to 200 and a command to 2 KiB, keeps
+        garam refuses no word and no output for its size: it cuts them.
+        It cuts a label and a title to 120 characters, a subject to 200,
+        a command to 2 KiB and a `name` and `tool` of a step to 128
+        bytes, keeps
         32 KiB of a step's output, its beginning and its end, and 256 KiB
         of output and 200 steps of a work, the oldest ended going first,
         and counts every step the work had.
 
+        A report holds at most 200 steps and its body at most 1 MiB,
+        past which it is 413 and nothing of it is kept. A process with
+        more to say sends it in several reports.
+
         A turn that went with its chat's deletion is answered 200 with
-        `gone`. A turn the bot was never handed, or one of another bot,
+        `gone`, never 404, which a process takes for a garam of before:
+        garam remembers such a turn longer than a process works on one.
+        A turn the bot was never handed, or one of another bot,
         is 404. A garam of before answers 404 too; a process answered 404
         asks again after an hour. A bot has 60 of these reports a minute,
         counted apart from its polls and replies. The token and the proof
@@ -1571,6 +1579,8 @@ paths:
           $ref: '#/components/responses/Error'
         '409':
           $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
         '429':
           description: Too many reports of this bot; try again after `Retry-After`.
           headers:
@@ -1602,7 +1612,11 @@ paths:
         work open. A process told `stop` stops the task, sends its last
         report and replies with what the bot had said, if anything,
         within 30 seconds of the stop. One told `gone` stops the task and
-        sends nothing.
+        sends nothing. A process told either asks no more for that turn.
+
+        A turn that went with its chat's deletion is answered 200 with
+        `gone`, never 404. A replica holds at most two of these requests
+        of one bot at once, one more being 429 with `Retry-After`.
 
         A `claim_id` that is no longer the turn's is 409
         `failed_precondition`. A turn the bot was never handed, or one of
@@ -3401,8 +3415,13 @@ components:
         name:
           type: string
           description: >-
-            The short name the bot gave the work, one line. garam cuts it
-            to 60 characters.
+            The short name the bot gave the work. garam makes it one
+            line, leaves out every character that draws nothing (a
+            control or format character, a line or paragraph separator, a
+            private or unassigned code point, a variation selector, a
+            filler drawn as a blank, U+2800) and cuts it to 60
+            characters. It refuses no report for a name; one with nothing
+            left is no name.
         progress:
           $ref: '#/components/schemas/BotChatWorkProgress'
         newsAt:
@@ -3416,6 +3435,7 @@ components:
             answer is done.
         steps:
           type: array
+          maxItems: 200
           description: The steps that changed since the last report.
           items:
             $ref: '#/components/schemas/BotChatStep'

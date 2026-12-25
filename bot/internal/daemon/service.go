@@ -243,6 +243,8 @@ type Service interface {
 	// LeaveEngineAccount records that the Bot runs on no engine account but on a model key, so that a
 	// refusal its task meets is no account's.
 	LeaveEngineAccount(name string)
+	// WorkspaceOnKey records whether the Bot's workspace, now asked for, runs on a model key and on no login.
+	WorkspaceOnKey(name string, onKey bool)
 	// SetEgressRemade records that the Bot's workspace was remade to change its egress, so its
 	// EgressNarrowed condition says so.
 	SetEgressRemade(name string)
@@ -346,6 +348,9 @@ type service struct {
 	moving map[string]int
 	// using is the engine account each Bot's workspace was last given (bot ADR 0070).
 	using map[string]string
+	// onKey are the Bots whose workspaces were last asked for on a model key. It is in memory alone: a daemon
+	// that starts does not know what a workspace it finds runs on until the workspace is asked for.
+	onKey map[string]bool
 	// ranOn is the account of the Bot's task in hand, by Bot: the one the Bot used when the task
 	// started, which a failure of that task is charged to (bot ADR 0070).
 	ranOn map[string]taskAccount
@@ -437,6 +442,7 @@ func NewService(opts Options) (Service, error) {
 		holding:       map[string]int{},
 		moving:        map[string]int{},
 		using:         map[string]string{},
+		onKey:         map[string]bool{},
 		ranOn:         map[string]taskAccount{},
 		goesOn:        map[string]time.Time{},
 		awaiting:      map[string]*taskAwaited{},

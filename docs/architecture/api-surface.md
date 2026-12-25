@@ -60,6 +60,12 @@ only where its body is signed with the webhook's secret, and answers
 every other one alike
 ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)).
 
+**Decided, not built:** an organization's skills. `api/openapi.yaml`
+describes the routes under the tag `skill`, for a person, for the owner
+of a seat's bot and for a bot about itself, and garam-server serves
+none of them yet
+([ADR-0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)).
+
 The first two are separate processes
 ([ADR-0017](./adr/0017-machine-process.md)), and neither may call the
 other. A watch spans them both — opened on the browser-facing listener,

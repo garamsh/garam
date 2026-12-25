@@ -86,41 +86,15 @@ func waits(task Task, err error) error {
 func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	id := task.Message.ID
 	if task.State == TaskPending {
-		// One whose stop the daemon has not heard is given to nobody.
-		if task.StopAsked {
-			return nil, nil
+		runs, waits, err := s.mayBegin(ctx, task)
+		if waits {
+			// It holds up none of the owner's words behind it.
+			return nil, s.giveNext(ctx, task.Bot)
 		}
-		unread, err := s.repository.Unread(ctx, task.Bot)
 		if err != nil {
 			return nil, err
 		}
-		body, err := s.quoting(ctx, task.Message)
-		if err != nil {
-			return nil, err
-		}
-		content := input(task.Message.Sender, body, unread)
-		// A message near the longest a task takes goes without its quote.
-		if !s.bots.Fits(content) {
-			content = input(task.Message.Sender, task.Message.Body, unread)
-		}
-		files, err := s.uploads(ctx, task.Message)
-		if err != nil {
-			return nil, err
-		}
-		suggest, err := s.asks(ctx, task)
-		if err != nil {
-			return nil, err
-		}
-		err = s.bots.Give(ctx, task.Bot, id, content, files, suggest)
-		switch {
-		// A given identifier is one an earlier run gave and did not
-		// record.
-		case err == nil, errors.Is(err, ErrGiven):
-			return nil, s.repository.Given(ctx, id)
-		case errors.Is(err, ErrGone), errors.Is(err, ErrRefused):
-			return nil, s.fail(ctx, id, err)
-		}
-		return nil, err
+		return nil, s.give(ctx, task, runs)
 	}
 	result, err := s.bots.Read(ctx, task.Bot, id)
 	if errors.Is(err, ErrGone) {
@@ -131,6 +105,30 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	}
 	if !reasonWord.MatchString(result.Reason) {
 		result.Reason = ""
+	}
+	// barred is one the hub stopped as its bot runs on a login. The
+	// reason is kept before the stop is sent, since the task may begin
+	// meanwhile and end stopped.
+	barred := !task.StopAsked && task.Reason == ReasonAutomationOnLogin
+	if !barred && !task.StopAsked && !result.Ended && !task.Started && result.Started.IsZero() {
+		runs, waits, err := s.mayBegin(ctx, task)
+		if err != nil {
+			return nil, err
+		}
+		if !runs && !waits {
+			if err := s.repository.Reason(ctx, id, ReasonAutomationOnLogin); err != nil {
+				return nil, err
+			}
+			return nil, s.bots.Stop(ctx, task.Bot, id)
+		}
+	}
+	switch {
+	case barred && !result.Ended && result.Started.IsZero():
+		return nil, s.bots.Stop(ctx, task.Bot, id)
+	case barred && !result.Ended:
+		result.Reason = task.Reason
+	case barred && result.Cancelled:
+		result.Failed, result.Reason = true, task.Reason
 	}
 	if !task.Started && !result.Started.IsZero() {
 		if err := s.repository.Started(ctx, id, result.Started); err != nil {
@@ -208,6 +206,95 @@ func (s *service) asks(ctx context.Context, task Task) (bool, error) {
 		return false, nil
 	}
 	return s.repository.Suggestions(ctx, task.Bot)
+}
+
+// giveNext gives bot its oldest pending task that waits for no key.
+func (s *service) giveNext(ctx context.Context, bot string) error {
+	pending, err := s.repository.Waiting(ctx, bot)
+	if err != nil {
+		return err
+	}
+	for _, task := range pending {
+		runs, waits, err := s.mayBegin(ctx, task)
+		if waits {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		return s.give(ctx, task, runs)
+	}
+	return nil
+}
+
+// give gives the bot the pending task, or ends it where it does not
+// run.
+func (s *service) give(ctx context.Context, task Task, runs bool) error {
+	id := task.Message.ID
+	// One whose stop the daemon has not heard is given to nobody.
+	if task.StopAsked {
+		return nil
+	}
+	if !runs {
+		return s.notRun(ctx, id)
+	}
+	unread, err := s.repository.Unread(ctx, task.Bot)
+	if err != nil {
+		return err
+	}
+	body, err := s.quoting(ctx, task.Message)
+	if err != nil {
+		return err
+	}
+	content := input(task.Message.Sender, body, unread)
+	// A message near the longest a task takes goes without its quote.
+	if !s.bots.Fits(content) {
+		content = input(task.Message.Sender, task.Message.Body, unread)
+	}
+	files, err := s.uploads(ctx, task.Message)
+	if err != nil {
+		return err
+	}
+	suggest, err := s.asks(ctx, task)
+	if err != nil {
+		return err
+	}
+	err = s.bots.Give(ctx, task.Bot, id, content, files, suggest)
+	switch {
+	// A given identifier is one an earlier run gave and did not
+	// record.
+	case err == nil, errors.Is(err, ErrGiven):
+		return s.repository.Given(ctx, id)
+	case errors.Is(err, ErrGone), errors.Is(err, ErrRefused):
+		return s.fail(ctx, id, err)
+	}
+	return err
+}
+
+// mayBegin says whether the task may begin now. An automation's may
+// where its bot's engine runs on an API key (ADR-0377), and waits where
+// the bot was given one that it has not started on. One the owner
+// runs again is the owner's press, and may.
+func (s *service) mayBegin(ctx context.Context, task Task) (runs, waits bool, err error) {
+	if s.engines == nil || task.Message.Automation == "" || task.Message.RepliedTo != "" {
+		return true, false, nil
+	}
+	runs, err = s.engines.RunsUnattended(ctx, task.Bot)
+	if err != nil || runs {
+		return runs, false, err
+	}
+	waits, err = s.engines.GivenKey(ctx, task.Bot)
+	return false, waits, err
+}
+
+// notRun ends the automation's task id, which was given to nobody, as
+// its bot runs on a login.
+func (s *service) notRun(ctx context.Context, id string) error {
+	if err := s.repository.Ended(ctx, id, s.now()); err != nil {
+		return err
+	}
+	_, err := s.repository.Finish(ctx, id, TaskFailed, ReasonAutomationOnLogin, nil)
+	return err
 }
 
 // uploads reads the bytes of the files m carries, in the order they

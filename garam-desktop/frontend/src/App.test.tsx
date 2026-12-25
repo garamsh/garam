@@ -641,6 +641,60 @@ test("a garam address opens the Inbox, launched with one or running", async () =
   }
 });
 
+test("a garam address that came before the sign-in was read selects its request", async () => {
+  let signedIn = () => {};
+  const read = new Promise<boolean>((done) => {
+    signedIn = () => done(true);
+  });
+  let pending: { organization: string; request: string } | null = {
+    organization: "o1",
+    request: "r1",
+  };
+  const base = coreOf(async () => [bot("ada")]);
+  render(
+    <App
+      core={{
+        ...base,
+        signedIn: () => read,
+        organizations: async () => ({
+          ...(await base.organizations()),
+          joined: [{ id: "o1", name: "Acme" } as never],
+        }),
+        seats: async () => [
+          {
+            organization: "o1",
+            id: "s1",
+            state: "asked",
+            request: {
+              id: "r1",
+              byOrganization: true,
+              version: 1,
+              at: "2026-12-21T09:00:00Z",
+            },
+            terms: {
+              version: 1,
+              name: "Support",
+              job: "",
+              instructions: "Answer the mail.",
+              at: "2026-12-20T09:00:00Z",
+            },
+          } as never,
+        ],
+        takeLink: async () => {
+          const taken = pending;
+          pending = null;
+          return taken;
+        },
+      }}
+    />,
+  );
+  await waitFor(() => expect(pending).toBeNull());
+
+  await act(async () => signedIn());
+
+  expect(await screen.findByText("Answer the mail.")).toBeTruthy();
+});
+
 test("a garam address leaves a sign-in as it is until it is put away", async () => {
   let opened = () => {};
   let pending: { organization: string; request: string } | null = null;

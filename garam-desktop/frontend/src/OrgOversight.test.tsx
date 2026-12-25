@@ -31,6 +31,7 @@ const admin = (core: ReturnType<typeof stubCore>, section: AdminSection) => (
     show={() => {}}
     orgBots={() => {}}
     changed={() => {}}
+    review={() => {}}
   />
 );
 
@@ -277,6 +278,7 @@ test("the overview says what waits and what happened last, from one read of the 
     ],
     botAccess,
   });
+  const review = vi.fn();
   render(
     <OrgAdmin
       core={core}
@@ -286,6 +288,7 @@ test("the overview says what waits and what happened last, from one read of the 
       show={show}
       orgBots={() => {}}
       changed={() => {}}
+      review={review}
     />,
   );
 
@@ -296,7 +299,7 @@ test("the overview says what waits and what happened last, from one read of the 
     screen.getByText("The owner’s bot opened Painter’s key"),
   ).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Review" }));
-  expect(show).toHaveBeenCalledWith("requests");
+  expect(review).toHaveBeenCalledTimes(1);
   expect(botAccess).toHaveBeenCalledTimes(1);
 });
 

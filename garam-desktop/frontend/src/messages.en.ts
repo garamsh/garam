@@ -6,6 +6,7 @@ import { inboxEn } from "./messages.inbox.en";
 import { settingsEn } from "./messages.settings.en";
 import { botsEn } from "./messages.bots.en";
 import { chatEn } from "./messages.chat.en";
+import { seatsEn } from "./messages.seats.en";
 import { orgEn } from "./messages.org.en";
 import { shellEn } from "./messages.shell.en";
 import { storeEn } from "./messages.store.en";
@@ -110,6 +111,8 @@ export const en = {
   "aiAccounts.retry": "Try again",
   "aiAccounts.openRecords": "Open the records that could not be moved",
   "aiAccounts.openRecordsFailed": "Could not open the folder.",
+  "transcript.automationOnLogin":
+    "Stopped: the bot runs on a login now, and an automation needs an API key",
   "transcript.signInLost": "The login was lost, so this stopped",
   "transcript.keysUnread": "Waiting: the keys can’t be read yet",
   "transcript.keyNotFound": "Waiting: the saved key can’t be found",
@@ -365,6 +368,7 @@ export const en = {
   ...inboxEn,
   ...shellEn,
   ...orgEn,
+  ...seatsEn,
   ...coworkEn,
   ...prefixed("cowork.ui.", coworkWordsEn),
   ...prefixed("cowork.task.", taskWordsEn),

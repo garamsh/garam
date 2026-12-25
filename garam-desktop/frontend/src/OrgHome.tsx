@@ -39,7 +39,7 @@ export function OrgHome({
   core: Core & CoworkCore;
   org: Joined;
   admin: boolean;
-  // Opens Admin's requests.
+  // Opens the Inbox, where applications wait.
   review: () => void;
   openNode: (id: string) => void;
   // Told once the home has read that it has nothing to show.

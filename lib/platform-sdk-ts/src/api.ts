@@ -1249,6 +1249,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's skills. Takes a person's session alone.
+         * @description Answers the skills whose page is directly under the skills' page and that the caller may read. A caller who may apply skills (`mayApply`, `iam:bot.configure` on the organization) is answered every applied skill besides, wherever its page is.
+         *
+         *     A caller who may not read a skill's page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`. A skill never applied is then not in the list.
+         *
+         *     Ordered by when the page was made, the oldest first. `pageSize` is at most 100, and `home` and `mayApply` are answered on every page.
+         *
+         *     A bot and an errand's token are 403.
+         */
+        get: operations["listOrgSkills"];
+        put?: never;
+        /**
+         * Make a skill's page. Requires `iam:document.write`; takes a person's session alone.
+         * @description Makes a page under the skills' page, which garam makes with the first skill and keeps from then on. The skills' page is a reserved top page: it is not renamed, moved or deleted. The skill is not applied, so no bot is given it.
+         */
+        post: operations["createOrgSkill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/skills/{skill}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a skill with what applying it now would give the bots. Takes a person's session alone.
+         * @description `draft` is the text that `applyOrgSkill` would copy from the page as it is now, and is what a caller compares before applying. `versions` is answered to a caller who may apply skills.
+         *
+         *     A caller who may not read the page, by `iam:document.read` or because the page is deleted, is answered neither `draft`, `changed`, `changedBy` nor `changedAt`, and `name` and `summary` are those of the version in use. A skill never applied is then 404, as one that is not there.
+         */
+        get: operations["getOrgSkill"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a skill with its versions. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+         * @description Its versions and their acceptances go with it. Only a skill whose page is deleted for good is deleted: while the page is there, in the trash too, the answer is 409 `skill.page_exists`.
+         */
+        delete: operations["deleteOrgSkill"];
+        options?: never;
+        head?: never;
+        /**
+         * Switch a skill, choose who gets it or take up an earlier version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+         * @description `version` takes up a version applied before, under its number, and every acceptance of a newer one is deleted with it.
+         *
+         *     A body that is `on: false` alone needs no `seen`, ignores one that is sent, and is always taken of an applied skill. Every other body names the version in use the caller saw in `seen`: 400 without it, and 409 `skill.changed` where it is not the version in use.
+         *
+         *     Switching on past 50 skills is 409 `skill.too_many`. Switching off deletes nothing.
+         *
+         *     A skill never applied is 404 here, `on: false` too: there is nothing to change until it is applied.
+         */
+        patch: operations["changeOrgSkill"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/skills/{skill}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply the page's text as a new version. Requires `iam:bot.configure` on the organization and `iam:document.read` on the page; takes a person's session alone.
+         * @description Copies the page's title, its first paragraph and its body into a new version, numbered from 1 for the skill, and puts it in use. `pageVersion` is the version of the page the caller was shown, and `seen` the version in use it was compared with, 0 where the skill was never applied. Where either has changed since the answer is 409 `skill.changed` and nothing is written. The first application names a `target`. No bot applies a skill, whatever a policy grants it.
+         *
+         *     The first application switches the skill on, and a later one leaves `on` as it is.
+         *
+         *     The ID of a page that is no skill is 404. A skill applied before takes a new version wherever its page has been moved. A caller who may not read the page is 403 where the skill was applied before, and 404 where it never was.
+         *
+         *     The text is refused with 400 `skill.text` where it is empty, over 64 KiB of UTF-8, its title is over 100 characters, or it holds a character nobody sees or one that turns the direction of the text; `line` names the line of the last. An empty title is refused the same way. A first application past 50 skills switched on is 409 `skill.too_many`.
+         */
+        post: operations["applyOrgSkill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/skills/{skill}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an applied version. Requires `iam:bot.configure` on the organization; takes a person's session alone.
+         * @description Who may apply skills reads every applied version, of a page they may not read too.
+         */
+        get: operations["getOrgSkillVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the skills that wait for the owner of a seat's bot. Requires being the bot's owner.
+         * @description Each skill that is on and goes to the bot and whose version in use its owner has not accepted. `accepted` is the version the bot is given now, and is absent where it is given none. A skill switched off or no longer going to the bot is not listed. All are answered at once: they are at most 50.
+         */
+        get: operations["listSeatSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/seats/{seat}/skills/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept versions of skills for a bot in its seat. Requires being the bot's owner.
+         * @description Accepts each skill at the version named, which is the one in use. Where any is not, nothing is written and the answer is 409 `skill.changed`. There is no answer that declines. An acceptance is of one bot and is deleted when it leaves its seat.
+         */
+        post: operations["acceptSeatSkills"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bot-skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the skills the calling bot is given. Is a bot of the organization's.
+         * @description Asks no action. A bot calls with its registered credential or its token, which needs the scope `iam:bot.read`; a person's session and an errand's token are 403. garam decides what is given from the bot that calls, at each call. A bot declared on a cluster is given the version in use of each skill that is on and goes to it. A bot in a seat is given the newest version its owner accepted that is not newer than the one in use, and where there is none, not the skill. Where the key cannot be had the answer is 503 and never an empty list. All are answered at once: they are at most 50.
+         */
+        get: operations["listBotSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bot-skills/{skill}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a skill the calling bot is given. Is a bot of the organization's.
+         * @description Asks no action, and admits the callers `listBotSkills` admits. A skill the bot is not given is 404, as one that does not exist. Where the key cannot be had the answer is 503.
+         */
+        get: operations["getBotSkill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/seat-requests": {
         parameters: {
             query?: never;
@@ -9025,6 +9217,151 @@ export interface components {
             version: number;
             terms: components["schemas"]["BotSeatTerms"];
         };
+        OrgSkillList: {
+            /** @description The ID of the skills' page; absent where no skill was made yet or the caller may not read it. */
+            home?: string;
+            /** @description Whether the caller holds `iam:bot.configure` on the organization, which applying, changing and deleting a skill ask. */
+            mayApply: boolean;
+            items: components["schemas"]["OrgSkill"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description A skill of an organization (ADR-0429). */
+        OrgSkill: {
+            /** @description The ID of its page. */
+            id: string;
+            /** @description The name of the version in use, or of the page as it is now where the skill was never applied. */
+            name: string;
+            /** @description The first paragraph, of the version in use, or of the page where the skill was never applied; empty where there is none. Cut at its 200th character. */
+            summary: string;
+            /**
+             * @description `trash` is a page in the trash and `gone` one deleted for good. Neither takes anything from a bot.
+             * @enum {string}
+             */
+            page: "here" | "trash" | "gone";
+            /** @description Off, no bot is given any version of it. */
+            on: boolean;
+            /** @description Absent where the skill was never applied. */
+            target?: components["schemas"]["OrgSkillTarget"];
+            /** @description The version in use; absent where it was never applied. */
+            version?: number;
+            /** @description Whether the page's title or body differs from the version in use. */
+            changed?: boolean;
+            /** @description The GRN of whoever last changed the page, where `changed`. */
+            changedBy?: string;
+            /**
+             * Format: date-time
+             * @description When the page was last changed, where `changed`.
+             */
+            changedAt?: string;
+            /** @description Answered by `getOrgSkill` alone. */
+            draft?: components["schemas"]["OrgSkillDraft"];
+            /** @description Every applied version, the newest first. Answered by `getOrgSkill` alone, to a caller who may apply skills. */
+            versions?: components["schemas"]["OrgSkillApplied"][];
+        };
+        /** @description Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them. A body sends `all: true` or `teams`, and one that sends both or neither is 400. */
+        OrgSkillTarget: {
+            /** @description Every bot of the organization. */
+            all?: boolean;
+            /** @description The teams' GRNs. A body sends none only where teams the caller may not read stay, and is 400 where none would be left. An answer leaves out those the caller may not read and those deleted, so it may be empty. */
+            teams?: string[];
+            /** @description `true` where there are teams the caller may not read, which a change the caller makes leaves as they are. A body's `others` is ignored. */
+            readonly others?: boolean;
+        };
+        /** @description What the bots would be given if the page were applied now. */
+        OrgSkillDraft: {
+            name: string;
+            /** @description The first paragraph, cut at its 200th character. */
+            summary: string;
+            /** @description The bare text, character for character. */
+            body: string;
+            /** @description The page's version this text is of. */
+            pageVersion: number;
+            /** @description The files and pictures of the page that bots are not given. */
+            left: number;
+        };
+        OrgSkillApplied: {
+            version: number;
+            /** @description The GRN of who applied it. */
+            appliedBy: string;
+            /** Format: date-time */
+            appliedAt: string;
+        };
+        OrgSkillVersion: {
+            version: number;
+            name: string;
+            summary: string;
+            body: string;
+            /** @description The GRN of who applied it. */
+            appliedBy: string;
+            /** Format: date-time */
+            appliedAt: string;
+        };
+        OrgSkillCreate: {
+            /** @description The page's title, which is the skill's name. */
+            title: string;
+        };
+        OrgSkillApplication: {
+            /** @description The page's version the caller was shown. */
+            pageVersion: number;
+            /** @description The version in use the caller saw, 0 where there was none. */
+            seen: number;
+            /** @description Required at the first application. */
+            target?: components["schemas"]["OrgSkillTarget"];
+        };
+        OrgSkillChange: {
+            /** @description The version in use the caller saw, 0 where there was none. Required unless the body is `on: false` alone. */
+            seen?: number;
+            on?: boolean;
+            target?: components["schemas"]["OrgSkillTarget"];
+            /** @description An applied version to take up. */
+            version?: number;
+        };
+        SeatSkillList: {
+            items: components["schemas"]["SeatSkill"][];
+        };
+        /** @description A skill's version in use that waits for the bot's owner. */
+        SeatSkill: {
+            /** @description The skill's ID. */
+            skill: string;
+            version: number;
+            name: string;
+            body: string;
+            /** @description The GRN of who applied it. */
+            appliedBy: string;
+            /** Format: date-time */
+            appliedAt: string;
+            /** @description The version the bot is given now; absent where none. */
+            accepted?: components["schemas"]["SeatSkillAccepted"];
+        };
+        SeatSkillAccepted: {
+            version: number;
+            name: string;
+            body: string;
+        };
+        SeatSkillAcceptance: {
+            items: components["schemas"]["SeatSkillChoice"][];
+        };
+        SeatSkillChoice: {
+            skill: string;
+            /** @description The version the owner read. */
+            version: number;
+        };
+        BotSkillList: {
+            items: components["schemas"]["BotSkill"][];
+        };
+        BotSkill: {
+            id: string;
+            name: string;
+            /** @description When to use it, cut at its 200th character; empty where the page has no first paragraph. */
+            summary: string;
+        };
+        BotSkillText: {
+            id: string;
+            name: string;
+            body: string;
+            version: number;
+        };
         BotSeatTermsAnswer: {
             /** @description The version of the terms the caller read. */
             version: number;
@@ -9220,6 +9557,8 @@ export interface components {
             since?: string;
             /** Format: date-time */
             removedAt?: string;
+            /** @description The skills that wait for the owner of the seat's bot (`listSeatSkills`), and no name of one. Absent where the caller's bot is not in the seat and from a garam of before. */
+            skillsWaiting?: number;
         };
         MyBotSeatList: {
             seats: components["schemas"]["MyBotSeat"][];
@@ -9980,7 +10319,7 @@ export interface components {
              */
             registration_state?: "ended";
         };
-        /** @description An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path` and `resource` are garam's extension members. */
+        /** @description An RFC 9457 Problem Details object, served as `application/problem+json` (ADR-0327). `type`, `title`, `status`, `detail` and `instance` are RFC 9457's members; `kind`, `reason`, `path`, `resource` and `line` are garam's extension members. */
         Error: {
             /** @description `about:blank`: the problem is the status itself, and `kind` and `reason` say which refusal it was. */
             type: string;
@@ -9994,10 +10333,12 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `sign_in_again`, on the 403 that refuses deleting an account to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
+            /** @description The line of the text, counted from 1. Present with `skill.text` where a character is what is refused. */
+            line?: number;
             /** @description The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons. */
             resource?: string;
             /** @description The organizations that stand in the way of deleting an account. Present with `last_owner` from `requestMyDeletion`. */
@@ -10648,10 +10989,10 @@ export interface components {
             name: string;
             type: components["schemas"]["CoworkNodeType"];
             /**
-             * @description Set on the two drawers garam keeps.
+             * @description Set on the drawers garam keeps.
              * @enum {string}
              */
-            reserved?: "trash" | "memory";
+            reserved?: "trash" | "memory" | "skills";
             /** @description Its markdown body, or a canvas; absent in a list. */
             body?: string;
             properties: components["schemas"]["CoworkProperties"];
@@ -11301,10 +11642,10 @@ export interface components {
             /** @description May be empty, and need not be unique among its siblings. */
             title: string;
             /**
-             * @description Set on the top page garam keeps for the bots' memory.
+             * @description Set on the top page garam keeps for the bots' memory, and on the one it keeps for the organization's skills (ADR-0429).
              * @enum {string}
              */
-            reserved?: "memory";
+            reserved?: "memory" | "skills";
             /** @description Its markdown body, or a canvas; absent in a list. */
             body?: string;
             properties: components["schemas"]["CoworkPropertyValues"];
@@ -12326,6 +12667,10 @@ export interface components {
         org: string;
         /** @description The statuses the caller knows beside `online`, `away` and `offline`. With `working`, a bot at work is told as that, and as `online` without it (ADR-0398). Any other word is 400. */
         presenceStates: "working"[];
+        /** @description A skill's identifier, which is its page's. */
+        skill: string;
+        /** @description The number of an applied version. */
+        skillVersion: number;
         /** @description A seat's identifier (the last GRN segment). */
         seat: string;
         /** @description The identifier of a seat's request or application. One of another member's is 404 to a member, as one that is not there. */
@@ -14529,6 +14874,348 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listOrgSkills: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The skills. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkillList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createOrgSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgSkillCreate"];
+            };
+        };
+        responses: {
+            /** @description The skill, never applied. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkill"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getOrgSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The skill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkill"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteOrgSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The skill is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeOrgSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgSkillChange"];
+            };
+        };
+        responses: {
+            /** @description The skill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkill"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    applyOrgSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgSkillApplication"];
+            };
+        };
+        responses: {
+            /** @description The skill, with the new version in use. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkill"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getOrgSkillVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+                /** @description The number of an applied version. */
+                version: components["parameters"]["skillVersion"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSkillVersion"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listSeatSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What waits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatSkillList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    acceptSeatSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A seat's identifier (the last GRN segment). */
+                seat: components["parameters"]["seat"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeatSkillAcceptance"];
+            };
+        };
+        responses: {
+            /** @description The versions are accepted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The skills. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSkillList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A skill's identifier, which is its page's. */
+                skill: components["parameters"]["skill"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotSkillText"];
+                };
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];

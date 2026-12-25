@@ -161,6 +161,17 @@ func (s *service) LeaveEngineAccount(name string) {
 	delete(s.held, name)
 }
 
+// WorkspaceOnKey notes whether the Bot's workspace was asked for on a model key.
+func (s *service) WorkspaceOnKey(name string, onKey bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !onKey {
+		delete(s.onKey, name)
+		return
+	}
+	s.onKey[name] = true
+}
+
 // EngineAccount is the account a Bot's workspace runs its engine on.
 type EngineAccount struct {
 	// ID is the account, empty where the Bot's engine is not kept as accounts.
@@ -418,6 +429,7 @@ func (s *service) WorkspaceGoesOn(name, account string, works bool) {
 	if account != "" {
 		// The one chosen for it now is for its next workspace.
 		s.using[name] = account
+		delete(s.onKey, name)
 	}
 	if !works {
 		return

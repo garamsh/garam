@@ -122,3 +122,14 @@ func TestRevoke_RefusesAnIdentifierThatIsNoInvitation(t *testing.T) {
 
 	assert.Error(t, c.Revoke(t.Context(), "acme", "not-a-uuid"))
 }
+
+func TestOrgRegistrations_AnswersNoneWhereTheRouteIsGone(t *testing.T) {
+	f := newFake()
+	f.refuse = http.StatusGone
+	c, _ := signedIn(t, f)
+
+	all, err := c.OrgRegistrations(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Empty(t, all)
+}

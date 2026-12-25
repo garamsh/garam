@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -41,9 +40,6 @@ type registeredHub struct {
 	// egress is the place the bot's declared egress is narrowed and the
 	// bot released in; nil does neither.
 	egress EgressPlace
-	// offered holds the automations a received message is offered to,
-	// made after the hub; nil offers it to none.
-	offered *receivedOffer
 	// memory is where the memory of bots is written on this PC; nil keeps
 	// none.
 	memory document.MemoryAdopter
@@ -53,12 +49,6 @@ type registeredHub struct {
 	seats SeatPlace
 	// writing holds the bots whose instructions are being written.
 	writing *sync.Map
-}
-
-// receivedOffer is where a message a bot received is offered to the
-// owner's automations (ADR-0320, ADR-0321).
-type receivedOffer struct {
-	automations automation.Service
 }
 
 // ownerGrants is the connectors and secrets the owner gives bots.
@@ -265,19 +255,10 @@ func (h registeredHub) Correspondent(ctx context.Context, org string) (string, e
 	return id, h.participants.EnsureCorrespondent(ctx, id, org)
 }
 
-// Receive implements registeredbot.Hub. The message kept is offered to
-// the automations of its bot; one that fails to fire records why in its
-// own status, and the message stays kept, so the mail is not carried
-// twice.
+// Receive implements registeredbot.Hub. The message waits in the bot's
+// inbox and starts nothing.
 func (h registeredHub) Receive(ctx context.Context, bot, from, body, standing string) (message.Message, error) {
-	m, err := h.messages.Receive(ctx, bot, from, body, standing)
-	if err != nil || h.offered == nil || h.offered.automations == nil {
-		return m, err
-	}
-	if err := h.offered.automations.Received(ctx, m); err != nil {
-		slog.WarnContext(ctx, "an automation did not fire on a message its bot received", "bot", bot, "error", err)
-	}
-	return m, nil
+	return h.messages.Receive(ctx, bot, from, body, standing)
 }
 
 // Replies implements registeredbot.Hub.

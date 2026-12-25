@@ -22,6 +22,7 @@ export const cn = createCn({
             "name",
             "page",
             "read",
+            "stamp",
             "table",
             "title",
           ],

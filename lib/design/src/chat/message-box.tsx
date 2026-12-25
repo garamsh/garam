@@ -56,7 +56,7 @@ export function MessageBox({
             type="submit"
             size="icon"
             // The mock's send is the ink of the page, not its blue.
-            className="relative rounded-row bg-foreground text-background hover:bg-foreground/90 touch:after:absolute touch:after:-inset-1.5"
+            className="relative rounded-send bg-foreground text-background hover:bg-foreground/90 touch:after:absolute touch:after:-inset-1.5"
             aria-label={send.label}
             title={send.title}
             disabled={send.disabled}

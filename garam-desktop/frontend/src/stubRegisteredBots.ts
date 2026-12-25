@@ -32,6 +32,7 @@ export const stubRegisteredBots: Pick<
   | "offerBot"
   | "refreshRegistrations"
   | "endRegistered"
+  | "seenWithheld"
   | "botSwitch"
   | "setBotOn"
   | "personalBotTrouble"
@@ -46,6 +47,7 @@ export const stubRegisteredBots: Pick<
     registrationOf({ organization, name }),
   refreshRegistrations: async () => {},
   endRegistered: async () => {},
+  seenWithheld: async () => {},
   seats: async () => [],
   acceptSeat: async () => {},
   declineSeat: async () => {},

@@ -10,7 +10,11 @@ import type * as registeredbot from "../bindings/github.com/garamsh/garam/garam-
 export type Registration = registeredbot.Registration;
 export type SeatView = registeredbot.SeatView;
 export type SeatChoice = registeredbot.Choice;
-export { State as RegistrationState } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
+export type Withheld = registeredbot.Given;
+export {
+  GivenKind as WithheldKind,
+  State as RegistrationState,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 
 // What the page asks of the core about the bots this PC runs for the
 // organizations (ADR-0251, ADR-0258). Only a name and a SOUL cross to an
@@ -49,6 +53,11 @@ export const registeredBotCore = {
   // that was accepted and disconnects the bot of one that ended.
   refreshRegistrations: async () => {
     await RegisteredBotService.Refresh();
+  },
+  // Closes the notice of what of the owner's was taken from the bot
+  // (ADR-0394 decision 7), for what they were shown.
+  seenWithheld: async (id: string, shown: Withheld[]) => {
+    await RegisteredBotService.SeenWithheld(id, shown);
   },
   // Ends a registration with the organization. The registered bot stays
   // on this PC, disconnected; a bot of the owner's that was its SOUL is

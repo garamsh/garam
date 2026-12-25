@@ -14,6 +14,7 @@ import { BOT_STATUS } from "@garam/design/lib/bot-status";
 import { AvailabilityStatus } from "./hub";
 import { orgEn } from "./messages.org.en";
 import { OrgBots } from "./OrgBots";
+import { WithheldKind } from "./registeredBots";
 import type { Bot, Core } from "./place";
 import { RegistrationState } from "./registeredBots";
 import { stubCore } from "./stubCore";
@@ -571,4 +572,31 @@ test("chooses the bot another screen asked for, once, and says it did", async ()
     await screen.findByRole("complementary", { name: "Profile of indexer" }),
   ).toBeDefined();
   expect(onOpened).toHaveBeenCalledTimes(1);
+});
+
+test("says what was taken from a bot and closes it for what was shown", async () => {
+  const seenWithheld = vi.fn(async () => {});
+  const withheld = [
+    { kind: WithheldKind.GivenConnector, id: "c1", name: "notion" },
+    { kind: WithheldKind.GivenSecret, id: "s1", name: "API_KEY" },
+  ];
+  const core = stubCore({
+    registrations: async () => [
+      registrationOf({
+        id: "a",
+        name: "Painter",
+        state: RegistrationState.StateActive,
+        bot: "painter",
+        withheld,
+      }),
+    ],
+    seenWithheld,
+  });
+  show(core, { bots: [own("painter")] });
+
+  const profile = await open("painter");
+  await within(profile).findByText("Connector notion");
+  expect(within(profile).getByText("Secret API_KEY")).toBeTruthy();
+  fireEvent.click(within(profile).getByRole("button", { name: "OK" }));
+  await waitFor(() => expect(seenWithheld).toHaveBeenCalledWith("a", withheld));
 });

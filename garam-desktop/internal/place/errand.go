@@ -147,25 +147,31 @@ func (c *Client) StopErrand(ctx context.Context, name string) (Described, error)
 	return c.Describe(ctx, name)
 }
 
-// IdleErrandBots answers the names of the Bots that do errands, are
-// stopped and were last declared before the day of before. One that says
-// no day is not among them.
+// idleSince reports whether an errand's Bot with annotations is stopped
+// and was last declared before the day of before. One that says no day
+// is not idle.
+func idleSince(stopped bool, annotations map[string]string, before time.Time) bool {
+	declared := annotations[annotationDeclared]
+	return stopped && declared != "" && declared < before.UTC().Format(time.DateOnly)
+}
+
+// IdleErrandBots answers the names of the Bots that do errands and have
+// idled since before.
 func (c *Client) IdleErrandBots(ctx context.Context, before time.Time) ([]string, error) {
 	objects, err := c.list(ctx, v1alpha1.KindBot)
 	if err != nil {
 		return nil, err
 	}
-	day := before.UTC().Format(time.DateOnly)
 	names := []string{}
 	for _, e := range objects {
 		var object struct {
 			Metadata metav1.ObjectMeta `json:"metadata"`
 		}
 		name, ok := errandOf(e)
-		if !ok || !e.Stopped || json.Unmarshal(e.Object, &object) != nil {
+		if !ok || json.Unmarshal(e.Object, &object) != nil {
 			continue
 		}
-		if declared := object.Metadata.Annotations[annotationDeclared]; declared != "" && declared < day {
+		if idleSince(e.Stopped, object.Metadata.Annotations, before) {
 			names = append(names, name)
 		}
 	}

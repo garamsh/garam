@@ -198,6 +198,20 @@ func TestPlace_RunsAnErrandBesideTheOwnersBots(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"errand-1"}, idle)
 
+	// Started again since it was listed, or declared within the time, it
+	// is left as it is.
+	require.NoError(t, p.RemoveIdle(t.Context(), "errand-1", time.Now()))
+	_, err = client.Start(t.Context(), "errand-1")
+	require.NoError(t, err)
+	require.NoError(t, p.RemoveIdle(t.Context(), "errand-1", time.Now().AddDate(0, 0, 1)))
+	left, err := client.Describe(t.Context(), "errand-1")
+	require.NoError(t, err)
+	assert.False(t, left.Stopped, "one at work is not stopped to be swept")
+	_, err = p.Settle(t.Context(), "errand-1", "m1")
+	require.NoError(t, err)
+	stopped, err = client.Describe(t.Context(), "errand-1")
+	require.NoError(t, err)
+
 	before := stopped.Revision
 	require.NoError(t, p.Declare(t.Context(), "errand-1", "scout", persona, errand.Tools()))
 	same, err := client.Describe(t.Context(), "errand-1")
@@ -207,6 +221,10 @@ func TestPlace_RunsAnErrandBesideTheOwnersBots(t *testing.T) {
 	require.NoError(t, p.Declare(t.Context(), "errand-1", "scout", persona, errand.Tools()))
 	assert.Contains(t, s.written["errand-1"].Spec.Persona.Instructions, "Answer in English.")
 
+	require.NoError(t, p.RemoveIdle(t.Context(), "errand-1", time.Now().AddDate(0, 0, 1)))
+	_, err = client.Describe(t.Context(), "errand-1")
+	require.ErrorIs(t, err, place.ErrNotFound, "one that has idled goes")
+	require.NoError(t, p.RemoveIdle(t.Context(), "errand-1", time.Now()), "one that is gone is removed")
 	require.NoError(t, p.Remove(t.Context(), "errand-1"))
 	idle, err = p.Idle(t.Context(), time.Now().AddDate(0, 0, 1))
 	require.NoError(t, err)

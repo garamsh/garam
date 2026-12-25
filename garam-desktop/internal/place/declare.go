@@ -621,14 +621,57 @@ func (c *Client) DeleteErrandBot(ctx context.Context, name string) error {
 	if bot.object.Annotations[annotationErrand] == "" {
 		return ErrOwnerConflict
 	}
-	removal := &FolderRemoval{Conversations: true, Permanent: true}
-	switch err := c.requires(ctx, foldersSince); {
-	case errors.Is(err, ErrUnsupported):
-		removal = nil
-	case err != nil:
+	removal, err := c.errandRemoval(ctx)
+	if err != nil {
 		return err
 	}
 	return c.deleteNow(ctx, name, removal)
+}
+
+// DeleteIdleErrandBot is DeleteErrandBot for a Bot that has idled since
+// before, which it looks at again as it deletes. One that has not, such
+// as one started since it was listed, is left, and never stopped.
+func (c *Client) DeleteIdleErrandBot(ctx context.Context, name string, before time.Time) error {
+	defer c.guard.deletes(name)()
+	end, err := c.guard.turn(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer end()
+	bot, err := c.Describe(ctx, name)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bot.object.Annotations[annotationErrand] == "" {
+		return ErrOwnerConflict
+	}
+	if bot.Stopping || !idleSince(bot.Stopped, bot.object.Annotations, before) {
+		return nil
+	}
+	removal, err := c.errandRemoval(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = c.deleteStopped(ctx, bot, removal, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+// errandRemoval is what goes of an errand's Bot's folders, nil where the
+// daemon removes none.
+func (c *Client) errandRemoval(ctx context.Context) (*FolderRemoval, error) {
+	switch err := c.requires(ctx, foldersSince); {
+	case errors.Is(err, ErrUnsupported):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	return &FolderRemoval{Conversations: true, Permanent: true}, nil
 }
 
 func (c *Client) deleteNow(ctx context.Context, name string, removal *FolderRemoval) error {

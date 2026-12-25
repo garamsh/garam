@@ -407,11 +407,9 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		<-hosted
 	}()
 	go svc.Run(ctx)
-	pin, err := startBrowserPin(ctx, cfg.browser, svc, launcher.InUse, cfg.options.Logger)
-	if err != nil {
+	if err := startBrowserPin(ctx, launcher, svc); err != nil {
 		return errors.Join(err, listener.Close())
 	}
-	launcher.pin.Store(pin)
 	admission := daemon.NewAdmission(daemon.AdmissionOptions{
 		Dir:         cfg.admitDir,
 		Static:      append([]int{os.Geteuid()}, cfg.admitUIDs...),

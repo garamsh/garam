@@ -429,7 +429,7 @@ func (s *Service) sweep(ctx context.Context) error {
 	}
 	for _, name := range idle {
 		if !slices.ContainsFunc(kept, func(w Workspace) bool { return w.Name == name }) && !s.runs(name) {
-			failures = append(failures, s.place.Remove(ctx, name))
+			failures = append(failures, s.place.RemoveIdle(ctx, name, began.Add(-keptIdle)))
 		}
 	}
 	if err := errors.Join(failures...); err != nil {

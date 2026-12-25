@@ -324,6 +324,15 @@ func (p *place) Remove(_ context.Context, name string) error {
 	return nil
 }
 
+func (p *place) RemoveIdle(_ context.Context, name string, _ time.Time) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.idle[name] {
+		delete(p.bots, name)
+	}
+	return nil
+}
+
 func (p *place) Idle(context.Context, time.Time) ([]string, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

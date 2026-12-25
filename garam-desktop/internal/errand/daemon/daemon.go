@@ -199,3 +199,8 @@ func (p *Place) Remove(ctx context.Context, name string) error {
 func (p *Place) Idle(ctx context.Context, before time.Time) ([]string, error) {
 	return p.client.IdleErrandBots(ctx, before)
 }
+
+// RemoveIdle implements errand.Place.
+func (p *Place) RemoveIdle(ctx context.Context, name string, before time.Time) error {
+	return p.client.DeleteIdleErrandBot(ctx, name, before)
+}

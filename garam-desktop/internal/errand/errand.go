@@ -294,6 +294,9 @@ type Place interface {
 	// Idle answers the errand Bots the place holds that are stopped and
 	// were last declared before before.
 	Idle(ctx context.Context, before time.Time) ([]string, error)
+	// RemoveIdle is Remove of one Idle answered, which it looks at again:
+	// one no longer idle is left.
+	RemoveIdle(ctx context.Context, name string, before time.Time) error
 }
 
 // Keys gives an errand's Bot what its owner's bot uses to reach its

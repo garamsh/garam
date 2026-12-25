@@ -47,6 +47,8 @@ test("moves a deleted bot's folders to the trash", async () => {
     <LeftFolders core={{ leftFolders, leftFolderSize, removeLeftFolders }} />,
   );
   await screen.findByText("3.0 MB");
+  // Said where the button is, before it is pressed.
+  screen.getByText("Its logins and keys are deleted for good.");
 
   fireEvent.click(screen.getByRole("button", { name: "Move to trash" }));
 

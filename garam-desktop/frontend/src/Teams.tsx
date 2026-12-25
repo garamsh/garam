@@ -1,7 +1,9 @@
+import { CoworkProvider } from "@garam/design/cowork/env/env";
 import { TeamsProvider } from "@garam/design/teams/env";
+import { GiveTask, type GiveTaskProps } from "@garam/design/teams/give-task";
 import type { TeamsPort } from "@garam/design/teams/port";
 import { TeamsScreen, type TeamsPart } from "@garam/design/teams/teams";
-import { useContext, useMemo } from "react";
+import { type ComponentType, useContext, useMemo } from "react";
 
 import { Stage } from "../bindings/github.com/garamsh/garam/lib/cowork";
 import { LooksContext } from "./HubAvatar";
@@ -9,6 +11,7 @@ import { useT } from "./i18n";
 import { message } from "./message";
 import type { Core } from "./place";
 import { answeredInTime } from "./tasks";
+import { useTaskScreenEnv } from "./useTaskScreenEnv";
 
 export type { TeamsPart };
 
@@ -31,6 +34,12 @@ function teamsPort(core: Core): TeamsPort {
       (await answeredInTime(core.members(org))) ?? undefined,
     teamBots: (org) => answeredInTime(core.teamBots(org)),
     presence: (org) => answeredInTime(core.presence(org)),
+    abouts: async (org, ids) =>
+      new Map(
+        Object.entries(await answeredInTime(core.abouts(org, ids))).flatMap(
+          ([id, line]) => (line ? [[id, line] as const] : []),
+        ),
+      ),
     // The inbox holds the tasks that name the viewer, so this says what
     // a person is on of those alone.
     doing:
@@ -91,11 +100,37 @@ function teamsPort(core: Core): TeamsPort {
   };
 }
 
+// The window a task is written in, inside the organization's Cowork.
+function giveTaskFrom(
+  core: Core,
+  org: string,
+  account: string | undefined,
+): ComponentType<GiveTaskProps> {
+  return function Give(props) {
+    const env = useTaskScreenEnv({
+      core,
+      space: org,
+      account,
+      openLink: core.openLink,
+    });
+    return (
+      <CoworkProvider env={env}>
+        <GiveTask {...props} />
+      </CoworkProvider>
+    );
+  };
+}
+
 // The organization's Teams screen (ADR-0398), the one the web draws too.
 export function Teams({
   core,
+  account,
   ...screen
-}: Omit<React.ComponentProps<typeof TeamsScreen>, "port"> & { core: Core }) {
+}: Omit<React.ComponentProps<typeof TeamsScreen>, "port"> & {
+  core: Core;
+  // Who is signed in, whose unsent words are kept by them.
+  account?: string;
+}) {
   const t = useT();
   const looks = useContext(LooksContext);
   const env = useMemo(
@@ -103,8 +138,9 @@ export function Teams({
       t,
       why: (error: unknown) => message(error, t),
       looks,
+      giveTask: core.tasks && giveTaskFrom(core, screen.org, account),
     }),
-    [t, looks],
+    [t, looks, core, screen.org, account],
   );
   const port = useMemo(() => teamsPort(core), [core]);
   return (

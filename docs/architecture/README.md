@@ -3043,6 +3043,10 @@ ADRs:
   changed last under their day, drawn once; the palette lists the
   person's schedules and to-dos; supersedes 0390 and 0294 in part;
   accepted
+- [0416](./adr/0416-a-personal-bots-record-holds-the-engine-and-model-its-pc-says-it-runs-on-shown-to-its-owner-and-deciding-nothing.md)
+  — a declaration may carry `ai`, the engine and the model, which the
+  record answers its owner alone and by which nothing is decided; adds
+  to 0398 and 0403; accepted
 - [0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
   — a bot names its work with a tool of garam's, its steps and capped
   output are shown to the person of the conversation alone, a stop ends

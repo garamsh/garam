@@ -6,8 +6,9 @@ import {
   DialogDescription,
   DialogTitle,
 } from "../ui/dialog";
+import { Textarea } from "../ui/textarea";
 import { ConfirmSeatDialog } from "./confirm-dialog";
-import { SeatDialog } from "./dialog";
+import { Field, SeatDialog } from "./dialog";
 import { SeatDraftDialog } from "./draft-dialog";
 import { EndSeatDialog } from "./end-dialog";
 import { useEnv, useT } from "./env";
@@ -20,6 +21,7 @@ export type SeatStepOf =
   | {
       kind:
         | "view"
+        | "mail"
         | "terms"
         | "ask"
         | "takeBack"
@@ -73,6 +75,7 @@ export function SeatStep({
     return <Create port={port} org={org} team={step.team} close={close} />;
   const Of = {
     view: View,
+    mail: Mail,
     terms: ChangeTerms,
     ask: Ask,
     takeBack: TakeBack,
@@ -137,6 +140,28 @@ function View(props: Of) {
         <Unread failure={failure} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Mail({ port, org, seat, close }: Of) {
+  const t = useT();
+  const [body, setBody] = useState("");
+  return (
+    <SeatDialog
+      title={t("seat.mail.title", { name: seat.bot?.name ?? seat.name })}
+      action={t("seat.mail.send")}
+      complete={body.trim() !== ""}
+      run={() => port.mail(org, seat.id, body.trim())}
+      close={close}
+    >
+      <Field label={t("seat.mail.body")}>
+        <Textarea
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          rows={6}
+        />
+      </Field>
+    </SeatDialog>
   );
 }
 

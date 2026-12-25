@@ -2,9 +2,14 @@ package disk
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"unicode"
@@ -12,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 var _ document.MemoryAdopter = (*Store)(nil)
@@ -35,8 +41,16 @@ func (s *Store) AdoptMemory(_ context.Context, bot string, a document.Adopted) e
 	if _, held := s.pages[a.ID]; held {
 		return s.readopt(bot, a, reach)
 	}
-	if a.Moved {
+	forgotten, err := s.forgot(a.ID)
+	switch {
+	case err != nil:
+		return err
+	case forgotten:
 		return document.ErrForgotten
+	case a.Moved:
+		// Not held and not deleted here: a file that does not open, or
+		// another folder than the one it was written to.
+		return document.ErrMissing
 	}
 	parent := s.adoptedInto(a.Under, reach)
 	name, err := s.adoptedName(parent, a.Name)
@@ -50,6 +64,33 @@ func (s *Store) AdoptMemory(_ context.Context, bot string, a document.Adopted) e
 	}
 	_, err = s.createAs(a.ID, bot, d, reach)
 	return err
+}
+
+// forgottenDir holds, under the store's folder, an empty file for each
+// page deleted for good here.
+const forgottenDir = "forgotten"
+
+// forgottenAt is the file that says id was deleted. It is named by the
+// digest, so that no file of the folder is named by a deleted page.
+func (s *Store) forgottenAt(id string) string {
+	sum := sha256.Sum256([]byte(id))
+	return filepath.Join(s.root, forgottenDir, hex.EncodeToString(sum[:]))
+}
+
+func (s *Store) keepForgotten(id string) error {
+	dir := filepath.Join(s.root, forgottenDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return errorx.Wrap(err, "keep that a page was deleted")
+	}
+	return errorx.Wrap(os.WriteFile(s.forgottenAt(id), nil, 0o600), "keep that a page was deleted")
+}
+
+func (s *Store) forgot(id string) (bool, error) {
+	_, err := os.Stat(s.forgottenAt(id))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, errorx.Wrap(err, "tell whether a page was deleted")
 }
 
 // readopt is AdoptMemory of a page this PC holds already. It is written

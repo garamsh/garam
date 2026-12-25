@@ -497,7 +497,7 @@ func (c *Client) editObject(ctx context.Context, name string, ready func() error
 	if before.Stopped {
 		return err
 	}
-	if _, startErr := c.Start(ctx, name); startErr != nil {
+	if startErr := c.startAgain(ctx, name); startErr != nil {
 		err = errors.Join(err, fmt.Errorf("%s is stopped and was not started again: %w", name, startErr))
 	}
 	return err
@@ -542,7 +542,7 @@ func (c *Client) CancelChange(ctx context.Context, name string) error {
 // the Bot is gone or someone started it. It is not cut off by ctx.
 func (c *Client) resume(ctx context.Context, name string) error {
 	ctx = context.WithoutCancel(ctx)
-	if _, err := c.Start(ctx, name); err != nil && !errors.Is(err, ErrNotFound) {
+	if err := c.startAgain(ctx, name); err != nil && !errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("%s is stopping and was not started again: %w", name, err)
 	}
 	return nil

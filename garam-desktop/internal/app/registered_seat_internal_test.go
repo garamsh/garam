@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -11,6 +12,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // seatPlace holds one account and the Bots named in held.
@@ -107,4 +109,72 @@ func TestKeepMemory_WritesOnlyForABotThisPCHoldsAsTheKindThePageIs(t *testing.T)
 
 	page.Moved = true
 	assert.ErrorIs(t, h.KeepMemory(t.Context(), "b1", page), registeredbot.ErrForgotten)
+}
+
+// refusing answers err to each page of memory written.
+type refusing struct{ err error }
+
+func (r refusing) AdoptMemory(context.Context, string, document.Adopted) error { return r.err }
+
+func TestKeepMemory_SaysAPageIsRefusedOnlyForWhatItHolds(t *testing.T) {
+	for name, c := range map[string]struct {
+		err     error
+		refused bool
+	}{
+		"too large":        {err: document.ErrTooLarge, refused: true},
+		"the disk is full": {err: errors.New("no space left on device")},
+		"locked":           {err: errorx.New(errorx.KindUnavailable, "locked")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := registeredHub{memory: refusing{c.err}}
+
+			err := h.KeepMemory(t.Context(), "b1", registeredbot.KeptPage{ID: "p", Name: "Work"})
+
+			require.ErrorIs(t, err, c.err)
+			assert.Equal(t, c.refused, errors.Is(err, registeredbot.ErrPageRefused))
+		})
+	}
+}
+
+// running is a place whose bots run or are stopped, and notes those it
+// stops and starts.
+type running struct {
+	seatPlace
+	EgressPlace
+	stopped         bool
+	halted, started []string
+}
+
+func (r *running) Describe(context.Context, string) (place.Described, error) {
+	return place.Described{Stopped: r.stopped}, nil
+}
+
+func (r *running) Halt(_ context.Context, name string) error {
+	r.halted = append(r.halted, name)
+	return nil
+}
+
+func (r *running) Start(_ context.Context, name string) (place.Bot, error) {
+	r.started = append(r.started, name)
+	return place.Bot{}, nil
+}
+
+func TestHold_StopsOnlyABotThatRunsAndStartsThatOneAgain(t *testing.T) {
+	for name, stopped := range map[string]bool{"running": false, "stopped": true} {
+		t.Run(name, func(t *testing.T) {
+			p := &running{stopped: stopped}
+
+			resume, err := registeredHub{seats: p, egress: p}.Hold(t.Context(), "b1")
+			require.NoError(t, err)
+			require.NoError(t, resume(t.Context()))
+
+			if stopped {
+				assert.Empty(t, p.halted)
+				assert.Empty(t, p.started)
+				return
+			}
+			assert.Equal(t, []string{"b1"}, p.halted)
+			assert.Equal(t, []string{"b1"}, p.started)
+		})
+	}
 }

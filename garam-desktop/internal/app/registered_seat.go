@@ -22,6 +22,8 @@ type SeatPlace interface {
 	EngineAccounts(ctx context.Context, harness string) ([]place.EngineAccount, error)
 	SetAccounts(ctx context.Context, name string, accounts []string) error
 	Daemon(ctx context.Context) (place.DaemonStatus, error)
+	StartOwed(ctx context.Context, name string) error
+	Start(ctx context.Context, name string) (place.Bot, error)
 }
 
 var _ SeatPlace = (*place.Client)(nil)
@@ -43,6 +45,31 @@ func seatPC(id string) registeredbot.PC {
 	return registeredbot.PC{ID: id, Name: name}
 }
 
+// Hold implements registeredbot.Hub. A bot the daemon holds no more, or
+// that is stopped already, is left as it is.
+func (h registeredHub) Hold(ctx context.Context, bot string) (func(context.Context) error, error) {
+	left := func(context.Context) error { return nil }
+	if h.seats == nil {
+		return left, nil
+	}
+	held, err := h.seats.Describe(ctx, bot)
+	switch {
+	case errors.Is(err, place.ErrNotFound):
+		return left, nil
+	case err != nil:
+		return nil, err
+	case held.Stopped:
+		return left, nil
+	}
+	if err := h.Halt(ctx, bot); err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context) error {
+		_, err := h.seats.Start(ctx, bot)
+		return err
+	}, nil
+}
+
 // DeveloperMode implements registeredbot.Hub. A daemon that cannot be
 // read leaves it unknown.
 func (h registeredHub) DeveloperMode(ctx context.Context) (on, known bool) {
@@ -57,6 +84,28 @@ func (h registeredHub) DeveloperMode(ctx context.Context) (on, known bool) {
 		return false, false
 	}
 	return daemon.DeveloperMode, daemon.DeveloperModeKnown
+}
+
+// OldDaemon implements registeredbot.Hub.
+func (h registeredHub) OldDaemon(ctx context.Context) bool {
+	if h.seats == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, listWait)
+	defer cancel()
+	daemon, err := h.seats.Daemon(ctx)
+	return err == nil && !daemon.DeveloperModeKnown
+}
+
+// StartOwed implements registeredbot.Hub.
+func (h registeredHub) StartOwed(ctx context.Context, bot string) error {
+	if h.seats == nil {
+		return nil
+	}
+	if err := h.seats.StartOwed(ctx, bot); !errors.Is(err, place.ErrNotFound) {
+		return err
+	}
+	return nil
 }
 
 // Settle implements registeredbot.Hub.

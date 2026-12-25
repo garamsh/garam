@@ -119,6 +119,19 @@ type pc struct {
 	named              []string
 	// gone answers that the bot made under a key is no more.
 	gone bool
+	// old says the daemon is too old to say what it runs bots in.
+	old bool
+	// startedOwed holds the bots asked to be started again, which
+	// startErr answers.
+	startedOwed []string
+	startErr    error
+}
+
+func (p *pc) OldDaemon(context.Context) bool { return p.old }
+
+func (p *pc) StartOwed(_ context.Context, bot string) error {
+	p.startedOwed = append(p.startedOwed, bot)
+	return p.startErr
 }
 
 func (p *pc) CreateSeatBot(_ context.Context, b registeredbot.SeatBot) (string, error) {
@@ -409,6 +422,44 @@ func TestMayStart_RefusesASeatBotWhereThePCCannotVouchForItsSandbox(t *testing.T
 	assert.NoError(t, seats(keeping(inSeat()), &server{}, &pc{}).MayStart(t.Context(), "b1"))
 }
 
+func TestMayStart_SaysADaemonTooOldToAnswerIsToBeUpdated(t *testing.T) {
+	old := seats(keeping(inSeat()), &server{}, &pc{unknown: true, old: true})
+	silent := seats(keeping(inSeat()), &server{}, &pc{unknown: true})
+
+	assert.ErrorIs(t, old.MayStart(t.Context(), "b1"), registeredbot.ErrDaemonOld)
+	assert.ErrorIs(t, silent.MayStart(t.Context(), "b1"), registeredbot.ErrDeveloperMode)
+}
+
+func TestSync_StartsAgainAtTheNextSyncABotThatCouldNotBeStarted(t *testing.T) {
+	h := &pc{startErr: registeredbot.ErrDeveloperMode}
+	service := seats(keeping(inSeat()), &server{seats: []registeredbot.Seat{filled(&thisPC)}}, h)
+
+	require.ErrorIs(t, service.Sync(t.Context()), registeredbot.ErrDeveloperMode)
+	h.startErr = nil
+	require.NoError(t, service.Sync(t.Context()))
+
+	assert.Equal(t, []string{"b1", "b1"}, h.startedOwed)
+}
+
+func TestSeats_SaysABotIsToBeBroughtAgainWhereTheChoiceIsOfOtherInstructions(t *testing.T) {
+	for name, step := range map[string]struct {
+		version int
+		want    bool
+	}{"changed since": {2, true}, "the same": {1, false}} {
+		t.Run(name, func(t *testing.T) {
+			repository := keeping()
+			repository.choices["acme/s1"] = registeredbot.Kept{Organization: "acme", Seat: "s1", Version: step.version}
+			service := seats(repository, &server{seats: []registeredbot.Seat{filled(&thisPC)}}, &pc{})
+
+			views, err := service.Seats(t.Context())
+
+			require.NoError(t, err)
+			require.Len(t, views, 1)
+			assert.Equal(t, step.want, views[0].BringAgain)
+		})
+	}
+}
+
 func TestSync_MakesNoBotOfInstructionsTheOwnerDidNotRead(t *testing.T) {
 	repository, h := keeping(), &pc{}
 	repository.choices["acme/s1"] = registeredbot.Kept{Organization: "acme", Seat: "s1", Version: 2}
@@ -537,17 +588,82 @@ func TestBotDeleted_LeavesASeatThatRunsOnAnotherPC(t *testing.T) {
 			repository := keeping(r)
 			s := &server{seats: []registeredbot.Seat{filled(&elsewhere)}}
 			service := seats(repository, s, &pc{})
-			if paused == "" {
-				s.removeErr = errors.New("unreachable")
-				require.Error(t, service.BotDeleted(t.Context(), "b1"))
-				s.removeErr = nil
-			} else {
-				require.NoError(t, service.BotDeleted(t.Context(), "b1"))
-			}
+			require.NoError(t, service.BotDeleted(t.Context(), "b1"))
 
 			require.NoError(t, service.Sync(t.Context()))
 
 			assert.Empty(t, s.removed)
+		})
+	}
+}
+
+func TestBotDeleted_TakesNothingOutOfASeatItCannotRead(t *testing.T) {
+	repository := keeping(inSeat())
+	s := &server{seats: []registeredbot.Seat{filled(&thisPC)}, err: errors.New("unreachable")}
+	service := seats(repository, s, &pc{})
+
+	require.Error(t, service.BotDeleted(t.Context(), "b1"))
+	assert.Empty(t, s.removed)
+
+	s.err = nil
+	require.NoError(t, service.Sync(t.Context()))
+	assert.Equal(t, []string{"bot-s1"}, s.removed)
+}
+
+func TestBring_MakesANewBotForASeatWhoseBotWasDeletedHere(t *testing.T) {
+	elsewhere := registeredbot.PC{ID: "pc-2", Name: "laptop"}
+	r := inSeat()
+	r.Bot, r.Gone, r.Paused = "old", true, registeredbot.PausedElsewhere
+	repository, h := keeping(r), &pc{}
+	s := &server{seats: []registeredbot.Seat{filled(&elsewhere)}, answer: filled(&thisPC)}
+
+	require.NoError(t, seats(repository, s, h).Bring(t.Context(), "acme", "s1", registeredbot.Choice{Engine: "claude-code"}))
+
+	assert.Empty(t, s.removed)
+	require.Len(t, h.made, 1)
+	assert.False(t, repository.all["r1"].Gone)
+	assert.Equal(t, "b1", repository.all["r1"].Bot, "the one made now, not the deleted one")
+}
+
+// holding notes the bots it stopped and started again, and fails to stop
+// the one named stuck.
+type holding struct {
+	*pc
+	stuck            string
+	stopped, resumed []string
+}
+
+func (h *holding) Hold(_ context.Context, bot string) (func(context.Context) error, error) {
+	if bot == h.stuck {
+		return nil, errors.New("the daemon did not answer")
+	}
+	h.stopped = append(h.stopped, bot)
+	return func(context.Context) error { h.resumed = append(h.resumed, bot); return nil }, nil
+}
+
+func TestHoldSeats_StopsTheBotsOfSeatsOrNone(t *testing.T) {
+	second := inSeat()
+	second.ID, second.Seat, second.Slug, second.Bot = "r2", "s2", "bot-s2", "b2"
+	unseated := inSeat()
+	unseated.ID, unseated.Seat, unseated.Slug, unseated.Bot = "r3", "", "reg-3", "b3"
+	for name, stuck := range map[string]string{"all stop": "", "one does not": "b2"} {
+		t.Run(name, func(t *testing.T) {
+			h := &holding{pc: &pc{}, stuck: stuck}
+			service := registeredbot.NewService(keeping(inSeat(), second, unseated), &server{}, h,
+				joinedAcme{}, time.Now, thisPC)
+
+			resume, err := service.HoldSeats(t.Context())
+
+			if stuck != "" {
+				require.Error(t, err)
+				assert.Equal(t, h.stopped, h.resumed, "what was stopped is started again")
+				return
+			}
+			require.NoError(t, err)
+			assert.ElementsMatch(t, []string{"b1", "b2"}, h.stopped)
+			assert.Empty(t, h.resumed)
+			resume(t.Context())
+			assert.ElementsMatch(t, []string{"b1", "b2"}, h.resumed)
 		})
 	}
 }

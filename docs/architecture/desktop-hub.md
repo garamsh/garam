@@ -1096,7 +1096,13 @@ hub decides is how a bot reaches them:
     its bot and carries nothing for it. A PC that runs bots with no
     sandbox accepts no seat and stops a seat's bot. It stops one before
     garam is asked anything, so a PC cut off or signed out does too,
-    and the daemon client refuses to start or wake it.
+    and the daemon client refuses to start or wake it; `NewHub` gives
+    the client that guard. A daemon too old to say which it runs is
+    answered as one to update. A bot that a change stopped and the
+    guard refused to start again is started at a later sync; the app
+    remembers it only while it runs.
+  - A choice made for instructions that have since changed makes no
+    bot, and the seat is shown as one to bring here again.
   - The bot is told a later version of its instructions only once its
     owner accepted it, and then takes that version's name. A change of
     its instructions on this PC, and an engine a seat does not allow,
@@ -1132,15 +1138,27 @@ hub decides is how a bot reaches them:
     here holds one drawer under the bot's own: a top page with pages
     under it becomes that drawer, and all below it goes in it, named by
     its path. A page with a file, values or a sheet stays at garam, as
-    does one that changed both there and here; the bot reads neither.
-  - The PC keeps which pages it wrote, so that one the bot forgot before
-    garam heard is named to garam and not written again. garam lists a
-    page's first 200 children, so a sync reads again while pages leave;
-    a page that fails to be written twice is left until the app starts
-    again.
+    does one that changed both there and here; the bot reads neither,
+    `recall` ends by saying that some memory is left there, and
+    `MemoryAtGaram` answers `unread`.
+  - The PC keeps which pages it wrote, and a file for each page deleted
+    for good here, so that one the bot forgot before garam heard is
+    named to garam and not written again. A page written before that is
+    not held and has no such file, as where a file does not open or the
+    folder is another, stays at garam.
+  - garam lists a page's first 200 children, so a sync reads again while
+    pages leave, and stops where a page said to be deleted is listed
+    again. A page the store refuses for what it holds is left, at its
+    second refusal, until the app starts again; any other failure ends
+    the walk and the next sync tries again.
   - Nothing is brought to a bot that is stopped or deleted. Deleting a
     bot that fills a seat on this PC takes it out of the seat, at a later
-    sync where garam is not reached.
+    sync where garam is not reached, and not where the seat by then runs
+    on another PC.
+  - Before `SetDeveloperMode` turns developer mode on, the app stops each
+    seat's bot that runs, and changes nothing where one cannot be: the
+    daemon keeps a stop over its restart. Turned on outside the app, the
+    daemon starts them until the app's next sync stops them.
   - The app's `MemoryAtGaram` and `DeleteMemoryAtGaram` read and delete
     what garam still keeps of the owner's bots, an organization they
     left included.

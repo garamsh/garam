@@ -3,6 +3,7 @@ package registeredbot
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -19,8 +20,19 @@ import (
 // were brought over.
 const movedAtOnce = 100
 
+// listedAtMost is how many pages garam lists under one, with no way to
+// read past them.
+const listedAtMost = 200
+
 // ErrForgotten is a page written here before that this PC holds no more.
 var ErrForgotten = errorx.New(errorx.KindNotFound, "the page was forgotten on this PC")
+
+// ErrPageRefused is a page this PC's store will not take for what it
+// holds, so writing it again would be refused again.
+var ErrPageRefused = errorx.New(errorx.KindInvalidArgument, "this PC cannot keep the page")
+
+// errListedAgain is a page garam said it deleted and lists all the same.
+var errListedAgain = errorx.New(errorx.KindUnavailable, "the organization lists a page it said it deleted")
 
 // MemoryPage is a page of a bot's memory as garam keeps it. A list
 // answers it without its body.
@@ -73,11 +85,21 @@ type LeftMemory struct {
 type LeftMemories struct {
 	Pages []LeftMemory `json:"pages"`
 	Next  string       `json:"next"`
+	// Unread says no bot reads these: this PC keeps its bots' memory.
+	Unread bool `json:"unread"`
 }
 
 // Memories implements Service.
 func (s *service) Memories(ctx context.Context, page string) (LeftMemories, error) {
-	return s.platform.Memories(ctx, page)
+	left, err := s.platform.Memories(ctx, page)
+	left.Unread = s.hub.KeepsMemory()
+	return left, err
+}
+
+// LeftAtGaram implements Service.
+func (s *service) LeftAtGaram(bot string) bool {
+	_, left := s.atGaram.Load(bot)
+	return left
 }
 
 // DeleteMemory implements Service.
@@ -125,12 +147,19 @@ type bringing struct {
 	again  bool
 	failed error
 
-	// Of one reading of the tree: written holds each page to name to
+	// gone holds the pages garam said it deleted.
+	gone map[string]bool
+
+	// Of one reading of the tree: stays says a page of it is not brought
+	// over, full that a list of it came back as long as garam lists,
+	// written holds each page to name to
 	// garam, a page before those under it, and holds each page with one
 	// under it that stays there.
 	written []MovedPage
 	seen    map[string]bool
 	holds   map[string]bool
+	stays   bool
+	full    bool
 }
 
 // bringMemory writes on this PC what garam holds of r's memory and
@@ -142,13 +171,25 @@ func (s *service) bringMemory(ctx context.Context, r Registration) (bool, error)
 	if err != nil {
 		return false, err
 	}
-	b := &bringing{r: r, recorded: recorded, skip: map[string]bool{}}
+	b := &bringing{r: r, recorded: recorded, skip: map[string]bool{}, gone: map[string]bool{}}
 	for {
 		deleted, err := s.bringOnce(ctx, b)
 		if err != nil {
+			if !errors.Is(err, ErrBotGone) {
+				s.atGaram.Store(r.Bot, true)
+			}
 			return false, errors.Join(b.failed, err)
 		}
 		if deleted == 0 {
+			if b.full {
+				slog.WarnContext(ctx, "the organization lists no more of a bot's memory, and what is past it stays there",
+					"bot", r.Bot, "listed", listedAtMost)
+			}
+			if b.stays || b.full {
+				s.atGaram.Store(r.Bot, true)
+			} else {
+				s.atGaram.Delete(r.Bot)
+			}
 			return !b.again, b.failed
 		}
 	}
@@ -157,15 +198,17 @@ func (s *service) bringMemory(ctx context.Context, r Registration) (bool, error)
 // bringOnce reads the tree once and answers how many pages garam
 // deleted.
 func (s *service) bringOnce(ctx context.Context, b *bringing) (int, error) {
-	b.written, b.seen, b.holds = nil, map[string]bool{}, map[string]bool{}
-	top, err := s.platform.MemoryPages(ctx, b.r.Organization, b.r.Slug, "")
+	b.written, b.seen, b.holds, b.stays, b.full = nil, map[string]bool{}, map[string]bool{}, false, false
+	top, err := s.listPages(ctx, b, "")
 	if err != nil {
 		return 0, err
 	}
 	for _, p := range top {
-		if _, err := s.bringPage(ctx, b, p, "", nil); err != nil {
+		stays, err := s.bringPage(ctx, b, p, "", nil)
+		if err != nil {
 			return 0, err
 		}
+		b.stays = b.stays || stays
 	}
 	// A page is kept while one under it is still at garam, so those under
 	// go first.
@@ -177,7 +220,13 @@ func (s *service) bringOnce(ctx context.Context, b *bringing) (int, error) {
 			return 0, err
 		}
 		deleted += len(batch) - len(kept)
+		for _, page := range batch {
+			if !slices.Contains(kept, page.ID) {
+				b.gone[page.ID] = true
+			}
+		}
 		for _, id := range kept {
+			b.stays = true
 			// One with nothing under it that stays changed since it was
 			// read: the next Sync reads it again.
 			if !b.holds[id] {
@@ -188,16 +237,30 @@ func (s *service) bringOnce(ctx context.Context, b *bringing) (int, error) {
 	return deleted, nil
 }
 
+// listPages lists the pages under parent, and notes a list as long as
+// garam makes one, which may have left some out.
+func (s *service) listPages(ctx context.Context, b *bringing, parent string) ([]MemoryPage, error) {
+	pages, err := s.platform.MemoryPages(ctx, b.r.Organization, b.r.Slug, parent)
+	if len(pages) >= listedAtMost {
+		b.full = true
+	}
+	return pages, err
+}
+
 // bringPage brings p and what is under it, and answers whether any of
 // them stays at garam. drawer is the adopted drawer it goes in and above
 // the titles between that drawer and p. A page that cannot be written
 // stays and the rest goes on; what cannot be read ends the walk.
 func (s *service) bringPage(ctx context.Context, b *bringing, p MemoryPage, drawer string, above []string) (bool, error) {
+	// Going on would read and delete the same pages with no end.
+	if b.gone[p.ID] {
+		return false, errListedAgain
+	}
 	if b.seen[p.ID] {
 		return false, nil
 	}
 	b.seen[p.ID] = true
-	under, err := s.platform.MemoryPages(ctx, b.r.Organization, b.r.Slug, p.ID)
+	under, err := s.listPages(ctx, b, p.ID)
 	if err != nil {
 		return false, err
 	}
@@ -236,7 +299,9 @@ func (s *service) bringPage(ctx context.Context, b *bringing, p MemoryPage, draw
 }
 
 // writeMemory writes k on this PC, keeps that it did and names the page
-// to be deleted at garam. It answers whether the page stays there.
+// to be deleted at garam. It answers whether the page stays there. A
+// failure that is not of the page itself ends the walk, and a later Sync
+// tries all of it again.
 func (s *service) writeMemory(ctx context.Context, b *bringing, full MemoryPage, k KeptPage) (bool, error) {
 	version, before := b.recorded[full.ID]
 	k.Moved = before
@@ -244,11 +309,12 @@ func (s *service) writeMemory(ctx context.Context, b *bringing, full MemoryPage,
 	err := s.hub.KeepMemory(ctx, b.r.Bot, k)
 	switch {
 	case err == nil:
-		if err = s.repository.KeepMoved(ctx, b.r.ID, moved); err == nil {
-			b.recorded[full.ID] = full.Version
-			b.written = append(b.written, moved)
-			return false, nil
+		if err := s.repository.KeepMoved(ctx, b.r.ID, moved); err != nil {
+			return true, err
 		}
+		b.recorded[full.ID] = full.Version
+		b.written = append(b.written, moved)
+		return false, nil
 	case errors.Is(err, ErrForgotten):
 		// What garam holds is what the bot forgot, unless it changed
 		// there since: that the owner has not seen.
@@ -260,10 +326,13 @@ func (s *service) writeMemory(ctx context.Context, b *bringing, full MemoryPage,
 	case errors.Is(err, ErrBotGone):
 		return true, err
 	case errorx.IsKind(err, errorx.KindAborted):
-		// Both copies changed: the one at garam stays for the owner.
+		// Both copies changed, or this PC cannot say it forgot the page:
+		// the one at garam stays for the owner.
 		return true, nil
+	case !errors.Is(err, ErrPageRefused):
+		return true, err
 	}
-	// A page that fails twice is left until the app starts again, so
+	// A page refused twice is left until the app starts again, so
 	// that it does not have everything read at every Sync.
 	b.skip[full.ID] = true
 	if key := b.r.ID + "/" + full.ID; s.unwritten[key] != full.Version {

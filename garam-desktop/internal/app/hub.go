@@ -256,6 +256,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		}
 	}()
 	registrations.registered, registrations.standing = registered, registered
+	if parts.Daemon != nil {
+		parts.Daemon.GuardStarts(registered.MayStart)
+	}
 	access := botaccess.NewService(botaccesssqlite.New(db),
 		accessPrincipals{registered: registered, organizations: organizations}, registered, parts.Now)
 	opens := Opens{Access: access, Participants: participants, Notify: parts.Notify}
@@ -315,6 +318,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		bottool.WithChannels(registrations.channel),
 		bottool.WithContacts(contactsOf(platform2, registered)),
 		bottool.WithRemotes(registered.Remote),
+		bottool.WithLeftMemory(registered.LeftAtGaram),
 	}
 	if apps != nil {
 		toolOptions = append(toolOptions, bottool.WithAppConnections(appConnections{binder: apps}))

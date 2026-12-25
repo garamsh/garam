@@ -624,8 +624,15 @@ func (h registeredHub) KeepMemory(ctx context.Context, bot string, p registeredb
 		a.Type = document.NodeCanvas
 	}
 	err := h.memory.AdoptMemory(ctx, bot, a)
-	if errors.Is(err, document.ErrForgotten) {
+	switch {
+	case errors.Is(err, document.ErrForgotten):
 		return registeredbot.ErrForgotten
+	case errors.Is(err, document.ErrMissing):
+		slog.WarnContext(ctx, "a page of memory brought over before is not on this PC, and stays at the organization",
+			"bot", bot, "page", p.ID)
+	case errorx.IsKind(err, errorx.KindInvalidArgument):
+		// The store read the page and will not take what it holds.
+		return errors.Join(registeredbot.ErrPageRefused, err)
 	}
 	return err
 }

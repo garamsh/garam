@@ -199,9 +199,18 @@ func TestSeatAdmin_ChangesOneTeamOfTheSeat(t *testing.T) {
 }
 
 func TestSeatAdmin_PassesTheServersRefusalOn(t *testing.T) {
+	refusing := false
 	admin, calls := seatAdminFake(t, func(w http.ResponseWriter, _ *http.Request) {
+		if !refusing {
+			reply(w, http.StatusOK, `{"seats":[]}`)
+			return
+		}
 		reply(w, http.StatusForbidden, `{"type":"about:blank","title":"Forbidden","status":403,"detail":"not yours"}`)
 	})
+
+	_, err := admin.Seats(t.Context(), "acme")
+	require.NoError(t, err)
+	refusing, *calls = true, nil
 
 	_, listed := admin.Seats(t.Context(), "acme")
 	added := admin.AddSeatTeam(t.Context(), "acme", "s1", "g")
@@ -215,7 +224,13 @@ func TestSeatAdmin_PassesTheServersRefusalOn(t *testing.T) {
 }
 
 func TestSeatAdmin_IsSignedOutWithoutAnAccount(t *testing.T) {
-	_, err := account.SeatAdmin{}.Seats(t.Context(), "acme")
+	signedIn, _ := seatAdminFake(t, func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, http.StatusOK, `{"seats":[]}`)
+	})
+	_, err := signedIn.Seats(t.Context(), "acme")
+	require.NoError(t, err)
+
+	_, err = account.SeatAdmin{}.Seats(t.Context(), "acme")
 
 	assert.ErrorIs(t, err, organization.ErrSignedOut)
 }

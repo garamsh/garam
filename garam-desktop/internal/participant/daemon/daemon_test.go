@@ -181,3 +181,20 @@ func TestSetHarness_DropsTheModelOfTheEngineItLeft(t *testing.T) {
 	assert.Equal(t, "codex", got.Settings.Definition.Harness)
 	assert.Empty(t, got.Settings.Definition.Model, "a model is one engine's name")
 }
+
+func TestDeclare_DeclaresASandboxedBotAsRequiringASandbox(t *testing.T) {
+	serve(t)
+	client := place.New(nil)
+	bots := daemon.New(client)
+
+	for name, sandboxed := range map[string]bool{"mira": true, "noor": false} {
+		require.NoError(t, bots.Declare(t.Context(), participant.Declaration{
+			ID: "d-" + name, Name: name, Role: "Lead", Instructions: "You lead.",
+			Harness: "claude-code", Sandboxed: sandboxed,
+		}))
+		got, err := client.Describe(t.Context(), name)
+		require.NoError(t, err)
+		assert.Equal(t, sandboxed, got.RequiresSandbox())
+		assert.Equal(t, "d-"+name, got.DeclaredAs())
+	}
+}

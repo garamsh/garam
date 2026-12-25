@@ -230,7 +230,7 @@ func main() {
 			app.Bound(app.NewMakerService(signedIn)),
 			app.Bound(&scheduler{automations: hub.Automations}),
 			app.Bound(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, local, time.Now, place.ClockSleep)}),
-			app.Bound(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders())),
+			app.Bound(app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)),
 			app.Bound(botNotes),
 			app.Bound(closing),
 		},

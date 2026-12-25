@@ -46,7 +46,7 @@ func (s *service) Sync(ctx context.Context) error {
 	if err != nil {
 		return errors.Join(failed, err)
 	}
-	failed = errors.Join(failed, s.haltUnsandboxed(ctx, all))
+	failed = errors.Join(failed, s.keepSandboxed(ctx, all))
 	for _, r := range all {
 		if r.State == StateEnded {
 			// An end whose clean-up did not finish is finished again. Only
@@ -78,7 +78,7 @@ func (s *service) Sync(ctx context.Context) error {
 			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("sync the registered bot %q", r.Name)))
 		}
 	}
-	return failed
+	return errors.Join(failed, s.bringMemories(ctx))
 }
 
 // sync follows what the organization says of r. Only an answer that

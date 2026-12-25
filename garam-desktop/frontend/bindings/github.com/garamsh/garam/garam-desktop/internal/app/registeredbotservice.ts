@@ -83,6 +83,14 @@ export function DeclineSeatTerms(org: string, seat: string, version: number): $C
 }
 
 /**
+ * DeleteMemoryAtGaram deletes one of those pages for good, with what is
+ * under it.
+ */
+export function DeleteMemoryAtGaram(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1248331871, id);
+}
+
+/**
  * End ends the registration with the organization. The bot stays on
  * this PC, paused.
  */
@@ -96,6 +104,15 @@ export function End(id: string): $CancellablePromise<void> {
  */
 export function List(): $CancellablePromise<registeredbot$0.Registration[] | null> {
     return $Call.ByID(601731008);
+}
+
+/**
+ * MemoryAtGaram answers the pages of memory garam still keeps of the
+ * owner's bots, those of an organization they left among them, from
+ * page, empty for the first.
+ */
+export function MemoryAtGaram(page: string): $CancellablePromise<registeredbot$0.LeftMemories> {
+    return $Call.ByID(866404374, page);
 }
 
 /**

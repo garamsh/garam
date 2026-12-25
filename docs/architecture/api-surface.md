@@ -54,6 +54,12 @@ repeated. A second copy is a second thing to keep true.
 | Probes | every serve command, and the web app | no specification | anything that can open the port (ADR-0021, ADR-0023) |
 | Metrics | `garam serve api`, on the listener it already runs, and `garam serve machine`, on its probe port | no specification | anything that can open the port (§Not decided) |
 
+**Decided, not built:** `POST /v1/webhooks/{webhook}` on the
+browser-facing listener takes a request from outside with no session,
+only where its body is signed with the webhook's secret, and answers
+every other one alike
+([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)).
+
 The first two are separate processes
 ([ADR-0017](./adr/0017-machine-process.md)), and neither may call the
 other. A watch spans them both — opened on the browser-facing listener,

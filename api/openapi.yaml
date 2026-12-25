@@ -9662,7 +9662,9 @@ paths:
         stays as it is, and an empty `name` takes the name away. A message
         the caller or the other one writes in an archived chat takes it out
         of the archive; a notice the server writes there does not. A caller
-        with no chat with `with` is answered 404.
+        with no chat with `with` is answered 404, except for a request that
+        sets only `suggest` of a Bot: that is kept before the chat holds a
+        message, and stays when the chat is deleted.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/chatWith'

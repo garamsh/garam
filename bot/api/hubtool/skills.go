@@ -1,0 +1,93 @@
+package hubtool
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/garamsh/garam/bot/api/tasktool"
+)
+
+// Skill is one skill the bot is given, in the JSON of garam's bot skill routes. Summary says when to use it,
+// and is empty where its page has none (garam ADR-0429).
+type Skill struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Summary string `json:"summary"`
+}
+
+// SkillText is the text of one skill, as an administrator applied it.
+type SkillText struct {
+	Name string `json:"name"`
+	Body string `json:"body"`
+}
+
+// Skills is the skills of one bot's organization that the bot is given. garam decides which, at each call,
+// and no implementation keeps a text.
+type Skills interface {
+	List(ctx context.Context) ([]Skill, error)
+	// Read answers ErrUnknownSkill for one the bot is not given.
+	Read(ctx context.Context, id string) (SkillText, error)
+}
+
+var (
+	errNoSkills = errors.New("the hub reaches no skills for you")
+	errSkill    = errors.New("skill is the id of one that " + ListSkills + " gave")
+	// ErrSkillsNotAnswered is a garam that has no skills to answer.
+	ErrSkillsNotAnswered = errors.New("there are no skills here: this garam does not answer them yet")
+	// ErrSkillsUnread is a garam that cannot open what was applied.
+	ErrSkillsUnread = errors.New("your organization's skills cannot be read now, which does not mean that " +
+		"there are none: try again shortly")
+	// ErrUnknownSkill is a skill the bot is not given, as one that does not exist.
+	ErrUnknownSkill = errors.New("you are given no such skill: see " + ListSkills)
+)
+
+// SkillsFailed is what a read of the skills that garam answered with status is told as, and false where the
+// refusal is told as any other.
+func SkillsFailed(status int) (error, bool) {
+	if status == http.StatusServiceUnavailable {
+		return ErrSkillsUnread, true
+	}
+	return nil, false
+}
+
+// What an administrator applied is there to be followed, so no answer here is quoted as material.
+func callSkills(ctx context.Context, skills Skills, name string, arguments json.RawMessage) (Answer, error) {
+	if name == ReadSkill {
+		return readSkill(ctx, skills, arguments)
+	}
+	if err := tasktool.Decode(arguments, &struct{}{}); err != nil {
+		return Answer{}, err
+	}
+	listed, err := skills.List(ctx)
+	if err != nil {
+		return Answer{}, err
+	}
+	if listed == nil {
+		listed = []Skill{}
+	}
+	return structured(struct {
+		Skills []Skill `json:"skills"`
+	}{listed})
+}
+
+func readSkill(ctx context.Context, skills Skills, arguments json.RawMessage) (Answer, error) {
+	var a struct {
+		Skill string `json:"skill"`
+	}
+	if err := tasktool.Decode(arguments, &a); err != nil {
+		return Answer{}, err
+	}
+	// Neither of the two dots names a skill, and each would name another route.
+	id := strings.TrimSpace(a.Skill)
+	if id == "" || id == "." || id == ".." {
+		return Answer{}, errSkill
+	}
+	text, err := skills.Read(ctx, id)
+	if err != nil {
+		return Answer{}, err
+	}
+	return once(text)
+}

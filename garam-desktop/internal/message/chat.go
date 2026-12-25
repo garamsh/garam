@@ -56,6 +56,10 @@ func (s *service) SetChat(ctx context.Context, with string, change ChatChange) e
 	if err != nil {
 		return errorx.Wrap(err, "find the chat")
 	}
+	// An archived chat is read and not written, as a deleted Bot's is.
+	if change.Archived != nil && *change.Archived {
+		s.suggested.Delete(other.ID)
+	}
 	return s.repository.SetChat(ctx, other.ID, change)
 }
 
@@ -102,6 +106,8 @@ func (s *service) DeleteChat(ctx context.Context, with string) (Deletion, error)
 	if err := s.repository.DeleteMessages(ctx, ids); err != nil {
 		return Deletion{}, err
 	}
+	// A suggestion is drawn from the words, so it goes with them.
+	s.suggested.Delete(with)
 	return deleted, s.repository.ForgetChat(ctx, with)
 }
 

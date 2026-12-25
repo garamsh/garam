@@ -99,6 +99,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   (`MessageService.MarkChatRead`), and `Conversations` answers each
   one's unread count
   ([ADR 0391](./adr/0391-the-desktops-chat-is-marked-unread-with-a-dot-from-read-state-the-core-keeps-and-a-chat-starts-in-a-dialog.md)).
+  The answer to the owner's own chat may come with what the engine
+  suggests they say next, which the hub holds in memory and the page
+  reads on the chat's last entry; a bot's setting, on unless turned
+  off, stops the hub asking
+  ([ADR 0424](./adr/0424-a-chats-next-message-suggestion-is-the-engines-own-shown-to-the-person-of-the-conversation-and-stored-nowhere.md)).
 - The owner's chat carries up to 10 files, each up to 10 MiB and all up
   to 25 MiB (`MessageService.SendMessageWithFiles`). The hub keeps each
   file's name, type and bytes in `message_files` with the message; an
@@ -531,7 +536,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   model key. Nothing of it reaches `hub.db` or a plan limit.
 - `internal/bottool/` holds the hub's tools a bot calls: `send_chat`,
   `send_mail`, `list_inbox`, `read_mail`, `list_contacts`,
-  `find_contacts`, `list_secrets`, `send_with_secret`,
+  `find_contacts`, `list_skills`, `read_skill`, `list_secrets`,
+  `send_with_secret`,
   `list_documents`, `read_document`, `create_document`,
   `change_document`, `suggest_change`, `list_suggestions`,
   `decide_suggestion`, `write_draft`, `read_draft`, `decide_draft`,
@@ -836,12 +842,12 @@ once the registered bot's record carries the value (#2779;
   - The workspace goes 7 days after the task is over for its owner, 90
     days after its last run, and at once with the bot. An answer that
     does not come deletes nothing.
-- **Decided, not built: a seat's bot reads its organization's skills
-  through the hub**
+- **A seat's bot reads its organization's skills through the hub**
   ([ADR-0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)).
-  The hub asks garam as the bot at each call and keeps no text. What an
-  administrator applied waits beside changed terms until the owner
-  accepts it here, and an errand's Bot is served neither tool.
+  The hub asks garam as the bot at each call and keeps no text, and a
+  personal bot and an errand's Bot are served neither tool. **Decided,
+  not built:** what an administrator applied waits beside changed terms
+  until the owner accepts it here.
 - **The core tells garam what its bots are doing** (ADR-0398 decisions
   5 and 6): one function reads each bot's state off the daemon
   (`internal/presence`), and `reportMyRunner` carries what changed, at

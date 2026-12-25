@@ -319,6 +319,14 @@ export function Conversation({
     box.current?.querySelector("textarea")?.focus();
   };
   const work = activity(entries ?? [], events ?? [], other.id, working);
+  const last = entries?.at(-1);
+  const suggestion = last?.suggestion
+    ? {
+        of: last.id,
+        text: last.suggestion,
+        hint: t("conversation.takeSuggestion"),
+      }
+    : undefined;
   const transcript = (
     shownEntries: Entry[],
     of?: (entry: Entry) => MessageTasks,
@@ -482,6 +490,8 @@ export function Conversation({
                     disabled: sending || !sendable,
                   }}
                   note={ai}
+                  suggestion={suggestion}
+                  take={setDraft}
                   above={
                     <>
                       {quoting && (

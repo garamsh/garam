@@ -12,8 +12,9 @@ type Bots interface {
 	// Give gives bot the task id with the input content and the files,
 	// which the daemon puts in the bot's workspace. It answers
 	// ErrGiven for an id given before, ErrGone for a bot the daemon does
-	// not hold, ErrRefused or ErrUnreachable.
-	Give(ctx context.Context, bot, id, content string, files []Upload) error
+	// not hold, ErrRefused or ErrUnreachable. suggest asks for what the
+	// person might say after the answer.
+	Give(ctx context.Context, bot, id, content string, files []Upload, suggest bool) error
 	// Read answers how the task id stands, or ErrGone or ErrUnreachable.
 	Read(ctx context.Context, bot, id string) (Result, error)
 	// Take has the daemon forget an ended task's result. A task it holds

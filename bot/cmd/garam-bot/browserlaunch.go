@@ -1,18 +1,27 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
 	"sync/atomic"
+	"time"
 
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/pkg/browserpin"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 	"github.com/garamsh/garam/bot/pkg/screen"
+	"github.com/garamsh/garam/bot/pkg/trash"
 )
 
 // browserLauncher starts the pinned browser of a Bot's browser target in a sandbox of the host
@@ -22,30 +31,71 @@ type browserLauncher struct {
 	cfg daemonConfig
 	// pin holds the build; it is nil until the pin is read, and where no pin is read.
 	pin atomic.Pointer[browserpin.Manager]
+	// running counts the browsers running each version of the build.
+	mu      sync.Mutex
+	running map[string]int
+}
+
+// hold answers the build browser names and counts a browser running it until release, so the build
+// is not pruned meanwhile. A newer pin cannot take the build between the two.
+func (l *browserLauncher) hold(browser func() (string, string, error)) (build string, release func(), err error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	build, version, err := browser()
+	if err != nil {
+		return "", nil, err
+	}
+	if l.running == nil {
+		l.running = map[string]int{}
+	}
+	l.running[version]++
+	return build, sync.OnceFunc(func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if l.running[version]--; l.running[version] == 0 {
+			delete(l.running, version)
+		}
+	}), nil
+}
+
+// InUse reports whether a browser runs the build of version.
+func (l *browserLauncher) InUse(version string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.running[version] > 0
 }
 
 func newBrowserLauncher(cfg daemonConfig) *browserLauncher { return &browserLauncher{cfg: cfg} }
 
 // Launch starts the browser for bot, which reaches hosts and no others.
-func (l *browserLauncher) Launch(ctx context.Context, bot string, hosts []string) (screen.Target, error) {
+func (l *browserLauncher) Launch(ctx context.Context, bot, uid string, hosts []string) (screen.Target, error) {
 	pin := l.pin.Load()
 	if pin == nil {
 		return nil, errors.New("the browser target has no browser: no pin is read on this PC")
 	}
-	build, _, err := pin.Browser()
+	build, release, err := l.hold(pin.Browser)
 	if err != nil {
 		return nil, fmt.Errorf("the browser target has no browser: %w", err)
 	}
+	started := false
+	defer func() {
+		if !started {
+			release()
+		}
+	}()
 	sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{Bwrap: l.cfg.sandbox.bwrap, HelperArgs: []string{guestCommand}})
 	if err != nil {
 		return nil, err
 	}
-	own := l.own(bot)
+	own := l.own(uid)
 	spec := hostworkspace.BrowserSpec{Executable: build, Profile: filepath.Join(own, "profile"), Downloads: filepath.Join(own, "downloads"), Hosts: hosts}
 	for _, d := range []string{spec.Profile, spec.Downloads} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return nil, err
 		}
+	}
+	if err := recordOwner(own, bot, uid); err != nil {
+		return nil, err
 	}
 	if err := os.MkdirAll(l.cfg.sandbox.runtimeDir, 0o700); err != nil {
 		return nil, err
@@ -55,6 +105,11 @@ func (l *browserLauncher) Launch(ctx context.Context, bot string, hosts []string
 	if err != nil {
 		return nil, err
 	}
+	started = true
+	go func() {
+		<-browser.Done()
+		release()
+	}()
 	target, err := screen.NewBrowser(ctx, browser, hosts)
 	if err != nil {
 		return nil, errors.Join(err, browser.Close())
@@ -63,21 +118,212 @@ func (l *browserLauncher) Launch(ctx context.Context, bot string, hosts []string
 	return target, nil
 }
 
-// own is the folder of the Bot's by a name that is the same for each of its starts, so its profile, and a
-// sign-in made in it, stay; the name is a digest, as a Bot's name is no path.
-func (l *browserLauncher) own(bot string) string {
-	sum := sha256.Sum256([]byte(bot))
-	return filepath.Join(l.cfg.browser.dir, "bots", hex.EncodeToString(sum[:])[:16])
+// ownerFile names, in a browser folder, the Bot it is of. No sandbox is shown it.
+const ownerFile = "owner.json"
+
+// browserOwner is what ownerFile holds.
+type browserOwner struct {
+	Bot string `json:"bot"`
+	UID string `json:"uid"`
+}
+
+func recordOwner(dir, bot, uid string) error {
+	encoded, err := json.Marshal(browserOwner{Bot: bot, UID: uid})
+	if err != nil {
+		return err
+	}
+	return writeWhole(filepath.Join(dir, ownerFile), encoded)
+}
+
+// writeWhole writes path so that a daemon ended part way leaves what was there, or all of content.
+func writeWhole(path string, content []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(content)
+	err = errors.Join(err, f.Sync(), f.Close())
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		return errors.Join(err, os.Remove(f.Name()))
+	}
+	return nil
+}
+
+// adoptedFile marks, beside the browser folders, that those named after a Bot's name were taken over.
+const adoptedFile = "bots-by-identity"
+
+// Adopt gives each Bot of identities, its name to its identity, the browser folder that releases
+// through 0.36 named after its name, so its sign-ins stay. It does so once: a Bot made later under
+// the name of a deleted one is given nothing of it. It runs before any Bot can be made, and one cut
+// short goes on where it was.
+func (l *browserLauncher) Adopt(identities map[string]string) error {
+	if l.cfg.browser.dir == "" {
+		return nil
+	}
+	mark := filepath.Join(l.cfg.browser.dir, adoptedFile)
+	if _, err := os.Lstat(mark); err == nil {
+		return nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	for bot, uid := range identities {
+		named, own := l.own(bot), l.own(uid)
+		if info, err := os.Lstat(named); errors.Is(err, fs.ErrNotExist) || err == nil && !info.IsDir() {
+			continue
+		} else if err != nil {
+			return err
+		}
+		if _, err := os.Lstat(own); err == nil {
+			continue
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if err := recordOwner(named, bot, uid); err != nil {
+			return err
+		}
+		if err := os.Rename(named, own); err != nil {
+			return err
+		}
+	}
+	if err := os.MkdirAll(l.cfg.browser.dir, 0o700); err != nil {
+		return err
+	}
+	return writeWhole(mark, nil)
+}
+
+// digest names a folder by what may be no path.
+func digest(of string) string {
+	sum := sha256.Sum256([]byte(of))
+	return hex.EncodeToString(sum[:])[:16]
+}
+
+// own is the folder of the Bot of identity uid, the same for each of its starts, so its profile, and a
+// sign-in made in it, stay. A Bot later given its name has another.
+func (l *browserLauncher) own(uid string) string {
+	return filepath.Join(l.cfg.browser.dir, "bots", digest(uid))
 }
 
 // Clear empties the Bot's profile: its cookies, its sign-ins and what its pages stored (SCREEN-7). Its
 // downloads stay, as they are files the Bot was given and not what a page remembers. The browser is
 // closed before, which the screen manager does.
-func (l *browserLauncher) Clear(_ context.Context, bot string) error {
-	profile := filepath.Join(l.own(bot), "profile")
+func (l *browserLauncher) Clear(_ context.Context, bot, uid string) error {
+	own := l.own(uid)
+	profile := filepath.Join(own, "profile")
 	if err := os.RemoveAll(profile); err != nil {
 		return fmt.Errorf("empty the Bot's browser profile: %w", err)
 	}
+	if err := os.MkdirAll(profile, 0o700); err != nil {
+		return err
+	}
 
-	return os.MkdirAll(profile, 0o700)
+	return recordOwner(own, bot, uid)
+}
+
+// browserPrefix starts the name a browser folder has among the Bots' folders, which no workspace's
+// does.
+const browserPrefix = "browser/"
+
+// folder is the path of the browser folder name.
+func (l *browserLauncher) folder(name workspace.Name) string {
+	return filepath.Join(l.cfg.browser.dir, "bots", strings.TrimPrefix(string(name), browserPrefix))
+}
+
+// Folders lists the Bots' browser folders. One that records no owner, as one made before owners were
+// recorded, is no identity's, and is named after the one of names that had it.
+func (l *browserLauncher) Folders(_ context.Context, names []string) ([]hostworkspace.Folder, error) {
+	if l.cfg.browser.dir == "" {
+		return nil, nil
+	}
+	entries, err := os.ReadDir(filepath.Join(l.cfg.browser.dir, "bots"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var folders []hostworkspace.Folder
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		name := workspace.Name(browserPrefix + e.Name())
+		var owner browserOwner
+		encoded, err := os.ReadFile(filepath.Join(l.folder(name), ownerFile))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+		if err != nil || json.Unmarshal(encoded, &owner) != nil || owner.Bot == "" || owner.UID == "" {
+			owner = browserOwner{Bot: "browser-" + e.Name(), UID: string(name)}
+			if i := slices.IndexFunc(names, func(n string) bool { return digest(n) == e.Name() }); i >= 0 {
+				owner.Bot = names[i]
+			}
+		}
+		folders = append(folders, hostworkspace.Folder{Name: name, Bot: owner.Bot, UID: owner.UID, Path: l.folder(name)})
+	}
+
+	return folders, nil
+}
+
+// Holds reports, as hostworkspace.ErrMounted, that something is mounted inside the browser folder.
+func (l *browserLauncher) Holds(name workspace.Name) error {
+	return hostworkspace.Mounted(l.folder(name))
+}
+
+// Size is what the browser saved, which is what a removal keeps.
+func (l *browserLauncher) Size(ctx context.Context, name workspace.Name) (int64, error) {
+	return hostworkspace.SizeOf(ctx, filepath.Join(l.folder(name), "downloads"))
+}
+
+// Removable reports, as trash.ErrUnavailable, that what the browser saved cannot go to the trash.
+func (l *browserLauncher) Removable(name workspace.Name) error {
+	downloads := filepath.Join(l.folder(name), "downloads")
+	saved, err := os.ReadDir(downloads)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && len(saved) == 0 {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return trash.Available(downloads)
+}
+
+// RemoveFolder removes the browser folder. What the browser saved goes to the trash unless r is
+// permanent; the profile never does.
+func (l *browserLauncher) RemoveFolder(_ context.Context, name workspace.Name, r hostworkspace.Removal) error {
+	own := l.folder(name)
+	if err := hostworkspace.Mounted(own); err != nil {
+		return err
+	}
+	var owner browserOwner
+	if encoded, err := os.ReadFile(filepath.Join(own, ownerFile)); err == nil {
+		// One that does not read names no Bot.
+		_ = json.Unmarshal(encoded, &owner)
+	}
+	if err := os.RemoveAll(filepath.Join(own, "profile")); err != nil {
+		return fmt.Errorf("remove the Bot's browser profile: %w", err)
+	}
+	downloads := filepath.Join(own, "downloads")
+	// The name says in the trash whose the files were.
+	named := filepath.Join(own, "bot-"+cmp.Or(owner.Bot, filepath.Base(own))+"-downloads")
+	if !r.Permanent {
+		saved, err := os.ReadDir(downloads)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if len(saved) > 0 {
+			if err := os.Rename(downloads, named); err != nil {
+				return err
+			}
+		}
+		// A move that failed before is taken up again here.
+		if _, err := os.Lstat(named); err == nil {
+			if err := trash.Move(named, time.Now()); err != nil {
+				return err
+			}
+		}
+	}
+	return os.RemoveAll(own)
 }

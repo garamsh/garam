@@ -223,7 +223,8 @@ export function DraftWindow({
         </p>
       )}
       <Button
-        disabled={sending}
+        // A task is someone's: with nobody picked there is none to send.
+        disabled={sending || !draft.assignee}
         aria-disabled={problem ? true : undefined}
         onClick={go}
         className="w-full bg-foreground text-background hover:bg-foreground/85 touch:h-11"

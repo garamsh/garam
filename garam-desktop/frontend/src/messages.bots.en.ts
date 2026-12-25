@@ -337,9 +337,30 @@ export const botsEn = {
   "delete.title": "Delete {name}?",
   "delete.action": "Delete",
   "delete.working": "Deleting…",
-  "delete.body":
-    "The bot leaves the list. Its working folder stays on this PC.",
+  "delete.body": "The bot's memory and the files it made go to the trash.",
   "delete.withChat": "Delete the chat too",
   "delete.tooOld":
-    "The daemon is too old to wait for the task, so {name} was left as it was.",
+    "The garam bot service is too old, so {name} was left as it was. Update the service.",
+  "delete.foldersKept":
+    "The bot stopped and its chat is here. Its folders could not be removed; delete it again.",
+  "delete.mounted":
+    "The bot stopped and nothing was removed. Unmount the disk in its folder, then delete it again.",
+  "delete.chatKept":
+    "The bot stopped and its folders are gone. Its chat and the bot remain; delete it again.",
+  "delete.botKept":
+    "Its folders and chat are gone. The stopped bot remains; delete it again.",
+  "delete.botKeptArchived":
+    "Its folders are gone and its chat is archived. The stopped bot remains; delete it again.",
+  "delete.openFolder": "Open folder",
+  "delete.secrets": "Its logins and keys are deleted for good.",
+  "delete.noTrash": "This PC has no trash to use. Delete for good?",
+  "delete.permanent": "Delete for good",
+  "left.title": "Folders of deleted bots",
+  "left.toTrash": "Move to trash",
+  "left.unread":
+    "Couldn’t read the folders of deleted bots. Check the garam bot service.",
+  "left.noTrash": "There is no trash, so they are removed for good.",
+  "left.askPermanent": "Delete the folders of {name} for good?",
+  "left.mounted":
+    "Nothing was removed. Unmount the disk in the folder, then try again.",
 } as const;

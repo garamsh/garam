@@ -8558,7 +8558,9 @@ type PermissionResourceType string
 
 // PersonalBot defines model for PersonalBot.
 type PersonalBot struct {
-	CreatedAt time.Time `json:"createdAt"`
+	// Ai Which engine a personal bot runs on and, where one is set, which model, as the PC that runs it declared it (ADR-0416). It is told to the owner alone, to be shown: garam cannot check it, and nothing is decided by it.
+	Ai        *PersonalBotAI `json:"ai,omitempty"`
+	CreatedAt time.Time      `json:"createdAt"`
 
 	// DisplayName What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it.
 	DisplayName *BotDisplayName `json:"displayName,omitempty"`
@@ -8583,8 +8585,24 @@ type PersonalBot struct {
 	SwitchedOffAt *time.Time `json:"switchedOffAt,omitempty"`
 }
 
+// PersonalBotAI Which engine a personal bot runs on and, where one is set, which model, as the PC that runs it declared it (ADR-0416). It is told to the owner alone, to be shown: garam cannot check it, and nothing is decided by it.
+type PersonalBotAI struct {
+	// Engine The engine's identifier, as a bot's declaration names its harness.
+	//
+	// Example: claude-code
+	Engine string `json:"engine"`
+
+	// Model The model, as the engine names it. Omitted where the engine chooses.
+	//
+	// Example: claude-opus-5-5
+	Model *string `json:"model,omitempty"`
+}
+
 // PersonalBotDeclaration defines model for PersonalBotDeclaration.
 type PersonalBotDeclaration struct {
+	// Ai Which engine a personal bot runs on and, where one is set, which model, as the PC that runs it declared it (ADR-0416). It is told to the owner alone, to be shown: garam cannot check it, and nothing is decided by it.
+	Ai *PersonalBotAI `json:"ai,omitempty"`
+
 	// DisplayName What people read as the bot's name (ADR-0401): where the record has one, garam shows it wherever it shows the bot's `name` to a person. Nothing is found, matched or decided by it. 400 where it starts or ends with white space, or holds a control character or a character that reorders the text around it.
 	DisplayName *BotDisplayName `json:"displayName,omitempty"`
 
@@ -11733,6 +11751,7 @@ type ClientInterface interface {
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 	// It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
+	// It sets `ai` in the same way, or removes it (ADR-0416). A garam of before does not read it and answers none.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11746,6 +11765,7 @@ type ClientInterface interface {
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 	// It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
+	// It sets `ai` in the same way, or removes it (ADR-0416). A garam of before does not read it and answers none.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -17134,6 +17154,7 @@ func (c *Client) ListPersonalBots(ctx context.Context, reqEditors ...RequestEdit
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 // A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 // It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
+// It sets `ai` in the same way, or removes it (ADR-0416). A garam of before does not read it and answers none.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17157,6 +17178,7 @@ func (c *Client) DeclarePersonalBotWithBody(ctx context.Context, contentType str
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 // A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 // It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
+// It sets `ai` in the same way, or removes it (ADR-0416). A garam of before does not read it and answers none.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -49439,6 +49461,7 @@ type ClientWithResponsesInterface interface {
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 	// It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
+	// It sets `ai` in the same way, or removes it (ADR-0416). A garam of before does not read it and answers none.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49452,6 +49475,7 @@ type ClientWithResponsesInterface interface {
 	// A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 	// A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 	// It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
+	// It sets `ai` in the same way, or removes it (ADR-0416). A garam of before does not read it and answers none.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -85588,6 +85612,7 @@ func (c *ClientWithResponses) ListPersonalBotsWithResponse(ctx context.Context, 
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 // A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 // It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
+// It sets `ai` in the same way, or removes it (ADR-0416). A garam of before does not read it and answers none.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85607,6 +85632,7 @@ func (c *ClientWithResponses) DeclarePersonalBotWithBodyWithResponse(ctx context
 // A declaration with `pc` also sets `pcName` to the name its session signed in with, or removes it where the session gave none (ADR-0400).
 // A declaration sets `displayName` to the one it carries, or removes it where it carries none, and a bot whose person renames it is declared again with the same `name` and `pc` (ADR-0401). A garam of before does not read `displayName` and answers none.
 // It sets `look` in the same way, or removes it (ADR-0403). A PC sends the look it draws, one the person never chose among them. A garam of before does not read it and answers none.
+// It sets `ai` in the same way, or removes it (ADR-0416). A garam of before does not read it and answers none.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

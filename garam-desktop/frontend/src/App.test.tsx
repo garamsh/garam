@@ -37,6 +37,7 @@ import {
   MemoryState,
   type OpenedChat,
   StartOutcome,
+  DeleteStep,
 } from "./place";
 
 stubLocalStorage();
@@ -146,7 +147,26 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   stop: async () => ({ afterCurrentUnsupported: false }),
   start: async () => {},
   restart: async () => {},
-  deleteBot: async () => ({ deleted: true, afterCurrentUnsupported: false }),
+  deleteBot: async () => ({
+    deleted: true,
+    afterCurrentUnsupported: false,
+    trashUnavailable: false,
+    left: DeleteStep.$zero,
+    mounted: false,
+    kept: { keptBy: "", botRemoved: false },
+  }),
+  openBotFolders: async () => {},
+  leftFolders: async () => [],
+  checkDelete: async () => ({
+    tooOld: false,
+    trashUnavailable: false,
+    mounted: false,
+  }),
+  leftFolderSize: async () => 0,
+  removeLeftFolders: async () => ({
+    trashUnavailable: false,
+    mounted: false,
+  }),
   memory: async () => ({ state: MemoryState.MemoryRead, lines: [], files: [] }),
   forgetMemory: async () => ({ state: MemoryState.MemoryDone }),
   screenTargets: async () => [],
@@ -520,8 +540,9 @@ test("a registered bot whose organization is not told who opened it shows on the
   const details = within(notice as HTMLElement).getByText("Details");
   expect(details.closest("details")!.open).toBe(false);
   expect(details.closest("details")!.textContent).toContain(
-    "Sending failed 3 times in a row · garam.sh does not answer",
+    "Sending failed 3 times in a row",
   );
+  expect(notice.textContent).not.toContain("does not answer");
 });
 
 // A prompt dismissed at start leaves no answer on who is signed in, and

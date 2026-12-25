@@ -200,7 +200,8 @@ func extract(entry *zip.File, destination string, mode os.FileMode) (err error) 
 
 // Prune removes every version's folder of dir that is not keep and that inUse does not name, so a
 // build a task is running is left until the task is done (ADR 0366: between tasks). A nil inUse names
-// none. A working file of an install, whose name starts with a dot, is left.
+// none. A version's folder is one named as a pin names a version; dir holds other things, the Bots'
+// browser folders among them, and nothing else is removed.
 func Prune(dir, keep string, inUse func(version string) bool) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -212,7 +213,7 @@ func Prune(dir, keep string, inUse func(version string) bool) error {
 	var errs []error
 	for _, entry := range entries {
 		name := entry.Name()
-		if name == keep || !entry.IsDir() || strings.HasPrefix(name, ".") || (inUse != nil && inUse(name)) {
+		if name == keep || !entry.IsDir() || !versionPattern.MatchString(name) || (inUse != nil && inUse(name)) {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(dir, name)); err != nil {

@@ -3,7 +3,9 @@ package hostworkspace
 import (
 	"context"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -132,7 +134,12 @@ func (r *renewals) under(of func(*renewal) bool) bool {
 
 // wait returns once none is under way that of takes, or answers why ctx ended first.
 func (r *renewals) wait(ctx context.Context, of func(*renewal) bool) error {
-	for r.under(of) {
+	return settled(ctx, func() bool { return !r.under(of) })
+}
+
+// settled returns once is answers true, or answers why ctx ended first.
+func settled(ctx context.Context, is func() bool) error {
+	for !is() {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -143,17 +150,35 @@ func (r *renewals) wait(ctx context.Context, of func(*renewal) bool) error {
 	return nil
 }
 
-// Renewed returns once no engine of the place may be renewing a login, or ctx ended. An engine that is
-// ended while it renews loses the login: its provider has taken the renewal token by then.
+// Renewed returns once no engine that ends with this process may be renewing a login, or ctx ended. An engine
+// that is ended while it renews loses the login: its provider has taken the renewal token by then.
 func (p *Provider) Renewed(ctx context.Context) {
-	_ = p.renewals.wait(ctx, func(*renewal) bool { return true })
+	if p.renewals.wait(ctx, func(*renewal) bool { return true }) != nil {
+		return
+	}
+	if p.cfg.StartRunner != nil {
+		return
+	}
+	p.mu.Lock()
+	runs := slices.Collect(maps.Values(p.live))
+	p.mu.Unlock()
+	for _, run := range runs {
+		if settled(ctx, func() bool { return !run.renewing(ctx) }) != nil {
+			return
+		}
+	}
 }
 
 // renewed returns once the engine of the workspace's run may not be renewing its login, or is to end though
 // it may: once the run is hurried, or renewalWait after its end was first asked for (process.ends). It
 // answers an error where ctx ended first.
-func (p *Provider) renewed(ctx context.Context, name v1alpha1.Name, run *process) error {
-	return p.renewals.wait(ctx, func(r *renewal) bool {
-		return r.workspace == name && run.alive() && !run.hurried.Load() && time.Since(run.asked) < p.renewalWait
+func (p *Provider) renewed(ctx context.Context, run *process) error {
+	return settled(ctx, func() bool {
+		return run.hurried.Load() || time.Since(run.asked) >= p.renewalWait || !run.renewing(ctx)
 	})
+}
+
+// renewing reports whether the run's engine may be renewing its login.
+func (pr *process) renewing(ctx context.Context) bool {
+	return pr.runner != nil && pr.alive() && pr.runner.renewing(ctx) && pr.alive()
 }

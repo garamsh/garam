@@ -289,6 +289,21 @@ func TestPersonalBots_DeclareSendsAgainANameThatDidNotArrive(t *testing.T) {
 	assert.Equal(t, []string{"bot"}, i.declared)
 }
 
+func TestPersonalBots_DeclareAgainARecordThatDoesNotSayWhatTheBotRunsOn(t *testing.T) {
+	i := &identity{held: map[string]string{"bot": "grn:root/iam/bot/bot"}}
+	p := personalOf(i, place.Bot{Name: "bot", Harness: "claude-code"})
+
+	require.NoError(t, p.Declare(t.Context()))
+	require.NoError(t, p.Declare(t.Context()))
+
+	assert.Equal(t, []string{"bot"}, i.declared, "what it runs on is sent once")
+
+	p.bots = localPlace([]place.Bot{{Name: "bot", Harness: "claude-code", Model: "claude-opus-5-5"}})
+	require.NoError(t, p.Declare(t.Context()))
+
+	assert.Equal(t, []string{"bot", "bot"}, i.declared, "another model is sent")
+}
+
 // daemonBots is a daemon that takes every Bot.
 type daemonBots struct{ participant.Bots }
 

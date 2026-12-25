@@ -339,3 +339,70 @@ func TestPersonsEngineFolders_AreHiddenBeforeAnEngineMakesThem(t *testing.T) {
 	require.NoError(t, stop())
 	assert.Regexp(t, `level=ERROR .*\.codex`, log.String(), "a daemon that shares its socket and names no folder")
 }
+
+// The paths are garam ADR-0395's, spelt out here so that one taken off the list is missed.
+func TestGaramFolders_AreShownToNoWorkspace(t *testing.T) {
+	home, data, state := t.TempDir(), t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("XDG_STATE_HOME", state)
+	kept := []string{
+		filepath.Join(data, "garam", "versions"), filepath.Join(data, "garam", "launcher"),
+		filepath.Join(state, "garam", "egress"),
+	}
+	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
+	runtime, err := os.MkdirTemp("", "gb")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(runtime) })
+	// A place whose gateway is elsewhere keeps the person's own from its workspaces too.
+	cfg.socketGroup, cfg.options.StateDir, cfg.sandbox.runtimeDir, cfg.egressGatewayDir = 1000, t.TempDir(), runtime, t.TempDir()
+	var log bytes.Buffer
+	cfg.options.Logger = slog.New(slog.NewTextHandler(&log, nil))
+	beside := filepath.Join(data, "beside")
+	cfg.sandbox.readOnly = append([]string{beside}, kept...)
+	needsHostSandbox(t, cfg)
+	_, stop, err := linkHostSandbox(cfg, "pc")
+	require.NoError(t, err)
+	require.NoError(t, stop())
+	for _, folder := range kept {
+		assert.Contains(t, log.String(), "path="+folder+" ")
+	}
+	assert.NotContains(t, log.String(), beside, "control: a folder beside them is shown")
+
+	t.Setenv("XDG_DATA_HOME", "")
+	assert.Contains(t, garamFolders(), filepath.Join(home, ".local", "share", "garam", "versions"))
+}
+
+func TestHostSandboxOf_TakesTheRunnersUnitAndFolderTogether(t *testing.T) {
+	for name, c := range map[string]struct{ unit, dir, want string }{
+		"a unit alone":     {"garam-bot-runner@.service", "", "given together"},
+		"a folder alone":   {"", "/run/user/1000/garam-bot-runners", "given together"},
+		"no template":      {"garam-bot-runner.service", "/run/user/1000/garam-bot-runners", "no template"},
+		"an instance":      {"garam-bot-runner@one.service", "/run/user/1000/garam-bot-runners", "no template"},
+		"an option":        {"--force@.service", "/run/user/1000/garam-bot-runners", "no template"},
+		"another's folder": {"../garam-bot-runner@.service", "/run/user/1000/garam-bot-runners", "no template"},
+	} {
+		cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
+		cfg.sandbox.runnerUnit, cfg.sandbox.runnersDir = c.unit, c.dir
+		_, _, err := hostSandboxOf(cfg)
+		require.ErrorContains(t, err, c.want, name)
+	}
+	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
+	cfg.sandbox.runnerUnit, cfg.sandbox.runnersDir = "garam-bot-runner@.service", "/run/user/1000/garam-bot-runners"
+	_, _, err := hostSandboxOf(cfg)
+	require.NoError(t, err)
+}
+
+func TestRunnerStarter_StartsTheInstanceInPlaceOfOneThatEnds(t *testing.T) {
+	assert.Nil(t, runnerStarter(""), "with no unit a runner is the daemon's child")
+	dir := t.TempDir()
+	asked := filepath.Join(dir, "asked")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "systemctl"), []byte("#!/bin/sh\necho \"$*\" >> "+asked+"\ncase $* in *bad*) echo 'Unit not found.' >&2; exit 5;; esac\n"), 0o700)) //nolint:gosec // it is run
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	start := runnerStarter("garam-bot-runner@.service")
+	require.NoError(t, start(t.Context(), "0123456789abcdef"))
+	got, err := os.ReadFile(asked)
+	require.NoError(t, err)
+	assert.Equal(t, "--user restart -- garam-bot-runner@0123456789abcdef.service\n", string(got))
+	require.ErrorContains(t, start(t.Context(), "bad"), "Unit not found.")
+}

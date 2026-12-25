@@ -773,6 +773,13 @@ once the registered bot's record carries the value (#2779;
   - The Bot's LLM socket is a link to its owner's bot's, made by the app,
     so the model keys and their limits are that bot's, and no other secret
     is reached. The list of keys is there before the Bot is declared.
+  - An errand's Bot is deleted with its folders and conversations, for
+    good: they are not the owner's record, so none goes to the trash or
+    is listed as a deleted bot's folder. A daemon that removes no folders
+    keeps them (bot ADR 0116).
+  - The app removes the errand Bots it keeps a record of. One it keeps
+    none of may be another profile's, or one of records since made anew,
+    so it goes only once it is stopped and was last declared 90 days ago.
   - A write that holds 80 characters in a row of the instructions or a
     skill is not sent. The owner is asked, and sees the passage on this
     PC, which alone keeps it. The answer lets the passage the question was
@@ -1304,6 +1311,12 @@ signs.
   no answer. A bind declares again a record that does not show it, as
   for the name. A page draws an errand's bot with the look garam answers
   there, and a bot of this PC anywhere else with the look kept here.
+- A declaration carries, as `ai`, the engine the bot runs on and the
+  model where one is set, which garam shows the owner and decides
+  nothing by
+  ([ADR-0416](./adr/0416-a-personal-bots-record-holds-the-engine-and-model-its-pc-says-it-runs-on-shown-to-its-owner-and-deciding-nothing.md)).
+  A bind declares again a record that does not show them, as for the
+  name.
 - **Decided, not built:** a personal bot's token for garam's own routes
   names the errand it is for (ADR-0398 decision 13).
 - Three switches stop a bot: its owner, this PC's session, and the one

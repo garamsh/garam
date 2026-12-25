@@ -31,12 +31,12 @@ const DefaultScreenRound = 30 * time.Second
 // others, and answers it as a target. The daemon holds it as long as the Bot's declaration keeps the
 // target on.
 type ScreenLauncher interface {
-	Launch(ctx context.Context, bot string, hosts []string) (screen.Target, error)
+	Launch(ctx context.Context, bot, uid string, hosts []string) (screen.Target, error)
 }
 
 // ScreenClearer is a ScreenLauncher that can empty the profile of a Bot's browser (SCREEN-7).
 type ScreenClearer interface {
-	Clear(ctx context.Context, bot string) error
+	Clear(ctx context.Context, bot, uid string) error
 }
 
 // ForbidAnnotation is the annotation of a Bot's declaration that lists, comma separated, the
@@ -156,7 +156,7 @@ func (s screenSource) Targets(context.Context) []screen.Info {
 }
 
 func (s screenSource) Start(ctx context.Context, info screen.Info) (screen.Target, error) {
-	return s.launcher.Launch(ctx, s.bot, info.Hosts)
+	return s.launcher.Launch(ctx, s.bot, s.uid, info.Hosts)
 }
 
 // Clear empties the Bot's profile, where the launcher can (SCREEN-7).
@@ -165,7 +165,7 @@ func (s screenSource) Clear(ctx context.Context, _ screen.Info) error {
 	if !ok {
 		return screen.ErrNoClear
 	}
-	return c.Clear(ctx, s.bot)
+	return c.Clear(ctx, s.bot, s.uid)
 }
 
 // ScreenHub holds one screen.Manager for each Bot that has screen targets, which the Bot's tool socket

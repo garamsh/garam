@@ -29,7 +29,6 @@ export function ClaudeInstall({
       <code className="select-all break-all rounded bg-muted px-2 py-1 font-mono text-xs">
         {CLAUDE_INSTALL}
       </code>
-      <p className="text-xs text-muted-foreground">{t("claude.installCurl")}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" onClick={onCheck}>
           {t("claude.checkAgain")}

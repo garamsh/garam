@@ -19,6 +19,7 @@ import { useT } from "./i18n";
 import { type ChatRow, ChatList } from "./ChatList";
 import type { Whose } from "./ChatWhose";
 import { declaredAI, useAIWords } from "./botAI";
+import { ModelSetting } from "./ModelSetting";
 import { Conversation } from "./Conversation";
 import { ADDS, useAccounts } from "./accounts";
 import { modelKey } from "./botModels";
@@ -55,6 +56,7 @@ import {
 import { PlaceStateContext } from "./PlaceState";
 import { atWork, limitEnds, stateOf } from "./state";
 import { answeredInTime } from "./tasks";
+import { showingChat } from "./shownChat";
 import { usePolled } from "./usePolled";
 
 // What the chat screen asks of the core besides the hub: which bots
@@ -63,7 +65,14 @@ import { usePolled } from "./usePolled";
 export type ChatCore = HubCore &
   Pick<
     Core,
-    "listBots" | "readBot" | "engines" | "login" | "daemonStatus" | "presence"
+    | "listBots"
+    | "readBot"
+    | "engines"
+    | "secrets"
+    | "setModel"
+    | "login"
+    | "daemonStatus"
+    | "presence"
   >;
 
 // The chats of the owner, one with each bot it runs, and the one
@@ -130,6 +139,11 @@ export function Chat({
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
   const [open, setOpen] = useState<Participant>();
+  // A chat on the screen is not told of in a toast.
+  useEffect(() => {
+    showingChat(open?.id);
+    return () => showingChat(undefined);
+  }, [open?.id]);
   // The message of the open chat a click asked to show.
   const [shown, setShown] = useState<OpenedChat>();
   // The participant a click named whom the hub does not hold.
@@ -686,7 +700,18 @@ export function Chat({
     if (placed) return words(placed.ai);
     if (!listing.data) return undefined;
     const bot = listing.data.bots?.find((each) => each.name === one.id);
-    return words(bot && declaredAI(bot));
+    const said = words(bot && declaredAI(bot));
+    if (!bot) return said;
+    return (
+      <ModelSetting
+        key={bot.name}
+        core={core}
+        bot={bot}
+        now={Date.now()}
+        changed={listing.refresh}
+        said={said}
+      />
+    );
   };
 
   const pane = () => {

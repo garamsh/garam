@@ -1,11 +1,16 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/egresssocket"
@@ -40,6 +45,9 @@ type sandboxConfig struct {
 	readOnly []string
 	// runtimeDir is the folder of the sockets the provider serves each workspace on.
 	runtimeDir string
+	// runnerUnit is the template unit each workspace's runner is an instance of, and runnersDir the folder of
+	// their folders; both empty, a runner is the daemon's child.
+	runnerUnit, runnersDir string
 	// developerMode runs the host sandbox's workspaces with no sandbox (ADR 0220 decision 4).
 	developerMode bool
 	// claudeCommand is the person's own claude command, which a claude-code workspace runs where the
@@ -115,6 +123,26 @@ func personsEngineFolders() []string {
 	return slices.Compact(folders)
 }
 
+// garamFolders are the folders of the person's garam that no workspace is shown, there or not yet (garam
+// ADR-0395): its versions and what is downloaded of them, the launcher's state with its copies of data, and
+// the one folder that holds the egress gateway of every generation.
+func garamFolders() []string {
+	var folders []string
+	if gateway := egresssocket.DefaultDir(); gateway != "" {
+		folders = append(folders, gateway)
+	}
+	data := os.Getenv("XDG_DATA_HOME")
+	if !filepath.IsAbs(data) {
+		home, err := os.UserHomeDir()
+		if err != nil || !filepath.IsAbs(home) {
+			return folders
+		}
+		data = filepath.Join(home, ".local", "share")
+	}
+
+	return append(folders, filepath.Join(data, "garam", "versions"), filepath.Join(data, "garam", "launcher"))
+}
+
 // hostSandboxOf reports whether the daemon links the host sandbox, and why not where it is on and
 // this host cannot run it. It refuses flags that contradict each other.
 func hostSandboxOf(cfg daemonConfig) (bool, string, error) {
@@ -124,6 +152,10 @@ func hostSandboxOf(cfg daemonConfig) (bool, string, error) {
 		return false, "", errors.New("--sandbox-developer-mode runs the host sandbox's workspaces, which --no-host-sandbox turns off")
 	case sb.developerMode && cfg.options.Kind != v1alpha1.PlacePC:
 		return false, "", errors.New("--sandbox-developer-mode is a pc's alone")
+	case (sb.runnerUnit == "") != (sb.runnersDir == ""):
+		return false, "", errors.New("--sandbox-runner-unit and --sandbox-runners-dir are given together")
+	case sb.runnerUnit != "" && !runnerUnits.MatchString(sb.runnerUnit):
+		return false, "", fmt.Errorf("--sandbox-runner-unit %q is no template of a service, such as garam-bot-runner@.service", sb.runnerUnit)
 	case sb.off || cfg.options.Kind != v1alpha1.PlacePC:
 		return false, "", nil
 	}
@@ -155,6 +187,27 @@ func hostSandboxMissing(sb sandboxConfig) string {
 		return "bubblewrap cannot build the host sandbox here: " + err.Error()
 	}
 	return ""
+}
+
+// runnerUnits matches the names of template units of services.
+var runnerUnits = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*@\.service$`)
+
+// runnerStarter starts a workspace's runner as an instance of the unit, in place of one that is ending: the
+// service manager starts none beside another. It is nil where no unit is named.
+func runnerStarter(unit string) func(context.Context, string) error {
+	if unit == "" {
+		return nil
+	}
+
+	return func(ctx context.Context, id string) error {
+		name := strings.Replace(unit, "@", "@"+id, 1)
+		out, err := exec.CommandContext(ctx, "systemctl", "--user", "restart", "--", name).CombinedOutput() //nolint:gosec // the unit is the daemon's flag
+		if err != nil {
+			return fmt.Errorf("systemctl --user restart %s: %w: %s", name, err, bytes.TrimSpace(out))
+		}
+
+		return nil
+	}
 }
 
 // loginless is why the host sandbox's Bots with no model key wait at a PC with no login folders, and
@@ -250,10 +303,14 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			RuntimeDir:     sb.runtimeDir,
 			Bwrap:          sb.bwrap,
 			HelperArgs:     []string{guestCommand},
+			RunnerArgs:     []string{runnerCommand},
+			StartRunner:    runnerStarter(sb.runnerUnit),
+			RunnersDir:     sb.runnersDir,
+			RunnerVersion:  version,
 			Entrypoint:     []string{sb.entrypoint},
 			Engines:        hostEngines(cfg),
 			ReadOnly:       sb.readOnly,
-			Hidden:         personsEngineFolders(),
+			Hidden:         append(personsEngineFolders(), garamFolders()...),
 			PublicNetwork:  network,
 			EgressGateway:  egressGatewayOf(cfg),
 			LoginDir:       cfg.userLoginDir,
@@ -280,8 +337,8 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 		if linked.Logins, linked.Guard, err = loginMoves(cfg, provider, isolated); err != nil {
 			return daemon.WorkspaceProvider{}, nil, errors.Join(err, isolated.Close(), provider.Close())
 		}
-		// Closing ends every workspace's process; each recorded as running starts again with the
-		// daemon's next start.
+		// Closing leaves the workspaces whose runners are units to the daemon's next start, and ends every
+		// other one's process.
 		return linked, func() error {
 			return errors.Join(closeMoves(linked), isolated.Close(), provider.Close())
 		}, nil

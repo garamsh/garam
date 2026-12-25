@@ -2,6 +2,7 @@ package hostworkspace
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -19,6 +20,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/garamsh/garam/bot/internal/hostnet"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -29,6 +31,12 @@ func TestMain(m *testing.M) {
 		switch os.Args[1] {
 		case "sandbox-guest":
 			os.Exit(guest.Main(os.Args[2:], os.Stderr))
+		case "workspace-runner":
+			os.Exit(RunnerMain(os.Args[2:], os.Stderr))
+		case "test-runner":
+			os.Exit(testRunner(os.Args[2]))
+		case "adapter":
+			os.Exit(testAdapter())
 		case "follow-links":
 			os.Exit(followLinks(os.Args[2:]))
 		case "egress-connect":
@@ -241,8 +249,10 @@ func testConfig(t *testing.T) Config {
 		Place:      "test",
 		StateDir:   filepath.Join(root, "state"),
 		RuntimeDir: filepath.Join(root, "run"),
+		RunnersDir: filepath.Join(root, "runners"),
 		Helper:     helper,
 		HelperArgs: []string{"sandbox-guest"},
+		RunnerArgs: []string{"workspace-runner"},
 		Entrypoint: []string{filepath.Join(image, "conformanceimage")},
 		ReadOnly:   []string{image},
 		Env:        map[string]string{"PATH": image + ":" + workspacePath},
@@ -258,4 +268,34 @@ func newTestProvider(t *testing.T, cfg Config) *Provider {
 	t.Cleanup(func() { _ = p.Close() })
 
 	return p
+}
+
+// reaching has p and its runners reach the outside by network. The runners are then this process's, since a
+// function goes to no other.
+func reaching(p *Provider, network hostnet.Net) {
+	p.network = network
+	inProcess(p, func(r *runner) { r.network = network })
+}
+
+// inProcess runs p's runners in this process, each as set makes it.
+func inProcess(p *Provider, set func(*runner)) {
+	p.spawn = func(_ []string, dir string) (runnerProcess, error) {
+		r := newRunner(p.log)
+		set(r)
+		gone := make(chan struct{})
+		ctx, end := context.WithCancel(context.Background())
+		go func() {
+			defer close(gone)
+			_ = r.serve(ctx, dir)
+		}()
+
+		return runnerProcess{gone: gone, kill: func() {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			if r.run != nil {
+				r.run.kill()
+			}
+			end()
+		}}, nil
+	}
 }

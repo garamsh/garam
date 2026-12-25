@@ -13,7 +13,13 @@
 // egress proxy's and those of the socket directories, starts the entrypoint and serves Exec,
 // ReadFile, WriteFile and Dial on a Unix socket the provider made.
 //
-// The workspace sends out only through an HTTP proxy of the provider on the host, reached at
+// Each run of a workspace is held by a process of its own on the host, its runner (RunnerMain, garam
+// ADR-0395): the sandbox, which dies with it, the egress proxy, the log and the lock of the login folder. The
+// provider lays the run out, hands it over the runner's control socket and holds the runner's lease; nothing
+// of the workspace's environment is on a command line. A runner is the provider's child and ends with it, or,
+// with Config.StartRunner, outlives it, and a provider made anew takes it over.
+//
+// The workspace sends out only through an HTTP proxy of its runner, reached at
 // guest.ProxyPort on the workspace's loopback and named by its HTTP_PROXY and HTTPS_PROXY. The proxy
 // resolves each destination and allows an address that the spec's Egress rules allow, or, with no
 // rule and Config.PublicNetwork on, a public address alone, as package publicaddr decides it

@@ -874,7 +874,7 @@ ADRs:
   is denied, while the server still enforces every write. The
   permission check is built; the rest is unbuilt; its navigation, page
   model and hiding of a denied action are superseded in part by 0113;
-  server-side
+  server-side; superseded in part by 0425
 - [0104](./adr/0104-message-signing-keys-may-be-held-by-an-openbao-transit-provider-and-the-file-key-encryption-key-stays-the-default.md)
   — a deployment may hold its message signing keys in an OpenBao or
   Vault Transit key that signs each hand-out inside the claim's
@@ -3043,6 +3043,10 @@ ADRs:
   changed last under their day, drawn once; the palette lists the
   person's schedules and to-dos; supersedes 0390 and 0294 in part;
   accepted
+- [0416](./adr/0416-a-personal-bots-record-holds-the-engine-and-model-its-pc-says-it-runs-on-shown-to-its-owner-and-deciding-nothing.md)
+  — a declaration may carry `ai`, the engine and the model, which the
+  record answers its owner alone and by which nothing is decided; adds
+  to 0398 and 0403; accepted
 - [0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
   — a bot names its work with a tool of garam's, its steps and capped
   output are shown to the person of the conversation alone, a stop ends
@@ -3078,3 +3082,8 @@ ADRs:
   new one alone; the settings are a row above the person's name; a
   screen with a menu of its own puts it in the column's place, with a way
   back; supersedes in part 0362 and 0398; accepted
+- [0425](./adr/0425-a-failure-of-the-whole-app-is-said-in-a-notice-and-one-of-a-field-or-a-screen-beside-it.md)
+  — a failure of the whole app is said in a notice at the bottom right,
+  which stays until closed where there is something to do; a failure of
+  a field or inside one screen is said beside it; no failure in both;
+  supersedes in part 0103; accepted

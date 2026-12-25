@@ -15,7 +15,9 @@ import (
 	"strconv"
 	"time"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/botsession"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -120,9 +122,19 @@ func (p *Provider) ReadFile(ctx context.Context, name v1alpha1.Name, path string
 	if err != nil {
 		return nil, err
 	}
-	res, err := proc.guest.call(ctx, http.MethodGet, "/file", url.Values{"path": {path}}, nil)
-	if err != nil {
+	content, err := proc.guest.readFile(ctx, path)
+	if err != nil && !errors.Is(err, v1alpha1.ErrFileNotFound) {
 		return nil, fmt.Errorf("read %s in %s: %w", path, name, err)
+	}
+
+	return content, err
+}
+
+// readFile is the file at path, ErrFileNotFound where there is none.
+func (c *guestClient) readFile(ctx context.Context, path string) ([]byte, error) {
+	res, err := c.call(ctx, http.MethodGet, "/file", url.Values{"path": {path}}, nil)
+	if err != nil {
+		return nil, err
 	}
 	defer res.Body.Close()
 	switch res.StatusCode {
@@ -206,10 +218,20 @@ func (p *Provider) Dial(ctx context.Context, name v1alpha1.Name, port uint16) (n
 	if !slices.Contains(spec.Ports, port) {
 		return nil, fmt.Errorf("%w: port %d is not the workspace's", v1alpha1.ErrInvalid, port)
 	}
-	var d net.Dialer
-	conn, err := d.DialContext(ctx, "unix", proc.guest.socket)
+	conn, err := proc.guest.dial(ctx, port)
 	if err != nil {
 		return nil, fmt.Errorf("dial %s:%d: %w", name, port, err)
+	}
+
+	return conn, nil
+}
+
+// dial opens a connection to a port of the workspace's loopback.
+func (c *guestClient) dial(ctx context.Context, port uint16) (net.Conn, error) {
+	var d net.Dialer
+	conn, err := d.DialContext(ctx, "unix", c.socket)
+	if err != nil {
+		return nil, err
 	}
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(deadline)
@@ -225,10 +247,10 @@ func (p *Provider) Dial(ctx context.Context, name v1alpha1.Name, port uint16) (n
 	}
 	if err != nil {
 		conn.Close()
-		return nil, fmt.Errorf("dial %s:%d: %w", name, port, err)
+		return nil, err
 	}
 	if res.StatusCode != http.StatusOK {
-		err := failure(res, fmt.Sprintf("dial %s:%d", name, port))
+		err := failure(res, "the port")
 		res.Body.Close()
 		conn.Close()
 		return nil, err
@@ -236,6 +258,21 @@ func (p *Provider) Dial(ctx context.Context, name v1alpha1.Name, port uint16) (n
 	_ = conn.SetDeadline(time.Time{})
 
 	return &bufferedConn{Conn: conn, reader: reader}, nil
+}
+
+// work is what the workspace's adapter does for its Bot. One that was given no token has done nothing yet.
+func (c *guestClient) work(ctx context.Context) botsession.Work {
+	ctx, cancel := context.WithTimeout(ctx, runnerAnswers)
+	defer cancel()
+	token, err := c.readFile(ctx, agent.TokenPath)
+	switch {
+	case errors.Is(err, v1alpha1.ErrFileNotFound):
+		return botsession.None
+	case err != nil:
+		return botsession.Working
+	}
+
+	return botsession.Of(ctx, func(ctx context.Context) (net.Conn, error) { return c.dial(ctx, agent.Port) }, string(bytes.TrimSpace(token)))
 }
 
 // bufferedConn reads first what the response's reader holds past the response.

@@ -1269,14 +1269,35 @@ update
   (`internal/app.Version`). A release is told of releases only, a
   release candidate of any later one, and a build without a release
   version, such as a development build, asks nothing. It sends only
-  the request for the list. A new version shows a bar with Download
-  (`GARAM_DOWNLOAD_URL`, default `https://garam.sh/download`) and how to check the package against the
-  fingerprint shown there; Settings › This PC › Advanced turns the check
-  off, kept in the webview's storage, and runs it on request. The bar
-  and Advanced read the one check the app makes. On a PC whose package
+  the request for the list. A new version shows a notice with Download
+  (`GARAM_DOWNLOAD_URL`, default `https://garam.sh/download`) that says
+  installing it stops what the bots are doing. Settings › This PC ›
+  Advanced says the same version with how to check the package against
+  the fingerprint shown on that page, turns the check off, kept in the
+  webview's storage, and runs it on request. The notice and Advanced
+  read the one check the app makes. On a PC whose package
   manager names one of garam's repositories, the running program being
   the package's, both say to get the release through the system update
   and offer no download (ADR-0376).
+- What the app tells apart from a screen (a new version, a failure of
+  the whole app, a message a chat not on screen got, a change that can
+  be taken back) stands in one stack of notices, `Toaster` of the design
+  package: at the bottom right over whatever is there, at most three,
+  and one at the top of a narrow screen, so that nothing on the screen
+  moves for it. A failure, a new version and news told once (a
+  registration that ended, an organization that can see an inbox was
+  opened) stay until closed. A message and a change to take back leave by
+  themselves; their time stands still while a pointer or the focus is on
+  them, while they wait behind newer ones and while the window is hidden
+  or has no focus. A change to take back stands before newer notices. A
+  message is told only where the person has chat notifications on and its
+  chat is not on the screen, out of the read that counts the unread beside
+  Chat, so up to 30 seconds after it was written; a newer message of the
+  same bot gives its notice the whole time again. A choice that cannot be
+  read is taken as last read, and before any read nothing is told. A
+  failure of an input field or inside one screen is said beside it, and no
+  failure in both places
+  ([ADR-0425](./adr/0425-a-failure-of-the-whole-app-is-said-in-a-notice-and-one-of-a-field-or-a-screen-beside-it.md)).
 - Settings › This PC › Advanced also shows what the PC's daemon says of
   itself (`PlaceService.Daemon`): its release and how each workspace
   provider stands, or why it says nothing (down, this account not

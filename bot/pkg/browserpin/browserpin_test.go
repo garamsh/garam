@@ -212,6 +212,21 @@ func TestPrune_RemovesOldBuildsExceptOneInUse(t *testing.T) {
 	assert.NoDirExists(t, filepath.Join(dir, "1.0.0.2"), "once the task is done it goes")
 }
 
+func TestPrune_RemovesNoFolderThatIsNoVersions(t *testing.T) {
+	dir := t.TempDir()
+	login := filepath.Join(dir, "bots", "0123456789abcdef", "profile", "Cookies")
+	for _, file := range []string{login, filepath.Join(dir, "something-else", "kept"), filepath.Join(dir, "1.0.0.1", "old")} {
+		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+		require.NoError(t, os.WriteFile(file, []byte("x"), 0o600))
+	}
+
+	require.NoError(t, browserpin.Prune(dir, "1.0.0.3", nil))
+
+	assert.FileExists(t, login, "a Bot's sign-ins are not a build")
+	assert.FileExists(t, filepath.Join(dir, "something-else", "kept"), "what is not known is left")
+	assert.NoDirExists(t, filepath.Join(dir, "1.0.0.1"), "an old build goes")
+}
+
 func TestInstall_RefusesADownloadWhoseDigestIsNotThePinsAndLeavesNothing(t *testing.T) {
 	data, _ := build(t, nil)
 	server := httptest.NewServer(&storage{zips: map[string][]byte{"1.2.3.4": data}})

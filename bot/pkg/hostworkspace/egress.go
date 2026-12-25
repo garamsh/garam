@@ -12,6 +12,7 @@ import (
 	"net/http/httputil"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -162,6 +163,89 @@ type egressProxy struct {
 	net       hostnet.Net
 	tunnels   sync.WaitGroup
 	closeOnce sync.Once
+
+	mu sync.Mutex
+	// narrowed are rules a destination is held to beside rules, each of them (narrow).
+	narrowed []egressRules
+	// open are the connections that the rules over addresses let through.
+	open map[*ruledConn]struct{}
+}
+
+// ruledConn is an open connection to an address that the rules let through.
+type ruledConn struct {
+	net.Conn
+	proxy *egressProxy
+	to    netip.AddrPort
+}
+
+// Close closes the connection, which narrower rules then close no more.
+func (c *ruledConn) Close() error {
+	c.proxy.mu.Lock()
+	delete(c.proxy.open, c)
+	c.proxy.mu.Unlock()
+
+	return c.Conn.Close()
+}
+
+// CloseWrite ends the connection's write side.
+func (c *ruledConn) CloseWrite() error {
+	if cw, ok := c.Conn.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
+	}
+
+	return errors.ErrUnsupported
+}
+
+// narrow holds every destination to rules too, and closes each open connection to one they do not allow. The
+// proxy's own rules and those of earlier calls stay, so none that was refused is let through. The engine's
+// login hosts and what the PC's egress gateway serves are held to none of them.
+func (e *egressProxy) narrow(rules egressRules) {
+	e.mu.Lock()
+	if !slices.ContainsFunc(e.narrowed, func(held egressRules) bool { return digest(held.told()) == digest(rules.told()) }) {
+		e.narrowed = append(e.narrowed, rules)
+	}
+	var closed []*ruledConn
+	for conn := range e.open {
+		if !rules.allows(conn.to.Addr(), conn.to.Port()) {
+			closed = append(closed, conn)
+		}
+	}
+	e.mu.Unlock()
+	for _, conn := range closed {
+		e.log.Info("egress closed", "destination", conn.to)
+		_ = conn.Close()
+	}
+}
+
+// allows reports whether the rules over addresses, narrowed or not, let a connection to addr on port through.
+func (e *egressProxy) allows(addr netip.Addr, port uint16) bool {
+	e.mu.Lock()
+	narrowed := e.narrowed
+	e.mu.Unlock()
+
+	return e.rules.allows(addr, port) && !slices.ContainsFunc(narrowed, func(r egressRules) bool { return !r.allows(addr, port) })
+}
+
+// told are the rules over addresses as a runner is told them.
+func (r egressRules) told() runnerEgressRules {
+	return runnerEgressRules{Rules: r.rules, Public: r.public}
+}
+
+// ruled keeps conn among the open ones, or closes it where the rules were narrowed while it was opened.
+func (e *egressProxy) ruled(conn net.Conn, to netip.AddrPort) (net.Conn, error) {
+	c := &ruledConn{Conn: conn, proxy: e, to: to}
+	e.mu.Lock()
+	if e.open == nil {
+		e.open = map[*ruledConn]struct{}{}
+	}
+	e.open[c] = struct{}{}
+	e.mu.Unlock()
+	if !e.allows(to.Addr(), to.Port()) {
+		_ = c.Close()
+		return nil, fmt.Errorf("%w: %s", errRefused, to)
+	}
+
+	return c, nil
 }
 
 // startEgress serves the proxy on a Unix socket at path.
@@ -332,13 +416,18 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 	refused := true
 	var last error
 	for _, addr := range addrs {
-		if !e.rules.allows(addr, uint16(port)) && (!login || !loginAllows(addr, uint16(port))) {
+		asLogin := login && loginAllows(addr, uint16(port))
+		if !asLogin && !e.allows(addr, uint16(port)) {
 			continue
 		}
 		refused = false
-		conn, err := e.net.Dial(ctx, netip.AddrPortFrom(addr.Unmap(), uint16(port)))
+		to := netip.AddrPortFrom(addr.Unmap(), uint16(port))
+		conn, err := e.net.Dial(ctx, to)
 		if err == nil {
-			return conn, nil
+			if asLogin {
+				return conn, nil
+			}
+			return e.ruled(conn, to)
 		}
 		last = err
 	}

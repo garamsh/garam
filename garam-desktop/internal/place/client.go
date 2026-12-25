@@ -208,7 +208,8 @@ func (a answer) failure(method, path string) error {
 	err := fmt.Errorf("%s %s: %d %s: %s", method, path, a.status, body.Error, body.Message)
 	var cause error
 	switch body.Error {
-	case v1alpha1.ErrForbiddenPeer, v1alpha1.ErrToolForbidden, v1alpha1.ErrMemoryForbidden, v1alpha1.ErrScreenForbidden:
+	case v1alpha1.ErrForbiddenPeer, v1alpha1.ErrToolForbidden, v1alpha1.ErrMemoryForbidden, v1alpha1.ErrScreenForbidden,
+		v1alpha1.ErrFoldersForbidden:
 		cause = ErrNotAdmitted
 	case v1alpha1.ErrToolNotDeclared:
 		cause = ErrToolNotDeclared
@@ -224,6 +225,10 @@ func (a answer) failure(method, path string) error {
 		cause = ErrMessageHeld
 	case v1alpha1.ErrMessageNotDone:
 		cause = ErrMessageNotDone
+	case v1alpha1.ErrTrashUnavailable:
+		cause = ErrTrashUnavailable
+	case v1alpha1.ErrFolderMounted:
+		cause = ErrFolderMounted
 	case v1alpha1.ErrNoHome:
 		cause = ErrNoHome
 	case v1alpha1.ErrWorkspaceStopped:

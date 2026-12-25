@@ -24,8 +24,8 @@ export interface AI {
 }
 
 /**
- * Application is a member's asking for a seat: an open one by its ID and
- * the version read, or a new one by its terms.
+ * Application is a member's asking for a seat: an open one by its ID
+ * and the version read, or a new one by its terms.
  */
 export interface Application {
     "seat": string;

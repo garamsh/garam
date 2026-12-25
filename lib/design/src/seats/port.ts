@@ -73,6 +73,8 @@ export interface SeatsPort {
   ) => Promise<unknown>;
   refuse: (org: string, request: string, version: number) => Promise<unknown>;
   removeBot: (org: string, seat: string, bot: string) => Promise<unknown>;
+  // A message to the bot in a seat, which has no chat.
+  mail: (org: string, seat: string, body: string) => Promise<unknown>;
   // Names what was read, the bot too where one is in it.
   deleteSeat: (
     org: string,

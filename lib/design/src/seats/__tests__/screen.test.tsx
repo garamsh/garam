@@ -42,6 +42,7 @@ function port(seats: Seat[], mayKeep = true): SeatsPort {
     approve: vi.fn(done),
     refuse: vi.fn(done),
     removeBot: vi.fn(done),
+    mail: vi.fn(done),
     deleteSeat: vi.fn(done),
   };
 }
@@ -121,5 +122,24 @@ describe("the seats", () => {
     await user.click(screen.getByRole("button", { name: "seat.delete" }));
 
     expect(given.deleteSeat).toHaveBeenCalledWith("acme", "s1", 3, "b1");
+  });
+});
+
+describe("a filled seat", () => {
+  it("is written to, by one who may not keep seats too", async () => {
+    const filled: Seat = {
+      ...SEAT,
+      state: "filled",
+      bot: { grn: "b1", name: "Helper", owner: "Sam", acceptedVersion: 3 },
+    };
+    const given = port([filled], false);
+    show(given);
+    const user = userEvent.setup();
+    await user.click(await more());
+    expect(items()).toEqual(["seat.view", "seat.mail"]);
+    await user.click(screen.getByRole("menuitem", { name: "seat.mail" }));
+    await user.type(screen.getByRole("textbox"), "  Hello  ");
+    await user.click(screen.getByRole("button", { name: "seat.mail.send" }));
+    expect(given.mail).toHaveBeenCalledWith("acme", "s1", "Hello");
   });
 });

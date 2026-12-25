@@ -139,6 +139,7 @@ const STEPS: Record<Seat["state"], Kind[]> = {
 
 export const LABEL: Record<Kind, Word> = {
   view: "seat.view",
+  mail: "seat.mail",
   terms: "seat.terms",
   ask: "seat.ask",
   takeBack: "seat.takeBack",
@@ -157,7 +158,12 @@ export function stepsOf(seat: Seat, mayKeep: boolean): Kind[] {
       : kind === "remove"
         ? seat.bot !== undefined
         : true;
-  return ["view", ...(mayKeep ? STEPS[seat.state].filter(can) : [])];
+  return [
+    "view",
+    // Any member may write to a bot at its seat.
+    ...(seat.state === "filled" ? (["mail"] as const) : []),
+    ...(mayKeep ? STEPS[seat.state].filter(can) : []),
+  ];
 }
 
 function Row({

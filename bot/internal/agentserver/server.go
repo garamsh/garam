@@ -87,9 +87,9 @@ type session struct {
 	// last is closed when the most recent run has ended, so the next waits for it.
 	last   chan struct{}
 	events []v1alpha1.Event
-	// output is how many bytes of calls' output events hold, and forgotten how many of the oldest
-	// events hold none any more.
-	output    int
+	// held is how many bytes of calls' inputs and outputs events hold, and forgotten how many of the
+	// oldest events hold none any more.
+	held      int
 	forgotten int
 }
 
@@ -416,56 +416,77 @@ func (a *Server) add(s *session, e v1alpha1.Event) {
 	for _, e := range v1alpha1.Fit(e) {
 		e.Seq = uint64(len(s.events)) + 1
 		s.events = append(s.events, e)
-		s.output += len(outputOf(e))
+		s.held += heldBy(e)
 	}
-	s.forgetOutput()
+	s.forget()
 	a.wake()
 }
 
-// maxOutput bounds the output a session keeps in memory, over all its events.
-const maxOutput = 8 << 20
+// maxHeld bounds the calls' inputs and outputs a session keeps in memory, over all its events.
+const maxHeld = 8 << 20
 
-func outputOf(e v1alpha1.Event) string {
+// heldBy is how many bytes of a call's input and output e holds.
+func heldBy(e v1alpha1.Event) int {
 	switch {
+	case e.Call != nil:
+		return len(e.Call.Input)
 	case e.Result != nil:
-		return e.Result.Output
+		return len(e.Result.Output)
 	case e.Update != nil:
-		return e.Update.Output
+		return len(e.Update.Input) + len(e.Update.Output)
 	}
 
-	return ""
+	return 0
 }
 
-// forgetOutput leaves out the oldest outputs while the session holds more than maxOutput of them.
-// The events and their order stay, and each says the size of what it held. An event already read by
-// a page is not changed under it: the member is replaced.
-func (s *session) forgetOutput() {
-	for ; s.output > maxOutput && s.forgotten < len(s.events); s.forgotten++ {
+// forget leaves out the oldest calls' inputs and outputs while the session holds more than maxHeld
+// of them. The events, their order and their words stay, and each says the size of what it held. An
+// event already read by a page is not changed under it: the member is replaced.
+func (s *session) forget() {
+	for ; s.held > maxHeld && s.forgotten < len(s.events); s.forgotten++ {
 		e := &s.events[s.forgotten]
-		output := outputOf(*e)
-		if output == "" {
+		size := heldBy(*e)
+		if size == 0 {
 			continue
 		}
-		s.output -= len(output)
-		if e.Result != nil {
+		s.held -= size
+		switch {
+		case e.Call != nil:
+			call := *e.Call
+			call.Input, call.InputBytes = nil, sizeBefore(call.Input, call.InputBytes)
+			e.Call = &call
+		case e.Result != nil:
 			result := *e.Result
-			result.Output, result.OutputCut = "", leftOut(output, result.OutputCut)
+			result.Output, result.OutputCut = "", leftOut(result.Output, result.OutputCut)
 			e.Result = &result
-		} else {
+		default:
 			update := *e.Update
-			update.Output, update.OutputCut = "", leftOut(output, update.OutputCut)
+			update.Input, update.InputBytes = nil, sizeBefore(update.Input, update.InputBytes)
+			update.Output, update.OutputCut = "", leftOut(update.Output, update.OutputCut)
 			e.Update = &update
 		}
 	}
 }
 
-func leftOut(output string, cut *v1alpha1.Cut) *v1alpha1.Cut {
-	size := len(output)
-	if cut != nil {
-		size = cut.Bytes
+// sizeBefore is the size an input had before anything of it was left out.
+func sizeBefore(input json.RawMessage, before int) int {
+	if before > 0 {
+		return before
 	}
 
-	return &v1alpha1.Cut{Bytes: size}
+	return len(input)
+}
+
+// leftOut says that the whole of output is left out, or leaves cut as it is where there is none.
+func leftOut(output string, cut *v1alpha1.Cut) *v1alpha1.Cut {
+	switch {
+	case cut != nil:
+		return &v1alpha1.Cut{Bytes: cut.Bytes}
+	case output == "":
+		return nil
+	}
+
+	return &v1alpha1.Cut{Bytes: len(output)}
 }
 
 func (a *Server) wake() {

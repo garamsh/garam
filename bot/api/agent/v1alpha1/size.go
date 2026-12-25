@@ -54,7 +54,7 @@ func Fit(e Event) []Event {
 		update.Output, update.OutputCut = cutOutput(update.Output, update.OutputCut)
 		update.Input, update.InputBytes = cutInput(update.Input, update.InputBytes)
 		e.Update = &update
-		if len(update.Input)+encodedLen(update.Output) > maxOutput {
+		if size, _ := rawLen(update.Input); size+encodedLen(update.Output) > maxOutput {
 			input, output := update, update
 			input.Output, input.OutputCut = "", nil
 			output.Input, output.InputBytes = nil, 0
@@ -120,9 +120,8 @@ func cutInput(input json.RawMessage, before int) (json.RawMessage, int) {
 	if len(input) == 0 {
 		return input, before
 	}
-	var compact bytes.Buffer
-	valid := json.Compact(&compact, input) == nil
-	if valid && compact.Len() <= maxInput {
+	encoded, valid := rawLen(input)
+	if valid && encoded <= maxInput {
 		return input, before
 	}
 	size := len(input)
@@ -133,18 +132,37 @@ func cutInput(input json.RawMessage, before int) (json.RawMessage, int) {
 		return nil, size
 	}
 	for most := maxInput / 2; most >= maxName; most /= 2 {
-		var out bytes.Buffer
-		encoder := json.NewEncoder(&out)
-		encoder.SetEscapeHTML(false)
-		if encoder.Encode(shortenAll(value, most)) != nil {
+		short, err := encode(shortenAll(value, most))
+		if err != nil {
 			break
 		}
-		if short := bytes.TrimSuffix(out.Bytes(), []byte("\n")); len(short) <= maxInput {
+		if len(short) <= maxInput {
 			return short, size
 		}
 	}
 
 	return json.RawMessage("{}"), size
+}
+
+// encode is value as an events answer writes it.
+func encode(value any) ([]byte, error) {
+	var out bytes.Buffer
+	encoder := json.NewEncoder(&out)
+	// HTML's characters would have six bytes each, of the few a page has.
+	encoder.SetEscapeHTML(false)
+	err := encoder.Encode(value)
+
+	return bytes.TrimSuffix(out.Bytes(), []byte("\n")), err
+}
+
+// rawLen is how many bytes input has in an answer, and false where it is no JSON.
+func rawLen(input json.RawMessage) (int, bool) {
+	if len(input) == 0 {
+		return 0, true
+	}
+	encoded, err := encode(input)
+
+	return len(encoded), err == nil
 }
 
 func shortenAll(value any, most int) any {
@@ -232,14 +250,12 @@ func PageAfter(events []Event, after uint64) EventPage {
 	// The page's own members, with the longest next there is.
 	size := len(`{"events":[],"next":18446744073709551615}` + "\n")
 	for _, e := range events[after:] {
-		var out bytes.Buffer
-		encoder := json.NewEncoder(&out)
-		encoder.SetEscapeHTML(false)
-		// The encoder's line end stands for the comma between two events.
-		if encoder.Encode(e) != nil || size+out.Len() > MaxEventPage && len(page.Events) > 0 {
+		encoded, err := encode(e)
+		// One byte more for the comma between two events.
+		if err != nil || size+len(encoded)+1 > MaxEventPage && len(page.Events) > 0 {
 			break
 		}
-		size += out.Len()
+		size += len(encoded) + 1
 		page.Events = append(page.Events, e)
 		page.Next = e.Seq
 	}

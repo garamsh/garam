@@ -110,12 +110,18 @@ func (h *chatty) Run(_ context.Context, _ v1alpha1.TaskRequest, emit func(v1alph
 	return v1alpha1.OutcomeCompleted, ""
 }
 
-func TestServer_ForgetsTheOldestOutputsPastWhatASessionKeeps(t *testing.T) {
+func TestServer_ForgetsTheOldestInputsAndOutputsPastWhatASessionKeeps(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		output := strings.Repeat("a", 30<<10)
-		h := &chatty{}
-		for range 300 {
-			h.events = append(h.events, v1alpha1.Event{Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "c", Output: output}})
+		input := json.RawMessage(`{"content":"` + strings.Repeat("b", 30<<10) + `"}`)
+		h := &chatty{events: []v1alpha1.Event{
+			{Type: v1alpha1.EventMessage, Text: "said"},
+			{Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: "c", Input: input}},
+		}}
+		for range 150 {
+			h.events = append(h.events,
+				v1alpha1.Event{Type: v1alpha1.EventToolResult, Result: &v1alpha1.ToolResult{ID: "c", Output: output}},
+				v1alpha1.Event{Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: "c", Input: input}})
 		}
 		server := agentserver.New(h, agentserver.Config{Token: func() ([]byte, error) { return []byte("token"), nil }})
 		do := func(method, path, body string) *httptest.ResponseRecorder {
@@ -141,15 +147,24 @@ func TestServer_ForgetsTheOldestOutputsPastWhatASessionKeeps(t *testing.T) {
 			after = page.Next
 		}
 
-		require.Len(t, events, 301, "every event stays")
+		require.Len(t, events, 303, "every event stays")
 		kept := 0
-		for i, e := range events[:300] {
+		for i, e := range events {
 			require.Equal(t, uint64(i)+1, e.Seq)
-			kept += len(e.Result.Output)
+			if e.Call != nil {
+				kept += len(e.Call.Input)
+			}
+			if e.Result != nil {
+				kept += len(e.Result.Output)
+			}
 		}
 		assert.LessOrEqual(t, kept, 8<<20)
-		assert.Empty(t, events[0].Result.Output)
-		assert.Equal(t, &v1alpha1.Cut{Bytes: len(output)}, events[0].Result.OutputCut)
-		assert.Equal(t, output, events[299].Result.Output, "the newest output is not the one forgotten")
+		assert.Equal(t, "said", events[0].Text, "a message's words are forgotten")
+		assert.Empty(t, events[1].Call.Input)
+		assert.Equal(t, len(input), events[1].Call.InputBytes)
+		assert.Empty(t, events[2].Result.Output)
+		assert.Equal(t, &v1alpha1.Cut{Bytes: len(output)}, events[2].Result.OutputCut)
+		assert.Equal(t, output, events[300].Result.Output, "the newest output is not the one forgotten")
+		assert.JSONEq(t, string(input), string(events[301].Call.Input), "the newest input is not the one forgotten")
 	})
 }

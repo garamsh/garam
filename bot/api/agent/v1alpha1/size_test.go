@@ -59,6 +59,29 @@ func TestFit_CutsTheLongStringsOfAnInputAndTheSubject(t *testing.T) {
 	assert.Equal(t, len(long), call.SubjectBytes)
 }
 
+// An answer writes U+2028 and U+2029 in six bytes, where the input holds them in three.
+func TestFit_MeasuresAnInputAsAnAnswerWritesIt(t *testing.T) {
+	input, err := json.Marshal(map[string]string{"content": "x"})
+	require.NoError(t, err)
+	input = json.RawMessage(strings.Replace(string(input), "x", strings.Repeat("\u2028\u2029", 5450), 1))
+	require.LessOrEqual(t, len(input), 32<<10, "the input is long only as written in an answer")
+	for name, event := range map[string]v1alpha1.Event{
+		"a call":    {Type: v1alpha1.EventToolCall, Call: &v1alpha1.ToolCall{ID: "c", Input: input}},
+		"an update": {Type: v1alpha1.EventToolUpdate, Update: &v1alpha1.ToolUpdate{ID: "c", Input: input}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, fitted := range v1alpha1.Fit(event) {
+				fitted.Seq = 1
+				var out bytes.Buffer
+				encoder := json.NewEncoder(&out)
+				encoder.SetEscapeHTML(false)
+				require.NoError(t, encoder.Encode(v1alpha1.PageAfter([]v1alpha1.Event{fitted}, 0)))
+				assert.LessOrEqual(t, out.Len(), v1alpha1.MaxEventPage)
+			}
+		})
+	}
+}
+
 func TestFit_LeavesOutAnInputThatIsLongWithoutLongStrings(t *testing.T) {
 	input := json.RawMessage("[" + strings.Repeat("1,", 40<<10) + "1]")
 

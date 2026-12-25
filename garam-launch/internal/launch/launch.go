@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -412,6 +413,55 @@ func (l *Launcher) Settle() error {
 		}))
 	}
 	return errors.Join(all...)
+}
+
+// Report answers what the app goes by as it looks for a version.
+func (l *Launcher) Report() (versions.Report, error) {
+	d, err := l.look()
+	if err != nil {
+		return versions.Report{}, err
+	}
+	report := versions.Report{Allowed: d.own, Folder: l.places.Versions, Package: d.pkg.Version, SystemPart: d.pkg.SystemPart}
+	s := l.read()
+	report.App, report.Daemon = s.App.report(d), s.Daemon.report(d)
+	return report, nil
+}
+
+func (p *PartState) report(d *disk) versions.PartReport {
+	r := versions.PartReport{On: p.On, Highest: p.Highest, Refused: []string{}, Undone: p.wentBackFrom(d)}
+	for _, one := range p.Refused {
+		r.Refused = append(r.Refused, one.Version)
+	}
+	return r
+}
+
+// wentBackFrom answers the version that was undone and would else run
+// in place of what ran last, "" for none.
+func (p *PartState) wentBackFrom(d *disk) string {
+	from := ""
+	for _, v := range []string{d.pkg.Version, p.On} {
+		if v == "" || !p.refused(v) || versions.Compare(v, p.Current) <= 0 || from != "" && versions.Compare(v, from) <= 0 {
+			continue
+		}
+		if _, err := d.find(v, p.EverOn); err == nil {
+			from = v
+		}
+	}
+	return from
+}
+
+// TryAgain forgets that version was undone, so that the next start of
+// part picks it as before, on a trial and a copy of the data of its
+// own. A person's press is what calls it.
+func (l *Launcher) TryAgain(part Part, version string) error {
+	return l.locked(part, func(s *State) error {
+		p := s.part(part)
+		if !p.refused(version) {
+			return nil
+		}
+		p.Refused = slices.DeleteFunc(p.Refused, func(r Refusal) bool { return r.Version == version })
+		return l.save(s, part)
+	})
 }
 
 // TurnOn has version run from the next start of part. A person's press

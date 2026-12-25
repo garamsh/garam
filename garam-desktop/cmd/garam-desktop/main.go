@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"log/slog"
@@ -42,9 +43,17 @@ import (
 	secretkeyring "github.com/garamsh/garam/garam-desktop/internal/secret/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
+	"github.com/garamsh/garam/garam-desktop/internal/update"
+	"github.com/garamsh/garam/lib/versions"
 )
 
 func main() {
+	// Before anything else of the app: an app that looks whether a version
+	// it brought runs here asks for no more (internal/update).
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		fmt.Println(update.VersionLine(versions.App, cmp.Or(app.Version, "none")))
+		return
+	}
 	run := launched.FromEnvironment()
 	// Whatever answers a command line without running the app, and the
 	// start of a version that takes over from a running one
@@ -211,7 +220,8 @@ func main() {
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets), ask)),
 			app.Bound(newOnceReady(run.Ready(), &gatewayStart{secrets: hub.Secrets, gateway: gatewayProcess(), broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged})),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
-				app.FromRepository(executable, os.DirFS("/"), updates.Releases))),
+				app.FromRepository(executable, os.DirFS("/"), updates.Releases),
+				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)))),
 			app.Bound(newOnceReady(run.Ready(), &delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter, errands: hub.Errands})),
 			app.Bound(newOnceReady(run.Ready(), &repair{participants: hub.Participants})),

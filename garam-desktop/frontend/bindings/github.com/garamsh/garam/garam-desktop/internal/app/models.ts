@@ -772,6 +772,43 @@ export interface OrganizationDecisions {
 }
 
 /**
+ * PackageReason is why an update of the app comes with the package.
+ */
+export enum PackageReason {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The reasons, which the page puts in words.
+     *
+     * PackageNone is a release with nothing for an app to take.
+     */
+    PackageNone = "none",
+
+    /**
+     * PackageSystem needs a newer system part than is installed.
+     */
+    PackageSystem = "system",
+
+    /**
+     * PackageKey is signed by a key this PC knows as good no more.
+     */
+    PackageKey = "key",
+
+    /**
+     * PackageRuns is a PC that runs no program from the person's folder.
+     */
+    PackageRuns = "runs",
+
+    /**
+     * PackageStart is a version that did not start as it was tried here.
+     */
+    PackageStart = "start",
+};
+
+/**
  * PersonalBotSwitch is whether garam answers for a personal bot.
  */
 export interface PersonalBotSwitch {
@@ -801,6 +838,38 @@ export interface PersonalBotTrouble {
      * Undeleted are the deleted bots whose record garam still holds.
      */
     "undeleted": string[] | null;
+}
+
+/**
+ * PreparedUpdate is a version that lies whole on this PC, or why none
+ * does.
+ */
+export interface PreparedUpdate {
+    /**
+     * Version is empty where there is none to offer.
+     */
+    "version": string;
+
+    /**
+     * Date is when the release was made, as it was signed.
+     */
+    "date": string;
+
+    /**
+     * Urgent is why a person is asked not to wait, or empty.
+     */
+    "urgent": string;
+
+    /**
+     * TurnedOn is true once it was pressed: the next start runs it.
+     */
+    "turnedOn": boolean;
+
+    /**
+     * Package says why this PC takes the package's update instead, and is
+     * empty where it does not.
+     */
+    "package": PackageReason;
 }
 
 /**
@@ -1010,6 +1079,12 @@ export interface Update {
     "current": string;
 
     /**
+     * CurrentDate is when that release was made, and zero where InApp is
+     * false.
+     */
+    "currentDate": string;
+
+    /**
      * Latest is the newest release of the garam package this app may
      * move to; empty when garam.sh lists none.
      */
@@ -1027,8 +1102,16 @@ export interface Update {
     "downloadUrl": string;
 
     /**
-     * ViaSystem is true when this PC takes the app's updates from one of
-     * garam's package repositories, so the system update brings them.
+     * ViaSystem is true when the system update brings the app's: this PC
+     * takes them from one of garam's package repositories, or its
+     * administrator turned updates in the app off.
      */
     "viaSystem": boolean;
+
+    /**
+     * InApp is true when this app can bring its own update
+     * (UpdateService.PrepareUpdate). It is false where no launcher started
+     * it, or the administrator turned updates in the app off.
+     */
+    "inApp": boolean;
 }

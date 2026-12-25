@@ -403,11 +403,12 @@ Settings holds the person's sections (profile, AI accounts, notifications,
 look), this PC's (connectors, secrets, groups, automations, workspaces,
 bot-to-bot limits, advanced) and, with no organization or when asked for,
 Join / Create: joining one of the account's organizations, and a link to garam.sh,
-which makes accounts and organizations. Profile is to end with "Delete
-account", which opens the console's page in the browser: the app deletes
-no account itself, and what is on this PC stays
-([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md),
-not built). The organization's own screens
+which makes accounts and organizations. Profile ends with "Delete
+account", which opens the console's page of sign-ins in the browser: the
+app deletes no account itself, and what is on this PC stays, its bots
+declared anew under the account that signs in next
+([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)).
+The organization's own screens
 are the lower group's ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
 Teams' bots lists in one table
 ([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md))
@@ -1399,8 +1400,8 @@ account's places and bots are is the platform's.
   — a web page opens a seat request by a garam address that only moves
   the screen; the app is one to a session bus; accepted
 - [ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)
-  — not built: Settings leads to the deletion of the account, and a
-  person who is gone is shown as "Former member"
+  — Settings leads to the deletion of the account, and a person who is
+  gone is shown as "Former member" where the members were read
 - [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
   — not built: a bot's work has a name, steps and output in the chat,
   and a stop of its own

@@ -256,6 +256,7 @@ export const ko: Record<Word, string> = {
   "profile.cancel": "취소",
   "profile.organizations": "조직",
   "profile.signOut": "로그아웃",
+  "profile.deleteAccount": "계정 삭제",
   "profile.disconnect": "이 기기 끊기",
   "profile.disconnectAsk": "이 기기를 끊을까요?",
   "profile.disconnectCancel": "취소",

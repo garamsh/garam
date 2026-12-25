@@ -16,6 +16,7 @@ export function Profile({
   disconnect,
   disconnected,
   rename,
+  deleteAccount,
 }: {
   // Absent until the core answers.
   signedIn?: boolean;
@@ -30,6 +31,8 @@ export function Profile({
   disconnected?: "revoked" | "unreached";
   // Changes the person's name.
   rename?: (name: string) => Promise<void>;
+  // Opens garam.sh in the browser, where the account is deleted.
+  deleteAccount?: () => Promise<void>;
 }) {
   const t = useT();
   // The name while it is being changed.
@@ -38,6 +41,7 @@ export function Profile({
   // Disconnecting waits for the person to say yes.
   const [asking, setAsking] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const [unopened, setUnopened] = useState<string>();
   const save = () => {
     if (!rename || name === undefined || saving || !name.trim()) return;
     setSaving(true);
@@ -190,6 +194,24 @@ export function Profile({
             </Button>
           ))}
       </div>
+      {deleteAccount && (
+        <Button
+          variant="destructive"
+          onClick={() => {
+            setUnopened(undefined);
+            deleteAccount().catch((error: unknown) =>
+              setUnopened(message(error)),
+            );
+          }}
+        >
+          {t("profile.deleteAccount")}
+        </Button>
+      )}
+      {unopened && (
+        <p role="alert" className="text-xs text-danger">
+          {unopened}
+        </p>
+      )}
     </section>
   );
 }

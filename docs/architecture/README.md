@@ -2984,7 +2984,8 @@ ADRs:
   on the engines a table lists, reads what every reader of the task may
   read and more only by its owner's press, and stops when it is let go;
   one press is one run; a personal bot belongs to one PC; supersedes
-  0362, 0365, 0373 and 0377 in part; accepted, not built
+  0362, 0365, 0373 and 0377 in part; accepted, not built, superseded in
+  part by 0417
 - [0399](./adr/0399-after-launch-a-release-is-v0-1-n-only-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)
   — a release is `v0.1.N`, before it `v0.1.N-dev.M` or `v0.1.N-rc.M`,
   and every other tag is refused; only the highest `v0.1.N` is latest;
@@ -3034,7 +3035,14 @@ ADRs:
   — a chat's name, archiving and deletion are kept where the chat is,
   and deleting it removes its words, files and the engine's records
   while the bot, its memory and Cowork stay; adds to 0264 and 0274;
-  accepted
+  accepted, superseded in part by 0417
+- [0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
+  — a bot names its work with a tool of garam's, its steps and capped
+  output are shown to the person of the conversation alone, a stop ends
+  one conversation's work, an ended work stays with its chat, and only a
+  work's name leaves a PC, for the bot's owner alone;
+  supersedes in part 0398 (decision 6: never in words) and 0413
+  (decision 7); accepted, not built
 - [0419](./adr/0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)
   — an errand is done by a confined Bot of its own that no list shows,
   with its bot's role, skills and engine, and that bot's model keys and
@@ -3042,4 +3050,4 @@ ADRs:
   runs on a `max` or `pro` login or a key behind the gateway, as the
   daemon judges before each run, and a bot that cannot says why in a
   line; its run's token opens the errand alone, and what it asked to
-  copy stays on the PC; supersedes in part 0398; accepted
+  copy stays on the PC; supersedes in part 0398 (decisions 12 and 14); accepted

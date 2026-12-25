@@ -30,6 +30,12 @@ console draw, and how one drawing serves both.
   it is sent or thrown away, and all of it as the person signs out. No
   screen is kept up for it
   ([ADR-0404](./adr/0404-the-desktop-shows-one-screen-at-a-time-with-no-tab-bar-and-holds-where-a-person-was-on-each.md)).
+- **What a bot is doing will be one drawing in both apps** (not built,
+  [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)):
+  the card of steps at the foot of a chat, the line above an answer, the
+  record and one step in the side panel, and the row that opens into
+  works in the chat list and in My bots. They are `lib/design`'s and
+  take works and steps as props; each app reads them where the chat is.
 - **What one app alone has is not merged**: conversations saved on the
   PC, the bots that run on this PC and the administration of an
   organization.

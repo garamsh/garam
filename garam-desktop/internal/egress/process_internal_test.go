@@ -27,7 +27,7 @@ import (
 // change of a secret back, a key taken back from a bot among them.
 func TestGateway_ACallThatIsNeverAnsweredEnds(t *testing.T) {
 	copies := []secret.Copy{{Bot: "ann", Value: "v", Binding: secret.Binding{Secret: "s", Gateway: "g", Placeholder: "p", Sites: []string{"api.github.com"}}}}
-	set := func(ctx context.Context, g *Gateway) error { _, err := g.Set(ctx, copies); return err }
+	set := func(ctx context.Context, g *Gateway) error { _, err := g.Set(ctx, copies, nil); return err }
 	for silent, call := range map[string]func(context.Context, *Gateway) error{
 		"/v1/health": func(ctx context.Context, g *Gateway) error {
 			_, err := g.Ready(ctx)

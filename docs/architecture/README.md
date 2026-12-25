@@ -3043,3 +3043,11 @@ ADRs:
   work's name leaves a PC, for the bot's owner alone;
   supersedes in part 0398 (decision 6: never in words) and 0413
   (decision 7); accepted, not built
+- [0419](./adr/0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)
+  — an errand is done by a confined Bot of its own that no list shows,
+  with its bot's role, skills and engine, and that bot's model keys and
+  limits by a link to its LLM socket; a paused bot does none; it
+  runs on a `max` or `pro` login or a key behind the gateway, as the
+  daemon judges before each run, and a bot that cannot says why in a
+  line; its run's token opens the errand alone, and what it asked to
+  copy stays on the PC; supersedes in part 0398 (decisions 12 and 14); accepted

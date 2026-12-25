@@ -24,6 +24,9 @@ import (
 	documentgoja "github.com/garamsh/garam/garam-desktop/internal/document/goja"
 	documentsqlite "github.com/garamsh/garam/garam-desktop/internal/document/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/egress"
+	"github.com/garamsh/garam/garam-desktop/internal/errand"
+	erranddaemon "github.com/garamsh/garam/garam-desktop/internal/errand/daemon"
+	errandsqlite "github.com/garamsh/garam/garam-desktop/internal/errand/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
 	materialsqlite "github.com/garamsh/garam/garam-desktop/internal/material/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -98,6 +101,9 @@ type Hub struct {
 	// a PC with no gateway or no account.
 	Apps   *tokenbroker.Binder
 	Broker *tokenbroker.Broker
+	// Errands runs the tasks given to the owner's personal bots
+	// (ADR-0398), nil on a PC with no account.
+	Errands *errand.Service
 	// PersonalRemovals are HubParts.PersonalRemovals as the hub holds them.
 	PersonalRemovals *PersonalRemovals
 }
@@ -126,6 +132,9 @@ type HubParts struct {
 	// Registered is garam.sh as registered bots use it. Nil is a PC
 	// with no account, where every call asks to sign in.
 	Registered registeredbot.Platform
+	// Errands is garam.sh as the errands of the owner's personal bots use
+	// it. Nil is a PC with no account, which runs none.
+	Errands errand.Garam
 	// Notify shows a notice on the screen: a personal bot opened a bot
 	// of an organization that is none of its own. Nil shows none.
 	Notify func(Notice)
@@ -256,6 +265,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		gateway = egress.New(parts.EgressDir)
 		gatewayOpts = append(gatewayOpts, secret.WithGateway(gateway))
 	}
+	workspaces := errandsqlite.New(db)
 	secrets := secret.NewService(secretsqlite.New(db), parts.Values, permissions, messages, parts.Sites,
 		append(gatewayOpts,
 			// A bot's copy in the egress gateway follows the permission check,
@@ -268,6 +278,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				_, _, registered, err := registrations.Registration(ctx, bot)
 				return registered, err
 			}),
+			secret.WithErrands(errandBots(workspaces)),
 			secret.WithClock(parts.Now))...)
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, parts.Daemon, parts.Now)
 	if err != nil {
@@ -317,9 +328,16 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		}, parts.Now)
 		toolOptions = append(toolOptions, bottool.WithHeldTasks(held))
 	}
+	usage := llmUsageOf(gateway, ledger)
+	var errands *errand.Service
+	var served []bottooldaemon.Option
+	if parts.Errands != nil {
+		errands = errand.NewService(parts.Errands, erranddaemon.New(parts.Daemon), errandKeys{secrets: secrets, usage: usage}, workspaces, errand.NewName)
+		served = append(served, bottooldaemon.WithErrands(errands))
+	}
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
 		restricted, toolOptions...)},
-		participants, parts.Daemon, parts.Sleep)
+		participants, parts.Daemon, parts.Sleep, served...)
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
 		Board:            board,
@@ -339,9 +357,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		BotComments:      botComments,
 		Connectors:       connected,
 		Secrets:          secrets,
-		LLMUsage:         llmUsageOf(gateway, ledger),
+		LLMUsage:         usage,
 		Apps:             apps,
 		Broker:           broker,
+		Errands:          errands,
 		PersonalRemovals: parts.PersonalRemovals,
 		Tools:            tools,
 	}, nil

@@ -737,22 +737,52 @@ once the registered bot's record carries the value (#2779;
   before who wrote it on the first line, and may start an automation the
   owner made as any other mail may. The bot is told which team it is of,
   and writing back to it goes by garam, to the team.
-- **Decided, not built: a personal bot does a task its owner is the
-  assignee of** ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
-  The owner's pick starts a chat of garam's fixed words and the task's
-  ID, as "check now" does; the task's words reach the bot as material
-  alone. It runs in a workspace of that task and that bot, with the
-  bot's role, instructions, model and skills, and with no memory and
-  none of the person's connectors, secrets, documents or chats. It has
-  no shell and runs no hook, reaches the engine's addresses alone, and
-  runs on the engines and sign-ins ADR-0398 decision 12 lists. A write
-  that holds a long copy of the instructions or a skill waits for the
-  owner. The workspace is deleted 7 days after the task is finished.
-  What needs a program is handed back to the owner with what is left.
-  One press is one run: a failure, a comment, a schedule and another bot
-  start none. A run that failed, or that the app's restart cut off, is
-  told to garam. It waits for the engine's folder to be divided between
-  bots, and a PC in developer mode runs none.
+- **A personal bot does a task its owner is the assignee of**
+  ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md),
+  [ADR-0419](./adr/0419-an-errand-runs-in-a-hidden-bot-of-its-own-on-a-personal-plan-or-a-key-behind-the-gateway-and-says-in-a-line-why-it-cannot.md)).
+  `internal/errand` takes what waits at garam for a bot of this PC, when
+  garam's answer to the PC's report says that something does, when the
+  owner presses here, and once an hour. The work is done by a Bot of its
+  own at the daemon, one for a task and a bot, which no list of the
+  owner's bots shows: confined (bot ADR 0115), with the bot's role,
+  soul, instructions, skills, engine, models and accounts, the engine's
+  addresses alone, and nothing else the bot has. It is stopped between
+  runs.
+  - It starts on fixed words and the task's ID. The task's own words
+    reach it as material alone. The hub answers its calls of the errand's
+    tools and no other, and only while its run lasts.
+  - Each run has a key of its own in memory, and its calls to garam
+    present the token taken with it, never the bot's other one.
+  - One press is one run. The PC says every 30 seconds that a run goes
+    on and tells garam of one that failed. As the app starts, and before
+    it takes any, it tells garam of each run it holds no key of.
+  - The daemon says why a bot can do none (its plan, its engine, a
+    managed PC). Developer mode, an older daemon, another kind of
+    workspace, a paused bot and a day's tokens used up are reasons too.
+    Such an errand waits, and the bot's row in the list and the errand
+    under the task say why. A reason the hub does not know holds it back.
+  - A bot that is paused or deleted has its run cut at once. A paused one
+    goes on where it was by itself once its owner starts it again,
+    wherever they do, and one that a day's limit ended goes on the next
+    day by UTC, or once its owner changes the limit, also where the app
+    was started again meanwhile. Neither does 7 days after its run ended.
+    Both take their turn among what waits. A bot made
+    again under the name of a deleted one goes on with nothing. One that
+    is stopped elsewhere counts as paused after 30 seconds, since a change
+    of its settings stops it for a moment.
+  - The Bot's LLM socket is a link to its owner's bot's, made by the app,
+    so the model keys and their limits are that bot's, and no other secret
+    is reached. The list of keys is there before the Bot is declared.
+  - A write that holds 80 characters in a row of the instructions or a
+    skill is not sent. The owner is asked, and sees the passage on this
+    PC, which alone keeps it. The answer lets the passage the question was
+    about.
+  - What a bot says it waits for is asked of its owner, which ends the
+    run. Why a run failed is kept beside the workspace and said under the
+    task.
+  - The workspace goes 7 days after the task is over for its owner, 90
+    days after its last run, and at once with the bot. An answer that
+    does not come deletes nothing.
 - **The core tells garam what its bots are doing** (ADR-0398 decisions
   5 and 6): one function reads each bot's state off the daemon
   (`internal/presence`), and `reportMyRunner` carries what changed, at
